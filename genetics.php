@@ -2987,7 +2987,7 @@ class GeneticsCalculator
 {
     /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
     /** 子の遺伝子型の組み合わせがこの数以下なら全部を列挙する。超えるときは LIST_THRESHOLD 未満を一覧から省き、省いた確率を結果に載せる */
-    private const LIST_LIMIT = 60000;
+    private const LIST_LIMIT = 20000;   // 1行あたり約 2KB。20,000 行で約 45MB（PHP の標準のメモリ上限 128MB に収まる大きさ）
     private const LIST_THRESHOLD = 0.0001;
 
     public const LOCUS_FIELDS = [

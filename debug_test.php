@@ -1584,11 +1584,12 @@ if ($runTests) {
             'f_mode' => 'genotype', 'm_mode' => 'genotype',
             'f_parblue' => '+aq', 'f_dark' => 'Dd', 'f_vio' => 'Vv',
             'f_ino' => '+ino', 'f_op' => '+op', 'f_cin' => '++',
-            'f_flp' => '+flp', 'f_flb' => '+flb', 'f_pidom' => 'Pi+', 'f_pirec' => '+pi',
+            // 8,640 通り（以前は 51,840 通りで 100MB を使い、テストページがメモリ上限に近づいていた）
+            'f_flp' => '+flp', 'f_flb' => '++', 'f_pidom' => '++', 'f_pirec' => '+pi',
             'f_dil' => '+dil', 'f_ed' => '++', 'f_of' => '++', 'f_ph' => '++',
             'm_parblue' => '+tq', 'm_dark' => 'Dd', 'm_vio' => 'Vv',
             'm_ino' => '+W', 'm_op' => 'opW', 'm_cin' => '+W',
-            'm_flp' => '+flp', 'm_flb' => '++', 'm_pidom' => 'Pi+', 'm_pirec' => '++',
+            'm_flp' => '+flp', 'm_flb' => '++', 'm_pidom' => '++', 'm_pirec' => '++',
             'm_dil' => '++', 'm_ed' => '+ed', 'm_of' => '++', 'm_ph' => '++',
             'no_filter' => true,
         ];
@@ -1598,6 +1599,7 @@ if ($runTests) {
 
         $passed = abs($totalProb - 100) < 0.1;
         $msg = "no_filter=true: " . count($phenotypes) . " phenotypes, Total: " . round($totalProb, 2) . "%";
+        unset($result, $phenotypes);   // 5万行の結果を次のテストまで持ち越さない（テストページをメモリ上限 128MB に収める）
         addTestResult($cat, 'no_filter produces 100% probability sum', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
         addTestResult($cat, 'no_filter produces 100% probability sum', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
@@ -1609,11 +1611,11 @@ if ($runTests) {
             'f_mode' => 'genotype', 'm_mode' => 'genotype',
             'f_parblue' => '+aq', 'f_dark' => 'Dd', 'f_vio' => 'Vv',
             'f_ino' => '+ino', 'f_op' => '+op', 'f_cin' => '++',
-            'f_flp' => '+flp', 'f_flb' => '+flb', 'f_pidom' => 'Pi+', 'f_pirec' => '+pi',
+            'f_flp' => '+flp', 'f_flb' => '++', 'f_pidom' => '++', 'f_pirec' => '+pi',
             'f_dil' => '+dil', 'f_ed' => '++', 'f_of' => '++', 'f_ph' => '++',
             'm_parblue' => '+tq', 'm_dark' => 'Dd', 'm_vio' => 'Vv',
             'm_ino' => '+W', 'm_op' => 'opW', 'm_cin' => '+W',
-            'm_flp' => '+flp', 'm_flb' => '++', 'm_pidom' => 'Pi+', 'm_pirec' => '++',
+            'm_flp' => '+flp', 'm_flb' => '++', 'm_pidom' => '++', 'm_pirec' => '++',
             'm_dil' => '++', 'm_ed' => '+ed', 'm_of' => '++', 'm_ph' => '++',
         ];
         $inputFull = array_merge($inputFiltered, ['no_filter' => true]);
@@ -1628,6 +1630,7 @@ if ($runTests) {
         $sumFiltered = array_sum(array_column($resultFiltered['phenotype'] ?? [], 'probability'));
         $passed = $countFull === $countFiltered && abs($sumFiltered - 1) < 1e-9 && !isset($resultFiltered['omitted']);
         $msg = "Default: {$countFiltered} (sum {$sumFiltered}), Full: {$countFull}";
+        unset($resultFiltered, $resultFull);
         addTestResult($cat, 'Default list is complete when the cross is small enough', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
         addTestResult($cat, 'Default list is complete when the cross is small enough', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
@@ -2452,9 +2455,10 @@ if ($runTests) {
         }
         $ref = new ReflectionMethod('AgapornisLoci', 'colorSignature');
         $ref->setAccessible(true);
-        $bySig = []; $byName = []; $byIntl = []; $n = 0; $keyMismatch = 0;
+        // 署名 → 番号、名前 → 署名の番号（1つの名前に2つ目の署名が来たら衝突として数える。入れ子の配列を持たず、メモリを抑える）
+        $bySig = []; $byName = []; $byIntl = []; $n = 0; $keyMismatch = 0; $nameClash = 0; $intlClash = 0;
         $defName = array_map(fn($d) => $d['en'], AgapornisLoci::COLOR_DEFINITIONS);
-        $walk = function (int $i, array $g) use (&$walk, $loci, $forms, $ref, $data, &$bySig, &$byName, &$byIntl, &$n, &$keyMismatch, $defName) {
+        $walk = function (int $i, array $g) use (&$walk, $loci, $forms, $ref, $data, &$bySig, &$byName, &$byIntl, &$n, &$keyMismatch, &$nameClash, &$intlClash, $defName) {
             if ($i === count($loci)) {
                 $n++;
                 $sig = $ref->invoke(null, $g, $data['loci']);
@@ -2462,20 +2466,19 @@ if ($runTests) {
                 $name = $key !== null ? $defName[$key] : AgapornisLoci::generateColorName($g, false)['en'];
                 if ($key === null && in_array($name, $defName, true)) $keyMismatch++;   // 定義色と同じ名前なのに、定義色ではない
                 $intl = AgapornisLoci::internationalName($g);
-                $bySig[$sig] = true;
-                $byName[$name][$sig] = true;
-                $byIntl[$intl][$sig] = true;
+                $id = $bySig[$sig] ??= count($bySig);
+                if (($byName[$name] ??= $id) !== $id) $nameClash++;
+                if (($byIntl[$intl] ??= $id) !== $id) $intlClash++;
                 return;
             }
             foreach ($forms[$loci[$i]] as $v) { $g[$loci[$i]] = $v; $walk($i + 1, $g); }
         };
         $walk(0, []);
-        $multi = fn(array $m) => count(array_filter($m, fn($s) => count($s) > 1));
         $checks = [
             'forms enumerated = 110,592' => $n === 110592,
             'signatures = 86,016 (INO hides the dark factor only)' => count($bySig) === 86016,
-            'one colour name per signature' => count($byName) === count($bySig) && $multi($byName) === 0,
-            'one international name per signature' => count($byIntl) === count($bySig) && $multi($byIntl) === 0,
+            'one colour name per signature' => count($byName) === count($bySig) && $nameClash === 0,
+            'one international name per signature' => count($byIntl) === count($bySig) && $intlClash === 0,
             'no undefined combination carries the name of a defined colour' => $keyMismatch === 0,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
@@ -2566,11 +2569,11 @@ if ($runTests) {
             return $in;
         };
         $sum = fn(array $r) => array_sum(array_column($r['phenotype'], 'probability'));
-        $mid = $c->calculateOffspring($het(5));
-        $midFull = $c->calculateOffspring($het(5) + ['no_filter' => 1]);
+        $mid = $c->calculateOffspring($het(3));
+        $midFull = $c->calculateOffspring($het(3) + ['no_filter' => 1]);
         $big = $c->calculateOffspring($het(9));
         $checks = [
-            '5 unlinked loci heterozygous in both parents: everything is listed, sum = 1' => abs($sum($mid) - 1) < 1e-9 && !isset($mid['omitted']) && count($mid['genotype']) === count($midFull['genotype']),
+            '3 unlinked loci heterozygous in both parents (6,480 combinations): everything is listed, sum = 1' => abs($sum($mid) - 1) < 1e-9 && !isset($mid['omitted']) && count($mid['genotype']) === count($midFull['genotype']),
             'rows below 0.01% are kept when the list is complete' => min(array_column($mid['genotype'], 'probability')) < 0.0001,
             '9 unlinked loci: the list is cut, and the omitted probability is reported' => isset($big['omitted']) && $big['omitted']['probability'] > 0.5,
             'listed + omitted = 1' => abs($sum($big) + $big['omitted']['probability'] - 1) < 1e-9

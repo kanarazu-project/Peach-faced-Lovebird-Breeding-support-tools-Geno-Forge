@@ -15,7 +15,8 @@ command -v node >/dev/null 2>&1 || skip "node が無い"
 node -e "require('playwright')" >/dev/null 2>&1 || skip "Playwright が無い（require('playwright') が解決できない）"
 port="$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();})")"
 log="$(mktemp)"
-php -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
+# メモリ上限は PHP の標準（128MB）に固定する。上限の緩い環境でだけ通る重い処理を、ここで見つける
+php -d memory_limit=128M -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
 for _ in $(seq 1 50); do

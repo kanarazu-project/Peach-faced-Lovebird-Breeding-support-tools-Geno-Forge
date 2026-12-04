@@ -125,7 +125,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 |------|------:|---------|
 | genetics.php | 5,150 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,310 | Debug test suite |
+| debug_test.php | 3,313 | Debug test suite |
 | index.php | 2,360 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
@@ -278,7 +278,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 
 **Genotype grammar (`AgapornisLoci::splitGenotype()`).** A genotype is two allele names of the locus, in either order, or one allele name + `W` for a hen's sex-linked locus. `W` on an autosomal locus (`DW`, `aqW`) is not a genotype (before, the parser read it as one allele; the calculator already rejected it). One allele, three alleles, an empty string, surrounding spaces, another locus's alleles and a different letter case are not read. The only legacy notation is lower-case `ed` for edged.
 
-**No probability is dropped silently.** If the number of offspring genotype combinations is 60,000 or less, all of them are listed and the probabilities sum to 1. Above that, genotypes below 0.01% are left out of the list, and the result carries `omitted` (`probability`, `threshold`, `combinations`); the page states what share of the chicks the list covers. Listed + omitted = 1. (Before, the 0.01% cut was always applied without notice: for a cross with 11 heterozygous loci the page showed 16 rows adding up to 0.2% of the chicks.) In the cut case the phenotype table is incomplete too; an exact phenotype table for very large crosses is not implemented.
+**No probability is dropped silently.** If the number of offspring genotype combinations is 20,000 or less, all of them are listed and the probabilities sum to 1. (The limit keeps the result within PHP's default 128 MB memory limit: about 2 KB per row.) Above that, genotypes below 0.01% are left out of the list, and the result carries `omitted` (`probability`, `threshold`, `combinations`); the page states what share of the chicks the list covers. Listed + omitted = 1. (Before, the 0.01% cut was always applied without notice: for a cross with 11 heterozygous loci the page showed 16 rows adding up to 0.2% of the chicks.) In the cut case the phenotype table is incomplete too; an exact phenotype table for very large crosses is not implemented.
 
 Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
 
