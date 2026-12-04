@@ -123,10 +123,10 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,137 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,150 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,282 | Debug test suite |
-| index.php | 2,355 | Main UI + JS constant injection |
+| debug_test.php | 3,310 | Debug test suite |
+| index.php | 2,360 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
@@ -277,6 +277,8 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `record_as_entered`: "from database" input uses the registered genotype as it is. A registered record cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
 
 **Genotype grammar (`AgapornisLoci::splitGenotype()`).** A genotype is two allele names of the locus, in either order, or one allele name + `W` for a hen's sex-linked locus. `W` on an autosomal locus (`DW`, `aqW`) is not a genotype (before, the parser read it as one allele; the calculator already rejected it). One allele, three alleles, an empty string, surrounding spaces, another locus's alleles and a different letter case are not read. The only legacy notation is lower-case `ed` for edged.
+
+**No probability is dropped silently.** If the number of offspring genotype combinations is 60,000 or less, all of them are listed and the probabilities sum to 1. Above that, genotypes below 0.01% are left out of the list, and the result carries `omitted` (`probability`, `threshold`, `combinations`); the page states what share of the chicks the list covers. Listed + omitted = 1. (Before, the 0.01% cut was always applied without notice: for a cross with 11 heterozygous loci the page showed 16 rows adding up to 0.2% of the chicks.) In the cut case the phenotype table is incomplete too; an exact phenotype table for very large crosses is not implemented.
 
 Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
 
@@ -452,14 +454,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 142 (PHP 112 + JS 30) |
+| Total Tests | 143 (PHP 113 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (29): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes)
+- PHP Regression tests (30): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
@@ -480,11 +482,11 @@ Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on th
 
 Not covered: the full joint space beyond the samples above; phase input for three heterozygous loci by cis/trans (the form cannot express it).
 
-It also checks: gamete probabilities sum to 1 and match, including the single and double recombinant classes of a three-point cross; probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; no chick carries an allele its parents lack; symmetry (swapping the parents for autosomal genes, swapping the labels of homologous chromosomes, reversing the notation order, repeating the same input); family posteriors match brute force for 10 written cases and 70 pedigrees generated from true genotypes with some birds hidden (the true genotype is never excluded, nothing undetermined is reported as certain); a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
+It also checks: the default calculation path (the one the page uses) loses no probability (listed + omitted = 1); gamete probabilities sum to 1 and match, including the single and double recombinant classes of a three-point cross; probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; no chick carries an allele its parents lack; symmetry (swapping the parents for autosomal genes, swapping the labels of homologous chromosomes, reversing the notation order, repeating the same input); family posteriors match brute force for 10 written cases and 70 pedigrees generated from true genotypes with some birds hidden (the true genotype is never excluded, nothing undetermined is reported as certain); a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
 
 Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves and the locus order cin–ino–op; no crossover interference; the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
 
-**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 17 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, additive cin–op, no double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, stored wild type treated as confirmed) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. It is not part of `scripts/agent-check` (it takes several minutes); run it after changing the checks.
+**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 18 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, additive cin–op, no double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, stored wild type treated as confirmed, the low-probability cut applied to small crosses too) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. It is not part of `scripts/agent-check` (it takes several minutes); run it after changing the checks.
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to main and on pull requests. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check stays in CI.
 

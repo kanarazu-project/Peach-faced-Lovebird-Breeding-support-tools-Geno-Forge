@@ -1765,6 +1765,11 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     </ul>
                 </div>
                 <?php endif; ?>
+                <?php if (empty($calcErrors) && !empty($result['omitted'])): $om = $result['omitted']; ?>
+                <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;font-size:.9rem;">
+                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => rtrim(rtrim(number_format((1 - $om['probability']) * 100, 2), '0'), '.'), '{omitted}' => rtrim(rtrim(number_format($om['probability'] * 100, 2), '0'), '.'), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
+                </div>
+                <?php endif; ?>
                 <?php if (empty($calcErrors) && !empty($calcNotes)): ?>
                 <div class="warning-box" id="calc-assumptions" style="margin-top:1rem;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;">
                     <div style="font-weight:bold;color:#ffc107;margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(t('calc_asm_title')) ?></div>

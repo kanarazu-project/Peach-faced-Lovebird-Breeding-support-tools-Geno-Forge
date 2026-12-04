@@ -1624,11 +1624,13 @@ if ($runTests) {
         $countFiltered = count($resultFiltered['phenotype'] ?? []);
         $countFull = count($resultFull['phenotype'] ?? []);
 
-        $passed = $countFull > $countFiltered;
-        $msg = "Filtered: {$countFiltered}, Full: {$countFull}";
-        addTestResult($cat, 'no_filter returns more results than filtered', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        // 組み合わせが上限以下の交配は、既定でも全部が一覧に載る（以前は確率 0.01% 未満を黙って省き、和が1にならなかった）
+        $sumFiltered = array_sum(array_column($resultFiltered['phenotype'] ?? [], 'probability'));
+        $passed = $countFull === $countFiltered && abs($sumFiltered - 1) < 1e-9 && !isset($resultFiltered['omitted']);
+        $msg = "Default: {$countFiltered} (sum {$sumFiltered}), Full: {$countFull}";
+        addTestResult($cat, 'Default list is complete when the cross is small enough', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        addTestResult($cat, 'no_filter returns more results than filtered', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'Default list is complete when the cross is small enough', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // Test 18-3: 単純なケースではno_filterでも結果数が同じ
@@ -2550,6 +2552,32 @@ if ($runTests) {
         if ($vio('aqua') !== 100 || $vio('green') !== 0) $bad[] = 'violet confidence: aqua ' . $vio('aqua') . ', green ' . $vio('green');
         if ($famVio('aqua') !== ['vv' => 100.0] || count($famVio('green')) !== 3) $bad[] = 'family violet: ' . json_encode([$famVio('aqua'), $famVio('green')]);
         return [!$bad, $bad ? 'NG (' . count($bad) . '): ' . implode(' / ', array_slice($bad, 0, 5)) : "$n genotypes; $certain locus claims all true, $open loci left open"];
+    });
+
+    // Test 22-30 (ISSUE-13): 既定の計算（画面と同じ経路）が確率を黙って捨てない
+    $reg('Default calculation never drops probability silently (listed + omitted = 1)', function () {
+        $c = new GeneticsCalculator();
+        $het = function (int $k) {
+            $in = ['f_ino' => '+ino', 'f_cinnamon' => '+cin', 'f_opaline' => '+op', 'f_dark' => 'Dd', 'f_parblue' => '+aq', 'm_dark' => 'Dd', 'm_parblue' => '+tq'];
+            foreach (array_slice(AgapornisLoci::INDEPENDENT_LOCI, 0, $k) as $l) {
+                $a = array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles']));
+                foreach (['f', 'm'] as $side) $in[$side . '_' . GeneticsCalculator::LOCUS_FIELDS[$l]] = $a[0] . $a[1];
+            }
+            return $in;
+        };
+        $sum = fn(array $r) => array_sum(array_column($r['phenotype'], 'probability'));
+        $mid = $c->calculateOffspring($het(5));
+        $midFull = $c->calculateOffspring($het(5) + ['no_filter' => 1]);
+        $big = $c->calculateOffspring($het(9));
+        $checks = [
+            '5 unlinked loci heterozygous in both parents: everything is listed, sum = 1' => abs($sum($mid) - 1) < 1e-9 && !isset($mid['omitted']) && count($mid['genotype']) === count($midFull['genotype']),
+            'rows below 0.01% are kept when the list is complete' => min(array_column($mid['genotype'], 'probability')) < 0.0001,
+            '9 unlinked loci: the list is cut, and the omitted probability is reported' => isset($big['omitted']) && $big['omitted']['probability'] > 0.5,
+            'listed + omitted = 1' => abs($sum($big) + $big['omitted']['probability'] - 1) < 1e-9
+                && abs(array_sum(array_column($big['genotype'], 'probability')) + $big['omitted']['probability'] - 1) < 1e-9,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' mid=' . $sum($mid) . ' big=' . $sum($big) : count($checks) . ' checks OK (mid ' . count($mid['genotype']) . ' rows; big lists ' . round($sum($big) * 100, 2) . '%)'];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する

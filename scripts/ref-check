@@ -409,8 +409,20 @@ for i in range(70 if not quick else 20):
     SYN[f's{i}'] = (locus, alleles, sl, people, target, truth)
     freq[f's{i}'] = {'map': fmap, 'target': target, 'locus': locus}
 
+# ================= 既定の経路（画面と同じ計算。組み合わせが多いと一覧を省く）でも確率を失わない =================
+dreq = {f'c{i}': creq[f'c{i}'] for i in range(0, N, 4)}
+def many_het(k):
+    """独立な座位 k 個を両親ともヘテロにした交配（組み合わせの数を増やす）"""
+    inp = {}
+    for l in INDEP[:k]:
+        al = LOCI[l]['alleles']
+        for side in 'fm': inp[f'{side}_{FIELDS[l]}'] = al[0] + al[1]
+    inp.update({'f_ino': '+ino', 'f_cinnamon': '+cin', 'f_opaline': '+op', 'f_dark': 'Dd', 'f_parblue': '+aq', 'm_dark': 'Dd', 'm_parblue': '+tq'})
+    return inp
+for k in (3, 5, 7, 9): dreq[f'het{k}'] = many_het(k)
+
 T0 = time.time()
-R = php({'crosses': creq, 'gametes': greq, 'families': freq, 'paths': not quick})
+R = php({'defaults': dreq, 'crosses': creq, 'gametes': greq, 'families': freq, 'paths': not quick})
 
 T1 = time.time()
 # ---- 配偶子の照合 ----
@@ -467,6 +479,13 @@ for name, (locus, alleles, sl, people, target, _) in FAM.items():
         check('8. 何も分からない個体は、確定にならない', max(exp.values()) < 0.5 and max(gotk.values()) < 0.5, f'{name}: {dict(gotk)}')
 
 T2 = time.time()
+# ---- 既定の経路 ----
+for did, d in R['defaults'].items():
+    om = d['omitted'] or 0.0
+    check('2・3. 既定の経路: 一覧の和 + 省いた分 = 1（黙って捨てない）', abs(d['genotypeSum'] + om - 1) < EPS and abs(d['phenotypeSum'] + om - 1) < EPS, f'{did}: 一覧 {d["genotypeSum"]} 省略 {d["omitted"]}')
+check('2・3. 既定の経路: 組み合わせの少ない交配は全部が一覧に載る', all(R['defaults'][f'het{k}']['omitted'] is None for k in (3, 5)), str({k: R['defaults'][f'het{k}'] for k in (3, 5)}))
+check('2・3. 既定の経路: 省くときは省いた確率を申告する', R['defaults']['het9']['omitted'] is not None and R['defaults']['het9']['omitted'] > 0, str(R['defaults']['het9']))
+
 # ---- メタモルフィック ----
 def dist(cid):
     d = defaultdict(float)

@@ -23,6 +23,7 @@ MUTANTS = [
     ('常染色体の W 表記を受け入れる', "if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;", ""),
     ('家系推定の正規化を落とす', "'probability' => round($p / $total * 100, 1)", "'probability' => round($p * 100, 1)"),
     ('家系推定の事前分布を偏らせる（ヘテロの係数 2 を落とす）', "($al[0] === $al[1] ? 1 : 2) * $freq[$al[0]] * $freq[$al[1]]", "$freq[$al[0]] * $freq[$al[1]]"),
+    ('組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く', "$noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;", "$noFilter = !empty($input['no_filter']); $combos = 0;"),
     ('登録データの野生型を確定扱いに戻す', "if (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) $known = null;", ""),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()

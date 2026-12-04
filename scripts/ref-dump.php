@@ -29,6 +29,16 @@ foreach ($req['crosses'] ?? [] as $id => $input) {
         'phenotype' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
     ];
 }
+// 既定の経路（画面と同じ。no_filter を付けない）: 一覧の和と、省いた分の申告だけを返す
+foreach ($req['defaults'] ?? [] as $id => $input) {
+    $r = $calc->calculateOffspring($input);
+    $out['defaults'][$id] = [
+        'genotypeSum' => array_sum(array_column($r['genotype'] ?? [], 'probability')),
+        'phenotypeSum' => array_sum(array_column($r['phenotype'] ?? [], 'probability')),
+        'omitted' => $r['omitted']['probability'] ?? null,
+        'rows' => count($r['genotype'] ?? []),
+    ];
+}
 foreach ($req['gametes'] ?? [] as $id => $g) {
     $out['gametes'][$id] = match ($g['kind']) {
         'Zmale' => GametesGenerator::generateZLinkedMale($g['h1'], $g['h2']),

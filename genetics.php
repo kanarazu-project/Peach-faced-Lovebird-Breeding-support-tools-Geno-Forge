@@ -2986,6 +2986,10 @@ class FamilyEstimatorV3
 class GeneticsCalculator
 {
     /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
+    /** 子の遺伝子型の組み合わせがこの数以下なら全部を列挙する。超えるときは LIST_THRESHOLD 未満を一覧から省き、省いた確率を結果に載せる */
+    private const LIST_LIMIT = 60000;
+    private const LIST_THRESHOLD = 0.0001;
+
     public const LOCUS_FIELDS = [
         'parblue' => 'parblue', 'dark' => 'dark', 'violet' => 'vio',
         'fallow_pale' => 'flp', 'fallow_bronze' => 'flb', 'pied_dom' => 'pidom', 'pied_rec' => 'pirec',
@@ -3284,8 +3288,12 @@ class GeneticsCalculator
 
         // 結果を組み合わせる
         // v7.3.15: no_filterオプションで確率フィルタリングを無効化可能
-        $noFilter = !empty($input['no_filter']);
-        $PROB_THRESHOLD = $noFilter ? 0 : 0.0001;
+        // 組み合わせの数が LIST_LIMIT 以下なら全部を列挙する（確率の和は1）。それを超えるときだけ、確率が LIST_THRESHOLD 未満の
+        // 遺伝子型を一覧から省き、省いた分の確率を omitted に載せる（黙って捨てない）。no_filter なら常に全部
+        $combos = count($autosomal1Results) * (count($zLinkedResults['male']) + count($zLinkedResults['female']))
+            * array_product(array_map('count', $independentLoci));
+        $noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;
+        $PROB_THRESHOLD = $noFilter ? 0 : self::LIST_THRESHOLD;
         $maleResults = $this->enumerateCombinationsV7(
             $autosomal1Results,
             $zLinkedResults['male'],
@@ -3372,6 +3380,11 @@ class GeneticsCalculator
             'results' => $genotypeResults,
             'linkage_mode' => true,
         ];
+        // 一覧から省いた分（組み合わせが多すぎるときだけ）。表現型・遺伝子型の一覧の和 + omitted.probability = 1
+        $listed = array_sum(array_column($genotypeResults, 'probability'));
+        if (!$noFilter && $listed < 1 - 1e-9) {
+            $result['omitted'] = ['probability' => 1 - $listed, 'threshold' => self::LIST_THRESHOLD, 'combinations' => $combos];
+        }
         // 入力の読み替え（表記のそろえ）と、結果が依存する仮定（不明な情報の扱い）
         if ($notices) $result['notices'] = $notices;
         if ($assumptions) $result['assumptions'] = $assumptions;
