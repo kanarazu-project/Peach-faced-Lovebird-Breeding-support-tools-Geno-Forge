@@ -2688,6 +2688,42 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
     });
 
+    // Test 22-33: ユーメラニン変異どうしの組み合わせの色は、見た目から遺伝子型を決めない（Lovebirds Compendium p.266。乗換えの cinnamon-ino は例外、p.267）
+    $reg('Eumelanin combinations: not read back from the look; cinnamon-ino is the recognisable exception', function () {
+        $est = new GenotypeEstimator();
+        $conf = function (string $colour) use ($est) {
+            $r = $est->estimate('male', $colour, 'black', 'none', false);
+            return [array_column($r['loci'], 'confidence', 'locusKey'), $r['eumelaninCombination']];
+        };
+        [$pc, $pcLoci] = $conf('pied_dom_cinnamon_green');
+        [$ci, $ciLoci] = $conf('cinnamon_ino_green');
+        [$cg, $cgLoci] = $conf('cinnamon_green');
+        $b = fn(string $sex, string $colour) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour]];
+        $fam = (new FamilyEstimatorV3())->estimate(['sire' => $b('male', 'pied_dom_cinnamon_green')], 'sire');
+        $famCin = array_column(array_values(array_filter($fam['loci'], fn($l) => $l['locusKey'] === 'cinnamon'))[0]['candidates'], 'probability', 'genotype');
+        $asm = fn(string $colour) => array_column((new GeneticsCalculator())->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => $colour, 'm_mode' => 'phenotype', 'm_baseColor' => 'green'])['assumptions'] ?? [], 'code');
+        $defined = 0; $flagged = 0;
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $def) {
+            $n = count(array_intersect(array_keys($def['genotype']), AgapornisLoci::EUMELANIN_LOCI));
+            if ($n >= 2) { $defined++; if (AgapornisLoci::eumelaninCombination($def['genotype'])) $flagged++; }
+        }
+        $checks = [
+            'dominant pied cinnamon: both loci left open' => $pc['pied_dom'] === 0 && $pc['cinnamon'] === 0 && $pcLoci === ['cinnamon', 'pied_dom'],
+            'cinnamon-ino (crossing-over) stays determined' => $ci['cinnamon'] === 100 && $ci['ino'] === 100 && $ciLoci === [],
+            'a single eumelanin mutation stays determined' => $cg['cinnamon'] === 100 && $cgLoci === [],
+            'family inference does not use the colour for those loci' => count($famCin) === 3,
+            'calculator reports the assumption for the combination only' => in_array('eumelanin_combination', $asm('pied_dom_cinnamon_green'), true)
+                && !in_array('eumelanin_combination', $asm('cinnamon_ino_green'), true) && !in_array('eumelanin_combination', $asm('cinnamon_green'), true),
+            '40 defined colours have two eumelanin loci; 36 are flagged (4 cinnamon-ino are not)' => $defined === 40 && $flagged === 36,
+            'the genotype is kept: a hidden mutation is still inherited' => (function () {
+                $r = (new GeneticsCalculator())->calculateOffspring(['f_dil' => 'dildil', 'f_ino' => 'inoino', 'm_dil' => 'dildil', 'm_ino' => 'inoW', 'no_filter' => 1]);
+                return count($r['genotype']) > 0 && count(array_filter($r['genotype'], fn($g) => $g['genotype']['dil'] !== 'dil/dil')) === 0;
+            })(),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . " defined=$defined flagged=$flagged " . json_encode($pcLoci) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

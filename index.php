@@ -1852,6 +1852,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     <?php if ($result && !empty($result['loci'])): ?>
                     <div class="output-panel" style="margin-top:1rem;">
                         <div class="output-header"><span class="output-title">🧬 <?= t('estimation_result') ?></span></div>
+                        <?php if (!empty($result['eumelaninCombination'])): ?>
+                        <div class="warning-box" id="est-eumelanin" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('est_eumelanin_combination'), ['{loci}' => implode(' + ', array_map(fn($x) => AgapornisLoci::LOCI[$x]['name'][$lang === 'ja' ? 'ja' : 'en'], $result['eumelaninCombination']))])) ?></div>
+                        <?php endif; ?>
                         <?php foreach($result['loci'] as $l): ?>
 <?php
     $isConfirmed = $l['isConfirmed'] ?? false;

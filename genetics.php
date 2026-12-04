@@ -321,6 +321,32 @@ final class AgapornisLoci
             && !in_array($form('ino'), self::genotypeData()['colorName']['inoGenotypes'], true);
     }
 
+    /**
+     * ユーメラニン（黒い色素）を減らす変異の座位。出典: Van den Abeele (2016) Lovebirds Compendium p.266「Classification of lovebird mutations」
+     * の一覧のうち、このシミュレータが扱うもの（SL ino・pallid は ino 座位、marbled は edged 座位）。
+     * 出典は、これらどうしの組み合わせを「ほとんど見分けられない」とし、乗換えで成り立つ cinnamon-ino・cinnamon-pallid は
+     * 「はっきり見分けられる」として例外にしている（p.267）。docs/evidence.md 2節。
+     */
+    public const EUMELANIN_LOCI = ['ino', 'cinnamon', 'fallow_pale', 'fallow_bronze', 'dilute', 'edged', 'pied_dom', 'pied_rec'];
+    private const EUMELANIN_RECOGNISABLE_COMBINATION = ['cinnamon', 'ino'];
+
+    /**
+     * 遺伝子型が表現しているユーメラニン変異の座位を返す。2つ以上（見分けられる例外の組だけの場合を除く）なら「見分けにくい組み合わせ」。
+     * そうでなければ空の配列。逆推定（見た目から遺伝子型を読む処理）が、これらの座位について結論を出さないために使う。
+     */
+    public static function eumelaninCombination(array $genotype): array
+    {
+        $loci = self::genotypeData()['loci'];
+        $expressed = [];
+        foreach (self::EUMELANIN_LOCI as $l) {
+            $g = isset($genotype[$l]) ? self::canonicalGenotype($l, (string)$genotype[$l]) : null;
+            if ($g !== null && ($loci[$l]['genotypes'][$g]['phenoForm'] ?? null) !== null) $expressed[] = $l;
+        }
+        if (count($expressed) < 2) return [];
+        $sorted = $expressed; sort($sorted);
+        return $sorted === self::EUMELANIN_RECOGNISABLE_COMBINATION ? [] : $expressed;
+    }
+
     /** バイオレット1因子のグリーンと紛れるダークの遺伝子型（ダーク1因子） */
     private const DARK_CONFUSED_WITH_VIOLET = 'Dd';
 
@@ -2345,6 +2371,9 @@ class FamilyEstimatorV3
         if ($def === null) return null;
         $form = fn(string $l) => isset($def[$l]) ? ($data['loci'][$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null;
         $defForm = $form($locusKey);
+        // ユーメラニン変異どうしの組み合わせの色は、どの変異が入っているかを見た目から決められない（Compendium p.266）。
+        // その色名の個体については、ユーメラニン変異の座位を観察として使わない
+        if (in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true) && AgapornisLoci::eumelaninCombination($def)) return null;
         if ($locusKey === 'violet') {
             if ($defForm !== null) return ['type' => 'expressed'];
             // 出ていないと言えるのはパーブルー系だけ（バイオレットアクアなどが別の色として定義されている）。
@@ -3271,6 +3300,7 @@ class GeneticsCalculator
         if (count(AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkness]) ?? []) > 1) {
             $assumptions[] = ['code' => 'dark_not_violet', 'parent' => $side];
         }
+        if (AgapornisLoci::eumelaninCombination($geno)) $assumptions[] = ['code' => 'eumelanin_combination', 'parent' => $side];
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
         return $geno;
     }
@@ -5064,6 +5094,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
         
         // 結果をフォーマット
         $results = [];
+        $eumelanin = AgapornisLoci::eumelaninCombination($genotype);
         foreach (AgapornisLoci::LOCI as $locusKey => $config) {
             $locusName = $isJa ? ($config['name']['ja'] ?? $locusKey) : ($config['name']['en'] ?? $locusKey);
             $isSexLinked = $config['sex_linked'] ?? false;
@@ -5081,6 +5112,9 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
                 $darks = AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkFactor]) ?? [];
                 if (count($darks) > 1) [$confidence, $isConfirmed, $alternatives] = [50, false, $darks];
             }
+            // ユーメラニン変異どうしの組み合わせの色: その座位は見た目から決められない（色名どおりとは言い切らない）
+            $caveat = in_array($locusKey, $eumelanin, true) ? 'eumelanin_combination' : null;
+            if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];
 
             $results[] = [
                 'locusKey' => $locusKey,
@@ -5090,6 +5124,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
                 'confidence' => $confidence,
                 'alternatives' => $alternatives,
                 'isSexLinked' => $isSexLinked,
+                'caveat' => $caveat,
             ];
         }        
         return [
@@ -5099,6 +5134,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             'colorName' => $isJa ? ($colorDef['ja'] ?? $baseColor) : ($colorDef['en'] ?? $colorDef['albs'] ?? $baseColor),
             'eyeColor' => $colorDef['eye'] ?? $eyeColor,
             'loci' => $results,
+            'eumelaninCombination' => $eumelanin,
             'splitPossibilities' => $this->calculateSplitPossibilities($genotype, $isFemale, $isJa),
         ];
     }

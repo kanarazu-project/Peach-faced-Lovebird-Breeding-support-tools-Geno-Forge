@@ -123,10 +123,10 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,202 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,238 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,418 | Debug test suite |
-| index.php | 2,360 | Main UI + JS constant injection |
+| debug_test.php | 3,454 | Debug test suite |
+| index.php | 2,363 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
@@ -274,6 +274,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `no_hidden_splits`: colour input says nothing about recessive genes the bird carries; the calculation assumes none.
 - `ino_dark_unknown`: an INO bird's dark factor is not visible; the calculation uses `dd`.
 - `dark_not_violet`: colour input of a green-series colour with one dark factor; the bird may instead be a single-factor violet green (see *Dark green that may be violet* below).
+- `eumelanin_combination`: colour input of a colour that combines two or more eumelanin mutations (see *Combinations of eumelanin mutations* below).
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `record_as_entered`: "from database" input uses the registered genotype as it is. A registered record cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
@@ -326,6 +327,12 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - `FamilyEstimatorV3`: the observation allows both. Green × green with a dark-green-looking chick is no longer a contradiction (the chick is `dd` and carries violet).
 - Offspring calculation with colour input: computed as `Dd`, and the assumption `dark_not_violet` is shown.
 - Not affected: the darkness field set to `sf` / `df` (the user's statement), the parblue series, two dark factors (olive).
+
+**Combinations of eumelanin mutations.** The source lists the mutations that reduce the dark pigment and says their combinations are practically unrecognisable; combinations made by crossing-over such as cinnamon-ino are named as clearly recognisable (*Lovebirds Compendium* pp.266–267; `docs/evidence.md` 2). Of the loci here these are `ino` (SL ino, pallid), `cinnamon`, `fallow_pale`, `fallow_bronze`, `dilute`, `edged` (marbled), `pied_dom` and `pied_rec` (`AgapornisLoci::EUMELANIN_LOCI`). When a colour expresses two or more of them, other than cinnamon with ino/pallid (`eumelaninCombination()`), the look does not tell which mutations are present:
+- `GenotypeEstimator`: those loci get confidence 0 and the page says why (they were "confirmed").
+- `FamilyEstimatorV3`: the colour is not used as an observation for those loci.
+- Offspring calculation with colour input: computed with the genotype the name states, and the assumption `eumelanin_combination` is shown.
+- 36 of the 314 defined colours are such combinations (dominant pied with cinnamon, pallid or edged). The genotype itself is never changed: the calculation carries every locus.
 
 In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, child entered as one dark factor → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
 
@@ -462,14 +469,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 145 (PHP 115 + JS 30) |
+| Total Tests | 146 (PHP 116 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (32): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series
+- PHP Regression tests (33): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
