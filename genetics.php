@@ -300,7 +300,7 @@ final class AgapornisLoci
      * 定義に無い組み合わせの色名の部品（この順に並べ、最後に基本色の名前を置く）。
      * allele の変異アレルを、mode=all なら全アレルが、mode=any なら1つでも、mode=het なら一部だけ（ヘテロ）持つと付く。
      * 名前は色の署名（colorSignature）と1対1にする: 署名に入る座位は必ず名前に出し、署名から外れる座位（INO のダーク）は出さない。
-     * INO がファロー・ダイリュート・エッジド・バイオレットの見た目を消すかは一次資料で確かめていないので、同じ色とは扱わず、名前にも出す。
+     * INO × バイオレットは AGASSCOM に「見えない」との記述があるが、原データ・原典が未確認（docs/evidence.md、水準 C）。ファロー・ダイリュート・エッジドは記述なし（水準 D）。どれも同じ色とは扱わず、名前にも出す。
      * noIno: INO の発現時は付けない（シナモンは「シナモンイノ」の基本色名になり、パリッドは INO と同時には表現しない）。parblueOnly: パーブルー系列だけ。parblueName: パーブルー系列での名前。eye: 目の色。
      * generateColorName と birds.js（GENOTYPE_DATA.colorName 経由）が同じこの表で名前を作る。
      */

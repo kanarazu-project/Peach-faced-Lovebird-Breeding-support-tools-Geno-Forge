@@ -55,6 +55,7 @@ See docs/llm-software-design-constitution.md.
 ## 文書（docs）
 - 遺伝のデータ・判定・注入に触れる作業では、先に docs/ssot.md を読み、そこに書かれた正本の地図と規則に従え。
 - 設計判断・危険領域・報告の形では、先に docs/llm-software-design-constitution.md を読み、そこに書かれた規則に従え。
+- 遺伝の事実・数値の典拠を調べるとき、採否を決めるときは、先に docs/evidence.md を読み、そこに書かれた証拠水準と記録の形に従え。
 - レビューでは、先に docs/llm-harness-review-rubric.md を読み、そこに書かれた基準に従え。
 - ハーネスの失敗が起きたら、docs/harness-corrections.md に1行追記し、実証された教訓だけを規則・テスト・hook・規則表へ昇格せよ。
 - 作業計画は docs/PLANS.template.md の形で PLANS.md に書け。
