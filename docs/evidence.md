@@ -34,19 +34,79 @@
 - 採否: **「INO がバイオレットを隠す」を、色の署名（`COLOR_LOCI_HIDDEN_BY_INO`）には入れない。** 理由: 水準 C で、原データも原典も未確認。入れると「バイオレットルチノー」と「ルチノー」が同じ色キーになり、後で覆ったときに記録の色キーが変わる。
   いまの実装は AGASSCOM の記述と矛盾しない: 遺伝子型は消えず（交配計算は全座位を運ぶ）、INO の個体の逆推定はバイオレットについて何も結論しない（`GenotypeEstimator::phenotypeConfidence`・`FamilyEstimatorV3::observation`）。
   食い違うのは名前だけで、AGASSCOM が「見えない」とする個体を「バイオレットルチノー」と呼ぶ。これは遺伝子型の命名で、見分けられるという主張ではない。
-- 確定に要るもの: D'Angieri（1997）の該当頁、または Van den Abeele（Lovebirds Compendium / OGVZW）の記述。本を持つ人が該当箇所を見れば確定する。
+- Lovebirds Compendium の照合（2026-12-04、全 769 頁を文字起こしして検索し、該当頁は画像でも確認）: **INO とバイオレットの組み合わせの見た目を書いた箇所は無い。**
+  間接の手がかりは1つ: p.560 は、バイオレットターコイズを A. roseicollis で組み合わせられる変異として "marbled, bronze fallow, pale fallow, pallid, cinnamon, dilute, recessive pied and dominant pied" を挙げ、pallid は入るが SL ino は入らない。AGASSCOM の記述（INO では見えず、パリッドでは見える）と矛盾しないが、書かれていないというだけで、水準は C のまま。
+- 確定に要るもの: D'Angieri（1997）の該当頁。本を持つ人が epistasis の節を見れば確定する。
 
-## 2. INO × ペールファロー・ブロンズファロー・ダイリュート・エッジド（marbled）
+## 2. INO × ペールファロー・ブロンズファロー・ダイリュート・エッジド（marbled）・パイド
 
-- 証拠水準: **D（UNKNOWN）**。見分けについての記述を見つけていない。AGASSCOM の同じ頁は、ペールファロー（roseicollis）・ブロンズファロー（personatus）・Japanese dilute を "Weak Factors"（弱い因子）として挙げるだけで、INO との組み合わせの見た目は書いていない。
-- 採否: 同じ色にまとめない。逆推定で結論を出さない。現行のまま。
+- 出典: Van den Abeele, D. (2016). *Lovebirds Compendium – genus Agapornis*, pp.266–267 "Classification of lovebird mutations"（頁を確認）。
+- 原文:
+  - p.266: "combinations of eumelanin mutations are not accepted. All of these mutations reduce the dark pigment present and the combinations of these are practically unrecognizable."
+  - p.266 のユーメラニン変異の一覧: NSL ino、pastel、dark eyed clear、bronze fallow、**SL ino**、**pallid**、**marbled**、**dilute**、**pale fallow**、dun fallow、**cinnamon**、**recessive pied**、**dominant pied**、mottle、dominant edged、euwing、misty、faded、pale。
+  - p.266: "Keep this list in mind and realize that it is better not to combine these mutations. An unrecognizable mutation has no use"
+  - p.267: "What is possible are crossing-overs (cinnamon-ino, opaline-ino, opaline-pallid, opaline-cinnamon, cinnamon-pallid). These are clearly recognizable and should not pose a problem."
+  - p.267（羽の構造の変異: dark factor・violet・slaty・crested）: "These can be combined. Combinations of these mutations with eumelanin or psittacine mutations are also possible."
+- 証拠水準: **B**（以前は D）。ただし書かれているのは「ユーメラニン変異どうしの組み合わせは、ほとんど見分けられない」という**一般の記述**で、INO + ダイリュートなど個別の組の見た目（ルチノーと同じに見えるのか）は書かれていない。
+- 採否: **同じ色にまとめない。逆推定で結論を出さない。現行のまま。** 理由: 「見分けられない」は「どの変異が入っているか分からない」という意味で、「ルチノーと同じ色」とは書いていない。現行の逆推定（INO の個体では ino・parblue 以外を結論しない）は、この記述と矛盾しない。
+- この記述から分かる現行の範囲外の点（実装は変えていない。判断待ち）:
+  - INO に限らず、ユーメラニン変異を2つ以上持つ個体（シナモン + ダイリュート、パリッド + パイドなど）も「ほとんど見分けられない」。色の定義 314 色のうち 40 色がこの組み合わせ（うちシナモンイノ 4 色は p.267 が「はっきり見分けられる」とする例外）。名前を付けて表示しているが、見た目から逆に決められるとは言えない。
+  - このシミュレータはレセッシブパイド・ドミナントパイドもユーメラニン変異として扱う必要がある（p.266 の一覧に入っている）。
+
+## 2b. INO × ダーク因子
+
+- 出典と原文（Lovebirds Compendium、頁を確認）:
+  - p.264（パネットスクエアの例）: "a male SL ino green with one dark factor (is not visible by looking at the colour)"
+  - pp.387–388: SL ino では変形した小さなメラノソームが残り、"there is still a blue hue on the rump. This is the result of these remnant pigments. The presence of any dark factors will therefore also be enhanced."
+- 証拠水準: **B**。OGVZW の FAQ（2023、同じ著者）と同じ内容で、書籍でも確認できた。
+- 採否: 採用済み（`COLOR_LOCI_HIDDEN_BY_INO = ['dark']`）。体色では見えず、腰の青みにだけ出る。
+
+## 2c. バイオレット（グリーン系での見え方、1因子と2因子）
+
+- 出典と原文（Lovebirds Compendium "Violet"、pp.551–560、頁を確認）:
+  - p.551: "the bird will have a clearly different green colour than the wild type. The birds seem to be a darker green and clearly have a violet blue hue across the feathers. These birds are described as 'violet factored' green"
+  - p.551: "there is a visual difference between birds with one violet factor and birds with two violet factors."
+  - p.552: "Green birds with a violet factor are not admitted at shows, because they might create confusion"
+  - p.554–555: "SF violet green looks practically the same as a D green bird. There is some extra blue hue on the green plumage and if the birds normally have a blue rump colour (A. roseicollis, …) this will be more violet than normal." / "DF violet green looks like a D green with one violet factor."
+  - p.558: "There is a clear visual distinction between SF violet turquoise and DF violet turquoise A. roseicollis."
+  - 名前の付け方: "SF violet green"・"DF violet green"・"SF violet D green (violet factored green)"。"violet turquoise" は「ダーク1因子＋バイオレット1〜2因子」（SF violet D turquoise・DF violet D turquoise）に使う。
+- 証拠水準: **B**（以前は D）。
+- 分かったこと:
+  - グリーン系のバイオレットは**野生型のグリーンとは違って見える**が、**ダーク1因子のグリーン（D green）とほとんど同じに見える**。
+  - 1因子（SF）と2因子（DF）は見分けられる。
+- 採否:
+  - 色の署名で Vv・VV をグリーンと別の色にしている点、SF と DF を別にしている点 → 出典と合う。現行のまま。
+  - 逆推定で、グリーン系の個体から `vv` と結論しない点 → 出典と合う（紛らわしいと明記）。現行のまま。
+  - **現行と合わない点（実装は変えていない。判断待ち）**:
+    1. 見た目が「ダークグリーン」の個体を、現行は `Dd` と確定で読む（`resolveDarkGenotype`）。出典に従えば、`dd` + バイオレット1因子の可能性がある（腰の色で見分けられるかは「more violet than normal」とあるだけ）。
+    2. 国際名: 出典は1因子を "SF violet" と書く。現行の `internationalName` は1因子を "violet"、2因子を "DF violet" と書く。
+    3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
 
 ## 3. dark–parblue の組換え率
 
 | 出典 | 値 | 該当箇所・原文 | 水準 |
 |---|---|---|---|
-| Van den Abeele, D. (2016). *Lovebirds Compendium – genus Agapornis*, p.231 | 7% | "On an autosomal chromosome: Dark factor and blue: 7%"（「ラブバードで分かっている乗換えの割合」の一覧の中） | B（頁を確認。測り方・個体数の記載なし） |
-| AGASSCOM, *Genetics*, 節 "Crossing Over And Linkage"（D'Angieri 1997 を引く） | 1.10% | "Theoretically, we expect Dark Pastels (DDpp) at a rate of 1/16, or 6.25%. We have observed that their real frequency is 1/93, or 1.07%. A crossing rate of 1.07% means that approximately 1.10% was crossed over. So we have Dp = 0.55% and dP = 0.55%, yielding a sum of 1.10%. Thus 98.90% experienced no crossing over." | C（観察は「93 分の 1」の1行だけ。総数・交配の数・判定方法の記載なし） |
+| Lovebirds Compendium p.231 "Crossing-over rates" | 7% | "On an autosomal chromosome: Dark factor and blue: 7%" | B（頁を確認） |
+| Lovebirds Compendium p.294 "Blue" | **14%** | "Genetically there is a 14% possibility of crossing-over, so 86% link gametes compared to 14% crossing-over gametes." | B（頁を画像で確認） |
+| AGASSCOM, *Genetics*, 節 "Crossing Over And Linkage"（D'Angieri 1997 を引く） | 1.10% | "We have observed that their real frequency is 1/93, or 1.07%. A crossing rate of 1.07% means that approximately 1.10% was crossed over. So we have Dp = 0.55% and dP = 0.55%" | C |
+
+### 3a. Compendium の中の食い違い（重要・判断待ち）
+
+**現行の実装（組換え率 7%）は、出典の計算例を再現しない。** 出典の p.294 は「乗換えを起こした配偶子が 14%」と明記し、p.294–295 の計算例はすべて 14% で書かれている。p.231 の「7%」は、組換え型の子の**片方の種類**の割合と一致する。
+
+| 交配（p.294–295） | 出典の表 | 組換え率 14% での計算 | 現行（7%）の計算 |
+|---|---|---|---|
+| D green/blue type 1 × blue | 7% green/blue、43% D green/blue type 1、43% blue、7% D blue | 7 / 43 / 43 / 7（一致） | 3.5 / 46.5 / 46.5 / 3.5 |
+| D green/blue type 2 × blue | 7% blue、43% D blue、43% green/blue、7% D green/blue type 1 | 一致 | 3.5 / 46.5 / 46.5 / 3.5 |
+| D green/blue type 1 × type 1 の DD blue | 0.5% | 0.07² = 0.49%（一致） | 0.035² = 0.12% |
+| D green/blue type 2 × type 2 | 18.49% green、6.02% green/blue、0.98% D green/blue type 1、36.98% type 2、0.49% blue … | 0.43² = 18.49%、2·0.43·0.07 = 6.02%、2·0.07² = 0.98%、2·0.43² = 36.98%、0.07² = 0.49%（すべて一致） | 合わない |
+
+- バイオレットの章（pp.555–560）の表（21.5% / 3.5%）も、14% で計算した値（43% と 7% をバイオレットの有無で半分ずつ）と一致する。
+- 同じ p.231 の Z 染色体の値（3%・30%・33%）は、配偶子全体に対する組換えの割合で、出典の計算例（ino–opaline: 親型 17.5% × 4、組換え型 7.5% × 4。cinnamon–ino: 組換え型 0.75% × 4）と合う。**dark–blue の「7%」だけが、組換え型の片方の種類の割合になっている**（p.231 の表の中で書き方がそろっていない）。
+- 見立て: 出典が意図する dark–blue の組換え率（配偶子全体に対する割合）は **14%**。根拠は p.294 の明記と、4つの表・バイオレットの章の表がすべて 14% で一致すること。
+- 採否: **まだ変えていない。** 「原典照合が完了するまで既存の組換え率を変更しない」という指示があり、変更は判断を仰ぐ。変えた場合の影響: `D aq / d +` × アクア → アクアダークが cis 46.5% → 43%、trans 3.5% → 7%。
+
+### 3b. AGASSCOM の 1.10%
 
 **AGASSCOM の導出の独立検算。** 交配は Example 8: ダークグリーン `DDPP` × アクア `ddpp` → F1 `DdPp`（D と P が同じ染色体。相は cis）、F1 どうしの交配で `DDpp` を数える。
 
@@ -59,17 +119,23 @@
 | 組換え率 r | P(DDpp) | 93 羽で 1 羽以上出る確率 |
 |---|---|---|
 | 1.10%（AGASSCOM の値） | 0.003%（33,058 羽に 1 羽） | 0.28% |
-| 7%（現行・Compendium） | 0.1225%（816 羽に 1 羽） | 10.8% |
+| 7%（現行） | 0.1225%（816 羽に 1 羽） | 10.8% |
+| 14%（Compendium p.294） | 0.49%（204 羽に 1 羽） | 36.7% |
 | 20.7%（1/93 からの点推定） | 1.075%（93 羽に 1 羽） | 63.4% |
 | 50%（独立） | 6.25%（16 羽に 1 羽） | 99.8% |
 
-- 不確かさ: 93 羽中 1 羽の比率の 95% 信頼区間（Clopper–Pearson）は 0.027%〜5.85%。r に直すと **3.3%〜48.4%**。7% は区間の中、1.10% は区間の外。
+- 不確かさ: 93 羽中 1 羽の比率の 95% 信頼区間（Clopper–Pearson）は 0.027%〜5.85%。r に直すと **3.3%〜48.4%**。7% と 14% は区間の中、1.10% は区間の外。
 - 検算が置いている前提（原文に記載なし）: 93 が F2 の総数であること、F1 がすべて cis であること、`DDpp`（モーブ）を見た目で `Ddpp` と区別して数えたこと、雌雄で組換え率が同じであること。
-- 採否: **7% を変えない。** 理由: (1) AGASSCOM の 1.10% は、同じ頁の観察値から正しく導くと出てこない。(2) 観察値そのもの（1/93）は 7% と矛盾しない。(3) 1 羽の観察では 3.3%〜48.4% の幅でしか絞れず、7% を置き換える根拠にならない。(4) Compendium の 7% は水準 B。
-- 確定に要るもの: D'Angieri（1997）の該当頁（93 の内訳と数え方）、または Compendium の 7% の元になった観察。
+- 採否: **1.10% は採らない。** 理由: (1) 同じ頁の観察値から正しく導くと出てこない。(2) 1 羽の観察では 3.3%〜48.4% の幅でしか絞れない。観察値そのもの（1/93）は 7% とも 14% とも矛盾しない。
+- 確定に要るもの: D'Angieri（1997）の該当頁（93 の内訳と数え方）。
 
 ## 4. D'Angieri (1997) の原著
 
 - 書誌: D'Angieri, Alessandro (1997). *The Colored Atlas of Lovebirds: Agapornis: More Than a Hobby, a Passion!* T.F.H. Publications, Neptune, NJ. 192 頁。ISBN 978-0-7938-0473-3。挿画 Rossano D'Angieri。（書店の書誌と Google Books の書誌で確認。本文は未確認）
 - 調査の結果: **本文に当たれていない。** Web 検索では書誌と古書の出品だけが見つかり、本文の閲覧・検索ができる場所は見つからなかった。この環境からは archive.org・openlibrary.org に接続できない（ネットワークの許可外）。
 - したがって、AGASSCOM が引く記述（エピスタシス、1/93、パリッドと INO の対立遺伝子）が原著にどう書かれているかは **未確認**。本を持つ人が、crossing-over と epistasis の節を見れば確定する。
+- Lovebirds Compendium が D'Angieri に触れる箇所（照合済み）: p.250（2007 年の *The Encyclopedia of Agapornis*）、p.552（バイオレットの起源をデンマークとする出典として *Colored Atlas of Lovebirds*）、p.618（写真の出典）、参考文献。乗換えやエピスタシスについて D'Angieri を引く箇所は無い。
+
+## 5. 照合に使った資料の扱い
+
+Lovebirds Compendium の PDF（769 頁、画像のみ）は利用者から提供を受け、作業用の場所で文字起こしして検索した。書籍のファイルと文字起こしはリポジトリに入れていない。頁番号は書籍に印刷された番号。
