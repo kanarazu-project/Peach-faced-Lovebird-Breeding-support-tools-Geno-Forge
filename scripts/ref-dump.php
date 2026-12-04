@@ -1,0 +1,55 @@
+<?php
+/**
+ * 独立検算（scripts/ref-check）のための出力係。遺伝の計算はしない。
+ * 標準入力の JSON（交配の入力・家系図・配偶子の入力）を本番の計算（genetics.php）へそのまま渡し、結果を JSON で返す。
+ * 検算の式は scripts/ref-check（Python）にだけあり、genetics.php の関数を使わない。
+ */
+require_once __DIR__ . '/../genetics.php';
+$req = json_decode(stream_get_contents(STDIN), true);
+$out = [];
+
+// 語彙（座位・アレルの名前、入力欄の名前、連鎖群の並び、組換え率）。規則ではなく名前の表
+$data = AgapornisLoci::genotypeData();
+$out['vocab'] = [
+    'loci' => array_combine(array_keys($data['loci']), array_map(fn($l, $k) => ['wild' => AgapornisLoci::wildAllele($k), 'sexLinked' => $l['sexLinked'],
+        'alleles' => array_values(array_unique(array_merge(...array_values(array_map(fn($g) => $g['alleles'], $l['genotypes'])))))], $data['loci'], array_keys($data['loci']))),
+    'fields' => GeneticsCalculator::LOCUS_FIELDS,
+    'groups' => array_map(fn($g) => $g['loci'], AgapornisLoci::LINKAGE_GROUPS),
+    'rates' => AgapornisLoci::RECOMBINATION_RATES,
+];
+
+$calc = new GeneticsCalculator();
+foreach ($req['crosses'] ?? [] as $id => $input) {
+    $r = $calc->calculateOffspring($input + ['no_filter' => 1]);
+    $out['crosses'][$id] = [
+        'error' => $r['error'] ?? null,
+        'errors' => array_column($r['errors'] ?? [], 'code'),
+        'assumptions' => array_column($r['assumptions'] ?? [], 'code'),
+        'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
+        'phenotype' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
+    ];
+}
+foreach ($req['gametes'] ?? [] as $id => $g) {
+    $out['gametes'][$id] = match ($g['kind']) {
+        'Zmale' => GametesGenerator::generateZLinkedMale($g['h1'], $g['h2']),
+        'Zfemale' => GametesGenerator::generateZLinkedFemale($g['h1']),
+        'A1' => GametesGenerator::generateAutosomal1($g['h1'], $g['h2']),
+    };
+}
+foreach ($req['families'] ?? [] as $id => $f) {
+    $r = (new FamilyEstimatorV3())->estimate($f['map'], $f['target']);
+    foreach ($r['loci'] as $l) {
+        if ($l['locusKey'] === $f['locus']) {
+            $out['families'][$id] = ['candidates' => array_column($l['candidates'], 'probability', 'genotype'), 'inconsistent' => !empty($l['inconsistent'])];
+        }
+    }
+}
+if (!empty($req['paths'])) {
+    $pf = new PathFinder();
+    foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+        $e = $pf->findPath((string)$key, true)['evaluation'] ?? null;
+        if ($e === null) continue;
+        $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']]))];
+    }
+}
+echo json_encode($out);

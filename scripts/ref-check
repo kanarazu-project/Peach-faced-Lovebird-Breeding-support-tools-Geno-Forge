@@ -1,0 +1,411 @@
+#!/usr/bin/env bash
+# 独立検算。本番（genetics.php）の交配計算・家系推定・繁殖計画を、本番の関数を使わない別の計算（下の Python）で計算し直して比べる。
+# 参照計算の根拠は定義だけ: 減数分裂（各区間の乗換えは独立）、メンデルの分離、ZW 型の性決定、ベイズの定理（家系図の総当たり）。
+# 本番から受け取るのは、名前の表（座位・アレル・入力欄）と計算結果だけ（scripts/ref-dump.php）。
+# 使い方: scripts/ref-check [--quick]   （--quick は繁殖計画の全色の再現を省く。pre-commit 用）
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+command -v php >/dev/null 2>&1 || { echo "NG   ref-check: php が無い"; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "NG   ref-check: python3 が無い"; exit 1; }
+exec python3 -I - "$root" "$@" <<'PY'
+import itertools, json, random, subprocess, sys, time
+from collections import defaultdict
+
+root, quick = sys.argv[1], '--quick' in sys.argv[2:]
+EPS = 1e-9
+
+# ---- 参照計算の前提（本番の表を読まずに、ここに書く。本番の表とは下で突き合わせる） ----
+# 連鎖群の座位の並びと、隣り合う座位の間の組換え率。README「連鎖」と genetics_summary.txt が挙げる値と同じ出どころ。
+REF_GROUPS = {'Z_linked': (['cinnamon', 'ino', 'opaline'], [0.03, 0.30]), 'autosomal_1': (['dark', 'parblue'], [0.07])}
+HAP_FIELDS = {'Z_linked': ('Z1', 'Z2'), 'autosomal_1': ('chr1', 'chr2')}
+PHASE_PARAM = {'Z_linked': 'z_phase', 'autosomal_1': 'a1_phase'}
+# 見た目で区別できない遺伝子型（繁殖計画の「目標の色が出た」の判定にだけ使う）。優性パイドは1因子と2因子が同じ色の定義に入る。
+SAME_LOOK = {'pied_dom': [('+', 'Pi'), ('Pi', 'Pi')]}
+
+def php(request):
+    p = subprocess.run(['php', 'scripts/ref-dump.php'], input=json.dumps(request), capture_output=True, text=True, cwd=root)
+    if p.returncode != 0 or not p.stdout.startswith('{'):
+        print('NG   ref-check: ref-dump.php が失敗: ' + (p.stderr or p.stdout)[:400]); sys.exit(1)
+    return json.loads(p.stdout)
+
+V = php({})['vocab']
+LOCI, FIELDS = V['loci'], V['fields']
+LOCUS_OF = {f: l for l, f in FIELDS.items()}
+LINKED = {l for g in REF_GROUPS.values() for l in g[0]}
+INDEP = [l for l in LOCI if l not in LINKED]
+fails, counts = [], defaultdict(int)
+
+def check(name, ok, detail=''):
+    counts[name] += 1
+    if not ok and len(fails) < 40: fails.append(f'{name}: {detail}')
+
+# ---- 減数分裂 ----
+def gametes(h1, h2, rates):
+    """2本の相同染色体から、区間ごとに独立に乗換えが起きるとして配偶子の分布を作る"""
+    out = defaultdict(float)
+    n = len(h1)
+    for start in (0, 1):
+        for xs in itertools.product((0, 1), repeat=n - 1):
+            p, strand, hap = 0.5, start, []
+            for i in range(n):
+                if i > 0:
+                    p *= rates[i - 1] if xs[i - 1] else 1 - rates[i - 1]
+                    strand ^= xs[i - 1]
+                hap.append((h1, h2)[strand][i])
+            out[tuple(hap)] += p
+    return dict(out)
+
+def bird_gametes(bird, group):
+    """個体（相の並べ方の重み付きの一覧）の、その連鎖群の配偶子。メスの Z は Z（息子へ）か W（娘へ）が半々で、組換えは無い"""
+    out = defaultdict(float)
+    for w, h1, h2 in bird[group]:
+        if h2 is None:
+            out[h1] += w * 0.5; out['W'] += w * 0.5
+        else:
+            for hap, p in gametes(h1, h2, REF_GROUPS[group][1]).items(): out[hap] += w * p
+    return dict(out)
+
+def offspring(father, mother):
+    """子の（性別・全座位の遺伝子型）の同時分布"""
+    parts = []
+    z = defaultdict(float)
+    for fg, fp in bird_gametes(father, 'Z_linked').items():
+        for mg, mp in bird_gametes(mother, 'Z_linked').items():
+            key = ('female', (fg,)) if mg == 'W' else ('male', tuple(sorted((fg, mg))))
+            z[key] += fp * mp
+    parts.append(z)
+    a = defaultdict(float)
+    for fg, fp in bird_gametes(father, 'autosomal_1').items():
+        for mg, mp in bird_gametes(mother, 'autosomal_1').items(): a[tuple(sorted((fg, mg)))] += fp * mp
+    parts.append(a)
+    for l in INDEP:
+        d = defaultdict(float)
+        for x in father[l]:
+            for y in mother[l]: d[tuple(sorted((x, y)))] += 0.25
+        parts.append(d)
+    dist = {(): 1.0}
+    for part in parts:
+        dist = {k + (g,): p * q for k, p in dist.items() for g, q in part.items()}
+    return {(k[0][0], k[0][1]) + k[1:]: p for k, p in dist.items()}   # (性別, Z, A1, 独立座位...)
+
+# ---- 入力の読み方（表記 → アレル）。アレルの名前は語彙の表から。規則は「メスの Z は1本」だけ ----
+def tokens(locus, s):
+    names = sorted(LOCI[locus]['alleles'] + ['W'], key=len, reverse=True)
+    out = []
+    while s:
+        t = next((n for n in names if s.startswith(n)), None)
+        if t is None: return None
+        out.append(t); s = s[len(t):]
+    return out
+
+def arrangements(pairs, phase=None):
+    """座位ごとのアレルの対から、相の並べ方（重み付き）を作る。ヘテロが2座位以上で相が分からなければ、等しい重みで全部"""
+    het = [i for i, (a, b) in enumerate(pairs) if a != b]
+    wilds = [LOCI[l]['wild'] for l in pairs_loci[len(pairs)]]
+    if phase in ('cis', 'trans') and len(het) == 2 and all(wilds[i] in pairs[i] for i in het):
+        h1, h2 = [], []
+        for i, (a, b) in enumerate(pairs):
+            if i in het:
+                mut = a if b == wilds[i] else b
+                first = phase == 'cis' or i == het[0]
+                h1.append(mut if first else wilds[i]); h2.append(wilds[i] if first else mut)
+            else: h1.append(a); h2.append(b)
+        return [(1.0, tuple(h1), tuple(h2))]
+    out = []
+    flips = list(itertools.product((0, 1), repeat=max(len(het) - 1, 0)))
+    for f in flips:
+        h1, h2 = [], []
+        for i, (a, b) in enumerate(pairs):
+            sw = i in het[1:] and f[het[1:].index(i)]
+            h1.append(b if sw else a); h2.append(a if sw else b)
+        out.append((1.0 / len(flips), tuple(h1), tuple(h2)))
+    return out
+pairs_loci = {3: REF_GROUPS['Z_linked'][0], 2: REF_GROUPS['autosomal_1'][0]}
+
+def read_bird(inp, sex, phases=None):
+    """本番の入力（入力欄名 → 表記、または連鎖群 → ハプロタイプ）を、参照計算の個体にする"""
+    bird, phases = {}, phases or {}
+    def pair(locus):
+        s = inp.get(FIELDS[locus])
+        w = LOCI[locus]['wild']
+        if s is None: return (w,) if (sex == 'female' and locus in REF_GROUPS['Z_linked'][0]) else (w, w)
+        t = tokens(locus, s)
+        return tuple(x for x in t if x != 'W')
+    for g, (loci, _) in REF_GROUPS.items():
+        if g in inp:
+            a, b = (inp[g][f] for f in HAP_FIELDS[g])
+            bird[g] = [(1.0, tuple(a[l] for l in loci), None if b is None else tuple(b[l] for l in loci))]
+        else:
+            ps = [pair(l) for l in loci]
+            if g == 'Z_linked' and sex == 'female': bird[g] = [(1.0, tuple(p[0] for p in ps), None)]
+            else: bird[g] = arrangements(ps, phases.get(g))
+    for l in INDEP: bird[l] = pair(l)
+    return bird
+
+def bird_key(bird, sex):
+    """相まで決まった個体を、子の分布の鍵と同じ形にする"""
+    (_, z1, z2), (_, a1, a2) = bird['Z_linked'][0], bird['autosomal_1'][0]
+    return (sex, (z1,) if z2 is None else tuple(sorted((z1, z2))), tuple(sorted((a1, a2)))) + tuple(tuple(sorted(bird[l])) for l in INDEP)
+
+def prod_key(sex, g):
+    """本番の結果の1行（性別・遺伝子型の表記）を、参照計算の鍵にする。表記は 'a|b|c/d|e|f'・'a/b' で、区切りで割るだけ"""
+    z = [tuple(h.split('|')) for h in g['Z_linked'].split('/') if h != 'W']
+    a = [tuple(h.split('|')) for h in g['autosomal_1'].split('/')]
+    return (sex, tuple(sorted(z)), tuple(sorted(a))) + tuple(tuple(sorted(g[FIELDS[l]].split('/'))) for l in INDEP)
+
+# ================= 0. 本番の表と参照計算の前提の突き合わせ =================
+for g, (loci, rates) in REF_GROUPS.items():
+    check('前提: 連鎖群の座位の並び', V['groups'][g] == loci, f'{g} {V["groups"][g]}')
+    for i, r in enumerate(rates):
+        check('前提: 隣り合う座位の組換え率', abs(V['rates'][f'{loci[i]}-{loci[i+1]}'] - r) < EPS, f'{loci[i]}-{loci[i+1]}')
+r1, r2 = REF_GROUPS['Z_linked'][1]
+check('前提: cin–op は干渉なしの合成 r1+r2−2·r1·r2', abs(V['rates']['cinnamon-opaline'] - (r1 + r2 - 2 * r1 * r2)) < EPS, str(V['rates']['cinnamon-opaline']))
+
+# ================= 1・6・7. 配偶子 =================
+rng = random.Random(20261204)
+def rand_allele(locus, p=0.5):
+    a = LOCI[locus]['alleles']; w = LOCI[locus]['wild']
+    return w if rng.random() > p else rng.choice([x for x in a if x != w] or [w])
+greq, gexp = {}, {}
+for i in range(120):
+    g = rng.choice(['Z_linked', 'autosomal_1'])
+    loci, rates = REF_GROUPS[g]
+    h1 = tuple(rand_allele(l) for l in loci); h2 = tuple(rand_allele(l) for l in loci)
+    greq[f'g{i}'] = {'kind': 'Zmale' if g == 'Z_linked' else 'A1', 'h1': dict(zip(loci, h1)), 'h2': dict(zip(loci, h2))}
+    gexp[f'g{i}'] = gametes(h1, h2, rates)
+# 3点交雑（3座位ともヘテロ）: 二重組換えは r1·r2、片側だけは r1(1−r2)・(1−r1)r2、組換えなしは (1−r1)(1−r2)。各2通りの配偶子に半分ずつ
+three = gametes(('cin', '+', 'op'), ('+', 'ino', '+'), [r1, r2])
+check('3点交雑: 組換えなし・単一・二重の比', all(abs(three[k] - v) < EPS for k, v in {
+    ('cin', '+', 'op'): (1 - r1) * (1 - r2) / 2, ('+', 'ino', '+'): (1 - r1) * (1 - r2) / 2,
+    ('cin', 'ino', '+'): r1 * (1 - r2) / 2, ('+', '+', 'op'): r1 * (1 - r2) / 2,
+    ('cin', '+', '+'): (1 - r1) * r2 / 2, ('+', 'ino', 'op'): (1 - r1) * r2 / 2,
+    ('cin', 'ino', 'op'): r1 * r2 / 2, ('+', '+', '+'): r1 * r2 / 2}.items()), str(three))
+greq['three'] = {'kind': 'Zmale', 'h1': dict(zip(REF_GROUPS['Z_linked'][0], ('cin', '+', 'op'))), 'h2': dict(zip(REF_GROUPS['Z_linked'][0], ('+', 'ino', '+')))}
+gexp['three'] = three
+greq['hen'] = {'kind': 'Zfemale', 'h1': dict(zip(REF_GROUPS['Z_linked'][0], ('cin', 'ino', '+')))}
+gexp['hen'] = {('cin', 'ino', '+'): 0.5, 'W': 0.5}
+
+# ================= 2〜6. 交配（乱数で作った親） =================
+def rand_bird(sex, form):
+    """参照計算の個体と、同じ個体を表す本番の入力を作る。form: 'hap'（相つき）/ 'str'（表記。相は入力しない）"""
+    inp, bird, phases = {}, {}, {}
+    for g, (loci, _) in REF_GROUPS.items():
+        hemi = g == 'Z_linked' and sex == 'female'
+        h1 = tuple(rand_allele(l, 0.45) for l in loci)
+        h2 = None if hemi else tuple(rand_allele(l, 0.45) for l in loci)
+        if form == 'hap':
+            f1, f2 = HAP_FIELDS[g]
+            inp[g] = {f1: dict(zip(loci, h1)), f2: None if hemi else dict(zip(loci, h2))}
+            bird[g] = [(1.0, h1, h2)]
+        else:
+            for i, l in enumerate(loci):
+                pr = [h1[i], 'W'] if hemi else rng.sample([h1[i], h2[i]], 2)
+                if not (hemi is False and pr[0] == pr[1] == LOCI[l]['wild'] and rng.random() < 0.5):   # 野生型は半分の確率で省く（省略＝野生型の取り決め）
+                    inp[FIELDS[l]] = ''.join(pr)
+            if hemi: bird[g] = [(1.0, h1, None)]
+            else:
+                ph = rng.choice([None, 'cis', 'trans'])
+                if ph: phases[g] = ph
+                bird[g] = arrangements(list(zip(h1, h2)), ph)
+    for l in INDEP:
+        pr = (rand_allele(l, 0.14), rand_allele(l, 0.14))
+        inp[FIELDS[l]] = ''.join(rng.sample(pr, 2)); bird[l] = pr
+    return inp, bird, phases
+
+creq, cexp = {}, {}
+N = 120 if quick else 400   # 前半は相つきの入力、後半は表記の入力
+for i in range(N):
+    form = 'hap' if i < N // 2 else 'str'
+    fi, fb, fph = rand_bird('male', form); mi, mb, mph = rand_bird('female', form)
+    inp = {}
+    for side, d, ph in (('f', fi, fph), ('m', mi, mph)):
+        for k, v in d.items(): inp[f'{side}_{k}'] = v
+        for g, p in ph.items(): inp[f'{side}_{PHASE_PARAM[g]}'] = p
+    creq[f'c{i}'] = inp; cexp[f'c{i}'] = offspring(fb, mb)
+
+# ================= 5・8. 成り立たない入力と、分からない入力 =================
+bad = {
+    'hen +ino': ({'m_ino': '+ino'}, 'female_heterozygous'), 'hen pldino': ({'m_ino': 'pldino'}, 'female_heterozygous'),
+    'hen +op': ({'m_opaline': '+op'}, 'female_heterozygous'), 'hen +cin': ({'m_cinnamon': '+cin'}, 'female_heterozygous'),
+    'cock inoW': ({'f_ino': 'inoW'}, 'male_hemizygous'), 'cock +W': ({'f_opaline': '+W'}, 'male_hemizygous'),
+    'no such allele': ({'f_parblue': 'xx'}, 'invalid_genotype'),
+    'unknown colour': ({'f_mode': 'phenotype', 'f_baseColor': 'no_such_colour', 'm_mode': 'phenotype', 'm_baseColor': 'green'}, 'colour_unknown'),
+    'no colour': ({'f_mode': 'phenotype', 'm_mode': 'phenotype', 'm_baseColor': 'green'}, 'colour_missing'),
+}
+for name, (inp, _) in bad.items(): creq['bad:' + name] = inp
+
+# ================= 9. 家系推定（総当たり） =================
+def family_posterior(alleles, sex_linked, people, target):
+    """people: 名前 → (性別, 父, 母, 観察=遺伝子型（アレルの並び）を受け入れるかの関数)。創始個体のアレルは等頻度で独立（本番が明示している仮定）"""
+    names = list(people)
+    def slots(n): return 1 if (sex_linked and people[n][0] == 'female') else 2
+    post = defaultdict(float)
+    for assign in itertools.product(*[itertools.product(alleles, repeat=slots(n)) for n in names]):
+        g = dict(zip(names, assign)); w = 1.0
+        for n in names:
+            sex, fa, mo, obs = people[n]
+            if obs and not obs(tuple(sorted(g[n]))): w = 0; break
+            if fa is None: w *= (1 / len(alleles)) ** len(g[n])
+            else:
+                w *= g[fa].count(g[n][0]) / len(g[fa])                       # 1本目は父から
+                if len(g[n]) == 2: w *= g[mo].count(g[n][1]) / len(g[mo])    # 2本目は母から（メスの伴性座位は父の1本だけ）
+            if w == 0: break
+        if w: post[tuple(sorted(g[target]))] += w
+    tot = sum(post.values())
+    return {k: v / tot for k, v in post.items()} if tot else {}
+
+has = lambda a: (lambda g: a in g)
+only = lambda *a: (lambda g: g == tuple(sorted(a)))
+PB, INO, DK = ['+', 'tq', 'aq'], ['+', 'pld', 'ino'], ['d', 'D']
+col = lambda sex, c: {'sex': sex, 'phenotype': {'baseColor': c}}
+FAM = {
+    'aqua cock alone': ('parblue', PB, False, {'sire': ('male', None, None, only('aq', 'aq'))}, 'sire', {'sire': col('male', 'aqua')}),
+    'green x green, chicks green + aqua': ('parblue', PB, False, {
+        'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, has('+')),
+        'offspring_0': ('male', 'sire', 'dam', has('+')), 'offspring_1': ('female', 'sire', 'dam', only('aq', 'aq'))}, 'offspring_0',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green'), col('female', 'aqua')]}),
+    'green cock x aqua hen, 6 green chicks': ('parblue', PB, False, dict(
+        {'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('aq', 'aq'))},
+        **{f'offspring_{i}': ('male', 'sire', 'dam', has('+')) for i in range(6)}), 'sire',
+        {'sire': col('male', 'green'), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'green')] * 6}),
+    'green son with a lutino sister': ('ino', INO, True, {
+        'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')),
+        'offspring_0': ('male', 'sire', 'dam', has('+')), 'offspring_1': ('female', 'sire', 'dam', only('ino'))}, 'offspring_0',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green'), col('female', 'lutino')]}),
+    'sire of a lutino daughter': ('ino', INO, True, {
+        'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')),
+        'offspring_0': ('female', 'sire', 'dam', only('ino')), 'offspring_1': ('female', 'sire', 'dam', only('+'))}, 'sire',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino'), col('female', 'green')]}),
+    'dark of a lutino sire (dark hidden), dam green, child dark green': ('dark', DK, False, {
+        'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')),
+        'offspring_0': ('male', 'sire', 'dam', only('D', 'd'))}, 'sire',
+        {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
+    'grandsire aqua, sire green, dam green, chick green': ('parblue', PB, False, {
+        'sire_sire': ('male', None, None, only('aq', 'aq')), 'sire_dam': ('female', None, None, has('+')),
+        'sire': ('male', 'sire_sire', 'sire_dam', has('+')), 'dam': ('female', None, None, has('+')),
+        'offspring_0': ('male', 'sire', 'dam', has('+'))}, 'offspring_0',
+        {'sire_sire': col('male', 'aqua'), 'sire_dam': col('female', 'green'), 'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green')]}),
+    'seagreen cock x green hen, chicks green, green, aqua': ('parblue', PB, False, {
+        'sire': ('male', None, None, only('tq', 'aq')), 'dam': ('female', None, None, has('+')),
+        'offspring_0': ('male', 'sire', 'dam', has('+')), 'offspring_1': ('male', 'sire', 'dam', has('+')), 'offspring_2': ('female', 'sire', 'dam', only('aq', 'aq'))}, 'offspring_0',
+        {'sire': col('male', 'seagreen'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green'), col('male', 'green'), col('female', 'aqua')]}),
+    'bird with no colour record (nothing known)': ('parblue', PB, False, {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('aq', 'aq'))}, 'sire',
+        {'sire': {'sex': 'male', 'phenotype': {'baseColor': ''}}, 'dam': col('female', 'aqua')}),
+    'contradiction: aqua x aqua with a green chick': ('parblue', PB, False, {
+        'sire': ('male', None, None, only('aq', 'aq')), 'dam': ('female', None, None, only('aq', 'aq')),
+        'offspring_0': ('male', 'sire', 'dam', has('+'))}, 'offspring_0',
+        {'sire': col('male', 'aqua'), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'green')]}),
+}
+freq = {name: {'map': f[5], 'target': f[4], 'locus': f[0]} for name, f in FAM.items()}
+
+T0 = time.time()
+R = php({'crosses': creq, 'gametes': greq, 'families': freq, 'paths': not quick})
+
+T1 = time.time()
+# ---- 配偶子の照合 ----
+for gid, exp in gexp.items():
+    got = {('W' if k == 'W' else tuple(k.split('|'))): v for k, v in R['gametes'][gid].items()}
+    check('1. 配偶子の確率の和が1（参照・本番）', abs(sum(exp.values()) - 1) < EPS and abs(sum(got.values()) - 1) < EPS, gid)
+    check('1・7. 配偶子の分布が参照計算と一致（組換えなし・単一・二重）', set(k for k, v in got.items() if v > EPS) == set(k for k, v in exp.items() if v > EPS)
+          and all(abs(got.get(k, 0) - v) < EPS for k, v in exp.items()), f'{gid} {got} vs {exp}')
+
+# ---- 交配の照合 ----
+maxdiff = 0.0
+for cid, exp in cexp.items():
+    r = R['crosses'][cid]
+    if r['error']: check('2. 有効な入力が計算される', False, f'{cid} {creq[cid]} -> {r["errors"]}'); continue
+    got = defaultdict(float)
+    for sex, g, p in r['genotype']:
+        check('4. 確率が 0 以上 1 以下', -EPS <= p <= 1 + EPS, f'{cid} {p}')
+        check('5. 性別と Z の本数が合う（メスは Z|W、オスは Z|Z）', (sex == 'female') == g['Z_linked'].endswith('/W'), f'{cid} {sex} {g["Z_linked"]}')
+        got[prod_key(sex, g)] += p
+    check('2. 子の遺伝子型の確率の和が1（参照・本番）', abs(sum(exp.values()) - 1) < EPS and abs(sum(got.values()) - 1) < EPS, cid)
+    d = max(abs(got.get(k, 0) - exp.get(k, 0)) for k in set(got) | set(exp))
+    maxdiff = max(maxdiff, d)
+    check('2・6. 子の遺伝子型の分布が参照計算と一致（相つきの入力と、相の指定 cis / trans / 不明）', d < EPS, f'{cid} diff={d} input={creq[cid]}')
+    bysex = defaultdict(float)
+    for sex, key, p in r['phenotype']:
+        check('4. 確率が 0 以上 1 以下', -EPS <= p <= 1 + EPS, f'{cid} {p}'); bysex[sex] += p
+    gsex = defaultdict(float)
+    for k, p in got.items(): gsex[k[0]] += p
+    check('3. 表現型へ集計しても確率が保たれる（性別ごとの和が遺伝子型の和と同じ）', all(abs(bysex[s] - gsex[s]) < EPS for s in ('male', 'female')) and abs(sum(bysex.values()) - 1) < EPS, f'{cid} {dict(bysex)}')
+for i in range(N // 2, N):
+    cid = f'c{i}'; inp = creq[cid]
+    def mixed(side, sex):
+        b = read_bird({k[2:]: v for k, v in inp.items() if k.startswith(side + '_') and not k.endswith('_phase')}, sex,
+                      {g: inp.get(f'{side}_{p}') for g, p in PHASE_PARAM.items()})
+        return any(len(b[g]) > 1 for g in REF_GROUPS)
+    need = mixed('f', 'male') or mixed('m', 'female')
+    check('8. 相が分からない入力は平均で計算し、前提として結果に載る', ('phase_unknown' in R['crosses'][cid]['assumptions']) == need, f'{cid} need={need} {R["crosses"][cid]["assumptions"]}')
+for name, (inp, code) in bad.items():
+    r = R['crosses']['bad:' + name]
+    check('5・8. 成り立たない入力・分からない入力は、別の遺伝子型に置き換えず計算しない', r['error'] == 'invalid_input' and code in r['errors'] and not r['genotype'], f'{name}: {r["errors"]}')
+
+# ---- 家系推定の照合 ----
+for name, (locus, alleles, sl, people, target, _) in FAM.items():
+    exp = family_posterior(alleles, sl, people, target)
+    got = R['families'][name]
+    if not exp:
+        check('9. 矛盾した家系図は、確率を作らず矛盾として返す', got['inconsistent'] and not got['candidates'], f'{name}: {got}'); continue
+    gotk = defaultdict(float)
+    for gname, pct in got['candidates'].items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < 0.003, f'{name}: {sum(gotk.values())}')
+    check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0006 for k in set(gotk) | set(exp)),
+          f'{name}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
+    if 'nothing known' in name:
+        check('8. 何も分からない個体は、確定にならない', max(exp.values()) < 0.5 and max(gotk.values()) < 0.5, f'{name}: {dict(gotk)}')
+
+T2 = time.time()
+# ---- 繁殖計画の再現 ----
+tight = loose = 0
+cache = {}
+def cross(m_in, f_in):
+    k = json.dumps([m_in, f_in], sort_keys=True)
+    if k not in cache: cache[k] = offspring(read_bird(m_in, 'male'), read_bird(f_in, 'female'))
+    return cache[k]
+for key, pth in (R.get('paths') or {}).items():
+    want = {}
+    for l, s in pth['target'].items():
+        t = tuple(sorted(tokens(l, s)))
+        if any(a != LOCI[l]['wild'] for a in t): want[l] = t
+    def locus_alleles(k, l):
+        if l in LINKED:
+            g = 'Z_linked' if l in REF_GROUPS['Z_linked'][0] else 'autosomal_1'
+            haps = k[1] if g == 'Z_linked' else k[2]
+            return tuple(sorted(h[REF_GROUPS[g][0].index(l)] for h in haps))
+        return k[3 + INDEP.index(l)]
+    def matches(k, l):
+        a = locus_alleles(k, l)
+        if a in SAME_LOOK.get(l, []) and want[l] in SAME_LOOK[l]: return True
+        return a == want[l] or (len(a) == 1 and want[l] == (a[0], a[0]))   # メスの伴性座位は1本で、オスのホモと同じ表現
+    for ch in pth['chains']:
+        tr = ch['trace']
+        ok = True
+        for i in range(1, len(tr)):
+            prev = cross(tr[i - 1 if i < len(tr) - 1 else len(tr) - 2]['male'], tr[i - 1 if i < len(tr) - 1 else len(tr) - 2]['female'])
+            for sex in ('male', 'female'):
+                if 'Z_linked' not in tr[i][sex]: continue          # 入手個体（色の定義どおり）
+                p = prev.get(bird_key(read_bird(tr[i][sex], sex), sex), 0)
+                if p <= EPS: ok = False
+                if i == len(tr) - 1 and abs(p / 0.5 - ch['final']['parentShare'][sex]) > 2e-6: ok = False
+        check('10. 計画の各世代の親が、前の世代の交配から実際に生まれる（割合も一致）', ok, f'{key} {ch["order"]} {ch["sexPlan"]}')
+        final = cross(tr[-1]['male'], tr[-1]['female'])
+        U = {'male': 0.0, 'female': 0.0}; L = {'male': 0.0, 'female': 0.0}
+        for k, p in final.items():
+            if all(matches(k, l) for l in want):
+                U[k[0]] += p
+                if all(all(a == LOCI[l]['wild'] for a in locus_alleles(k, l)) for l in LOCI if l not in want): L[k[0]] += p
+        for sex in ('male', 'female'):
+            got = ch['final'][sex] * 0.5
+            inside = L[sex] - 1e-6 <= got <= U[sex] + 1e-6
+            check('10. 計画の最終交配で目標が出る確率が、参照計算の下限と上限の間にある', inside, f'{key} {sex}: 本番 {got} / 参照 [{L[sex]}, {U[sex]}]')
+            if abs(U[sex] - L[sex]) < 1e-6: tight += 1
+            else: loose += 1
+
+total = sum(counts.values())
+for name in sorted(counts): print(f'     {name}: {counts[name]}')
+if not quick: print(f'     （計画の確率: 下限＝上限で一点に決まったもの {tight} 件、幅が残ったもの {loose} 件）')
+print(f'     交配 {len(cexp)} 組の最大差 {maxdiff:.2e}（本番の計算 {T1-T0:.0f} 秒・照合 {T2-T1:.0f} 秒・計画の再現 {time.time()-T2:.0f} 秒）')
+for f in fails: print('NG   ref-check: ' + f)
+print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else ''))
+sys.exit(1 if fails else 0)
+PY
