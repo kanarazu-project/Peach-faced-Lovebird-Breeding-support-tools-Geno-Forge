@@ -17,7 +17,7 @@ Supports 14 loci with 314 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~27,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~28,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -94,7 +94,7 @@ All genetic data is centralized in `genetics.php`. JavaScript never hardcodes ge
 genetics.php (SSOT)
     │
     ├─ LOCI (14 locus definitions)
-    ├─ COLOR_DEFINITIONS (310+ colors)
+    ├─ COLOR_DEFINITIONS (314 colours)
     ├─ RECOMBINATION_RATES (linkage rates)
     ├─ GenotypeEstimator::pedigreeData() (wild types, academic notation, confidence table)
     ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, planner targets, colour keys, colour-name rules)
@@ -122,7 +122,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,978 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,981 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
 | debug_test.php | 2,992 | Debug test suite |
 | index.php | 2,323 | Main UI + JS constant injection |
@@ -203,8 +203,8 @@ Implements recombination rates for Z-chromosome linkage and autosomal linkage.
 | dark-parblue | 7% | Autosomal (linked) |
 
 Accurately calculates offspring probability differences based on **Cis/Trans phase**:
-- Lacewing from Cis parent: 48.5%
-- Lacewing from Trans parent: 1.5%
+- Cinnamon ino (lacewing) daughters from a cinnamon/ino split male in Cis: 48.5% of daughters
+- The same from a Trans male: 1.5% of daughters
 
 ### Why cin-op is 31.2%, not 33%
 
@@ -389,7 +389,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 - PHP Regression tests (19): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
-Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the SSOT literal check, the JS/PHP match check and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to main and on pull requests. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check stays in CI.
 

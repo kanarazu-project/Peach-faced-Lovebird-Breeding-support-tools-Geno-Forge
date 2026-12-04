@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# README の数字がコードと一致しているかを検査する。1件でも食い違えば NG・終了コード 1。
+#   1. ファイル一覧の行数（| file | 行数 |）が wc -l と一致する
+#   2. 色の数（「Supports 14 loci with N」「Phenotype Definitions | N (K with an ALBS show class, A AOC)」
+#      「COLOR_DEFINITIONS (N colours)」）が COLOR_DEFINITIONS と albsClass() に一致する。座位の数も LOCI に一致する
+#   3. 「Total Tests | T (PHP p + JS j)」の p が debug_test.php の PHP テスト数、T が p + j に一致する
+#   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
+total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
+exec env TOTAL_LINES="$total_lines" php -r '
+$_GET["run_tests"] = 1;
+ob_start(); include "debug_test.php"; ob_end_clean();
+$readme = file_get_contents("README.md");
+$ng = []; $n = 0;
+$check = function ($ok, $msg) use (&$ng, &$n) { $n++; if (!$ok) $ng[] = $msg; };
+$num = fn($s) => (int)str_replace(",", "", $s);
+// 1. 行数
+preg_match_all("/^\| ([a-z_]+\.(?:php|js|css)) \| ([\d,]+) \|/m", $readme, $m, PREG_SET_ORDER);
+$check(count($m) > 0, "README にファイル一覧の行数表が無い");
+foreach ($m as [$all, $file, $lines]) {
+    $actual = is_file($file) ? count(file($file)) : -1;
+    $check($num($lines) === $actual, "README の $file の行数 {$lines}（実際は {$actual}）");
+}
+// 2. 色・座位の数
+$colors = count(AgapornisLoci::COLOR_DEFINITIONS); $loci = count(AgapornisLoci::LOCI);
+$classed = count(array_filter(array_keys(AgapornisLoci::COLOR_DEFINITIONS), fn($k) => AgapornisLoci::albsClass($k) !== null));
+$check((bool)preg_match("/Supports (\d+) loci with (\d+) defined phenotypes/", $readme, $a) && (int)$a[1] === $loci && (int)$a[2] === $colors,
+    "README 冒頭の座位・色の数（README: " . ($a[1] ?? "?") . " / " . ($a[2] ?? "?") . "、実際: $loci / {$colors}）");
+$check((bool)preg_match("/Phenotype Definitions \| (\d+) \((\d+) with an ALBS show class, (\d+) AOC\)/", $readme, $b)
+    && (int)$b[1] === $colors && (int)$b[2] === $classed && (int)$b[3] === $colors - $classed,
+    "README の Phenotype Definitions（実際: {$colors}、ALBS 区分 {$classed}、AOC " . ($colors - $classed) . "）");
+$check((bool)preg_match("/COLOR_DEFINITIONS \((\d+) colours\)/", $readme, $c) && (int)$c[1] === $colors, "README の SSOT 図の色の数（実際: {$colors}）");
+// 3. テスト数
+$check((bool)preg_match("/Total Tests \| (\d+) \(PHP (\d+) \+ JS (\d+)\)/", $readme, $t) && (int)$t[2] === $totalTests && (int)$t[1] === (int)$t[2] + (int)$t[3],
+    "README の Total Tests（README: " . ($t[0] ?? "?") . "、PHP テストの実数: {$totalTests}）");
+// 4. コード規模
+$total = (int)getenv("TOTAL_LINES");
+$check((bool)preg_match("/Codebase Size \| ~([\d,]+) lines/", $readme, $s) && $num($s[1]) === (int)round($total, -3),
+    "README の Codebase Size（README: " . ($s[1] ?? "?") . "、実際: $total 行 → ~" . number_format((int)round($total, -3)) . "）");
+if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
+echo "OK   doc-check: README の数字 $n 件すべてコードと一致\n";
+' 
