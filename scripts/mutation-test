@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# ミューテーションテスト。genetics.php の写しに誤りを1つずつ入れ、検証系（scripts/ref-check と scripts/php-test）が検出するかを確かめる。
+# 本番のファイルは変えない（作業用の写しの中だけで書き換える）。1つでも検出されなければ NG・終了コード 1。
+# 時間がかかるので agent-check には入れていない。検証系を変えたときに手で走らせる: bash scripts/mutation-test
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+exec python3 -I - "$root" <<'PY'
+import os, shutil, subprocess, sys, tempfile
+root = sys.argv[1]
+MUTANTS = [
+    ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,"),
+    ('組換え率 dark–parblue 7% → 10%', "'dark-parblue' => 0.07,", "'dark-parblue' => 0.10,"),
+    ('cin–op を単純な足し算（33%）にする', "'cinnamon-opaline' => 0.03 + 0.30 - 2 * 0.03 * 0.30,", "'cinnamon-opaline' => 0.03 + 0.30,"),
+    ('二重組換えを落とす（確率を親型へ）', "$doubleRecomb = $r1 * $r2;", "$doubleRecomb = 0; $noRecomb += $r1 * $r2;"),
+    ('cis / trans の反転', "if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;", "if (($onFirst !== 1) === ($phase === 'trans')) $pick = $a;"),
+    ('相が不明のとき cis に決める（平均しない）', "$options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);", "$options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];"),
+    ('相の並べ方の重みを正規化しない', "1.0 / count($arrangements)], $arrangements);", "1.0], $arrangements);"),
+    ('優性・劣性の判定の反転', "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) > 0;", "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) === count($alleles);"),
+    ('性染色体: メスの配偶子の Z と W の比を 7:3 にする', "self::haplotypeKey($Z1) => 0.5,\n            'W' => 0.5,", "self::haplotypeKey($Z1) => 0.7,\n            'W' => 0.3,"),
+    ('性染色体: 家系推定で娘が母の Z も受け取る', "if ($loci['sexLinked'] && $childSex === 'female') {\n                $g = $loci['byAlleles'][$a . '|W'];", "if (false) {\n                $g = $loci['byAlleles'][$a . '|W'];"),
+    ('エピスタシスの無効化（INO がダークを隠さない）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];", "private const COLOR_LOCI_HIDDEN_BY_INO = [];"),
+    ('未知の羽色を野生型で補う', "$errors[] = ['code' => 'colour_unknown', 'parent' => $side, 'value' => $baseColor];\n            return null;", "$byColor = [];"),
+    ('メスの伴性ヘテロを受け入れる', "$err('female_heterozygous', ['locus' => $locus, 'value' => $value]);\n                    continue;", ""),
+    ('常染色体の W 表記を受け入れる', "if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;", ""),
+    ('家系推定の正規化を落とす', "'probability' => round($p / $total * 100, 1)", "'probability' => round($p * 100, 1)"),
+    ('家系推定の事前分布を偏らせる（ヘテロの係数 2 を落とす）', "($al[0] === $al[1] ? 1 : 2) * $freq[$al[0]] * $freq[$al[1]]", "$freq[$al[0]] * $freq[$al[1]]"),
+    ('登録データの野生型を確定扱いに戻す', "if (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) $known = null;", ""),
+]
+src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
+tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
+survived, rows = [], []
+for name, old, new in MUTANTS:
+    if src.count(old) != 1:
+        print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
+    tmp = tempfile.mkdtemp(prefix='mut-')
+    try:
+        for f in tracked:
+            if f and os.path.isfile(os.path.join(root, f)):
+                os.makedirs(os.path.dirname(os.path.join(tmp, f)) or tmp, exist_ok=True)
+                shutil.copy(os.path.join(root, f), os.path.join(tmp, f))
+        open(os.path.join(tmp, 'genetics.php'), 'w', encoding='utf-8').write(src.replace(old, new))
+        if subprocess.run(['php', '-l', 'genetics.php'], cwd=tmp, capture_output=True).returncode != 0:
+            print(f'NG   mutation-test: 書き換えた写しが構文エラー: {name}'); sys.exit(1)
+        by = []
+        r = subprocess.run(['bash', 'scripts/ref-check', '--quick'], cwd=tmp, capture_output=True, text=True)
+        if r.returncode != 0: by.append('ref-check')
+        t = subprocess.run(['bash', 'scripts/php-test'], cwd=tmp, capture_output=True, text=True)
+        if t.returncode != 0: by.append('php-test')
+        if not by:
+            r = subprocess.run(['bash', 'scripts/ref-check'], cwd=tmp, capture_output=True, text=True)
+            if r.returncode != 0: by.append('ref-check（全量）')
+        first = next((l for l in (r.stdout + t.stdout).split('\n') if l.startswith('NG') and ': ' in l), '')
+        rows.append((name, by, first[:150]))
+        if not by: survived.append(name)
+        print(('     検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else ''), flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+only_ref = sum(1 for _, by, _ in rows if by and 'php-test' not in by)
+print(f'     独立検算だけが検出: {only_ref} 件、回帰テストだけが検出: {sum(1 for _, by, _ in rows if by == ["php-test"])} 件')
+print(('NG' if survived else 'OK') + f'   mutation-test: 誤り {len(MUTANTS)} 個のうち {len(MUTANTS) - len(survived)} 個を検出' + (f'、見逃し: {" / ".join(survived)}' if survived else ''))
+sys.exit(1 if survived else 0)
+PY
