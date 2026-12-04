@@ -258,6 +258,8 @@ final class AgapornisLoci
             $genotype = str_replace('ed', 'Ed', $genotype);
         }
         if (str_ends_with($genotype, 'W')) {
+            // W（ヘミ接合）の表記は伴性座位だけ。常染色体の DW・aqW は成り立たない
+            if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;
             $a = substr($genotype, 0, -1);
             return in_array($a, $alleles, true) ? [$a] : null;
         }
@@ -297,20 +299,22 @@ final class AgapornisLoci
     /**
      * 定義に無い組み合わせの色名の部品（この順に並べ、最後に基本色の名前を置く）。
      * allele の変異アレルを、mode=all なら全アレルが、mode=any なら1つでも、mode=het なら一部だけ（ヘテロ）持つと付く。
-     * noIno: INO の発現時は付けない。parblueOnly: パーブルー系列だけ。parblueName: パーブルー系列での名前。eye: 目の色。
+     * 名前は色の署名（colorSignature）と1対1にする: 署名に入る座位は必ず名前に出し、署名から外れる座位（INO のダーク）は出さない。
+     * INO がファロー・ダイリュート・エッジド・バイオレットの見た目を消すかは一次資料で確かめていないので、同じ色とは扱わず、名前にも出す。
+     * noIno: INO の発現時は付けない（シナモンは「シナモンイノ」の基本色名になり、パリッドは INO と同時には表現しない）。parblueOnly: パーブルー系列だけ。parblueName: パーブルー系列での名前。eye: 目の色。
      * generateColorName と birds.js（GENOTYPE_DATA.colorName 経由）が同じこの表で名前を作る。
      */
     private const COLOR_NAME_PARTS = [
         ['locus' => 'opaline', 'allele' => 'op', 'mode' => 'all', 'ja' => 'オパーリン', 'en' => 'Opaline'],
         ['locus' => 'cinnamon', 'allele' => 'cin', 'mode' => 'all', 'noIno' => true, 'ja' => 'シナモン', 'en' => 'Cinnamon'],
         ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'all', 'noIno' => true, 'ja' => 'パリッド', 'en' => 'Pallid'],
-        ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'noIno' => true, 'eye' => 'red', 'ja' => 'ペールファロー', 'en' => 'Pale Fallow'],
-        ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'noIno' => true, 'eye' => 'red', 'ja' => 'ブロンズファロー', 'en' => 'Bronze Fallow'],
-        ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'noIno' => true, 'ja' => 'ダイリュート', 'en' => 'Dilute'],
-        ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'noIno' => true, 'ja' => 'エッジド', 'en' => 'Edged'],
+        ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ペールファロー', 'en' => 'Pale Fallow'],
+        ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ブロンズファロー', 'en' => 'Bronze Fallow'],
+        ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'ja' => 'ダイリュート', 'en' => 'Dilute'],
+        ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'ja' => 'エッジド', 'en' => 'Edged'],
         // バイオレットは不完全優性。色の定義は SF（Vv）だけなので、DF（VV）は別の名前にする（SF violet / DF violet の呼び方は AGASSCOM の命名表）
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'parblueOnly' => true, 'ja' => 'DFバイオレット', 'en' => 'DF Violet'],
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'parblueOnly' => true, 'ja' => 'バイオレット', 'en' => 'Violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'ja' => 'DFバイオレット', 'en' => 'DF Violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'ja' => 'バイオレット', 'en' => 'Violet'],
         ['locus' => 'pied_dom', 'allele' => 'Pi', 'mode' => 'any', 'ja' => 'ドミナントパイド', 'en' => 'Dominant Pied'],
         ['locus' => 'pied_rec', 'allele' => 'pi', 'mode' => 'all', 'ja' => 'レセッシブパイド', 'en' => 'Recessive Pied'],
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'ja' => 'オレンジフェイス', 'en' => 'Orangefaced',
@@ -370,7 +374,8 @@ final class AgapornisLoci
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'name' => 'bronze fallow'],
         ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'name' => 'dilute'],
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'name' => 'pale headed'],
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'any', 'name' => 'violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'name' => 'violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'name' => 'DF violet'],   // SF / DF の区別は AGASSCOM の命名表
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'name' => 'orange face'],
         ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'name' => 'marbled'],
     ];
@@ -394,7 +399,7 @@ final class AgapornisLoci
         foreach (self::INTL_NAME_PARTS as $p) {
             $al = $look($p['locus']);
             $hits = count(array_filter($al, fn($a) => $a === $p['allele']));
-            if ($al && ($p['mode'] === 'any' ? $hits > 0 : $hits === count($al))) $parts[] = $p['name'];
+            if ($al && match ($p['mode']) { 'any' => $hits > 0, 'het' => $hits > 0 && $hits < count($al), default => $hits === count($al) }) $parts[] = $p['name'];
         }
         $inoExpressed = in_array('ino', $parts, true);
         $dark = $look('dark');
@@ -2273,6 +2278,9 @@ class FamilyEstimatorV3
         $sex = $this->positionSex($pos);
 
         $known = $bird['genotype'][$locusKey] ?? null;
+        // 登録データ（fromDB）は「不明」を持てず、入力しなかった座位が野生型で保存されている。
+        // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す
+        if (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) $known = null;
         if (is_string($known) && $known !== '') {
             $info = $loci['genotypes'][$known] ?? null;
             $canonical = $info['canonical'] ?? null;
@@ -2293,7 +2301,12 @@ class FamilyEstimatorV3
         if ($def === null) return null;
         $form = fn(string $l) => isset($def[$l]) ? ($data['loci'][$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null;
         $defForm = $form($locusKey);
-        if ($locusKey === 'violet') return $defForm !== null ? ['type' => 'expressed'] : null;
+        if ($locusKey === 'violet') {
+            if ($defForm !== null) return ['type' => 'expressed'];
+            // 出ていないと言えるのはパーブルー系だけ（バイオレットアクアなどが別の色として定義されている）。
+            // グリーン系で見分けられるかは一次資料で確かめていないので、制約にしない（GenotypeEstimator::phenotypeConfidence と同じ扱い）
+            if ($form('parblue') === null) return null;
+        }
         if ($defForm !== null) return ['type' => 'form', 'value' => $defForm];
         $inoColour = in_array($form('ino'), $data['colorName']['inoGenotypes'], true);
         if ($inoColour && !in_array($locusKey, ['ino', 'parblue'], true)) return null;
@@ -3564,184 +3577,25 @@ class GeneticsCalculator
     }
 
     /**
-     * v7.3.19: 子孫の遺伝子型が親から生じうるかをチェック（SSOT整合性チェック）
-     *
-     * @param array $sireGenotype 父の遺伝子型
-     * @param array $damGenotype 母の遺伝子型
-     * @param array $childGenotype 子の遺伝子型
-     * @param string $childSex 子の性別 ('male' or 'female')
-     * @return array ['consistent' => bool, 'probability' => float, 'message' => string|null]
+     * 子の記録が、両親の記録から生まれうるかを調べる（家系図の入力時の整合性チェック）。
+     * 各個体は ['sex', 'phenotype' => ['baseColor', 'darkness'], 'genotype' => [座位 => 遺伝子型]]。
+     * 家系推定（FamilyEstimatorV3）と同じ観察の読み方で、座位ごとに「観察に合う遺伝子型の割り当てがあるか」を見る。
+     * 羽色しか分からない親は、隠れたスプリットを持ちうる（グリーン × グリーン → アクアの子は成り立つ）。
+     * @return array ['consistent' => bool, 'loci' => 成り立たない座位, 'message' => 'ja' の説明（成り立つときは null）]
      */
-    public function checkOffspringConsistency(
-        array $sireGenotype,
-        array $damGenotype,
-        array $childGenotype,
-        string $childSex
-    ): array {
-        // 直接ルールベースで整合性をチェック
-        $reason = $this->identifyInconsistencyReason($sireGenotype, $damGenotype, $childGenotype, $childSex);
-
-        if ($reason === null) {
-            return [
-                'consistent' => true,
-                'probability' => 100.0,
-                'message' => null
-            ];
-        } else {
-            return [
-                'consistent' => false,
-                'probability' => 0,
-                'message' => $reason
-            ];
-        }
-    }
-
-    /**
-     * 不整合の原因を特定（整合性がある場合はnullを返す）
-     */
-    private function identifyInconsistencyReason(
-        array $sireGeno,
-        array $damGeno,
-        array $childGeno,
-        string $childSex
-    ): ?string {
-        $sexLinkedLoci = [
-            'ino' => ['ja' => 'INO/パリッド', 'en' => 'INO/Pallid'],
-            'opaline' => ['ja' => 'オパーリン', 'en' => 'Opaline'],
-            'cinnamon' => ['ja' => 'シナモン', 'en' => 'Cinnamon'],
+    public function checkOffspringConsistency(array $sire, array $dam, array $child): array
+    {
+        $sire['sex'] = 'male'; $dam['sex'] = 'female';
+        $r = (new FamilyEstimatorV3())->estimate(['sire' => $sire, 'dam' => $dam, 'offspring' => [$child]], 'offspring_0');
+        $bad = $r['confidence']['inconsistentLoci'] ?? [];
+        $names = array_map(fn($l) => AgapornisLoci::LOCI[$l]['name']['ja'], $bad);
+        return [
+            'consistent' => !$bad,
+            'loci' => $bad,
+            'message' => $bad ? '両親の記録からは、この子は生まれません（' . implode('・', $names) . '）' : null,
         ];
-
-        // 伴性遺伝チェック
-        foreach ($sexLinkedLoci as $locus => $names) {
-            $childVal = $childGeno[$locus] ?? '++';
-            $sireVal = $sireGeno[$locus] ?? '++';
-            $damVal = $damGeno[$locus] ?? '+W';
-
-            // 子が発現している場合
-            if ($childVal !== '++' && $childVal !== '+W') {
-                $allele = $this->extractAlleleFromGenotype($childVal);
-
-                if ($childSex === 'male') {
-                    // オス発現 = 父がアレル持ち + 母が発現
-                    $sireHas = str_contains($sireVal, $allele);
-                    $damExpresses = str_contains($damVal, $allele) && str_ends_with($damVal, 'W');
-
-                    if (!$sireHas || !$damExpresses) {
-                        return "オスの{$names['ja']}発現には、父が{$allele}保有 + 母が{$allele}発現が必要です";
-                    }
-                } else {
-                    // メス発現 = 父がアレル持ち
-                    $sireHas = str_contains($sireVal, $allele);
-
-                    if (!$sireHas) {
-                        return "メスの{$names['ja']}発現には、父が{$allele}を保有している必要があります";
-                    }
-                }
-            }
-        }
-
-        // 常染色体劣性チェック
-        $autosomalRecessive = [
-            'pied_rec' => ['allele' => 'pi', 'ja' => 'レセッシブパイド'],
-            'dilute' => ['allele' => 'dil', 'ja' => 'ダイリュート'],
-            'fallow_pale' => ['allele' => 'flp', 'ja' => 'ペールファロー'],
-            'fallow_bronze' => ['allele' => 'flb', 'ja' => 'ブロンズファロー'],
-            'edged' => ['allele' => 'ed', 'ja' => 'エッジド'],
-            'pale_headed' => ['allele' => 'ph', 'ja' => 'ペールヘッド'],
-            'orangeface' => ['allele' => 'of', 'ja' => 'オレンジフェイス'],
-        ];
-
-        foreach ($autosomalRecessive as $locus => $info) {
-            $childVal = $childGeno[$locus] ?? '++';
-
-            // ホモ接合（発現）の場合
-            if ($childVal !== '++' && !str_contains($childVal, '+')) {
-                $sireVal = $sireGeno[$locus] ?? '++';
-                $damVal = $damGeno[$locus] ?? '++';
-
-                $sireCarries = $sireVal !== '++';
-                $damCarries = $damVal !== '++';
-
-                if (!$sireCarries || !$damCarries) {
-                    return "{$info['ja']}の発現には、両親がともに{$info['allele']}を保有している必要があります";
-                }
-            }
-        }
-
-        // parblue チェック
-        $childParblue = $childGeno['parblue'] ?? '++';
-        if ($childParblue !== '++') {
-            $sireParblue = $sireGeno['parblue'] ?? '++';
-            $damParblue = $damGeno['parblue'] ?? '++';
-
-            // アレルを分解
-            $getParblueAlleles = function($val) {
-                if ($val === '++') return ['+', '+'];
-                if ($val === '+aq') return ['+', 'aq'];
-                if ($val === 'aqaq') return ['aq', 'aq'];
-                if ($val === '+tq') return ['+', 'tq'];
-                if ($val === 'tqtq') return ['tq', 'tq'];
-                if ($val === 'tqaq') return ['tq', 'aq'];
-                return ['+', '+'];
-            };
-
-            $sireAlleles = $getParblueAlleles($sireParblue);
-            $damAlleles = $getParblueAlleles($damParblue);
-            $childAlleles = $getParblueAlleles($childParblue);
-
-            // 子のアレルが親から来れるかチェック
-            $possibleFromSire = $sireAlleles;
-            $possibleFromDam = $damAlleles;
-
-            $valid = false;
-            foreach ($possibleFromSire as $sA) {
-                foreach ($possibleFromDam as $dA) {
-                    $pair = [$sA, $dA];
-                    sort($pair);
-                    $resultAlleles = $pair;
-                    $childAlleleSorted = $childAlleles;
-                    sort($childAlleleSorted);
-                    if ($resultAlleles === $childAlleleSorted) {
-                        $valid = true;
-                        break 2;
-                    }
-                }
-            }
-
-            if (!$valid) {
-                $parblueNames = [
-                    'aqaq' => 'アクア系',
-                    'tqtq' => 'ターコイズ系',
-                    'tqaq' => 'シーグリーン系',
-                    '++' => 'グリーン系',
-                ];
-                $childName = $parblueNames[$childParblue] ?? $childParblue;
-                return "前世代の構成からは{$childName}は生まれません";
-            }
-        }
-
-        // 全チェックをパス = 整合性あり
-        return null;
     }
 
-    /**
-     * 遺伝子型からアレルを抽出
-     */
-    private function extractAlleleFromGenotype(string $val): string {
-        if (str_ends_with($val, 'W')) {
-            return str_replace('W', '', $val);
-        }
-        // ホモ接合: inoino → ino, pldpld → pld
-        $len = strlen($val);
-        if ($len >= 4 && substr($val, 0, $len/2) === substr($val, $len/2)) {
-            return substr($val, 0, $len/2);
-        }
-        // ヘテロ: +ino → ino
-        if (str_starts_with($val, '+')) {
-            return substr($val, 1);
-        }
-        return $val;
-    }
 
     /** 連鎖する組のハプロタイプの欄名と、記録上の相の印・入力の相の指定の鍵 */
     private const LINKED_INPUT = [
@@ -3777,6 +3631,8 @@ class GeneticsCalculator
             $record = json_decode((string)($input[$side . '_db_genotype'] ?? ''), true);
             if (is_array($record) && $record) {
                 $raw = $record;
+                // 登録データは座位ごとの「不明」を持てない。入力しなかった座位は野生型として保存されている
+                $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
             } elseif ((string)($input[$side . '_db_baseColor'] ?? '') !== '') {
                 $raw = $this->phenotypeToGenotype(
                     (string)$input[$side . '_db_baseColor'], (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $assumptions);
@@ -5214,6 +5070,12 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             && !in_array($locusKey, ['ino', 'parblue', 'dark'], true);
         if ($inoMasked) return [0, false, []];
 
+        // バイオレットはグリーン系で見分けられるかを一次資料で確かめていない。家系推定（observation）と同じく、
+        // パーブルー系でないときは「出ていない」とは言い切らない
+        if ($locusKey === 'violet') {
+            $pb = AgapornisLoci::genotypeData()['loci']['parblue']['genotypes'][AgapornisLoci::canonicalGenotype('parblue', (string)($genotype['parblue'] ?? ''))] ?? null;
+            if ($pb === null || $pb['phenoForm'] === null) return [0, false, []];
+        }
         if ($type === 'AD' || $type === 'AID') return [100, true, []];   // 優性が出ていない → 野生型で確定
         if ($isSexLinked && $isFemale) return [100, true, []];             // メスはヘミ接合なので隠れキャリアがいない
         return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない

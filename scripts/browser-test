@@ -4,6 +4,7 @@
 #   2. debug_test.php と index.php でページのエラー（pageerror・console.error）が出ない
 #   3. index.php で GenoData・CROSS_TABLE が読み込まれ、色名・繁殖計画の確率（連鎖の cis/trans を含む）が正本の表で計算できる。
 #      登録画面で選んだ相が保存され、確率と編集画面に反映される（試験用の個体は最後に消す）
+#   4. 家系図の入力画面で全14座位の遺伝子型が保存される。個体の記録が、編集・エクスポート・インポートを通しても変わらない
 # Playwright（node から require('playwright')）と Chromium が要る。無い環境では SKIP して 0 を返す。
 # BROWSER_TEST_REQUIRED=1（CI）のときは、無ければ NG にする。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -56,7 +57,7 @@ const base = process.env.BASE, ng = [];
   // 2・3. index.php
   const ix = await open('/index.php');
   await ix.page.waitForTimeout(1500);
-  const app = await ix.page.evaluate(() => {
+  const app = await ix.page.evaluate(async () => {
     const out = { GenoData: typeof GenoData, CROSS_TABLE: typeof CROSS_TABLE };
     if (typeof GenoData === 'undefined' || typeof BreedingPlanner === 'undefined' || typeof BirdDB === 'undefined') return out;
     const bird = (c, sex) => ({ sex, genotype: GenoData.colorGenotype(c, sex) });
@@ -87,6 +88,48 @@ const base = process.env.BASE, ng = [];
         BirdDB.deleteBird(saved.id);
       }
     } catch (e) { out.formError = e.message; }
+    // 家系図の入力画面: 全14座位の遺伝子型が保存される（欄の名前と保存のキーの食い違いで6座位が落ちていた）
+    try {
+      FamilyMap.openInputModal('sire');
+      const form = document.querySelector('#birdInputModal form');
+      const want = {};
+      for (const c of UI_GENOTYPE_LOCI) {
+        const el = form.elements['geno_' + c.source];
+        if (!el) continue;
+        const opt = [...el.options].filter(o => o.value !== '').pop();
+        el.value = opt.value; want[c.source] = opt.value;
+      }
+      form.elements['bird_name'].value = '__browser_test_family__';
+      await FamilyMap.saveBirdInput({ preventDefault() {}, target: form });
+      out.familyWant = Object.keys(want).length;
+      out.familySaved = Object.keys(want).filter(l => ((FamilyMap.data.sire || {}).genotype || {})[l] === want[l]).length;
+      FamilyMap.data.sire = null;
+    } catch (e) { out.familyError = e.message; }
+    // 個体の記録の往復: 登録 → 保存 → 再読込 → 編集 → エクスポート → 全消去 → インポートで、全14座位・相・血統・ID が同じ
+    try {
+      const loci = Object.keys(LOCI_MASTER);
+      const geno = {};
+      for (const l of loci) geno[l] = GenoData.carrier(l, GenoData.colorGenotype('green', 'male')[l] || GenoData.wildGenotype(l, 'male')) || GenoData.wildGenotype(l, 'male');
+      const pick = l => { const c = GENOTYPE_OPTIONS[l]; const o = (c.options || c.male).map(x => x[0]); return o[1] || o[0]; };   // 野生型でない最初の選択肢
+      for (const l of loci) geno[l] = pick(l);
+      const withPhase = BirdDB.applyPhase(geno, 'male', {});
+      const dam = BirdDB.addBird({ name: '__rt_dam__', sex: 'female', genotype: {} });
+      const b = BirdDB.addBird({ name: '__rt__', sex: 'male', genotype: withPhase, pedigree: { ...BirdDB.createEmptyPedigree(), dam: dam.id } });
+      const snap = x => JSON.stringify({ id: x.id, sex: x.sex, g: loci.map(l => BirdDB.locusGenotype(x.genotype, l, x.sex)), z: x.genotype.Z_linked, a: x.genotype.autosomal_1,
+        pk: x.genotype.phase_known, pa: x.genotype.phase_known_autosomal_1, ped: x.pedigree, obs: x.observed });
+      const before = snap(BirdDB.getBird(b.id));
+      out.rtNonWild = loci.filter(l => !GenoData.isWild(l, BirdDB.locusGenotype(BirdDB.getBird(b.id).genotype, l, 'male'))).length;
+      BirdDB.updateBird(b.id, { name: '__rt2__' });
+      const afterEdit = snap(BirdDB.getBird(b.id));
+      const json = BirdDB.exportJSON();
+      const user = BirdDB.getAllBirds().map(x => x.id);
+      BirdDB.deleteBird(b.id);
+      const imp = BirdDB.importJSON(json, 'merge');
+      const afterImport = BirdDB.getBird(b.id) ? snap(BirdDB.getBird(b.id)) : null;
+      out.rtEdit = before === afterEdit; out.rtImport = before === afterImport; out.rtImportOk = imp.success;
+      out.rtPhaseUnknown = BirdDB.getBird(b.id).genotype.phase_known === false;   // 相を選ばずに登録した二重ヘテロは「不明」のまま
+      BirdDB.deleteBird(b.id); BirdDB.deleteBird(dam.id);
+    } catch (e) { out.rtError = e.message; }
     out.name = BirdDB.composeColorName({ parblue: 'aqaq', dark: 'Dd', pied_dom: 'Pi+', fallow_bronze: 'flbflb' }, 'en');
     return out;
   });
@@ -98,6 +141,12 @@ const base = process.env.BASE, ng = [];
   if (!(Math.abs(app.formCis - 0.172) < 1e-9)) ng.push(`index.php: 登録画面で cis を選んだ個体の確率が 17.2% でない（${app.formCis}）`);
   if (app.formEdit !== true) ng.push('index.php: 編集画面で保存した相が選ばれていない');
   if (app.name !== 'Bronze Fallow Dominant Pied Aqua Dark') ng.push(`index.php: 色名の組み立てが PHP と違う（${app.name}）`);
+  if (app.familyError) ng.push('index.php: 家系図の入力画面でエラー: ' + app.familyError);
+  if (!(app.familyWant === 14 && app.familySaved === 14)) ng.push(`index.php: 家系図の入力画面で保存された遺伝子型が ${app.familySaved} / ${app.familyWant} 座位（14 のはず）`);
+  if (app.rtError) ng.push('index.php: 記録の往復でエラー: ' + app.rtError);
+  if (app.rtNonWild !== 14) ng.push(`index.php: 記録の往復: 野生型でない座位が ${app.rtNonWild}（14 のはず）`);
+  if (!(app.rtEdit === true && app.rtImport === true && app.rtImportOk === true)) ng.push(`index.php: 記録の往復で内容が変わった（編集後 ${app.rtEdit}、インポート後 ${app.rtImport}）`);
+  if (app.rtPhaseUnknown !== true) ng.push('index.php: 相を選ばずに登録した二重ヘテロの個体の相が「不明」になっていない');
   for (const e of ix.errors) ng.push('index.php ' + e);
   await browser.close();
   if (ng.length) { console.log(ng.slice(0, 30).map(m => 'NG   browser-test: ' + m).join('\n')); console.log(`NG   browser-test: ${ng.length} 件`); process.exit(1); }

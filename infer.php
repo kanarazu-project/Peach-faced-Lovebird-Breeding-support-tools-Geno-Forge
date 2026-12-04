@@ -82,22 +82,22 @@ try {
     // 整合性チェック API (action: checkConsistency)
     // =========================================
     if ($action === 'checkConsistency') {
-        $sireGenotype = $input['sireGenotype'] ?? [];
-        $damGenotype = $input['damGenotype'] ?? [];
-        $childGenotype = $input['childGenotype'] ?? [];
-        $childSex = $input['childSex'] ?? 'male';
-
-        if (empty($sireGenotype) && empty($damGenotype)) {
-            throw new Exception('sireGenotype or damGenotype is required');
+        // 各個体は記録のまま受ける（sex・phenotype・genotype・fromDB）。羽色から遺伝子型を補わない
+        $bird = function ($b): array {
+            $b = is_array($b) ? $b : [];
+            $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
+            return [
+                'sex' => (string)($b['sex'] ?? ''),
+                'phenotype' => ['baseColor' => mapLegacyColorName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
+                'fromDB' => !empty($b['fromDB']),
+            ];
+        };
+        if (!isset($input['sire'], $input['dam'], $input['child'])) {
+            throw new Exception('sire, dam and child are required');
         }
-
         $calculator = new GeneticsCalculator();
-        $result = $calculator->checkOffspringConsistency(
-            $sireGenotype,
-            $damGenotype,
-            $childGenotype,
-            $childSex
-        );
+        $result = $calculator->checkOffspringConsistency($bird($input['sire']), $bird($input['dam']), $bird($input['child']));
 
         $result['success'] = true;
         echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
@@ -149,6 +149,7 @@ try {
         $normalizedPhenotype['baseColor'] = mapLegacyColorName($normalizedPhenotype['baseColor']);
         
         $birdData = [
+            'fromDB' => !empty($bird['fromDB']),
             'sex' => $bird['sex'] ?? 'unknown',
             'name' => $bird['name'] ?? '',
             'phenotype' => $normalizedPhenotype,

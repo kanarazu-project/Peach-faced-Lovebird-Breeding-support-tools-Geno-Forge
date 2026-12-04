@@ -1201,23 +1201,17 @@ if ($runTests) {
         addTestResult($cat, 'Legacy color name mapping', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
-    // Test 14-3: 整合性チェックAPI（checkConsistency）
+    // Test 14-3: 整合性チェックAPI（checkConsistency）。羽色しか分からない親は、隠れたスプリットを持ちうる
     try {
         $calculator = new GeneticsCalculator();
-        $sireGenotype = ['parblue' => '++', 'ino' => 'inoino'];
-        $damGenotype = ['parblue' => '++', 'ino' => '+W'];
-        $childGenotype = ['parblue' => '++', 'ino' => '+ino'];
-        $childSex = 'male';
-
-        $result = $calculator->checkOffspringConsistency($sireGenotype, $damGenotype, $childGenotype, $childSex);
-        $passed = isset($result) && !isset($result['error']);
-        $msg = "Consistency check completed";
+        $b = fn(string $sex, string $colour, array $geno = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $geno];
+        $ok = $calculator->checkOffspringConsistency($b('male', 'green'), $b('female', 'green'), $b('male', 'aqua'));
+        $ng = $calculator->checkOffspringConsistency($b('male', 'aqua'), $b('female', 'aqua'), $b('male', 'green'));
+        $passed = $ok['consistent'] === true && $ng['consistent'] === false && $ng['loci'] === ['parblue'];
+        $msg = 'green x green -> aqua: ' . json_encode($ok['consistent']) . ', aqua x aqua -> green: ' . json_encode($ng['consistent']) . ' ' . json_encode($ng['loci']);
         addTestResult($cat, 'checkOffspringConsistency API', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        // メソッドが存在しない場合はスキップ
-        $passed = strpos($e->getMessage(), 'checkOffspringConsistency') !== false;
-        $msg = $passed ? "Method not implemented (optional)" : 'Exception: ' . $e->getMessage();
-        addTestResult($cat, 'checkOffspringConsistency API', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'checkOffspringConsistency API', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // ==========================================================
@@ -2403,6 +2397,159 @@ if ($runTests) {
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($rows) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-26 (ISSUE-11): 遺伝子型の文法。W（ヘミ接合）は伴性座位だけ。成り立たない表記は計算に入らない
+    $reg('Genotype grammar: W only on sex-linked loci; invalid notations never reach the calculator', function () {
+        $c = new GeneticsCalculator();
+        $bad = [];
+        foreach (AgapornisLoci::LOCI as $locus => $cfg) {
+            $alleles = array_map('strval', array_keys($cfg['alleles']));
+            foreach ($alleles as $a) {
+                $hemi = AgapornisLoci::splitGenotype($locus, $a . 'W');
+                if (($hemi !== null) !== !empty($cfg['sex_linked'])) $bad[] = "$locus {$a}W";
+            }
+            // 1アレルだけ・3アレル・空・前後の空白・大文字小文字違い・別の座位のアレルは読めない
+            $foreign = $locus === 'dark' ? 'aq' : 'D';
+            foreach ([$alleles[1], $alleles[1] . $alleles[1] . $alleles[1], '', 'W', ' ' . $alleles[1] . $alleles[1], $alleles[1] . $alleles[1] . ' ', $foreign . $foreign,
+                      $alleles[1] === strtoupper($alleles[1]) ? null : strtoupper($alleles[1] . $alleles[1])] as $g) {
+                if ($g !== null && AgapornisLoci::splitGenotype($locus, $g) !== null) $bad[] = "$locus '$g'";
+            }
+            // 有効な組は、どの順でも同じアレルの組に読める（曖昧な分割が無い）
+            foreach ($alleles as $a) foreach ($alleles as $b2) {
+                $got = AgapornisLoci::splitGenotype($locus, $a . $b2);
+                $exp = [$a, $b2];
+                sort($got); sort($exp);
+                if ($got !== $exp) $bad[] = "$locus $a$b2";
+            }
+            // 計算の入口: 父・母のどちらでも、常染色体の W 表記はエラー
+            if (empty($cfg['sex_linked'])) {
+                foreach (['f', 'm'] as $side) {
+                    $r = $c->calculateOffspring([$side . '_' . GeneticsCalculator::LOCUS_FIELDS[$locus] => $alleles[1] . 'W']);
+                    if (($r['errors'][0]['code'] ?? '') !== 'invalid_genotype' || $r['phenotype']) $bad[] = "calc $side $locus";
+                }
+            }
+        }
+        $legacy = AgapornisLoci::canonicalGenotype('edged', 'eded') === 'EdEd' && AgapornisLoci::splitGenotype('edged', 'edW') === null;
+        if (!$legacy) $bad[] = 'edged legacy notation';
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 8)) : '14 loci: hemizygous / malformed / ambiguous notations OK'];
+    });
+
+    // Test 22-27 (ISSUE-06・10): 色の署名・色名・国際名が1対1。見た目の全組み合わせ（オスの 110,592 通り）で確かめる
+    $reg('Signature, colour name and international name agree on every phenotype form (110,592 forms)', function () {
+        $data = AgapornisLoci::genotypeData();
+        $loci = array_keys(AgapornisLoci::LOCI);
+        $forms = [];
+        foreach ($loci as $l) {
+            $seen = [];
+            foreach (AgapornisLoci::canonicalGenotypes($l)['male'] as $g) {
+                $f = $data['loci'][$l]['genotypes'][$g]['phenoForm'] ?? '-';
+                $seen[$f] ??= $f === '-' ? AgapornisLoci::wildGenotype($l) : $g;
+            }
+            $forms[$l] = array_values($seen);
+        }
+        $ref = new ReflectionMethod('AgapornisLoci', 'colorSignature');
+        $ref->setAccessible(true);
+        $bySig = []; $byName = []; $byIntl = []; $n = 0; $keyMismatch = 0;
+        $defName = array_map(fn($d) => $d['en'], AgapornisLoci::COLOR_DEFINITIONS);
+        $walk = function (int $i, array $g) use (&$walk, $loci, $forms, $ref, $data, &$bySig, &$byName, &$byIntl, &$n, &$keyMismatch, $defName) {
+            if ($i === count($loci)) {
+                $n++;
+                $sig = $ref->invoke(null, $g, $data['loci']);
+                $key = AgapornisLoci::findColorKey($g);
+                $name = $key !== null ? $defName[$key] : AgapornisLoci::generateColorName($g, false)['en'];
+                if ($key === null && in_array($name, $defName, true)) $keyMismatch++;   // 定義色と同じ名前なのに、定義色ではない
+                $intl = AgapornisLoci::internationalName($g);
+                $bySig[$sig] = true;
+                $byName[$name][$sig] = true;
+                $byIntl[$intl][$sig] = true;
+                return;
+            }
+            foreach ($forms[$loci[$i]] as $v) { $g[$loci[$i]] = $v; $walk($i + 1, $g); }
+        };
+        $walk(0, []);
+        $multi = fn(array $m) => count(array_filter($m, fn($s) => count($s) > 1));
+        $checks = [
+            'forms enumerated = 110,592' => $n === 110592,
+            'signatures = 86,016 (INO hides the dark factor only)' => count($bySig) === 86016,
+            'one colour name per signature' => count($byName) === count($bySig) && $multi($byName) === 0,
+            'one international name per signature' => count($byIntl) === count($bySig) && $multi($byIntl) === 0,
+            'no undefined combination carries the name of a defined colour' => $keyMismatch === 0,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . " (forms $n, signatures " . count($bySig) . ', names ' . count($byName) . ', intl ' . count($byIntl) . ", name clashes $keyMismatch)"
+            : "$n forms, " . count($bySig) . ' signatures = names = international names'];
+    });
+
+    // Test 22-28 (ISSUE-08・12): 記録に無い情報を野生型の「確定」にしない（整合性チェック・登録データ・交配計算）
+    $reg('Missing information is not confirmed wild type: consistency check, registered records, calculator', function () {
+        $c = new GeneticsCalculator();
+        $b = fn(string $sex, string $colour, array $geno = [], bool $db = false) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $geno, 'fromDB' => $db];
+        $chk = fn($s, $d, $ch) => $c->checkOffspringConsistency($s, $d, $ch);
+        $wildAll = fn(string $sex) => array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI)));
+        $fam = fn(array $map, string $pos, string $locus) => array_column(array_values(array_filter((new FamilyEstimatorV3())->estimate($map, $pos)['loci'], fn($l) => $l['locusKey'] === $locus))[0]['candidates'], 'probability', 'genotype');
+        $dbSire = $fam(['sire' => $b('male', 'green', $wildAll('male'), true), 'dam' => $b('female', 'aqua'), 'offspring' => [$b('male', 'aqua')]], 'sire', 'parblue');
+        $manualSire = (new FamilyEstimatorV3())->estimate(['sire' => $b('male', 'green', ['parblue' => '++']), 'dam' => $b('female', 'aqua'), 'offspring' => [$b('male', 'aqua')]], 'sire');
+        $fromdb = $c->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($wildAll('male')), 'm_mode' => 'genotype']);
+        $checks = [
+            'green x green -> aqua chick is possible (parents may be split)' => $chk($b('male', 'green'), $b('female', 'green'), $b('male', 'aqua'))['consistent'] === true,
+            'green x green -> lutino hen is possible' => $chk($b('male', 'green'), $b('female', 'green'), $b('female', 'lutino'))['consistent'] === true,
+            'green x green -> lutino cock is impossible (dam is not ino)' => $chk($b('male', 'green'), $b('female', 'green'), $b('male', 'lutino'))['loci'] === ['ino'],
+            'aqua x aqua -> green chick is impossible' => $chk($b('male', 'aqua'), $b('female', 'aqua'), $b('male', 'green'))['loci'] === ['parblue'],
+            'entered ++ sire x aqua -> aqua chick is impossible' => $chk($b('male', 'green', ['parblue' => '++']), $b('female', 'aqua'), $b('male', 'aqua'))['consistent'] === false,
+            'registered record: stored wild type is not a confirmed genotype (sire of an aqua chick is +aq)' => $dbSire === ['+aq' => 100.0],
+            'manual entry of ++ is a confirmed genotype (the same family is a contradiction)' => $manualSire['confidence']['inconsistentLoci'] === ['parblue'],
+            'calculator: a registered record is used as entered, and says so' => in_array('record_as_entered', array_column($fromdb['assumptions'] ?? [], 'code'), true) && count($fromdb['phenotype']) > 0,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($dbSire) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-29 (AUDIT-A): 遺伝子型 → 色 → 逆推定の往復。逆推定は元の遺伝子型を否定しない（確定と言うなら一致、候補を出すなら含む）
+    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (314 colours x 2 sexes x 12 genotypes)', function () {
+        mt_srand(20261204);
+        $data = AgapornisLoci::genotypeData();
+        $est = new GenotypeEstimator();
+        $bad = []; $n = 0; $certain = 0; $open = 0;
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $colour => $def) {
+            foreach (['male', 'female'] as $sex) {
+                $base = $data['byColor'][$colour][$sex];
+                $inoColour = in_array($data['loci']['ino']['genotypes'][$base['ino'] ?? '']['phenoForm'] ?? null, $data['colorName']['inoGenotypes'], true);
+                for ($k = 0; $k < 12; $k++) {
+                    // 色の定義と同じ見た目の遺伝子型を無作為に作る（隠れたスプリット、優性の1因子／2因子、INO の下のダーク）
+                    $g = [];
+                    foreach (array_keys(AgapornisLoci::LOCI) as $l) {
+                        $want = isset($base[$l]) ? ($data['loci'][$l]['genotypes'][$base[$l]]['phenoForm'] ?? null) : null;
+                        $pool = array_values(array_filter(AgapornisLoci::canonicalGenotypes($l)[$sex],
+                            fn($x) => ($inoColour && $l === 'dark') || ($data['loci'][$l]['genotypes'][$x]['phenoForm'] ?? null) === $want));
+                        $g[$l] = $pool[mt_rand(0, count($pool) - 1)];
+                    }
+                    $n++;
+                    if (AgapornisLoci::findColorKey($g) !== $colour) { $bad[] = "$colour $sex: key " . json_encode(AgapornisLoci::findColorKey($g)); continue; }
+                    $r = $est->estimate($sex, $colour, $def['eye'] ?? 'black', $inoColour ? 'none' : ($data['darknessByDark'][$g['dark']] ?? 'none'), false);
+                    foreach ($r['loci'] ?? [] as $row) {
+                        $l = $row['locusKey'];
+                        if ($row['confidence'] >= 100) {
+                            $certain++;
+                            if (AgapornisLoci::canonicalGenotype($l, $row['genotype']) !== $g[$l]) $bad[] = "$colour $sex $l: says {$row['genotype']} for sure, true {$g[$l]}";
+                        } elseif ($row['confidence'] > 0) {
+                            if (!in_array($g[$l], array_map(fn($a) => AgapornisLoci::canonicalGenotype($l, $a), $row['alternatives']), true)) $bad[] = "$colour $sex $l: {$g[$l]} not among " . json_encode($row['alternatives']);
+                        } else {
+                            $open++;
+                        }
+                    }
+                }
+            }
+        }
+        // バイオレット: パーブルー系で名前に出ていなければ vv と言える。グリーン系では言い切らない（2つの推定が同じ扱い）
+        $vio = fn(string $colour) => array_values(array_filter($est->estimate('male', $colour, 'black', 'none', false)['loci'], fn($x) => $x['locusKey'] === 'violet'))[0]['confidence'];
+        $famVio = function (string $colour) {
+            $r = (new FamilyEstimatorV3())->estimate(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => $colour]]], 'sire');
+            return array_column(array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === 'violet'))[0]['candidates'], 'probability', 'genotype');
+        };
+        if ($vio('aqua') !== 100 || $vio('green') !== 0) $bad[] = 'violet confidence: aqua ' . $vio('aqua') . ', green ' . $vio('green');
+        if ($famVio('aqua') !== ['vv' => 100.0] || count($famVio('green')) !== 3) $bad[] = 'family violet: ' . json_encode([$famVio('aqua'), $famVio('green')]);
+        return [!$bad, $bad ? 'NG (' . count($bad) . '): ' . implode(' / ', array_slice($bad, 0, 5)) : "$n genotypes; $certain locus claims all true, $open loci left open"];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する

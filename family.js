@@ -813,7 +813,7 @@ const FamilyMap = {
             if (form.elements['bird_eyeColor']) form.elements['bird_eyeColor'].value = bird.phenotype?.eyeColor || 'black';
             const geno = bird.genotype || {};
             // SSOT: genetics.phpのLOCI定義に準拠
-            ['parblue', 'ino', 'opaline', 'cinnamon', 'dark', 'violet', 'fallow_pale', 'fallow_bronze', 'dilute', 'pied_rec', 'pied_dom', 'edged', 'pale_headed'].forEach(key => { const el = form.elements['geno_' + key]; if (el && geno[key]) el.value = geno[key]; });
+            UI_GENOTYPE_LOCI.map(c => c.source).forEach(key => { const el = form.elements['geno_' + key]; if (el && geno[key]) el.value = geno[key]; });
         } else {
             if (form.elements['bird_name']) form.elements['bird_name'].value = '';
             if (form.elements['bird_baseColor']) form.elements['bird_baseColor'].value = 'green';
@@ -887,7 +887,7 @@ const FamilyMap = {
                 options = source.options;
             }
             return {
-                key: config.key,
+                key: config.source,   // 欄の名前は座位名にそろえる（保存・読み込みが geno_<座位名> で引く）
                 label: config.label,
                 options: [unknownOption, ...options]
             };
@@ -909,7 +909,7 @@ const FamilyMap = {
         const inputName = form.elements['bird_name'].value.trim();
         const genotype = {};
         // SSOT: genetics.phpのLOCI定義に準拠
-        ['parblue', 'ino', 'opaline', 'cinnamon', 'dark', 'violet', 'fallow_pale', 'fallow_bronze', 'dilute', 'pied_rec', 'pied_dom', 'edged', 'pale_headed'].forEach(key => { const el = form.elements['geno_' + key]; if (el && el.value) genotype[key] = el.value; });
+        UI_GENOTYPE_LOCI.map(c => c.source).forEach(key => { const el = form.elements['geno_' + key]; if (el && el.value) genotype[key] = el.value; });
         const phenotype = { baseColor: form.elements['bird_baseColor'].value, darkness: form.elements['bird_darkness'].value, eyeColor: form.elements['bird_eyeColor'].value };
         const geneticError = await this.checkGeneticConsistency(position, phenotype, genotype);
         if (geneticError) { alert(geneticError); return; }
@@ -983,7 +983,7 @@ const FamilyMap = {
             el.addEventListener('click', function() {
                 const idx = parseInt(this.dataset.index);
                 const selected = filtered[idx];
-                const birdData = { id: selected.id, dbId: selected.id, name: selected.name || '', sex: selected.sex, phenotype: typeof selected.phenotype === 'string' ? { baseColor: selected.phenotype } : (selected.observed || selected.phenotype || { baseColor: 'green' }), genotype: selected.genotype || {}, fromDB: true };
+                const birdData = { id: selected.id, dbId: selected.id, name: selected.name || '', sex: selected.sex, phenotype: typeof selected.phenotype === 'string' ? { baseColor: selected.phenotype } : (selected.observed || selected.phenotype || {}), genotype: selected.genotype || {}, fromDB: true };
                 if (position.startsWith('offspring_')) { const offIdx = parseInt(position.split('_')[1]); if (!self.data.offspring) self.data.offspring = []; self.data.offspring[offIdx] = birdData; }
                 else self.data[position] = birdData;
                 overlay.remove();
@@ -1412,54 +1412,27 @@ const FamilyMap = {
             ? (this.data.offspring?.[parseInt(position.split('_')[1])]?.sex || 'male')
             : this.getDefaultSex(position);
 
-        // 親の遺伝子型を構築（確定 > 推定 > 表現型から推論）
-        const buildGenotype = (bird, sex) => {
-            const geno = { ...bird.genotype };
-            // tentativeGenoで補完
-            if (bird.tentativeGeno) {
-                for (const [k, v] of Object.entries(bird.tentativeGeno)) {
-                    if (!geno[k]) geno[k] = v;
-                }
-            }
-            // 表現型から補完（SSOT: 色の定義の遺伝子型を GENOTYPE_DATA.byColor から引く。伴性メスはヘミ接合）
-            const fromColor = (bird.phenotype?.baseColor && GenoData.colorGenotype(bird.phenotype.baseColor, sex)) || {};
-            for (const [locus, value] of Object.entries(fromColor)) {
-                if (!geno[locus]) geno[locus] = value;
-            }
-
-            return geno;
-        };
-
-        const sireGeno = buildGenotype(father, 'male');
-        const damGeno = buildGenotype(mother, 'female');
-
-        // 子の遺伝子型を構築
-        const childGeno = { ...genotype };
-        const childFromColor = (phenotype?.baseColor && GenoData.colorGenotype(phenotype.baseColor, childSex)) || {};
-        for (const [locus, value] of Object.entries(childFromColor)) {
-            if (!childGeno[locus]) childGeno[locus] = value;
-        }
-
-        // API呼び出し
+        // 記録のまま送る。成り立つかどうかは genetics.php（家系推定と同じ観察の読み方）が決める。
+        // 羽色から遺伝子型を補わない: 羽色しか分からない親は、隠れたスプリットを持ちうる
+        const asRecord = (bird, sex) => ({ sex: sex, phenotype: bird.phenotype || {}, genotype: bird.genotype || {}, fromDB: !!bird.fromDB });
         try {
             const response = await fetch('infer.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     action: 'checkConsistency',
-                    sireGenotype: sireGeno,
-                    damGenotype: damGeno,
-                    childGenotype: childGeno,
-                    childSex: childSex
+                    sire: asRecord(father, 'male'),
+                    dam: asRecord(mother, 'female'),
+                    child: { sex: childSex, phenotype: phenotype || {}, genotype: genotype || {} }
                 })
             });
 
             const result = await response.json();
 
-            if (!result.consistent) {
-                return result.message || (typeof LANG !== 'undefined' && LANG === 'ja'
-                    ? '前世代の構成からはこの遺伝子型の子は生まれません'
-                    : 'This genotype cannot be produced from the parent combination');
+            if (result.success && result.consistent === false) {
+                const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
+                const names = (result.loci || []).map(l => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[l] && LOCI_MASTER[l].name) || {})[langKey] || l);
+                return `${T.fam_inconsistent}: ${names.join(', ')}`;
             }
             return null;
         } catch (error) {
@@ -1506,15 +1479,6 @@ const FamilyMap = {
         let html = `<div class="inbreeding-alert ${riskClass}"><h4>🧬 ${isJa ? '近交分析' : 'Inbreeding Analysis'}</h4><div class="coef">${isJa ? '近交係数' : 'Inbreeding Coefficient'} F = ${(coef * 100).toFixed(2)}%</div><div class="risk">${riskLabel}</div>${modeNote}<div class="crossings"><strong>${isJa ? '共通祖先' : 'Common Ancestors'}:</strong><ul>${crossings.map(c => `<li>${c.name} ${isJa ? 'が' : 'appears in'} ${c.positions.map(p => this.getPositionLabel(p)).join('、')}</li>`).join('')}</ul></div></div>`;
         warningEl.innerHTML = html;
         warningEl.style.display = 'block';
-    },
-
-    registerToDB() {
-        const modal = document.getElementById('birdInputModal');
-        const form = modal.querySelector('form');
-        if (typeof BirdDB === 'undefined') { alert('個体DBが読み込まれていません'); return; }
-        const bird = { name: form.elements['bird_name'].value || `個体_${Date.now()}`, sex: form.elements['bird_sex'].value, phenotype: form.elements['bird_baseColor'].value };
-        BirdDB.addBird(bird);
-        alert(`「${bird.name}」をDBに登録しました`);
     },
 
     bindEvents() {}

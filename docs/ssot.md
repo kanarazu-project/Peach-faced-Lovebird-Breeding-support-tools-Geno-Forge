@@ -64,6 +64,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / inject-* | JS の率の直書き、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度と PHP の phenotypeConfidence（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり）・繁殖計画の再現（全目標） |
+| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。検証系を変えたら手で走らせる） | genetics.php の写しに誤りを17種入れ、ref-check と php-test が検出するか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、guardian.js の INO 型、planner.js の目標・ino/pld の区別・確率（PHP の calculateOffspring と照合）、genodata.js の引き方 |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（30件）、debug_test.php・index.php のページのエラー、index.php での確率・色名 |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
@@ -83,6 +84,11 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 家系推定の事前分布 | 親が家系図にいない個体は全アレル等頻度（実測の頻度は無い）。座位ごとに独立（連鎖は使わない） | 仮定として表示し、結論が事前分布に左右される座位に印（priorSensitive）。実測の頻度が手に入れば置き換える |
 | PathFinder の型 | 変異を1つずつ足す鎖だけを比べる。並行系統・戻し交配は比べない。伴性の変異1つの計画は2世代（発現オス × 任意のメスなら1世代で発現メスが出る） | 範囲を画面と README に明記。型そのものの見直しは未着手 |
 | 独立検算が共有する仮定 | 組換え率の値と座位の並び（cin–ino–op）、乗換えの干渉なし、dark–parblue の率が雌雄で同じ、等頻度の事前分布、優性パイドの1因子と2因子が同じ見た目 | 一致しても確かめたことにならない。一次資料での確認が要る |
+| 組換え率の典拠 | cin–ino 3%・ino–op 30%・dark–parblue 7% の典拠（Lovebirds Compendium 2016 p.231）を開けていない。OGVZW の FAQ（2023）は opaline–cinnamon を「+/- 40%」と書く（31.2% と合わない）。座位の並び・干渉なし・雌雄で同じ率は仮定 | 原典で、どの組を・どう測った値かを確かめる。確かめるまで値は変えない |
+| INO が隠す座位 | 色の署名でまとめるのはダークだけ（OGVZW FAQ 2023）。ファロー・ダイリュート・エッジド・バイオレットが INO の下で見分けられるかは未確認 | 一次資料で確かめたら COLOR_LOCI_HIDDEN_BY_INO に足す（色名は署名に従うので、表を1か所直せば足りる） |
+| グリーン系のバイオレット | 見分けられるかを確かめていない。色の署名では別の色（バイオレットグリーン）、逆推定（GenotypeEstimator・FamilyEstimatorV3）では「グリーンだから vv」とは言わない | 一次資料で確かめる |
+| 相の「確率的な推定」 | 相は「確定（ハプロタイプを記録）」と「不明（並べ方の平均）」の2状態だけ。子や親の記録から相を推定する機能は無い（家系推定は連鎖を使わない） | 未着手 |
+| 計算結果からの個体登録 | 交配結果の子を個体として登録する機能は無い（app.js の registerOffspring は遺伝子型を移さない未完成の関数で、呼び出し元も無かったので削除した）。子は登録画面で手で入力する | 作るなら、子の遺伝子型（ハプロタイプ）をそのまま記録へ渡す |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
@@ -93,3 +99,6 @@ breeding.js → 削除。定義に無い組み合わせの色名 → generateCol
 解決済み（2026-12-04）: 交配計算の入力 → 未知の羽色・無効な遺伝子型・性別と両立しない伴性遺伝子型はエラー（resolveParent）。相の指定を計算に通し、不明なら平均と前提。
 家系推定 → 家系図全体からの厳密な事後確率（locusPosterior）。overallConfidence は廃止し、meanLocus と allLoci に分けた。矛盾は inconsistent。
 PathFinder → 順番と雌雄の割り当てを実際の交配計算で比べる（evaluateChains）。登録画面 → 5座位（fallow_bronze・pied_dom・edged・orangeface・pale_headed）の欄を追加、色は遺伝子型から導出（データ版 7.3.15）。
+解決済み（2026-12-04 追加監査）: 家系図の入力画面 → 欄の名前を座位名にそろえ、全14座位を保存（6座位が保存されずに落ちていた）。
+遺伝子型の文法 → splitGenotype は常染色体の W 表記を読まない。色名 → 色の署名と1対1（COLOR_NAME_PARTS・INTL_NAME_PARTS）。
+整合性チェック → FamilyEstimatorV3 と同じ推定（checkOffspringConsistency）。登録データの野生型 → 家系推定では既知として使わない。

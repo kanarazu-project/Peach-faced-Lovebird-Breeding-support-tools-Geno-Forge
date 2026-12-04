@@ -768,35 +768,6 @@ function saveBreedingResult() {
     showToast(t('save') + ' ' + t('ok'), 'success');
 }
 
-function registerOffspring(button) {
-    const card = button.closest('.offspring-card');
-    if (!card) return;
-    
-    const sex = card.dataset.sex;
-    let geno = {};
-    try { geno = JSON.parse(card.dataset.geno || '{}'); } catch(e) { console.warn('Invalid geno data:', e); }
-    
-    const sireId = document.getElementById('dbSelectSire')?.value;
-    const damId = document.getElementById('dbSelectDam')?.value;
-    
-    openBirdForm();
-    
-    document.getElementById('birdSex').value = sex;
-    generateGenotypeFields();
-    
-    setTimeout(() => {
-        Object.keys(geno).forEach(key => {
-            const el = document.getElementById('geno_' + key);
-            if (el) { /* genotype conversion */ }
-        });
-        
-        if (sireId) document.getElementById('birdSire').value = sireId;
-        if (damId) document.getElementById('birdDam').value = damId;
-    }, 100);
-    
-    showToast(t('set_info'));
-}
-
 // ========================================
 // DB連携セレクタ更新
 // ========================================

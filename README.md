@@ -123,21 +123,21 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,275 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,137 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,135 | Debug test suite |
+| debug_test.php | 3,282 | Debug test suite |
 | index.php | 2,355 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,879 | README i18n (11 languages) |
-| family.js | 1,523 | Family tree UI + Auto Populate |
+| family.js | 1,487 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,165 | Guardian i18n (11 languages) |
-| app.js | 976 | Main application logic |
+| app.js | 947 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
 | guardian.js | 507 | Health assessment engine |
 | readme.php | 380 | README page |
-| infer.php | 214 | Genotype inference logic |
+| infer.php | 215 | Genotype inference logic |
 | lang.php | 182 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
 
@@ -194,7 +194,7 @@ BreedingValidator.calcInbreedingCoefficient()  // Inbreeding coefficient (Wright
 
 Implements recombination rates for Z-chromosome linkage and autosomal linkage.
 
-**Source:** Van den Abeele, D. (2016). *Lovebirds Compendium*. p.231
+**Source given for the rates:** Van den Abeele, D. (2016). *Lovebirds Compendium*. p.231. **Status: not re-verified.** The book could not be opened during the December 2026 audit, so it is not confirmed what the page states (which pairs, measured or estimated, for which species). Treat the rates as model parameters, not as confirmed measurements.
 
 | Locus Pair | Recombination Rate | Chromosome |
 |------------|-------------------|------------|
@@ -220,6 +220,28 @@ Only cin-ino (3%) and ino-op (30%) are taken from the source. The cin-op rate is
 
 cin-op recombinant = 0.021 + 0.291 = **0.312** = r₁ + r₂ − 2·r₁·r₂.
 Simple addition (3% + 30% = 33%) wrongly counts the double crossover as a recombinant. `AgapornisLoci::RECOMBINATION_RATES['cinnamon-opaline']` is defined by this formula, and PathFinder's linkage notes and cis/trans calculations read the same constant.
+
+### What is measured, what is derived, what is assumed
+
+| Item | Kind | Basis |
+|---|---|---|
+| cin–ino 3%, ino–op 30%, dark–parblue 7% | parameters taken from the source above | not re-verified (see above) |
+| cin–op 31.2% | **derived**, not measured | r₁ + r₂ − 2·r₁·r₂ |
+| Locus order cin – ino – op | **assumed** | follows from the two rates if cin–op is the longest interval; no primary source checked |
+| No crossover interference (double crossover = r₁·r₂ = 0.9%) | **assumed** | no measurement of interference in *A. roseicollis* was found. Independence is the standard approximation when none exists; with complete interference the double class would be 0% and cin–op would be 33%. No interference coefficient is introduced without data |
+| Recombination only in cocks for Z-linked genes; hens cannot be split | fact | Van den Abeele, [FAQ: Crossing-overs on the sex-chromosomes](https://www.ogvzw.org/faq-crossing-overs-on-the-sex-chromosomes/), Ornitho-Genetics VZW, 2023 |
+| Several crossovers on one chromosome occur (opaline-cinnamon-ino birds exist) | fact | Van den Abeele, [FAQ](https://www.ogvzw.org/faq-kan-een-chromosoom-meerdere-crossing-overs-ondergaan/), 2015 |
+| Same dark–parblue rate in both sexes | **assumed** | no source checked |
+
+**A conflicting figure.** The 2023 FAQ above says "the crossing-over chance between opaline and cinnamon is +/- 40%" (stated for parrots in general, without species or data). That does not match 31.2% (or 33%). Which is right for *A. roseicollis* is unresolved; the value was not changed, because there is no ground to prefer one number. How much it matters, for opaline-cinnamon chicks from a cock split for both × a green hen (share of all chicks):
+
+| cin–op rate | cis | trans |
+|---|---|---|
+| 31.2% (used) | 17.2% | 7.8% |
+| 33% | 16.75% | 8.25% |
+| 40% | 15.0% | 10.0% |
+
+The implementation matches its own model exactly: `scripts/ref-check` recomputes the four gamete classes and every cross of the linkage group (78 cock haplotype pairs × 12 hen haplotypes) from the interval rates.
 
 ---
 
@@ -252,6 +274,10 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `ino_dark_unknown`: an INO bird's dark factor is not visible; the calculation uses `dd`.
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
+- `record_as_entered`: "from database" input uses the registered genotype as it is. A registered record cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
+
+**Genotype grammar (`AgapornisLoci::splitGenotype()`).** A genotype is two allele names of the locus, in either order, or one allele name + `W` for a hen's sex-linked locus. `W` on an autosomal locus (`DW`, `aqW`) is not a genotype (before, the parser read it as one allele; the calculator already rejected it). One allele, three alleles, an empty string, surrounding spaces, another locus's alleles and a different letter case are not read. The only legacy notation is lower-case `ed` for edged.
+
 Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
 
 ### Family inference (`FamilyEstimatorV3`)
@@ -278,6 +304,10 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - `allLoci`: the product of the per-locus top probabilities, i.e. the probability that every locus is right at once. It is exact when the undetermined loci are unlinked (`allLociExact`). Otherwise it is marked approximate (`linkedGroupsIgnored`), because linked loci are inferred independently.
 
 *Examples*: an aqua cock alone → `aqaq` 100%. Green × green with a green chick and an aqua chick → the green chick is `+aq` 66.7% / `++` 33.3%. Green cock × aqua hen with 6 green chicks → cock `++` 94.1% (prior 1/9 : 2/9 : 2/9 for `++` : `+aq` : `+tq`; likelihood of 6 green chicks 1 : (½)⁶ : (½)⁶; so 1 / (1 + 4/64) = 16/17). Green son with a lutino sister → `++` 50% / `+ino` 50%.
+
+**Registered records.** A bird taken from the database carries a genotype for all 14 loci, wild type wherever nothing was entered. A stored wild type cannot be told from a confirmed one, so family inference does not use it as a known genotype; it falls back to the bird's colour. A mutant or split value in the record is used. A genotype entered in the family-tree form (including `++`) is used as entered.
+
+**Consistency check on input (`GeneticsCalculator::checkOffspringConsistency()`).** When a bird is added to the family tree, it is checked against its parents with the same inference: the input is refused only if some locus has no possible genotype assignment. (Before, the parents' genotypes were filled in from their colour as wild type, so green × green → aqua chick was refused although both parents can be split; and aqua × aqua → green chick was accepted.)
 
 **What changed from the old heuristic.** The old code constrained candidates step by step (self, parents, offspring, siblings) and multiplied separate factors. It ignored the mate when judging offspring, counted sibling evidence on top of the parental prior, and gave wrong values in simple cases (an aqua cock alone: `aqaq` 20%).
 
@@ -357,6 +387,10 @@ The phenotype forms are joined into a signature. When INO is expressed, the dark
 
 Before this, the match compared notation strings, so offspring carrying `+aq`, `+Ed` or `ino+` got the colour key `unknown` in the offspring calculator, and `PiPi` / `pldino` had no colour. On the old code, 1,030 of 20,310 sampled genotypes changed from no colour to a colour; no defined colour changed. Phenotype confidence uses the same forms: the genotypes that look the same give the 50% alternatives (`Pi+`/`PiPi`, male `pldpld`/`pldino`); its output is unchanged.
 
+**Signature, name and international name are one-to-one.** Over all 110,592 phenotype forms of a cock (4 parblue × 3 dark × 3 violet × 3 ino × 2 for each other locus), there are 86,016 signatures, 86,016 colour names and 86,016 international names (`debug_test.php` Test 22-27). The only loci merged are the three dark forms under INO: in SL ino the dark factor does not change the body colour (Van den Abeele, OGVZW FAQ, 2023). Whether INO also hides fallow, dilute, edged or violet was **not** verified from a primary source, so those combinations are not treated as lutino: they keep their own signature and their own name ("Dilute Lutino"). Before, the generated name dropped them, so 144 different forms were all called "Lutino" while only one had the key `lutino`; violet in the green series was dropped the same way (three forms called "Green"); and the international name was the same for single- and double-factor violet (now `violet` / `DF violet`). A name is display text only: records and tables are keyed by colour key and by genotype, never by name.
+
+**Epistasis in this model.** (1) INO × dark: hidden (above). (2) INO × cinnamon: a distinct colour (cinnamon ino, "lacewing"). (3) At the ino locus, `pld` shows over `ino` (`pldino` looks pallid). (4) Violet: in the parblue series a colour without violet in its name means `vv`; in the green series and under INO nothing is concluded (visibility not verified), in both `GenotypeEstimator` and `FamilyEstimatorV3` (before, the first said `vv` for certain and the second said nothing even for aqua). (5) INO birds in family inference and in the phenotype-confidence table: every locus except `ino`, `parblue` and an entered dark factor is treated as *not observable*, which claims nothing about the genotype. Hiding never removes alleles: the offspring calculation always carries the full genotype.
+
 ### ALBS show classes, AOC and international names
 
 `AgapornisLoci::ALBS_PEACHFACED_CLASSES` holds the ALBS 2016 Show Classifications for peachfaced (Sections 5–13, class names verbatim). The ALBS comparison table with international nomenclature uses the same class names.
@@ -418,21 +452,39 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 138 (PHP 108 + JS 30) |
+| Total Tests | 142 (PHP 112 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (25): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows
+- PHP Regression tests (29): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes)
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
-**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with independent crossovers per interval (rates 3% / 30% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results. It checks: gamete probabilities sum to 1 and match (including the single and double recombinant classes of a three-point cross); offspring genotype distributions of 400 random crosses match (haplotype input, and notation input with cis / trans / unknown phase); probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; family posteriors match and sum to 1; a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
+**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with independent crossovers per interval (rates 3% / 30% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
+
+*Genotype space* (counted from the locus table): 19,131,876 cock and 4,251,528 hen genotypes without phase; 32,240,754 and 4,960,116 with phase; 1.6 × 10¹⁴ crosses. Checking every cross is impossible. Because the model multiplies independent units (the Z linkage group, the dark–parblue group and 9 unlinked loci), each unit is checked **exhaustively** and the multiplication is checked on samples:
+
+| Scope | Crosses | Coverage |
+|---|---|---|
+| Z linkage group, haplotype input | 78 × 12 = 936 | all |
+| dark–parblue group, haplotype input | 21 × 21 = 441 | all |
+| Linked groups, notation input (phase not given → mean over arrangements) | 54 × 12 + 18 × 18 = 972 | all |
+| Each unlinked locus | 9 × 9 = 81 | all |
+| Every pair of units, both varied | 110 | 2 random crosses per pair |
+| All units varied at once | 400 | random, fixed seed (200 haplotype input, 200 notation input with cis / trans / unknown phase) |
+| 4 generations, production offspring used as the next parents | 102 | random lineages |
+
+Not covered: the full joint space beyond the samples above; phase input for three heterozygous loci by cis/trans (the form cannot express it).
+
+It also checks: gamete probabilities sum to 1 and match, including the single and double recombinant classes of a three-point cross; probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; no chick carries an allele its parents lack; symmetry (swapping the parents for autosomal genes, swapping the labels of homologous chromosomes, reversing the notation order, repeating the same input); family posteriors match brute force for 10 written cases and 70 pedigrees generated from true genotypes with some birds hidden (the true genotype is never excluded, nothing undetermined is reported as certain); a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
 
 Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves and the locus order cin–ino–op; no crossover interference; the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
+
+**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 17 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, additive cin–op, no double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, stored wild type treated as confirmed) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. It is not part of `scripts/agent-check` (it takes several minutes); run it after changing the checks.
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to main and on pull requests. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check stays in CI.
 
