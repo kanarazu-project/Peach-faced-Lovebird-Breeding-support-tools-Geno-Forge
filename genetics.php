@@ -232,16 +232,16 @@ final class AgapornisLoci
      *     ino関連の組み換え率がそのまま適用される
      */
     public const RECOMBINATION_RATES = [
+        // 出典: Van den Abeele, D. (2016). Lovebirds Compendium – genus Agapornis, p.231 "Crossing-over rates"
+        // （「ラブバードで分かっている乗換えの割合」として、次の4つを挙げている。2026-12-04 に原典の頁で確認）
+        //   Cinnamon and SL ino: 3% / Cinnamon and opaline: 33% / SL ino and opaline: 30% / Dark factor and blue: 7%
+        //   "In lovebirds cinnamon and opaline are the furthest apart on the Z chromosome." → 並びは cin – ino – op
         // Z染色体（伴性）
-        'cinnamon-ino' => 0.03,      // 3% - ほぼ完全連鎖
-        'ino-opaline' => 0.30,       // 30%
-        // cin–op 間は cin–ino(3%) と ino–op(30%) から干渉なしで導出する:
-        // r = r1 + r2 − 2·r1·r2 = 0.03 + 0.30 − 0.018 = 0.312
-        // 子の計算本体（Z連鎖ハプロタイプ計算）が r1・r2 を独立に掛け合わせるのと同じモデル。
-        // 単純な足し算（33%）は、cin–op 間では元の組合せに戻る二重組換えまで組換えとして数えてしまうので使わない。
-        'cinnamon-opaline' => 0.03 + 0.30 - 2 * 0.03 * 0.30,  // 31.2%
+        'cinnamon-ino' => 0.03,       // 3%
+        'ino-opaline' => 0.30,        // 30%
+        'cinnamon-opaline' => 0.33,   // 33%（出典の値。以前は干渉なしの仮定から 31.2% を導いて使っていたが、出典の値と合わなかった）
         // 常染色体
-        'dark-parblue' => 0.07,      // 7%
+        'dark-parblue' => 0.07,       // 7%
     ];
 
     /**
@@ -1724,17 +1724,23 @@ final class GametesGenerator
         $r1 = $rates['cinnamon-ino'];      // 0.03
         $r2 = $rates['ino-opaline'];       // 0.30
 
-        // 組み換えなし（親型）
-        $noRecomb = (1 - $r1) * (1 - $r2);  // 0.679
+        $r13 = $rates['cinnamon-opaline']; // 0.33
+
+        // 配偶子の4つの型の確率は、出典の3つの組換え率から一意に決まる（仮定を足さない）:
+        //   cin–ino の組換え = 単独1 + 二重、ino–op の組換え = 単独2 + 二重、cin–op の組換え = 単独1 + 単独2
+        //   → 二重 = (r1 + r2 − r13) / 2
+        // 出典の値（3%・30%・33%）では二重組換えは 0 になる（r13 = r1 + r2）。
+        // これは出典の3つの値を同時に満たすための帰結で、二重組換えを直接数えた実測ではない。
+        $doubleRecomb = max(0.0, ($r1 + $r2 - $r13) / 2);  // 0
 
         // cin-ino間のみ組み換え
-        $recomb1Only = $r1 * (1 - $r2);     // 0.021
+        $recomb1Only = $r1 - $doubleRecomb;                // 0.03
 
         // ino-op間のみ組み換え
-        $recomb2Only = (1 - $r1) * $r2;     // 0.291
+        $recomb2Only = $r2 - $doubleRecomb;                // 0.30
 
-        // 両方で組み換え（二重組み換え）
-        $doubleRecomb = $r1 * $r2;          // 0.009
+        // 組み換えなし（親型）
+        $noRecomb = 1 - $recomb1Only - $recomb2Only - $doubleRecomb;  // 0.67
 
         $gametes = [];
 
@@ -1767,7 +1773,8 @@ final class GametesGenerator
         $gametes[self::haplotypeKey($doubleRecomb_from_Z1)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z1)] ?? 0) + $doubleRecomb / 2;
         $gametes[self::haplotypeKey($doubleRecomb_from_Z2)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z2)] ?? 0) + $doubleRecomb / 2;
 
-        return $gametes;
+        // 確率 0 の型（出典の率では二重組換え）は結果に載せない
+        return array_filter($gametes, fn($p) => $p > 0);
     }
 
     /**

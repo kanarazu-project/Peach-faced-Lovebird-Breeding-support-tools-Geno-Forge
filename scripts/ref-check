@@ -14,8 +14,12 @@ root, quick = sys.argv[1], '--quick' in sys.argv[2:]
 EPS = 1e-9
 
 # ---- 参照計算の前提（本番の表を読まずに、ここに書く。本番の表とは下で突き合わせる） ----
-# 連鎖群の座位の並びと、隣り合う座位の間の組換え率。README「連鎖」と genetics_summary.txt が挙げる値と同じ出どころ。
+# 出典: Van den Abeele (2016) Lovebirds Compendium p.231 "Crossing-over rates"（原典の頁で確認）:
+#   Cinnamon and SL ino 3%、Cinnamon and opaline 33%、SL ino and opaline 30%、Dark factor and blue 7%。
+#   "cinnamon and opaline are the furthest apart on the Z chromosome" → 並びは cin – ino – op。
+# 連鎖群の座位の並びと、隣り合う座位の間の組換え率。3座位の群は、両端の組換え率も持つ（3つの値から配偶子の型が決まる）。
 REF_GROUPS = {'Z_linked': (['cinnamon', 'ino', 'opaline'], [0.03, 0.30]), 'autosomal_1': (['dark', 'parblue'], [0.07])}
+REF_OUTER = {'Z_linked': 0.33}
 HAP_FIELDS = {'Z_linked': ('Z1', 'Z2'), 'autosomal_1': ('chr1', 'chr2')}
 PHASE_PARAM = {'Z_linked': 'z_phase', 'autosomal_1': 'a1_phase'}
 # 見た目で区別できない遺伝子型（繁殖計画の「目標の色が出た」の判定にだけ使う）。優性パイドは1因子と2因子が同じ色の定義に入る。
@@ -39,19 +43,25 @@ def check(name, ok, detail=''):
     if not ok and len(fails) < 40: fails.append(f'{name}: {detail}')
 
 # ---- 減数分裂 ----
-def gametes(h1, h2, rates):
-    """2本の相同染色体から、区間ごとに独立に乗換えが起きるとして配偶子の分布を作る"""
+def crossover_classes(rates, outer=None):
+    """乗換えの起き方（区間ごとに 0/1）→ 確率。2座位なら組換え率そのもの。
+    3座位なら、3つの対の組換え率から一意に決まる: 二重 = (r1 + r2 − r13) / 2、単独1 = r1 − 二重、単独2 = r2 − 二重"""
+    if len(rates) == 1: return {(0,): 1 - rates[0], (1,): rates[0]}
+    r1, r2 = rates
+    d = (r1 + r2 - outer) / 2
+    return {(0, 0): 1 - r1 - r2 + d, (1, 0): r1 - d, (0, 1): r2 - d, (1, 1): d}
+
+def gametes(h1, h2, rates, outer=None):
+    """2本の相同染色体から配偶子の分布を作る（どちらの染色体から始まるかは半々）"""
     out = defaultdict(float)
-    n = len(h1)
     for start in (0, 1):
-        for xs in itertools.product((0, 1), repeat=n - 1):
-            p, strand, hap = 0.5, start, []
-            for i in range(n):
-                if i > 0:
-                    p *= rates[i - 1] if xs[i - 1] else 1 - rates[i - 1]
-                    strand ^= xs[i - 1]
+        for xs, px in crossover_classes(rates, outer).items():
+            if px <= 0: continue
+            strand, hap = start, []
+            for i in range(len(h1)):
+                if i > 0: strand ^= xs[i - 1]
                 hap.append((h1, h2)[strand][i])
-            out[tuple(hap)] += p
+            out[tuple(hap)] += 0.5 * px
     return dict(out)
 
 def bird_gametes(bird, group):
@@ -61,7 +71,7 @@ def bird_gametes(bird, group):
         if h2 is None:
             out[h1] += w * 0.5; out['W'] += w * 0.5
         else:
-            for hap, p in gametes(h1, h2, REF_GROUPS[group][1]).items(): out[hap] += w * p
+            for hap, p in gametes(h1, h2, REF_GROUPS[group][1], REF_OUTER.get(group)).items(): out[hap] += w * p
     return dict(out)
 
 def offspring(father, mother):
@@ -158,7 +168,7 @@ for g, (loci, rates) in REF_GROUPS.items():
     for i, r in enumerate(rates):
         check('前提: 隣り合う座位の組換え率', abs(V['rates'][f'{loci[i]}-{loci[i+1]}'] - r) < EPS, f'{loci[i]}-{loci[i+1]}')
 r1, r2 = REF_GROUPS['Z_linked'][1]
-check('前提: cin–op は干渉なしの合成 r1+r2−2·r1·r2', abs(V['rates']['cinnamon-opaline'] - (r1 + r2 - 2 * r1 * r2)) < EPS, str(V['rates']['cinnamon-opaline']))
+check('前提: cin–op の組換え率が出典の値（33%）', abs(V['rates']['cinnamon-opaline'] - REF_OUTER['Z_linked']) < EPS, str(V['rates']['cinnamon-opaline']))
 
 # ================= 1・6・7. 配偶子 =================
 rng = random.Random(20261204)
@@ -171,14 +181,14 @@ for i in range(120):
     loci, rates = REF_GROUPS[g]
     h1 = tuple(rand_allele(l) for l in loci); h2 = tuple(rand_allele(l) for l in loci)
     greq[f'g{i}'] = {'kind': 'Zmale' if g == 'Z_linked' else 'A1', 'h1': dict(zip(loci, h1)), 'h2': dict(zip(loci, h2))}
-    gexp[f'g{i}'] = gametes(h1, h2, rates)
-# 3点交雑（3座位ともヘテロ）: 二重組換えは r1·r2、片側だけは r1(1−r2)・(1−r1)r2、組換えなしは (1−r1)(1−r2)。各2通りの配偶子に半分ずつ
-three = gametes(('cin', '+', 'op'), ('+', 'ino', '+'), [r1, r2])
-check('3点交雑: 組換えなし・単一・二重の比', all(abs(three[k] - v) < EPS for k, v in {
-    ('cin', '+', 'op'): (1 - r1) * (1 - r2) / 2, ('+', 'ino', '+'): (1 - r1) * (1 - r2) / 2,
-    ('cin', 'ino', '+'): r1 * (1 - r2) / 2, ('+', '+', 'op'): r1 * (1 - r2) / 2,
-    ('cin', '+', '+'): (1 - r1) * r2 / 2, ('+', 'ino', 'op'): (1 - r1) * r2 / 2,
-    ('cin', 'ino', 'op'): r1 * r2 / 2, ('+', '+', '+'): r1 * r2 / 2}.items()), str(three))
+    gexp[f'g{i}'] = gametes(h1, h2, rates, REF_OUTER.get(g))
+# 3点交雑（3座位ともヘテロ）: 配偶子から数えた3つの対の組換え率が、出典の 3%・30%・33% になる
+three = gametes(('cin', '+', 'op'), ('+', 'ino', '+'), [r1, r2], REF_OUTER['Z_linked'])
+rec = lambda i, j: sum(p for h, p in three.items() if (h[i] == ('cin', '+', 'op')[i]) != (h[j] == ('cin', '+', 'op')[j]))
+check('3点交雑: 対ごとの組換え率が出典の値（3%・30%・33%）', abs(rec(0, 1) - 0.03) < EPS and abs(rec(1, 2) - 0.30) < EPS and abs(rec(0, 2) - 0.33) < EPS and abs(sum(three.values()) - 1) < EPS, str(three))
+# 出典の計算例（p.230–231）: SL ino・opaline の二重スプリットのオス × 野生型のメス → 親型 17.5% × 4、組換え型 7.5% × 4
+ex = gametes(('+', 'ino', '+'), ('+', '+', 'op'), [r1, r2], REF_OUTER['Z_linked'])
+check('出典の計算例: 親型の配偶子 35% × 2、組換え型 15% × 2（子の 17.5% / 7.5%）', all(abs(ex[k] - v) < EPS for k, v in {('+', 'ino', '+'): 0.35, ('+', '+', 'op'): 0.35, ('+', 'ino', 'op'): 0.15, ('+', '+', '+'): 0.15}.items()), str(ex))
 greq['three'] = {'kind': 'Zmale', 'h1': dict(zip(REF_GROUPS['Z_linked'][0], ('cin', '+', 'op'))), 'h2': dict(zip(REF_GROUPS['Z_linked'][0], ('+', 'ino', '+')))}
 gexp['three'] = three
 greq['hen'] = {'kind': 'Zfemale', 'h1': dict(zip(REF_GROUPS['Z_linked'][0], ('cin', 'ino', '+')))}

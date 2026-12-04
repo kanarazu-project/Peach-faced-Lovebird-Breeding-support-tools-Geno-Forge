@@ -1944,20 +1944,45 @@ if ($runTests) {
         return 0.0;
     };
 
-    // Test 22-1: cin–op の組換え率が cin–ino・ino–op から導いた値と一致する
-    $reg('Recombination: cin-op derived from cin-ino and ino-op (31.2%)', function () {
+    // Test 22-1: 組換え率は出典（Lovebirds Compendium 2016, p.231）の4つの値。配偶子の型は3つの値から一意に決まる
+    $reg('Recombination: the four published rates (3% / 30% / 33% / 7%) and the gamete classes they imply', function () {
         $r = AgapornisLoci::RECOMBINATION_RATES;
-        $derived = $r['cinnamon-ino'] + $r['ino-opaline'] - 2 * $r['cinnamon-ino'] * $r['ino-opaline'];
-        $ok = abs($r['cinnamon-opaline'] - $derived) < 1e-9 && abs($r['cinnamon-opaline'] - 0.312) < 1e-9;
-        return [$ok, sprintf('cin-op=%.4f, derived=%.4f', $r['cinnamon-opaline'], $derived)];
+        $g = GametesGenerator::generateZLinkedMale(['cinnamon' => 'cin', 'ino' => '+', 'opaline' => 'op'], ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => '+']);
+        $recomb = fn(array $keys) => array_sum(array_map(fn($k) => $g[$k] ?? 0, $keys));
+        $checks = [
+            'rates as published' => $r === ['cinnamon-ino' => 0.03, 'ino-opaline' => 0.30, 'cinnamon-opaline' => 0.33, 'dark-parblue' => 0.07],
+            'gametes sum to 1' => abs(array_sum($g) - 1) < 1e-12,
+            'cin-ino recombinants 3%' => abs($recomb(['cin|ino|+', '+|+|op', 'cin|ino|op', '+|+|+']) - 0.03) < 1e-12,
+            'ino-op recombinants 30%' => abs($recomb(['cin|+|+', '+|ino|op', 'cin|ino|op', '+|+|+']) - 0.30) < 1e-12,
+            'cin-op recombinants 33%' => abs($recomb(['cin|ino|+', '+|+|op', 'cin|+|+', '+|ino|op']) - 0.33) < 1e-12,
+            'no zero-probability rows' => min($g) > 0,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($g) : 'cin-ino 3%, ino-op 30%, cin-op 33% all reproduced by the gametes'];
     });
 
-    // Test 22-2: PathFinder の連鎖情報も同じ率を使う
-    $reg('Recombination: PathFinder linkage uses 31.2% for cin-op', function () {
-        $res = (new PathFinder())->findPath('opaline_cinnamon_green');
-        $json = json_encode($res['linkage'] ?? [], JSON_UNESCAPED_UNICODE);
-        $ok = strpos($json, '31.2%') !== false && strpos($json, '33%') === false;
-        return [$ok, $ok ? 'linkage note: 31.2%' : 'linkage: ' . mb_substr($json, 0, 200)];
+    // Test 22-2: 出典の計算例（p.230–231）。SL ino と opaline の二重スプリットのオス × 野生型のメス
+    $reg('Recombination: worked example of the source (ino/opaline double split cock x wild hen: 17.5% / 7.5%)', function () {
+        $c = new GeneticsCalculator();
+        $run = function (string $phase) use ($c) {
+            $out = [];
+            foreach ($c->calculateOffspring(['f_ino' => '+ino', 'f_opaline' => '+op', 'f_z_phase' => $phase])['genotype'] as $row) {
+                $out[$row['sex'] . ' ' . $row['genotype']['Z_linked']] = round($row['probability'] * 100, 4);
+            }
+            ksort($out);
+            return $out;
+        };
+        // p.230: 変異が別々の染色体（trans）。「17.5% green/SL ino males, 17.5% green/opaline males, 7.5% green males, 7.5% green/opaline-SL ino males」と、メスも同じ比
+        $trans = ['female +|+|+/W' => 7.5, 'female +|+|op/W' => 17.5, 'female +|ino|+/W' => 17.5, 'female +|ino|op/W' => 7.5,
+                  'male +|+|+/+|+|+' => 7.5, 'male +|+|+/+|+|op' => 17.5, 'male +|+|+/+|ino|+' => 17.5, 'male +|+|+/+|ino|op' => 7.5];
+        // p.231: 変異が同じ染色体（cis）。「7.5% green/SL ino males, 7.5% green/opaline males, 17.5% green males, 17.5% green/opaline-SL ino males」
+        $cis = ['female +|+|+/W' => 17.5, 'female +|+|op/W' => 7.5, 'female +|ino|+/W' => 7.5, 'female +|ino|op/W' => 17.5,
+                'male +|+|+/+|+|+' => 17.5, 'male +|+|+/+|+|op' => 7.5, 'male +|+|+/+|ino|+' => 7.5, 'male +|+|+/+|ino|op' => 17.5];
+        ksort($trans); ksort($cis);
+        $ok = $run('trans') == $trans && $run('cis') == $cis;
+        $linkage = json_encode((new PathFinder())->findPath('opaline_cinnamon_green')['linkage'] ?? [], JSON_UNESCAPED_UNICODE);
+        $ok = $ok && strpos($linkage, '33.0%') !== false && strpos($linkage, '31.2%') === false;
+        return [$ok, $ok ? 'trans and cis tables match pp.230-231; PathFinder note says 33%' : 'NG: ' . json_encode($run('trans')) . ' / ' . mb_substr($linkage, 0, 160)];
     });
 
     // Test 22-3: 表現メスの息子は母のZアレルを必ず持つ（×0.5 ではなく 0）

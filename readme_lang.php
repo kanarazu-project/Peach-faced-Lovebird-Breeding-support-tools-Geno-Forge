@@ -53,7 +53,7 @@ const README_LANG = [
         'feat_calc_3' => '伴性遺伝計算: Z染色体連鎖遺伝の計算（オスのスプリット、メスのヘミ接合）。成り立たない入力（メスのスプリット、未定義の羽色など）は野生型に置き換えず、エラーにする。結果の前提（相が不明など）も表示する',
 
         'feat_linkage' => '連鎖遺伝（v7.0新機能）',
-        'feat_linkage_1' => 'Z連鎖座位: cinnamon-ino（3%）、ino-opaline（30%）、cinnamon-opaline（31.2%）の組換え率を実装',
+        'feat_linkage_1' => 'Z連鎖座位: cinnamon-ino（3%）、ino-opaline（30%）、cinnamon-opaline（33%）の組換え率を実装',
         'feat_linkage_2' => '常染色体連鎖: dark-parblue（7%）の組換え率を実装',
         'feat_linkage_3' => '相（Cis/Trans）推論: 連鎖座位の相を家系情報から推定',
         'feat_linkage_4' => '連鎖対応プランナー: Cis/Trans相を考慮した交配経路の探索',
@@ -187,8 +187,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => '推定ロジック',
         'logic_intro' => '計算の根拠と、推定結果の読み方です。詳しい式と例は README.md と genetics_summary.txt にあります。',
-        'logic_recomb_h' => '連鎖：cinnamon–opaline の組換え率 31.2%',
-        'logic_recomb' => '出典の値は cin–ino 3% と ino–op 30% だけです。cin–op はこの2つから干渉なしで導きます：<code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>。単純な足し算（33%）は、元の組合せに戻る二重組換えまで組換えとして数えてしまいます。',
+        'logic_recomb_h' => '連鎖：組換え率（cin–ino 3%・ino–op 30%・cin–op 33%）',
+        'logic_recomb' => '出典（Van den Abeele, Lovebirds Compendium, 2016, p.231）は、cin–ino 3%・ino–op 30%・cin–op 33%・dark–blue 7% の4つを挙げ、シナモンとオパーリンが Z 染色体上で最も離れているとしています。3つの値を同時に満たす配偶子の比は一通りで、二重組換えは <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> になります（二重組換えを直接数えた実測ではありません）。',
         'logic_family_h' => '家系推定',
         'logic_family_1' => '座位ごとに、本人 → 両親 → 子 → 兄弟の順で候補を絞り、最後に合計 100% に正規化します。',
         'logic_family_2' => '伴性：娘は父の Z を受け取ります。表現している母の息子は、母のアレルを必ず持ちます。',
@@ -243,7 +243,7 @@ const README_LANG = [
         'feat_calc_3' => 'Sex-Linked Calculation: Z-chromosome inheritance (male splits, female hemizygous). Impossible input (a split hen, an undefined colour, …) is an error, never replaced by wild type. The assumptions behind a result (e.g. unknown phase) are shown',
 
         'feat_linkage' => 'Linkage Genetics (v7.0 New)',
-        'feat_linkage_1' => 'Z-Linked Loci: Recombination rates for cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Z-Linked Loci: Recombination rates for cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Autosomal Linkage: Recombination rate for dark-parblue (7%)',
         'feat_linkage_3' => 'Phase (Cis/Trans) Inference: Estimate linkage phase from pedigree information',
         'feat_linkage_4' => 'Linkage-Aware Planner: Breeding path exploration considering Cis/Trans phase',
@@ -377,8 +377,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inference Logic',
         'logic_intro' => 'How results are calculated and how to read them. Full formulas and examples are in README.md and genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: cinnamon–opaline recombination 31.2%',
-        'logic_recomb' => 'Only cin–ino 3% and ino–op 30% come from the source. cin–op is derived from them without interference: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. Simple addition (33%) wrongly counts double crossovers, which restore the parental combination, as recombinants.',
+        'logic_recomb_h' => 'Linkage: recombination rates (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'The source (Van den Abeele, Lovebirds Compendium, 2016, p.231) gives four rates: cin–ino 3%, ino–op 30%, cin–op 33% and dark–blue 7%, and says cinnamon and opaline are the furthest apart on the Z chromosome. Only one set of gamete ratios satisfies all three Z rates; in it the double crossover is <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (this follows from the three rates; it is not a direct count of double crossovers).',
         'logic_family_h' => 'Family inference',
         'logic_family_1' => 'For each locus, candidates are narrowed by the bird itself → parents → offspring → siblings, then normalized to 100%.',
         'logic_family_2' => 'Sex-linked: a daughter receives her father’s Z. A son of an expressing mother always carries her allele.',
@@ -433,7 +433,7 @@ const README_LANG = [
         'feat_calc_3' => 'Geschlechtsgebundene Berechnung: Z-Chromosom-Vererbung. Unmögliche Eingaben (spalterbige Henne, undefinierte Farbe …) sind ein Fehler und werden nie durch den Wildtyp ersetzt. Die Annahmen hinter einem Ergebnis (z. B. unbekannte Phase) werden angezeigt',
 
         'feat_linkage' => 'Kopplungsgenetik (v7.0 Neu)',
-        'feat_linkage_1' => 'Z-gekoppelte Loci: Rekombinationsraten cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Z-gekoppelte Loci: Rekombinationsraten cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Autosomale Kopplung: Rekombinationsrate dark-parblue (7%)',
         'feat_linkage_3' => 'Phase (Cis/Trans) Inferenz: Kopplungsphase aus Stammbaum schätzen',
         'feat_linkage_4' => 'Kopplungsbewusster Planer: Zuchtpfadsuche unter Berücksichtigung der Cis/Trans-Phase',
@@ -567,8 +567,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inferenzlogik',
         'logic_intro' => 'Wie die Ergebnisse berechnet werden und wie man sie liest. Formeln und Beispiele stehen in README.md und genetics_summary.txt.',
-        'logic_recomb_h' => 'Kopplung: Rekombination Zimt–Opalin 31,2 %',
-        'logic_recomb' => 'Aus der Quelle stammen nur cin–ino 3 % und ino–op 30 %. cin–op wird daraus ohne Interferenz abgeleitet: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. Einfache Addition (33 %) zählt Doppel-Crossover, die die Ausgangskombination wiederherstellen, fälschlich als Rekombinanten.',
+        'logic_recomb_h' => 'Kopplung: Rekombinationsraten (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
+        'logic_recomb' => 'Die Quelle (Van den Abeele, Lovebirds Compendium, 2016, S. 231) nennt vier Raten: cin–ino 3 %, ino–op 30 %, cin–op 33 % und dark–blue 7 %, und Zimt und Opalin liegen auf dem Z-Chromosom am weitesten auseinander. Nur ein Gametenverhältnis erfüllt alle drei Z-Raten; darin ist das Doppel-Crossover <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (Folge der drei Raten, keine direkte Zählung).',
         'logic_family_h' => 'Familieninferenz',
         'logic_family_1' => 'Pro Locus werden die Kandidaten über den Vogel selbst → Eltern → Nachkommen → Geschwister eingegrenzt und dann auf 100 % normiert.',
         'logic_family_2' => 'Geschlechtsgebunden: Eine Tochter erhält das Z des Vaters. Ein Sohn einer zeigenden Mutter trägt immer ihr Allel.',
@@ -623,7 +623,7 @@ const README_LANG = [
         'feat_calc_3' => 'Calcul lié au sexe: Hérédité chromosome Z. Une saisie impossible (femelle porteuse, couleur non définie…) est une erreur, jamais remplacée par le type sauvage. Les hypothèses d\'un résultat (p. ex. phase inconnue) sont affichées',
 
         'feat_linkage' => 'Génétique de liaison (v7.0 Nouveau)',
-        'feat_linkage_1' => 'Loci liés au Z: Taux de recombinaison cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Loci liés au Z: Taux de recombinaison cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Liaison autosomale: Taux de recombinaison dark-parblue (7%)',
         'feat_linkage_3' => 'Inférence de phase (Cis/Trans): Estimer la phase de liaison depuis le pédigrée',
         'feat_linkage_4' => 'Planificateur liaison: Recherche de chemins considérant la phase Cis/Trans',
@@ -757,8 +757,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logique d’inférence',
         'logic_intro' => 'Comment les résultats sont calculés et comment les lire. Formules et exemples dans README.md et genetics_summary.txt.',
-        'logic_recomb_h' => 'Liaison : recombinaison cannelle–opaline 31,2 %',
-        'logic_recomb' => 'Seules les valeurs cin–ino 3 % et ino–op 30 % viennent de la source. cin–op en est déduit sans interférence : <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. L’addition simple (33 %) compte à tort comme recombinants les doubles crossing-over, qui rétablissent la combinaison parentale.',
+        'logic_recomb_h' => 'Liaison : taux de recombinaison (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
+        'logic_recomb' => 'La source (Van den Abeele, Lovebirds Compendium, 2016, p. 231) donne quatre taux : cin–ino 3 %, ino–op 30 %, cin–op 33 % et dark–blue 7 %, et indique que cannelle et opaline sont les plus éloignés sur le chromosome Z. Une seule répartition des gamètes satisfait les trois taux ; le double crossing-over y vaut <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (conséquence des trois taux, pas un comptage direct).',
         'logic_family_h' => 'Inférence familiale',
         'logic_family_1' => 'Pour chaque locus, les candidats sont réduits par l’oiseau lui-même → parents → descendants → frères et sœurs, puis normalisés à 100 %.',
         'logic_family_2' => 'Lié au sexe : une fille reçoit le Z de son père. Un fils d’une mère qui exprime porte toujours son allèle.',
@@ -813,7 +813,7 @@ const README_LANG = [
         'feat_calc_3' => 'Calcolo legato al sesso: Ereditarietà cromosoma Z. Un inserimento impossibile (femmina portatrice, colore non definito…) è un errore, mai sostituito dal tipo selvatico. Le ipotesi dietro un risultato (es. fase sconosciuta) sono mostrate',
 
         'feat_linkage' => 'Genetica di linkage (v7.0 Nuovo)',
-        'feat_linkage_1' => 'Loci Z-linked: Tassi di ricombinazione cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Loci Z-linked: Tassi di ricombinazione cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Linkage autosomale: Tasso di ricombinazione dark-parblue (7%)',
         'feat_linkage_3' => 'Inferenza fase (Cis/Trans): Stimare la fase di linkage dal pedigree',
         'feat_linkage_4' => 'Pianificatore linkage: Ricerca percorsi considerando la fase Cis/Trans',
@@ -947,8 +947,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logica di inferenza',
         'logic_intro' => 'Come vengono calcolati i risultati e come leggerli. Formule ed esempi in README.md e genetics_summary.txt.',
-        'logic_recomb_h' => 'Associazione: ricombinazione cannella–opalino 31,2%',
-        'logic_recomb' => 'Dalla fonte provengono solo cin–ino 3% e ino–op 30%. cin–op ne è derivato senza interferenza: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. La semplice somma (33%) conta erroneamente come ricombinanti i doppi crossing-over, che ripristinano la combinazione parentale.',
+        'logic_recomb_h' => 'Associazione: tassi di ricombinazione (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'La fonte (Van den Abeele, Lovebirds Compendium, 2016, p. 231) dà quattro tassi: cin–ino 3%, ino–op 30%, cin–op 33% e dark–blue 7%, e dice che cannella e opalino sono i più distanti sul cromosoma Z. Un solo rapporto di gameti soddisfa i tre tassi; in esso il doppio crossing-over è <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (conseguenza dei tre tassi, non un conteggio diretto).',
         'logic_family_h' => 'Inferenza familiare',
         'logic_family_1' => 'Per ogni locus i candidati vengono ristretti dal soggetto stesso → genitori → figli → fratelli, poi normalizzati al 100%.',
         'logic_family_2' => 'Legato al sesso: una figlia riceve lo Z del padre. Un figlio di una madre che lo esprime porta sempre il suo allele.',
@@ -1003,7 +1003,7 @@ const README_LANG = [
         'feat_calc_3' => 'Cálculo ligado al sexo: Herencia cromosoma Z. Una entrada imposible (hembra portadora, color no definido…) es un error, nunca se sustituye por el tipo salvaje. Se muestran los supuestos de cada resultado (p. ej. fase desconocida)',
 
         'feat_linkage' => 'Genética de ligamiento (v7.0 Nuevo)',
-        'feat_linkage_1' => 'Loci ligados al Z: Tasas de recombinación cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Loci ligados al Z: Tasas de recombinación cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Ligamiento autosómico: Tasa de recombinación dark-parblue (7%)',
         'feat_linkage_3' => 'Inferencia de fase (Cis/Trans): Estimar fase de ligamiento desde el pedigrí',
         'feat_linkage_4' => 'Planificador de ligamiento: Búsqueda de rutas considerando la fase Cis/Trans',
@@ -1137,8 +1137,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lógica de inferencia',
         'logic_intro' => 'Cómo se calculan los resultados y cómo leerlos. Fórmulas y ejemplos en README.md y genetics_summary.txt.',
-        'logic_recomb_h' => 'Ligamiento: recombinación canela–opalino 31,2 %',
-        'logic_recomb' => 'De la fuente solo provienen cin–ino 3 % e ino–op 30 %. cin–op se deriva de ellos sin interferencia: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. La suma simple (33 %) cuenta por error como recombinantes los dobles entrecruzamientos, que restablecen la combinación parental.',
+        'logic_recomb_h' => 'Ligamiento: tasas de recombinación (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
+        'logic_recomb' => 'La fuente (Van den Abeele, Lovebirds Compendium, 2016, p. 231) da cuatro tasas: cin–ino 3 %, ino–op 30 %, cin–op 33 % y dark–blue 7 %, y dice que canela y opalino son los más alejados en el cromosoma Z. Solo una proporción de gametos cumple las tres tasas; en ella el doble entrecruzamiento es <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (consecuencia de las tres tasas, no un recuento directo).',
         'logic_family_h' => 'Inferencia familiar',
         'logic_family_1' => 'Para cada locus, los candidatos se reducen por el propio ave → padres → crías → hermanos, y se normalizan al 100 %.',
         'logic_family_2' => 'Ligado al sexo: una hija recibe el Z de su padre. Un hijo de una madre que lo expresa siempre porta su alelo.',
@@ -1193,7 +1193,7 @@ const README_LANG = [
         'feat_calc_3' => 'Perhitungan Terkait Jenis Kelamin: Pewarisan kromosom Z (split jantan, betina hemizigot). Masukan yang mustahil (betina split, warna tak terdefinisi, …) menjadi galat, tidak pernah diganti tipe liar. Asumsi di balik hasil (mis. fase tidak diketahui) ditampilkan',
 
         'feat_linkage' => 'Genetika Linkage (Baru v7.0)',
-        'feat_linkage_1' => 'Lokus Z-Linked: Tingkat rekombinasi cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
+        'feat_linkage_1' => 'Lokus Z-Linked: Tingkat rekombinasi cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
         'feat_linkage_2' => 'Linkage Autosomal: Tingkat rekombinasi dark-parblue (7%)',
         'feat_linkage_3' => 'Inferensi Fase (Cis/Trans): Memperkirakan fase linkage dari informasi silsilah',
         'feat_linkage_4' => 'Perencana Sadar Linkage: Eksplorasi jalur peternakan mempertimbangkan fase Cis/Trans',
@@ -1327,8 +1327,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logika Inferensi',
         'logic_intro' => 'Cara hasil dihitung dan cara membacanya. Rumus dan contoh lengkap ada di README.md dan genetics_summary.txt.',
-        'logic_recomb_h' => 'Pautan: rekombinasi cinnamon–opaline 31,2%',
-        'logic_recomb' => 'Dari sumber hanya cin–ino 3% dan ino–op 30%. cin–op diturunkan dari keduanya tanpa interferensi: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. Penjumlahan biasa (33%) keliru menghitung pindah silang ganda, yang mengembalikan kombinasi induk, sebagai rekombinan.',
+        'logic_recomb_h' => 'Pautan: tingkat rekombinasi (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'Sumber (Van den Abeele, Lovebirds Compendium, 2016, hlm. 231) memberi empat nilai: cin–ino 3%, ino–op 30%, cin–op 33% dan dark–blue 7%, dan menyebut cinnamon dan opaline paling berjauhan pada kromosom Z. Hanya satu perbandingan gamet yang memenuhi ketiga nilai; di dalamnya pindah silang ganda adalah <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (akibat dari tiga nilai itu, bukan hitungan langsung).',
         'logic_family_h' => 'Inferensi keluarga',
         'logic_family_1' => 'Untuk setiap lokus, kandidat dipersempit dari burung itu sendiri → induk → anak → saudara, lalu dinormalisasi ke 100%.',
         'logic_family_2' => 'Terpaut kelamin: anak betina menerima Z dari ayahnya. Anak jantan dari induk betina yang mengekspresikan selalu membawa alelnya.',
@@ -1450,8 +1450,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'ตรรกะการอนุมาน',
         'logic_intro' => 'วิธีคำนวณผลลัพธ์และวิธีอ่านผล สูตรและตัวอย่างฉบับเต็มอยู่ใน README.md และ genetics_summary.txt',
-        'logic_recomb_h' => 'การเชื่อมโยง: อัตรารีคอมบิเนชัน cinnamon–opaline 31.2%',
-        'logic_recomb' => 'ค่าจากแหล่งอ้างอิงมีเพียง cin–ino 3% และ ino–op 30% ส่วน cin–op คำนวณจากสองค่านี้โดยไม่มีการรบกวน: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code> การบวกตรง ๆ (33%) นับครอสโอเวอร์คู่ซึ่งคืนชุดยีนแบบพ่อแม่ ว่าเป็นรีคอมบิแนนต์อย่างผิดพลาด',
+        'logic_recomb_h' => 'การเชื่อมโยง: อัตรารีคอมบิเนชัน (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'แหล่งอ้างอิง (Van den Abeele, Lovebirds Compendium, 2016, หน้า 231) ให้ค่าไว้สี่ค่า: cin–ino 3%, ino–op 30%, cin–op 33% และ dark–blue 7% และระบุว่าซินนามอนกับโอปอลีนอยู่ห่างกันมากที่สุดบนโครโมโซม Z มีสัดส่วนเซลล์สืบพันธุ์เพียงแบบเดียวที่ตรงกับทั้งสามค่า ซึ่งการไขว้เปลี่ยนสองครั้งเท่ากับ <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (เป็นผลจากสามค่านี้ ไม่ใช่การนับโดยตรง)',
         'logic_family_h' => 'การอนุมานจากครอบครัว',
         'logic_family_1' => 'แต่ละโลคัสจะคัดผู้สมัครจากตัวนกเอง → พ่อแม่ → ลูก → พี่น้อง แล้วปรับรวมเป็น 100%',
         'logic_family_2' => 'ยีนเชื่อมเพศ: ลูกตัวเมียได้รับ Z จากพ่อ ลูกตัวผู้ของแม่ที่แสดงลักษณะจะมีอัลลีลของแม่เสมอ',
@@ -1573,8 +1573,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lógica de inferência',
         'logic_intro' => 'Como os resultados são calculados e como lê-los. Fórmulas e exemplos completos em README.md e genetics_summary.txt.',
-        'logic_recomb_h' => 'Ligação: recombinação canela–opalino 31,2%',
-        'logic_recomb' => 'Da fonte vêm apenas cin–ino 3% e ino–op 30%. cin–op é derivado deles sem interferência: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. A soma simples (33%) conta erradamente como recombinantes os duplos crossing-over, que restauram a combinação parental.',
+        'logic_recomb_h' => 'Ligação: taxas de recombinação (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'A fonte (Van den Abeele, Lovebirds Compendium, 2016, p. 231) dá quatro taxas: cin–ino 3%, ino–op 30%, cin–op 33% e dark–blue 7%, e diz que canela e opalino são os mais afastados no cromossomo Z. Só uma proporção de gametas satisfaz as três taxas; nela o duplo crossing-over é <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (consequência das três taxas, não uma contagem direta).',
         'logic_family_h' => 'Inferência familiar',
         'logic_family_1' => 'Para cada locus, os candidatos são reduzidos pela própria ave → pais → filhos → irmãos, e depois normalizados para 100%.',
         'logic_family_2' => 'Ligado ao sexo: uma filha recebe o Z do pai. Um filho de uma mãe que o expressa sempre carrega o alelo dela.',
@@ -1713,8 +1713,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inferentielogica',
         'logic_intro' => 'Hoe de resultaten berekend worden en hoe je ze leest. Volledige formules en voorbeelden staan in README.md en genetics_summary.txt.',
-        'logic_recomb_h' => 'Koppeling: recombinatie cinnamon–opaline 31,2%',
-        'logic_recomb' => 'Uit de bron komen alleen cin–ino 3% en ino–op 30%. cin–op wordt daaruit afgeleid zonder interferentie: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. Eenvoudig optellen (33%) telt dubbele crossovers, die de ouderlijke combinatie herstellen, ten onrechte als recombinanten.',
+        'logic_recomb_h' => 'Koppeling: recombinatiepercentages (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'De bron (Van den Abeele, Lovebirds Compendium, 2016, p. 231) geeft vier percentages: cin–ino 3%, ino–op 30%, cin–op 33% en dark–blue 7%, en zegt dat cinnamon en opaline het verst uit elkaar liggen op het Z-chromosoom. Slechts één gametenverhouding voldoet aan alle drie; daarin is de dubbele crossing-over <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (gevolg van de drie percentages, geen directe telling).',
         'logic_family_h' => 'Familie-inferentie',
         'logic_family_1' => 'Per locus worden de kandidaten beperkt via de vogel zelf → ouders → nakomelingen → broers en zussen, en daarna genormaliseerd naar 100%.',
         'logic_family_2' => 'Geslachtsgebonden: een dochter krijgt de Z van haar vader. Een zoon van een moeder die het kenmerk toont, draagt altijd haar allel.',
@@ -1853,8 +1853,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lohika ng Pagtantiya',
         'logic_intro' => 'Paano kinukuwenta ang mga resulta at paano basahin ang mga ito. Ang buong pormula at halimbawa ay nasa README.md at genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: recombination ng cinnamon–opaline 31.2%',
-        'logic_recomb' => 'Mula sa sanggunian ay cin–ino 3% at ino–op 30% lamang. Ang cin–op ay hinango mula sa dalawang ito nang walang interference: <code>0.03 + 0.30 − 2×0.03×0.30 = 0.312</code>. Ang simpleng pagdaragdag (33%) ay maling nagbibilang sa double crossover, na nagbabalik sa kombinasyon ng magulang, bilang recombinant.',
+        'logic_recomb_h' => 'Linkage: mga rate ng recombination (cin–ino 3%, ino–op 30%, cin–op 33%)',
+        'logic_recomb' => 'Nagbibigay ang sanggunian (Van den Abeele, Lovebirds Compendium, 2016, p. 231) ng apat na rate: cin–ino 3%, ino–op 30%, cin–op 33% at dark–blue 7%, at sinasabing ang cinnamon at opaline ang pinakamagkalayo sa Z chromosome. Iisang ratio ng gamete lang ang tumutugon sa tatlong rate; doon, ang double crossover ay <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (bunga ng tatlong rate, hindi direktang bilang).',
         'logic_family_h' => 'Pagtantiya mula sa pamilya',
         'logic_family_1' => 'Sa bawat locus, pinapakitid ang mga kandidato mula sa ibon mismo → magulang → anak → kapatid, saka ginagawang 100% ang kabuuan.',
         'logic_family_2' => 'Sex-linked: tinatanggap ng anak na babae ang Z ng ama. Ang anak na lalaki ng inang nagpapakita ng katangian ay laging may allele ng ina.',

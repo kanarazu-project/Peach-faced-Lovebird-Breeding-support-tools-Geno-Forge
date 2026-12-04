@@ -123,9 +123,9 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,150 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,157 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,313 | Debug test suite |
+| debug_test.php | 3,338 | Debug test suite |
 | index.php | 2,360 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
@@ -194,54 +194,50 @@ BreedingValidator.calcInbreedingCoefficient()  // Inbreeding coefficient (Wright
 
 Implements recombination rates for Z-chromosome linkage and autosomal linkage.
 
-**Source given for the rates:** Van den Abeele, D. (2016). *Lovebirds Compendium*. p.231. **Status: not re-verified.** The book could not be opened during the December 2026 audit, so it is not confirmed what the page states (which pairs, measured or estimated, for which species). Treat the rates as model parameters, not as confirmed measurements.
+**Source:** Van den Abeele, D. (2016). *Lovebirds Compendium – genus Agapornis*, pp.230–231, "Crossing-over rates". Checked against the page in December 2026. It lists "the known crossing-over percentages in lovebirds":
 
-| Locus Pair | Recombination Rate | Chromosome |
-|------------|-------------------|------------|
-| cin-ino | 3% | Z-linked |
-| ino-op | 30% | Z-linked |
-| cin-op | 31.2% | Z-linked |
-| dark-parblue | 7% | Autosomal (linked) |
+| Locus Pair | Recombination Rate | Chromosome | In the source |
+|------------|-------------------|------------|---|
+| cin-ino | 3% | Z-linked | "Cinnamon and SL ino: 3%" |
+| ino-op | 30% | Z-linked | "SL ino and opaline: 30%" |
+| cin-op | 33% | Z-linked | "Cinnamon and opaline: 33%"; "cinnamon and opaline are the furthest apart on the Z chromosome" |
+| dark-parblue | 7% | Autosomal (linked) | "Dark factor and blue: 7%" |
 
 Accurately calculates offspring probability differences based on **Cis/Trans phase**:
 - Cinnamon ino (lacewing) daughters from a cinnamon/ino split male in Cis: 48.5% of daughters
 - The same from a Trans male: 1.5% of daughters
 
-### Why cin-op is 31.2%, not 33%
+The source's own worked example is reproduced exactly (`debug_test.php` Test 22-2): a cock split for SL ino and opaline × a wild-type hen gives 17.5% for each of the four parental classes and 7.5% for each of the four recombinant classes when the mutations are on different chromosomes (p.230), and the reverse when they are on the same chromosome (p.231).
 
-Only cin-ino (3%) and ino-op (30%) are taken from the source. The cin-op rate is derived from them assuming no crossover interference, which is exactly how the offspring calculation (`GeneticsCalculator`) combines the two intervals:
+### Gamete classes: what the three Z rates imply
 
-| Gamete class | Probability | cin-op relation |
-|---|---|---|
-| No crossover | (1 − 0.03)(1 − 0.30) = 0.679 | parental |
-| Crossover in cin-ino only | 0.03 × 0.70 = 0.021 | **recombinant** |
-| Crossover in ino-op only | 0.97 × 0.30 = 0.291 | **recombinant** |
-| Double crossover | 0.03 × 0.30 = 0.009 | parental (restored) |
+Three loci give four kinds of gamete: no crossover, a crossover in cin–ino only, in ino–op only, and in both (double). The three pairwise rates fix them without any further assumption:
 
-cin-op recombinant = 0.021 + 0.291 = **0.312** = r₁ + r₂ − 2·r₁·r₂.
-Simple addition (3% + 30% = 33%) wrongly counts the double crossover as a recombinant. `AgapornisLoci::RECOMBINATION_RATES['cinnamon-opaline']` is defined by this formula, and PathFinder's linkage notes and cis/trans calculations read the same constant.
+```
+cin–ino recombinants = single₁ + double = 0.03
+ino–op  recombinants = single₂ + double = 0.30
+cin–op  recombinants = single₁ + single₂ = 0.33
+→ double = (0.03 + 0.30 − 0.33) / 2 = 0,  single₁ = 0.03,  single₂ = 0.30,  none = 0.67
+```
 
-### What is measured, what is derived, what is assumed
+`GametesGenerator::generateZLinkedMale()` computes the classes this way from `AgapornisLoci::RECOMBINATION_RATES`.
+
+**Correction (December 2026).** Until then the code used 31.2% for cin–op, derived from 3% and 30% by assuming independent crossovers (double crossover 0.9%), and this README said that only 3% and 30% came from the source and that 33% was a wrong addition. That was written without the page at hand and was false: the source gives 33% itself. The effect on results is small: opaline-cinnamon chicks from a cock split for both × a green hen are 16.75% (cis) / 8.25% (trans) of all chicks instead of 17.2% / 7.8%.
+
+### What is sourced, what follows, what is assumed
 
 | Item | Kind | Basis |
 |---|---|---|
-| cin–ino 3%, ino–op 30%, dark–parblue 7% | parameters taken from the source above | not re-verified (see above) |
-| cin–op 31.2% | **derived**, not measured | r₁ + r₂ − 2·r₁·r₂ |
-| Locus order cin – ino – op | **assumed** | follows from the two rates if cin–op is the longest interval; no primary source checked |
-| No crossover interference (double crossover = r₁·r₂ = 0.9%) | **assumed** | no measurement of interference in *A. roseicollis* was found. Independence is the standard approximation when none exists; with complete interference the double class would be 0% and cin–op would be 33%. No interference coefficient is introduced without data |
-| Recombination only in cocks for Z-linked genes; hens cannot be split | fact | Van den Abeele, [FAQ: Crossing-overs on the sex-chromosomes](https://www.ogvzw.org/faq-crossing-overs-on-the-sex-chromosomes/), Ornitho-Genetics VZW, 2023 |
-| Several crossovers on one chromosome occur (opaline-cinnamon-ino birds exist) | fact | Van den Abeele, [FAQ](https://www.ogvzw.org/faq-kan-een-chromosoom-meerdere-crossing-overs-ondergaan/), 2015 |
-| Same dark–parblue rate in both sexes | **assumed** | no source checked |
+| cin–ino 3%, ino–op 30%, cin–op 33%, dark–parblue 7% | **sourced** | Lovebirds Compendium p.231 (above). The book calls them known percentages; it does not say how many birds they were measured on |
+| Locus order cin – ino – op | **sourced** | "cinnamon and opaline are the furthest apart on the Z chromosome" (p.231) |
+| Double crossover 0% | **follows** from the three rates | not a direct count. If 33% is itself the sum 3% + 30% (map distance) rather than a separate count, the true double-crossover share is unknown; with independent crossovers it would be 0.9% and cin–op 31.2% |
+| Recombination only in cocks for Z-linked genes; hens cannot be split | **sourced** | Van den Abeele, [FAQ: Crossing-overs on the sex-chromosomes](https://www.ogvzw.org/faq-crossing-overs-on-the-sex-chromosomes/), Ornitho-Genetics VZW, 2023; Compendium p.230 |
+| Crossing-over on autosomes too (dark factor and blue on one chromosome) | **sourced** | Compendium p.231, "Important" |
+| Same dark–parblue rate in both sexes | **assumed** | not stated in the source |
 
-**A conflicting figure.** The 2023 FAQ above says "the crossing-over chance between opaline and cinnamon is +/- 40%" (stated for parrots in general, without species or data). That does not match 31.2% (or 33%). Which is right for *A. roseicollis* is unresolved; the value was not changed, because there is no ground to prefer one number. How much it matters, for opaline-cinnamon chicks from a cock split for both × a green hen (share of all chicks):
+**A figure that does not match.** The 2023 FAQ above says "the crossing-over chance between opaline and cinnamon is +/- 40%" (for parrots in general, no species, no data). The species-specific 33% of the Compendium is used. Sensitivity, opaline-cinnamon chicks from a cock split for both × a green hen (share of all chicks): 33% → cis 16.75% / trans 8.25%; 40% → 15.0% / 10.0%.
 
-| cin–op rate | cis | trans |
-|---|---|---|
-| 31.2% (used) | 17.2% | 7.8% |
-| 33% | 16.75% | 8.25% |
-| 40% | 15.0% | 10.0% |
-
-The implementation matches its own model exactly: `scripts/ref-check` recomputes the four gamete classes and every cross of the linkage group (78 cock haplotype pairs × 12 hen haplotypes) from the interval rates.
+The implementation matches this model exactly: `scripts/ref-check` recomputes the gamete classes and every cross of the linkage group (78 cock haplotype pairs × 12 hen haplotypes) from the published rates.
 
 ---
 
@@ -369,9 +365,9 @@ P(target) = ½ · Π_groups P_male(group in target) + ½ · Π_groups P_female(g
 
 Examples: turquoise ♂ × aqua ♀ → seagreen 100% (the old coefficients gave 25%); seagreen × seagreen → green 0% (old: 25%); olive × green → dark green 100% (old: 0%); split-ino ♂ × green ♀ → lutino 25% of all chicks (all of them daughters). The intermediate goals of multi-generation plans (carrier × carrier, split ♂ × wild ♀) and the pairings proposed for them take their probabilities from the same table.
 
-**Phase.** The haplotypes come from the bird's record (`Z_linked.Z1/Z2`, `autosomal_1.chr1/chr2`). Example, opaline cinnamon green from a male carrying cinnamon and opaline × a green hen: cis 17.2%, trans 7.8% (the old independent product gave 12.5% for both). Dark–parblue: `D aq / d +` × aqua → aqua dark 46.5% (cis), 3.5% (trans).
+**Phase.** The haplotypes come from the bird's record (`Z_linked.Z1/Z2`, `autosomal_1.chr1/chr2`). Example, opaline cinnamon green from a male carrying cinnamon and opaline × a green hen: cis 16.75%, trans 8.25% (the old independent product gave 12.5% for both). Dark–parblue: `D aq / d +` × aqua → aqua dark 46.5% (cis), 3.5% (trans).
 
-When the phase is not recorded, every phase arrangement of the heterozygous loci gets the same weight. This covers records in the old per-locus format, and converted records flagged `phase_known: false` / `phase_known_autosomal_1: false` when two or more linked loci are heterozygous. The planner ranks pairs by the mean and shows the range next to the probability, e.g. `12.5% (? 7.8–17.2%)`. The former cis/trans score bonus was removed, because the probability now includes the phase.
+When the phase is not recorded, every phase arrangement of the heterozygous loci gets the same weight. This covers records in the old per-locus format, and converted records flagged `phase_known: false` / `phase_known_autosomal_1: false` when two or more linked loci are heterozygous. The planner ranks pairs by the mean and shows the range next to the probability, e.g. `12.5% (? 8.25–16.75%)`. The former cis/trans score bonus was removed, because the probability now includes the phase.
 
 **Entering the phase.** In the bird registration form, a phase field appears for a linkage group when two or more of its loci are heterozygous (Z group: males only). It lists the arrangements by the mutant alleles each chromosome carries, e.g. `cin·op / +` (cis) or `op / cin` (trans), plus "Unknown". The choice is saved as haplotypes (`Z_linked`, `autosomal_1`) with `phase_known` / `phase_known_autosomal_1`. The genotype is saved under locus keys (`opaline`, `cinnamon`, …), not the form keys (`op`, `cin`, …).
 
@@ -466,7 +462,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
-**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with independent crossovers per interval (rates 3% / 30% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
+**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
 
 *Genotype space* (counted from the locus table): 19,131,876 cock and 4,251,528 hen genotypes without phase; 32,240,754 and 4,960,116 with phase; 1.6 × 10¹⁴ crosses. Checking every cross is impossible. Because the model multiplies independent units (the Z linkage group, the dark–parblue group and 9 unlinked loci), each unit is checked **exhaustively** and the multiplication is checked on samples:
 
@@ -484,9 +480,9 @@ Not covered: the full joint space beyond the samples above; phase input for thre
 
 It also checks: the default calculation path (the one the page uses) loses no probability (listed + omitted = 1); gamete probabilities sum to 1 and match, including the single and double recombinant classes of a three-point cross; probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; no chick carries an allele its parents lack; symmetry (swapping the parents for autosomal genes, swapping the labels of homologous chromosomes, reversing the notation order, repeating the same input); family posteriors match brute force for 10 written cases and 70 pedigrees generated from true genotypes with some birds hidden (the true genotype is never excluded, nothing undetermined is reported as certain); a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
 
-Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves and the locus order cin–ino–op; no crossover interference; the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
+Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves (both take them from the same page of the source); the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
 
-**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 18 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, additive cin–op, no double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, stored wild type treated as confirmed, the low-probability cut applied to small crosses too) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. It is not part of `scripts/agent-check` (it takes several minutes); run it after changing the checks.
+**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 18 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, cin–op set to the derived 31.2%, a 0.9% double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, stored wild type treated as confirmed, the low-probability cut applied to small crosses too) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. It is not part of `scripts/agent-check` (it takes several minutes); run it after changing the checks.
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to main and on pull requests. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check stays in CI.
 

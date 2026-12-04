@@ -9,8 +9,8 @@ root = sys.argv[1]
 MUTANTS = [
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,"),
     ('組換え率 dark–parblue 7% → 10%', "'dark-parblue' => 0.07,", "'dark-parblue' => 0.10,"),
-    ('cin–op を単純な足し算（33%）にする', "'cinnamon-opaline' => 0.03 + 0.30 - 2 * 0.03 * 0.30,", "'cinnamon-opaline' => 0.03 + 0.30,"),
-    ('二重組換えを落とす（確率を親型へ）', "$doubleRecomb = $r1 * $r2;", "$doubleRecomb = 0; $noRecomb += $r1 * $r2;"),
+    ('cin–op を干渉なしの導出値（31.2%）にする', "'cinnamon-opaline' => 0.33,", "'cinnamon-opaline' => 0.312,"),
+    ('二重組換えを r1·r2（0.9%）にする', "$doubleRecomb = max(0.0, ($r1 + $r2 - $r13) / 2);", "$doubleRecomb = $r1 * $r2;"),
     ('cis / trans の反転', "if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;", "if (($onFirst !== 1) === ($phase === 'trans')) $pick = $a;"),
     ('相が不明のとき cis に決める（平均しない）', "$options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);", "$options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];"),
     ('相の並べ方の重みを正規化しない', "1.0 / count($arrangements)], $arrangements);", "1.0], $arrangements);"),
