@@ -123,9 +123,9 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,160 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,201 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,377 | Debug test suite |
+| debug_test.php | 3,414 | Debug test suite |
 | index.php | 2,360 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
@@ -273,6 +273,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 **Assumptions are reported, not hidden.** The result carries `assumptions`, and the page lists them above the offspring:
 - `no_hidden_splits`: colour input says nothing about recessive genes the bird carries; the calculation assumes none.
 - `ino_dark_unknown`: an INO bird's dark factor is not visible; the calculation uses `dd`.
+- `dark_not_violet`: colour input of a green-series colour with one dark factor; the bird may instead be a single-factor violet green (see *Dark green that may be violet* below).
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `record_as_entered`: "from database" input uses the registered genotype as it is. A registered record cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
@@ -320,7 +321,13 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 2. Otherwise (`none`, `unknown`, missing), the colour name's definition is used (e.g. `olive` → `DD`).
 3. The 12 INO colours (lutino, creamino, pure white, …) have no dark definition, so the result is **unknown**. In SL ino the dark factor does not change the yellow body colour; it only deepens the blue shade of the rump (Van den Abeele, [Ornitho-Genetics VZW FAQ](https://www.ogvzw.org/?p=18692), 2023). An INO bird's dark factor counts only when the user sets `sf`/`df` explicitly. The offspring calculation still needs a value and treats it as `dd`.
 
-In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, dark green child → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
+**Dark green that may be violet.** In the green series, a bird with one violet factor and no dark factor looks practically the same as a bird with one dark factor (Van den Abeele 2016, *Lovebirds Compendium*, pp.554–555; `docs/evidence.md` 2c). So for a green-series colour whose name means one dark factor and no violet (dark green, opaline dark green, …; `AgapornisLoci::darkLooksLikeViolet()`), reading the genotype back from the look gives **`Dd` or `dd`**, not `Dd` for certain (`darkGenotypesOfPhenotype()`):
+- `GenotypeEstimator`: dark confidence 50 with the two candidates (it was 100).
+- `FamilyEstimatorV3`: the observation allows both. Green × green with a dark-green-looking chick is no longer a contradiction (the chick is `dd` and carries violet).
+- Offspring calculation with colour input: computed as `Dd`, and the assumption `dark_not_violet` is shown.
+- Not affected: the darkness field set to `sf` / `df` (the user's statement), the parblue series, two dark factors (olive).
+
+In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, child entered as one dark factor → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
 
 ### Minimum generations (`PathFinder::findPath()['minGenerations']`)
 
@@ -455,14 +462,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 144 (PHP 114 + JS 30) |
+| Total Tests | 145 (PHP 115 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (31): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source
+- PHP Regression tests (32): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.

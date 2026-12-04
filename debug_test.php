@@ -2108,7 +2108,9 @@ if ($runTests) {
             'green x green -> green' => [$dark(['baseColor' => 'green', 'darkness' => 'none'], ['baseColor' => 'green', 'darkness' => 'none'], ['baseColor' => 'green', 'darkness' => 'none']), ['dd' => 100.0]],
             // 父（ダーク不明）の事前分布 dd 1/4・Dd 1/2・DD 1/4、母 dd、子 Dd の尤度は dd 0・Dd 1/2・DD 1 → 事後は Dd 1/4 : DD 1/4 = 50 : 50
             // （以前の 66.7 / 33.3 は、DD の父が Dd の子を2倍出しやすいことを数えていなかった）
-            'sire lutino?, dam green, child darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 50.0, 'Dd' => 50.0]],
+            'sire lutino?, dam green, child entered as single dark factor' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'sire'), ['DD' => 50.0, 'Dd' => 50.0]],
+            // 子が「ダークグリーンに見える」だけ（濃さ欄なし）なら、子は Dd か dd（バイオレット1因子のグリーン）で、父のダークは絞れない（事前分布のまま）
+            'sire lutino?, dam green, child looks darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 25.0, 'Dd' => 50.0, 'dd' => 25.0]],
         ];
         $failed = [];
         foreach ($cases as $name => [$got, $want]) {
@@ -2645,6 +2647,41 @@ if ($runTests) {
         $note = (new PathFinder())->findPath('aqua_dark')['linkage']['autosomal_1']['note'] ?? '';
         if (strpos($note, '14%') === false) $failed[] = 'PathFinder note: ' . $note;
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($run($type1, $blue)) : '5 tables of the source reproduced; PathFinder note says 14%'];
+    });
+
+    // Test 22-32: グリーン系で「ダーク1因子」に見える個体は、バイオレット1因子のグリーンと紛れる（Lovebirds Compendium pp.554–555）。
+    // 逆推定はダークを Dd と決めつけない。濃さ欄で明示したとき、パーブルー系、ダーク2因子は、これまでどおり
+    $reg('Dark vs violet in the green series: a D-green look is Dd or dd (with violet); not concluded unless entered', function () {
+        $est = new GenotypeEstimator();
+        $dark = fn(string $colour, string $darkness = 'none') => array_values(array_filter($est->estimate('male', $colour, 'black', $darkness, false)['loci'], fn($l) => $l['locusKey'] === 'dark'))[0];
+        $b = fn(string $sex, string $colour, string $darkness = '') => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour, 'darkness' => $darkness]];
+        $fam = function (array $map, string $pos, string $locus) {
+            $r = (new FamilyEstimatorV3())->estimate($map, $pos);
+            $l = array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === $locus))[0];
+            return [array_column($l['candidates'], 'probability', 'genotype'), !empty($l['inconsistent'])];
+        };
+        $calc = fn(string $colour, string $darkness = '') => array_column((new GeneticsCalculator())->calculateOffspring(
+            ['f_mode' => 'phenotype', 'f_baseColor' => $colour, 'f_darkness' => $darkness, 'm_mode' => 'phenotype', 'm_baseColor' => 'aqua'])['assumptions'] ?? [], 'code');
+        $n = 0; $wrong = [];
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+            $g = $def['genotype'];
+            $expected = ($g['parblue'] ?? '++') === '++' && ($g['dark'] ?? '') === 'Dd' && !isset($g['violet']) && ($g['ino'] ?? '') !== 'inoino';
+            if (AgapornisLoci::darkLooksLikeViolet(['baseColor' => $key]) !== $expected) $wrong[] = $key;
+            $n += $expected ? 1 : 0;
+        }
+        $checks = [
+            'the rule covers exactly the green-series Dd colours without violet' => !$wrong && $n > 0,
+            'dark green: Dd or dd, confidence 50' => $dark('darkgreen')['confidence'] === 50 && $dark('darkgreen')['alternatives'] === ['Dd', 'dd'],
+            'dark green with the darkness field set: Dd for certain' => $dark('darkgreen', 'sf')['confidence'] === 100,
+            'olive and aqua dark stay certain' => $dark('olive')['confidence'] === 100 && $dark('aqua_dark')['confidence'] === 100,
+            'family: green x green -> dark-green-looking chick is possible (dd, carrying violet)' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark') === [['dd' => 100.0], false],
+            'family: the same chick entered as single dark factor is a contradiction' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen', 'sf')]], 'offspring_0', 'dark')[1] === true,
+            'family: olive x green -> dark green chick is Dd' => $fam(['sire' => $b('male', 'olive'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark')[0] === ['Dd' => 100.0],
+            'calculator: colour input "dark green" reports the assumption' => in_array('dark_not_violet', $calc('darkgreen'), true),
+            'calculator: not reported when the darkness is entered, or for olive' => !in_array('dark_not_violet', $calc('darkgreen', 'sf'), true) && !in_array('dark_not_violet', $calc('olive'), true),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する

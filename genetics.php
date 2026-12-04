@@ -293,6 +293,37 @@ final class AgapornisLoci
         return $colorDef['genotype']['dark'] ?? $default;
     }
 
+    /**
+     * 表現型から、ありうるダーク因子の遺伝子型の一覧を返す（逆推定用。分からなければ null）。
+     * グリーン系で、色名がダーク1因子（Dd）・バイオレットなしの色は、見た目だけでは Dd と決まらない:
+     * バイオレット1因子のグリーン（dd・Vv）がダーク1因子のグリーンとほとんど同じに見える
+     * （Van den Abeele 2016, Lovebirds Compendium pp.554–555。docs/evidence.md 2c 節）。このとき [Dd, dd] を返す。
+     * 濃さ欄で sf / df を明示したときは、利用者の入力としてその1つだけを返す。
+     */
+    public static function darkGenotypesOfPhenotype(array $phenotype): ?array
+    {
+        $dark = self::resolveDarkGenotype($phenotype);
+        if ($dark === null) return null;
+        $darkness = strtolower((string)($phenotype['darkness'] ?? ''));
+        if (isset(self::DARKNESS_TO_DARK[$darkness])) return [$dark];
+        return self::darkLooksLikeViolet($phenotype) ? [$dark, self::wildGenotype('dark')] : [$dark];
+    }
+
+    /** グリーン系・ダーク1因子・バイオレットなしの色名か（＝バイオレット1因子のグリーンと紛れる見た目か） */
+    public static function darkLooksLikeViolet(array $phenotype): bool
+    {
+        $def = self::COLOR_DEFINITIONS[strtolower((string)($phenotype['baseColor'] ?? ''))]['genotype'] ?? null;
+        if ($def === null) return false;
+        $loci = self::genotypeData()['loci'];
+        $form = fn(string $l) => isset($def[$l]) ? ($loci[$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null;
+        return $form('parblue') === null && $form('violet') === null
+            && ($def['dark'] ?? null) === self::DARK_CONFUSED_WITH_VIOLET
+            && !in_array($form('ino'), self::genotypeData()['colorName']['inoGenotypes'], true);
+    }
+
+    /** バイオレット1因子のグリーンと紛れるダークの遺伝子型（ダーク1因子） */
+    private const DARK_CONFUSED_WITH_VIOLET = 'Dd';
+
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
     public const DARKNESS_TO_DARK = ['sf' => 'Dd', 'df' => 'DD'];
 
@@ -2276,6 +2307,7 @@ class FamilyEstimatorV3
         if ($o === null) return 1.0;
         $info = AgapornisLoci::genotypeData()['loci'][$locusKey]['genotypes'][$g];
         if ($o['type'] === 'genotype') return $g === $o['value'] ? 1.0 : 0.0;
+        if ($o['type'] === 'set') return in_array($g, $o['values'], true) ? 1.0 : 0.0;
         if ($o['type'] === 'expressed') return $info['phenoForm'] !== null ? 1.0 : 0.0;
         return $info['phenoForm'] === $o['value'] ? 1.0 : 0.0;
     }
@@ -2304,8 +2336,9 @@ class FamilyEstimatorV3
 
         $pheno = $bird['phenotype'] ?? [];
         if ($locusKey === 'dark') {
-            $dark = AgapornisLoci::resolveDarkGenotype($pheno);
-            return $dark === null ? null : ['type' => 'genotype', 'value' => $dark];
+            $darks = AgapornisLoci::darkGenotypesOfPhenotype($pheno);
+            if ($darks === null) return null;
+            return count($darks) === 1 ? ['type' => 'genotype', 'value' => $darks[0]] : ['type' => 'set', 'values' => $darks];
         }
         $def = AgapornisLoci::COLOR_DEFINITIONS[strtolower((string)($pheno['baseColor'] ?? ''))]['genotype'] ?? null;
         if ($def === null) return null;
@@ -3234,6 +3267,9 @@ class GeneticsCalculator
             $assumptions[] = ['code' => 'ino_dark_unknown', 'parent' => $side];
         }
         $geno['dark'] = $dark;
+        if (count(AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkness]) ?? []) > 1) {
+            $assumptions[] = ['code' => 'dark_not_violet', 'parent' => $side];
+        }
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
         return $geno;
     }
@@ -5039,6 +5075,11 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
                 $genoValue = ($isSexLinked && $isFemale) ? $wild . 'W' : $wild . $wild;
             }
             [$confidence, $isConfirmed, $alternatives] = $this->phenotypeConfidence($locusKey, $config, $genoValue, $isSexLinked, $isFemale, $genotype);
+            // グリーン系のダーク1因子は、バイオレット1因子のグリーンと紛れる（濃さ欄で明示したときを除く）→ 2通りのどちらか
+            if ($locusKey === 'dark') {
+                $darks = AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkFactor]) ?? [];
+                if (count($darks) > 1) [$confidence, $isConfirmed, $alternatives] = [50, false, $darks];
+            }
 
             $results[] = [
                 'locusKey' => $locusKey,

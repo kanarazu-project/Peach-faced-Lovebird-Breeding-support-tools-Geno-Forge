@@ -289,9 +289,15 @@ FAM = {
         'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')),
         'offspring_0': ('female', 'sire', 'dam', only('ino')), 'offspring_1': ('female', 'sire', 'dam', only('+'))}, 'sire',
         {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino'), col('female', 'green')]}),
-    'dark of a lutino sire (dark hidden), dam green, child dark green': ('dark', DK, False, {
+    # 子のダーク1因子を濃さ欄で入力したとき（利用者の入力として確定）
+    'dark of a lutino sire (dark hidden), dam green, child entered as one dark factor': ('dark', DK, False, {
         'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')),
         'offspring_0': ('male', 'sire', 'dam', only('D', 'd'))}, 'sire',
+        {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [{'sex': 'male', 'phenotype': {'baseColor': 'darkgreen', 'darkness': 'sf'}}]}),
+    # 子が「ダークグリーンに見える」だけのとき: グリーン系ではバイオレット1因子のグリーン（ダークなし）と紛れる（Compendium pp.554–555）ので、Dd か dd
+    'dark of a lutino sire, dam green, child only looks dark green': ('dark', DK, False, {
+        'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')),
+        'offspring_0': ('male', 'sire', 'dam', lambda g: g in (('D', 'd'), ('d', 'd')))}, 'sire',
         {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
     'grandsire aqua, sire green, dam green, chick green': ('parblue', PB, False, {
         'sire_sire': ('male', None, None, only('aq', 'aq')), 'sire_dam': ('female', None, None, has('+')),
