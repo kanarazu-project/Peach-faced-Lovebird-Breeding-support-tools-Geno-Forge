@@ -2275,6 +2275,10 @@ if ($runTests) {
             'creamino_seagreen: Seagreen Par-Blue Creamino' => AgapornisLoci::albsClass('creamino_seagreen') === 'Seagreen Par-Blue Creamino',
             'olive: Medium and Dark Green' => AgapornisLoci::albsClass('olive') === 'Medium and Dark Green',
             'pale fallow green is AOC' => $defs['fallow_pale_green']['albs'] === null && AgapornisLoci::albsClass('fallow_pale_green') === null,
+            // 出典（Lovebirds Compendium pp.555–559）の書き方: 1因子は SF violet、2因子は DF violet
+            'international: SF violet / DF violet' => AgapornisLoci::internationalName(['violet' => 'Vv']) === 'SF violet green'
+                && AgapornisLoci::internationalName(['violet' => 'VV']) === 'DF violet green'
+                && AgapornisLoci::internationalName(['violet' => 'Vv', 'dark' => 'Dd', 'parblue' => 'tqtq']) === 'SF violet D turquoise',
             'international: olive = DD green' => AgapornisLoci::internationalName($defs['olive']['genotype']) === 'DD green',
             'international: pure white = ino turquoise' => AgapornisLoci::internationalName($defs['pure_white']['genotype']) === 'ino turquoise',
             'cinnamon ino defined and AOC' => isset($defs['cinnamon_ino_green']) && $defs['cinnamon_ino_green']['albs'] === null,

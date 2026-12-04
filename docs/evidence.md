@@ -79,7 +79,7 @@
   - 逆推定で、グリーン系の個体から `vv` と結論しない点 → 出典と合う（紛らわしいと明記）。現行のまま。
   - **現行と合わない点（実装は変えていない。判断待ち）**:
     1. （解決、2026-12-04）見た目が「ダークグリーン」の個体は、逆推定で `Dd` か `dd` のどちらかとして扱う（`darkGenotypesOfPhenotype`。濃さ欄で明示したときは確定）。以前は `Dd` と確定で読んでいた。debug_test.php Test 22-32。
-    2. 国際名: 出典は1因子を "SF violet" と書く。現行の `internationalName` は1因子を "violet"、2因子を "DF violet" と書く。
+    2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（`INTL_NAME_PARTS`）。以前は1因子を "violet" と書いていた。
     3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
 
 ## 3. dark–parblue の組換え率

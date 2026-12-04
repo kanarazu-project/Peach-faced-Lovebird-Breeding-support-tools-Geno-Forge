@@ -408,8 +408,9 @@ final class AgapornisLoci
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'name' => 'bronze fallow'],
         ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'name' => 'dilute'],
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'name' => 'pale headed'],
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'name' => 'violet'],
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'name' => 'DF violet'],   // SF / DF の区別は AGASSCOM の命名表
+        // 出典は1因子を SF violet、2因子を DF violet と書く（Van den Abeele 2016, Lovebirds Compendium pp.555–559: "SF violet green"・"DF violet green"・"SF violet D turquoise"）
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'name' => 'SF violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'name' => 'DF violet'],
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'name' => 'orange face'],
         ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'name' => 'marbled'],
     ];
