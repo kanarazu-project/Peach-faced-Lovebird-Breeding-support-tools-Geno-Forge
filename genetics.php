@@ -3327,6 +3327,16 @@ class GeneticsCalculator
         $errors = []; $notices = []; $assumptions = [];
         $sire = $this->resolveParent($input, 'f', 'male', $errors, $notices, $assumptions);
         $dam = $this->resolveParent($input, 'm', 'female', $errors, $notices, $assumptions);
+        // Z の3座位がすべてヘテロのオスでは、結果が二重組換えの割合に左右される。その割合は出典の3つの組換え率（3%・30%・33%）から
+        // 0% と決まるが、直接数えた実測ではない（docs/evidence.md）。前提として結果に載せる
+        if ($sire !== null) {
+            foreach ($sire['Z_linked'] ?? [] as [$h1, $h2]) {
+                if ($h2 !== null && count(array_filter(array_keys($h1), fn($l) => $h1[$l] !== $h2[$l])) === count($h1)) {
+                    $assumptions[] = ['code' => 'z_double_crossover', 'parent' => 'f'];
+                    break;
+                }
+            }
+        }
         if ($errors) {
             return [
                 'error' => 'invalid_input',
@@ -4093,6 +4103,11 @@ class PathFinder
         if (isset($genotype['fallow_pale']) || isset($genotype['fallow_bronze'])) {
             $warnings[] = ['key' => 'pf_warning_fallow'];
         }
+
+        // ダーク2因子が目標のとき: 2因子どうしの交配は避ける（羽の質の話。致死や虚弱の報告ではない。Lovebirds Compendium p.277）
+        if (($genotype['dark'] ?? '') === 'DD') { // lint-allow:ssot-literal 色の定義のダーク2因子との照合
+            $warnings[] = ['key' => 'pf_warning_dd_pairing'];
+        }
         
         $tier = $colorDef['tier'] ?? 1;
         if ($tier >= 2) {
@@ -4258,9 +4273,24 @@ class PathFinder
         $needsHomozygous = in_array($gene['allele'], ['DD', 'VV', 'PiPi']);
 
         if ($needsHomozygous) {
-            // DD/VVが必要な場合: 2世代
+            // 2因子（DD など）が目標: 1因子どうしを交配して 25% の2因子を得る（1世代）。
+            // 交配に使うのは1因子の個体なので、色は1因子の色（ダークならダークグリーン）で示す。以前は目標の色（オリーブ）で示していて、
+            // 「オリーブ × オリーブ」（2因子どうし）を勧めているように読めた。出典は2因子どうしの交配を避け、1因子どうしで2因子を作るよう勧める
+            // （Van den Abeele 2016, Lovebirds Compendium p.277）。
+            // 1因子の色: 目標の色の定義と、この座位だけが「野生型アレル1つ＋変異アレル1つ」に変わった色の定義を探す
+            // （genotypeData() はこの PathFinder を使って作られるので、ここでは LOCI と COLOR_DEFINITIONS だけを使う）
+            $targetDef = AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'] ?? [];
+            $wild = AgapornisLoci::wildAllele($gene['locus']);
+            $sfKey = $gene['colorKey'];
+            foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+                $g = $def['genotype'];
+                $alleles = AgapornisLoci::splitGenotype($gene['locus'], (string)($g[$gene['locus']] ?? '')) ?? [];
+                $rest = $g; $restTarget = $targetDef;
+                unset($rest[$gene['locus']], $restTarget[$gene['locus']]);
+                if (count($alleles) === 2 && count(array_keys($alleles, $wild, true)) === 1 && $rest == $restTarget) { $sfKey = (string)$key; break; }
+            }
             return [
-                'totalGenerations' => 2,
+                'totalGenerations' => 1,
                 'phases' => [
                     [
                         'phase' => 1,
@@ -4268,25 +4298,12 @@ class PathFinder
                         'title_params' => ['locus' => strtoupper($gene['locus'])],
                         'pairings' => [
                             [
-                                'male_key' => $gene['colorKey'],
+                                'male_key' => $sfKey,
                                 'male_note_key' => $isIncomplete ? 'pf_sf_individual' : 'pf_expressing',
-                                'female_key' => $gene['colorKey'],
+                                'female_key' => $sfKey,
                                 'female_note_key' => $isIncomplete ? 'pf_sf_individual' : 'pf_expressing',
                                 'result_key' => 'pf_scenario_dom_result1',
                                 'result_params' => ['locus' => strtoupper($gene['locus'])],
-                            ]
-                        ],
-                    ],
-                    [
-                        'phase' => 2,
-                        'title_key' => 'pf_scenario_dom_phase2',
-                        'pairings' => [
-                            [
-                                'male_key' => 'df_individual',
-                                'male_note_key' => 'pf_df_from_g1',
-                                'female_key' => 'any_female',
-                                'result_key' => 'pf_scenario_dom_result2',
-                                'result_params' => ['target' => $targetKey],
                             ]
                         ],
                     ],

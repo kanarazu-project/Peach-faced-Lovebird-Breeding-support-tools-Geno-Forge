@@ -123,12 +123,12 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,238 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,255 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,454 | Debug test suite |
+| debug_test.php | 3,506 | Debug test suite |
 | index.php | 2,363 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
+| lang_pathfinder.php | 2,203 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,879 | README i18n (11 languages) |
 | family.js | 1,487 | Family tree UI + Auto Populate |
@@ -275,6 +275,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `ino_dark_unknown`: an INO bird's dark factor is not visible; the calculation uses `dd`.
 - `dark_not_violet`: colour input of a green-series colour with one dark factor; the bird may instead be a single-factor violet green (see *Dark green that may be violet* below).
 - `eumelanin_combination`: colour input of a colour that combines two or more eumelanin mutations (see *Combinations of eumelanin mutations* below).
+- `z_double_crossover`: a cock heterozygous at all three Z loci. The result then depends on the share of double crossovers, which is 0% by the three published rates but has never been counted directly.
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `record_as_entered`: "from database" input uses the registered genotype as it is. A registered record cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
@@ -357,6 +358,8 @@ minGenerations = 0                                     (wild type)
 | Pure White (`tqtq` + `inoino`) | 2 | yes | 3 |
 
 This is the minimum *for this plan*. Shorter routes, such as pairing two expressing birds directly, are not counted.
+
+**Two dark factors.** The source advises against pairing two double dark factor birds (looser plumage; it says the mutation cannot be said to produce weaker young) and recommends single × single to produce them (*Lovebirds Compendium* p.277). The plan for a double dark target (olive, …) shows single factor × single factor (dark green × dark green) and a warning. Before, it labelled both birds with the target colour ("olive × olive") and added a second step that cannot produce the target. The full record of the collation of the source is `docs/audit-compendium.md`.
 
 ### Plan check (`PathFinder::findPath($target, true)['evaluation']`)
 
@@ -469,14 +472,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 146 (PHP 116 + JS 30) |
+| Total Tests | 147 (PHP 117 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (33): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations
+- PHP Regression tests (34): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429)
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.

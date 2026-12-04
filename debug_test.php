@@ -2724,6 +2724,58 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . " defined=$defined flagged=$flagged " . json_encode($pcLoci) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-34: opaline と SL ino の二重スプリットのオスの表（Lovebirds Compendium pp.429–430）。期待値は組換え率 30% から独立に計算した値。
+    // 出典 p.429 右段の表は、見出しが cis（green/opaline-SL ino）なのに数値が trans のもので、誤記（p.430 右段の同じ見出しの表が正しい）。
+    $reg('Linkage phase: opaline / SL ino tables (cis and trans), computed independently of the source misprint on p.429', function () {
+        $c = new GeneticsCalculator();
+        $wild = ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'];
+        $ino = ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => '+'];
+        $op = ['cinnamon' => '+', 'ino' => '+', 'opaline' => 'op'];
+        $both = ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => 'op'];
+        $run = function (array $z1, array $z2, array $hen) use ($c) {
+            $out = [];
+            foreach ($c->calculateOffspring(['f_Z_linked' => ['Z1' => $z1, 'Z2' => $z2], 'm_Z_linked' => ['Z1' => $hen, 'Z2' => null], 'no_filter' => 1])['genotype'] as $row) {
+                $out[$row['sex'] . ' ' . $row['genotype']['Z_linked']] = round($row['probability'] * 100, 4);
+            }
+            ksort($out);
+            return $out;
+        };
+        $table = function (float $parental, float $recomb, string $henKey, array $classes) {
+            // $classes: 父の配偶子（親型2つ・組換え型2つ）→ 子の鍵。雌雄それぞれ 1/2
+            $out = [];
+            foreach ($classes as [$key, $isParental]) $out[$key] = $isParental ? $parental : $recomb;
+            ksort($out);
+            return $out;
+        };
+        // 父の配偶子: 親型 (1 − 0.30) / 2 = 35% ずつ、組換え型 0.30 / 2 = 15% ずつ。子は雌雄半々なので 17.5% と 7.5%
+        $trans = ['male +|+|+/+|ino|+' => 17.5, 'male +|+|+/+|+|op' => 17.5, 'male +|+|+/+|+|+' => 7.5, 'male +|+|+/+|ino|op' => 7.5,
+                  'female +|ino|+/W' => 17.5, 'female +|+|op/W' => 17.5, 'female +|+|+/W' => 7.5, 'female +|ino|op/W' => 7.5];
+        $cis = ['male +|+|+/+|ino|+' => 7.5, 'male +|+|+/+|+|op' => 7.5, 'male +|+|+/+|+|+' => 17.5, 'male +|+|+/+|ino|op' => 17.5,
+                'female +|ino|+/W' => 7.5, 'female +|+|op/W' => 7.5, 'female +|+|+/W' => 17.5, 'female +|ino|op/W' => 17.5];
+        ksort($trans); ksort($cis);
+        // p.430 左段: trans のオス × opaline のメス（息子は母の opaline を受け取る）
+        $transXop = ['male +|+|+/+|+|op' => 7.5, 'male +|+|op/+|ino|+' => 17.5, 'male +|+|op/+|+|op' => 17.5, 'male +|+|op/+|ino|op' => 7.5,
+                     'female +|+|+/W' => 7.5, 'female +|ino|+/W' => 17.5, 'female +|+|op/W' => 17.5, 'female +|ino|op/W' => 7.5];
+        ksort($transXop);
+        $triple = (new GeneticsCalculator())->calculateOffspring(['f_ino' => '+ino', 'f_cinnamon' => '+cin', 'f_opaline' => '+op']);
+        $double = (new GeneticsCalculator())->calculateOffspring(['f_ino' => '+ino', 'f_opaline' => '+op']);
+        $olive = (new PathFinder())->findPath('olive');
+        $pair = $olive['scenario']['phases'][0]['pairings'][0] ?? [];
+        $checks = [
+            'trans (green/opaline/SL ino x green): 17.5 parental, 7.5 recombinant' => $run($ino, $op, $wild) == $trans,
+            'cis (green/opaline-SL ino x green): the reverse' => $run($both, $wild, $wild) == $cis,
+            'cis and trans differ (the phase is not lost)' => $run($both, $wild, $wild) != $run($ino, $op, $wild),
+            'trans x opaline hen (p.430)' => $run($ino, $op, $op) == $transXop,
+            'three heterozygous Z loci: the double-crossover assumption is reported' => in_array('z_double_crossover', array_column($triple['assumptions'] ?? [], 'code'), true),
+            'two heterozygous Z loci: not reported' => !in_array('z_double_crossover', array_column($double['assumptions'] ?? [], 'code'), true),
+            'PathFinder olive: the pairing shown is single factor x single factor, not olive x olive' => ($pair['male_key'] ?? '') === 'darkgreen' && ($pair['female_key'] ?? '') === 'darkgreen' && count($olive['scenario']['phases']) === 1,
+            'PathFinder olive: warns against DD x DD' => in_array('pf_warning_dd_pairing', array_column($olive['warnings'] ?? [], 'key'), true)
+                && !in_array('pf_warning_dd_pairing', array_column((new PathFinder())->findPath('darkgreen')['warnings'] ?? [], 'key'), true),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($pair) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

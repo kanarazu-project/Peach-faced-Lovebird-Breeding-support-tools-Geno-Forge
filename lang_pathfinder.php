@@ -13,6 +13,7 @@
 // 日本語 (Japanese)
 // ============================================================
 $pf_ja = [
+    'pf_warning_dd_pairing' => '⚠️ ダーク2因子（DD）どうしの交配は避けてください。羽がややゆるくなり、羽並みが整いにくくなります（羽の質の話で、致死や虚弱の報告ではありません）。DD を作るなら1因子どうし、DD を使うならダークなしの相手と組みます。',
     // ステップタイトル
     'pf_wild_type' => '野生型',
     'pf_wild_type_result' => '基本色は追加因子不要',
@@ -239,6 +240,7 @@ $pf_ja = [
 // 英語 (English)
 // ============================================================
 $pf_en = [
+    'pf_warning_dd_pairing' => '⚠️ Avoid pairing two double dark factor (DD) birds: the feathers become looser and the plumage less tight (this is about feather quality, not a report of lethality or weak chicks). To produce DD, pair two single factor birds; pair a DD bird with one without a dark factor.',
     // Step titles
     'pf_wild_type' => 'Wild Type',
     'pf_wild_type_result' => 'Base color requires no additional factors',
@@ -465,6 +467,7 @@ $pf_en = [
 // ドイツ語 (German)
 // ============================================================
 $pf_de = [
+    'pf_warning_dd_pairing' => '⚠️ Zwei doppelfaktorige Dunkelfaktor-Vögel (DD) nicht miteinander verpaaren: Das Gefieder wird lockerer und liegt weniger glatt an (es geht um die Federqualität, nicht um Letalität oder schwache Junge). DD aus zwei Einfaktorigen züchten; einen DD-Vogel mit einem Vogel ohne Dunkelfaktor verpaaren.',
     // Schritttitel
     'pf_wild_type' => 'Wildtyp',
     'pf_wild_type_result' => 'Grundfarbe benötigt keine zusätzlichen Faktoren',
@@ -646,6 +649,7 @@ $pf_de = [
 // フランス語 (French)
 // ============================================================
 $pf_fr = [
+    'pf_warning_dd_pairing' => '⚠️ Évitez d\'accoupler deux oiseaux à double facteur foncé (DD) : le plumage devient plus lâche et moins lisse (il s\'agit de la qualité des plumes, pas de létalité ni de jeunes faibles). Pour obtenir des DD, accouplez deux simples facteurs ; accouplez un DD avec un oiseau sans facteur foncé.',
     // Titres des étapes
     'pf_wild_type' => 'Type Sauvage',
     'pf_wild_type_result' => 'La couleur de base ne nécessite pas de facteurs supplémentaires',
@@ -827,6 +831,7 @@ $pf_fr = [
 // イタリア語 (Italian)
 // ============================================================
 $pf_it = [
+    'pf_warning_dd_pairing' => '⚠️ Evitare di accoppiare due soggetti a doppio fattore scuro (DD): il piumaggio diventa più lasso e meno aderente (riguarda la qualità delle penne, non letalità né piccoli deboli). Per ottenere DD accoppiare due singoli fattori; accoppiare un DD con un soggetto senza fattore scuro.',
     // Titoli dei passaggi
     'pf_wild_type' => 'Tipo Selvatico',
     'pf_wild_type_result' => 'Il colore base non richiede fattori aggiuntivi',
@@ -1008,6 +1013,7 @@ $pf_it = [
 // スペイン語 (Spanish)
 // ============================================================
 $pf_es = [
+    'pf_warning_dd_pairing' => '⚠️ Evite emparejar dos aves de doble factor oscuro (DD): el plumaje queda más suelto y menos liso (se trata de la calidad de la pluma, no de letalidad ni de crías débiles). Para obtener DD empareje dos de un factor; empareje un DD con un ave sin factor oscuro.',
     // Títulos de pasos
     'pf_wild_type' => 'Tipo Salvaje',
     'pf_wild_type_result' => 'El color base no requiere factores adicionales',
@@ -1189,6 +1195,7 @@ $pf_es = [
 // インドネシア語 (Indonesian)
 // ============================================================
 $pf_id = [
+    'pf_warning_dd_pairing' => '⚠️ Hindari memasangkan dua burung faktor gelap ganda (DD): bulu menjadi lebih longgar dan kurang rapat (ini soal kualitas bulu, bukan laporan kematian atau anakan lemah). Untuk menghasilkan DD, pasangkan dua burung satu faktor; pasangkan burung DD dengan burung tanpa faktor gelap.',
     // Judul langkah
     'pf_wild_type' => 'Tipe Liar',
     'pf_wild_type_result' => 'Warna dasar tidak memerlukan faktor tambahan',
@@ -1394,6 +1401,7 @@ $pf_id = [
 // タイ語 (Thai)
 // ============================================================
 $pf_th = [
+    'pf_warning_dd_pairing' => '⚠️ หลีกเลี่ยงการจับคู่นกดาร์กแฟกเตอร์คู่ (DD) สองตัว: ขนจะหลวมขึ้นและเรียบแนบน้อยลง (เป็นเรื่องคุณภาพขน ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ) หากต้องการ DD ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DD กับนกที่ไม่มีดาร์กแฟกเตอร์',
     // ชื่อขั้นตอน
     'pf_wild_type' => 'ชนิดป่า',
     'pf_wild_type_result' => 'สีพื้นฐานไม่ต้องการปัจจัยเพิ่มเติม',
@@ -1599,6 +1607,7 @@ $pf_th = [
 // ポルトガル語 (Portuguese)
 // ============================================================
 $pf_pt = [
+    'pf_warning_dd_pairing' => '⚠️ Evite acasalar duas aves de duplo fator escuro (DD): as penas ficam mais soltas e a plumagem menos lisa (trata-se da qualidade das penas, não de letalidade nem de filhotes fracos). Para obter DD, acasale duas aves de fator simples; acasale uma ave DD com uma sem fator escuro.',
     // ステップタイトル
     'pf_wild_type' => 'Tipo selvagem',
     'pf_wild_type_result' => 'A cor base não requer fatores adicionais',
@@ -1787,6 +1796,7 @@ $pf_pt = [
 // オランダ語 (Dutch)
 // ============================================================
 $pf_nl = [
+    'pf_warning_dd_pairing' => '⚠️ Paar geen twee dubbelfactorige donkerfactorvogels (DD): de bevedering wordt losser en sluit minder strak aan (dit gaat over de veerkwaliteit, niet over letaliteit of zwakke jongen). Kweek DD uit twee enkelfactorige vogels; paar een DD-vogel met een vogel zonder donkerfactor.',
     // PathFinder クラスメッセージ
     'pf_title' => 'Fokpad Zoeker',
     'pf_desc' => 'Zoek fokpad naar doelfenotype',
@@ -1991,6 +2001,7 @@ $pf_nl = [
 // タガログ語 (Tagalog)
 // ============================================================
 $pf_tl = [
+    'pf_warning_dd_pairing' => '⚠️ Iwasang ipares ang dalawang ibong double dark factor (DD): lumuluwag ang balahibo at hindi gaanong makinis ang plumahe (tungkol ito sa kalidad ng balahibo, hindi ulat ng pagkamatay o mahihinang inakay). Para makakuha ng DD, ipares ang dalawang single factor; ipares ang DD sa ibong walang dark factor.',
     // PathFinder クラスメッセージ
     'pf_title' => 'Tagahanap ng Ruta ng Pagpapalahi',
     'pf_desc' => 'Hanapin ang ruta ng pagpapalahi patungo sa target na phenotype',

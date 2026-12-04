@@ -106,3 +106,4 @@ PathFinder → 順番と雌雄の割り当てを実際の交配計算で比べ�
 組換え率 → 原典（Lovebirds Compendium pp.230–231）で確認し、cin–op を出典の 33% に直した（以前は干渉なしの仮定で導いた 31.2%）。配偶子の型は3つの値から決まる（generateZLinkedMale）。出典の計算例を回帰テストにした。
 dark–parblue の組換え率 → 出典 p.294 の明記と計算例に合わせて 14% に直した（以前は p.231 の 7% を率として使っていた）。docs/evidence.md 3a 節。
 グリーン系のダーク1因子 → 逆推定は Dd か dd（darkGenotypesOfPhenotype）。国際名 → SF violet / DF violet。ユーメラニン変異どうしの組み合わせ → 逆推定で確定しない（EUMELANIN_LOCI・eumelaninCombination）。docs/evidence.md 2・2c 節。
+原典照合の監査（2026-12-04）→ docs/audit-compendium.md。PathFinder の DD の計画の表示（1因子どうし）と警告、3座位ヘテロの前提（z_double_crossover）を追加。未解決: Pallidino の見た目、連鎖の相の推定に残る lacewing の文字列照合、付録の表の照合。
