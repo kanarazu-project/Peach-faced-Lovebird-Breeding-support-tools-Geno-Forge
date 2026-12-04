@@ -123,9 +123,9 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,157 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,160 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,338 | Debug test suite |
+| debug_test.php | 3,377 | Debug test suite |
 | index.php | 2,360 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
@@ -201,7 +201,7 @@ Implements recombination rates for Z-chromosome linkage and autosomal linkage.
 | cin-ino | 3% | Z-linked | "Cinnamon and SL ino: 3%" |
 | ino-op | 30% | Z-linked | "SL ino and opaline: 30%" |
 | cin-op | 33% | Z-linked | "Cinnamon and opaline: 33%"; "cinnamon and opaline are the furthest apart on the Z chromosome" |
-| dark-parblue | 7% | Autosomal (linked) | "Dark factor and blue: 7%" |
+| dark-parblue | 14% | Autosomal (linked) | p.294: "a 14% possibility of crossing-over, so 86% link gametes compared to 14% crossing-over gametes". (p.231 lists "Dark factor and blue: 7%", which is the share of one recombinant class; see below) |
 
 Accurately calculates offspring probability differences based on **Cis/Trans phase**:
 - Cinnamon ino (lacewing) daughters from a cinnamon/ino split male in Cis: 48.5% of daughters
@@ -228,14 +228,17 @@ cin–op  recombinants = single₁ + single₂ = 0.33
 
 | Item | Kind | Basis |
 |---|---|---|
-| cin–ino 3%, ino–op 30%, cin–op 33%, dark–parblue 7% | **sourced** | Lovebirds Compendium p.231 (above). The book calls them known percentages; it does not say how many birds they were measured on |
+| cin–ino 3%, ino–op 30%, cin–op 33% | **sourced** | Lovebirds Compendium p.231 (above). The book calls them known percentages; it does not say how many birds they were measured on |
+| dark–parblue 14% | **sourced** | Lovebirds Compendium p.294, and every worked table on pp.294–295 and in the violet chapter |
 | Locus order cin – ino – op | **sourced** | "cinnamon and opaline are the furthest apart on the Z chromosome" (p.231) |
 | Double crossover 0% | **follows** from the three rates | not a direct count. If 33% is itself the sum 3% + 30% (map distance) rather than a separate count, the true double-crossover share is unknown; with independent crossovers it would be 0.9% and cin–op 31.2% |
 | Recombination only in cocks for Z-linked genes; hens cannot be split | **sourced** | Van den Abeele, [FAQ: Crossing-overs on the sex-chromosomes](https://www.ogvzw.org/faq-crossing-overs-on-the-sex-chromosomes/), Ornitho-Genetics VZW, 2023; Compendium p.230 |
 | Crossing-over on autosomes too (dark factor and blue on one chromosome) | **sourced** | Compendium p.231, "Important" |
 | Same dark–parblue rate in both sexes | **assumed** | not stated in the source |
 
-**dark–parblue: another published figure.** AGASSCOM's genetics page (citing D'Angieri 1997) gives 1.10%, from "Dark Pastels (DDpp) … real frequency is 1/93". Recomputed: a DDpp chick needs a recombinant gamete from both F1 parents, so P(DDpp) = (r/2)², and 1/93 gives r = 20.7% (95% interval 3.3%–48.4% from one bird in 93); r = 1.10% would give one DDpp in 33,058 chicks. The 1.10% does not follow from the observation, and the observation does not contradict 7%. The 7% is kept. Full record: `docs/evidence.md`.
+**dark–parblue is 14%, not 7% (corrected December 2026).** Page 231 of the source lists "Dark factor and blue: 7%", and the code used 7% as the recombination fraction. The chapter on blue (p.294) says there are 14% crossing-over gametes and 86% linked gametes, and all its worked tables are computed with 14%: D green/blue type 1 × blue gives 7% green/blue, 43% D green/blue type 1, 43% blue and 7% D blue. The 7% of p.231 is the share of *one* recombinant class. With 7% as the fraction the code gave 3.5 / 46.5 / 46.5 / 3.5 and did not reproduce the book. Five tables of pp.294–295 are now a regression test (`debug_test.php` Test 22-31). Effect: `D aq / d +` × aqua → aqua dark 43% (cis) / 7% (trans), before 46.5% / 3.5%.
+
+**Another published figure for dark–parblue.** AGASSCOM's genetics page (citing D'Angieri 1997) gives 1.10%, from "Dark Pastels (DDpp) … real frequency is 1/93". Recomputed: a DDpp chick needs a recombinant gamete from both F1 parents, so P(DDpp) = (r/2)², and 1/93 gives r = 20.7% (95% interval 3.3%–48.4% from one bird in 93); r = 1.10% would give one DDpp in 33,058 chicks. The 1.10% does not follow from the observation; the observation is compatible with 14%. Full record: `docs/evidence.md`.
 
 **A figure that does not match.** The 2023 FAQ above says "the crossing-over chance between opaline and cinnamon is +/- 40%" (for parrots in general, no species, no data). The species-specific 33% of the Compendium is used. Sensitivity, opaline-cinnamon chicks from a cock split for both × a green hen (share of all chicks): 33% → cis 16.75% / trans 8.25%; 40% → 15.0% / 10.0%.
 
@@ -367,7 +370,7 @@ P(target) = ½ · Π_groups P_male(group in target) + ½ · Π_groups P_female(g
 
 Examples: turquoise ♂ × aqua ♀ → seagreen 100% (the old coefficients gave 25%); seagreen × seagreen → green 0% (old: 25%); olive × green → dark green 100% (old: 0%); split-ino ♂ × green ♀ → lutino 25% of all chicks (all of them daughters). The intermediate goals of multi-generation plans (carrier × carrier, split ♂ × wild ♀) and the pairings proposed for them take their probabilities from the same table.
 
-**Phase.** The haplotypes come from the bird's record (`Z_linked.Z1/Z2`, `autosomal_1.chr1/chr2`). Example, opaline cinnamon green from a male carrying cinnamon and opaline × a green hen: cis 16.75%, trans 8.25% (the old independent product gave 12.5% for both). Dark–parblue: `D aq / d +` × aqua → aqua dark 46.5% (cis), 3.5% (trans).
+**Phase.** The haplotypes come from the bird's record (`Z_linked.Z1/Z2`, `autosomal_1.chr1/chr2`). Example, opaline cinnamon green from a male carrying cinnamon and opaline × a green hen: cis 16.75%, trans 8.25% (the old independent product gave 12.5% for both). Dark–parblue: `D aq / d +` × aqua → aqua dark 43% (cis), 7% (trans).
 
 When the phase is not recorded, every phase arrangement of the heterozygous loci gets the same weight. This covers records in the old per-locus format, and converted records flagged `phase_known: false` / `phase_known_autosomal_1: false` when two or more linked loci are heterozygous. The planner ranks pairs by the mean and shows the range next to the probability, e.g. `12.5% (? 8.25–16.75%)`. The former cis/trans score bonus was removed, because the probability now includes the phase.
 
@@ -452,19 +455,19 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 143 (PHP 113 + JS 30) |
+| Total Tests | 144 (PHP 114 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (30): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1
+- PHP Regression tests (31): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 110,592 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
-**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
+**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 14%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
 
 *Genotype space* (counted from the locus table): 19,131,876 cock and 4,251,528 hen genotypes without phase; 32,240,754 and 4,960,116 with phase; 1.6 × 10¹⁴ crosses. Checking every cross is impossible. Because the model multiplies independent units (the Z linkage group, the dark–parblue group and 9 unlinked loci), each unit is checked **exhaustively** and the multiplication is checked on samples:
 

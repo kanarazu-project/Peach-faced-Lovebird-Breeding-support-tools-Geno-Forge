@@ -703,7 +703,7 @@ if ($runTests) {
         $inoOp = $rates['ino-opaline'] ?? null;
         $darkPb = $rates['dark-parblue'] ?? null;
 
-        $passed = $cinIno === 0.03 && $inoOp === 0.30 && $darkPb === 0.07;
+        $passed = $cinIno === 0.03 && $inoOp === 0.30 && $darkPb === 0.14;
         $msg = "cin-ino: " . ($cinIno * 100) . "%, ino-op: " . ($inoOp * 100) . "%, dark-pb: " . ($darkPb * 100) . "%";
         addTestResult($cat, 'Recombination rates defined correctly', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
@@ -726,7 +726,7 @@ if ($runTests) {
         addTestResult($cat, 'Linkage groups defined correctly', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
-    // Test 9-4: Dark-Parblue 連鎖 (7%組み換え)
+    // Test 9-4: Dark-Parblue 連鎖 (14%組み換え)
     try {
         // DarkGreen(Dd) + Aqua(aqaq) split → 子の確率分布テスト
         $input = [
@@ -1945,12 +1945,12 @@ if ($runTests) {
     };
 
     // Test 22-1: 組換え率は出典（Lovebirds Compendium 2016, p.231）の4つの値。配偶子の型は3つの値から一意に決まる
-    $reg('Recombination: the four published rates (3% / 30% / 33% / 7%) and the gamete classes they imply', function () {
+    $reg('Recombination: the published rates (3% / 30% / 33% / 14%) and the gamete classes they imply', function () {
         $r = AgapornisLoci::RECOMBINATION_RATES;
         $g = GametesGenerator::generateZLinkedMale(['cinnamon' => 'cin', 'ino' => '+', 'opaline' => 'op'], ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => '+']);
         $recomb = fn(array $keys) => array_sum(array_map(fn($k) => $g[$k] ?? 0, $keys));
         $checks = [
-            'rates as published' => $r === ['cinnamon-ino' => 0.03, 'ino-opaline' => 0.30, 'cinnamon-opaline' => 0.33, 'dark-parblue' => 0.07],
+            'rates as published' => $r === ['cinnamon-ino' => 0.03, 'ino-opaline' => 0.30, 'cinnamon-opaline' => 0.33, 'dark-parblue' => 0.14],
             'gametes sum to 1' => abs(array_sum($g) - 1) < 1e-12,
             'cin-ino recombinants 3%' => abs($recomb(['cin|ino|+', '+|+|op', 'cin|ino|op', '+|+|+']) - 0.03) < 1e-12,
             'ino-op recombinants 30%' => abs($recomb(['cin|+|+', '+|ino|op', 'cin|ino|op', '+|+|+']) - 0.30) < 1e-12,
@@ -2219,8 +2219,8 @@ if ($runTests) {
             'A1: 21 x 21 pairs' => count($a) === 21 && count(reset($a)) === 21,
             'cin-ino cis: cinW|inoW daughters 48.5%' => abs(($z['+|+|+/cin|ino|+']['+|+|+']['female']['cinW|inoW|+W'] ?? 0) - 0.485) < 1e-9,
             'cin-ino trans: cinW|inoW daughters 1.5%' => abs(($z['+|ino|+/cin|+|+']['+|+|+']['female']['cinW|inoW|+W'] ?? 0) - 0.015) < 1e-9,
-            'dark-parblue cis: Dd|+aq 46.5%' => abs(($a['D|aq/d|+']['d|+/d|+']['male']['Dd|+aq'] ?? 0) - 0.465) < 1e-9,
-            'dark-parblue trans: Dd|+aq 3.5%' => abs(($a['D|+/d|aq']['d|+/d|+']['male']['Dd|+aq'] ?? 0) - 0.035) < 1e-9,
+            'dark-parblue cis: Dd|+aq 43%' => abs(($a['D|aq/d|+']['d|+/d|+']['male']['Dd|+aq'] ?? 0) - 0.43) < 1e-9,
+            'dark-parblue trans: Dd|+aq 7%' => abs(($a['D|+/d|aq']['d|+/d|+']['male']['Dd|+aq'] ?? 0) - 0.07) < 1e-9,
         ];
         $failed = array_merge(array_slice($bad, 0, 5), array_keys(array_filter($known, fn($v) => !$v)));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($known) . ' known values + all pairs OK'];
@@ -2606,6 +2606,45 @@ if ($runTests) {
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' mid=' . $sum($mid) . ' big=' . $sum($big) : count($checks) . ' checks OK (mid ' . count($mid['genotype']) . ' rows; big lists ' . round($sum($big) * 100, 2) . '%)'];
+    });
+
+    // Test 22-31: dark–blue の組換え率は 14%。出典（Lovebirds Compendium pp.294–295 "Blue"）の計算例の表を再現する。
+    // 出典の blue は、このシミュレータではパーブルー座位（ここではアクアで代表）。type 1 = ダーク因子がグリーン側の染色体、type 2 = ブルー側の染色体
+    $reg('Recombination: dark-blue 14% reproduces the tables of the source (pp.294-295)', function () {
+        $c = new GeneticsCalculator();
+        $hap = fn(string $d, string $pb) => ['dark' => $d, 'parblue' => $pb];
+        $type1 = ['chr1' => $hap('D', '+'), 'chr2' => $hap('d', 'aq')];   // D green/blue type 1
+        $type2 = ['chr1' => $hap('D', 'aq'), 'chr2' => $hap('d', '+')];   // D green/blue type 2
+        $blue = ['chr1' => $hap('d', 'aq'), 'chr2' => $hap('d', 'aq')];
+        $greenBlue = ['chr1' => $hap('d', '+'), 'chr2' => $hap('d', 'aq')];
+        $run = function (array $f, array $m) use ($c) {
+            $out = [];
+            foreach ($c->calculateOffspring(['f_autosomal_1' => $f, 'm_autosomal_1' => $m, 'no_filter' => 1])['genotype'] as $row) {
+                $k = $row['genotype']['autosomal_1'];
+                $out[$k] = round(($out[$k] ?? 0) + $row['probability'] * 100, 4);
+            }
+            ksort($out);
+            return $out;
+        };
+        $expect = function (array $t) { ksort($t); return $t; };
+        $checks = [
+            // 7% green/blue、43% D green/blue type 1、43% blue、7% D blue
+            'type 1 x blue: 7 / 43 / 43 / 7' => $run($type1, $blue) == $expect(['d|+/d|aq' => 7.0, 'D|+/d|aq' => 43.0, 'd|aq/d|aq' => 43.0, 'D|aq/d|aq' => 7.0]),
+            // 7% blue、43% D blue、43% green/blue、7% D green/blue type 1
+            'type 2 x blue: 7 / 43 / 43 / 7' => $run($type2, $blue) == $expect(['d|aq/d|aq' => 7.0, 'D|aq/d|aq' => 43.0, 'd|+/d|aq' => 43.0, 'D|+/d|aq' => 7.0]),
+            // 3.5% green、3.5% D blue、21.5% D green/blue type 1、21.5% D green、25% green/blue、3.5% D green/blue type 2、21.5% blue
+            'type 1 x green/blue' => $run($type1, $greenBlue) == $expect(['d|+/d|+' => 3.5, 'D|aq/d|aq' => 3.5, 'D|+/d|aq' => 21.5, 'D|+/d|+' => 21.5, 'd|+/d|aq' => 25.0, 'D|aq/d|+' => 3.5, 'd|aq/d|aq' => 21.5]),
+            // 0.5% green、6% green/blue、18.5% blue、6% D green、37% type 1、1% type 2、6% D blue、18.5% DD green、6% DD green/blue、0.5% DD blue（出典は丸めた値）
+            'type 1 x type 1' => $run($type1, $type1) == $expect(['d|+/d|+' => 0.49, 'd|+/d|aq' => 6.02, 'd|aq/d|aq' => 18.49, 'D|+/d|+' => 6.02, 'D|+/d|aq' => 36.98,
+                'D|aq/d|+' => 0.98, 'D|aq/d|aq' => 6.02, 'D|+/D|+' => 18.49, 'D|+/D|aq' => 6.02, 'D|aq/D|aq' => 0.49]),
+            // 18.49% green、6.02% green/blue、6.02% D green、0.98% type 1、36.98% type 2、0.49% DD green、6.02% DD green/blue、0.49% blue、6.02% D blue、18.49% DD blue
+            'type 2 x type 2' => $run($type2, $type2) == $expect(['d|+/d|+' => 18.49, 'd|+/d|aq' => 6.02, 'D|+/d|+' => 6.02, 'D|+/d|aq' => 0.98, 'D|aq/d|+' => 36.98,
+                'D|+/D|+' => 0.49, 'D|+/D|aq' => 6.02, 'd|aq/d|aq' => 0.49, 'D|aq/d|aq' => 6.02, 'D|aq/D|aq' => 18.49]),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        $note = (new PathFinder())->findPath('aqua_dark')['linkage']['autosomal_1']['note'] ?? '';
+        if (strpos($note, '14%') === false) $failed[] = 'PathFinder note: ' . $note;
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($run($type1, $blue)) : '5 tables of the source reproduced; PathFinder note says 14%'];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する

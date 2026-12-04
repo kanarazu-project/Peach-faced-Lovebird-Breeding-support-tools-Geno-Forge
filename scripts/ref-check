@@ -15,10 +15,11 @@ EPS = 1e-9
 
 # ---- 参照計算の前提（本番の表を読まずに、ここに書く。本番の表とは下で突き合わせる） ----
 # 出典: Van den Abeele (2016) Lovebirds Compendium p.231 "Crossing-over rates"（原典の頁で確認）:
-#   Cinnamon and SL ino 3%、Cinnamon and opaline 33%、SL ino and opaline 30%、Dark factor and blue 7%。
+#   Cinnamon and SL ino 3%、Cinnamon and opaline 33%、SL ino and opaline 30%。
+#   dark–blue は p.294 "14% possibility of crossing-over, so 86% link gametes compared to 14% crossing-over gametes"（p.231 の 7% は組換え型の片方の種類の割合）。
 #   "cinnamon and opaline are the furthest apart on the Z chromosome" → 並びは cin – ino – op。
 # 連鎖群の座位の並びと、隣り合う座位の間の組換え率。3座位の群は、両端の組換え率も持つ（3つの値から配偶子の型が決まる）。
-REF_GROUPS = {'Z_linked': (['cinnamon', 'ino', 'opaline'], [0.03, 0.30]), 'autosomal_1': (['dark', 'parblue'], [0.07])}
+REF_GROUPS = {'Z_linked': (['cinnamon', 'ino', 'opaline'], [0.03, 0.30]), 'autosomal_1': (['dark', 'parblue'], [0.14])}
 REF_OUTER = {'Z_linked': 0.33}
 HAP_FIELDS = {'Z_linked': ('Z1', 'Z2'), 'autosomal_1': ('chr1', 'chr2')}
 PHASE_PARAM = {'Z_linked': 'z_phase', 'autosomal_1': 'a1_phase'}
@@ -186,6 +187,9 @@ for i in range(120):
 three = gametes(('cin', '+', 'op'), ('+', 'ino', '+'), [r1, r2], REF_OUTER['Z_linked'])
 rec = lambda i, j: sum(p for h, p in three.items() if (h[i] == ('cin', '+', 'op')[i]) != (h[j] == ('cin', '+', 'op')[j]))
 check('3点交雑: 対ごとの組換え率が出典の値（3%・30%・33%）', abs(rec(0, 1) - 0.03) < EPS and abs(rec(1, 2) - 0.30) < EPS and abs(rec(0, 2) - 0.33) < EPS and abs(sum(three.values()) - 1) < EPS, str(three))
+# 出典の計算例（p.294）: D green/blue type 1 × blue → 7% / 43% / 43% / 7%（配偶子は親型 43% × 2、組換え型 7% × 2）
+exa = gametes(('D', '+'), ('d', 'aq'), REF_GROUPS['autosomal_1'][1])
+check('出典の計算例: dark–blue の配偶子が親型 43% × 2、組換え型 7% × 2', all(abs(exa[k] - v) < EPS for k, v in {('D', '+'): 0.43, ('d', 'aq'): 0.43, ('D', 'aq'): 0.07, ('d', '+'): 0.07}.items()), str(exa))
 # 出典の計算例（p.230–231）: SL ino・opaline の二重スプリットのオス × 野生型のメス → 親型 17.5% × 4、組換え型 7.5% × 4
 ex = gametes(('+', 'ino', '+'), ('+', '+', 'op'), [r1, r2], REF_OUTER['Z_linked'])
 check('出典の計算例: 親型の配偶子 35% × 2、組換え型 15% × 2（子の 17.5% / 7.5%）', all(abs(ex[k] - v) < EPS for k, v in {('+', 'ino', '+'): 0.35, ('+', '+', 'op'): 0.35, ('+', 'ino', 'op'): 0.15, ('+', '+', '+'): 0.15}.items()), str(ex))

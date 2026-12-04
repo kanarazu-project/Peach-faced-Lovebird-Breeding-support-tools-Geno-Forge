@@ -46,7 +46,8 @@ Z染色体連鎖:
            └────── 33% ──────┘
 
   出典: Van den Abeele (2016) Lovebirds Compendium pp.230–231 "Crossing-over rates"（原典の頁で確認、2026-12）
-    Cinnamon and SL ino 3% / Cinnamon and opaline 33% / SL ino and opaline 30% / Dark factor and blue 7%
+    Cinnamon and SL ino 3% / Cinnamon and opaline 33% / SL ino and opaline 30%（p.231）
+    dark–blue: 乗換えを起こした配偶子 14%、連鎖したままの配偶子 86%（p.294。p.231 の「7%」は組換え型の片方の種類の割合）
     「シナモンとオパーリンが Z 染色体上で最も離れている」→ 並びは cin – ino – op
 
   配偶子の4つの型は、3つの値から一意に決まる（仮定を足さない）:
@@ -57,7 +58,9 @@ Z染色体連鎖:
   訂正: 以前は cin–op を 31.2%（3% と 30% から干渉なしで導いた値）とし、「出典の値は 3% と 30% だけ」と書いていた。
         原典を見ずに書いた誤りで、出典は 33% を挙げている。
 
-  dark ──7%── parblue
+  dark ──14%── parblue
+    出典の計算例（p.294）: D green/blue type 1 × blue → 7% green/blue、43% D green/blue type 1、43% blue、7% D blue → 計算結果と一致
+    訂正: 以前は 7% を組換え率として使っていて、出典の表（3.5 / 46.5 / 46.5 / 3.5 になる）と合わなかった。
 
 
 ■ 推定ロジック（v7.3）
@@ -115,7 +118,7 @@ Z染色体連鎖:
       例: オリーブ × オリーブ → オリーブの子 DD 100% / オリーブ × グリーン → ダークグリーンの子 Dd 100%
           父ルチノー（ダーク不明）× 母グリーン → 子ダークグリーンなら 父 Dd 50% / DD 50%
           （事前 dd ¼・Dd ½・DD ¼ × 子が Dd になる尤度 0・½・1。以前の 66.7 / 33.3 は尤度を数えていなかった）
-    dark–parblue の連鎖（7%）は家系推定では使わない（座位ごとに独立に推定）。
+    dark–parblue の連鎖（14%）は家系推定では使わない（座位ごとに独立に推定）。
 
 【最短世代数 PathFinder::minGenerations】
   プランの手順どおり、各変異を「表現個体 × 野生型」で導入し、系統を並行して進めて合流させる。
@@ -132,7 +135,7 @@ Z染色体連鎖:
   国際名は SF を violet、DF を DF violet と書き分ける。名前は表示だけで、記録や表の鍵には色キーと遺伝子型を使う。
 
 【組換え率のモデル】 出典の値・そこから決まる値・仮定を分ける:
-  cin–ino 3% / ino–op 30% / cin–op 33% / dark–parblue 7%、座位の並び cin – ino – op   出典の値（Compendium p.231）
+  cin–ino 3% / ino–op 30% / cin–op 33%（Compendium p.231）、dark–parblue 14%（p.294）、座位の並び cin – ino – op   出典の値
   二重組換え 0%                                 3つの値から決まる値（直接数えた実測ではない。33% が 3% + 30% の足し算なら真の値は不明）
   dark–parblue の率が雌雄で同じ                   仮定
   OGVZW の FAQ（2023）は opaline–cinnamon を「+/- 40%」と書く（オウム類一般、種もデータも無し）。種を特定した Compendium の 33% を使う。

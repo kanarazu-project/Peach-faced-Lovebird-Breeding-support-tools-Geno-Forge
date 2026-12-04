@@ -241,7 +241,10 @@ final class AgapornisLoci
         'ino-opaline' => 0.30,        // 30%
         'cinnamon-opaline' => 0.33,   // 33%（出典の値。以前は干渉なしの仮定から 31.2% を導いて使っていたが、出典の値と合わなかった）
         // 常染色体
-        'dark-parblue' => 0.07,       // 7%
+        // dark–blue は、出典 p.294 が「乗換えを起こした配偶子が 14%、連鎖したままの配偶子が 86%」と明記し、p.294–295 の計算例
+        // （D green/blue type 1 × blue → 7% / 43% / 43% / 7% など）もすべて 14% で書かれている。p.231 の「7%」は組換え型の子の片方の種類の割合。
+        // 以前は p.231 の 7% を組換え率（配偶子全体に対する割合）として使っていて、出典の計算例を再現しなかった。
+        'dark-parblue' => 0.14,       // 14%
     ];
 
     /**
@@ -1804,7 +1807,7 @@ final class GametesGenerator
     public static function generateAutosomal1(array $chr1, array $chr2): array
     {
         $rates = AgapornisLoci::RECOMBINATION_RATES;
-        $r = $rates['dark-parblue'];  // 0.07
+        $r = $rates['dark-parblue'];  // 0.14
 
         $gametes = [];
 
@@ -2957,7 +2960,7 @@ class FamilyEstimatorV3
             }
         }
 
-        // 7%組み換えなので、Cisなら93%が同時遺伝
+        // 組み換えは 14% なので、Cis なら 86% が同時遺伝
         $total = $stats['total'];
         $combinedRatio = $stats['combined'] / $total;
         $separateRatio = ($stats['dark_only'] + $stats['parblue_only']) / $total;
@@ -4866,7 +4869,7 @@ class PathFinder
             ];
         }
 
-        $rate = AgapornisLoci::RECOMBINATION_RATES['dark-parblue'] ?? 0.07;
+        $rate = AgapornisLoci::RECOMBINATION_RATES['dark-parblue'];
 
         return [
             'requiredLoci' => $required,
