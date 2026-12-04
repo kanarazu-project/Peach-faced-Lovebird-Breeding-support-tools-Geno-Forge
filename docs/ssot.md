@@ -63,6 +63,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / inject-* | JS の率の直書き、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度と PHP の phenotypeConfidence（全色 × 性別 × 座位 × 濃さ欄） |
+| 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり）・繁殖計画の再現（全目標） |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、guardian.js の INO 型、planner.js の目標・ino/pld の区別・確率（PHP の calculateOffspring と照合）、genodata.js の引き方 |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（30件）、debug_test.php・index.php のページのエラー、index.php での確率・色名 |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
@@ -77,6 +78,11 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 |---|---|---|
 | ペールヘッドの遺伝様式 | LOCI では AR（常染色体劣性）。ABE-international の遺伝表（ブリーダーの資料、典拠の記載なし）は incomplete dominant としている | 一次資料（OGVZW・Lovebirds Compendium など）で確かめるまで未確認。どちらかに決める前に確認が要る |
 | AGASSCOM に載るが扱っていない変異 | AGASSCOM Group 1 には pale（伴性、SL ino の対立遺伝子。OGVZW 2017）、gray、quartz（gray winged）がある | 座位・アレルを足すかは未判断 |
+| 交配計算画面の相の入力 | Z の連鎖群（父）だけ cis / trans を選べる。dark–parblue は欄が無い（エンジンは `f_a1_phase` / `m_a1_phase` を受ける）。3座位ヘテロは cis / trans では並べ方が決まらない | 欄が無い組は「相が不明」として平均で計算し、前提に出る。欄を足すかは未判断 |
+| 個体の記録の「不明」 | BirdDB は座位ごとに「不明」を持てない（入力しない座位は野生型として保存される） | 記録の形を変える移行が要る。未着手 |
+| 家系推定の事前分布 | 親が家系図にいない個体は全アレル等頻度（実測の頻度は無い）。座位ごとに独立（連鎖は使わない） | 仮定として表示し、結論が事前分布に左右される座位に印（priorSensitive）。実測の頻度が手に入れば置き換える |
+| PathFinder の型 | 変異を1つずつ足す鎖だけを比べる。並行系統・戻し交配は比べない。伴性の変異1つの計画は2世代（発現オス × 任意のメスなら1世代で発現メスが出る） | 範囲を画面と README に明記。型そのものの見直しは未着手 |
+| 独立検算が共有する仮定 | 組換え率の値と座位の並び（cin–ino–op）、乗換えの干渉なし、dark–parblue の率が雌雄で同じ、等頻度の事前分布、優性パイドの1因子と2因子が同じ見た目 | 一致しても確かめたことにならない。一次資料での確認が要る |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
@@ -84,3 +90,6 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 保存済みの記録 → データ版 7.3.14 の移行（BirdDB.migratePhaseAndKeys）で、欄のキーを座位キーへ、相の印を付け直し、旧い cis/trans の指定を反映。
 breeding.js → 削除。定義に無い組み合わせの色名 → generateColorName と birds.js が同じ表。ブラウザ用 JS テスト → scripts/browser-test。
 レースウィング → シナモンイノ（cinnamon ino）として色の定義に追加（ALBS に区分が無く AOC）。
+解決済み（2026-12-04）: 交配計算の入力 → 未知の羽色・無効な遺伝子型・性別と両立しない伴性遺伝子型はエラー（resolveParent）。相の指定を計算に通し、不明なら平均と前提。
+家系推定 → 家系図全体からの厳密な事後確率（locusPosterior）。overallConfidence は廃止し、meanLocus と allLoci に分けた。矛盾は inconsistent。
+PathFinder → 順番と雌雄の割り当てを実際の交配計算で比べる（evaluateChains）。登録画面 → 5座位（fallow_bronze・pied_dom・edged・orangeface・pale_headed）の欄を追加、色は遺伝子型から導出（データ版 7.3.15）。

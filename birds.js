@@ -19,7 +19,7 @@ const BirdDB = {
     STORAGE_KEY_USER: 'geneforge_birds_user',
     STORAGE_KEY_DEMO: 'geneforge_birds_demo',
     MODE_KEY: 'geneforge_mode',
-    VERSION: '7.3.14',
+    VERSION: '7.3.15',
     
     _currentMode: 'user',
     _initialized: false,
@@ -1387,7 +1387,7 @@ const BirdDB = {
                 dbId: bird.id,
                 name: bird.name,
                 sex: bird.sex,
-                phenotype: bird.observed || { baseColor: 'green' },
+                phenotype: bird.observed || {},
                 genotype: bird.genotype || {},
                 fromDB: true
             };
@@ -1526,6 +1526,22 @@ const BirdDB = {
     },
 
     /**
+     * v7.3.15: 登録画面は羽色の欄を持たず、羽色の記録（observed.baseColor）に常に green を入れていた。
+     * 記録が green で、遺伝子型から導いた色が green でない個体は、その green は入力ではなく既定値なので、遺伝子型から導き直す。
+     * （遺伝子型がグリーンの見た目の個体と、green 以外の羽色が記録された個体は変えない）
+     */
+    migrateDefaultedColour(bird) {
+        const o = bird.observed;
+        if (!o || o.source || o.baseColor !== 'green' || !bird.genotype) return bird;
+        const derived = this.observedFromGenotype(bird.genotype, bird.sex);
+        if (derived.baseColor !== 'green') {
+            bird.observed = derived;
+            bird.phenotype = this.calculatePhenotype(bird.genotype, bird.sex, bird.observed);
+        }
+        return bird;
+    },
+
+    /**
      * v7.3.14: 記録の正規化（何度走らせても同じ結果）
      * 1. 登録画面の欄のキー（op・cin・vio など）で保存された値を座位キーへ移す
      * 2. 旧形式から変換した記録（_legacy あり）の相の印を、ヘテロの座位の数で付け直す（2座位以上なら未確定）
@@ -1534,6 +1550,7 @@ const BirdDB = {
      */
     migratePhaseAndKeys(bird) {
         const g = bird.genotype || (bird.genotype = {});
+        this.migrateDefaultedColour(bird);
         const uiKeys = (GenoData.data() || {}).uiKeys || {};
         for (const [key, locus] of Object.entries(uiKeys)) {
             if (key === locus || g[key] === undefined) continue;
@@ -1773,7 +1790,8 @@ const BirdDB = {
      * COLOR_MASTERが利用可能な場合、ja/en両方の名前でマッチング
      */
     inferObservedFromPhenotype(phenotype, genotype) {
-        const observed = { baseColor: 'green', eyeColor: 'black', darkness: 'none' };
+        // 羽色名から決められなければ baseColor は空（不明）のまま返す。グリーンとみなさない
+        const observed = { baseColor: '', eyeColor: 'black', darkness: 'none' };
         if (!phenotype) return observed;
 
         const p = phenotype.toLowerCase();
@@ -1862,17 +1880,15 @@ const BirdDB = {
         }
 
         const now = new Date().toISOString();
-        const observed = bird.observed || {
-            baseColor: bird.baseColor || 'green',
-            eyeColor: bird.eyeColor || 'black',
-            darkness: bird.darkness || 'none'
-        };
 
         // v7.0: 正しい座位名を使用。既定値は野生型（SSOT: GENOTYPE_DATA から性別に応じて引く）
         const defaultGenotype = {};
         ['parblue', 'ino', 'opaline', 'cinnamon', 'dark', 'violet', 'fallow_pale', 'dilute', 'pied_rec'].forEach(locus => {
             defaultGenotype[locus] = GenoData.wildGenotype(locus, bird.sex === 'female' ? 'female' : 'male');
         });
+
+        // 羽色の記録: 入力があればそれを使う。無ければ遺伝子型から導く（グリーンを既定にしない）
+        const observed = bird.observed || this.observedFromInput(bird, { ...defaultGenotype, ...bird.genotype });
 
         const pedigree = bird.pedigree || this.buildPedigreeFromParents(
             bird.sire?.id || bird.sire || null,
@@ -1908,10 +1924,41 @@ const BirdDB = {
         return newBird;
     },
 
+    /**
+     * 遺伝子型から導いた羽色の記録 {baseColor, eyeColor, darkness, source: 'genotype'}。
+     * 色の定義に無い組み合わせなら baseColor は空（不明ではなく「定義名なし」。表示名は calculatePhenotype が作る）。
+     */
+    observedFromGenotype(genotype, sex) {
+        const flat = {};
+        Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(genotype, l, sex); });
+        const key = this.colorKeyOf(flat) || '';
+        const def = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[key]) || {};
+        return {
+            baseColor: key,
+            eyeColor: def.eye || 'black',
+            darkness: ((GenoData.data() || {}).darknessByDark || {})[flat.dark] || 'none',
+            source: 'genotype'
+        };
+    },
+
+    /** 登録の入力から羽色の記録を作る。羽色の入力（baseColor）があればそれ、無ければ遺伝子型から導く */
+    observedFromInput(bird, genotype) {
+        if (bird.baseColor) {
+            return { baseColor: bird.baseColor, eyeColor: bird.eyeColor || 'black', darkness: bird.darkness || 'none' };
+        }
+        return this.observedFromGenotype(genotype, bird.sex);
+    },
+
     updateBird(id, updates) {
         const data = this.load();
         const index = data.birds.findIndex(b => b.id === id);
         if (index === -1) return null;
+
+        // 羽色を遺伝子型から導いた個体は、遺伝子型を変えたら羽色も導き直す
+        const prevObserved = data.birds[index].observed;
+        if (updates.genotype && !updates.observed && !updates.baseColor && (!prevObserved || prevObserved.source === 'genotype')) {
+            updates.observed = this.observedFromGenotype(updates.genotype, updates.sex || data.birds[index].sex);
+        }
 
         if (updates.baseColor || updates.eyeColor || updates.darkness) {
             updates.observed = {

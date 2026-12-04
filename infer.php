@@ -25,9 +25,9 @@ require_once 'genetics.php';
  * @return string 正規化された色キー
  */
 function mapLegacyColorName(string $colorName): string {
-    // 空文字やnullは'green'（野生型）にフォールバック
-    if (empty($colorName)) {
-        return 'green';
+    // 空文字（未入力）は未知のまま返す。未知の羽色をグリーン（野生型）として扱わない（Unknown ≠ Wild Type）
+    if ($colorName === '') {
+        return '';
     }
 
     // 既にCOLOR_DEFINITIONSに存在すればそのまま返す
@@ -132,16 +132,16 @@ try {
         $phenotype = $bird['phenotype'] ?? [];
         if (is_array($phenotype)) {
             $normalizedPhenotype = [
-                'baseColor' => $phenotype['baseColor'] ?? 'green',
-                'eyeColor' => $phenotype['eyeColor'] ?? 'black',
-                'darkness' => $phenotype['darkness'] ?? 'none',
+                'baseColor' => (string)($phenotype['baseColor'] ?? ''),
+                'eyeColor' => (string)($phenotype['eyeColor'] ?? ''),
+                'darkness' => (string)($phenotype['darkness'] ?? ''),
             ];
         } else {
             // 文字列の場合（後方互換）
             $normalizedPhenotype = [
                 'baseColor' => (string)$phenotype,
-                'eyeColor' => 'black',
-                'darkness' => 'none',
+                'eyeColor' => '',
+                'darkness' => '',
             ];
         }
         

@@ -45,12 +45,12 @@ const README_LANG = [
         
         'feat_path' => '育成経路（形質発現）',
         'feat_path_1' => '形質別ルート: 特定の形質を発現させるための交配手順',
-        'feat_path_2' => '世代数見積もり: 目標達成までの最短世代数を計算',
+        'feat_path_2' => '世代数見積もり: このプランの型（変異を1つずつ足す）の中での最短世代数。2つ以上の変異では、足す順番と雌雄の割り当てを実際の交配計算で比べる',
         
         'feat_calc' => '配合結果（交配期待）',
         'feat_calc_1' => '子孫予測: 親の遺伝子型から子の表現型確率を計算',
         'feat_calc_2' => '14座位対応: 全座位の組み合わせを網羅',
-        'feat_calc_3' => '伴性遺伝計算: Z染色体連鎖遺伝の正確な計算（オスのスプリット、メスのヘミ接合）',
+        'feat_calc_3' => '伴性遺伝計算: Z染色体連鎖遺伝の計算（オスのスプリット、メスのヘミ接合）。成り立たない入力（メスのスプリット、未定義の羽色など）は野生型に置き換えず、エラーにする。結果の前提（相が不明など）も表示する',
 
         'feat_linkage' => '連鎖遺伝（v7.0新機能）',
         'feat_linkage_1' => 'Z連鎖座位: cinnamon-ino（3%）、ino-opaline（30%）、cinnamon-opaline（31.2%）の組換え率を実装',
@@ -67,7 +67,7 @@ const README_LANG = [
         'feat_family' => '一族推計（血統導出）',
         'feat_family_1' => 'FamilyEstimator V3: 家系図ベースの遺伝子型推論エンジン',
         'feat_family_2' => '多世代推論: 祖父母まで遡った遺伝子型推論',
-        'feat_family_3' => '証拠ベース確率: 親・子・兄弟からの拘束条件を統合',
+        'feat_family_3' => '証拠ベース確率: 家系図全体（親・祖父母・配偶者・兄弟・子）からの事後確率。「座位ごとの確信度の平均」と「全座位が同時に正しい確率」を分けて表示し、矛盾した入力は矛盾として知らせる',
         'feat_family_4' => '家系図UI: ドラッグ&ドロップで血縁関係を構築',
         
         'feat_lang' => '多言語対応',
@@ -235,12 +235,12 @@ const README_LANG = [
         
         'feat_path' => 'Breeding Path',
         'feat_path_1' => 'Trait Routes: Breeding procedures for specific trait expression',
-        'feat_path_2' => 'Generation Estimate: Calculate minimum generations to goal',
+        'feat_path_2' => 'Generation Estimate: Minimum generations within this plan template (one mutation at a time). For two or more mutations, the order and the sex assignment are compared with the real offspring calculation',
         
         'feat_calc' => 'Offspring Calculator',
         'feat_calc_1' => 'Offspring Prediction: Calculate phenotype probabilities from parental genotypes',
         'feat_calc_2' => '14 Loci Support: Covers all locus combinations',
-        'feat_calc_3' => 'Sex-Linked Calculation: Accurate Z-chromosome inheritance (male splits, female hemizygous)',
+        'feat_calc_3' => 'Sex-Linked Calculation: Z-chromosome inheritance (male splits, female hemizygous). Impossible input (a split hen, an undefined colour, …) is an error, never replaced by wild type. The assumptions behind a result (e.g. unknown phase) are shown',
 
         'feat_linkage' => 'Linkage Genetics (v7.0 New)',
         'feat_linkage_1' => 'Z-Linked Loci: Recombination rates for cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -257,7 +257,7 @@ const README_LANG = [
         'feat_family' => 'Family Estimator',
         'feat_family_1' => 'FamilyEstimator V3: Pedigree-based genotype inference engine',
         'feat_family_2' => 'Multi-Generation Inference: Trace back to grandparents',
-        'feat_family_3' => 'Evidence-Based Probability: Integrate constraints from parents, offspring, siblings',
+        'feat_family_3' => 'Evidence-Based Probability: Posterior probability from the whole pedigree (parents, grandparents, mates, siblings, offspring). "Mean confidence per locus" and "probability that all loci are correct" are shown separately; contradictory input is reported as such',
         'feat_family_4' => 'Family Tree UI: Build relationships with drag & drop',
         
         'feat_lang' => 'Multilingual Support',
@@ -425,12 +425,12 @@ const README_LANG = [
         
         'feat_path' => 'Zuchtpfad',
         'feat_path_1' => 'Merkmalrouten: Zuchtverfahren für Merkmalexpression',
-        'feat_path_2' => 'Generationsschätzung: Mindestgenerationen zum Ziel',
+        'feat_path_2' => 'Generationsschätzung: Mindestgenerationen innerhalb dieser Planvorlage (eine Mutation nach der anderen). Bei zwei oder mehr Mutationen werden Reihenfolge und Geschlechterzuordnung mit der echten Nachzuchtberechnung verglichen',
         
         'feat_calc' => 'Nachkommen-Rechner',
         'feat_calc_1' => 'Nachkommen-Vorhersage: Phänotyp-Wahrscheinlichkeiten aus Eltern-Genotypen',
         'feat_calc_2' => '14 Loci: Alle Locus-Kombinationen',
-        'feat_calc_3' => 'Geschlechtsgebundene Berechnung: Z-Chromosom-Vererbung',
+        'feat_calc_3' => 'Geschlechtsgebundene Berechnung: Z-Chromosom-Vererbung. Unmögliche Eingaben (spalterbige Henne, undefinierte Farbe …) sind ein Fehler und werden nie durch den Wildtyp ersetzt. Die Annahmen hinter einem Ergebnis (z. B. unbekannte Phase) werden angezeigt',
 
         'feat_linkage' => 'Kopplungsgenetik (v7.0 Neu)',
         'feat_linkage_1' => 'Z-gekoppelte Loci: Rekombinationsraten cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -447,7 +447,7 @@ const README_LANG = [
         'feat_family' => 'Familienschätzer',
         'feat_family_1' => 'FamilyEstimator V3: Stammbaum-basierte Genotyp-Inferenz',
         'feat_family_2' => 'Mehrgenerationen-Inferenz: Bis zu Großeltern',
-        'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: Eltern, Nachkommen, Geschwister',
+        'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: A-posteriori-Wahrscheinlichkeit aus dem ganzen Stammbaum (Eltern, Großeltern, Partner, Geschwister, Nachkommen). „Mittlere Sicherheit pro Genort“ und „Wahrscheinlichkeit, dass alle Genorte stimmen“ werden getrennt angezeigt; Widersprüche werden gemeldet',
         'feat_family_4' => 'Stammbaum-UI: Drag & Drop',
         
         'feat_lang' => 'Mehrsprachig',
@@ -615,12 +615,12 @@ const README_LANG = [
         
         'feat_path' => 'Chemin élevage',
         'feat_path_1' => 'Routes par trait: Procédures pour expression des traits',
-        'feat_path_2' => 'Estimation générations: Générations minimum vers objectif',
+        'feat_path_2' => 'Estimation générations: minimum dans ce modèle de plan (une mutation à la fois). Pour deux mutations ou plus, l\'ordre et la répartition des sexes sont comparés avec le vrai calcul de descendance',
         
         'feat_calc' => 'Calculateur descendance',
         'feat_calc_1' => 'Prédiction descendance: Probabilités phénotypes depuis génotypes parents',
         'feat_calc_2' => '14 loci: Toutes combinaisons',
-        'feat_calc_3' => 'Calcul lié au sexe: Hérédité chromosome Z',
+        'feat_calc_3' => 'Calcul lié au sexe: Hérédité chromosome Z. Une saisie impossible (femelle porteuse, couleur non définie…) est une erreur, jamais remplacée par le type sauvage. Les hypothèses d\'un résultat (p. ex. phase inconnue) sont affichées',
 
         'feat_linkage' => 'Génétique de liaison (v7.0 Nouveau)',
         'feat_linkage_1' => 'Loci liés au Z: Taux de recombinaison cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -637,7 +637,7 @@ const README_LANG = [
         'feat_family' => 'Estimateur famille',
         'feat_family_1' => 'FamilyEstimator V3: Moteur inférence basé pédigrée',
         'feat_family_2' => 'Inférence multi-génération: Jusqu\'aux grands-parents',
-        'feat_family_3' => 'Probabilité basée preuves: Parents, descendants, fratrie',
+        'feat_family_3' => 'Probabilité basée preuves: probabilité a posteriori d\'après tout le pedigree (parents, grands-parents, partenaires, fratrie, descendants). « Confiance moyenne par locus » et « probabilité que tous les loci soient corrects » sont affichées séparément; les contradictions sont signalées',
         'feat_family_4' => 'UI arbre: Glisser-déposer',
         
         'feat_lang' => 'Multilingue',
@@ -805,12 +805,12 @@ const README_LANG = [
         
         'feat_path' => 'Percorso allevamento',
         'feat_path_1' => 'Route per tratto: Procedure per espressione tratti',
-        'feat_path_2' => 'Stima generazioni: Generazioni minime verso obiettivo',
+        'feat_path_2' => 'Stima generazioni: minimo all\'interno di questo modello di piano (una mutazione alla volta). Con due o più mutazioni, ordine e assegnazione dei sessi sono confrontati con il vero calcolo della prole',
         
         'feat_calc' => 'Calcolatore prole',
         'feat_calc_1' => 'Previsione prole: Probabilità fenotipi da genotipi genitori',
         'feat_calc_2' => '14 loci: Tutte le combinazioni',
-        'feat_calc_3' => 'Calcolo legato al sesso: Ereditarietà cromosoma Z',
+        'feat_calc_3' => 'Calcolo legato al sesso: Ereditarietà cromosoma Z. Un inserimento impossibile (femmina portatrice, colore non definito…) è un errore, mai sostituito dal tipo selvatico. Le ipotesi dietro un risultato (es. fase sconosciuta) sono mostrate',
 
         'feat_linkage' => 'Genetica di linkage (v7.0 Nuovo)',
         'feat_linkage_1' => 'Loci Z-linked: Tassi di ricombinazione cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -827,7 +827,7 @@ const README_LANG = [
         'feat_family' => 'Stimatore famiglia',
         'feat_family_1' => 'FamilyEstimator V3: Motore inferenza basato pedigree',
         'feat_family_2' => 'Inferenza multi-generazione: Fino ai nonni',
-        'feat_family_3' => 'Probabilità basata prove: Genitori, discendenti, fratelli',
+        'feat_family_3' => 'Probabilità basata prove: probabilità a posteriori dall\'intero pedigree (genitori, nonni, partner, fratelli, discendenti). «Confidenza media per locus» e «probabilità che tutti i loci siano corretti» sono mostrate separatamente; le contraddizioni vengono segnalate',
         'feat_family_4' => 'UI albero: Drag & drop',
         
         'feat_lang' => 'Multilingue',
@@ -995,12 +995,12 @@ const README_LANG = [
         
         'feat_path' => 'Ruta de cría',
         'feat_path_1' => 'Rutas por rasgo: Procedimientos para expresión de rasgos',
-        'feat_path_2' => 'Estimación generaciones: Generaciones mínimas hacia objetivo',
+        'feat_path_2' => 'Estimación generaciones: mínimo dentro de esta plantilla de plan (una mutación cada vez). Con dos o más mutaciones, el orden y la asignación de sexos se comparan con el cálculo real de descendencia',
         
         'feat_calc' => 'Calculadora descendencia',
         'feat_calc_1' => 'Predicción descendencia: Probabilidades fenotipo desde genotipos padres',
         'feat_calc_2' => '14 loci: Todas las combinaciones',
-        'feat_calc_3' => 'Cálculo ligado al sexo: Herencia cromosoma Z',
+        'feat_calc_3' => 'Cálculo ligado al sexo: Herencia cromosoma Z. Una entrada imposible (hembra portadora, color no definido…) es un error, nunca se sustituye por el tipo salvaje. Se muestran los supuestos de cada resultado (p. ej. fase desconocida)',
 
         'feat_linkage' => 'Genética de ligamiento (v7.0 Nuevo)',
         'feat_linkage_1' => 'Loci ligados al Z: Tasas de recombinación cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -1017,7 +1017,7 @@ const README_LANG = [
         'feat_family' => 'Estimador familia',
         'feat_family_1' => 'FamilyEstimator V3: Motor inferencia basado en pedigrí',
         'feat_family_2' => 'Inferencia multi-generación: Hasta abuelos',
-        'feat_family_3' => 'Probabilidad basada en evidencia: Padres, descendientes, hermanos',
+        'feat_family_3' => 'Probabilidad basada en evidencia: probabilidad a posteriori de todo el pedigrí (padres, abuelos, parejas, hermanos, descendientes). «Confianza media por locus» y «probabilidad de que todos los loci sean correctos» se muestran por separado; las contradicciones se señalan',
         'feat_family_4' => 'UI árbol: Arrastrar y soltar',
         
         'feat_lang' => 'Multilingüe',
@@ -1185,12 +1185,12 @@ const README_LANG = [
 
         'feat_path' => 'Jalur Peternakan',
         'feat_path_1' => 'Rute Sifat: Prosedur peternakan untuk ekspresi sifat tertentu',
-        'feat_path_2' => 'Estimasi Generasi: Menghitung generasi minimum ke tujuan',
+        'feat_path_2' => 'Estimasi Generasi: Generasi minimum dalam pola rencana ini (satu mutasi setiap kali). Untuk dua mutasi atau lebih, urutan dan pembagian jenis kelamin dibandingkan dengan perhitungan keturunan yang sebenarnya',
 
         'feat_calc' => 'Kalkulator Keturunan',
         'feat_calc_1' => 'Prediksi Keturunan: Menghitung probabilitas fenotipe dari genotipe induk',
         'feat_calc_2' => 'Dukungan 14 Lokus: Mencakup semua kombinasi lokus',
-        'feat_calc_3' => 'Perhitungan Terkait Jenis Kelamin: Pewarisan kromosom Z yang akurat (split jantan, betina hemizigot)',
+        'feat_calc_3' => 'Perhitungan Terkait Jenis Kelamin: Pewarisan kromosom Z (split jantan, betina hemizigot). Masukan yang mustahil (betina split, warna tak terdefinisi, …) menjadi galat, tidak pernah diganti tipe liar. Asumsi di balik hasil (mis. fase tidak diketahui) ditampilkan',
 
         'feat_linkage' => 'Genetika Linkage (Baru v7.0)',
         'feat_linkage_1' => 'Lokus Z-Linked: Tingkat rekombinasi cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (31.2%)',
@@ -1207,7 +1207,7 @@ const README_LANG = [
         'feat_family' => 'Estimator Keluarga',
         'feat_family_1' => 'FamilyEstimator V3: Mesin inferensi genotipe berbasis silsilah',
         'feat_family_2' => 'Inferensi Multi-Generasi: Menelusuri kembali ke kakek-nenek',
-        'feat_family_3' => 'Probabilitas Berbasis Bukti: Mengintegrasikan kendala dari orang tua, keturunan, saudara',
+        'feat_family_3' => 'Probabilitas Berbasis Bukti: Probabilitas posterior dari seluruh silsilah (orang tua, kakek-nenek, pasangan, saudara, keturunan). "Rata-rata keyakinan per lokus" dan "peluang semua lokus benar sekaligus" ditampilkan terpisah; masukan yang bertentangan dilaporkan',
         'feat_family_4' => 'UI Pohon Keluarga: Membangun hubungan dengan drag & drop',
 
         'feat_lang' => 'Dukungan Multibahasa',
@@ -1377,7 +1377,7 @@ const README_LANG = [
         'feat_family' => 'แผนผังครอบครัว',
         'feat_family_1' => 'การอนุมานสมาชิก 7 คน: พ่อแม่, ปู่ย่าตายายสี่คน, ลูกหลาน',
         'feat_family_2' => 'การตรวจจับพงศาวลีอัตโนมัติ: กรอกข้อมูลอัตโนมัติจากข้อมูลพงศาวลีที่ลงทะเบียน',
-        'feat_family_3' => 'การอนุมานซ้ำ: ดำเนินการอนุมานหลายรอบจนกว่าผลลัพธ์จะนิ่ง',
+        'feat_family_3' => 'ความน่าจะเป็นจากหลักฐาน: ความน่าจะเป็นภายหลังจากพงศาวลีทั้งหมด (พ่อแม่ ปู่ย่าตายาย คู่ พี่น้อง ลูก) แสดง "ความมั่นใจเฉลี่ยต่อโลคัส" และ "ความน่าจะเป็นที่ทุกโลคัสถูกต้องพร้อมกัน" แยกกัน และแจ้งเมื่อข้อมูลขัดแย้งกัน',
 
         'feat_planner' => 'การวางแผนการผสมพันธุ์',
         'feat_planner_1' => 'ค้นหาเส้นทาง: แสดงเส้นทางสู่สีเป้าหมาย',
@@ -1500,7 +1500,7 @@ const README_LANG = [
         'feat_family' => 'Mapa Familiar',
         'feat_family_1' => 'Inferência de 7 membros: Pais, quatro avós, descendência',
         'feat_family_2' => 'Detecção automática de pedigree: Preenchimento automático a partir de dados de pedigree registrados',
-        'feat_family_3' => 'Inferência repetitiva: Executa múltiplas rodadas de inferência até resultados estáveis',
+        'feat_family_3' => 'Probabilidade baseada em evidências: probabilidade a posteriori de todo o pedigree (pais, avós, parceiros, irmãos, descendentes). "Confiança média por locus" e "probabilidade de todos os loci estarem corretos" são mostradas separadamente; entradas contraditórias são assinaladas',
 
         'feat_planner' => 'Planejamento de Acasalamento',
         'feat_planner_1' => 'Busca de caminho: Exibe caminho para cor alvo',

@@ -1045,17 +1045,28 @@ const FamilyMap = {
         return birds;
     },
 
+    /** 推論結果の表示。確率・確信度は genetics.php（FamilyEstimatorV3）の計算結果をそのまま出す */
     displayInferenceResult(result) {
         const resultEl = document.getElementById('inferenceResult');
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        let html = `<div class="inference-success"><h3>🔬 ${isJa ? '推論結果' : 'Inference Result'}</h3><div class="target-info"><strong>${isJa ? '対象' : 'Target'}:</strong> ${this.getPositionLabelDetailed(this.targetPosition)}</div>`;
-        if (result.possibleGenotypes && result.possibleGenotypes.length > 0) {
-            html += `<h4>${isJa ? '可能な遺伝子型' : 'Possible Genotypes'}</h4><ul>`;
-            result.possibleGenotypes.forEach(g => { html += `<li>${this.formatGenotype(g.genotype)} <span class="prob">(${(g.probability * 100).toFixed(1)}%)</span></li>`; });
-            html += '</ul>';
+        const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const conf = result.confidence || {};
+        const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
+        const locusName = key => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[key] && LOCI_MASTER[key].name) || {})[langKey] || key;
+        let html = `<div class="inference-success"><h3>🔬 ${esc(T.inference_result)}</h3><div class="target-info"><strong>${esc(T.target)}:</strong> ${this.getPositionLabelDetailed(this.targetPosition)}</div>`;
+        if ((conf.inconsistentLoci || []).length) {
+            html += `<div class="error">⛔ ${esc(T.fam_inconsistent)}: ${conf.inconsistentLoci.map(l => esc(locusName(l))).join(', ')}</div>`;
+        } else {
+            html += `<div class="confidence-summary"><div>${esc(T.fam_mean_locus_conf)}: <strong>${esc(conf.meanLocus)}%</strong></div>`
+                + `<div>${esc(T.fam_all_loci_conf)}: <strong>${conf.allLoci < 0.1 ? '&lt; 0.1' : (conf.allLociExact ? '' : '≈ ') + esc(conf.allLoci)}%</strong>${conf.allLociExact ? '' : ' <small>(' + esc(T.fam_all_loci_approx) + ')</small>'}</div>`
+                + `<small>${esc(T.fam_conf_note)} ${esc(T.fam_assumptions)}</small></div>`;
         }
-        if (result.confirmedAlleles) html += `<h4>${isJa ? '確定アレル' : 'Confirmed Alleles'}</h4><div class="confirmed">${this.formatConfirmedAlleles(result.confirmedAlleles)}</div>`;
-        html += '</div>';
+        (result.inputIssues || []).forEach(i => { html += `<div class="warning">⚠️ ${esc(T.fam_input_issue.replace('{value}', `${i.position} / ${i.locus} = ${i.value}`))}</div>`; });
+        html += '<ul class="locus-results">';
+        (result.loci || []).forEach(l => {
+            const cands = (l.candidates || []).map(c => `${esc(c.genotype)} <span class="prob">(${esc(c.probability)}%)</span>`).join(', ');
+            html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.priorSensitive ? ' <small>' + esc(T.fam_prior_sensitive) + '</small>' : ''}</li>`;
+        });
+        html += '</ul></div>';
         resultEl.innerHTML = html;
     },
 
@@ -1411,7 +1422,7 @@ const FamilyMap = {
                 }
             }
             // 表現型から補完（SSOT: 色の定義の遺伝子型を GENOTYPE_DATA.byColor から引く。伴性メスはヘミ接合）
-            const fromColor = GenoData.colorGenotype(bird.phenotype?.baseColor || 'green', sex) || {};
+            const fromColor = (bird.phenotype?.baseColor && GenoData.colorGenotype(bird.phenotype.baseColor, sex)) || {};
             for (const [locus, value] of Object.entries(fromColor)) {
                 if (!geno[locus]) geno[locus] = value;
             }
@@ -1424,7 +1435,7 @@ const FamilyMap = {
 
         // 子の遺伝子型を構築
         const childGeno = { ...genotype };
-        const childFromColor = GenoData.colorGenotype(phenotype?.baseColor || 'green', childSex) || {};
+        const childFromColor = (phenotype?.baseColor && GenoData.colorGenotype(phenotype.baseColor, childSex)) || {};
         for (const [locus, value] of Object.entries(childFromColor)) {
             if (!childGeno[locus]) childGeno[locus] = value;
         }

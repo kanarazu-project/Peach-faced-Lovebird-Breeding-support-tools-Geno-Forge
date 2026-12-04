@@ -1683,15 +1683,16 @@ if ($runTests) {
             'm_flp' => '++', 'm_flb' => '++', 'm_pidom' => '++', 'm_pirec' => '++',
             'm_dil' => '++', 'm_ed' => '++', 'm_of' => '++', 'm_ph' => '++',
         ];
+        // 無効な値は野生型に置き換えず、エラーにして計算しない（Unknown ≠ Wild Type）
         $result = $calculator->calculateOffspring($input);
-        $warnings = $result['warnings'] ?? [];
-        $hasWarning = count($warnings) > 0 && strpos($warnings[0], 'INVALID') !== false;
-        $hasResults = count($result['phenotype'] ?? []) > 0;
-        $passed = $hasWarning && $hasResults;
-        $msg = "Invalid allele: warning=" . ($hasWarning ? 'Yes' : 'No') . ", results=" . count($result['phenotype'] ?? []);
-        addTestResult($cat, 'Invalid allele detection and warning', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        $err = $result['errors'][0] ?? [];
+        $hasError = ($result['error'] ?? '') === 'invalid_input' && ($err['code'] ?? '') === 'invalid_genotype' && ($err['value'] ?? '') === 'INVALID';
+        $noResults = count($result['phenotype'] ?? []) === 0;
+        $passed = $hasError && $noResults;
+        $msg = "Invalid allele: error=" . ($hasError ? 'Yes' : 'No') . ", results=" . count($result['phenotype'] ?? []);
+        addTestResult($cat, 'Invalid allele is an error, not a silent wild type', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        addTestResult($cat, 'Invalid allele detection and warning', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'Invalid allele is an error, not a silent wild type', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // Test 19-2: オスに+W指定時の検出と自動修正
@@ -1707,21 +1708,16 @@ if ($runTests) {
             'm_flp' => '++', 'm_flb' => '++', 'm_pidom' => '++', 'm_pirec' => '++',
             'm_dil' => '++', 'm_ed' => '++', 'm_of' => '++', 'm_ph' => '++',
         ];
+        // オス（ZZ）にヘミ接合の表記（+W・opW）は成り立たない。++ に直さず、エラーにする
         $result = $calculator->calculateOffspring($input);
-        $warnings = $result['warnings'] ?? [];
-        $hasMaleWWarning = false;
-        foreach ($warnings as $w) {
-            if (strpos($w, 'Cannot specify +W for male') !== false) {
-                $hasMaleWWarning = true;
-                break;
-            }
-        }
-        $hasResults = count($result['phenotype'] ?? []) > 0;
-        $passed = $hasMaleWWarning && $hasResults;
-        $msg = "Male +W: warning=" . ($hasMaleWWarning ? 'Yes' : 'No') . ", warnings count=" . count($warnings);
-        addTestResult($cat, 'Male +W detection and auto-correction', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        $codes = array_column($result['errors'] ?? [], 'code', 'locus');
+        $passed = ($result['error'] ?? '') === 'invalid_input'
+            && ($codes['ino'] ?? '') === 'male_hemizygous' && ($codes['opaline'] ?? '') === 'male_hemizygous'
+            && count($result['phenotype'] ?? []) === 0;
+        $msg = "Male W notation: errors=" . json_encode($codes) . ", results=" . count($result['phenotype'] ?? []);
+        addTestResult($cat, 'Male hemizygous notation is an error', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        addTestResult($cat, 'Male +W detection and auto-correction', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'Male hemizygous notation is an error', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // Test 19-3: 正常な入力では警告が出ない
@@ -1738,9 +1734,9 @@ if ($runTests) {
             'm_dil' => '++', 'm_ed' => '++', 'm_of' => '++', 'm_ph' => '++',
         ];
         $result = $calculator->calculateOffspring($input);
-        $warnings = $result['warnings'] ?? [];
-        $passed = count($warnings) === 0;
-        $msg = "Valid input: warnings=" . count($warnings);
+        $warnings = array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []);
+        $passed = count($warnings) === 0 && count($result['phenotype'] ?? []) > 0;
+        $msg = "Valid input: errors/notices/assumptions=" . count($warnings);
         addTestResult($cat, 'Valid input produces no warnings', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
         addTestResult($cat, 'Valid input produces no warnings', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
@@ -2086,7 +2082,9 @@ if ($runTests) {
             'olive x green -> darkgreen' => [$dark(['baseColor' => 'olive'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen']), ['Dd' => 100.0]],
             'green+df x green -> green+sf' => [$dark(['baseColor' => 'green', 'darkness' => 'df'], ['baseColor' => 'green', 'darkness' => 'none'], ['baseColor' => 'green', 'darkness' => 'sf']), ['Dd' => 100.0]],
             'green x green -> green' => [$dark(['baseColor' => 'green', 'darkness' => 'none'], ['baseColor' => 'green', 'darkness' => 'none'], ['baseColor' => 'green', 'darkness' => 'none']), ['dd' => 100.0]],
-            'sire lutino?, dam green, child darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 33.3, 'Dd' => 66.7]],
+            // 父（ダーク不明）の事前分布 dd 1/4・Dd 1/2・DD 1/4、母 dd、子 Dd の尤度は dd 0・Dd 1/2・DD 1 → 事後は Dd 1/4 : DD 1/4 = 50 : 50
+            // （以前の 66.7 / 33.3 は、DD の父が Dd の子を2倍出しやすいことを数えていなかった）
+            'sire lutino?, dam green, child darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 50.0, 'Dd' => 50.0]],
         ];
         $failed = [];
         foreach ($cases as $name => [$got, $want]) {
@@ -2260,6 +2258,151 @@ if ($runTests) {
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK (' . count($classed) . ' ALBS classes, ' . (count($defs) - count($classed)) . ' AOC)'];
+    });
+
+    // Test 22-20 (ISSUE-01): 未知・未指定の羽色を野生型として計算しない。羽色からの入力の仮定を結果に載せる
+    $reg('Unknown is not wild type: unknown/missing colour is an error; assumptions are reported', function () {
+        $c = new GeneticsCalculator();
+        $unknown = $c->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'no_such_colour', 'm_mode' => 'phenotype', 'm_baseColor' => 'lutino']);
+        $missing = $c->calculateOffspring(['f_mode' => 'phenotype', 'm_mode' => 'phenotype', 'm_baseColor' => 'lutino']);
+        $noRecord = $c->calculateOffspring(['f_mode' => 'fromdb', 'm_mode' => 'phenotype', 'm_baseColor' => 'green']);
+        $ok = $c->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'green', 'm_mode' => 'phenotype', 'm_baseColor' => 'lutino']);
+        $asm = array_map(fn($a) => $a['parent'] . ':' . $a['code'], $ok['assumptions'] ?? []);
+        sort($asm);
+        $fam = (new FamilyEstimatorV3())->estimate(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => '']], 'dam' => ['sex' => 'female', 'phenotype' => ['baseColor' => 'aqua']]], 'sire');
+        $famParblue = array_column(array_values(array_filter($fam['loci'], fn($l) => $l['locusKey'] === 'parblue'))[0]['candidates'], 'probability', 'genotype');
+        $checks = [
+            'unknown colour -> error colour_unknown, no results' => ($unknown['errors'][0]['code'] ?? '') === 'colour_unknown' && !$unknown['phenotype'],
+            'missing colour -> error colour_missing' => ($missing['errors'][0]['code'] ?? '') === 'colour_missing' && !$missing['phenotype'],
+            'fromdb without record -> error record_missing' => ($noRecord['errors'][0]['code'] ?? '') === 'record_missing',
+            'valid colours -> results + assumptions' => count($ok['phenotype']) > 0 && $asm === ['f:no_hidden_splits', 'm:ino_dark_unknown', 'm:no_hidden_splits'],
+            'family: bird without colour keeps every parblue genotype possible' => count($famParblue) === 6 && abs(array_sum($famParblue) - 100) < 0.5,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-21 (ISSUE-03): 性別と両立しない伴性遺伝子型は計算に入れない。メスのホモ表記は読み替えを通知する
+    $reg('Sex-linked input: hen heterozygote and cock hemizygote are errors; hen homozygous notation is read as hemizygous with a notice', function () {
+        $c = new GeneticsCalculator();
+        $sons = function (array $in) use ($c) {
+            $out = [];
+            foreach ($c->calculateOffspring($in + ['no_filter' => 1])['genotype'] ?? [] as $g) {
+                if ($g['sex'] === 'male') $out[$g['genotype']['Z_linked']] = round($g['probability'], 6);
+            }
+            ksort($out);
+            return $out;
+        };
+        $het = $c->calculateOffspring(['m_ino' => '+ino']);
+        $comp = $c->calculateOffspring(['m_ino' => 'pldino']);
+        $hom = $c->calculateOffspring(['m_ino' => 'inoino']);
+        $checks = [
+            'hen +ino -> error female_heterozygous' => ($het['errors'][0]['code'] ?? '') === 'female_heterozygous' && !$het['phenotype'],
+            'hen pldino -> error female_heterozygous' => ($comp['errors'][0]['code'] ?? '') === 'female_heterozygous',
+            'hen inoino -> notice, same sons as inoW' => ($hom['notices'][0]['to'] ?? '') === 'inoW' && $sons(['m_ino' => 'inoino']) === $sons(['m_ino' => 'inoW']),
+            'cock ino+ is the same as +ino (not wild type)' => $sons(['f_ino' => 'ino+']) === $sons(['f_ino' => '+ino']) && $sons(['f_ino' => 'ino+']) !== $sons(['f_ino' => '++']),
+            'offspring sex and hemizygosity agree' => (function () use ($c) {
+                foreach ($c->calculateOffspring(['f_ino' => '+ino', 'f_opaline' => '+op', 'm_cinnamon' => 'cinW', 'no_filter' => 1])['genotype'] as $g) {
+                    if (($g['sex'] === 'female') !== str_ends_with($g['genotype']['Z_linked'], '/W')) return false;
+                }
+                return true;
+            })(),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-22: 相（cis / trans）の指定が計算に届く。不明なら並べ方の平均で、前提に載る
+    $reg('Phase input: cis 48.5% / trans 1.5%; unknown phase is the average and is reported', function () {
+        $c = new GeneticsCalculator();
+        $p = function (string $phase) use ($c) {
+            $r = $c->calculateOffspring(['f_ino' => '+ino', 'f_cinnamon' => '+cin', 'f_z_phase' => $phase, 'no_filter' => 1]);
+            $sum = 0;
+            foreach ($r['genotype'] as $g) if ($g['sex'] === 'female' && $g['genotype']['Z_linked'] === 'cin|ino|+/W') $sum += $g['probability'];
+            return [round($sum / 0.5, 6), array_column($r['assumptions'] ?? [], 'code')];
+        };
+        [$cis, $cisAsm] = $p('cis'); [$trans] = $p('trans'); [$unk, $unkAsm] = $p('');
+        $a1 = $c->calculateOffspring(['f_dark' => 'Dd', 'f_parblue' => '+aq', 'm_parblue' => 'aqaq', 'no_filter' => 1]);
+        $checks = [
+            'cis 48.5%' => abs($cis - 0.485) < 1e-9 && $cisAsm === [],
+            'trans 1.5%' => abs($trans - 0.015) < 1e-9,
+            'unknown = mean of cis and trans, flagged' => abs($unk - ($cis + $trans) / 2) < 1e-9 && $unkAsm === ['phase_unknown'],
+            'dark-parblue double heterozygote flagged' => array_column($a1['assumptions'] ?? [], 'group') === ['autosomal_1'],
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . " (cis=$cis trans=$trans unknown=$unk)" : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-23 (ISSUE-02): 家系推定は家系図全体からの厳密な事後確率。確信度は「座位の平均」と「全座位が同時に正しい確率」を分ける
+    $reg('Family inference: exact posterior; mean per locus and all-loci probability are separate numbers', function () {
+        $b = fn(string $sex, string $colour) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour]];
+        $run = fn(array $map, string $pos) => (new FamilyEstimatorV3())->estimate($map, $pos);
+        $locus = function (array $r, string $key): array {
+            foreach ($r['loci'] as $l) if ($l['locusKey'] === $key) return array_column($l['candidates'], 'probability', 'genotype');
+            return [];
+        };
+        $aqua = $run(['sire' => $b('male', 'aqua')], 'sire');
+        $sib = $run(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'green'), $b('female', 'aqua')]], 'offspring_0');
+        $son = $run(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'green'), $b('female', 'lutino')]], 'offspring_0');
+        $mate = $run(['sire' => $b('male', 'green'), 'dam' => $b('female', 'aqua'), 'offspring' => array_fill(0, 6, $b('male', 'green'))], 'sire');
+        $bad = $run(['sire' => $b('male', 'aqua'), 'dam' => $b('female', 'aqua'), 'offspring' => [$b('male', 'green')]], 'offspring_0');
+        $badParblue = array_values(array_filter($bad['loci'], fn($l) => $l['locusKey'] === 'parblue'))[0];
+        $conf = $son['confidence'];
+        $product = 1.0;
+        foreach ($son['loci'] as $l) $product *= $l['topProbability'] / 100;
+        $checks = [
+            'aqua cock alone is aqaq 100%' => $locus($aqua, 'parblue') === ['aqaq' => 100.0],
+            'green chick with an aqua sibling: +aq 66.7% / ++ 33.3%' => $locus($sib, 'parblue') === ['+aq' => 66.7, '++' => 33.3],
+            'green son with a lutino sister: ++ 50% / +ino 50%' => $locus($son, 'ino') == ['++' => 50.0, '+ino' => 50.0],
+            'green cock x aqua hen, 6 green chicks: ++ 94.1%' => ($locus($mate, 'parblue')['++'] ?? 0) === 94.1,
+            'contradictory pedigree is reported, not filled in' => !empty($badParblue['inconsistent']) && $badParblue['candidates'] === [] && $bad['confidence']['meanLocus'] === null && $bad['confidence']['inconsistentLoci'] === ['parblue'],
+            'mean per locus is the arithmetic mean' => abs($conf['meanLocus'] - round(array_sum(array_column($son['loci'], 'topProbability')) / 14, 1)) < 1e-9,
+            'all-loci probability is the product, far below the mean' => abs($conf['allLoci'] - round($product * 100, 1)) < 1e-9 && $conf['allLoci'] < $conf['meanLocus'],
+            'product is marked approximate when linked loci are undetermined' => $conf['allLociExact'] === false && $conf['linkedGroupsIgnored'] === ['Z_linked'],
+            'overallConfidence is gone' => !array_key_exists('overallConfidence', $son),
+            'candidate probabilities sum to 100' => count(array_filter($son['loci'], fn($l) => abs(array_sum(array_column($l['candidates'], 'probability')) - 100) > 0.21)) === 0,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-24 (ISSUE-04): 計画を実際の交配計算で再現し、順番と雌雄の割り当てを比べる
+    $reg('PathFinder: plans are reproduced with the calculator; order and sex assignment are compared', function () {
+        $pf = new PathFinder();
+        $oa = $pf->findPath('opaline_aqua', true)['evaluation'];
+        $cs = $pf->findPath('opaline_seagreen_dark', true)['evaluation'];
+        $plain = $pf->findPath('opaline_aqua');
+        $scenario = $pf->findPath('opaline_aqua', true)['scenario']['phases'][0]['pairings'][0];
+        $unreproducible = [];
+        foreach (AgapornisLoci::genotypeData()['targets'] as $key => $t) {
+            if ($t['tier'] !== 1) continue;   // 全色は scripts/ref-check が見る。ここは基本の色だけ
+            $e = $pf->findPath((string)$key, true)['evaluation'];
+            if ($e !== null && $e['best'] === null) $unreproducible[] = $key;
+        }
+        $checks = [
+            'opaline aqua: fixed plan 6.25%, hens only' => abs($oa['legacy']['final']['total'] - 0.0625) < 1e-9 && $oa['legacy']['final']['male'] == 0,
+            'opaline aqua: best plan 12.5%, both sexes' => abs($oa['best']['final']['total'] - 0.125) < 1e-9 && $oa['best']['final']['male'] > 0 && $oa['improved'] === true,
+            'scenario shows the best assignment (opaline cock x aqua hen)' => $scenario['male_key'] === 'opaline_green' && $scenario['female_key'] === 'aqua',
+            'opaline seagreen dark: fixed plan cannot produce it, best plan can' => $cs['legacy']['final']['total'] == 0 && $cs['best'] !== null && $cs['best']['final']['total'] > 0,
+            'no evaluation unless asked (page load stays fast)' => $plain['evaluation'] === null,
+            'every tier-1 multi-gene plan is reproducible' => $unreproducible === [],
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($unreproducible, 0, 5)) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-25: 表現型の集計で、色キーの違うものを同じ名前で混ぜない（SF / DF バイオレット）
+    $reg('Phenotype aggregation: SF and DF violet are separate rows; probability is conserved', function () {
+        $r = (new GeneticsCalculator())->calculateOffspring(['f_parblue' => 'aqaq', 'f_vio' => 'Vv', 'm_parblue' => 'aqaq', 'm_vio' => 'Vv', 'no_filter' => 1]);
+        $rows = [];
+        foreach ($r['phenotype'] as $x) if ($x['sex'] === 'male') $rows[$x['phenotype_en']] = [$x['colorKey'], round($x['probability'], 6)];
+        $checks = [
+            'Violet Aqua (Vv) 25% with its colour key' => ($rows['Violet Aqua'] ?? null) === ['violet_aqua', 0.25],
+            'DF Violet Aqua (VV) 12.5% as a separate row' => ($rows['DF Violet Aqua'][1] ?? 0) === 0.125,
+            'phenotype total = genotype total = 1' => abs(array_sum(array_column($r['phenotype'], 'probability')) - 1) < 1e-9 && abs(array_sum(array_column($r['genotype'], 'probability')) - 1) < 1e-9,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($rows) : count($checks) . ' checks OK'];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する

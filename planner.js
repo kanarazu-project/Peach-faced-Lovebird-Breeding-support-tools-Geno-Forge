@@ -1537,7 +1537,7 @@ const BreedingPlanner = {
         } else if (bird.phenotype && bird.phenotype.baseColor) {
             phenotype = bird.phenotype;
         } else {
-            phenotype = { baseColor: 'green' };
+            phenotype = {};   // 羽色の記録なし（不明のまま渡す。グリーンとみなさない）
         }
 
         return {

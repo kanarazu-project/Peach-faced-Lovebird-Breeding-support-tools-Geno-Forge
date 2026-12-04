@@ -109,6 +109,7 @@ Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
 - `scripts/js-check` and `scripts/pedigree-check` compare the JS lookups with PHP.
+- `scripts/ref-check` recomputes offspring, family inference and breeding plans with a separate calculation (Python) and compares.
 - `scripts/browser-test` runs the JS tests and the app page in a real browser (Playwright + Chromium).
 - `.claude/rule-lint.tsv` checks the injections and the rate fallbacks.
 
@@ -122,15 +123,15 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,981 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,275 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 2,992 | Debug test suite |
-| index.php | 2,323 | Main UI + JS constant injection |
-| birds.js | 2,380 | Bird DB + 72 demo specimens |
+| debug_test.php | 3,135 | Debug test suite |
+| index.php | 2,355 | Main UI + JS constant injection |
+| birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,192 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,879 | README i18n (11 languages) |
-| family.js | 1,512 | Family tree UI + Auto Populate |
+| family.js | 1,523 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,165 | Guardian i18n (11 languages) |
 | app.js | 976 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
@@ -232,26 +233,53 @@ Simple addition (3% + 30% = 33%) wrongly counts the double crossover as a recomb
 | `wildAllele($locus)` | The allele with code 0 in `LOCI` (`+`, `d`, `v`). |
 | `isExpressedAlleles($locus, $alleles)` | Dominant types (AD/AID): expressed if any mutant allele is present. Recessive types: expressed only if every allele is mutant (a hemizygous female has one allele). |
 
+### Offspring calculation input (`GeneticsCalculator::calculateOffspring()`)
+
+**Unknown is not wild type.** The calculator never replaces missing or invalid information with a wild-type genotype. It returns `error: 'invalid_input'` with a list of `errors` and no offspring:
+
+| Code | Condition |
+|---|---|
+| `colour_unknown` / `colour_missing` | Colour input: the colour is not in `COLOR_DEFINITIONS`, or no colour was given. (Before, both were calculated as green.) |
+| `invalid_genotype` | A genotype value that the locus does not have. (Before, it was replaced by wild type with a warning.) |
+| `female_heterozygous` | A hen (ZW) with a heterozygous sex-linked genotype such as `+ino` or `pldino`. A hen has one Z chromosome, so she cannot be split for a sex-linked gene. (Before, `+ino` was calculated as `inoW`.) |
+| `male_hemizygous` | A cock (ZZ) with a hemizygous notation such as `inoW`. (Before, it was replaced by `++`.) |
+| `record_missing` / `invalid_haplotype` | "From database" input without a record, or a record whose haplotypes are broken. |
+
+A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used by the colour definitions; it is read as hemizygous (`+W`, `inoW`) and reported in `notices`. A cock's `ino+` is the same genotype as `+ino`. In genotype input, a locus that is left out is wild type (the API contract).
+
+**Assumptions are reported, not hidden.** The result carries `assumptions`, and the page lists them above the offspring:
+- `no_hidden_splits`: colour input says nothing about recessive genes the bird carries; the calculation assumes none.
+- `ino_dark_unknown`: an INO bird's dark factor is not visible; the calculation uses `dd`.
+- `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
+
+Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
+
 ### Family inference (`FamilyEstimatorV3`)
 
-For each locus, every genotype starts with a uniform prior and is then constrained in this order:
+For each locus, the result is the exact posterior probability of the target bird's genotype given the whole pedigree (parents, grandparents, great-grandparents, mates, siblings and offspring):
 
-1. **Self**: a known genotype fixes the result. An expressed phenotype keeps only genotypes containing that allele. A phenotype that is known *not* to express the locus removes expressing genotypes (see the limits below).
-2. **Parents**:
-   - Known parental genotypes remove genotypes the child cannot inherit.
-   - Sex-linked: a daughter receives her father's Z, and a **son always receives his expressing mother's Z**, so a son lacking the dam's allele gets probability **0**.
-   - When neither parent expresses the locus, the child is weighted by **Mendelian ratios** (below).
-3. **Offspring**, then **siblings**.
-4. Normalize to 100%.
+```
+P(target genotype | observations) ∝ Σ over all genotype assignments of the family
+      Π founders  prior(genotype)
+    × Π children  P(child genotype | father genotype, mother genotype)     (Mendel; a hen gets her Z from her father only)
+    × Π birds     [genotype is consistent with what was observed]
+```
 
-**Mendelian weighting.** For each parent, the allele it transmits is derived from its known genotype or, if none, from every genotype consistent with its phenotype, assumed uniformly. Each genotype passes each of its alleles with equal probability. The expected child distribution is divided by the uniform prior and multiplied into the candidates. If contradictory input would zero every candidate, the unweighted values are kept.
+The pedigree is a tree, so the sum is computed by passing weights up and down it (`upWeight` / `downWeight`); `scripts/ref-check` recomputes it by brute-force enumeration.
 
-*Example*: green × green → green son, dilute locus. Each green parent is `++`, `+dil` or `dil+`, so it passes `dil` with probability 1/3. Child: `++` 4/9, `+dil` 4/9, `dildil` 1/9. The son is not dilute, so `dildil` is removed → **`++` 50% / `+dil` 50%**.
+**Observations** (`observation()`): a recorded genotype; the dark factor (below); the colour, as the phenotype form of each locus (expressed or not). In INO birds only `ino` and `parblue` are judged. Violet is used only when the colour shows it. A missing or unknown colour constrains nothing.
 
-**Limits of "not expressed" (deliberately conservative):**
-- Applied only when `phenotype.baseColor` exists in `COLOR_DEFINITIONS`. A missing or unknown colour makes no assumption.
-- Not applied to **dark**, which is handled separately (see below), or to **violet**, whose visibility depends on the base series.
-- In **INO birds**, loci other than `ino` and `parblue` are masked and are not judged.
+**Prior for birds without parents in the pedigree.** Hardy–Weinberg proportions with every allele of the locus equally frequent (`founderPrior`). This is an assumption, not a measured frequency: real allele frequencies in aviary stock are unknown. Each locus is therefore recomputed with a second prior (wild allele 90%). If the top genotype changes or its probability moves by more than 10 points, the locus is flagged `priorSensitive` and the page says that the pedigree alone does not decide it.
+
+**Contradictions.** If no genotype assignment fits the observations (e.g. aqua × aqua with a green chick), the locus is returned as `inconsistent` with no candidates. Nothing is filled in. (Before, the unweighted values were kept.)
+
+**Confidence** (`confidence`). The single number `overallConfidence` was removed: it was the arithmetic mean of the per-locus top probabilities, not the probability that the whole genotype is right. Two numbers replace it:
+- `meanLocus`: that arithmetic mean, labelled "mean confidence per locus".
+- `allLoci`: the product of the per-locus top probabilities, i.e. the probability that every locus is right at once. It is exact when the undetermined loci are unlinked (`allLociExact`). Otherwise it is marked approximate (`linkedGroupsIgnored`), because linked loci are inferred independently.
+
+*Examples*: an aqua cock alone → `aqaq` 100%. Green × green with a green chick and an aqua chick → the green chick is `+aq` 66.7% / `++` 33.3%. Green cock × aqua hen with 6 green chicks → cock `++` 94.1% (prior 1/9 : 2/9 : 2/9 for `++` : `+aq` : `+tq`; likelihood of 6 green chicks 1 : (½)⁶ : (½)⁶; so 1 / (1 + 4/64) = 16/17). Green son with a lutino sister → `++` 50% / `+ino` 50%.
+
+**What changed from the old heuristic.** The old code constrained candidates step by step (self, parents, offspring, siblings) and multiplied separate factors. It ignored the mate when judging offspring, counted sibling evidence on top of the parental prior, and gave wrong values in simple cases (an aqua cock alone: `aqaq` 20%).
 
 **Dark factor.** Dark is incomplete dominant, so `dd`, `Dd` and `DD` look different (Green / Medium Green / Dark Green). The genotype is therefore read straight from the phenotype by `AgapornisLoci::resolveDarkGenotype()`, which is shared by the offspring calculation, `GenotypeEstimator` and `FamilyEstimatorV3`:
 
@@ -259,7 +287,7 @@ For each locus, every genotype starts with a uniform prior and is then constrain
 2. Otherwise (`none`, `unknown`, missing), the colour name's definition is used (e.g. `olive` → `DD`).
 3. The 12 INO colours (lutino, creamino, pure white, …) have no dark definition, so the result is **unknown**. In SL ino the dark factor does not change the yellow body colour; it only deepens the blue shade of the rump (Van den Abeele, [Ornitho-Genetics VZW FAQ](https://www.ogvzw.org/?p=18692), 2023). An INO bird's dark factor counts only when the user sets `sf`/`df` explicitly. The offspring calculation still needs a value and treats it as `dd`.
 
-In family inference, the dark genotypes known from the bird, its parents and its offspring are used as known genotypes. Parents are always combined by Mendelian weighting. When the bird being inferred is a parent, each child's genotype must be producible with the mate's alleles (the mate's known genotype, or every allele if unknown). Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, dark green child → sire `Dd` 66.7% / `DD` 33.3%. The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
+In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, dark green child → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
 
 ### Minimum generations (`PathFinder::findPath()['minGenerations']`)
 
@@ -283,6 +311,17 @@ minGenerations = 0                                     (wild type)
 
 This is the minimum *for this plan*. Shorter routes, such as pairing two expressing birds directly, are not counted.
 
+### Plan check (`PathFinder::findPath($target, true)['evaluation']`)
+
+PathFinder is a rule-based template, not a search: it adds the mutations in a fixed order (autosomal first, then sex-linked) with a fixed sex assignment. "Shortest" in its text means the shortest plan *of this template*. The step-by-step scenario is a sequential chain (one mutation per generation, then a sib mating), which is a different model from the parallel-merge model of `minGenerations`.
+
+For targets with two or more mutations, the pathfinder page now reproduces the chain with the real offspring calculation and compares every order of the mutations × every sex assignment (at most 4! × 2³ = 192 chains; no pruning needed). Each chain takes, per generation, the offspring that carries the most target alleles, and the final pairing is the best of the top 3 × top 3 carriers of the last generation. The chain with the highest probability of the target in the final generation is shown, with the fixed-order plan next to it.
+
+- Opaline aqua: the fixed plan (aqua cock × opaline hen) gives 6.25% of the chicks, hens only; opaline cock × aqua hen gives 12.5%, both sexes.
+- Of the 296 targets with two or more mutations, the fixed plan cannot produce the target at all for 55 (e.g. seagreen combinations, which need siblings carrying different alleles), and the comparison finds a better chain for 176.
+
+Limits: only sequential chains with a sib mating at the end are compared. Parallel lines, back-crosses and plans that start from birds already carrying two mutations are not. A single sex-linked mutation is not evaluated; its template takes 2 generations although an expressing cock × any hen gives expressing daughters in 1. The evaluation is computed on request only (`findPath($target)` without the flag returns `evaluation: null`).
+
 ### Breeding planner probability (`planner.js` + `CROSS_TABLE` + `LINKED_CROSS_TABLE`)
 
 The planner does not apply its own Mendelian ratios. `GeneticsCalculator::crossTable()` runs `calculateOffspring()` for every locus and every male × female genotype pair (156 pairs), and records the offspring distribution for each sex. `index.php` injects it as `CROSS_TABLE`; `GenoData.cross()` / `GenoData.crossProbability()` look it up.
@@ -304,7 +343,7 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 **Entering the phase.** In the bird registration form, a phase field appears for a linkage group when two or more of its loci are heterozygous (Z group: males only). It lists the arrangements by the mutant alleles each chromosome carries, e.g. `cin·op / +` (cis) or `op / cin` (trans), plus "Unknown". The choice is saved as haplotypes (`Z_linked`, `autosomal_1`) with `phase_known` / `phase_known_autosomal_1`. The genotype is saved under locus keys (`opaline`, `cinnamon`, …), not the form keys (`op`, `cin`, …).
 
-**Stored records (data version 7.3.14).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated.
+**Stored records (data version 7.3.15).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated. From 7.3.15, a registered bird's colour (`observed`) is derived from the entered genotype instead of defaulting to green; records whose colour was defaulted to green although the genotype is not green are re-derived (`migrateDefaultedColour`). The registration form also records fallow bronze, dominant pied, edged, orangeface and pale headed.
 
 ### Colour of a genotype (`AgapornisLoci::findColorKey()`)
 
@@ -379,17 +418,21 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 132 (PHP 102 + JS 30) |
+| Total Tests | 138 (PHP 108 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (19): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names
+- PHP Regression tests (25): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
-Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+
+**Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with independent crossovers per interval (rates 3% / 30% / 7%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results. It checks: gamete probabilities sum to 1 and match (including the single and double recombinant classes of a three-point cross); offspring genotype distributions of 400 random crosses match (haplotype input, and notation input with cis / trans / unknown phase); probability is conserved through phenotype grouping; every probability is in [0, 1]; sex and Z count agree; impossible or unknown input is rejected, not converted; unknown phase is averaged and reported; family posteriors match and sum to 1; a contradictory pedigree returns no probabilities; every generation of every breeding plan (296 targets) is reproducible and the final probability matches.
+
+Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves and the locus order cin–ino–op; no crossover interference; the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to main and on pull requests. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check stays in CI.
 

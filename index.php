@@ -50,6 +50,24 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], ['ja', 'en', 'de', 'fr', 'it
 /**
  * 遺伝子型の入力値（URL・フォーム）を読む。未入力は野生型、並び順違い・旧表記は正規形にそろえる（SSOT: genetics.php）
  */
+/**
+ * 交配計算・家系推定の通知（エラー・読み替え・前提）を、今の言語の文にする
+ * @param array $item ['code' => ..., 'parent' => 'f'|'m', 'locus' => ..., 'value' => ..., ...]
+ */
+function calcMessage(array $item, string $lang): string {
+    $nameKey = $lang === 'ja' ? 'ja' : 'en';
+    $locusName = fn($l) => AgapornisLoci::LOCI[$l]['name'][$nameKey] ?? $l;
+    $params = [
+        '{parent}' => isset($item['parent']) ? t($item['parent'] === 'f' ? 'father' : 'mother') : '',
+        '{locus}' => isset($item['locus']) ? $locusName($item['locus']) : '',
+        '{value}' => (string)($item['value'] ?? ''),
+        '{to}' => (string)($item['to'] ?? ''),
+        '{loci}' => implode(' – ', array_map($locusName, $item['loci'] ?? [])),
+        '{n}' => (string)($item['arrangements'] ?? ''),
+    ];
+    return strtr(t('calc_' . ($item['code'] ?? '')), $params);
+}
+
 function genotypeInput(string $field, string $locus, string $sex): string {
     $value = $_REQUEST[$field] ?? AgapornisLoci::wildGenotype($locus, $sex);
     return AgapornisLoci::canonicalGenotype($locus, (string)$value);
@@ -186,13 +204,13 @@ if ($action === 'calculate') {
     exit;
 } elseif ($action === 'pathfind') {
     $pathfinder = new PathFinder();
-    $result = $pathfinder->findPath($_REQUEST['target'] ?? '');
+    $result = $pathfinder->findPath($_REQUEST['target'] ?? '', true);
     $activeTab = 'pathfinder';
 } elseif ($action === 'estimate') {
     $estimator = new GenotypeEstimator();
     $result = $estimator->estimate(
         $_REQUEST['sex'] ?? 'male',
-        $_REQUEST['est_baseColor'] ?? 'green',
+        $_REQUEST['est_baseColor'] ?? '',
         $_REQUEST['est_eyeColor'] ?? 'black',
         $_REQUEST['est_darkness'] ?? 'none',
         $lang === 'ja'
@@ -676,7 +694,20 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                 <?php if ($familyResult && !isset($familyResult['error'])): ?>
                 <div class="output-panel" style="margin-top:1rem;">
                     <div class="output-header"><span class="output-title">🧬 <?= t('result_title') ?></span></div>
-                    <div style="text-align:center;padding:1rem;"><div><?= t('overall_confidence') ?></div><div style="font-size:2rem;font-family:Orbitron;color:var(--accent-turquoise);"><?= $familyResult['overallConfidence'] ?>%</div></div>
+                    <?php $conf = $familyResult['confidence'] ?? []; ?>
+                    <?php if (!empty($conf['inconsistentLoci'])): ?>
+                    <div class="warning-box" style="margin:.5rem 0;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;">⛔ <?= htmlspecialchars(t('fam_inconsistent')) ?>: <?= htmlspecialchars(implode(', ', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l, $conf['inconsistentLoci']))) ?></div>
+                    <?php else: ?>
+                    <div id="family-confidence" style="display:flex;justify-content:center;gap:2rem;flex-wrap:wrap;text-align:center;padding:1rem;">
+                        <div><div><?= htmlspecialchars(t('fam_mean_locus_conf')) ?></div><div style="font-size:2rem;font-family:Orbitron;color:var(--accent-turquoise);"><?= $conf['meanLocus'] ?? '–' ?>%</div></div>
+                        <div><div><?= htmlspecialchars(t('fam_all_loci_conf')) ?></div><div style="font-size:2rem;font-family:Orbitron;color:var(--accent-turquoise);"><?= !isset($conf['allLoci']) ? '–' : ($conf['allLoci'] < 0.1 ? '< 0.1' : (empty($conf['allLociExact']) ? '≈ ' : '') . $conf['allLoci']) ?>%</div>
+                        <?php if (empty($conf['allLociExact'])): ?><div style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(t('fam_all_loci_approx')) ?></div><?php endif; ?></div>
+                    </div>
+                    <div style="font-size:.8rem;color:var(--text-muted);text-align:center;margin-bottom:.5rem;"><?= htmlspecialchars(t('fam_conf_note')) ?><br><?= htmlspecialchars(t('fam_assumptions')) ?></div>
+                    <?php endif; ?>
+                    <?php foreach (($familyResult['inputIssues'] ?? []) as $issue): ?>
+                    <div class="warning-box" style="margin:.25rem 0;padding:.5rem;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('fam_input_issue'), ['{value}' => ($issue['position'] ?? '') . ' / ' . ($issue['locus'] ?? '') . ' = ' . ($issue['value'] ?? '')])) ?></div>
+                    <?php endforeach; ?>
                     <div class="result-grid">
                         <?php foreach ($familyResult['loci'] as $locus): ?>
                         <div class="locus-card <?= $locus['isConfirmed']?'confirmed':'uncertain' ?>">
@@ -687,6 +718,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 <span class="candidate-prob <?= $c['probability']>=90?'high':'' ?>"><?= $c['probability'] ?>%<?= !empty($c['expectedRatio']) ? ' ('.$c['expectedRatio'].')' : '' ?></span>
                             </div>
                             <?php endforeach; ?>
+                            <?php if (!empty($locus['inconsistent'])): ?><div style="font-size:.75rem;color:#ff8a80;">⛔ <?= htmlspecialchars(t('fam_inconsistent')) ?></div><?php endif; ?>
+                            <?php if (!empty($locus['priorSensitive'])): ?><div style="font-size:.7rem;color:var(--text-muted);"><?= htmlspecialchars(t('fam_prior_sensitive')) ?></div><?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>
@@ -1060,6 +1093,27 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     </div>
 
                     <div style="border:2px solid #3a4451;border-top:none;border-radius:0 0 8px 8px;padding:1rem;background:#1a2332;color:#e0e0e0;">
+
+                        <?php // 計画の検算（実際の交配計算で再現した結果） ?>
+                        <?php $ev = $result['evaluation'] ?? null; ?>
+                        <?php if ($ev && !empty($ev['best'])): ?>
+                        <?php
+                            $pct = fn($x) => rtrim(rtrim(number_format($x * 100, 2), '0'), '.');
+                            $locusLabel = fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l;
+                            $best = $ev['best'];
+                            $carrierList = implode(' → ', array_map(fn($st) => '♂ ' . $pct($st['male']) . '% / ♀ ' . $pct($st['female']) . '%', $best['carrierShare']));
+                        ?>
+                        <div id="pf-evaluation" style="margin-bottom:1rem;padding:.75rem;background:rgba(78,205,196,0.08);border:1px solid rgba(78,205,196,0.4);border-radius:6px;font-size:.9em;">
+                            <strong style="color:#4ecdc4;">🔎 <?= htmlspecialchars(t('pf_eval_title')) ?></strong>
+                            <div style="margin-top:.4rem;color:#fff;"><?= htmlspecialchars(strtr(t('pf_eval_final'), ['{p}' => $pct($best['final']['total']), '{m}' => $pct($best['final']['male']), '{f}' => $pct($best['final']['female'])])) ?></div>
+                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_carrier'), ['{list}' => $carrierList])) ?></div>
+                            <?php if (!empty($ev['improved'])): ?>
+                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_fixed'), ['{order}' => implode(' → ', array_map($locusLabel, $ev['legacy']['order'])), '{p}' => $pct($ev['legacy']['final']['total'])])) ?></div>
+                            <?php endif; ?>
+                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_improved'), ['{n}' => (string)$ev['searched']])) ?></div>
+                            <div style="margin-top:.4rem;font-size:.85em;color:rgba(255,255,255,0.6);"><?= htmlspecialchars(t('pf_eval_scope')) ?></div>
+                        </div>
+                        <?php endif; ?>
 
                         <?php // 必要遺伝子リスト ?>
                         <?php if(!empty($scenario['requiredGenes'])): ?>
@@ -1491,8 +1545,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             <label style="font-weight: bold;">♂ <?= $lang === 'ja' ? 'Z染色体の相 (Phase)' : 'Z Chromosome Phase' ?></label>
                             <div style="display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap;">
                                 <label><input type="radio" name="f_z_phase" value="unknown" checked> <?= $lang === 'ja' ? '不明' : 'Unknown' ?></label>
-                                <label><input type="radio" name="f_z_phase" value="cis"> Cis <?= $lang === 'ja' ? '(cin-ino連鎖)' : '(cin-ino linked)' ?></label>
-                                <label><input type="radio" name="f_z_phase" value="trans"> Trans <?= $lang === 'ja' ? '(cin/ino分離)' : '(cin/ino separate)' ?></label>
+                                <label><input type="radio" name="f_z_phase" value="cis"> Cis <?= $lang === 'ja' ? '（変異が同じ Z 染色体）' : '(mutations on the same Z)' ?></label>
+                                <label><input type="radio" name="f_z_phase" value="trans"> Trans <?= $lang === 'ja' ? '（変異が別々の Z 染色体）' : '(mutations on different Z)' ?></label>
                             </div>
                             <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">
                                 <?= $lang === 'ja'
@@ -1619,71 +1673,37 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                  * - 相が確定している場合は非表示（自動設定）
                  * - 相が不明な場合のみ選択UIを表示
                  */
+                /**
+                 * 父の Z 染色体の相（cis / trans）の選択欄を出すかどうか。
+                 * 相を決めるのは計算エンジン（genetics.php）で、ここは「相が分からない入力か」を見て欄を出すだけ:
+                 * - DB から選んだ個体: 記録の相の印（phase_known）が false のとき
+                 * - 遺伝子型を直接入力: 伴性3座位のうち2つ以上がヘテロのとき
+                 * 欄で「不明」のままなら、エンジンは並べ方を平均し、結果の「前提」にそう表示する。
+                 */
                 function updatePhaseUI(bird) {
                     const phaseUI = document.getElementById('fatherPhaseUI');
                     if (!phaseUI) return;
-
-                    // デフォルトは非表示
-                    phaseUI.style.display = 'none';
-
-                    // オスでない、またはgenotype/Z_linkedがない場合は非表示
-                    if (!bird || bird.sex !== 'male' || !bird.genotype) {
-                        return;
+                    const mode = (document.querySelector('input[name="f_mode"]:checked') || {}).value;
+                    let unknownPhase = false;
+                    if (mode === 'fromdb') {
+                        unknownPhase = !!(bird && bird.sex === 'male' && bird.genotype && bird.genotype.phase_known === false);
+                    } else if (mode === 'genotype' && typeof GenoData !== 'undefined') {
+                        const het = GenoData.linkageLoci('Z_linked').filter(locus => {
+                            const el = document.querySelector(`#f_genotype_inputs select[name="f_${locus}"]`);
+                            const al = el ? GenoData.alleles(locus, el.value) : null;
+                            return al && al.length === 2 && al[0] !== al[1];
+                        });
+                        unknownPhase = het.length >= 2;
                     }
-
-                    const zLinked = bird.genotype.Z_linked;
-                    if (!zLinked) return;
-
-                    const z1 = zLinked.Z1 || {};
-                    const z2 = zLinked.Z2 || {};
-
-                    // 各伴性座位の変異をカウント
-                    const z1HasCin = z1.cinnamon && z1.cinnamon !== '+';
-                    const z1HasIno = z1.ino && z1.ino !== '+';
-                    const z1HasOp = z1.opaline && z1.opaline !== '+';
-                    const z2HasCin = z2.cinnamon && z2.cinnamon !== '+';
-                    const z2HasIno = z2.ino && z2.ino !== '+';
-                    const z2HasOp = z2.opaline && z2.opaline !== '+';
-
-                    // 異なる座位の変異数をカウント（同じ座位のホモは1つとカウント）
-                    const hasCin = z1HasCin || z2HasCin;
-                    const hasIno = z1HasIno || z2HasIno;
-                    const hasOp = z1HasOp || z2HasOp;
-                    const mutationCount = (hasCin ? 1 : 0) + (hasIno ? 1 : 0) + (hasOp ? 1 : 0);
-
-                    // 複数の伴性変異がない場合は Phase 無関係
-                    if (mutationCount < 2) {
-                        // unknownにリセット
+                    phaseUI.style.display = unknownPhase ? 'block' : 'none';
+                    if (!unknownPhase) {
                         const unknownRadio = document.querySelector('input[name="f_z_phase"][value="unknown"]');
                         if (unknownRadio) unknownRadio.checked = true;
-                        return;
                     }
-
-                    // 相が確定しているかチェック
-                    // Cis: cin と ino が同じ染色体上にある
-                    const isCis = (z1HasCin && z1HasIno) || (z2HasCin && z2HasIno);
-                    // Trans: cin と ino が別々の染色体上にある
-                    const isTrans = (z1HasCin && z2HasIno) || (z1HasIno && z2HasCin);
-
-                    if (isCis) {
-                        // 相が確定(Cis) → UI非表示、自動設定
-                        const cisRadio = document.querySelector('input[name="f_z_phase"][value="cis"]');
-                        if (cisRadio) cisRadio.checked = true;
-                        return;
-                    }
-
-                    if (isTrans) {
-                        // 相が確定(Trans) → UI非表示、自動設定
-                        const transRadio = document.querySelector('input[name="f_z_phase"][value="trans"]');
-                        if (transRadio) transRadio.checked = true;
-                        return;
-                    }
-
-                    // 複数変異あり + 相が不明 → UI表示
-                    phaseUI.style.display = 'block';
-                    const unknownRadio = document.querySelector('input[name="f_z_phase"][value="unknown"]');
-                    if (unknownRadio) unknownRadio.checked = true;
                 }
+                document.addEventListener('change', function (e) {
+                    if (e.target && e.target.closest && (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode')) updatePhaseUI(null);
+                });
 
                 // グローバル関数（BirdDB.setMode()から呼ばれる）
                 function refreshDBSelectors() {
@@ -1731,20 +1751,31 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 <?php if ($action === 'calculate' && $result): ?>
                 <?php
                 // v7: phenotype（表現型別集約）を優先、なければ results（遺伝子型別）
-                $offspring = $result['phenotype'] ?? $result['results'] ?? $result;
-                // v7.3.15: バリデーション警告があれば表示
-                $warnings = $result['warnings'] ?? [];
+                $offspring = $result['phenotype'] ?? $result['results'] ?? [];
+                $calcErrors = $result['errors'] ?? [];
+                $calcNotes = array_merge($result['notices'] ?? [], $result['assumptions'] ?? []);
                 ?>
-                <?php if (!empty($warnings)): ?>
-                <div class="warning-box" style="margin-top:1rem;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;">
-                    <div style="font-weight:bold;color:#ffc107;margin-bottom:.5rem;">⚠️ <?= $lang === 'ja' ? '入力値が自動修正されました' : 'Input values were auto-corrected' ?></div>
-                    <ul style="margin:0;padding-left:1.5rem;font-size:.85rem;color:var(--text-muted);">
-                    <?php foreach ($warnings as $w): ?>
-                        <li><?= htmlspecialchars($w) ?></li>
+                <?php if (!empty($calcErrors)): ?>
+                <div class="warning-box" id="calc-errors" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;">
+                    <div style="font-weight:bold;color:#ff8a80;margin-bottom:.5rem;">⛔ <?= htmlspecialchars(t('calc_err_title')) ?></div>
+                    <ul style="margin:0;padding-left:1.5rem;font-size:.9rem;">
+                    <?php foreach ($calcErrors as $e): ?>
+                        <li><?= htmlspecialchars(calcMessage($e, $lang)) ?></li>
                     <?php endforeach; ?>
                     </ul>
                 </div>
                 <?php endif; ?>
+                <?php if (empty($calcErrors) && !empty($calcNotes)): ?>
+                <div class="warning-box" id="calc-assumptions" style="margin-top:1rem;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;">
+                    <div style="font-weight:bold;color:#ffc107;margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(t('calc_asm_title')) ?></div>
+                    <ul style="margin:0;padding-left:1.5rem;font-size:.85rem;color:var(--text-muted);">
+                    <?php foreach ($calcNotes as $w): ?>
+                        <li><?= htmlspecialchars(calcMessage($w, $lang)) ?></li>
+                    <?php endforeach; ?>
+                    </ul>
+                </div>
+                <?php endif; ?>
+                <?php if (empty($calcErrors)): ?>
                 <div class="output-panel" style="margin-top:1rem;"><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
@@ -1767,6 +1798,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     </button>
                 </div>
                 </div>
+                <?php endif; ?>
                 <?php endif; ?>
                 </div>
 
