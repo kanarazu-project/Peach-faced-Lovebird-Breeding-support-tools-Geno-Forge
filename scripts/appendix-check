@@ -12,7 +12,7 @@
 #   突き合わせ: 読み取りは複数本使う（OCR の設定違い・利用者の文字起こし）。どれか1本で全行が計算と一致した表は、その見出しと行が
 #         正しく読めたものとして確定する（数十行の表が誤読で偶然ぜんぶ合うことは無い）。表を数える母数は1本目の読み取り。
 #         多数決は使わない: 同じ画像からの読み取りは同じ読み違いをする（1 を 4、5 を 6 と読むなど）。
-# 行と合わない表は、頁の画像を目で読んで確かめる: 原典の誤植なら KNOWN_MISPRINTS、OCR の読み違いなら EYE（画像に印刷されている値）に書く。
+# 行と合わない表・読み切れなかった表は、頁の画像を目で読む。結果は scripts/appendix-eye.json（OCR の読み違い = eye、原典の誤植 = fix、見出しの読み直し = head）と、KNOWN_MISPRINTS（見出しの誤植）に書く。誤植は、訂正を入れると全行が計算と一致することを確かめてから数える。
 # 成り立たない見出し（type があるのにダーク1因子でない）は、親の記述を1か所変えると行が合うかを探して原因を切り分ける。
 # KNOWN_MISPRINTS に無い不一致があれば NG・終了コード 1。読み取りか rapidfuzz が無ければ SKIP。agent-check には入れていない。
 # 使い方: bash scripts/appendix-check [読み取りのパス ...]   （省略すると local/ の読み取りを全部使う）
@@ -40,7 +40,7 @@ def seqs(table):
     for a in table: yield (a,)
     for a,b in itertools.permutations(table,2):
         if table[a][0]!=table[b][0]: yield (a,b)
-NAMES={}
+NAMES={}; ALT={}
 for pre in seqs(PRE):
     for suf in seqs(SUF):
         keys=[PRE[x][0] for x in pre]+[SUF[x][0] for x in suf]
@@ -60,9 +60,13 @@ for pre in seqs(PRE):
                         d['invalid']=ty is not None and dark!=1
                         s=''.join(pre)+'d'*dark+base+('/'+al if al else '')+('type%d' % ty if ty else '')+''.join('/'+x for x in suf)+('(%ss)' % sex if sex else '')
                         d['canon']=s; NAMES[s]=d
+                        if al and suf:
+                            # 付録は「green/mutant/aqua」のように、変異のスプリットを先に書くこともある。同じ記述子の別の書き方として読む
+                            ALT[''.join(pre)+'d'*dark+base+''.join('/'+x for x in suf)+'/'+al+('type%d' % ty if ty else '')+('(%ss)' % sex if sex else '')]=d
+for k_,d_ in ALT.items(): NAMES.setdefault(k_,d_)
 CHOICES=list(NAMES); PCHOICES=['probabilityof'+c for c in CHOICES]
 def squash(s):
-    s=s.lower().replace('§','5')
+    s=s.lower().replace('§','5').replace('mutation','mutant')   # 付録 XVI などは行の中で mutant を mutation と書く（表記ゆれ）
     s=re.sub(r'[\[{]','(',s); s=re.sub(r'[\]}]',')',s)
     return re.sub(r"[^a-z0-9/()]",'',s)
 _cache={}
@@ -114,6 +118,15 @@ def header_split(l):
     return (best[1],best[2]) if best else None
 NUMRE=re.compile(r"^((?:[\d§]|[DOo](?=[.,]\d)|[Il](?=[\d.,]))[\d§OoIl.,]*)\s*[%7]?\s*%?")
 JUNK=re.compile(r'lovebirds\s*compendium|^appendix\b|^\d{3}$', re.I)
+# head: 見出しの読み直し（OCR が見出しの一部を落とした表）。キーは [頁, 見出しの先頭]、値は [父の名前, 母の名前]
+FIXES={}; NOT_TABLE=[]; HEAD=[]; EYE_FILE={}
+_eyefile=os.path.join(ROOT,'scripts','appendix-eye.json')
+if os.path.exists(_eyefile):
+    for k,e in json.load(open(_eyefile,encoding='utf-8')):
+        if e.get('nottable'): NOT_TABLE.append((k[0],k[1])); continue
+        if e.get('head'): HEAD.append((k[0],k[1],e['head'])); continue
+        if e.get('eye'): EYE_FILE.setdefault(tuple(k),{}).update(e['eye'])
+        if 'fix' in e: FIXES[tuple(k)]=(e['fix'],e.get('note',''))
 def load(path):
     """文字起こし → 表の並び。表 = 見出し（親 × 親）と行（数字・子の名前）"""
     t=open(path,encoding='utf-8-sig').read()
@@ -125,14 +138,14 @@ def load(path):
             if JUNK.search(l): continue
             l=l.lstrip("‘'’`“\"|.,:;*-—_~ ")
             l=re.sub(r'^(\d{1,2})[ :;](\d{1,4})\s*%', r'\1.\2%', l)   # 「5 375%」: 小数点が空白に化けたもの
-            lines.append((int(parts[i]), li/len(body), l))
+            lines.append((int(parts[i]), li/len(body), l, li))
     def isnum(l):
         # 行の始まり: 数字のあとに % か probability がある（「1 (females)」のような折り返しは行の始まりではない）
         m=NUMRE.match(l)
         return bool(m and m.group(1).strip('.,') and ('%' in l[:m.end()+2] or re.search(r'pr[a-z]{2,5}b', l[m.end():m.end()+16], re.I)))
     tables=[]; cur=None; n=0
     while n<len(lines):
-        pg,frac,l=lines[n]
+        pg,frac,l,li=lines[n]
         # 折り返しの候補: 次の2行まで。数字で始まる行（次の行）と見出しは折り返しではない
         nxt=[]
         for x in lines[n+1:n+3]:
@@ -148,12 +161,14 @@ def load(path):
                 if d is None and re.match(r'^100$',raw): d,k=read_child([rest]+nxt, ctx, False)
             if d is not None or re.search(r'pr\w{2,5}b\w*', rest, re.I):
                 # 行。名前が読めなくても「probability」があれば行として数える（読めない行）
-                if cur is not None: cur['rows'].append({'raw':raw,'name':rest,'desc':d})
+                if cur is not None: cur['rows'].append({'raw':raw,'name':rest,'desc':d,'pg':pg,'li':li})
                 n+=max(1,k); continue
         h=header_split(l)
         if h:
             d,k=read_name([h[1]]+nxt)
-            cur={'page':pg,'frac':frac,'header':l+(' '+' '.join(nxt[:k-1]) if k>1 else ''),'parents':(h[0],d),'rows':[]}
+            cur={'page':pg,'frac':frac,'li':li,'header':l+(' '+' '.join(nxt[:k-1]) if k>1 else ''),'parents':(h[0],d),'rows':[]}
+            for hp_,hx_,par_ in HEAD:
+                if hp_==pg and l.startswith(hx_): cur['parents']=(NAMES[par_[0]],NAMES[par_[1]])
             tables.append(cur); n+=max(1,k); continue
         n+=1
     return tables
@@ -354,13 +369,46 @@ EYE={
     (715,'sfdominantmutantgreen/aqua','sfdominantmutantdgreen/aquatype1'): {'dfdominantmutantdgreen':5.375,'dfdominantmutantdaqua':0.875},
     (727,'sfdominantmutantdgreen/turquoisetype1','sfdominantmutantdturquoise'): {'sfdominantmutantdturquoise':12.5},
 }
+# 目で読んだ結果のファイル（scripts/appendix-eye.json）: [[頁, 父の名前, 母の名前], {...}] の並び。
+#   eye: 画像に印刷されている値（名前 → 値。「-名前」はその行を捨てる）。OCR の読み違い・読めなかった行の訂正
+#   fix: 原典の誤植の訂正 [印刷の名前（文法外なら null）, 何番目, 正しい名前, 正しい値（省略可）]。訂正して全行が計算と合えば「原典の誤植（直すと一致）」と数える
+#   nottable: 表ではない（本文の文）。キーは [頁, 見出しの先頭]
+#   fix の正しい名前が null のときは、その行を捨てる（重複して印刷された行）
+for k_,fx_ in EYE_FILE.items(): EYE.setdefault(k_,{}).update(fx_)
+for c in [c for fx in EYE.values() for c in fx]+[f[2] for fx,_ in FIXES.values() for f in fx if f[2]]:
+    assert c.lstrip('-') in NAMES, 'appendix-eye.json: 文法に無い名前 '+c
+for vi_,v in enumerate(VARIANTS):
+    VARIANTS[vi_]=[t for t in v if not any(t['page']==pg and t['header'].startswith(h) for pg,h in NOT_TABLE)]
 for v in VARIANTS:
     for t in v:
         pm,pf=t['parents']
-        fix=EYE.get((t['page'],pm['canon'],pf['canon'])) if pm and pf else None
+        key3=(t['page'],pm['canon'],pf['canon']) if pm and pf else None
+        fix=EYE.get(key3)
         if fix:
+            # 目で読んだ表: 名前が読めなかった行を捨て、「-名前」の行を捨て、名前 → 値を上書き・追加する（同じ名前の行は1つにする）
+            drop={c[1:] for c in fix if c.startswith('-')}
+            rows=[]; have=set()
             for r in t['rows']:
-                if r['desc'] and r['desc']['canon'] in fix: r['raw']='%g' % fix[r['desc']['canon']]; r['eye']=True
+                if r['desc'] is None or r['desc']['canon'] in drop: continue
+                c=r['desc']['canon']
+                if c in fix:
+                    if c in have: continue
+                    r['raw']='%g' % fix[c]; r['eye']=True
+                have.add(c); rows.append(r)
+            for c,val in fix.items():
+                if not c.startswith('-') and c not in have: rows.append({'raw':'%g' % val,'name':c,'desc':NAMES[c],'pg':t['page'],'li':t['li'],'eye':True})
+            t['rows']=rows
+        if key3 in FIXES:
+            t['rows']=[r for r in t['rows'] if r['desc'] is not None]   # 名前が読めなかった行は、訂正の側で足す
+            for f in FIXES[key3][0]:
+                printed,occ,right=f[0],f[1],f[2]; val=f[3] if len(f)>3 else None
+                if printed is None: t['rows'].append({'raw':'%g' % val,'name':right,'desc':NAMES[right],'pg':t['page'],'li':t['li']}); continue
+                hits=[r for r in t['rows'] if r['desc'] and r['desc']['canon']==printed]
+                if len(hits)>occ and right is None: t['rows']=[r for r in t['rows'] if r is not hits[occ]]   # 重複して印刷された行
+                elif len(hits)>occ:
+                    hits[occ]['desc']=NAMES[right]
+                    if val is not None: hits[occ]['raw']='%g' % val
+            t['misprint']=FIXES[key3][1]
 jobs={}
 for vi,v in enumerate(VARIANTS):
     seen=collections.Counter()
@@ -375,7 +423,7 @@ for vi,v in enumerate(VARIANTS):
         if j is not None:
             jid=pm['canon']+' x '+pf['canon']; jobs[jid]=j; t['job']=jid
 res=run(jobs)
-ORDER=['full_ok','rep_ok','full_bad','rep_bad','invalid','part_ok','part_bad','none','norows','nophase','error','noparent']
+ORDER=['full_ok','rep_ok','rows_ok','misprint_ok','full_bad','rep_bad','invalid','part_ok','part_bad','none','norows','nophase','error','noparent']
 best={}; unread=[]
 for vi,v in enumerate(VARIANTS):
     nun=0
@@ -412,6 +460,38 @@ if NREAD>1 and os.environ.get('MERGE')!='rows':
         if len(cand)==1: ref[k]=best[cand[0]]; extra.discard(cand[0])
     print('基準の読み取りの表:',len(VARIANTS[0]),' 基準に無い見出しで確定した表:',len(extra))
     best=ref
+# ---- 行ごとの突き合わせ（2段目。1本の読み取りでは全行が合わなかった表だけ）: 同じ表（頁・両親）の行を読み取りの間で集め、
+#      「計算結果のどの子にも、少なくとも1本の読み取りが同じ名前・同じ値で読んだ行がちょうど1つある」とき、行ごと一致とする。
+#      半数以上の読み取りが読んだのに、どの読み取りの値も計算と合わない行が1つでもあれば、行ごと一致にしない（目で読む対象に残す）。
+#      1段目より弱い: 行ごとに「計算と合った読み取り」を選んでいる。区分を分けて数える ----
+if NREAD>1:
+    bykey=collections.defaultdict(list)
+    for v in VARIANTS:
+        for t in v:
+            if t.get('key'): bykey[t['key']].append(t)
+    for key,(kind,t,book,calc,vi) in list(best.items()):
+        if kind not in ('part_ok','part_bad','none') or key[0]=='?' or not t.get('job') or res[t['job']]['error']: continue
+        ts=bykey.get(key,[])
+        if len(ts)<2: continue
+        eng=[(engine_desc(s_,g),p*100) for s_,g,p in res[t['job']]['genotype']]
+        vals=collections.defaultdict(list); sup=collections.Counter(); descs={}
+        for t2 in ts:
+            seen=set()
+            for r in t2['rows']:
+                d=r['desc']
+                if d is None or d['invalid']: continue
+                descs[d['canon']]=d; vals[d['canon']].append(num(r['raw']))
+                if d['canon'] not in seen: sup[d['canon']]+=1; seen.add(d['canon'])
+        okc=[]; conflict=False
+        for c,vs in vals.items():
+            x=sum(p for e,p in eng if matches(descs[c],e))
+            if x>1e-9 and any(v_ is not None and abs(v_-x)<TOL for v_ in vs): okc.append(c)
+            elif sup[c]*2>=len(ts): conflict=True
+        if conflict: continue
+        if all(sum(1 for c in okc if matches(descs[c],e))==1 for e,_ in eng):
+            best[key]=('rows_ok',t,[],[],vi)
+for key,(kind,t,book,calc,vi) in list(best.items()):
+    if kind in ('full_ok','rep_ok','rows_ok') and key[0]!='?' and key[:3] in FIXES: best[key]=('misprint_ok',t,book,calc,vi)
 cnt=collections.Counter(k for k,_,_,_,_ in best.values())
 if os.environ.get('SHOW'):
     # 行と合わない表について、読み取りごとの行（子の名前 → 数字）と計算値を並べる
@@ -450,11 +530,12 @@ KNOWN_MISPRINTS={
     (718,'dfdominantmutantdgreen','ddgreen'): '見出しの母に /aqua が無い（行は DD green/aqua の子）',
     (728,'dfdominantmutantdgreen','ddgreen'): '見出しの母に /turquoise が無い',
     (738,'dfdominantmutantdgreen','ddgreen'): '見出しの母に /blue が無い',
+    (721,'dfdominantmutantdgreen/aquatype2','dfdominantmutantdgreen/aquatype2'): '見出しは type 2 × type 2 だが、行の数字は type 1 × type 1 のもの（p.731・741 と同じ誤植。数字も画像で確認）',
     (731,'dfdominantmutantdgreen/turquoisetype2','dfdominantmutantdgreen/turquoisetype2'): '見出しは type 2 × type 2 だが、行の数字は type 1 × type 1 のもの',
     (741,'dfdominantmutantdgreen/bluetype2','dfdominantmutantdgreen/bluetype2'): '見出しは type 2 × type 2 だが、行の数字は type 1 × type 1 のもの（p.731 と同じ誤植。数字も画像で確認）',
     (726,'sfdominantmutantdgreen/turquoisetype2','sfdominantmutantdgreen/turquoisetype1'): 'DF dominant mutant D turquoise の行が 4.475%（正しくは 4.745%。数字の入れ替わり。画像で確認）',
-    (736,'sfdominantmutantdgreen/bluetype1','sfdominantmutantdgreen/bluetype2'): 'DF dominant mutant D blue の行が 4.475%（正しくは 4.745%。11 本の読み取りが一致。画像では未確認）',
-    (736,'sfdominantmutantdgreen/bluetype2','sfdominantmutantdgreen/bluetype1'): 'DF dominant mutant D blue の行が 4.475%（正しくは 4.745%。11 本の読み取りが一致。画像では未確認）',
+    (736,'sfdominantmutantdgreen/bluetype1','sfdominantmutantdgreen/bluetype2'): 'DF dominant mutant D blue の行が 4.475%（正しくは 4.745%。画像で確認）',
+    (736,'sfdominantmutantdgreen/bluetype2','sfdominantmutantdgreen/bluetype1'): 'DF dominant mutant D blue の行が 4.475%（正しくは 4.745%。画像で確認）',
 }
 known=lambda key: KNOWN_MISPRINTS.get(key[:3])
 suspects=[(key,t,'行と合わない' if kind!='invalid' else '成り立たない見出し') for key,(kind,t,_,_,_) in best.items() if kind in ('full_bad','rep_bad','invalid')]
@@ -484,6 +565,8 @@ print(f'読み取り {len(VARIANTS)} 本: '+' / '.join(f'{os.path.basename(p)} �
 print(f'表（頁・両親の見出しで同じ表をまとめた数）: {len(best)}')
 print(f"全行を照合: 一致 {cnt['full_ok']}、不一致 {cnt['full_bad']}")
 print(f"数字を和の制約で読み直して全行を照合: 一致 {cnt['rep_ok']}、不一致 {cnt['rep_bad']}")
+print(f"行ごとの突き合わせで全行を照合（2段目）: 一致 {cnt['rows_ok']}")
+print(f"原典の誤植（scripts/appendix-eye.json の訂正を入れると全行一致。画像で確認）: {cnt['misprint_ok']} 表")
 print(f"読めた行だけを照合（部分）: 読めた行が全て一致 {cnt['part_ok']} 表、1行以上が不一致 {cnt['part_bad']} 表（行: 一致 {rows_ok}、不一致 {rows_bad}）")
 print('  部分照合で不一致の行の型:',dict(badrows))
 print(f"見出しの記述が成り立たない（type があるのにダーク1因子でない）: {cnt['invalid']} 表")
@@ -495,19 +578,48 @@ if os.environ.get('APPENDIX_PAGES'):
     per=collections.defaultdict(collections.Counter)
     for key,(kind,t,book,calc,vi) in best.items():
         c=per[t['page']]; c['表']+=1
-        c[{'full_ok':'全行','rep_ok':'全行','full_bad':'全行','rep_bad':'全行','part_ok':'部分・一致','part_bad':'部分・不一致','invalid':'成り立たない見出し'}.get(kind,'照合できない')]+=1
+        c[{'full_ok':'全行','rep_ok':'全行','rows_ok':'全行','misprint_ok':'全行','full_bad':'全行','rep_bad':'全行','part_ok':'部分・一致','part_bad':'部分・不一致','invalid':'成り立たない見出し'}.get(kind,'照合できない')]+=1
         if kind=='part_bad': c['不一致の行']+=sum(1 for v_,x in zip(book,calc) if abs(v_-x)>=TOL)
     print('頁 | 表 | 全行 | 部分・一致 | 部分・不一致 | 不一致の行 | 成り立たない見出し | 照合できない')
     for pg in sorted(per):
         c=per[pg]; print(pg,'|',' | '.join(str(c[k]) for k in ('表','全行','部分・一致','部分・不一致','不一致の行','成り立たない見出し','照合できない')))
+if os.environ.get('APPENDIX_DUMP'):
+    # 全行を照合できなかった表を、目で読むための材料として書き出す: 基準の読み取りでの位置（頁・行番号・次の表の位置）と、
+    # 問題の行がいちばん少ない読み取りでの行（数字・名前・計算値）、行が見つからない計算結果
+    ref_list=VARIANTS[0]; pos={id(t):i for i,t in enumerate(ref_list)}
+    bykey2=collections.defaultdict(list)
+    for v in VARIANTS:
+        for t in v:
+            if t.get('key'): bykey2[t['key']].append(t)
+    dump=[]
+    for key,(kind,t,book,calc,vi) in best.items():
+        if kind in ('full_ok','rep_ok','rows_ok','misprint_ok','invalid') or (key[0]!='?' and known(key)): continue
+        t0=next((x for x in ref_list if x.get('key')==key), None) if key[0]!='?' else t
+        if t0 is None: t0=t
+        nx=ref_list[pos[id(t0)]+1] if id(t0) in pos and pos[id(t0)]+1<len(ref_list) else None
+        def detail(tt):
+            eng=[]
+            if tt.get('job') and not res[tt['job']]['error']: eng=[(engine_desc(s_,g),p*100) for s_,g,p in res[tt['job']]['genotype']]
+            rows=[]; nb=0
+            for r in tt['rows']:
+                d=r['desc']; x=sum(p for e,p in eng if d and matches(d,e)) if eng else None; v_=num(r['raw'])
+                bad=d is None or x is None or v_ is None or abs(v_-x)>=TOL
+                nb+=bad; rows.append([r['raw'],r['name'][:60],d['canon'] if d else None,None if x is None else round(x,4),bool(bad)])
+            miss=[[ {k:v for k,v in e.items() if v},round(p,4)] for e,p in eng if not any(r['desc'] and matches(r['desc'],e) for r in tt['rows'])]
+            return nb+len(miss),rows,miss
+        cands=bykey2.get(key,[t0]) if key[0]!='?' else [t0]
+        n,rows,miss=min((detail(tt) for tt in cands), key=lambda x:x[0])
+        dump.append({'page':t0['page'],'li':t0['li'],'end':[nx['page'],nx['li']] if nx else None,'header':t0['header'],'kind':kind,
+                     'parents':[x['canon'] if x else None for x in t0['parents']],'problems':n,'rows':rows,'missing':miss})
+    json.dump(sorted(dump,key=lambda d:(d['page'],d['li'])),open(os.environ['APPENDIX_DUMP'],'w',encoding='utf-8'),ensure_ascii=False)
 if os.environ.get('APPENDIX_LIST'):
     # 全行を照合できなかった表の一覧（頁・見出し・区分）
     for key,(kind,t,book,calc,vi) in sorted(best.items(), key=lambda x: str(x[0])):
-        if kind not in ('full_ok','rep_ok'): print('LIST',t['page'],kind,'|',t['header'][:110],'|',[x for x in zip(book,[round(c,4) for c in calc]) if abs(x[0]-x[1])>=TOL][:6])
-pages=sorted({t['page'] for key,(kind,t,_,_,_) in best.items() if kind in ('full_ok','rep_ok')})
+        if kind not in ('full_ok','rep_ok','rows_ok','misprint_ok'): print('LIST',t['page'],kind,'|',t['header'][:110],'|',[x for x in zip(book,[round(c,4) for c in calc]) if abs(x[0]-x[1])>=TOL][:6])
+pages=sorted({t['page'] for key,(kind,t,_,_,_) in best.items() if kind in ('full_ok','rep_ok','rows_ok','misprint_ok')})
 print(f'全行が一致した表のある頁: {len(pages)} 頁'+(f'（{pages[0]}〜{pages[-1]}）' if pages else ''))
 kn=sum(1 for key,(kind,_,_,_,_) in best.items() if kind in ('full_bad','rep_bad') and known(key)); bad=cnt['full_bad']+cnt['rep_bad']-kn
-nfull=cnt['full_ok']+cnt['rep_ok']+cnt['full_bad']+cnt['rep_bad']
-print(('OK' if not bad else 'NG')+f"   appendix-check: 表 {len(best)}、全行を照合 {nfull}（一致 {cnt['full_ok']+cnt['rep_ok']}、既知の原典の誤植 {kn}、不一致 {bad}）、成り立たない見出し {cnt['invalid']}、部分照合 {cnt['part_ok']+cnt['part_bad']}（読めた行が全て一致 {cnt['part_ok']}）、照合できない {cnt['none']+cnt['norows']+cnt['nophase']+cnt['error']+cnt['noparent']}")
+nfull=cnt['full_ok']+cnt['rep_ok']+cnt['rows_ok']+cnt['misprint_ok']+cnt['full_bad']+cnt['rep_bad']
+print(('OK' if not bad else 'NG')+f"   appendix-check: 表 {len(best)}、全行を照合 {nfull}（一致 {cnt['full_ok']+cnt['rep_ok']+cnt['rows_ok']}［うち行ごとの突き合わせ {cnt['rows_ok']}］、原典の誤植 {kn+cnt['misprint_ok']}、不一致 {bad}）、成り立たない見出し {cnt['invalid']}、部分照合 {cnt['part_ok']+cnt['part_bad']}（読めた行が全て一致 {cnt['part_ok']}）、照合できない {cnt['none']+cnt['norows']+cnt['nophase']+cnt['error']+cnt['noparent']}")
 sys.exit(1 if bad else 0)
 PY

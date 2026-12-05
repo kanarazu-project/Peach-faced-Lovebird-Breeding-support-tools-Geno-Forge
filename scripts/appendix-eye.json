@@ -1,0 +1,1592 @@
+[
+[
+[
+639,
+"dgreen/aquatype1/slrecessivemutant",
+"green/aqua"
+],
+{
+"fix": [
+[
+"slrecessivemutantdgreen/aquatype2(males)",
+0,
+"slrecessivemutantdgreen/aquatype2(females)"
+]
+],
+"note": "メスの行の括弧が (males) と印刷されている"
+}
+],
+[
+[
+640,
+"dgreen/aquatype2/slrecessivemutant",
+"green/aqua"
+],
+{
+"fix": [
+[
+"green/aqua(females)",
+0,
+"green/aqua(males)"
+],
+[
+"aqua(females)",
+0,
+"aqua(males)"
+]
+],
+"note": "オスの行 2 つの括弧が (females) と印刷されている"
+}
+],
+[
+[
+640,
+"dgreen/aquatype2/slrecessivemutant",
+"dgreen/aquatype1"
+],
+{
+"eye": {
+"ddgreen(females)": 0.7525,
+"dgreen/aquatype1/slrecessivemutant(males)": 1.505,
+"slrecessivemutantddgreen(females)": 0.7525
+}
+}
+],
+[
+[
+640,
+"ddgreen/aqua/slrecessivemutant",
+"dgreen/aquatype1"
+],
+{
+"fix": [
+[
+null,
+0,
+"dgreen/aquatype1/slrecessivemutant(males)",
+5.375
+],
+[
+null,
+0,
+"dgreen/aquatype2/slrecessivemutant(males)",
+0.875
+]
+],
+"note": "名前の頭に余分な SL（SL D green/aqua type 1/SL recessive mutant）"
+}
+],
+[
+[
+641,
+"dgreen/aquatype1/slrecessivemutant",
+"ddgreen/aqua"
+],
+{
+"eye": {
+"ddgreen(males)": 5.375,
+"slrecessivemutantdaqua(females)": 5.375
+}
+}
+],
+[
+[
+648,
+"daqua/slrecessivemutant",
+"slrecessivemutantdgreen/aquatype2"
+],
+{
+"fix": [
+[
+"slrecessivemutantaqua",
+0,
+"slrecessivemutantaqua(males)"
+]
+],
+"note": "(males) が抜けている"
+}
+],
+[
+[
+648,
+"daqua/slrecessivemutant",
+"slrecessivemutantddgreen/aqua"
+],
+{
+"eye": {
+"slrecessivemutantdgreen/aquatype1(females)": 6.25
+}
+}
+],
+[
+[
+651,
+"green/turquoise/slrecessivemutant",
+"dturquoise"
+],
+{
+"eye": {
+"turquoise(females)": 6.25
+}
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype1/slrecessivemutant",
+"green/turquoise"
+],
+{
+"fix": [
+[
+"slrecessivemutantdgreen/turquoisetype2(males)",
+0,
+"slrecessivemutantdgreen/turquoisetype2(females)"
+]
+],
+"note": "メスの行の括弧が (males) と印刷されている（p.639 と同じ位置）"
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype2/slrecessivemutant",
+"green/turquoise"
+],
+{
+"fix": [
+[
+"green/turquoise(females)",
+0,
+"green/turquoise(males)"
+],
+[
+"turquoise(females)",
+0,
+"turquoise(males)"
+]
+],
+"note": "オスの行 2 つの括弧が (females) と印刷されている（p.640 と同じ位置）"
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype1/slrecessivemutant",
+"dgreen/turquoisetype1"
+],
+{
+"eye": {
+"turquoise(males)": 4.6225,
+"ddturquoise(males)": 0.1225,
+"slrecessivemutantddgreen/turquoise(females)": 1.505,
+"dturquoise(females)": 1.505
+}
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype1/slrecessivemutant",
+"dgreen/turquoisetype2"
+],
+{
+"eye": {
+"dgreen/turquoisetype2(males)": 1.505,
+"ddgreen/turquoise/slrecessivemutant(males)": 4.745,
+"ddgreen/turquoise(females)": 4.745,
+"dgreen(females)": 4.745,
+"green/turquoise(females)": 4.745,
+"dgreen/turquoisetype1(females)": 1.505,
+"slrecessivemutantdgreen/turquoisetype2(females)": 1.505,
+"dgreen/turquoisetype2(females)": 1.505,
+"ddgreen/slrecessivemutant(males)": 0.7525,
+"turquoise/slrecessivemutant(males)": 0.7525,
+"ddturquoise(males)": 0.7525,
+"slrecessivemutantddgreen(females)": 0.7525,
+"ddgreen(females)": 0.7525,
+"turquoise(females)": 0.7525,
+"slrecessivemutantdgreen/turquoisetype1(females)": 1.505
+}
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype2/slrecessivemutant",
+"dgreen/turquoisetype1"
+],
+{
+"eye": {
+"green(males)": 0.7525
+}
+}
+],
+[
+[
+653,
+"dgreen/turquoisetype2/slrecessivemutant",
+"dgreen/turquoisetype2"
+],
+{
+"eye": {
+"green/slrecessivemutant(males)": 4.6225,
+"turquoise/slrecessivemutant(males)": 0.1225
+},
+"fix": [
+[
+"slrecessivemutantdgreen(females)",
+1,
+null
+]
+],
+"note": "「1.505% SL recessive mutant D green (females)」が 2 回印刷されている（行の重複）"
+}
+],
+[
+[
+654,
+"ddgreen/turquoise/slrecessivemutant",
+"dgreen/turquoisetype2"
+],
+{
+"eye": {
+"dgreen/turquoisetype2/slrecessivemutant(males)": 5.375
+}
+}
+],
+[
+[
+661,
+"dturquoise/slrecessivemutant",
+"slrecessivemutantdgreen/turquoisetype2"
+],
+{
+"fix": [
+[
+"slrecessivemutantturquoise",
+0,
+"slrecessivemutantturquoise(males)"
+]
+],
+"note": "(males) が抜けている（p.648 と同じ位置）"
+}
+],
+[
+[
+663,
+"slrecessivemutantdturquoise",
+"slrecessivemutantdgreen/turquoisetype2"
+],
+{
+"eye": {
+"slrecessivemutantdgreen/turquoisetype1(females)": 1.75
+}
+}
+],
+[
+[
+666,
+"dgreen/bluetype1/slrecessivemutant",
+"green/blue"
+],
+{
+"fix": [
+[
+"slrecessivemutantdgreen/bluetype2(males)",
+0,
+"slrecessivemutantdgreen/bluetype2(females)"
+]
+],
+"note": "メスの行の括弧が (males) と印刷されている（p.639 と同じ位置）"
+}
+],
+[
+[
+666,
+"dgreen/bluetype2/slrecessivemutant",
+"green/blue"
+],
+{
+"fix": [
+[
+"green/blue(females)",
+0,
+"green/blue(males)"
+],
+[
+"blue(females)",
+0,
+"blue(males)"
+]
+],
+"note": "オスの行 2 つの括弧が (females) と印刷されている（p.640 と同じ位置）"
+}
+],
+[
+[
+667,
+"dgreen/bluetype2/slrecessivemutant",
+"dgreen/bluetype1"
+],
+{
+"eye": {
+"dgreen/bluetype2(males)": 1.505,
+"ddgreen/slrecessivemutant(males)": 0.7525,
+"dgreen/bluetype1(females)": 1.505,
+"dgreen/bluetype1(males)": 1.505
+}
+}
+],
+[
+[
+674,
+"dblue/slrecessivemutant",
+"slrecessivemutantdgreen/bluetype2"
+],
+{
+"fix": [
+[
+"slrecessivemutantblue",
+0,
+"slrecessivemutantblue(males)"
+]
+],
+"note": "(males) が抜けている（p.648 と同じ位置）"
+}
+],
+[
+[
+675,
+"slrecessivemutantdblue",
+"green/blue"
+],
+{
+"eye": {
+"-dgreen/blue/slrecessivemutant(males)": null,
+"-slrecessivemutantdgreen/blue(females)": null,
+"dblue/slrecessivemutant(males)": 12.5,
+"slrecessivemutantdblue(females)": 12.5
+},
+"note": "この表の直後に、見出しの無い 4 行（25% × 4。SL recessive mutant DD blue x green/blue の行）が印刷されている。見出しの脱落"
+}
+],
+[
+[
+679,
+"ddgreen/slrecessivemutant/orangeface",
+"orangefaceddgreen"
+],
+{
+"fix": [
+[
+"orangefacegreen/slrecessivemutant(males)",
+0,
+"orangefaceddgreen/slrecessivemutant(males)"
+]
+],
+"note": "orange face green/SL recessive mutant (males) と印刷（DD が抜けている）"
+}
+],
+[
+[
+687,
+"dfpaleheadedslrecessivemutantdgreen",
+"dfpaleheadedddgreen"
+],
+{
+"eye": {
+"dfpaleheadedslrecessivemutantddgreen(females)": 25
+}
+}
+],
+[
+[
+690,
+"green x aqua), the results will still be"
+],
+{
+"nottable": true
+}
+],
+[
+[
+690,
+"dgreen/aquatype1/mutant",
+"dgreen/mutant"
+],
+{
+"fix": [
+[
+"mutantgreen/aqua",
+0,
+"mutantgreen/aqua",
+5.375
+]
+],
+"note": "「.375%」と印刷（先頭の 5 が欠けている）"
+}
+],
+[
+[
+691,
+"dgreen/aquatype2/mutant",
+"dgreen/aquatype2/mutant"
+],
+{
+"eye": {
+"mutantdgreen": 1.505
+}
+}
+],
+[
+[
+695,
+"dturquoise",
+"mutantdgreen"
+],
+{
+"eye": {
+"dgreen/turquoisetype1/mutant": 25
+}
+}
+],
+[
+[
+695,
+"dgreen/turquoisetype1/mutant",
+"green/mutant"
+],
+{
+"eye": {
+"mutantdgreen/turquoisetype2": 1.75
+}
+}
+],
+[
+[
+696,
+"dgreen/turquoisetype2/mutant",
+"dgreen/turquoisetype2/mutant"
+],
+{
+"eye": {
+"mutantddgreen": 0.122
+}
+}
+],
+[
+[
+696,
+"ddgreen/turquoise/mutant",
+"dgreen/turquoisetype1/mutant"
+],
+{
+"fix": [
+[
+null,
+0,
+"dgreen/turquoisetype2",
+0.875
+]
+],
+"note": "行が 1 つ抜けている（0.875% D green/turquoise type 2）"
+}
+],
+[
+[
+697,
+"D green/turquoise type 1/mutant x mutant"
+],
+{
+"head": [
+"dgreen/turquoisetype1/mutant",
+"mutantdgreen/turquoisetype2"
+]
+}
+],
+[
+[
+697,
+"D green/turquoise type 2imutant x mutant"
+],
+{
+"head": [
+"dgreen/turquoisetype2/mutant",
+"mutantdgreen/turquoisetype2"
+]
+}
+],
+[
+[
+697,
+"turquoise",
+"mutantdgreen/turquoisetype2"
+],
+{
+"eye": {
+"dgreen/turquoisetype1/mutant": 7,
+"-dgreen/turquoise/mutant": null,
+"dturquoise/mutant": 43
+}
+}
+],
+[
+[
+700,
+"dgreen/bluetype1/mutant",
+"dgreen/mutant"
+],
+{
+"fix": [
+[
+"mutantgreen/blue",
+0,
+"mutantgreen/blue",
+5.375
+]
+],
+"note": "「.375%」と印刷（先頭の 5 が欠けている。p.690 と同じ位置）"
+}
+],
+[
+[
+702,
+"dblue",
+"mutantdgreen/bluetype1"
+],
+{
+"eye": {
+"blue/mutant": 21.5
+}
+}
+],
+[
+[
+705,
+"green/mutant/orangeface",
+"ddgreen/mutant/orangeface"
+],
+{
+"fix": [
+[
+null,
+0,
+"dgreen/orangeface",
+12.5
+],
+[
+null,
+0,
+"dgreen/mutant/orangeface",
+25
+],
+[
+"mutantdgreen",
+0,
+"mutantdgreen",
+6.25
+]
+],
+"note": "2 行に「probability of possibility of」と余分な語、1 行は「625%」（小数点が無い）"
+}
+],
+[
+[
+705,
+"dgreen/mutant/orangeface",
+"dgreen/mutant/orangeface"
+],
+{
+"eye": {
+"ddgreen/mutant/orangeface": 6.25,
+"mutantddgreen": 1.562,
+"mutantdgreen/orangeface": 6.25,
+"ddgreen": 1.562
+}
+}
+],
+[
+[
+707,
+"sfpaleheadeddgreen/mutant",
+"mutantdgreen"
+],
+{
+"fix": [
+[
+"sfpaleheadeddgreen",
+0,
+"sfpaleheadedmutantdgreen"
+]
+],
+"note": "「SF pale headed D green」と印刷（mutant が抜けている）"
+}
+],
+[
+[
+708,
+"sfpaleheadedmutantddgreen",
+"sfpaleheadedmutantdgreen"
+],
+{
+"eye": {
+"dfpaleheadedmutantdgreen": 12.5
+}
+}
+],
+[
+[
+708,
+"dfpaleheadeddgreen",
+"mutantdgreen"
+],
+{
+"eye": {
+"sfpaleheadeddgreen/mutant": 50
+}
+}
+],
+[
+[
+712,
+"ddgreen/opaline/mutant",
+"mutantddgreen"
+],
+{
+"fix": [
+[
+"mutantgreen/opaline(males)",
+0,
+"mutantddgreen/opaline(males)"
+]
+],
+"note": "「mutant green/opaline (males)」と印刷（DD が抜けている）"
+}
+],
+[
+[
+712,
+"green/opaline/mutant",
+"opalinemutantgreen"
+],
+{
+"fix": [
+[
+"ddgreen/opaline/mutant(males)",
+0,
+"green/opaline/mutant(males)"
+],
+[
+"mutantddgreen/opaline(males)",
+0,
+"mutantgreen/opaline(males)"
+],
+[
+"opalineddgreen/mutant(males)",
+0,
+"opalinegreen/mutant(males)"
+],
+[
+"opalinemutantddgreen(males)",
+0,
+"opalinemutantgreen(males)"
+],
+[
+"ddgreen/mutant(females)",
+0,
+"green/mutant(females)"
+],
+[
+"mutantddgreen(females)",
+0,
+"mutantgreen(females)"
+],
+[
+"opalineddgreen/mutant(females)",
+0,
+"opalinegreen/mutant(females)"
+],
+[
+"opalinemutantddgreen(females)",
+0,
+"opalinemutantgreen(females)"
+]
+],
+"note": "見出しは green × green なのに、行は 8 つとも DD green と印刷されている"
+}
+],
+[
+[
+712,
+"mutantdgreen/opaline",
+"opalinemutantdgreen"
+],
+{
+"fix": [
+[
+"mutantopalinegreen(females)",
+0,
+"opalinemutantddgreen(females)"
+]
+],
+"note": "「mutant DD opaline green (females)」と語順が崩れている"
+}
+],
+[
+[
+713,
+"opalinemutantdgreen",
+"opalinemutantdgreen"
+],
+{
+"fix": [
+[
+"opalinemutantddgreen(females)",
+0,
+"opalinemutantddgreen(females)",
+12.5
+]
+],
+"note": "「2.5%」と印刷（1 が欠けている）"
+}
+],
+[
+[
+713,
+"sfdominantmutantgreen",
+"daqua"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/aquatype2",
+0,
+"sfdominantmutantgreen/aqua"
+]
+],
+"note": "ダークの無い個体に type2 が付いている"
+}
+],
+[
+[
+713,
+"sfdominantmutantdgreen",
+"aqua"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/aquatype1",
+0,
+"sfdominantmutantgreen/aqua"
+]
+],
+"note": "ダークの無い個体に type 1 が付いている"
+}
+],
+[
+[
+713,
+"sfdominantmutantdgreen",
+"daqua"
+],
+{
+"fix": [
+[
+"dgreen/aquatype1",
+1,
+"dgreen/aquatype2"
+]
+],
+"note": "「D green/aqua type 1」が 2 回印刷されている（2 つ目は type 2）"
+}
+],
+[
+[
+713,
+"sfdominantmutantddgreen",
+"daqua"
+],
+{
+"fix": [
+[
+null,
+0,
+"sfdominantmutantddgreen/aqua",
+25
+]
+],
+"note": "DD の個体に type1 が付いている"
+}
+],
+[
+[
+713,
+"sfdominantmutantdgreen",
+"ddaqua"
+],
+{
+"fix": [
+[
+"sfdominantmutantddgreen/aquatype2",
+0,
+"sfdominantmutantddgreen/aqua"
+]
+],
+"note": "DD の個体に type 2 が付いている"
+}
+],
+[
+[
+714,
+"sfdominantmutantdgreen/aquatype1",
+"dgreen/aquatype1"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/aquatype2",
+0,
+"sfdominantmutantdgreen/aquatype2"
+]
+],
+"note": "「SF dominant mutant green/aqua type 2」と印刷（D が抜けている）"
+}
+],
+[
+[
+716,
+"sfdominantmutantdgreen/aquatype1",
+"sfdominantmutantdgreen/aquatype2"
+],
+{
+"fix": [
+[
+"dfdominantmutantdaqua",
+0,
+"dfdominantmutantdaqua",
+4.745
+]
+],
+"note": "「4.475%」と印刷（4.745% の数字の入れ替わり。p.726・736 と同じ位置）"
+}
+],
+[
+[
+716,
+"sfdominantmutantdgreen/aquatype2",
+"sfdominantmutantdgreen/aquatype1"
+],
+{
+"eye": {
+"ddgreen/aqua": 4.745
+},
+"fix": [
+[
+"dfdominantmutantdaqua",
+0,
+"dfdominantmutantdaqua",
+4.745
+]
+],
+"note": "「4.475%」と印刷（4.745% の数字の入れ替わり）"
+}
+],
+[
+[
+717,
+"sfdominantmutantdgreen/aquatype2",
+"sfdominantmutantaqua"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/aqua",
+0,
+"sfdominantmutantgreen/aqua",
+21.5
+],
+[
+"sfdominantmutantdaqua",
+0,
+"sfdominantmutantdaqua",
+21.5
+]
+],
+"note": "2 行が「21%」と印刷（21.5%）"
+}
+],
+[
+[
+718,
+"DF dominant mutant DD green x D green type 2"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/aquatype2"
+]
+}
+],
+[
+[
+718,
+"dfdominantmutantddgreen",
+"dgreen/aquatype1"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 1」と印刷（/aqua が抜けている）"
+}
+],
+[
+[
+718,
+"dfdominantmutantddgreen",
+"dgreen/aquatype2"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 2」と印刷（/aqua が抜けている）"
+}
+],
+[
+[
+719,
+"dfdominantmutantgreen/aqua",
+"sfdominantmutantdgreen/aquatype2"
+],
+{
+"eye": {
+"dfdominantmutantgreen/aqua": 12.5
+}
+}
+],
+[
+[
+720,
+"dfdominantmutantgreen",
+"dfdominantmutantdaqua"
+],
+{
+"eye": {
+"dfdominantmutantgreen/aqua": 50,
+"dfdominantmutantdgreen/aqua": 50
+}
+}
+],
+[
+[
+720,
+"dfdominantmutantdgreen/aquatype2",
+"dfdominantmutantgreen/aqua"
+],
+{
+"eye": {
+"dfdominantmutantgreen": 21.5
+}
+}
+],
+[
+[
+721,
+"dfdominantmutantdgreen/aquatype2",
+"dfdominantmutantdgreen/aquatype2"
+],
+{
+"eye": {
+"dfdominantmutantdgreen/aquatype2": 0.98,
+"dfdominantmutantgreen": 0.49,
+"dfdominantmutantgreen/aqua": 6.02,
+"dfdominantmutantdgreen": 6.02,
+"dfdominantmutantdgreen/aquatype1": 36.98,
+"dfdominantmutantddgreen": 18.49,
+"dfdominantmutantddgreen/aqua": 6.02,
+"dfdominantmutantaqua": 18.49,
+"dfdominantmutantdaqua": 6.02,
+"dfdominantmutantddaqua": 0.49
+}
+}
+],
+[
+[
+721,
+"dfdominantmutantdgreen/aquatype2",
+"dfdominantmutantdaqua"
+],
+{
+"eye": {
+"dfdominantmutantdgreen/aquatype2": 21.5,
+"dfdominantmutantddaqua": 21.5
+}
+}
+],
+[
+[
+723,
+"sfdominantmutantgreen",
+"dturquoise"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/turquoisetype2",
+0,
+"sfdominantmutantgreen/turquoise"
+]
+],
+"note": "ダークの無い個体に type2 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+723,
+"sfdominantmutantdgreen",
+"turquoise"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/turquoisetype1",
+0,
+"sfdominantmutantgreen/turquoise"
+]
+],
+"note": "ダークの無い個体に type 1 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+723,
+"sfdominantmutantdgreen",
+"dturquoise"
+],
+{
+"fix": [
+[
+"dgreen/turquoisetype1",
+1,
+"dgreen/turquoisetype2"
+]
+],
+"note": "「D green/turquoise type 1」が 2 回印刷されている（2 つ目は type 2。p.713 と同じ位置）"
+}
+],
+[
+[
+723,
+"sfdominantmutantddgreen",
+"dturquoise"
+],
+{
+"fix": [
+[
+"sfdominantmutantddgreen/turquoisetype1",
+0,
+"sfdominantmutantddgreen/turquoise"
+]
+],
+"note": "DD の個体に type1 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+723,
+"sfdominantmutantdgreen",
+"ddturquoise"
+],
+{
+"fix": [
+[
+"sfdominantmutantddgreen/turquoisetype2",
+0,
+"sfdominantmutantddgreen/turquoise"
+]
+],
+"note": "DD の個体に type 2 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+723,
+"sfdominantmutantddgreen",
+"dgreen/turquoisetype2"
+],
+{
+"fix": [
+[
+"sfdominantmutantdgreen",
+1,
+"sfdominantmutantdgreen/turquoisetype1"
+]
+],
+"note": "「SF dominant mutant D green/type 1」と印刷（turquoise が抜けている）"
+}
+],
+[
+[
+724,
+"sfdominantmutantdgreen/turquoisetype1",
+"dgreen/turquoisetype1"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/turquoisetype2",
+0,
+"sfdominantmutantdgreen/turquoisetype2"
+]
+],
+"note": "「SF dominant mutant green/turquoise type 2」と印刷（D が抜けている。p.714 と同じ位置）"
+}
+],
+[
+[
+726,
+"sfdominantmutantdgreen/turquoisetype1",
+"sfdominantmutantdgreen/turquoisetype2"
+],
+{
+"eye": {
+"dfdominantmutantddturquoise": 0.752
+},
+"fix": [
+[
+"dfdominantmutantdturquoise",
+0,
+"dfdominantmutantdturquoise",
+4.745
+]
+],
+"note": "「4.475%」と印刷（4.745% の数字の入れ替わり）"
+}
+],
+[
+[
+727,
+"sfdominantmutantdgreen/turquoisetype2",
+"sfdominantmutantturquoise"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/turquoise",
+0,
+"sfdominantmutantgreen/turquoise",
+21.5
+],
+[
+"sfdominantmutantdturquoise",
+0,
+"sfdominantmutantdturquoise",
+21.5
+]
+],
+"note": "2 行が「21%」と印刷（21.5%。p.717 と同じ位置）"
+}
+],
+[
+[
+728,
+"DF dominant mutant DD green x D green type 2"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/turquoisetype2"
+]
+}
+],
+[
+[
+728,
+"dfdominantmutantddgreen",
+"dgreen/turquoisetype1"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 1」と印刷（/turquoise が抜けている）"
+}
+],
+[
+[
+728,
+"dfdominantmutantddgreen",
+"dgreen/turquoisetype2"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 2」と印刷（/turquoise が抜けている）"
+}
+],
+[
+[
+731,
+"dfdominantmutantdgreen/turquoisetype1",
+"dfdominantmutantdgreen/turquoisetype1"
+],
+{
+"eye": {
+"dfdominantmutantddgreen/turquoise": 6.02,
+"dfdominantmutantddturquoise": 0.49
+}
+}
+],
+[
+[
+731,
+"dfdominantmutantdgreen/turquoisetype1",
+"dfdominantmutantddgreen/turquoise"
+],
+{
+"eye": {
+"dfdominantmutantddgreen/turquoise": 25
+}
+}
+],
+[
+[
+731,
+"dfdominantmutantdgreen/turquoisetype1",
+"dfdominantmutantdturquoise"
+],
+{
+"eye": {
+"dfdominantmutantddturquoise": 3.5
+}
+}
+],
+[
+[
+734,
+"sfdominantmutantgreen",
+"dblue"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/bluetype2",
+0,
+"sfdominantmutantgreen/blue"
+]
+],
+"note": "ダークの無い個体に type2 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+734,
+"sfdominantmutantdgreen",
+"blue"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/bluetype1",
+0,
+"sfdominantmutantgreen/blue"
+]
+],
+"note": "ダークの無い個体に type 1 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+734,
+"sfdominantmutantdgreen",
+"dblue"
+],
+{
+"fix": [
+[
+"dgreen/bluetype1",
+1,
+"dgreen/bluetype2"
+]
+],
+"note": "「D green/blue type 1」が 2 回印刷されている（2 つ目は type 2。p.713 と同じ位置）"
+}
+],
+[
+[
+734,
+"sfdominantmutantddgreen",
+"dblue"
+],
+{
+"fix": [
+[
+null,
+0,
+"sfdominantmutantddgreen/blue",
+25
+]
+],
+"note": "DD の個体に type1 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+734,
+"sfdominantmutantdgreen",
+"ddblue"
+],
+{
+"fix": [
+[
+"sfdominantmutantddgreen/bluetype2",
+0,
+"sfdominantmutantddgreen/blue"
+]
+],
+"note": "DD の個体に type 2 が付いている（p.713 と同じ位置）"
+}
+],
+[
+[
+734,
+"sfdominantmutantddgreen",
+"dgreen/bluetype2"
+],
+{
+"fix": [
+[
+null,
+0,
+"sfdominantmutantdgreen/bluetype1",
+3.5
+]
+],
+"note": "「SF dominant mutant D green/type 1」と印刷（blue が抜けている。p.723 と同じ位置）"
+}
+],
+[
+[
+735,
+"sfdominantmutantdgreen/bluetype1",
+"dgreen/bluetype1"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/bluetype2",
+0,
+"sfdominantmutantdgreen/bluetype2"
+]
+],
+"note": "「SF dominant mutant green/blue type 2」と印刷（D が抜けている。p.714 と同じ位置）"
+}
+],
+[
+[
+737,
+"sfdominantmutantdgreen/bluetype2",
+"sfdominantmutantblue"
+],
+{
+"fix": [
+[
+"sfdominantmutantgreen/blue",
+0,
+"sfdominantmutantgreen/blue",
+21.5
+],
+[
+"sfdominantmutantdblue",
+0,
+"sfdominantmutantdblue",
+21.5
+]
+],
+"note": "2 行が「21%」と印刷（21.5%。p.717 と同じ位置）"
+}
+],
+[
+[
+738,
+"DF dominant mutant DD green x D green type 2"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/bluetype2"
+]
+}
+],
+[
+[
+738,
+"dfdominantmutantddgreen",
+"dgreen/bluetype1"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 1」と印刷（/blue が抜けている）"
+}
+],
+[
+[
+738,
+"dfdominantmutantddgreen",
+"dgreen/bluetype2"
+],
+{
+"fix": [],
+"note": "見出しの母が「D green type 2」と印刷（/blue が抜けている）"
+}
+],
+[
+[
+718,
+"DF dominant mutant DD green x D green type 1"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/aquatype1"
+]
+}
+],
+[
+[
+728,
+"DF dominant mutant DD green x D green type 1"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/turquoisetype1"
+]
+}
+],
+[
+[
+738,
+"DF dominant mutant DD green x D green type 1"
+],
+{
+"head": [
+"dfdominantmutantddgreen",
+"dgreen/bluetype1"
+]
+}
+],
+[
+[
+749,
+"sfpaleheadedsfdominantmutantdgreen",
+"sfpaleheadedsfdominantmutantdgreen"
+],
+{
+"eye": {
+"dfpaleheadedsfdominantmutantddgreen": 3.125
+},
+"fix": [
+[
+"sfpaleheadeddfdominantmutantdgreen",
+0,
+"sfpaleheadeddfdominantmutantgreen",
+3.125
+],
+[
+"sfpaleheadeddfdominantmutantdgreen",
+1,
+"sfpaleheadeddfdominantmutantddgreen",
+3.125
+],
+[
+null,
+0,
+"dfpaleheadeddfdominantmutantgreen",
+1.562
+]
+],
+"note": "3 行のダークが違って印刷されている（green の行 2 つに D、DD green の行 1 つに D）"
+}
+],
+[
+[
+749,
+"dfpaleheadeddfdominantmutantddgreen",
+"sfpaleheadedsfdominantmutantdgreen"
+],
+{
+"eye": {
+"dfpaleheadeddfdominantmutantddgreen": 12.5
+}
+}
+],
+[
+[
+752,
+"sfdominantmutantslrecessivemutantdgreen",
+"sfdominantmutantdgreen"
+],
+{
+"fix": [
+[
+null,
+0,
+"slrecessivemutantgreen(females)",
+3.125
+]
+],
+"note": "「green SL recessive mutant (females)」と語順が崩れている"
+}
+],
+[
+[
+758,
+"sfpaleheadedsfdominantmutantgreen",
+"sfdominantmutantgreen"
+],
+{
+"fix": [
+[
+null,
+0,
+"sfpaleheadedgreen",
+12.5
+]
+],
+"note": "「SF pale headed」とだけ印刷（green が抜けている）"
+}
+],
+[
+[
+728,
+"dfdominantmutantdgreen",
+"ddgreen"
+],
+{
+"eye": {
+"sfdominantmutantdgreen": 25,
+"sfdominantmutantdgreen/turquoisetype2": 25,
+"sfdominantmutantddgreen": 25,
+"sfdominantmutantddgreen/turquoise": 25
+}
+}
+],
+[
+[
+731,
+"dfdominantmutantdgreen/turquoisetype2",
+"dfdominantmutantdgreen/turquoisetype2"
+],
+{
+"eye": {
+"dfdominantmutantgreen": 0.49,
+"dfdominantmutantgreen/turquoise": 6.02,
+"dfdominantmutantdgreen": 6.02,
+"dfdominantmutantdgreen/turquoisetype1": 36.98,
+"dfdominantmutantdgreen/turquoisetype2": 0.98,
+"dfdominantmutantddgreen": 18.49,
+"dfdominantmutantddgreen/turquoise": 6.02,
+"dfdominantmutantturquoise": 18.49,
+"dfdominantmutantdturquoise": 6.02,
+"dfdominantmutantddturquoise": 0.49
+}
+}
+]
+]
