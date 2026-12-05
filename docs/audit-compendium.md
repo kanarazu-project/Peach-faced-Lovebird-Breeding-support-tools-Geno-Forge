@@ -134,6 +134,32 @@
 - オレンジフェイス: 出典 p.319 は、優性とする文献を「理屈の上では正しい」としつつ、ヘテロの特徴はグリーンの個体でしかはっきり見えず経験が要るので、"the orange face factor is considered autosomal recessive in Europe" と書く。付録もスプリット（/orange face）で表を作る。
   - 実装は `type: AR`。**出典の扱いと同じなので変えていない。** 前回の報告で「オレンジフェイスも出典と合っていない」と書いたのは、p.325 の一文（ヘテロも見分けられる）だけを見た早合点で、誤りだった。
 
+## 座位ごとの遺伝様式（独立検算の表 `REF_MODES` の典拠。2026-12-05 に頁の画像で照合）
+
+`scripts/ref-check` の `REF_MODES` は、本番の `LOCI` の `type` を読まずに、下の文から書いた。照合は、PDF の頁を 200 dpi で描画し、該当の行を切り出して目で読んだ。判定はすべて「本番と一致」。水準は B（原典の頁で確認。測定の詳細は書かれていない）。
+
+| 座位 | 頁 | 原文（短い引用） | 様式 |
+|---|---|---|---|
+| parblue（aqua） | p.299 | "This mutation is an allele of the bl-locus and inherits autosomal recessive." | 劣性・複対立 |
+| parblue（turquoise） | p.311 | "This turquoise mutation inherits autosomal recessive and is an allele of the bl-locus." | 劣性・複対立 |
+| parblue（aqua × turquoise） | p.313 | "do not produce green birds split aqua and turquoise, but an intermediate colour" | 別の見た目 |
+| dark | p.276 | "a bird can never be split for a dark factor since the inheritance is autosomal incomplete dominant" | 不完全優性 |
+| violet | p.551 | "Violet is an autosomal incomplete dominant mutation" | 不完全優性 |
+| fallow_pale | p.483 | "which we call pale fallow. In this autosomal recessive mutation" | 劣性 |
+| fallow_bronze | p.477 | "The bronze fallow phenotype results because of an autosomal recessive mutation" | 劣性 |
+| pied_dom | p.501 | "no clear visual difference between single factored and double factored pied birds. Hence this mutation is not considered as incomplete dominant but simply as dominant." | 優性 |
+| pied_rec | p.514 | "The inheritance is of course autosomal recessive." | 劣性 |
+| dilute | p.461 | "The inheritance of dilute is autosomal recessive." | 劣性 |
+| edged（マーブルド） | p.452 | "Marbled is an autosomal recessive eumelanin mutation" | 劣性 |
+| orangeface | p.319 | "the orange face factor is considered autosomal recessive in Europe" | 劣性 |
+| pale_headed | p.325 | "The inheritance of pale headed is incomplete dominant" | 不完全優性 |
+| ino（SL ino） | p.387 | "This SL ino or sex-linked recessive ino mutant" | 伴性劣性 |
+| ino（pallid） | p.397 | "Pallid is an SL recessive mutation … This mutation is an allele of the SL ino gene." | 伴性劣性・複対立 |
+| opaline | p.331 | "Opaline is a sex-linked recessive mutation" | 伴性劣性 |
+| cinnamon | p.409 | "Cinnamon is a sex-linked recessive mutation" | 伴性劣性 |
+
+注: 本番の `edged` 座位はマーブルド（p.452）にあたる。p.525 の "Dominant edged is an autosomal incomplete dominant mutation" は別の変異で、本番には座位がない。
+
 ## 原典の誤記・内部の食い違い（確認できたもの）
 
 | 箇所 | 内容 | 確認 |

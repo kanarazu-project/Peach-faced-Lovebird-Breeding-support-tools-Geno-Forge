@@ -29,7 +29,7 @@ SAME_LOOK = {'pied_dom': [('+', 'Pi'), ('Pi', 'Pi')]}
 # 座位ごとの遺伝様式（出典の本文から書く。本番の LOCI の type は読まない）。値は（様式、野生型のアレル、出典の頁）。
 #   recessive: 変異アレルが2つそろうと見た目に出る（伴性のメスは1つ）。アレルが複数ある座位では、違う変異アレル2つの組は中間の別の見た目になる。
 #   incomplete: 1因子（SF）と2因子（DF）がどちらも見た目に出て、互いに違う。   dominant: 1因子で見た目に出て、2因子と区別できない。
-# 出典: Van den Abeele (2016) Lovebirds Compendium。頁は印刷された頁番号。
+# 出典: Van den Abeele (2016) Lovebirds Compendium。頁は印刷された頁番号。引用は14座位とも頁の画像で照合した（2026-12-05。docs/audit-compendium.md）。
 REF_MODES = {
     'parblue': ('recessive', '+', 'p.299 aqua・p.311 turquoise "inherits autosomal recessive and is an allele of the bl-locus"、p.313 aqua × turquoise は "an intermediate colour"（AquaTurquoise）'),
     'dark': ('incomplete', 'd', 'p.276 "a bird can never be split for a dark factor since the inheritance is autosomal incomplete dominant"'),
