@@ -16,6 +16,8 @@ $out['vocab'] = [
     'fields' => GeneticsCalculator::LOCUS_FIELDS,
     'groups' => array_map(fn($g) => $g['loci'], AgapornisLoci::LINKAGE_GROUPS),
     'rates' => AgapornisLoci::RECOMBINATION_RATES,
+    // 本番が各遺伝子型に当てた見た目（アレルの並び → 表現型の形。野生型と同じ見た目は null）
+    'looks' => array_map(fn($l) => array_values(array_map(fn($g) => [$g['alleles'], $g['phenoForm']], $l['genotypes'])), $data['loci']),
 ];
 
 $calc = new GeneticsCalculator();

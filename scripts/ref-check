@@ -26,6 +26,38 @@ PHASE_PARAM = {'Z_linked': 'z_phase', 'autosomal_1': 'a1_phase'}
 # 見た目で区別できない遺伝子型（繁殖計画の「目標の色が出た」の判定にだけ使う）。優性パイドは1因子と2因子が同じ色の定義に入る。
 SAME_LOOK = {'pied_dom': [('+', 'Pi'), ('Pi', 'Pi')]}
 
+# 座位ごとの遺伝様式（出典の本文から書く。本番の LOCI の type は読まない）。値は（様式、野生型のアレル、出典の頁）。
+#   recessive: 変異アレルが2つそろうと見た目に出る（伴性のメスは1つ）。アレルが複数ある座位では、違う変異アレル2つの組は中間の別の見た目になる。
+#   incomplete: 1因子（SF）と2因子（DF）がどちらも見た目に出て、互いに違う。   dominant: 1因子で見た目に出て、2因子と区別できない。
+# 出典: Van den Abeele (2016) Lovebirds Compendium。頁は印刷された頁番号。
+REF_MODES = {
+    'parblue': ('recessive', '+', 'p.299 aqua・p.311 turquoise "inherits autosomal recessive and is an allele of the bl-locus"、p.313 aqua × turquoise は "an intermediate colour"（AquaTurquoise）'),
+    'dark': ('incomplete', 'd', 'p.276 "a bird can never be split for a dark factor since the inheritance is autosomal incomplete dominant"'),
+    'violet': ('incomplete', 'v', 'p.551 "Violet is an autosomal incomplete dominant mutation"'),
+    'fallow_pale': ('recessive', '+', 'p.483 "Pale fallow … In this autosomal recessive mutation"'),
+    'fallow_bronze': ('recessive', '+', 'p.477 "The bronze fallow phenotype results because of an autosomal recessive mutation"'),
+    'pied_dom': ('dominant', '+', 'p.501 "no clear visual difference between single factored and double factored pied birds. Hence … simply as dominant"'),
+    'pied_rec': ('recessive', '+', 'p.514 recessive pied "The inheritance is of course autosomal recessive"'),
+    'dilute': ('recessive', '+', 'p.461 "The inheritance of dilute is autosomal recessive"'),
+    'edged': ('recessive', '+', 'p.452 "Marbled is an autosomal recessive eumelanin mutation"（本番の edged 座位はマーブルドにあたる。p.525 のドミナントエッジドとは別の変異）'),
+    'orangeface': ('recessive', '+', 'p.319 "the orange face factor is considered autosomal recessive in Europe"'),
+    'pale_headed': ('incomplete', '+', 'p.325 "The inheritance of pale headed is incomplete dominant … a clear difference in the mask colour of the single and double factored"'),
+    'ino': ('recessive', '+', 'p.387 SL ino "sex-linked recessive"、p.397 "Pallid is an SL recessive mutation … an allele of the SL ino gene"、pp.397–399 pallid と ino の組は中間の色'),
+    'opaline': ('recessive', '+', 'p.331 "Opaline is a sex-linked recessive mutation"'),
+    'cinnamon': ('recessive', '+', 'p.409 "Cinnamon is a sex-linked recessive mutation"'),
+}
+# 性染色体（Z）に載る座位（出典 p.231 の組換え率の表に並ぶ3つ。上の頁の "sex-linked" とも一致）
+REF_SEX_LINKED = {'cinnamon', 'ino', 'opaline'}
+
+def ref_look(locus, alleles):
+    """遺伝子型（アレルの並び。伴性のメスは1つ）の、その座位での見た目。野生型と同じ見た目なら None"""
+    mode, wild, _ = REF_MODES[locus]
+    pair = tuple(alleles) * 2 if len(alleles) == 1 else tuple(alleles)
+    mutant = tuple(sorted(a for a in pair if a != wild))
+    if mode == 'recessive': return mutant if len(mutant) == 2 else None
+    if mode == 'incomplete': return mutant or None
+    return mutant[:1] or None
+
 def php(request):
     p = subprocess.run(['php', 'scripts/ref-dump.php'], input=json.dumps(request), capture_output=True, text=True, cwd=root)
     if p.returncode != 0 or not p.stdout.startswith('{'):
@@ -168,6 +200,18 @@ for g, (loci, rates) in REF_GROUPS.items():
     check('前提: 連鎖群の座位の並び', V['groups'][g] == loci, f'{g} {V["groups"][g]}')
     for i, r in enumerate(rates):
         check('前提: 隣り合う座位の組換え率', abs(V['rates'][f'{loci[i]}-{loci[i+1]}'] - r) < EPS, f'{loci[i]}-{loci[i+1]}')
+# 遺伝様式: 本番が各遺伝子型に当てた見た目（phenoForm）の分け方が、出典から書いた様式の分け方と同じ（同じ見た目 ⇔ 同じ見た目、野生型と同じ ⇔ 野生型と同じ）
+check('様式: 座位の一覧が出典から書いた表と同じ', set(LOCI) == set(REF_MODES), str(sorted(set(LOCI) ^ set(REF_MODES))))
+for l in set(LOCI) & set(REF_MODES):
+    check('様式: 野生型のアレル', LOCI[l]['wild'] == REF_MODES[l][1], f"{l} {LOCI[l]['wild']}")
+    check('様式: 性染色体に載る座位', LOCI[l]['sexLinked'] == (l in REF_SEX_LINKED), l)
+    seen = {}
+    for alleles, form in V['looks'][l]:
+        want = ref_look(l, alleles)
+        check('様式: 野生型と同じ見た目かどうか', (form is None) == (want is None), f'{l} {alleles} 本番 {form} 参照 {want}')
+        if want is not None and form is not None:
+            check('様式: 同じ見た目の遺伝子型は同じ形', seen.setdefault(('ref', want), form) == form, f'{l} {alleles} 本番 {form}')
+            check('様式: 違う見た目の遺伝子型は違う形', seen.setdefault(('prod', form), want) == want, f'{l} {alleles} 本番 {form} 参照 {want}')
 r1, r2 = REF_GROUPS['Z_linked'][1]
 check('前提: cin–op の組換え率が出典の値（33%）', abs(V['rates']['cinnamon-opaline'] - REF_OUTER['Z_linked']) < EPS, str(V['rates']['cinnamon-opaline']))
 
