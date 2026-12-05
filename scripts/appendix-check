@@ -2,106 +2,169 @@
 # 出典（Lovebirds Compendium）の付録の交配表（pp.638–763）を、本番の交配計算と突き合わせる。
 # 表の文字起こし（書籍の本文なのでリポジトリには入れない。既定の場所は local/Lovebirds_Crossing_Tables_OCR.txt）を読み、
 # 「親 × 親」と「N% probability of 子」の行を遺伝子型に直して、scripts/ref-dump.php 経由で本番の結果と比べる。
-# 表の置き換え語は、SL recessive mutant → オパーリン、(autosomal recessive) mutant → ダイリュート、SF / DF dominant mutant → ドミナントパイド、
-# aqua・turquoise・blue → パーブルー座位の変異アレル1つ、として計算する（遺伝子型の割合は、どの変異を当てても同じ）。
-# 読めなかった表（段組みの崩れ・誤読）は数えて報告し、照合には使わない。文字起こしが無ければ SKIP。agent-check には入れていない。
+# 表の置き換え語は、SL recessive mutant・opaline → オパーリン、(autosomal recessive) mutant → ダイリュート、SF / DF dominant mutant → ドミナントパイド、
+# SF / DF pale headed → ペールヘッド、orange face → オレンジフェイス、aqua・turquoise・blue → パーブルー座位の変異アレル1つ、として計算する
+# （遺伝子型の割合は、同じ様式ならどの変異を当てても同じ）。
+# 文字起こしの誤読の直し方（計算結果は見ない）: 名前は、付録の凡例の語に1文字違いの語と、/ が別の字に化けた・落ちた箇所だけを直す。
+#   数字は、表の和が100にならないときに限り、先頭の 4↔1・小数点の脱落の候補のうち「よく出る値」で和が100になる組が1通りのものを採る。
+# 照合の段階: 全行（名前も数字も読めた表）／読み直し（数字を和の制約で読み直した表）／部分（読めた行だけ。表として合ったとは数えない）。
+# 行と合わない見出し・成り立たない見出し（type があるのにダーク1因子でない）は、親の記述を1か所変えると合うかを探して原因を切り分ける。
+# 頁の画像で原典の誤植と確かめた表は KNOWN_MISPRINTS に置く（NG にしない）。それ以外の不一致があれば NG・終了コード 1。
+# 文字起こしが無ければ SKIP。agent-check には入れていない。
 # 使い方: bash scripts/appendix-check [文字起こしのパス]
+#   APPENDIX_CROPS=<PDF のパス>,<出力先> を付けると、疑いのある見出しのあたりを頁の画像から切り出す（目で読む用。Pillow と pdfimages が要る）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 src="${1:-local/Lovebirds_Crossing_Tables_OCR.txt}"
 [ -f "$src" ] || { echo "SKIP appendix-check: 文字起こしが無い（$src）"; exit 0; }
 exec python3 -I - "$root" "$src" <<'PY'
-import re,sys,json,subprocess,collections
+import re,sys,json,subprocess,collections,os
 ROOT,SRC=sys.argv[1],sys.argv[2]
+
+ROWRE=re.compile(r'^([\dOoIl][\dOoIl.,]*)\s*[%7]?\s*%?\s*(?:probab\w*\s+o\w\s+)?(.*)$', re.I)
 def load(path):
+    """文字起こし → 表の並び。表 = 見出し（親 × 親）と行（確率・子の名前）。見出し・行の後ろの折り返し行は cont に取っておき、名前を読むときに試す"""
     t=open(path,encoding='utf-8-sig').read()
     parts=re.split(r'===== BOOK PAGE (\d+) =====', t)
-    tables=[]; cur=None; appendix='?'
+    tables=[]; cur=None
     for i in range(1,len(parts),2):
         pg=int(parts[i])
-        # 行の折り返しをつなぐ: 「%」で始まらず、見出しでもない短い続き行（"(females)" など）
-        lines=[l.strip() for l in parts[i+1].split('\n')]
-        for l in lines:
-            if not l: continue
-            m=re.match(r'APPENDIX\s+(\S+)', l)
-            if m: continue
+        body=[x for x in parts[i+1].split('\n') if x.strip()]
+        for li,l in enumerate(body):
+            l=l.strip()
+            if not l or re.match(r'APPENDIX\s+\S+', l) or re.match(r'^\d{3}$', l) or re.search(r'lovebirds compendium', l, re.I): continue
             l2=l.lstrip("‘'’`“\"|.,:;*-—_~ ").replace('‘','').replace('’','')
-            pm=re.match(r'^([\dOoIl][\dOoIl.,]*)\s*[%7]?\s*%?\s*probab\w*\s+of\s+(.*)$', l2, re.I)
-            if pm and cur is not None:
-                num=pm.group(1).replace(',','.').replace('O','0').replace('o','0').replace('I','1').replace('l','1')
-                try: v=float(num)
-                except: v=None
-                cur['rows'].append([v, pm.group(2).strip(), l]); continue
+            pm=ROWRE.match(l2)
+            if pm and cur is not None and (re.search(r'probab', l2, re.I) or re.match(r'^100\s*%', l2)):
+                cur['rows'].append({'raw':pm.group(1), 'name':pm.group(2).strip(), 'cont':[]}); continue
             if re.search(r'\s[x×]\s', l2) and '%' not in l2 and len(l2)<150 and not re.search(r'probab', l2, re.I):
-                cur={'page':pg,'header':l2,'rows':[]}; tables.append(cur); continue
-            # 続き行
-            if cur is not None and cur['rows'] and len(l2)<60 and not re.match(r'^\d+$', l2):
-                cur['rows'][-1][1]+=' '+l2
+                cur={'page':pg,'header':l2,'hcont':[],'rows':[],'frac':li/len(body)}; tables.append(cur); continue
+            if cur is not None and len(l2)<60:
+                (cur['rows'][-1]['cont'] if cur['rows'] else cur['hcont']).append(l2)
     return tables
 
 tb=load(SRC)
 
-
+# ---- 名前の読み方: 語彙は付録の凡例の語だけ。誤読は「語彙の語に1文字違い」「/ が別の字に化けた」だけを直す（計算結果は見ない） ----
+VOCAB=['green','aqua','turquoise','blue','type','sl','recessive','mutant','sf','df','dominant','pale','headed','orange','face','opaline','males','females','d','dd','1','2']
+def near(a,b):
+    """1文字の置換・脱落・挿入まで（4文字以下の語は完全一致だけ）"""
+    if a==b: return True
+    if len(b)<=4 or abs(len(a)-len(b))>1: return False
+    if len(a)==len(b): return sum(x!=y for x,y in zip(a,b))==1
+    s,l=(a,b) if len(a)<len(b) else (b,a)
+    return any(l[:k]+l[k+1:]==s for k in range(len(l)))
+def word(tok):
+    if tok in VOCAB: return tok
+    if tok in ('o','0'): return 'd'
+    if tok in ('biue','bive','blve','bjue','biue'): return 'blue'
+    if tok in ('aqus','agua','aquo'): return 'aqua'
+    if tok in ('4',): return '1'
+    if tok in ('oo','00','od','do','0d','d0','0o','o0'): return 'dd'
+    if tok in ('t','i','l','|','!'): return '1'
+    if tok in ('mutation','mutants'): return 'mutant'
+    if tok in ('st','si','s1','5l'): return 'sl'
+    c=[v for v in VOCAB if near(tok,v)]
+    return c[0] if len(c)==1 else None
+def fix_token(tok):
+    """1語 → 語彙の語の並び（/ 区切りを含む）。読めなければ None"""
+    if tok in VOCAB: return tok
+    # D・DD が色の語にくっついたもの（Dgreen・DDblue・Oaqua）。1文字違いの照合より先に見る（Dgreen を green と読まない）
+    m=re.match(r'^([do0]{1,2})(.{4,})$', tok)
+    if m and word(m.group(2)) in ('green','aqua','turquoise','blue'): return ('d' if len(m.group(1))==1 else 'dd')+' '+word(m.group(2))
+    if m and m.group(2)[:5] in ('green','greer','greea') and len(m.group(2))>6:
+        rest=fix_token(m.group(2))
+        if rest and rest.startswith('green/'): return ('d' if len(m.group(1))==1 else 'dd')+' '+rest
+    w=word(tok)
+    if w: return w
+    if tok.startswith('sl') and word(tok[2:])=='recessive': return 'sl recessive'
+    # 「type 2/mutant」の / が化けたもの（2imutant・timutant・2mutant）
+    m=re.match(r'^([12ti4l])[il!|v]?(mutant)$', tok)
+    if m: return word(m.group(1))+'/mutant'
+    # / が i・l・V・! などに化けて2語がつながったもの、または / が落ちたもの
+    for k in range(2,len(tok)-1):
+        for junk in (0,1):
+            a,b=word(tok[:k]),word(tok[k+junk:])
+            if a and b and len(tok[:k])>=3 and len(tok[k+junk:])>=2: return a+'/'+b
+    return None
 def clean(s):
-    s=s.lower()
-    s=re.sub(r'lovebirds compendium.*$','',s)
-    s=re.sub(r'\b(sl|si|st)[._]?\s+recessive','sl recessive',s)
-    s=re.sub(r'gree[rn]?[vu/l|]\s*(?=[a-z])','green/',s)
-    s=re.sub(r'\s*/\s*','/',s)
-    s=re.sub(r'type\s*([12])',r'type \1',s)
-    s=re.sub(r'\s+',' ',s).strip(" .,;:'\"")
-    return s
-BASE={'green':0,'aqua':2,'turquoise':2,'blue':2}
+    s=s.lower().replace('.',' ').replace(',',' ').replace('=',' ')
+    s=re.sub(r'\bof (?=dominant|pale)','df ',s)   # OF dominant mutant = DF（D が O に化けた）。orange face は略さずに書かれている
+    s=re.sub(r'[\(\{\[]\s*(fe\w*|ma\w*)\s*[\)\}\]]?', lambda m: ' ('+('females' if m.group(1).startswith('fe') else 'males')+')', s)
+    s=re.sub(r'\b(fe)?males\)', lambda m: '('+m.group(0), s) if '(' not in s else s
+    out=[]
+    for chunk in s.split():
+        sex=re.match(r'^\((females|males)\)$', chunk)
+        if sex: out.append(chunk); continue
+        segs=[]
+        for seg in chunk.split('/'):
+            if seg=='': segs.append(''); continue
+            f=fix_token(seg.strip("'\"`:;*_-~|"))
+            if f is None: return None
+            segs.append(f)
+        out.append('/'.join(segs))
+    s=' '.join(out)
+    s=re.sub(r'\bface (?=dominant)','df ',s) if False else s
+    s=re.sub(r'\s*/\s*','/',s); s=re.sub(r'type\s*/?\s*([12])',r'type \1',s)
+    return re.sub(r'\s+',' ',s).strip(' /')
 def parse_bird(name):
     """名前 → 記述子。読めなければ None"""
+    if 'probab' in name.lower() or '%' in name: return None
     s=clean(name)
-    if 'probab' in s or '%' in s: return None
+    if not s: return None
     sex=None
-    m=re.search(r'[\(\{\[]\s*(fe\w*|m\w*)\s*[\)\}\]]?\s*$', s)
-    if m:
-        w=m.group(1); sex='female' if w.startswith('fe') else ('male' if w.startswith('m') else None)
-        if sex is None: return None
-        s=s[:m.start()].strip()
+    m=re.search(r'\((females|males)\)$', s)
+    if m: sex=m.group(1)[:-1]; s=s[:m.start()].strip()
+    if '(' in s: return None
     parts=s.split('/')
-    head=parts[0]; d=dict(sex=sex,pb=0,dark=0,type=None,slr=0,ar=0,ad=0,of=0,ph=0,allele=None)
-    toks=head
+    d=dict(sex=sex,pb=0,dark=0,type=None,slr=0,ar=0,ad=0,of=0,ph=0,allele=None)
+    toks=parts[0]
     while True:
         m=re.match(r'^(sl recessive mutant|(sf|df) dominant mutant|(sf|df) pale headed|orange face|opaline|mutant)\s+', toks)
         if not m: break
-        w=m.group(1)
-        if w=='sl recessive mutant' or w=='opaline':
-            if d['slr']: return None
-            d['slr']=2
-        elif w.endswith('dominant mutant'): d['ad']=1 if w.startswith('sf') else 2
-        elif w.endswith('pale headed'): d['ph']=1 if w.startswith('sf') else 2
-        elif w=='orange face': d['of']=2
-        elif w=='mutant': d['ar']=2
+        w=m.group(1); key={'sl recessive mutant':'slr','opaline':'slr','orange face':'of','mutant':'ar'}.get(w) or ('ad' if 'dominant' in w else 'ph')
+        if d[key]: return None
+        d[key]=(1 if w.startswith('sf') else 2)
         toks=toks[m.end():]
     m=re.match(r'^(dd |d )?(green|aqua|turquoise|blue)$', toks)
     if not m: return None
     d['dark']={'dd ':2,'d ':1,None:0}[m.group(1)]
-    base=m.group(2)
-    if base!='green': d['pb']=2; d['allele']=base
+    if m.group(2)!='green': d['pb']=2; d['allele']=m.group(2)
     for p in parts[1:]:
-        p=p.strip()
         m=re.match(r'^(aqua|turquoise|blue)( type ([12]))?$', p)
         if m:
             if d['pb']: return None
             d['pb']=1; d['allele']=m.group(1); d['type']=int(m.group(3)) if m.group(3) else None; continue
-        if p in ('sl recessive mutant','opaline'):
-            if d['slr']: return None
-            d['slr']=1; continue
-        if p=='mutant':
-            if d['ar']: return None
-            d['ar']=1; continue
-        if p=='orange face':
-            if d['of']: return None
-            d['of']=1; continue
+        key={'sl recessive mutant':'slr','opaline':'slr','mutant':'ar','orange face':'of'}.get(p)
+        if key:
+            if d[key]: return None
+            d[key]=1; continue
         m=re.match(r'^type ([12])$', p)
-        if m and d['pb']==1: d['type']=int(m.group(1)); continue
+        if m and d['pb']==1 and d['type'] is None: d['type']=int(m.group(1)); continue
         return None
     if d['sex']=='female' and d['slr']==1: return None
+    # 相（type）は「ダーク1因子＋パーブルーのスプリット」の個体にしか意味が無い。それ以外に type が付いた名前は、成り立たない記述として印を付ける
+    d['invalid']=d['type'] is not None and not (d['dark']==1 and d['pb']==1)
     return d
+def parse_with_cont(name, cont):
+    """名前の後ろの折り返し行（最大2行）をつないで読む。長くつないだものから試し、読めた最初のものを採る。
+    行末が / ・! ・- で切れている名前は、つながずには読まない"""
+    for k in (2,1,0):
+        if len(cont)<k: continue
+        if k==0 and re.search(r'[/!\-]$', name.strip()): return None
+        base=name.strip()
+        joined=(base[:-1] if base.endswith('-') else (base[:-1]+'/' if base.endswith('!') else base)+('' if base.endswith('/') else ' '))+' '.join(cont[:k]) if k else base
+        j=parse_bird(joined)
+        if j is not None: return j
+        # 行末の / が落ちた折り返し（「… D green」＋「aqua type 2」）
+        if k and not re.search(r'[/!\-]$', base):
+            j=parse_bird(base+'/'+' '.join(cont[:k]))
+            if j is not None: return j
+    return None
 
+# ---- 数字の読み方 ----
+def num(raw):
+    try: return float(raw.replace(',','.').replace('O','0').replace('o','0').replace('I','1').replace('l','1'))
+    except ValueError: return None
 V=json.loads(subprocess.run(['php','scripts/ref-dump.php'],input='{}',capture_output=True,text=True,cwd=ROOT).stdout)['vocab']
 W=lambda l: V['loci'][l]['wild']
 M=lambda l: [a for a in V['loci'][l]['alleles'] if a!=W(l)][-1]
@@ -144,56 +207,173 @@ def matches(book, eng):
     if book['type'] is not None and book['type']!=eng['type']: return False
     return True
 
-stats=collections.Counter(); jobs={}; meta={}
+
+def alts(raw):
+    """誤読の候補: 先頭の 4 は 1 の誤読（4→1、または余分な 4）、小数点の脱落。計算結果は見ない"""
+    seen={raw}; frontier=[raw]
+    for _ in range(2):
+        nxt=[]
+        for r in frontier:
+            c=[]
+            if r.startswith('4'): c+=['1'+r[1:], r[1:]]
+            if '.' not in r and ',' not in r and len(r)>=3: c+=[r[:k]+'.'+r[k:] for k in range(1,len(r))]
+            if re.match(r'^\d{3,}\.\d+$', r): c+=[r[1:]]
+            for x in c:
+                if x and x not in seen: seen.add(x); nxt.append(x)
+        frontier=nxt
+    return [v for v in {num(x) for x in seen} if v is not None and 0<v<=100]
+COMMON={num(k) for k,v in collections.Counter(r['raw'] for t in tb for r in t['rows']).items() if v>=150}
+def repair(raws):
+    """和が100にならない表: 「よく出る値」でない数字だけを候補に置き換え、和が100になる組が1通りならそれを採る"""
+    vals=[num(r) for r in raws]
+    opts=[]
+    for r,v in zip(raws,vals):
+        if v in COMMON and v!=42.5: opts.append([v])
+        else:
+            a=[x for x in alts(r) if x in COMMON]
+            if not a: return None
+            opts.append(sorted(set(a)))
+    n=1
+    for o in opts: n*=len(o)
+    if n>4096: return None
+    import itertools
+    sols={c for c in itertools.product(*opts) if abs(sum(c)-100)<0.3}
+    return list(sols.pop()) if len(sols)==1 else None
+
+
+def run(jobs):
+    res={}; ids=list(jobs)
+    for k in range(0,len(ids),300):
+        p=subprocess.run(['php','scripts/ref-dump.php'],input=json.dumps({'crosses':{i:jobs[i] for i in ids[k:k+300]}}),capture_output=True,text=True,cwd=ROOT)
+        res.update(json.loads(p.stdout)['crosses'])
+    return res
+def job(pm,pf):
+    im,if_=to_input(pm,'male'),to_input(pf,'female')
+    if im is None or if_ is None: return None
+    return {**{f'f_{k}':v for k,v in im.items()}, **{f'm_{k}':v for k,v in if_.items()}}
+TOL=0.06
+def judge(rows, r):
+    """表の行（数字・記述子）と本番の結果 → ('full'|'repaired'|'partial'|'none', 一致したか, 本の値, 計算の値)"""
+    eng=[(engine_desc(s,g),p*100) for s,g,p in r['genotype']]
+    names_ok=all(b is not None for _,b,_ in rows); nums_ok=all(v is not None for v,_,_ in rows)
+    hits=[[j for j,(v,b,_) in enumerate(rows) if b is not None and matches(b,e)] for e,_ in eng]
+    if names_ok and all(len(h)==1 for h in hits):
+        got=[0.0]*len(rows)
+        for h,(e,p) in zip(hits,eng): got[h[0]]+=p
+        if nums_ok and abs(sum(v for v,_,_ in rows)-100)<=0.6:
+            return 'full', max(abs(g-x[0]) for g,x in zip(got,rows))<TOL, [x[0] for x in rows], got
+        fixed=repair([x[2]['raw'] for x in rows])
+        if fixed is not None: return 'repaired', max(abs(g-v) for g,v in zip(got,fixed))<TOL, fixed, got
+    # 部分照合: 名前と数字が読めた行だけ。その行の記述子に合う計算結果の確率の和と比べる（他の行と記述子が重なる行は使わない）
+    book=[]; calc=[]
+    for j,(v,b,_) in enumerate(rows):
+        if v is None or b is None: continue
+        if any(k!=j and b2 is not None and any(matches(b,e) and matches(b2,e) for e,_ in eng) for k,(v2,b2,_) in enumerate(rows)): continue
+        book.append(v); calc.append(sum(p for e,p in eng if matches(b,e)))
+    if not book: return 'none', False, [], []
+    return 'partial', all(abs(v-x)<TOL for v,x in zip(book,calc)), book, calc
+def read_rows(t):
+    rows=[[num(r['raw']),parse_with_cont(r['name'],r['cont']),r] for r in t['rows']]
+    for x in rows:
+        if x[1] is not None and x[1]['invalid']: x[1]=None
+    return rows
+
+stats=collections.Counter(); jobs={}; meta={}; INVALID=[]
 for i,t in enumerate(tb):
-    if not t['rows']: stats['表に行が無い（段組みの崩れ）']+=1; continue
-    if any(r[0] is None for r in t['rows']) or abs(sum(r[0] for r in t['rows'])-100)>0.6: stats['確率の和が100でない（段組みの崩れ・誤読）']+=1; continue
     hp=re.split(r'\s[x×]\s', t['header'])
     if len(hp)!=2: stats['見出しが読めない']+=1; continue
-    pm,pf=parse_bird(hp[0]),parse_bird(hp[1])
+    pm,pf=parse_bird(hp[0]),parse_with_cont(hp[1],t['hcont'])
     if pm is None or pf is None: stats['親の名前が読めない']+=1; continue
-    als={x['allele'] for x in (pm,pf) if x['allele']}
-    rows=[(v,parse_bird(n)) for v,n,_ in t['rows']]
-    if any(r[1] is None for r in rows): stats['子の名前が読めない']+=1; continue
-    als|={r[1]['allele'] for r in rows if r[1]['allele']}
+    if not t['rows']: stats['表に行が無い']+=1; continue
+    rows=read_rows(t)
+    als={x['allele'] for x in (pm,pf) if x['allele']}|{r[1]['allele'] for r in rows if r[1] and r[1]['allele']}
     if len(als)>1: stats['パーブルーのアレルが2種類（対象外）']+=1; continue
-    im,if_=to_input(pm,'male'),to_input(pf,'female')
-    if im is None or if_ is None: stats['親の相（type）や性別が決まらない']+=1; continue
-    jobs[f't{i}']={**{f'f_{k}':v for k,v in im.items()}, **{f'm_{k}':v for k,v in if_.items()}}
-    meta[f't{i}']=(t,rows)
-print('照合に回す表:',len(jobs),'/',len(tb))
-ids=list(jobs); res={}
-for k in range(0,len(ids),300):
-    chunk={i:jobs[i] for i in ids[k:k+300]}
-    p=subprocess.run(['php','scripts/ref-dump.php'],input=json.dumps({'crosses':chunk}),capture_output=True,text=True,cwd=ROOT)
-    res.update(json.loads(p.stdout)['crosses'])
-ok=0; bad=[]; byapp=collections.Counter(); badpages=collections.Counter()
+    t['allele']=next(iter(als), None); t['parents']=(pm,pf)
+    if pm['invalid'] or pf['invalid']: INVALID.append((t,rows)); continue
+    j=job(pm,pf)
+    if j is None: stats['親の相（type）や性別が決まらない']+=1; continue
+    jobs[f't{i}']=j; meta[f't{i}']=(t,rows)
+res=run(jobs)
+out=collections.defaultdict(list); rows_ok=rows_bad=0; badrows=collections.Counter()
+def digits(v): return ('%g' % v).replace('.','').lstrip('0')
+def one_char(a,b):
+    if a==b: return True
+    if len(a)==len(b): return sum(x!=y for x,y in zip(a,b))==1
+    s2,l=(a,b) if len(a)<len(b) else (b,a)
+    return len(l)-len(s2)==1 and any(l[:k]+l[k+1:]==s2 for k in range(len(l)))
 for i,(t,rows) in meta.items():
-    r=res[i]
-    if r['error']: stats['本番がエラーを返した']+=1; continue
-    eng=[(engine_desc(s,g),p*100) for s,g,p in r['genotype']]
-    got=[0.0]*len(rows); amb=False
-    for e,p in eng:
-        hit=[j for j,(v,b) in enumerate(rows) if matches(b,e)]
-        if len(hit)!=1: amb=True; break
-        got[hit[0]]+=p
-    if amb: stats['子の行と計算結果が1対1に対応しない（行の欠け・重複）']+=1; continue
-    diff=max(abs(got[j]-rows[j][0]) for j in range(len(rows)))
-    if diff<0.06: ok+=1; byapp[t['page']]+=1
-    else: bad.append((diff,t,rows,got)); badpages[t['page']]+=1
-print('一致:',ok,' 不一致:',len(bad))
+    if res[i]['error']: stats['本番がエラーを返した']+=1; continue
+    kind,ok,book,calc=judge(rows,res[i])
+    if kind=='none': stats['読めた行が無い']+=1; continue
+    out[(kind,ok)].append((t,rows,book,calc))
+    if kind=='partial':
+        for v,x in zip(book,calc):
+            if abs(v-x)<TOL: rows_ok+=1
+            else:
+                rows_bad+=1
+                badrows['計算に無い子（名前の誤読・見出しの食い違い）' if x<1e-9 else ('数字が1文字違い（誤読の型）' if one_char(digits(v),digits(round(x,4))) else 'その他')]+=1
+
+# ---- 行と合わない見出し・成り立たない見出し: 親の記述を1か所だけ変えると全行が合うかを探す（原因の切り分け。合った数には数えない） ----
+def variants(pm,pf,allele):
+    for side in (0,1):
+        p=(pm,pf)[side]
+        cand=[]
+        for dark in (0,1,2):
+            if dark!=p['dark']: cand.append(('ダーク %d→%d' % (p['dark'],dark), dict(p,dark=dark)))
+        if p['type'] in (1,2): cand.append(('type %d→%d' % (p['type'],3-p['type']), dict(p,type=3-p['type'])))
+        if p['pb']==0 and allele: cand.append(('/%s を足す' % allele, dict(p,pb=1,allele=allele)))
+        for label,q in cand:
+            for ty in ((1,2) if (q['dark']==1 and q['pb']==1 and q['type'] is None) else (q['type'],)):
+                q2=dict(q,type=ty if (q['dark']==1 and q['pb']==1) else None,invalid=False)
+                yield ('父' if side==0 else '母')+': '+label+(' (type %d)' % ty if ty and q['type'] is None else ''), (q2,pf) if side==0 else (pm,q2)
+# 頁の画像で見出しを読み、原典の誤植と確かめた表（docs/audit-compendium.md）。見出しのとおりに計算すると行と合わないが、本番の誤りではない
+KNOWN_MISPRINTS={
+    (718,'DF dominant mutant D green x DD green'): '見出しの母に /aqua が無い（行は DD green/aqua の子）',
+    (728,'DF dominant mutant D green x DD green'): '見出しの母に /turquoise が無い',
+    (738,'DF dominant mutant D green x DD green'): '見出しの母に /blue が無い',
+    (731,'DF dominant mutant D green/turquoise type 2 x DF dominant'): '見出しは type 2 × type 2 だが、行の数字は type 1 × type 1 のもの',
+}
+known=lambda t: KNOWN_MISPRINTS.get((t['page'],t['header'].strip()))
+def variants2(pm,pf,allele):
+    yield from variants(pm,pf,allele)
+    if pm['type'] in (1,2) and pf['type'] in (1,2) and not pm['invalid'] and not pf['invalid']:
+        yield '父と母: type を両方入れ替える', (dict(pm,type=3-pm['type']), dict(pf,type=3-pf['type']))
+suspects=[(t,rows,'行と合わない') for t,rows,_,_ in out[('full',False)]+out[('repaired',False)]]+[(t,rows,'成り立たない見出し') for t,rows in INVALID]
+vjobs={}; vmeta={}
+for n,(t,rows,why) in enumerate(suspects):
+    for m,(label,(a,b)) in enumerate(variants2(*t['parents'],t['allele'])):
+        j=job(a,b)
+        if j: vjobs[f'v{n}_{m}']=j; vmeta[f'v{n}_{m}']=(n,label)
+vres=run(vjobs); fixes=collections.defaultdict(list); partfix=collections.defaultdict(list)
+for k,(n,label) in vmeta.items():
+    if vres[k]['error']: continue
+    kind,ok,_,_=judge(suspects[n][1],vres[k])
+    if kind in ('full','repaired') and ok: fixes[n].append(label)
+    elif kind=='partial' and ok: partfix[n].append(label+'（読めた行だけ）')
+
 for k,v in stats.most_common(): print('  対象外:',k,v)
-print('一致した表のある頁:',len(byapp),'頁（',min(byapp),'〜',max(byapp),'）')
-bad.sort(key=lambda x:-x[0])
-cl=collections.Counter()
-for diff,t,rows,got in bad:
-    # 差の型: 1行だけ違う（誤読の疑い）か、複数行が違うか
-    nd=sum(1 for j in range(len(rows)) if abs(got[j]-rows[j][0])>=0.06)
-    cl['1行だけ違う' if nd==1 else ('2行が入れ替わり' if nd==2 else '3行以上が違う')]+=1
-print('不一致の型:',dict(cl))
-for diff,t,rows,got in bad[:20]:
-    print(t['page'],'|',t['header'][:70],'| 差',round(diff,3))
-    print('    本:',[r[0] for r in rows][:14]); print('    計:',[round(x,3) for x in got][:14])
-print(('OK' if not bad else 'NG')+f'   appendix-check: 照合できた表 {ok+len(bad)} / {len(tb)}、一致 {ok}、不一致 {len(bad)}')
+F,FB,R_,RB,P,PB=(len(out[k]) for k in (('full',True),('full',False),('repaired',True),('repaired',False),('partial',True),('partial',False)))
+print(f'全行を照合: 一致 {F}、不一致 {FB}')
+print(f'数字を和の制約で読み直して全行を照合: 一致 {R_}、不一致 {RB}')
+print(f'読めた行だけを照合（部分）: 読めた行が全て一致 {P} 表、1行以上が不一致 {PB} 表（行: 一致 {rows_ok}、不一致 {rows_bad}）')
+print('  部分照合で不一致の行の型:',dict(badrows))
+print(f'見出しの記述が成り立たない（type があるのにダーク1因子でない）: {len(INVALID)} 表')
+print('行と合わない見出し・成り立たない見出しの切り分け（親の記述を1か所変えると全行が合う変え方。type は両親同時の入れ替えも試す）:')
+for n,(t,rows,why) in sorted(enumerate(suspects), key=lambda x:(x[1][0]['page'],x[0])):
+    print(f"  p.{t['page']} [{why}{'・既知の誤植: '+known(t) if known(t) else ''}] {t['header']} {' '.join(t['hcont'][:1])} → {' / '.join(fixes[n] or partfix[n]) if (fixes[n] or partfix[n]) else '1か所の変更では合わない'}")
+if os.environ.get('APPENDIX_CROPS'):
+    # 頁の画像から、疑いのある見出しのあたりを切り出す（目で読むため）。PDF の頁 = 印刷の頁 − 1（付録）
+    from PIL import Image
+    pdf,outdir=os.environ['APPENDIX_CROPS'].split(',')
+    for n,(t,rows,why) in sorted(enumerate(suspects), key=lambda x:(x[1][0]['page'],x[1][0]['frac'])):
+        raw=f"{outdir}/raw{t['page']}"
+        if not os.path.exists(raw+'-000.jpg'): subprocess.run(['pdfimages','-f',str(t['page']-1),'-l',str(t['page']-1),'-j',pdf,raw],check=True)
+        im=Image.open(raw+'-000.jpg'); W,H=im.size; col=min(2,int(t['frac']*3)); y=(t['frac']*3-col)*H
+        x0=int(W*(0.05+col*0.31)); c=im.crop((x0,int(max(0,y-95)),int(min(W,x0+W*0.33)),int(min(H,y+95)))).resize((int(W*0.33)*4,190*4),Image.LANCZOS)
+        c.save(f"{outdir}/s_{t['page']}_{int(t['frac']*1000):03d}.png")
+pages=sorted({t['page'] for k in (('full',True),('repaired',True)) for t,_,_,_ in out[k]})
+print(f'全行が一致した表のある頁: {len(pages)} 頁（{pages[0]}〜{pages[-1]}）')
+kn=sum(1 for k in (('full',False),('repaired',False)) for t,_,_,_ in out[k] if known(t)); bad=FB+RB-kn
+print(('OK' if not bad else 'NG')+f'   appendix-check: 表 {len(tb)}、全行を照合 {F+FB+R_+RB}（一致 {F+R_}、既知の原典の誤植 {kn}、不一致 {bad}）、成り立たない見出し {len(INVALID)}、部分照合 {P+PB}（読めた行が全て一致 {P}）、照合できない {sum(stats.values())}')
 sys.exit(1 if bad else 0)
 PY
