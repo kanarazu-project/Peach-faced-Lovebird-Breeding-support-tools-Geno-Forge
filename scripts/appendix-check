@@ -12,6 +12,7 @@
 # 頁の画像で原典の誤植と確かめた表は KNOWN_MISPRINTS に置く（NG にしない）。それ以外の不一致があれば NG・終了コード 1。
 # 文字起こしが無ければ SKIP。agent-check には入れていない。
 # 使い方: bash scripts/appendix-check [文字起こしのパス]
+#   APPENDIX_PAGES=1 を付けると、頁ごとの内訳（全行・部分・照合できない表の数）を出す
 #   APPENDIX_CROPS=<PDF のパス>,<出力先> を付けると、疑いのある見出しのあたりを頁の画像から切り出す（目で読む用。Pillow と pdfimages が要る）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 src="${1:-local/Lovebirds_Crossing_Tables_OCR.txt}"
@@ -371,6 +372,20 @@ if os.environ.get('APPENDIX_CROPS'):
         im=Image.open(raw+'-000.jpg'); W,H=im.size; col=min(2,int(t['frac']*3)); y=(t['frac']*3-col)*H
         x0=int(W*(0.05+col*0.31)); c=im.crop((x0,int(max(0,y-95)),int(min(W,x0+W*0.33)),int(min(H,y+95)))).resize((int(W*0.33)*4,190*4),Image.LANCZOS)
         c.save(f"{outdir}/s_{t['page']}_{int(t['frac']*1000):03d}.png")
+if os.environ.get('APPENDIX_PAGES'):
+    # 頁ごとの内訳（どの頁が読めていないか）
+    per=collections.defaultdict(collections.Counter); seen=set()
+    for (kind,ok),lst in out.items():
+        for t,rows,book,calc in lst:
+            seen.add(id(t)); per[t['page']]['全行' if kind!='partial' else ('部分・一致' if ok else '部分・不一致')]+=1
+            if kind=='partial': per[t['page']]['不一致の行']+=sum(1 for v,x in zip(book,calc) if abs(v-x)>=TOL)
+    for t,rows in INVALID: seen.add(id(t)); per[t['page']]['成り立たない見出し']+=1
+    for t in tb:
+        per[t['page']]['表']+=1
+        if id(t) not in seen: per[t['page']]['照合できない']+=1
+    print('頁 | 表 | 全行 | 部分・一致 | 部分・不一致 | 不一致の行 | 成り立たない見出し | 照合できない')
+    for pg in sorted(per):
+        c=per[pg]; print(pg,'|',' | '.join(str(c[k]) for k in ('表','全行','部分・一致','部分・不一致','不一致の行','成り立たない見出し','照合できない')))
 pages=sorted({t['page'] for k in (('full',True),('repaired',True)) for t,_,_,_ in out[k]})
 print(f'全行が一致した表のある頁: {len(pages)} 頁（{pages[0]}〜{pages[-1]}）')
 kn=sum(1 for k in (('full',False),('repaired',False)) for t,_,_,_ in out[k] if known(t)); bad=FB+RB-kn
