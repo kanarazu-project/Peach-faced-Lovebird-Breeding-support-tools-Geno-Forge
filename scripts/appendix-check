@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# 出典（Lovebirds Compendium）の付録の交配表（pp.638–763）を、本番の交配計算と突き合わせる。
+# 表の文字起こし（書籍の本文なのでリポジトリには入れない。既定の場所は local/Lovebirds_Crossing_Tables_OCR.txt）を読み、
+# 「親 × 親」と「N% probability of 子」の行を遺伝子型に直して、scripts/ref-dump.php 経由で本番の結果と比べる。
+# 表の置き換え語は、SL recessive mutant → オパーリン、(autosomal recessive) mutant → ダイリュート、SF / DF dominant mutant → ドミナントパイド、
+# aqua・turquoise・blue → パーブルー座位の変異アレル1つ、として計算する（遺伝子型の割合は、どの変異を当てても同じ）。
+# 読めなかった表（段組みの崩れ・誤読）は数えて報告し、照合には使わない。文字起こしが無ければ SKIP。agent-check には入れていない。
+# 使い方: bash scripts/appendix-check [文字起こしのパス]
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+src="${1:-local/Lovebirds_Crossing_Tables_OCR.txt}"
+[ -f "$src" ] || { echo "SKIP appendix-check: 文字起こしが無い（$src）"; exit 0; }
+exec python3 -I - "$root" "$src" <<'PY'
+import re,sys,json,subprocess,collections
+ROOT,SRC=sys.argv[1],sys.argv[2]
+def load(path):
+    t=open(path,encoding='utf-8-sig').read()
+    parts=re.split(r'===== BOOK PAGE (\d+) =====', t)
+    tables=[]; cur=None; appendix='?'
+    for i in range(1,len(parts),2):
+        pg=int(parts[i])
+        # 行の折り返しをつなぐ: 「%」で始まらず、見出しでもない短い続き行（"(females)" など）
+        lines=[l.strip() for l in parts[i+1].split('\n')]
+        for l in lines:
+            if not l: continue
+            m=re.match(r'APPENDIX\s+(\S+)', l)
+            if m: continue
+            l2=l.lstrip("‘'’`“\"|.,:;*-—_~ ").replace('‘','').replace('’','')
+            pm=re.match(r'^([\dOoIl][\dOoIl.,]*)\s*[%7]?\s*%?\s*probab\w*\s+of\s+(.*)$', l2, re.I)
+            if pm and cur is not None:
+                num=pm.group(1).replace(',','.').replace('O','0').replace('o','0').replace('I','1').replace('l','1')
+                try: v=float(num)
+                except: v=None
+                cur['rows'].append([v, pm.group(2).strip(), l]); continue
+            if re.search(r'\s[x×]\s', l2) and '%' not in l2 and len(l2)<150 and not re.search(r'probab', l2, re.I):
+                cur={'page':pg,'header':l2,'rows':[]}; tables.append(cur); continue
+            # 続き行
+            if cur is not None and cur['rows'] and len(l2)<60 and not re.match(r'^\d+$', l2):
+                cur['rows'][-1][1]+=' '+l2
+    return tables
+
+tb=load(SRC)
+
+
+def clean(s):
+    s=s.lower()
+    s=re.sub(r'lovebirds compendium.*$','',s)
+    s=re.sub(r'\b(sl|si|st)[._]?\s+recessive','sl recessive',s)
+    s=re.sub(r'gree[rn]?[vu/l|]\s*(?=[a-z])','green/',s)
+    s=re.sub(r'\s*/\s*','/',s)
+    s=re.sub(r'type\s*([12])',r'type \1',s)
+    s=re.sub(r'\s+',' ',s).strip(" .,;:'\"")
+    return s
+BASE={'green':0,'aqua':2,'turquoise':2,'blue':2}
+def parse_bird(name):
+    """名前 → 記述子。読めなければ None"""
+    s=clean(name)
+    if 'probab' in s or '%' in s: return None
+    sex=None
+    m=re.search(r'[\(\{\[]\s*(fe\w*|m\w*)\s*[\)\}\]]?\s*$', s)
+    if m:
+        w=m.group(1); sex='female' if w.startswith('fe') else ('male' if w.startswith('m') else None)
+        if sex is None: return None
+        s=s[:m.start()].strip()
+    parts=s.split('/')
+    head=parts[0]; d=dict(sex=sex,pb=0,dark=0,type=None,slr=0,ar=0,ad=0,of=0,ph=0,allele=None)
+    toks=head
+    while True:
+        m=re.match(r'^(sl recessive mutant|(sf|df) dominant mutant|(sf|df) pale headed|orange face|opaline|mutant)\s+', toks)
+        if not m: break
+        w=m.group(1)
+        if w=='sl recessive mutant' or w=='opaline':
+            if d['slr']: return None
+            d['slr']=2
+        elif w.endswith('dominant mutant'): d['ad']=1 if w.startswith('sf') else 2
+        elif w.endswith('pale headed'): d['ph']=1 if w.startswith('sf') else 2
+        elif w=='orange face': d['of']=2
+        elif w=='mutant': d['ar']=2
+        toks=toks[m.end():]
+    m=re.match(r'^(dd |d )?(green|aqua|turquoise|blue)$', toks)
+    if not m: return None
+    d['dark']={'dd ':2,'d ':1,None:0}[m.group(1)]
+    base=m.group(2)
+    if base!='green': d['pb']=2; d['allele']=base
+    for p in parts[1:]:
+        p=p.strip()
+        m=re.match(r'^(aqua|turquoise|blue)( type ([12]))?$', p)
+        if m:
+            if d['pb']: return None
+            d['pb']=1; d['allele']=m.group(1); d['type']=int(m.group(3)) if m.group(3) else None; continue
+        if p in ('sl recessive mutant','opaline'):
+            if d['slr']: return None
+            d['slr']=1; continue
+        if p=='mutant':
+            if d['ar']: return None
+            d['ar']=1; continue
+        if p=='orange face':
+            if d['of']: return None
+            d['of']=1; continue
+        m=re.match(r'^type ([12])$', p)
+        if m and d['pb']==1: d['type']=int(m.group(1)); continue
+        return None
+    if d['sex']=='female' and d['slr']==1: return None
+    return d
+
+V=json.loads(subprocess.run(['php','scripts/ref-dump.php'],input='{}',capture_output=True,text=True,cwd=ROOT).stdout)['vocab']
+W=lambda l: V['loci'][l]['wild']
+M=lambda l: [a for a in V['loci'][l]['alleles'] if a!=W(l)][-1]
+F=V['fields']
+def geno(l, n, hemi=False):
+    """変異アレルを n 個持つ遺伝子型の表記（hemi はメスの伴性座位）"""
+    if hemi: return (M(l) if n else W(l))+'W'
+    return ''.join([W(l)]*(2-n)+[M(l)]*n) if l!='dark' else ''.join([M(l)]*n+[W(l)]*(2-n))
+def to_input(d, sex):
+    if d['dark']==1 and d['pb']==1 and d['type'] is None: return None
+    if sex=='female' and d['slr']==1: return None
+    P,D=M('parblue'),M('dark')
+    pb=[P]*d['pb']+[W('parblue')]*(2-d['pb']); dk=[D]*d['dark']+[W('dark')]*(2-d['dark'])
+    if d['dark']==1 and d['pb']==1:
+        h1,h2=((D,W('parblue')),(W('dark'),P)) if d['type']==1 else ((D,P),(W('dark'),W('parblue')))
+    else:
+        h1,h2=(dk[0],pb[0]),(dk[1],pb[1])
+    inp={'autosomal_1':{'chr1':{'dark':h1[0],'parblue':h1[1]},'chr2':{'dark':h2[0],'parblue':h2[1]}}}
+    inp[F['opaline']]=geno('opaline', d['slr']) if sex=='male' else geno('opaline', 1 if d['slr'] else 0, True)
+    for key,l in (('ar','dilute'),('ad','pied_dom'),('of','orangeface'),('ph','pale_headed')):
+        inp[F[l]]=geno(l, d[key]) if l!='pied_dom' else ''.join(sorted([M(l)]*d[key]+[W(l)]*(2-d[key]), key=lambda a: a==W(l)))
+    return inp
+
+def engine_desc(sex, g):
+    a=[h.split('|') for h in g['autosomal_1'].split('/')]
+    dark=sum(1 for h in a if h[0]==M('dark')); pb=sum(1 for h in a if h[1]==M('parblue'))
+    typ=None
+    if dark==1 and pb==1:
+        hD=[h for h in a if h[0]==M('dark')][0]; typ=1 if hD[1]==W('parblue') else 2
+    z=[h.split('|') for h in g['Z_linked'].split('/') if h!='W']
+    n=sum(1 for h in z if h[2]==M('opaline'))
+    slr=(2 if n else 0) if sex=='female' else n
+    cnt=lambda l: sum(1 for x in g[F[l]].split('/') if x==M(l))
+    return dict(sex=sex,pb=pb,dark=dark,type=typ,slr=slr,ar=cnt('dilute'),ad=cnt('pied_dom'),of=cnt('orangeface'),ph=cnt('pale_headed'))
+
+def matches(book, eng):
+    for k in ('pb','dark','slr','ar','ad','of','ph'):
+        if book[k]!=eng[k]: return False
+    if book['sex'] is not None and book['sex']!=eng['sex']: return False
+    if book['type'] is not None and book['type']!=eng['type']: return False
+    return True
+
+stats=collections.Counter(); jobs={}; meta={}
+for i,t in enumerate(tb):
+    if not t['rows']: stats['表に行が無い（段組みの崩れ）']+=1; continue
+    if any(r[0] is None for r in t['rows']) or abs(sum(r[0] for r in t['rows'])-100)>0.6: stats['確率の和が100でない（段組みの崩れ・誤読）']+=1; continue
+    hp=re.split(r'\s[x×]\s', t['header'])
+    if len(hp)!=2: stats['見出しが読めない']+=1; continue
+    pm,pf=parse_bird(hp[0]),parse_bird(hp[1])
+    if pm is None or pf is None: stats['親の名前が読めない']+=1; continue
+    als={x['allele'] for x in (pm,pf) if x['allele']}
+    rows=[(v,parse_bird(n)) for v,n,_ in t['rows']]
+    if any(r[1] is None for r in rows): stats['子の名前が読めない']+=1; continue
+    als|={r[1]['allele'] for r in rows if r[1]['allele']}
+    if len(als)>1: stats['パーブルーのアレルが2種類（対象外）']+=1; continue
+    im,if_=to_input(pm,'male'),to_input(pf,'female')
+    if im is None or if_ is None: stats['親の相（type）や性別が決まらない']+=1; continue
+    jobs[f't{i}']={**{f'f_{k}':v for k,v in im.items()}, **{f'm_{k}':v for k,v in if_.items()}}
+    meta[f't{i}']=(t,rows)
+print('照合に回す表:',len(jobs),'/',len(tb))
+ids=list(jobs); res={}
+for k in range(0,len(ids),300):
+    chunk={i:jobs[i] for i in ids[k:k+300]}
+    p=subprocess.run(['php','scripts/ref-dump.php'],input=json.dumps({'crosses':chunk}),capture_output=True,text=True,cwd=ROOT)
+    res.update(json.loads(p.stdout)['crosses'])
+ok=0; bad=[]; byapp=collections.Counter(); badpages=collections.Counter()
+for i,(t,rows) in meta.items():
+    r=res[i]
+    if r['error']: stats['本番がエラーを返した']+=1; continue
+    eng=[(engine_desc(s,g),p*100) for s,g,p in r['genotype']]
+    got=[0.0]*len(rows); amb=False
+    for e,p in eng:
+        hit=[j for j,(v,b) in enumerate(rows) if matches(b,e)]
+        if len(hit)!=1: amb=True; break
+        got[hit[0]]+=p
+    if amb: stats['子の行と計算結果が1対1に対応しない（行の欠け・重複）']+=1; continue
+    diff=max(abs(got[j]-rows[j][0]) for j in range(len(rows)))
+    if diff<0.06: ok+=1; byapp[t['page']]+=1
+    else: bad.append((diff,t,rows,got)); badpages[t['page']]+=1
+print('一致:',ok,' 不一致:',len(bad))
+for k,v in stats.most_common(): print('  対象外:',k,v)
+print('一致した表のある頁:',len(byapp),'頁（',min(byapp),'〜',max(byapp),'）')
+bad.sort(key=lambda x:-x[0])
+cl=collections.Counter()
+for diff,t,rows,got in bad:
+    # 差の型: 1行だけ違う（誤読の疑い）か、複数行が違うか
+    nd=sum(1 for j in range(len(rows)) if abs(got[j]-rows[j][0])>=0.06)
+    cl['1行だけ違う' if nd==1 else ('2行が入れ替わり' if nd==2 else '3行以上が違う')]+=1
+print('不一致の型:',dict(cl))
+for diff,t,rows,got in bad[:20]:
+    print(t['page'],'|',t['header'][:70],'| 差',round(diff,3))
+    print('    本:',[r[0] for r in rows][:14]); print('    計:',[round(x,3) for x in got][:14])
+print(('OK' if not bad else 'NG')+f'   appendix-check: 照合できた表 {ok+len(bad)} / {len(tb)}、一致 {ok}、不一致 {len(bad)}')
+sys.exit(1 if bad else 0)
+PY
