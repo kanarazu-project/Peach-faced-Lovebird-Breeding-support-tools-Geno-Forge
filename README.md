@@ -123,9 +123,9 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,260 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,264 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,512 | Debug test suite |
+| debug_test.php | 3,546 | Debug test suite |
 | index.php | 2,363 | Main UI + JS constant injection |
 | birds.js | 2,427 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,203 | PathFinder i18n (11 languages) |
@@ -174,7 +174,7 @@ BreedingValidator.calcInbreedingCoefficient()  // Inbreeding coefficient (Wright
 | dilute | AR | Dilute | Japanese Dilute |
 | **edged** | AR | **Edged Dilute** | **Marbled** (international, symbol `mb`); historical: American Golden Cherry, Edged Pastel (Dutch *pastelgezoomd*) |
 | orangeface | AR | Orangeface | - |
-| pale_headed | AR | Pale Headed | - |
+| pale_headed | AID | Pale Headed | - |
 | ino | SL | Lutino/Pallid | SL-Ino |
 | opaline | SL | Opaline | - |
 | cinnamon | SL | Cinnamon | American Cinnamon |
@@ -329,6 +329,13 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - Offspring calculation with colour input: computed as `Dd`, and the assumption `dark_not_violet` is shown.
 - Not affected: the darkness field set to `sf` / `df` (the user's statement), the parblue series, two dark factors (olive).
 
+**Pale headed is incomplete dominant.** A bird with one pale headed factor (SF) shows it, and a bird with two (DF) looks different again (*Lovebirds Compendium* pp.325–329; the appendices use SF / DF pale headed throughout). Until December 2026 the locus was autosomal recessive here, so a single factor bird was treated as an invisible split. Now:
+- `+ph` is expressed and is its own form: "SF Pale Headed Green", international name `SF pale headed green`. The 12 defined pale headed colours are the two-factor form (`phph`; international name `DF pale headed …`).
+- A bird without pale headed in its colour is `++` at this locus for certain (it was "may be split").
+- SF × green gives 50% green and 50% SF, as in the source (p.327).
+- The allele notation (`+`, `ph`) is unchanged, so stored records keep working. A stored `+ph` bird is now shown as SF pale headed.
+- Orange face stays autosomal recessive. The source says heterozygous birds can be recognised by an experienced eye in green birds, and that the factor "is considered autosomal recessive in Europe" (p.319).
+
 **Combinations of eumelanin mutations.** The source lists the mutations that reduce the dark pigment and says their combinations are practically unrecognisable; combinations made by crossing-over such as cinnamon-ino are named as clearly recognisable (*Lovebirds Compendium* pp.266–267; `docs/evidence.md` 2). Of the loci here these are `ino` (SL ino, pallid), `cinnamon`, `fallow_pale`, `fallow_bronze`, `dilute`, `edged` (marbled), `pied_dom` and `pied_rec` (`AgapornisLoci::EUMELANIN_LOCI`). When a colour expresses two or more of them, other than cinnamon with ino/pallid (`eumelaninCombination()`), the look does not tell which mutations are present:
 - `GenotypeEstimator`: those loci get confidence 0 and the page says why (they were "confirmed").
 - `FamilyEstimatorV3`: the colour is not used as an observation for those loci.
@@ -407,7 +414,7 @@ The phenotype forms are joined into a signature. When INO is expressed, the dark
 
 Before this, the match compared notation strings, so offspring carrying `+aq`, `+Ed` or `ino+` got the colour key `unknown` in the offspring calculator, and `PiPi` / `pldino` had no colour. On the old code, 1,030 of 20,310 sampled genotypes changed from no colour to a colour; no defined colour changed. Phenotype confidence uses the same forms: the genotypes that look the same give the 50% alternatives (`Pi+`/`PiPi`, male `pldpld`/`pldino`); its output is unchanged.
 
-**Signature, name and international name are one-to-one.** Over all 147,456 phenotype forms of a cock (4 parblue × 3 dark × 3 violet × 4 ino × 2 for each other locus), there are 122,880 signatures, 122,880 colour names and 122,880 international names (`debug_test.php` Test 22-27). The only loci merged are the three dark forms under INO: in SL ino the dark factor does not change the body colour (Van den Abeele, OGVZW FAQ, 2023). For INO × violet, AGASSCOM states that violet inos are "non-visual violets" (and that pallid with violet is visibly different), but neither observation data nor the cited original (D'Angieri 1997) could be checked, so it is recorded and not adopted (`docs/evidence.md`, level C); for fallow, dilute and edged no statement was found (level D). So these combinations are not treated as lutino: they keep their own signature and their own name ("Dilute Lutino"). Before, the generated name dropped them, so 144 different forms were all called "Lutino" while only one had the key `lutino`; violet in the green series was dropped the same way (three forms called "Green"); and the international name was the same for single- and double-factor violet (now `SF violet` / `DF violet`, as the source writes them: *Lovebirds Compendium* pp.555–559). A name is display text only: records and tables are keyed by colour key and by genotype, never by name.
+**Signature, name and international name are one-to-one.** Over all 221,184 phenotype forms of a cock (4 parblue × 3 dark × 3 violet × 4 ino × 3 pale headed × 2 for each other locus), there are 184,320 signatures, 184,320 colour names and 184,320 international names (`debug_test.php` Test 22-27). The only loci merged are the three dark forms under INO: in SL ino the dark factor does not change the body colour (Van den Abeele, OGVZW FAQ, 2023). For INO × violet, AGASSCOM states that violet inos are "non-visual violets" (and that pallid with violet is visibly different), but neither observation data nor the cited original (D'Angieri 1997) could be checked, so it is recorded and not adopted (`docs/evidence.md`, level C); for fallow, dilute and edged no statement was found (level D). So these combinations are not treated as lutino: they keep their own signature and their own name ("Dilute Lutino"). Before, the generated name dropped them, so 144 different forms were all called "Lutino" while only one had the key `lutino`; violet in the green series was dropped the same way (three forms called "Green"); and the international name was the same for single- and double-factor violet (now `SF violet` / `DF violet`, as the source writes them: *Lovebirds Compendium* pp.555–559). A name is display text only: records and tables are keyed by colour key and by genotype, never by name.
 
 **Epistasis in this model.** (1) INO × dark: hidden (above). (2) INO × cinnamon: a distinct colour (cinnamon ino, "lacewing"). (3) At the ino locus, `pld` with `ino` gives the intermediate Pallidino (cocks only). (4) Violet: in the parblue series a colour without violet in its name means `vv`; in the green series and under INO nothing is concluded (visibility not verified), in both `GenotypeEstimator` and `FamilyEstimatorV3` (before, the first said `vv` for certain and the second said nothing even for aqua). (5) INO birds in family inference and in the phenotype-confidence table: every locus except `ino`, `parblue` and an entered dark factor is treated as *not observable*, which claims nothing about the genotype. Hiding never removes alleles: the offspring calculation always carries the full genotype.
 
@@ -472,14 +479,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 147 (PHP 117 + JS 30) |
+| Total Tests | 148 (PHP 118 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (34): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 147,456 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429)
+- PHP Regression tests (35): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.

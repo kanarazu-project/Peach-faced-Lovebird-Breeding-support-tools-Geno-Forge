@@ -35,7 +35,9 @@ final class AgapornisLoci
         'dilute' => ['name'=>['ja'=>'ダイリュート','en'=>'Dilute'],'type'=>'AR','sex_linked'=>false,'alleles'=>['+'=>0,'dil'=>1]],
         'edged' => ['name'=>['ja'=>'エッジド','en'=>'Edged'],'type'=>'AR','sex_linked'=>false,'alleles'=>['+'=>0,'Ed'=>1]],
         'orangeface' => ['name'=>['ja'=>'オレンジフェイス','en'=>'Orangeface'],'type'=>'AR','sex_linked'=>false,'alleles'=>['+'=>0,'of'=>1]],
-        'pale_headed' => ['name'=>['ja'=>'ペールヘッド','en'=>'Pale Headed'],'type'=>'AR','sex_linked'=>false,'alleles'=>['+'=>0,'ph'=>1]],
+        // ペールヘッドは常染色体の不完全優性（1因子 SF と2因子 DF で見た目が違う）。Van den Abeele 2016, Lovebirds Compendium pp.325–329。
+        // 以前は AR（劣性）としていて、1因子の個体を「見た目に出ないスプリット」として扱っていた。アレルの表記（+・ph）は保存済みの記録との互換のため変えない。
+        'pale_headed' => ['name'=>['ja'=>'ペールヘッド','en'=>'Pale Headed'],'type'=>'AID','sex_linked'=>false,'alleles'=>['+'=>0,'ph'=>1]],
         'ino' => ['name'=>['ja'=>'INO','en'=>'INO'],'type'=>'SL_MULTI','sex_linked'=>true,'alleles'=>['+'=>0,'pld'=>1,'ino'=>2]],
         'opaline' => ['name'=>['ja'=>'オパーリン','en'=>'Opaline'],'type'=>'SLR','sex_linked'=>true,'alleles'=>['+'=>0,'op'=>1]],
         'cinnamon' => ['name'=>['ja'=>'シナモン','en'=>'Cinnamon'],'type'=>'SLR','sex_linked'=>true,'alleles'=>['+'=>0,'cin'=>1]],
@@ -128,8 +130,8 @@ final class AgapornisLoci
         'pale_headed' => [
             'options' => [
                 ['++', 'Ph⁺/Ph⁺'],
-                ['+ph', 'Ph⁺/ph'],
-                ['phph', 'ph/ph'],
+                ['+ph', 'Ph⁺/ph (SF)'],
+                ['phph', 'ph/ph (DF)'],
             ],
         ],
         // === 伴性座位（性別で異なる） ===
@@ -381,7 +383,9 @@ final class AgapornisLoci
         ['locus' => 'pied_rec', 'allele' => 'pi', 'mode' => 'all', 'ja' => 'レセッシブパイド', 'en' => 'Recessive Pied'],
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'ja' => 'オレンジフェイス', 'en' => 'Orangefaced',
          'parblueName' => ['ja' => 'イエローフェイス', 'en' => 'Yellowfaced']],
+        // 色の定義のペールヘッドは2因子（phph）。1因子（+ph）は別の見た目なので、SF を付けた名前にする
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'ja' => 'ペールヘッド', 'en' => 'Pale Headed'],
+        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'het', 'ja' => 'SFペールヘッド', 'en' => 'SF Pale Headed'],
     ];
 
     /** 色名の基本色を決める INO の発現（ino アレルだけの遺伝子型） */
@@ -438,7 +442,8 @@ final class AgapornisLoci
         ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'name' => 'pale fallow'],
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'name' => 'bronze fallow'],
         ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'name' => 'dilute'],
-        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'name' => 'pale headed'],
+        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'het', 'name' => 'SF pale headed'],
+        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'name' => 'DF pale headed'],
         // 出典は1因子を SF violet、2因子を DF violet と書く（Van den Abeele 2016, Lovebirds Compendium pp.555–559: "SF violet green"・"DF violet green"・"SF violet D turquoise"）
         ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'name' => 'SF violet'],
         ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'name' => 'DF violet'],
@@ -4275,7 +4280,7 @@ class PathFinder
     private function generateDominantScenario(array $gene, string $targetKey): array
     {
         $isIncomplete = ($gene['type'] === 'AID');
-        $needsHomozygous = in_array($gene['allele'], ['DD', 'VV', 'PiPi']);
+        $needsHomozygous = in_array($gene['allele'], ['DD', 'VV', 'PiPi', 'phph']); // lint-allow:ssot-literal 2因子が目標になる遺伝子型の照合
 
         if ($needsHomozygous) {
             // 2因子（DD など）が目標: 1因子どうしを交配して 25% の2因子を得る（1世代）。
@@ -4286,7 +4291,7 @@ class PathFinder
             // （genotypeData() はこの PathFinder を使って作られるので、ここでは LOCI と COLOR_DEFINITIONS だけを使う）
             $targetDef = AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'] ?? [];
             $wild = AgapornisLoci::wildAllele($gene['locus']);
-            $sfKey = $gene['colorKey'];
+            $sfKey = 'sf_individual';   // 1因子の色が定義に無いとき（ペールヘッド）は「SF 個体」とだけ示す
             foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
                 $g = $def['genotype'];
                 $alleles = AgapornisLoci::splitGenotype($gene['locus'], (string)($g[$gene['locus']] ?? '')) ?? [];
@@ -5218,7 +5223,6 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             'dilute' => ['dil'],
             'edged' => ['ed'],
             'orangeface' => ['of'],
-            'pale_headed' => ['ph'],
             'fallow_pale' => ['flp'],
             'fallow_bronze' => ['flb'],
         ];

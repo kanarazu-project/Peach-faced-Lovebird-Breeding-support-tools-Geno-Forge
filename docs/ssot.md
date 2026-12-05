@@ -78,7 +78,6 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 
 | 箇所 | 中身 | 見立て |
 |---|---|---|
-| ペールヘッド・オレンジフェイスの遺伝様式（判断待ち） | LOCI ではどちらも AR（常染色体劣性）。出典（Lovebirds Compendium pp.325–327、付録 V・X・XVI・XVIII）はペールヘッドを不完全優性（SF / DF）とし、オレンジフェイスのヘテロも見分けられると書く。docs/audit-compendium.md | 色の定義に関わるので、直すかの判断を仰ぐ |
 | AGASSCOM に載るが扱っていない変異 | AGASSCOM Group 1 には pale（伴性、SL ino の対立遺伝子。OGVZW 2017）、gray、quartz（gray winged）がある | 座位・アレルを足すかは未判断 |
 | 交配計算画面の相の入力 | Z の連鎖群（父）だけ cis / trans を選べる。dark–parblue は欄が無い（エンジンは `f_a1_phase` / `m_a1_phase` を受ける）。3座位ヘテロは cis / trans では並べ方が決まらない | 欄が無い組は「相が不明」として平均で計算し、前提に出る。欄を足すかは未判断 |
 | 個体の記録の「不明」 | BirdDB は座位ごとに「不明」を持てない（入力しない座位は野生型として保存される） | 記録の形を変える移行が要る。未着手 |
@@ -109,3 +108,4 @@ dark–parblue の組換え率 → 出典 p.294 の明記と計算例に合わ�
 グリーン系のダーク1因子 → 逆推定は Dd か dd（darkGenotypesOfPhenotype）。国際名 → SF violet / DF violet。ユーメラニン変異どうしの組み合わせ → 逆推定で確定しない（EUMELANIN_LOCI・eumelaninCombination）。docs/evidence.md 2・2c 節。
 原典照合の監査（2026-12-04）→ docs/audit-compendium.md。PathFinder の DD の計画の表示（1因子どうし）と警告、3座位ヘテロの前提（z_double_crossover）を追加。未解決: 連鎖の相の推定に残る lacewing の文字列照合。
 Pallidino（pldino のオス）→ 出典どおり中間の色として独自の見た目にした（ALLELE_DOMINANCE を空に。2026-12-05）。Z の3座位のモデル → 出典の3つの値に従う（docs/evidence.md 6節）。
+ペールヘッドの遺伝様式 → 出典（Lovebirds Compendium pp.325–329）どおり不完全優性（AID）に直した。オレンジフェイスは出典（p.319）どおり劣性のまま。docs/audit-compendium.md。

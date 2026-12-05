@@ -2477,8 +2477,8 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 8)) : '14 loci: hemizygous / malformed / ambiguous notations OK'];
     });
 
-    // Test 22-27 (ISSUE-06・10): 色の署名・色名・国際名が1対1。見た目の全組み合わせ（オスの 147,456 通り。ino 座位は 野生型・パリッド・INO・パリッドイノ の4通り）で確かめる
-    $reg('Signature, colour name and international name agree on every phenotype form (147,456 forms)', function () {
+    // Test 22-27 (ISSUE-06・10): 色の署名・色名・国際名が1対1。見た目の全組み合わせ（オスの 221,184 通り。ino 座位は 野生型・パリッド・INO・パリッドイノ の4通り、ペールヘッドは なし・SF・DF の3通り）で確かめる
+    $reg('Signature, colour name and international name agree on every phenotype form (221,184 forms)', function () {
         $data = AgapornisLoci::genotypeData();
         $loci = array_keys(AgapornisLoci::LOCI);
         $forms = [];
@@ -2503,17 +2503,19 @@ if ($runTests) {
                 $name = $key !== null ? $defName[$key] : AgapornisLoci::generateColorName($g, false)['en'];
                 if ($key === null && in_array($name, $defName, true)) $keyMismatch++;   // 定義色と同じ名前なのに、定義色ではない
                 $intl = AgapornisLoci::internationalName($g);
-                $id = $bySig[$sig] ??= count($bySig);
-                if (($byName[$name] ??= $id) !== $id) $nameClash++;
-                if (($byIntl[$intl] ??= $id) !== $id) $intlClash++;
+                // 鍵は文字列そのものではなく 8 バイトのハッシュ（22万通りを 128MB の上限内で数えるため）
+                $h = fn(string $x) => substr(md5($x, true), 0, 8);
+                $id = $bySig[$h($sig)] ??= count($bySig);
+                if (($byName[$h($name)] ??= $id) !== $id) $nameClash++;
+                if (($byIntl[$h($intl)] ??= $id) !== $id) $intlClash++;
                 return;
             }
             foreach ($forms[$loci[$i]] as $v) { $g[$loci[$i]] = $v; $walk($i + 1, $g); }
         };
         $walk(0, []);
         $checks = [
-            'forms enumerated = 147,456' => $n === 147456,
-            'signatures = 122,880 (INO hides the dark factor only)' => count($bySig) === 122880,
+            'forms enumerated = 221,184' => $n === 221184,
+            'signatures = 184,320 (INO hides the dark factor only)' => count($bySig) === 184320,
             'one colour name per signature' => count($byName) === count($bySig) && $nameClash === 0,
             'one international name per signature' => count($byIntl) === count($bySig) && $intlClash === 0,
             'no undefined combination carries the name of a defined colour' => $keyMismatch === 0,
@@ -2780,6 +2782,38 @@ if ($runTests) {
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($pair) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-35: ペールヘッドは不完全優性（Lovebirds Compendium pp.325–329）。1因子（SF）は見た目に出て、2因子（DF）とは別の色。
+    // オレンジフェイスは出典どおり常染色体劣性のまま（p.319）
+    $reg('Pale headed is incomplete dominant (SF / DF); orange face stays recessive', function () {
+        $est = new GenotypeEstimator();
+        $conf = function (string $colour) use ($est) { return array_column($est->estimate('male', $colour, 'black', 'none', false)['loci'], null, 'locusKey'); };
+        $green = $conf('green'); $ph = $conf('paleheaded_green');
+        $c = new GeneticsCalculator();
+        $rows = [];
+        foreach ($c->calculateOffspring(['f_ph' => '+ph', 'no_filter' => 1])['phenotype'] as $r) $rows[$r['phenotype_en']] = ($rows[$r['phenotype_en']] ?? 0) + $r['probability'];
+        $sfsf = [];
+        foreach ($c->calculateOffspring(['f_ph' => '+ph', 'm_ph' => '+ph', 'no_filter' => 1])['phenotype'] as $r) $sfsf[$r['phenotype_en']] = ($sfsf[$r['phenotype_en']] ?? 0) + $r['probability'];
+        $b = fn(string $sex, string $colour) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour]];
+        $fam = (new FamilyEstimatorV3())->estimate(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'paleheaded_green')]], 'offspring_0');
+        $plan = (new PathFinder())->findPath('paleheaded_green');
+        $checks = [
+            'locus type' => AgapornisLoci::LOCI['pale_headed']['type'] === 'AID' && AgapornisLoci::LOCI['orangeface']['type'] === 'AR',
+            'single factor is expressed and is its own form' => AgapornisLoci::genotypeData()['loci']['pale_headed']['genotypes']['+ph']['expressed'] === true
+                && AgapornisLoci::findColorKey(['pale_headed' => '+ph']) === null && AgapornisLoci::findColorKey(['pale_headed' => 'phph']) === 'paleheaded_green',
+            'names: SF Pale Headed Green / international SF and DF pale headed' => AgapornisLoci::generateColorName(['pale_headed' => '+ph'], false)['en'] === 'SF Pale Headed Green'
+                && AgapornisLoci::internationalName(['pale_headed' => '+ph']) === 'SF pale headed green' && AgapornisLoci::internationalName(['pale_headed' => 'phph']) === 'DF pale headed green',
+            // 出典 p.327: SF pale headed green × green → 50% green、50% SF pale headed green
+            'SF x green: 50% green, 50% SF pale headed green' => abs(($rows['Green'] ?? 0) - 0.5) < 1e-9 && abs(($rows['SF Pale Headed Green'] ?? 0) - 0.5) < 1e-9,
+            'SF x SF: 25% green, 50% SF, 25% DF' => abs(($sfsf['Green'] ?? 0) - 0.25) < 1e-9 && abs(($sfsf['SF Pale Headed Green'] ?? 0) - 0.5) < 1e-9 && abs(($sfsf['Pale Headed Green'] ?? 0) - 0.25) < 1e-9,
+            'a green bird is not a hidden carrier of pale headed (confidence 100), but may carry orange face (0)' => $green['pale_headed']['confidence'] === 100 && $green['orangeface']['confidence'] === 0,
+            'a pale headed (DF) bird is determined' => $ph['pale_headed']['confidence'] === 100 && $ph['pale_headed']['genotype'] === 'phph',
+            'family: two green parents cannot have a DF pale headed chick' => in_array('pale_headed', $fam['confidence']['inconsistentLoci'], true),
+            'plan for a DF target: single factor x single factor' => ($plan['scenario']['phases'][0]['pairings'][0]['male_key'] ?? '') === 'sf_individual',
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($rows) : count($checks) . ' checks OK'];
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
