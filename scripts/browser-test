@@ -15,10 +15,12 @@ command -v node >/dev/null 2>&1 || skip "node が無い"
 node -e "require('playwright')" >/dev/null 2>&1 || skip "Playwright が無い（require('playwright') が解決できない）"
 port="$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();})")"
 log="$(mktemp)"
-# メモリ上限は PHP の標準（128MB）に固定する。上限の緩い環境でだけ通る重い処理を、ここで見つける
-php -d memory_limit=128M -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
+# メモリ上限は PHP の標準（128MB）に固定する。上限の緩い環境でだけ通る重い処理を、ここで見つける。
+# 実行時間の上限は 120 秒に固定する: debug_test.php は全テストを1回の要求で走らせる（手元で約 11 秒）。遅い実行環境では php.ini の標準（30 秒）を超えて 500 になる
+php -d memory_limit=128M -d max_execution_time=120 -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
+# 失敗したときは、サーバーが出した PHP の致命的エラー（メモリ・実行時間など）を出す
+trap 'st=$?; [ "$st" -ne 0 ] && grep -a "PHP Fatal\|PHP Warning" "$log" | head -5 | cut -c1-300; kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
 for _ in $(seq 1 50); do
   node -e "require('http').get('http://127.0.0.1:$port/genodata.js',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))" && break
   node -e "setTimeout(()=>{},100)"
