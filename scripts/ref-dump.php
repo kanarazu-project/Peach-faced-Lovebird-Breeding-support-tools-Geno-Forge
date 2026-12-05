@@ -29,6 +29,7 @@ foreach ($req['crosses'] ?? [] as $id => $input) {
         'assumptions' => array_column($r['assumptions'] ?? [], 'code'),
         'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
         'phenotype' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
+        'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . $p['phenotype_en'], $p['probability']], $r['phenotype'] ?? []),
     ];
 }
 // 既定の経路（画面と同じ。no_filter を付けない）: 一覧の和と、省いた分の申告だけを返す
@@ -48,6 +49,8 @@ foreach ($req['gametes'] ?? [] as $id => $g) {
         'A1' => GametesGenerator::generateAutosomal1($g['h1'], $g['h2']),
     };
 }
+// 表記の読み方: 座位と文字列 → 本番が読んだアレルの並び（読めなければ null）
+foreach ($req['parse'] ?? [] as $id => [$locus, $text]) $out['parse'][$id] = AgapornisLoci::splitGenotype($locus, $text);
 foreach ($req['families'] ?? [] as $id => $f) {
     $r = (new FamilyEstimatorV3())->estimate($f['map'], $f['target']);
     foreach ($r['loci'] as $l) {
