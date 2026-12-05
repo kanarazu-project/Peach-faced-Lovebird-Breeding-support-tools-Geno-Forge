@@ -387,7 +387,7 @@ if os.environ.get('APPENDIX_PAGES'):
     for pg in sorted(per):
         c=per[pg]; print(pg,'|',' | '.join(str(c[k]) for k in ('表','全行','部分・一致','部分・不一致','不一致の行','成り立たない見出し','照合できない')))
 pages=sorted({t['page'] for k in (('full',True),('repaired',True)) for t,_,_,_ in out[k]})
-print(f'全行が一致した表のある頁: {len(pages)} 頁（{pages[0]}〜{pages[-1]}）')
+print(f'全行が一致した表のある頁: {len(pages)} 頁'+(f'（{pages[0]}〜{pages[-1]}）' if pages else ''))
 kn=sum(1 for k in (('full',False),('repaired',False)) for t,_,_,_ in out[k] if known(t)); bad=FB+RB-kn
 print(('OK' if not bad else 'NG')+f'   appendix-check: 表 {len(tb)}、全行を照合 {F+FB+R_+RB}（一致 {F+R_}、既知の原典の誤植 {kn}、不一致 {bad}）、成り立たない見出し {len(INVALID)}、部分照合 {P+PB}（読めた行が全て一致 {P}）、照合できない {sum(stats.values())}')
 sys.exit(1 if bad else 0)
