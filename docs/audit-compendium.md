@@ -14,7 +14,7 @@
 | ISSUE | 判定 | 要点 |
 |---|---|---|
 | 01 組換え率の典拠 | 7（対応済み）＋ 9 | Z の3つの値は p.231 どおり。**dark–blue は p.231 の 7% ではなく p.294 の 14%**（指示書の表は p.231 だけを見ている）。どの値も、観察数・測り方・一次研究は書かれていない |
-| 02 Z の3座位の不整合 | 3 | 実装は「3つの文献値を同時に満たす」型（二重組換え 0%）。直接の実測ではないことを、結果の前提として表示するようにした |
+| 02 Z の3座位の不整合 | 3（利用者の判断: 出典に従う） | 実装は「3つの文献値を同時に満たす」型（二重組換え 0%）。直接の実測ではないことを、結果の前提として表示するようにした |
 | 03 ino・pallid・pale の座位 | 7 ＋ 8 | ino と pallid は同じ座位の複対立遺伝子として実装済み。pale は実装していない（出典でも未確定） |
 | 04 Rubino と命名 | 7 | Rubino という座位も色名も無い。opaline と ino の組み合わせとして扱っている |
 | 05 pp.429–430 の表の矛盾 | 5 | **原典の誤記と確認（画像）。** p.429 右段の表は見出しが cis、数値が trans。実装は正しい値を出す。独立に計算した値で回帰テストを足した |
@@ -49,7 +49,7 @@
 ## ISSUE-03: SL ino・pallid・pale
 
 - p.427: "SL ino and pallid are definitely alleles of each other"。p.428: pale が SL ino の対立遺伝子かは "still not entirely certain"。
-- 実装: ino 座位のアレルは `+`・`pld`・`ino`（`genetics.php` LOCI）。pallid と ino は同じ座位なので、あいだの組換えは計算に無い。`pldino` はオスだけ（メスの入力はエラー）、見た目はパリッド（`ALLELE_DOMINANCE`、`genetics.php:392`。出典 p.399 は pallid と SL ino の組み合わせを中間の色 "Pallidino" と書く — **見た目を「パリッドと同じ」とする現行の扱いは、出典の「中間の色」と合っていない可能性がある。未解決として記録**）。
+- 実装: ino 座位のアレルは `+`・`pld`・`ino`（`genetics.php` LOCI）。pallid と ino は同じ座位なので、あいだの組換えは計算に無い。`pldino` はオスだけ（メスの入力はエラー）、見た目は中間の色 Pallidino（出典 pp.397–399 "an intermediate colour"、"clearly have a paler colour than the normal pallids"）。**2026-12-05 に修正**: 以前は pld を優位として `pldino` をパリッドと同じ見た目にしていた。`ALLELE_DOMINANCE` を空にし、名前 Pallidino・国際名 pallidino を足した。
 - pale: 実装していない（`docs/ssot.md` 4節）。未確定の規則を確定として扱っている箇所は無い。
 - 2016 年以降の研究: OGVZW の記事（Van den Abeele, 2017, "Agapornis roseicollis pale?"）が、roseicollis の pale を SL ino の対立遺伝子と考える試験交配を報告している（1つがいの結果）。査読論文は確認していない。水準 C。
 
@@ -132,6 +132,5 @@
 - 組換え率の一次の測定（個体数・方法）: 出典に無く、遡れていない。
 - 付録（pp.638–765）の交配表の数値の照合: 未実施。
 - 写真とキャプションの照合: 未実施。
-- pallid と SL ino の組み合わせ（Pallidino）の見た目: 出典は「中間の色」、実装は「パリッドと同じ」。未解決。
 - INO × バイオレット・ファロー・ダイリュート・マーブルド・レセッシブパイドの個別の見た目: 直接の記述なし。
 - D'Angieri (1997) の原著: 未入手。

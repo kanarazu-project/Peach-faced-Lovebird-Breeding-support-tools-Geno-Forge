@@ -368,6 +368,8 @@ final class AgapornisLoci
         ['locus' => 'opaline', 'allele' => 'op', 'mode' => 'all', 'ja' => 'オパーリン', 'en' => 'Opaline'],
         ['locus' => 'cinnamon', 'allele' => 'cin', 'mode' => 'all', 'noIno' => true, 'ja' => 'シナモン', 'en' => 'Cinnamon'],
         ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'all', 'noIno' => true, 'ja' => 'パリッド', 'en' => 'Pallid'],
+        // パリッドイノ: pld と ino を1つずつ持つオス（中間の色。出典の名前は Pallidino）
+        ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'het', 'ja' => 'パリッドイノ', 'en' => 'Pallidino'],
         ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ペールファロー', 'en' => 'Pale Fallow'],
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ブロンズファロー', 'en' => 'Bronze Fallow'],
         ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'ja' => 'ダイリュート', 'en' => 'Dilute'],
@@ -387,9 +389,11 @@ final class AgapornisLoci
 
     /**
      * 見た目のそろえ方（色の判定・色名・確信度が共通に使う）。座位 → [優位なアレル => 劣位のアレル]。
-     * ino 座位では pld が ino より優位で、pldino はパリッドに見える。優性（type AD）はヘテロとホモが同じ見た目（別に扱う）。
+     * 現在は空。ino 座位の pld と ino の組（pldino、オスだけ）は、どちらかに見えるのではなく中間の色「パリッドイノ（Pallidino）」になる:
+     * 通常のパリッドよりはっきり淡く、風切はずっと淡い（Van den Abeele 2016, Lovebirds Compendium pp.397–399）。
+     * 以前は pld を優位として pldino をパリッドと同じ見た目にしていたが、出典と合わなかった。優性（type AD）はヘテロとホモが同じ見た目（別に扱う）。
      */
-    private const ALLELE_DOMINANCE = ['ino' => ['pld' => 'ino']];
+    private const ALLELE_DOMINANCE = [];
 
     /** 色の判定で、INO の発現に隠される座位（INO の色は濃さで名前が変わらない） */
     private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];
@@ -429,6 +433,7 @@ final class AgapornisLoci
         ['locus' => 'pied_rec', 'allele' => 'pi', 'mode' => 'all', 'name' => 'recessive pied'],
         ['locus' => 'cinnamon', 'allele' => 'cin', 'mode' => 'all', 'name' => 'cinnamon'],
         ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'all', 'name' => 'pallid'],
+        ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'het', 'name' => 'pallidino'],
         ['locus' => 'ino', 'allele' => 'ino', 'mode' => 'all', 'name' => 'ino'],
         ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'name' => 'pale fallow'],
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'name' => 'bronze fallow'],
@@ -580,7 +585,7 @@ final class AgapornisLoci
                     ? ($byAlleles[$sortKey([$calleles[0]])] ?? null) : null;
                 $expressed = self::isExpressedAlleles($key, $calleles);
                 // 表現型の形（見た目）: 表現している遺伝子型を、同じ見た目の代表（色の定義の書き方）にそろえたもの。
-                // 伴性メスの aW は aa、優位なアレルがあれば劣位のアレルを置き換え（pldino → pldpld）、優性はヘテロの形（PiPi → Pi+）
+                // 伴性メスの aW は aa、優位なアレルがあれば劣位のアレルを置き換え（ALLELE_DOMINANCE。現在は該当なし）、優性はヘテロの形（PiPi → Pi+）
                 $phenoForm = null;
                 if ($expressed) {
                     $look = count($calleles) === 1 ? [$calleles[0], $calleles[0]] : $calleles;
@@ -708,10 +713,10 @@ final class AgapornisLoci
             if ($pb !== false) $inoTypes[] = [$pb, $color];
         }
         // 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOR_DEFINITIONS から）
-        // 見た目（phenoForm、表現していなければ遺伝子型そのもの）のアレルで判定する（pldino はパリッド、PiPi は Pi+ と同じ）
+        // 見た目（phenoForm）のアレルで判定する（PiPi は Pi+ と同じ）。表現していない遺伝子型（スプリット）は名前に出さない
         $withAllele = function (string $l, string $allele, string $mode) use ($loci): array {
             return array_values(array_keys(array_filter($loci[$l]['genotypes'], function ($i, $g) use ($allele, $mode, $l, $loci) {
-                if ($i['canonical'] !== $g) return false;
+                if ($i['canonical'] !== $g || !$i['expressed']) return false;
                 $look = $i['phenoForm'] !== null ? ($loci[$l]['genotypes'][$i['phenoForm']]['alleles'] ?? $i['alleles']) : $i['alleles'];
                 $hits = count(array_filter($look, fn($a) => $a === $allele));
                 if ($mode === 'het') return $hits > 0 && $hits < count($look);
@@ -5160,7 +5165,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
      * 表現型だけから遺伝子型をどこまで確定できるか
      *
      * 100: 確定
-     *  50: 見た目が同じ2通りがある（ドミナントパイドの Pi+ と PiPi、パリッドのオスの pldpld と pldino）
+     *  50: 見た目が同じ2通りがある（ドミナントパイドの Pi+ と PiPi）
      *   0: 表現型からは判別できない（劣性の隠れスプリット、INO に隠された座位）
      *
      * @return array{0:int,1:bool,2:array} [確信度, 確定か, 見た目が同じ遺伝子型の候補（50 のときだけ）]
@@ -5175,7 +5180,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
         $type = $config['type'] ?? 'AR';
 
         if (AgapornisLoci::isExpressedAlleles($locusKey, $alleles)) {
-            // 見た目（phenoForm）が同じ遺伝子型が複数あれば 50（優性の Pi+ / PiPi、パリッドのオスの pldpld / pldino）
+            // 見た目（phenoForm）が同じ遺伝子型が複数あれば 50（優性の Pi+ / PiPi）
             $table = AgapornisLoci::genotypeData()['loci'][$locusKey]['genotypes'];
             $look = $table[AgapornisLoci::canonicalGenotype($locusKey, $genoValue)]['phenoForm'] ?? null;
             $same = array_values(array_filter(AgapornisLoci::canonicalGenotypes($locusKey)[$isFemale ? 'female' : 'male'],

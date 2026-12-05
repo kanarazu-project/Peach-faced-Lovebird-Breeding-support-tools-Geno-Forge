@@ -2054,7 +2054,8 @@ if ($runTests) {
         $pallid = $locusOf($est->estimate('male', 'pallid_green', 'black', 'none')['loci'], 'ino');
         $pallidF = $locusOf($est->estimate('female', 'pallid_green', 'black', 'none')['loci'], 'ino');
         $ok = ($pied['alternatives'] ?? null) === ['Pi+', 'PiPi']
-            && ($pallid['alternatives'] ?? null) === ['pldpld', 'pldino'] && ($pallid['confidence'] ?? null) === 50
+            // パリッドのオスは pldpld で確定: pld と ino を1つずつ持つオスは中間の色「パリッドイノ」で、パリッドより淡い（Lovebirds Compendium pp.397–399）
+            && ($pallid['alternatives'] ?? null) === [] && ($pallid['confidence'] ?? null) === 100 && ($pallid['genotype'] ?? null) === 'pldpld'
             && ($pallidF['confidence'] ?? null) === 100 && ($pallidF['alternatives'] ?? null) === [];
         return [$ok, 'pied♂=' . json_encode($pied['alternatives'] ?? null) . ' pallid♂=' . json_encode($pallid['alternatives'] ?? null)
             . ' pallid♀ conf=' . ($pallidF['confidence'] ?? '?')];
@@ -2241,7 +2242,12 @@ if ($runTests) {
             'edged split +Ed -> green' => $k(['parblue' => '++', 'dark' => 'dd', 'edged' => '+Ed']) === 'green',
             'ino split ino+ -> green' => $k(['parblue' => '++', 'dark' => 'dd', 'ino' => 'ino+']) === 'green',
             'PiPi -> pied_dom_green' => $k(['parblue' => '++', 'dark' => 'dd', 'pied_dom' => 'PiPi']) === 'pied_dom_green',
-            'pldino -> pallid_green' => $k(['parblue' => '++', 'dark' => 'dd', 'ino' => 'pldino']) === 'pallid_green',
+            // パリッドイノ（pldino のオス）は中間の色で、パリッドとは別（定義色には無い。名前は Pallidino、国際名は pallidino）
+            'pldino is not pallid_green (Pallidino, an intermediate colour)' => $k(['parblue' => '++', 'dark' => 'dd', 'ino' => 'pldino']) === null
+                && AgapornisLoci::generateColorName(['ino' => 'pldino'], false)['en'] === 'Pallidino Green'
+                && AgapornisLoci::internationalName(['ino' => 'pldino']) === 'pallidino green'
+                && AgapornisLoci::generateColorName(['ino' => '+pld'], false)['en'] === 'Green'
+                && $k(['ino' => 'pldpld']) === 'pallid_green',
             'lutino with Dd -> lutino' => $k(['parblue' => '++', 'dark' => 'Dd', 'ino' => 'inoW']) === 'lutino',
             'offspring +aq x ++ all green' => $offspringKeys(['f_parblue' => '+aq', 'm_parblue' => '++']) === ['green'],
             'offspring Ed+ x Ed+: green and edged_green' => (function () use ($offspringKeys) { $x = $offspringKeys(['f_ed' => 'Ed+', 'm_ed' => 'Ed+']); sort($x); return $x === ['edged_green', 'green']; })(),
@@ -2471,8 +2477,8 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 8)) : '14 loci: hemizygous / malformed / ambiguous notations OK'];
     });
 
-    // Test 22-27 (ISSUE-06・10): 色の署名・色名・国際名が1対1。見た目の全組み合わせ（オスの 110,592 通り）で確かめる
-    $reg('Signature, colour name and international name agree on every phenotype form (110,592 forms)', function () {
+    // Test 22-27 (ISSUE-06・10): 色の署名・色名・国際名が1対1。見た目の全組み合わせ（オスの 147,456 通り。ino 座位は 野生型・パリッド・INO・パリッドイノ の4通り）で確かめる
+    $reg('Signature, colour name and international name agree on every phenotype form (147,456 forms)', function () {
         $data = AgapornisLoci::genotypeData();
         $loci = array_keys(AgapornisLoci::LOCI);
         $forms = [];
@@ -2506,8 +2512,8 @@ if ($runTests) {
         };
         $walk(0, []);
         $checks = [
-            'forms enumerated = 110,592' => $n === 110592,
-            'signatures = 86,016 (INO hides the dark factor only)' => count($bySig) === 86016,
+            'forms enumerated = 147,456' => $n === 147456,
+            'signatures = 122,880 (INO hides the dark factor only)' => count($bySig) === 122880,
             'one colour name per signature' => count($byName) === count($bySig) && $nameClash === 0,
             'one international name per signature' => count($byIntl) === count($bySig) && $intlClash === 0,
             'no undefined combination carries the name of a defined colour' => $keyMismatch === 0,
