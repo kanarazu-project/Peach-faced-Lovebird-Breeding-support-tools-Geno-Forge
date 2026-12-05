@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# 付録の交配表（Lovebirds Compendium pp.638–763）の頁の画像から、scripts/appendix-check が読む「読み取り」を作る。
+# 頁を3段に切り、段ごとに拡大して tesseract にかける。設定（拡大率・色のチャンネル・ぼかし）を変えた読み取りを何本か作る
+# （1本の読み取りはどこかで読み違えるので、appendix-check が表ごとに突き合わせる）。出力は local/appendix_ocr_<名前>.txt（git の対象外）。
+# 要るもの: pdfimages（poppler-utils）、tesseract、Python の Pillow と numpy。126 頁 × 7 設定で、4 コアで 1 時間ほど。
+# 使い方: bash scripts/appendix-ocr <最初の頁の印刷の頁番号>:<PDF> [<頁番号>:<PDF> ...]
+#   例: bash scripts/appendix-ocr 638:pp638-700.pdf 701:pp701-763.pdf   （PDF は1頁が1枚の画像で、頁が印刷の順に並んでいること）
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+[ $# -ge 1 ] || { sed -n '2,8p' "$0"; exit 2; }
+mkdir -p local
+export OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1   # tesseract を並列に走らせるときは、1つを1スレッドに固定する（固定しないと取り合って止まる）
+exec python3 -I - "$@" <<'PY'
+import sys, os, subprocess, tempfile, glob
+import numpy as np
+from PIL import Image, ImageFilter
+from multiprocessing import Pool
+# 設定: 名前 → (拡大率, 前処理)。前処理は「チャンネル : 地の色むらを引く強さ : 二値化の閾値 : ぼかし半径」
+VARS={'t3':(3,'L:0:0:0'),'s2':(2,'L:0:0:0'),'s4':(4,'L:0:0:0'),'g3':(3,'G:0:0:0'),'r3':(3,'R:0:0:0'),'b4':(4,'L:0:0:0.8'),'s5':(5,'L:0:0:1')}
+def columns(g):
+    """本文の段の境界。地の色むらを引いた「文字の濃さ」を縦に足し、中央付近の2つの谷を探す"""
+    a=np.asarray(g,dtype=float); bg=np.asarray(g.filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(8)),dtype=float)
+    ink=(bg-a)>40
+    H,W=ink.shape
+    prof=ink[int(H*0.03):int(H*0.93)].sum(axis=0).astype(float)
+    k=np.ones(5)/5; prof=np.convolve(prof,k,'same')
+    def valley(lo,hi):
+        seg=prof[lo:hi]; m=seg.min(); idx=np.where(seg<=m+2)[0]
+        return lo+int(idx.mean())
+    c1=valley(int(W*0.28),int(W*0.40)); c2=valley(int(W*0.58),int(W*0.72))
+    xs=np.where(prof>3)[0]
+    cols=[(max(0,int(xs.min())-6),c1),(c1,c2),(c2,min(W,int(xs.max())+6))]
+    return [(a_,b_) for a_,b_ in cols if b_-a_>40], ink   # 段が空の頁（付録の終わり）は、その段を除く
+def prep(rgb, mode):
+    """mode = チャンネル(L/R/G/B/min) : 地の色むらを引く強さ(0 は引かない) : 二値化の閾値(0 はしない) : ぼかし半径"""
+    ch,gain,thr,blur=mode.split(':'); gain=float(gain); thr=int(thr); blur=float(blur)
+    a=np.asarray(rgb,dtype=float)
+    g={'L':a@np.array([.299,.587,.114]),'R':a[...,0],'G':a[...,1],'B':a[...,2],'min':a.min(axis=2)}[ch]
+    im=Image.fromarray(g.astype('uint8'))
+    if gain>0:
+        bg=np.asarray(im.filter(ImageFilter.MaxFilter(21)).filter(ImageFilter.GaussianBlur(10)),dtype=float)
+        g=np.clip(255-(bg-g)*gain,0,255); im=Image.fromarray(g.astype('uint8'))
+    return im,thr,blur
+def ocr_page(jpg, out, scale=3, psm='6', mode='L:0:0:0'):
+    rgb=Image.open(jpg).convert('RGB'); g=rgb.convert('L'); cols,ink=columns(g)
+    im,thr,blur=prep(rgb,mode)
+    H=g.size[1]; texts=[]
+    for i,(x0,x1) in enumerate(cols):
+        c=im.crop((x0,int(H*0.012),x1,int(H*0.945)))
+        c=c.resize((c.width*scale,c.height*scale),Image.BICUBIC)
+        if blur: c=c.filter(ImageFilter.GaussianBlur(blur))
+        if thr: c=c.point(lambda v: 255 if v>thr else 0)
+        tmp=f'{out}.c{i}.png'; c.save(tmp)
+        texts.append(subprocess.run(['tesseract',tmp,'-','--psm',psm],capture_output=True,text=True).stdout); os.remove(tmp)
+    open(out,'w',encoding='utf-8').write('\n'.join(texts))
+    return cols
+
+def work(a):
+    name,page,jpg,out=a
+    if not (os.path.exists(out) and os.path.getsize(out)>0):
+        try: ocr_page(jpg,out,VARS[name][0],'6',VARS[name][1])
+        except Exception as e: open(out,'w').write(''); print('NG  ',name,page,e,flush=True)
+if __name__=='__main__':
+    tmp=tempfile.mkdtemp(prefix='appendix-ocr-'); pages=[]
+    for arg in sys.argv[1:]:
+        first,pdf=arg.split(':',1); d=os.path.join(tmp,first); os.makedirs(d)
+        subprocess.run(['pdfimages','-j',pdf,os.path.join(d,'p')],check=True)
+        for i,f in enumerate(sorted(glob.glob(os.path.join(d,'p-*')))): pages.append((int(first)+i,f))
+    tasks=[]
+    for name in VARS:
+        os.makedirs(os.path.join(tmp,name))
+        tasks+=[(name,pg,f,os.path.join(tmp,name,f'{pg}.txt')) for pg,f in pages]
+    with Pool(os.cpu_count() or 1) as p: p.map(work,tasks,chunksize=1)
+    for name in VARS:
+        with open(f'local/appendix_ocr_{name}.txt','w',encoding='utf-8') as o:
+            for pg,_ in sorted(pages):
+                o.write(f'===== BOOK PAGE {pg} =====\n'+open(os.path.join(tmp,name,f'{pg}.txt'),encoding='utf-8').read()+'\n')
+        print('OK   appendix-ocr:',f'local/appendix_ocr_{name}.txt',len(pages),'頁')
+PY

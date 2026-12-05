@@ -69,7 +69,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（30件）、debug_test.php・index.php のページのエラー、index.php での確率・色名 |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
 | 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか |
-| 付録の照合 | `scripts/appendix-check`（文字起こしが local/ にあるときだけ動く。agent-check には入れていない） | 出典の付録の交配表（全行を照合できた 2,185 表。原典の誤植と確かめた表は KNOWN_MISPRINTS）と本番の交配計算 |
+| 付録の照合 | `scripts/appendix-check`（読み取りが local/ にあるときだけ動く。agent-check には入れていない）。読み取りは `scripts/appendix-ocr` が頁の画像から作る | 出典の付録の交配表（全行を照合できた 2,751 表。原典の誤植と確かめた表は KNOWN_MISPRINTS、目で読んだ値は EYE）と本番の交配計算 |
 | 入口 | `scripts/agent-check` | 上の検査をまとめて実行 |
 | CI | `.github/workflows/verify.yml` | push（main）と pull request で `scripts/agent-check` を全量実行 |
 | pre-commit | `.githooks/pre-commit`（有効化: `bash scripts/install-hooks`、クローンごとに1回） | route-check と、ステージした変更ファイルへの rule-lint・ssot-literal-check |
