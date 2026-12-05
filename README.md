@@ -123,11 +123,11 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,264 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,266 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,546 | Debug test suite |
+| debug_test.php | 3,573 | Debug test suite |
 | index.php | 2,363 | Main UI + JS constant injection |
-| birds.js | 2,427 | Bird DB + 72 demo specimens |
+| birds.js | 2,428 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,203 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,879 | README i18n (11 languages) |
@@ -479,14 +479,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 148 (PHP 118 + JS 30) |
+| Total Tests | 149 (PHP 119 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (35): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant
+- PHP Regression tests (36): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
@@ -511,7 +511,13 @@ It also checks: the default calculation path (the one the page uses) loses no pr
 
 *Inheritance modes.* The reference holds its own table of each locus's mode of inheritance, written from the source's text (recessive, incomplete dominant, dominant, sex-linked; page and quotation beside each row, e.g. pale headed p.325, orange face p.319, dominant pied p.501). It does not read the `type` of the production locus table. For every genotype of every locus it compares the look the production code assigns (`phenoForm`) with the look the mode implies: same look ⇔ same look, wild-type look ⇔ wild-type look. A locus whose mode is changed in `genetics.php` (for example pale headed set back to recessive) therefore fails here, not only in a regression test. Every quotation was checked on the page image of the source (list in `docs/audit-compendium.md`).
 
-Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves (both take them from the same page of the source); the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; which genotypes look alike (single- and double-factor dominant pied).
+*Looks of the chicks.* For every cross the reference groups the chicks by look, built only from its own tables: the mode of each locus, and the rule that a bird showing SL ino does not show dark (source p.264, pp.387–388). It compares the number of looks and their probabilities, per sex, with the colours of the production phenotype table (colour key and name). This check found a production defect in December 2026: in colour combinations that have no colour definition, a bird split for turquoise or aqua was named "… Green" even when it carried one or two dark factors (the base colour was looked up by genotype, not by look). Fixed in `generateColorName` and its JS counterpart; Test 22-36.
+
+*Notation grammar.* The reference states the grammar itself (two alleles of the locus in either order, or one allele + `W` on a sex-linked locus only) and asks the production parser about every allele pair, every `allele + W` and some junk strings on all 14 loci (180 strings).
+
+*Stored records.* A family case with a registered bird whose stored genotype is wild type: the store cannot hold "unknown", so the reference treats that value as no observation (the bird only looks green), while the same value entered by hand is treated as confirmed.
+
+Assumptions the reference shares with the production code, so that agreement does not test them: the recombination rates themselves (both take them from the same page of the source); the same recombination rate in both sexes for dark–parblue; no recombination on the hen's single Z; equal allele frequencies for birds without parents in the pedigree; the names of alleles and input fields.
 
 **Appendix check (`scripts/appendix-check`).** Compares the crossing tables of the source's appendices (pp.638–763) with the offspring calculation. It needs a transcript of the appendices, which is the book's text and is not in the repository (`local/`, git-ignored); without it the script prints `SKIP`. With the transcript used in December 2026, 2,864 tables were extracted, 831 could be parsed and compared, 825 agree and 6 do not (their rows contain chicks the parents in the heading cannot produce; whether that is a misprint or a transcription fault is undecided). The other 2,033 tables were unreadable in the transcript (three-column pages). All 6,527 dark-linkage rows in the appendices are 14% values. Details: `docs/audit-compendium.md`.
 

@@ -1693,7 +1693,9 @@ final class AgapornisLoci
         // 規則は genotypeData()['colorName']（COLOR_NAME_PARTS と COLOR_DEFINITIONS から導く）。birds.js も同じ表で名前を作る
         $r = self::genotypeData()['colorName'];
         $g = fn(string $l) => self::canonicalGenotype($l, (string)($genotype[$l] ?? self::wildGenotype($l)));
-        $parblue = $g('parblue');
+        // 基本色はパーブルーの「見た目」で決める。スプリット（+tq・+aq）は見た目がグリーン系なので野生型として扱う。
+        // 以前は遺伝子型のまま表を引いていて、色の定義に無い組み合わせでスプリットの個体が既定の「グリーン」になり、ダーク（ダークグリーン・オリーブ）が名前から落ちていた
+        $parblue = self::genotypeData()['loci']['parblue']['genotypes'][$g('parblue')]['phenoForm'] ?? $r['wildParblue'];
         $isParblue = $parblue !== $r['wildParblue'];
         $hasIno = in_array($g('ino'), $r['inoGenotypes'], true);
         $parts_ja = []; $parts_en = []; $eye = $r['eyeDefault'];

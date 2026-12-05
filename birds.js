@@ -2049,7 +2049,8 @@ const BirdDB = {
         const r = (GenoData.data() || {}).colorName;
         if (!r) return '';
         const g = locus => GenoData.canonical(locus, geno[locus] || GenoData.wildGenotype(locus, 'male'));
-        const parblue = g('parblue');
+        // 基本色はパーブルーの見た目（phenoForm）で決める。スプリット（+tq・+aq）は野生型として扱う（genetics.php と同じ）
+        const parblue = (GenoData.info('parblue', g('parblue')) || {}).phenoForm || r.wildParblue;
         const isParblue = parblue !== r.wildParblue;
         const hasIno = r.inoGenotypes.includes(g('ino'));
         const names = [];

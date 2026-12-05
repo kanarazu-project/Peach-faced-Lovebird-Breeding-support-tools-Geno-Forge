@@ -2816,6 +2816,33 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($rows) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-36: スプリットは色名を変えない。色の定義に無い組み合わせでも、パーブルーのスプリット（+tq・+aq）の個体の名前は、
+    // スプリットでない個体（++）と同じで、ダーク（ダークグリーン・オリーブ）が名前に残る。
+    // 以前は遺伝子型のまま基本色の表を引いていて、スプリットの個体が既定の「グリーン」になっていた（独立検算の見た目の照合で発見）
+    $reg('A split for parblue does not change the colour name (dark stays in the name)', function () {
+        $extras = [
+            ['fallow_bronze' => 'flbflb', 'pied_dom' => 'Pi+'], ['dilute' => 'dildil', 'pied_rec' => 'pipi'], ['violet' => 'Vv', 'pied_dom' => 'Pi+', 'orangeface' => 'ofof'],
+            ['opaline' => 'opop', 'fallow_pale' => 'flpflp', 'pale_headed' => '+ph'], ['cinnamon' => 'cincin', 'edged' => 'EdEd', 'pied_dom' => 'PiPi'],
+        ];
+        $word = ['dd' => 'Green', 'Dd' => 'Dark Green', 'DD' => 'Olive'];
+        $bad = []; $n = 0;
+        foreach ($extras as $extra) {
+            foreach ($word as $dark => $base) {
+                $plain = AgapornisLoci::resolveColor($extra + ['dark' => $dark, 'parblue' => '++']);
+                foreach (['+tq', '+aq'] as $split) {
+                    $c = AgapornisLoci::resolveColor($extra + ['dark' => $dark, 'parblue' => $split]); $n++;
+                    $endsWith = substr($c['en'], -strlen($base)) === $base && ($dark !== 'dd' || substr($c['en'], -10) !== 'Dark Green');
+                    if ($c['en'] !== $plain['en'] || $c['ja'] !== $plain['ja'] || !$endsWith) $bad[] = json_encode($extra) . " $dark $split: {$c['en']} (++ は {$plain['en']})";
+                }
+            }
+        }
+        // 交配: DD × dd で子は全てダーク1因子。母がターコイズなので子は全てスプリット。色名はどれも「…Dark Green」
+        $rows = (new GeneticsCalculator())->calculateOffspring(['f_dark' => 'DD', 'f_flb' => 'flbflb', 'f_pidom' => 'PiPi', 'm_parblue' => 'tqtq', 'm_flb' => 'flbflb', 'no_filter' => 1])['phenotype'];
+        $names = array_values(array_unique(array_column($rows, 'phenotype_en')));
+        if ($names !== ['Bronze Fallow Dominant Pied Dark Green']) $bad[] = 'cross: ' . json_encode($names);
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 4)) : "$n names and 1 cross OK"];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();
