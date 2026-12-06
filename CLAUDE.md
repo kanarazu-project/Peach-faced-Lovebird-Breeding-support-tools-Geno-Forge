@@ -57,6 +57,7 @@ See docs/llm-software-design-constitution.md.
 - 設計判断・危険領域・報告の形では、先に docs/llm-software-design-constitution.md を読み、そこに書かれた規則に従え。
 - 遺伝の事実・数値の典拠を調べるとき、採否を決めるときは、先に docs/evidence.md を読み、そこに書かれた証拠水準と記録の形に従え。
 - 出典（Lovebirds Compendium）と実装の照合に触れる作業では、先に docs/audit-compendium.md を読み、そこに書かれた判定と未実施の項目に従え。
+- 出典の誤植を扱うとき（計算例・回帰テストの期待値に出典の数字を使うとき）は、先に docs/compendium-errata.md を読み、そこに挙がった箇所の数字を使うな。
 - レビューでは、先に docs/llm-harness-review-rubric.md を読み、そこに書かれた基準に従え。
 - ハーネスの失敗が起きたら、docs/harness-corrections.md に1行追記し、実証された教訓だけを規則・テスト・hook・規則表へ昇格せよ。
 - 作業計画は docs/PLANS.template.md の形で PLANS.md に書け。
