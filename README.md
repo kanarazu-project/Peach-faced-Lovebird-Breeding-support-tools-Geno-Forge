@@ -17,7 +17,7 @@ Supports 14 loci with 314 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~28,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~29,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -130,7 +130,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | birds.js | 2,428 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,203 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
-| readme_lang.php | 1,879 | README i18n (11 languages) |
+| readme_lang.php | 2,309 | README i18n (11 languages) |
 | family.js | 1,487 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,165 | Guardian i18n (11 languages) |
 | app.js | 947 | Main application logic |
