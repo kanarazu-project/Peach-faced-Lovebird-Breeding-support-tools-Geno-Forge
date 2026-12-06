@@ -56,7 +56,7 @@ p.231 は誤植というより書き方の不統一。そのまま率として�
 | p.729 | 6 | `DF dominant mutant D green/turquoise type 1 x SF dominant mutant green/turquoise type 2` | 母の `D` |
 | p.740 | 6 | `DF dominant mutant DD green/blue x SF dominant mutant green/blue type 1` | 母の `D` |
 
-各頁 1〜2 表を画像で確かめた。同じ頁の残りは同じ型（1 表ずつは画像で見ていない）。
+24 表のうち 22 表は、見出しを頁の画像で 1 表ずつ確かめた（2026-12-06）。残り 2 表（p.716 の type 1 × DD、p.729 の type 1 × type 1）は読み取りだけで、画像では見ていない。
 
 ## 付録: 行の誤植（56 表）
 

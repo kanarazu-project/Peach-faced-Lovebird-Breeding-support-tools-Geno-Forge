@@ -151,7 +151,7 @@
 
 #### 見出しの記述が成り立たない（24 表）
 
-p.716（2）・726（2）・737（2）は父の `D` が、p.719（6）・729（6）・740（6）は母の `D` が抜けている（例: `DF dominant mutant D green/aqua type 1 x SF dominant mutant green/aqua type 1`。type はダーク1因子の個体にしか付かない）。`D` を補うと 23 表は行が計算と合う（16 表は全行、7 表は読めた行）。
+p.716（2）・726（2）・737（2）は父の `D` が、p.719（6）・729（6）・740（6）は母の `D` が抜けている（例: `DF dominant mutant D green/aqua type 1 x SF dominant mutant green/aqua type 1`。type はダーク1因子の個体にしか付かない）。`D` を補うと 23 表は行が計算と合う（16 表は全行、7 表は読めた行）。見出しは 24 表のうち 22 表を画像で 1 表ずつ確かめた。
 
 #### 行の誤植（`scripts/appendix-eye.json` の fix、56 表）
 

@@ -537,6 +537,32 @@ See `CLAUDE.md` for details. Includes roadmap for Budgerigar version.
 
 ---
 
+## 📖 Errata found in the source book
+
+While checking this calculator against its main source — Dirk Van den Abeele, *Lovebirds Compendium – genus Agapornis* (2016, English edition) — we compared every crossing table of the book's appendices (pp.638–763) with the calculation, and read the page images by eye wherever the two disagreed. The book's genetics is consistent throughout: after correcting the misprints below, all 2,921 tables agree with the calculation. The misprints are typing and typesetting slips, not errors of reasoning. We list them because a breeder who looks up a single table may land on one.
+
+**Two places in the main text matter most:**
+
+| Page | Printed | Should read | Why |
+|---|---|---|---|
+| p.231, "Crossing-over rates" | Dark factor and blue: 7% | The recombination rate is **14%**. 7% is the share of *one* of the two recombinant gamete types | p.294 says "14% possibility of crossing-over, so 86% link gametes"; every appendix table uses 14%. The Z-chromosome rates in the same list (3%, 30%, 33%) are totals |
+| p.429, right-hand table | Heading `green/opaline-SL ino × green` (hyphen = same chromosome, cis) above the numbers of the trans table | green 17.5%, green/SL ino 7.5%, green/opaline 7.5%, green/opaline-SL ino 17.5% | The same cross is printed correctly on p.430 |
+
+**Appendix tables: 89 of 2,921 (3.0%) contain a misprint.** Many recur at the same position in the aqua, turquoise and blue appendices.
+
+| Kind | Examples |
+|---|---|
+| `(males)` / `(females)` swapped or missing | pp.639, 640, 648, 653, 661, 666, 674 |
+| A digit lost or swapped | `.375%` for 5.375% (pp.690, 700); `625%` for 6.25% (p.705); `2.5%` for 12.5% (p.713); `21%` for 21.5% (pp.717, 727, 737); `4.475%` for 4.745% (pp.716, 726, 736) |
+| Heading of type 2 × type 2 above the numbers of type 1 × type 1 | pp.721, 731, 741 (`DF dominant mutant D green/aqua type 2 x … type 2`) |
+| Part of a parent missing in the heading | `DF dominant mutant D green x DD green` — the hen is `DD green/aqua` (pp.718, 728, 738); `… x D green type 1` without `/aqua` (same pages); a `D` missing before `green/aqua type 1` (24 headings on pp.716, 719, 726, 729, 737, 740) |
+| A `D` / `DD` or a word missing in a row; a `type` on a bird that cannot have one | pp.679, 707, 712–714, 723–724, 734–735, 749, 758 |
+| A row printed twice, a row missing, a heading missing | pp.653, 696, 675 |
+
+The full list (page, table, what is printed, what is right) is in [`docs/compendium-errata.md`](docs/compendium-errata.md) (explanations in Japanese; the table names and corrections are in the book's own English terms). The corrections are also machine-readable in `scripts/appendix-eye.json`, and `scripts/appendix-check` verifies that each one makes every row of its table agree with the calculation.
+
+**Limits.** This is a by-product of testing software, not a proofreading of the book. Only the appendix tables and the worked examples we used were checked. A misprint that happens to agree with the calculation would not be found this way. We examined one copy (2016, English); other printings or languages may differ. Page numbers are the printed ones. If you find that an item here is wrong, please open an issue.
+
 ## 📜 License
 
 **CC BY-NC-SA 4.0**
