@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# docs/compendium-errata.en.md（出典の誤植の英語の一覧）を、scripts/appendix-eye.json から作る。
+# 行の誤植の表は機械で作る（手で書き写さない）。使い方: python3 scripts/errata-en
+import json, re, os
+root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+d=json.load(open(os.path.join(root,'scripts','appendix-eye.json'),encoding='utf-8'))
+def pretty(c):
+    s=c
+    for a,b in [('slrecessivemutant','SL recessive mutant '),('sfdominantmutant','SF dominant mutant '),('dfdominantmutant','DF dominant mutant '),('sfpaleheaded','SF pale headed '),('dfpaleheaded','DF pale headed '),('orangeface','orange face '),('opaline','opaline ')]:
+        s=s.replace(a,b)
+    s=re.sub(r'(?<![a-z])mutant(?! )','mutant ',s)
+    s=re.sub(r'(?:(?<=^)|(?<= ))(dd|d)(?=green|aqua|turquoise|blue)',lambda m:m.group(1).upper()+' ',s)
+    s=re.sub(r'type([12])',r' type \1',s).replace('(',' (')
+    s=re.sub(r' +/','/',s); s=re.sub(r'/ +','/',s)
+    return re.sub(r' +',' ',s).strip()
+# 日本語の注記 → 英語（注記の先頭で引く）
+NOTE=[('メスの行の括弧が (males)','a hen row is printed with "(males)"'),('オスの行 2 つの括弧が (females)','two cock rows are printed with "(females)"'),
+('名前の頭に余分な SL','an extra "SL" before the name ("SL D green/aqua type 1/SL recessive mutant")'),('(males) が抜けている','"(males)" is missing'),
+('「1.505% SL recessive mutant D green (females)」が 2 回','the row "1.505% SL recessive mutant D green (females)" is printed twice'),
+('orange face green/SL recessive mutant (males) と印刷','"DD" is missing ("orange face green/SL recessive mutant (males)")'),
+('「.375%」と印刷','".375%" is printed (the leading 5 is missing)'),('行が 1 つ抜けている','one row is missing (0.875% D green/turquoise type 2)'),
+('2 行に「probability of possibility of」','two rows read "probability of possibility of"; one row reads "625%" (no decimal point)'),
+('「SF pale headed D green」と印刷','"mutant" is missing ("SF pale headed D green")'),('「mutant green/opaline (males)」と印刷','"DD" is missing ("mutant green/opaline (males)")'),
+('見出しは green × green なのに','the heading is green × green, but all eight rows are printed as DD green'),
+('「mutant DD opaline green (females)」と語順','word order garbled ("mutant DD opaline green (females)")'),('「2.5%」と印刷','"2.5%" is printed (the 1 is missing)'),
+('ダークの無い個体に type','a "type" on a bird without a dark factor'),('DD の個体に type','a "type" on a DD bird'),
+('「D green/aqua type 1」が 2 回','"D green/aqua type 1" is printed twice (the second is type 2)'),('「D green/turquoise type 1」が 2 回','"D green/turquoise type 1" is printed twice (the second is type 2)'),('「D green/blue type 1」が 2 回','"D green/blue type 1" is printed twice (the second is type 2)'),
+('「SF dominant mutant green/aqua type 2」と印刷','"D" is missing ("SF dominant mutant green/aqua type 2")'),('「SF dominant mutant green/turquoise type 2」と印刷','"D" is missing ("SF dominant mutant green/turquoise type 2")'),('「SF dominant mutant green/blue type 2」と印刷','"D" is missing ("SF dominant mutant green/blue type 2")'),
+('「4.475%」と印刷','"4.475%" is printed for 4.745% (digits swapped)'),('2 行が「21%」と印刷','two rows read "21%" (21.5%)'),
+('見出しの母が「D green type 1」','heading: the hen is printed as "D green type 1" (the split is missing)'),('見出しの母が「D green type 2」','heading: the hen is printed as "D green type 2" (the split is missing)'),
+('「SF dominant mutant D green/type 1」と印刷','the allele name is missing ("SF dominant mutant D green/type 1")'),
+('3 行のダークが違って','the dark factor is wrong in three rows (a D on two green rows; D for DD on one row)'),
+('「green SL recessive mutant (females)」と語順','word order garbled ("green SL recessive mutant (females)")'),('「SF pale headed」とだけ印刷','"green" is missing ("SF pale headed")')]
+def note_en(n):
+    for a,b in NOTE:
+        if n.startswith(a): return b
+    raise SystemExit('errata-en: 英訳の無い注記: '+n)
+fixes=sorted([(k,e) for k,e in d if 'fix' in e], key=lambda x:(x[0][0],x[0][1]))
+rows=''
+for k,e in fixes:
+    det=[]
+    for f in e['fix']:
+        printed,occ,right=f[0],f[1],f[2]; val=f[3] if len(f)>3 else None
+        if right is None: det.append(f'delete the second "{pretty(printed)}" row')
+        elif printed is None: det.append(f'{val}% {pretty(right)}')
+        elif printed==right: det.append(f'{pretty(right)}: {val}%')
+        else: det.append(f'"{pretty(printed)}" → {pretty(right)}'+(f' ({val}%)' if val is not None else ''))
+    rows+=f"| {k[0]} | {pretty(k[1])} × {pretty(k[2])} | {note_en(e.get('note',''))} | {'; '.join(det) if det else 'read the hen with the split of that appendix'} |\n"
+md=f'''# Errata for *Lovebirds Compendium* (appendix crossing tables and two places in the text)
+
+Book: Dirk Van den Abeele, *Lovebirds Compendium – genus Agapornis* (2016, first English edition). Page numbers are the printed ones.
+
+These misprints were found while testing a breeding calculator (Gene-Forge) against the book. Every crossing table of the appendices (pp.638–763) was compared with the calculation, and the page was read by eye wherever the two disagreed. **The genetics of the book is consistent: once the misprints below are corrected, all 2,921 tables agree with the calculation.** The slips are of typing and typesetting, not of reasoning. Many recur at the same position in the aqua, turquoise and blue appendices.
+
+This is a by-product of software testing, not a proofreading of the book; see "Limits" at the end. A Japanese version with the method is in `docs/compendium-errata.md` and `docs/audit-compendium.md`.
+
+## Summary
+
+| Where | Misprints |
+|---|---|
+| Main text | 2 places (p.231, p.429) |
+| Appendix crossing tables (pp.638–763; 2,921 tables) | 89 tables (3.0%) |
+
+## Main text
+
+| Page | Printed | Should read | Reason |
+|---|---|---|---|
+| p.231, "Crossing-over rates" | Dark factor and blue: 7% | The crossing-over rate is 14%. 7% is the share of one of the two recombinant gamete types | p.294: "14% possibility of crossing-over, so 86% link gametes compared to 14% crossing-over gametes". All appendix tables use 14%. The Z-chromosome rates in the same list (3%, 30%, 33%) are totals, so the list mixes two ways of counting |
+| p.429, right-hand table | Heading `green/opaline-SL ino × green` (hyphen: both mutations on the same chromosome) above the same numbers as the left-hand table (`green/opaline/SL ino × green`) | green 17.5%, green/SL ino 7.5%, green/opaline 7.5%, green/opaline-SL ino 17.5% (same ratios for the hens) | The same cross is printed correctly on p.430 (right-hand table) |
+
+## Appendices: headings
+
+| Page | Printed heading | Misprint |
+|---|---|---|
+| pp.718, 728, 738 | `DF dominant mutant D green x DD green` | The hen should be `DD green/aqua` (p.728: /turquoise; p.738: /blue). The rows contain `DD green/aqua` young |
+| pp.718, 728, 738 (two tables each) | `DF dominant mutant DD green x D green type 1` and `… type 2` | The hen should be `D green/aqua type 1` / `type 2` (/turquoise, /blue) |
+| pp.721, 731, 741 | `DF dominant mutant D green/aqua type 2 x DF dominant mutant D green/aqua type 2` (/turquoise, /blue) | The rows carry the numbers of type 1 × type 1 (green 0.49%, D green/aqua type 1 36.98%, type 2 0.98%, DD green 18.49%, aqua 18.49%, DD aqua 0.49%). For type 2 × type 2: green 18.49%, type 1 0.98%, type 2 36.98%, DD green 0.49%, aqua 0.49%, DD aqua 18.49% |
+| pp.726, 736 (two tables) | `SF dominant mutant D green/turquoise type 2 x SF dominant mutant D green/turquoise type 1`; on p.736 the /blue tables type 1 × type 2 and type 2 × type 1 | Row `DF dominant mutant D turquoise` (blue): 4.475% should be 4.745% |
+| p.675 | (no heading) | After the table `SL recessive mutant D blue x green/blue`, four rows of 25% follow without a heading. They belong to `SL recessive mutant DD blue x green/blue` |
+
+### Headings with a "type" but no dark factor (24 tables)
+
+"Type 1 / type 2" only applies to a bird with one dark factor that is split for aqua, turquoise or blue. In these headings a `D` is missing.
+
+| Page | Tables | Example of the printed heading | Missing |
+|---|---|---|---|
+| p.716 | 2 | `SF dominant mutant green/aqua type 2 x SF dominant mutant DD green/aqua` | `D` of the cock |
+| p.726 | 2 | `SF dominant mutant green/turquoise type 1 x SF dominant mutant DD green/turquoise` | `D` of the cock |
+| p.737 | 2 | `SF dominant mutant green/blue type 1 x SF dominant mutant DD green/blue` | `D` of the cock |
+| p.719 | 6 | `DF dominant mutant D green/aqua type 1 x SF dominant mutant green/aqua type 1` | `D` of the hen |
+| p.729 | 6 | `DF dominant mutant D green/turquoise type 2 x SF dominant mutant green/turquoise type 1` | `D` of the hen |
+| p.740 | 6 | `DF dominant mutant DD green/blue x SF dominant mutant green/blue type 1` | `D` of the hen |
+
+22 of the 24 headings were read one by one on the page image; two (p.716 type 1 × DD, p.729 type 1 × type 1) rest on the OCR readings.
+
+## Appendices: rows ({len(fixes)} tables)
+
+Each correction was verified: with it, every row of the table agrees with the calculation.
+
+| Page | Table (cock × hen) | Misprint | Printed → should read |
+|---|---|---|---|
+{rows}
+## Not misprints
+
+- Appendix XVI (p.748 etc.) writes `SF dominant mutation` in the rows and `mutant` in the headings. Read as the same word.
+- The appendices sometimes write `green/mutant/aqua` and sometimes `green/aqua/mutant`. Read as the same bird.
+
+## Limits
+
+- Only the appendix tables, and the worked examples used as test cases, were checked. Photographs, captions and the rest of the text were not.
+- By eye we read the rows that OCR could not read or that disagreed with the calculation. The other rows rest on OCR readings that agree with the calculation.
+- A misprint that happens to agree with the calculation cannot be found this way.
+- One copy was examined (2016, English). Other printings and the French and Spanish editions may differ.
+- If an item here is wrong, please open an issue in this repository.
+'''
+open(os.path.join(root,'docs','compendium-errata.en.md'),'w',encoding='utf-8').write(md)
+print('OK   errata-en: docs/compendium-errata.en.md', len(fixes), '表')

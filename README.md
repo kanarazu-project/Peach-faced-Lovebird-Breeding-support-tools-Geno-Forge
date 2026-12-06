@@ -559,7 +559,7 @@ While checking this calculator against its main source — Dirk Van den Abeele, 
 | A `D` / `DD` or a word missing in a row; a `type` on a bird that cannot have one | pp.679, 707, 712–714, 723–724, 734–735, 749, 758 |
 | A row printed twice, a row missing, a heading missing | pp.653, 696, 675 |
 
-The full list (page, table, what is printed, what is right) is in [`docs/compendium-errata.md`](docs/compendium-errata.md) (explanations in Japanese; the table names and corrections are in the book's own English terms). The corrections are also machine-readable in `scripts/appendix-eye.json`, and `scripts/appendix-check` verifies that each one makes every row of its table agree with the calculation.
+The full list (page, table, what is printed, what is right) is in [`docs/compendium-errata.en.md`](docs/compendium-errata.en.md) (English) and [`docs/compendium-errata.md`](docs/compendium-errata.md) (Japanese). The corrections are also machine-readable in `scripts/appendix-eye.json`, and `scripts/appendix-check` verifies that each one makes every row of its table agree with the calculation.
 
 **Limits.** This is a by-product of testing software, not a proofreading of the book. Only the appendix tables and the worked examples we used were checked. A misprint that happens to agree with the calculation would not be found this way. We examined one copy (2016, English); other printings or languages may differ. Page numbers are the printed ones. If you find that an item here is wrong, please open an issue.
 

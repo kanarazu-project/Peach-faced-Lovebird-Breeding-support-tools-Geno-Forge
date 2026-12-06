@@ -3,6 +3,7 @@
 出典: Dirk Van den Abeele, *Lovebirds Compendium – genus Agapornis*（2016）。
 
 Gene-Forge の交配計算を出典と突き合わせる中で見つけた、出典の側の誤植の一覧。計算の検証の副産物であり、書籍の校正を目的にした全頁の点検ではない。
+英語版は `docs/compendium-errata.en.md`（`python3 scripts/errata-en` が `scripts/appendix-eye.json` から作る。訂正を足したら作り直せ）。
 調べ方・数え方の詳細は `docs/audit-compendium.md`、機械で再現する道具は `scripts/appendix-check`（訂正の中身は `scripts/appendix-eye.json`）にある。
 
 ## 数
