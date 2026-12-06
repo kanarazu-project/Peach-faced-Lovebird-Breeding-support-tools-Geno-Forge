@@ -34,6 +34,10 @@ Gene-Forge の交配計算を出典と突き合わせる中で見つけた、出
 
 p.231 は誤植というより書き方の不統一。そのまま率として使うと、計算が半分の値になる。
 
+### 同じ一覧が著者の 2026 年の eBook にもある
+
+p.231 の一覧は、著者の無料の eBook *Principles of Avian Genetics for Aviculture*（2026、https://genetics.ogvzw.org/ebookaviangenetics 、"Crossing-over in practice" の章、ビューアの 76 頁目。2026-12-06 に頁の画像で確認）にも載っている: "Autosomal mutations: Dark factor – blue: 7%"。Z 染色体の率（3%・33%・30%）は合計で書かれている。eBook には Compendium p.294 の「14%」の記述が無いので、eBook だけを読む人は 7% を訂正する手がかりを持たない。続く計算例（green/SL ino/opaline のオス、30% → 17.5% と 7.5%）は正しい。
+
 ## 付録: 見出しの誤植（15 表）
 
 | 頁 | 印刷されている見出し | 誤植 |

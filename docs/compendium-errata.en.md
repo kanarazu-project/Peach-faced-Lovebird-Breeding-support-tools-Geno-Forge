@@ -20,6 +20,10 @@ This is a by-product of software testing, not a proofreading of the book; see "L
 | p.231, "Crossing-over rates" | Dark factor and blue: 7% | The crossing-over rate is 14%. 7% is the share of one of the two recombinant gamete types | p.294: "14% possibility of crossing-over, so 86% link gametes compared to 14% crossing-over gametes". All appendix tables use 14%. The Z-chromosome rates in the same list (3%, 30%, 33%) are totals, so the list mixes two ways of counting |
 | p.429, right-hand table | Heading `green/opaline-SL ino × green` (hyphen: both mutations on the same chromosome) above the same numbers as the left-hand table (`green/opaline/SL ino × green`) | green 17.5%, green/SL ino 7.5%, green/opaline 7.5%, green/opaline-SL ino 17.5% (same ratios for the hens) | The same cross is printed correctly on p.430 (right-hand table) |
 
+### The same list in the author's 2026 e-book
+
+The list of p.231 reappears in the author's free e-book *Principles of Avian Genetics for Aviculture* (2026, https://genetics.ogvzw.org/ebookaviangenetics , chapter "Crossing-over in practice", 76th page of the viewer; read on the page image on 2026-12-06): "Autosomal mutations: Dark factor – blue: 7%", next to the Z-chromosome rates given as totals (3%, 33%, 30%). The e-book does not contain the 14% statement of p.294 of the Compendium, so a reader of the e-book alone has nothing to correct the 7% with. The worked example that follows in the e-book (a cock green/SL ino/opaline, 30%: 17.5% and 7.5%) is correct.
+
 ## Appendices: headings
 
 | Page | Printed heading | Misprint |
