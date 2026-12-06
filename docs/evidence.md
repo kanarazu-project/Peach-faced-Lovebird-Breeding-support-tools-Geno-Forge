@@ -144,3 +144,23 @@ Lovebirds Compendium の PDF（769 頁、画像のみ）は利用者から提供
 - 判断: **出典に従う。** 3つの文献値（3%・30%・33%）をそのまま使い、配偶子の型はその3つから決める（二重組換え 0%）。独立モデル（cin–op 31.2%）は採らない。
 - 理由: 出典の2座位の表（opaline–cinnamon 16.75% / 8.25%、p.441。opaline–SL ino 17.5% / 7.5%、pp.229–230・429–430。cinnamon–SL ino 0.75%、p.444）をすべて再現するのはこの型だけ。
 - 残る不確かさ: 二重組換え 0% は直接の実測ではない。3座位すべてヘテロのオスが入る計算では、前提 `z_double_crossover` を表示する。
+
+## 7. 不完全浸透（non-penetrance）: 優性の変異が見た目に出ない個体
+
+- 出典: Van den Abeele, D. (2026). *Principles of Avian Genetics for Aviculture*（無料の eBook、https://genetics.ogvzw.org/ebookaviangenetics ）、"Non-penetrance" の節（ビューアの 55 頁目）。2026-12-06 に OCR で読んだ（頁の画像では未照合）。Compendium（2016）の OCR には penetrance の語が見当たらない。
+- 原文: "an individual may carry a dominant gene for a certain feather pattern, yet some birds with that gene do not develop the pattern. In those cases, the gene is considered 'non-penetrant.'" / "I had a case where two green birds were paired and several of the offspring were dominant pied. … Test mating revealed that the male was SF dominant pied, but the mutation was not visually expressed."
+- 証拠水準: **C**（専門家の記述。著者自身の 1 例で、頻度・個体数・種は書かれていない）。
+- 実装との関係: Gene-Forge は、優性・不完全優性の変異（ドミナントパイド・ダーク・バイオレット・ペールヘッド）が色に出ていない個体を「持っていない」と確定する（`GenotypeEstimator` の確信度 100、`FamilyEstimatorV3` の観察、交配計算の `no_hidden_splits` の前提）。不完全浸透の個体では、この前提が破れる。
+- 採否: **現行のまま（確信度の数字は変えない）。扱っていない現象として記録する。** 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
+- 実務上の現れ方: 両親がどちらもドミナントパイドに見えないのにドミナントパイドの子が出ると、家系推定はその座位を「矛盾」と報告する。記録の誤りのほかに、不完全浸透の親がありうる。
+- 確定に要るもの: 不完全浸透の頻度の観察（何羽中何羽）、または著者への照会。
+
+## 8. 2026 年の eBook にある追加の組換え率（採用しない）
+
+- 出典: 同じ eBook、"Crossing-over in practice"（ビューアの 76 頁目。頁の画像で確認）。
+- 原文: "Cinnamon – slate: 7% / Opaline – slate: 40% / Slate – SL ino: 10% / Cinnamon – yellow Cheek (cockatiel): 8.7%"、"In parakeets, slate and opaline are the most widely separated on the Z chromosome, with a crossing-over frequency of 40%."
+- 証拠水準: **B**（頁で確認。測定の詳細は書かれていない）。
+- 採否: **採用しない。** slate と yellow cheek は、この実装の 14 座位に無い（yellow cheek はオカメインコ）。cin–ino 3%・ino–op 30%・cin–op 33% は Compendium と同じ値。
+- 参考: slate を含めても値は足し算で合う（7 ＋ 3 ＝ 10、7 ＋ 33 ＝ 40）。3 つの率から二重組換え 0 を導いた判断（6 節）と同じ型の数字。
+- dark–blue は eBook でも "7%" と書かれている（docs/compendium-errata.md）。
+
