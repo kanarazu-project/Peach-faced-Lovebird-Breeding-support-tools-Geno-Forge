@@ -4,6 +4,8 @@
 #   2. 色の数（「Supports 14 loci with N」「Phenotype Definitions | N (K with an ALBS show class, A AOC)」
 #      「COLOR_DEFINITIONS (N colours)」）が COLOR_DEFINITIONS と albsClass() に一致する。座位の数も LOCI に一致する
 #   3. 「Total Tests | T (PHP p + JS j)」の p が debug_test.php の PHP テスト数、T が p + j に一致する
+#   5. アプリ内 README の辞書（readme_lang.php）は、英語版が正本。全言語が英語版と同じ項目を持ち（欠け・余りなし）、
+#      値が空でなく、HTML タグの並びが英語版と同じ。readme.php が rt() で引く項目と英語版の項目が一致する
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -38,6 +40,22 @@ $check((bool)preg_match("/Total Tests \| (\d+) \(PHP (\d+) \+ JS (\d+)\)/", $rea
 $total = (int)getenv("TOTAL_LINES");
 $check((bool)preg_match("/Codebase Size \| ~([\d,]+) lines/", $readme, $s) && $num($s[1]) === (int)round($total, -3),
     "README の Codebase Size（README: " . ($s[1] ?? "?") . "、実際: $total 行 → ~" . number_format((int)round($total, -3)) . "）");
+// 5. アプリ内 README の辞書: 英語版が正本
+require_once "readme_lang.php";
+$en = README_LANG["en"]; $short = fn($a) => implode(",", array_slice(array_values($a), 0, 5)) . (count($a) > 5 ? " ほか" . (count($a) - 5) . " 件" : "");
+$tags = function ($v) { preg_match_all("/<[^>]+>/", $v, $m); sort($m[0]); return $m[0]; };
+foreach (README_LANG as $lang => $dict) {
+    $miss = array_diff(array_keys($en), array_keys($dict)); $extra = array_diff(array_keys($dict), array_keys($en));
+    $check(!$miss, "readme_lang.php の $lang に英語版の項目が無い: " . $short($miss));
+    $check(!$extra, "readme_lang.php の $lang に英語版に無い項目がある: " . $short($extra));
+    $empty = array_keys(array_filter($dict, fn($v) => trim((string)$v) === ""));
+    $check(!$empty, "readme_lang.php の $lang に空の値がある: " . $short($empty));
+    $bad = array_keys(array_filter($dict, fn($v, $k) => isset($en[$k]) && $tags($v) !== $tags($en[$k]), ARRAY_FILTER_USE_BOTH));
+    $check(!$bad, "readme_lang.php の $lang の HTML タグが英語版と違う: " . $short($bad));
+}
+preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique($u[1]);
+$check(count($used) > 0 && !array_diff($used, array_keys($en)), "readme.php が引く項目が英語版に無い: " . $short(array_diff($used, array_keys($en))));
+$check(!array_diff(array_keys($en), $used), "英語版の項目を readme.php が引いていない: " . $short(array_diff(array_keys($en), $used)));
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
-echo "OK   doc-check: README の数字 $n 件すべてコードと一致\n";
+echo "OK   doc-check: README の数字とアプリ内 README の辞書 $n 件すべて一致\n";
 ' 

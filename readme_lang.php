@@ -81,12 +81,6 @@ const README_LANG = [
         'installation' => 'インストール',
         'open_browser' => 'ブラウザで <code>http://localhost:8000</code> を開く。',
         
-        'examples' => '使用例',
-        'example_1' => '子孫計算（PHP）',
-        'example_2' => '色名取得',
-        'example_3' => '遺伝子型推定',
-        'example_4' => '家系図推論（API）',
-        'example_4_result' => '結果例: 子にアクアが出現 → 両親とも <code>+aq</code>（アクアスプリット）と推論',
         
         'colors' => '色カテゴリ一覧',
         'col_category' => 'カテゴリ',
@@ -271,12 +265,6 @@ const README_LANG = [
         'installation' => 'Installation',
         'open_browser' => 'Open <code>http://localhost:8000</code> in your browser.',
         
-        'examples' => 'Usage Examples',
-        'example_1' => 'Offspring Calculation (PHP)',
-        'example_2' => 'Color Name Retrieval',
-        'example_3' => 'Genotype Estimation',
-        'example_4' => 'Family Inference (API)',
-        'example_4_result' => 'Result: Aqua offspring appears → Both parents inferred as <code>+aq</code> (Aqua split)',
         
         'colors' => 'Color Categories',
         'col_category' => 'Category',
@@ -461,12 +449,6 @@ const README_LANG = [
         'installation' => 'Installation',
         'open_browser' => '<code>http://localhost:8000</code> im Browser öffnen.',
         
-        'examples' => 'Anwendungsbeispiele',
-        'example_1' => 'Nachkommen-Berechnung (PHP)',
-        'example_2' => 'Farbname abrufen',
-        'example_3' => 'Genotyp-Schätzung',
-        'example_4' => 'Familien-Inferenz (API)',
-        'example_4_result' => 'Ergebnis: Aqua-Nachkomme → Beide Eltern als <code>+aq</code> (Aqua-Spalt) inferiert',
         
         'colors' => 'Farbkategorien',
         'col_category' => 'Kategorie',
@@ -651,12 +633,6 @@ const README_LANG = [
         'installation' => 'Installation',
         'open_browser' => 'Ouvrir <code>http://localhost:8000</code> dans le navigateur.',
         
-        'examples' => 'Exemples d\'utilisation',
-        'example_1' => 'Calcul descendance (PHP)',
-        'example_2' => 'Récupération nom couleur',
-        'example_3' => 'Estimation génotype',
-        'example_4' => 'Inférence famille (API)',
-        'example_4_result' => 'Résultat: Descendant Aqua → Parents inférés <code>+aq</code> (split Aqua)',
         
         'colors' => 'Catégories couleurs',
         'col_category' => 'Catégorie',
@@ -841,12 +817,6 @@ const README_LANG = [
         'installation' => 'Installazione',
         'open_browser' => 'Aprire <code>http://localhost:8000</code> nel browser.',
         
-        'examples' => 'Esempi d\'uso',
-        'example_1' => 'Calcolo prole (PHP)',
-        'example_2' => 'Recupero nome colore',
-        'example_3' => 'Stima genotipo',
-        'example_4' => 'Inferenza famiglia (API)',
-        'example_4_result' => 'Risultato: Prole Aqua → Genitori inferiti <code>+aq</code> (split Aqua)',
         
         'colors' => 'Categorie colori',
         'col_category' => 'Categoria',
@@ -1031,12 +1001,6 @@ const README_LANG = [
         'installation' => 'Instalación',
         'open_browser' => 'Abrir <code>http://localhost:8000</code> en el navegador.',
         
-        'examples' => 'Ejemplos de uso',
-        'example_1' => 'Cálculo descendencia (PHP)',
-        'example_2' => 'Obtener nombre color',
-        'example_3' => 'Estimación genotipo',
-        'example_4' => 'Inferencia familia (API)',
-        'example_4_result' => 'Resultado: Descendencia Aqua → Padres inferidos <code>+aq</code> (split Aqua)',
         
         'colors' => 'Categorías colores',
         'col_category' => 'Categoría',
@@ -1221,12 +1185,6 @@ const README_LANG = [
         'installation' => 'Instalasi',
         'open_browser' => 'Buka <code>http://localhost:8000</code> di browser Anda.',
 
-        'examples' => 'Contoh Penggunaan',
-        'example_1' => 'Perhitungan Keturunan (PHP)',
-        'example_2' => 'Pengambilan Nama Warna',
-        'example_3' => 'Estimasi Genotipe',
-        'example_4' => 'Inferensi Keluarga (API)',
-        'example_4_result' => 'Hasil: Keturunan Aqua muncul → Kedua orang tua disimpulkan sebagai <code>+aq</code> (split Aqua)',
 
         'colors' => 'Kategori Warna',
         'col_category' => 'Kategori',
@@ -1369,10 +1327,6 @@ const README_LANG = [
         'feat_health_2' => 'คำเตือนหลายระดับ: คำเตือนด้วยสีสำหรับ ≥12.5% และ ≥25%',
         'feat_health_3' => 'การตรวจสอบการผสมพันธุ์ต่อเนื่องสายพันธุ์เดียวกัน: ป้องกันการเสื่อมถอยของ INO/Pallid/Fallow ไม่ว่าจะมีความเกี่ยวข้องทางสายเลือดหรือไม่',
 
-        'feat_breeding' => 'การคำนวณการผสมพันธุ์',
-        'feat_breeding_1' => 'คำนวณความน่าจะเป็นลูกหลานสำหรับ 14 โลคัส',
-        'feat_breeding_2' => 'การสนับสนุน Cis/Trans: รองรับพันธุกรรมเชื่อมโยง v7.0',
-        'feat_breeding_3' => 'การกลายพันธุ์ที่ถ่ายทอดผ่านเพศ: แสดง Split/Carrier ที่มีได้เฉพาะตัวผู้',
 
         'feat_family' => 'แผนผังครอบครัว',
         'feat_family_1' => 'การอนุมานสมาชิก 7 คน: พ่อแม่, ปู่ย่าตายายสี่คน, ลูกหลาน',
@@ -1382,45 +1336,15 @@ const README_LANG = [
         'feat_planner' => 'การวางแผนการผสมพันธุ์',
         'feat_planner_1' => 'ค้นหาเส้นทาง: แสดงเส้นทางสู่สีเป้าหมาย',
         'feat_planner_2' => 'แนะนำคู่ผสม: แนะนำนกที่เหมาะสมจากฐานข้อมูล',
-        'feat_planner_3' => 'การประเมินระยะ: คำนวณจำนวนรุ่นที่จำเป็น',
 
         'quickstart' => 'เริ่มต้นอย่างรวดเร็ว',
-        'quickstart_visit' => 'เยี่ยมชมหน้าการปรับใช้',
-        'quickstart_click_demo' => 'คลิก "Demo Mode" ในเมนูแถบด้านข้าง',
-        'quickstart_explore' => 'สำรวจนก 72 ตัวใน 3 ครอบครัว',
 
-        'genotype_notation' => 'สัญลักษณ์จีโนไทป์',
-        'genotype_notation_intro' => 'เครื่องมือนี้ใช้สัญลักษณ์จีโนไทป์ต่อไปนี้:',
-        'genotype_homo_mut' => 'ยีนด้อยแบบคู่ (แสดงสี)',
-        'genotype_homo_wild' => 'ป่าแบบคู่ (ไม่แสดงสี)',
-        'genotype_het' => 'แบบผสม (พาหะ/Split)',
-        'genotype_example' => '<strong>ตัวอย่าง:</strong> <code>D/d</code> หมายถึง Split สำหรับยีน Dark factor = Dark Green (SF Dark แบบผสม)',
 
-        'demo_data' => 'ข้อมูลสาธิต',
-        'demo_data_intro' => '72 นกสาธิตแบ่งออกเป็น 3 ครอบครัว:',
-        'demo_family_a' => 'ครอบครัว A — เน้นสาย Opaline',
-        'demo_family_b' => 'ครอบครัว B — เน้นสาย Cinnamon',
-        'demo_family_c' => 'ครอบครัว C — เน้นสาย INO',
-        'demo_family_structure' => 'แต่ละครอบครัวประกอบด้วย 4 ชั่วอายุคน (24 ตัว)',
 
         'license' => 'ใบอนุญาต',
-        'license_name' => 'CC BY-NC-SA 4.0',
-        'license_personal' => 'การใช้งานส่วนตัวและไม่แสวงหากำไร: อนุญาต',
-        'license_modify' => 'การดัดแปลงและแจกจ่ายซ้ำ: อนุญาต (ต้องระบุเครดิตและใช้ใบอนุญาตเดียวกัน)',
-        'license_commercial' => 'การใช้งานเชิงพาณิชย์: ห้าม',
 
-        'credits' => 'เครดิต',
-        'credit_cpo' => 'Chief Product Officer',
-        'credit_tdi' => 'Tactical Decision Intelligence',
-        'credit_footer' => '制度外文明・かならづプロジェクト',
 
         'inbreeding_threshold' => 'คำอธิบายเกณฑ์การผสมพันธุ์ในสายเลือด',
-        'inbreeding_threshold_intro' => '<strong>F ≥ 12.5% คำเตือน:</strong> ขึ้นอยู่กับค่าสัมประสิทธิ์การผสมพันธุ์ในสายเลือดของ Wright นี่คือค่ามาตรฐานที่ได้รับการยืนยันโดยวรรณกรรมวิทยาศาสตร์และมาตรฐานอุตสาหกรรมการเพาะพันธุ์',
-        'inbreeding_threshold_why' => 'ทำไมต้อง 12.5%?',
-        'inbreeding_threshold_reason_1' => '<strong>พี่น้องครึ่ง:</strong> 12.5% เป็นค่า F ที่แน่นอนสำหรับการจับคู่พี่น้องครึ่ง ซึ่งถือเป็นขีดจำกัดสูงสุดของ "การผสมพันธุ์ในสายเลือดที่ยอมรับได้" ในการเพาะพันธุ์สัตว์ส่วนใหญ่',
-        'inbreeding_threshold_reason_2' => '<strong>ผลกระทบแบบสะสม:</strong> ค่า F มีผลสะสม เมื่อเกิน 12.5% การสูญเสียความหลากหลายทางพันธุกรรมจะเร่งตัวขึ้นอย่างมากในแต่ละรุ่นถัดไป',
-        'inbreeding_threshold_reason_3' => '<strong>ภาวะถดถอยจากการผสมพันธุ์ในสายเลือด:</strong> งานวิจัยแสดงให้เห็นว่าเกิน 12.5% ปัญหาสุขภาพ (ภูมิคุ้มกันลดลง, ความดกของไข่ลดลง, อัตราการเสียชีวิตของตัวอ่อน) จะเพิ่มขึ้นอย่างมีนัยสำคัญ',
-        'inbreeding_threshold_comparison' => 'มาตรฐานเทียบเคียงอุตสาหกรรม',
         'inbreeding_threshold_col_industry' => 'อุตสาหกรรม',
         'inbreeding_threshold_col_standard' => 'เกณฑ์',
         'inbreeding_threshold_horse' => 'ม้าแข่งพันธุ์แท้',
@@ -1499,12 +1423,6 @@ const README_LANG = [
         'req_2' => 'เว็บเซิร์ฟเวอร์ (Apache/Nginx) หรือเซิร์ฟเวอร์ในตัวของ PHP',
         'installation' => 'การติดตั้ง',
         'open_browser' => 'เปิด <code>http://localhost:8000</code> ในเบราว์เซอร์',
-        'examples' => 'ตัวอย่างการใช้งาน',
-        'example_1' => 'คำนวณลูก (PHP)',
-        'example_2' => 'ดึงชื่อสี',
-        'example_3' => 'ประมาณจีโนไทป์',
-        'example_4' => 'อนุมานครอบครัว (API)',
-        'example_4_result' => 'ผลลัพธ์: มีลูกสีอควา → อนุมานว่าพ่อแม่ทั้งคู่เป็น <code>+aq</code> (สปลิทอควา)',
         'colors' => 'หมวดสี',
         'col_category' => 'หมวด',
         'col_count' => 'จำนวนสี',
@@ -1585,10 +1503,6 @@ const README_LANG = [
         'feat_health_2' => 'Avisos multinível: Avisos coloridos para ≥12,5% e ≥25%',
         'feat_health_3' => 'Verificação de acasalamento contínuo de mesma característica: Prevenção de deterioração INO/Pallid/Fallow independentemente de parentesco',
 
-        'feat_breeding' => 'Cálculo de Acasalamento',
-        'feat_breeding_1' => 'Calcula probabilidades de descendência para 14 loci',
-        'feat_breeding_2' => 'Suporte Cis/Trans: Suporta genética de ligação v7.0',
-        'feat_breeding_3' => 'Mutações ligadas ao sexo: Exibe Split/Carrier que só são possíveis em machos',
 
         'feat_family' => 'Mapa Familiar',
         'feat_family_1' => 'Inferência de 7 membros: Pais, quatro avós, descendência',
@@ -1598,45 +1512,15 @@ const README_LANG = [
         'feat_planner' => 'Planejamento de Acasalamento',
         'feat_planner_1' => 'Busca de caminho: Exibe caminho para cor alvo',
         'feat_planner_2' => 'Sugestão de parceiro: Sugere aves adequadas do banco de dados',
-        'feat_planner_3' => 'Estimativa de distância: Calcula número de gerações necessárias',
 
         'quickstart' => 'Início Rápido',
-        'quickstart_visit' => 'Visite a página de implantação',
-        'quickstart_click_demo' => 'Clique em "Demo Mode" no menu lateral',
-        'quickstart_explore' => 'Explore 72 aves em 3 famílias',
 
-        'genotype_notation' => 'Notação de Genótipo',
-        'genotype_notation_intro' => 'Esta ferramenta usa a seguinte notação de genótipo:',
-        'genotype_homo_mut' => 'Recessivo homozigoto (expressa cor)',
-        'genotype_homo_wild' => 'Selvagem homozigoto (não expressa cor)',
-        'genotype_het' => 'Heterozigoto (Portador/Split)',
-        'genotype_example' => '<strong>Exemplo:</strong> <code>D/d</code> significa Split para gene Dark factor = Dark Green (heterozigoto SF Dark)',
 
-        'demo_data' => 'Dados Demo',
-        'demo_data_intro' => '72 aves demo são divididas em 3 famílias:',
-        'demo_family_a' => 'Família A — Foco em linhagem Opaline',
-        'demo_family_b' => 'Família B — Foco em linhagem Cinnamon',
-        'demo_family_c' => 'Família C — Foco em linhagem INO',
-        'demo_family_structure' => 'Cada família consiste em 4 gerações (24 aves)',
 
         'license' => 'Licença',
-        'license_name' => 'CC BY-NC-SA 4.0',
-        'license_personal' => 'Uso pessoal e não comercial: Permitido',
-        'license_modify' => 'Modificação e redistribuição: Permitido (crédito obrigatório e mesma licença)',
-        'license_commercial' => 'Uso comercial: Proibido',
 
-        'credits' => 'Créditos',
-        'credit_cpo' => 'Chief Product Officer',
-        'credit_tdi' => 'Tactical Decision Intelligence',
-        'credit_footer' => '制度外文明・かならづプロジェクト',
 
         'inbreeding_threshold' => 'Explicação do Limite de Consanguinidade',
-        'inbreeding_threshold_intro' => '<strong>Aviso F ≥ 12,5%:</strong> Baseado no coeficiente de consanguinidade de Wright. Este é um valor padrão apoiado por literatura científica e padrões da indústria de criação.',
-        'inbreeding_threshold_why' => 'Por que 12,5%?',
-        'inbreeding_threshold_reason_1' => '<strong>Meio-irmãos:</strong> 12,5% é o valor F exato para acasalamento de meio-irmãos, considerado o limite superior de "consanguinidade aceitável" na maioria das criações de animais.',
-        'inbreeding_threshold_reason_2' => '<strong>Efeito cumulativo:</strong> O valor F é cumulativo. Quando excede 12,5%, a perda de diversidade genética acelera significativamente em cada geração subsequente.',
-        'inbreeding_threshold_reason_3' => '<strong>Depressão consanguínea:</strong> Pesquisas mostram que além de 12,5%, problemas de saúde (imunidade reduzida, fertilidade diminuída, mortalidade embrionária) aumentam significativamente.',
-        'inbreeding_threshold_comparison' => 'Padrões de Comparação da Indústria',
         'inbreeding_threshold_col_industry' => 'Indústria',
         'inbreeding_threshold_col_standard' => 'Limite',
         'inbreeding_threshold_horse' => 'Cavalos de corrida puro-sangue',
@@ -1715,12 +1599,6 @@ const README_LANG = [
         'req_2' => 'Servidor web (Apache/Nginx) ou o servidor embutido do PHP',
         'installation' => 'Instalação',
         'open_browser' => 'Abra <code>http://localhost:8000</code> no navegador.',
-        'examples' => 'Exemplos de uso',
-        'example_1' => 'Cálculo da prole (PHP)',
-        'example_2' => 'Obter o nome da cor',
-        'example_3' => 'Estimativa de genótipo',
-        'example_4' => 'Inferência familiar (API)',
-        'example_4_result' => 'Resultado: aparece um filhote aqua → ambos os pais são inferidos como <code>+aq</code> (portadores de aqua)',
         'colors' => 'Categorias de cor',
         'col_category' => 'Categoria',
         'col_count' => 'Cores',
@@ -1788,94 +1666,24 @@ const README_LANG = [
     // ============================================================
     'nl' => [
         // Sectie titels
-        'section_features' => 'Kenmerken',
-        'section_quickstart' => 'Snelstart',
-        'section_genotype_notation' => 'Genotype Notatie',
-        'section_demo_data' => 'Demogegevens',
-        'section_license' => 'Licentie',
-        'section_architecture' => 'Architectuur',
 
         // Hoofdbeschrijving
-        'main_description' => 'Genetica Calculator voor Agapornis roseicollis',
-        'main_feature_1' => 'Ondersteunt 14 genetische loci met 310+ fenotypekleuren',
-        'main_feature_2' => 'ALBS-klassennamen waar ALBS een klasse heeft; andere kleuren AOC met internationale namen',
-        'main_feature_3' => 'Meertalige ondersteuning (JA/EN/DE/FR/IT/ES/PT/NL/ID/TH/TL)',
 
         // Kenmerken
-        'feature_breeding' => 'Fokresultaten',
-        'feature_breeding_desc' => 'Berekent nakomelingkansen voor alle 14 loci',
-        'feature_estimation' => 'Genotype Schatting',
-        'feature_estimation_desc' => 'Leidt genotype af uit fenotype',
-        'feature_family' => 'Familie Inferentie',
-        'feature_family_desc' => 'Leidt genotypen af uit de stamboom (FamilyEstimatorV3)',
-        'feature_health' => 'Gezondheidsbeoordeling',
-        'feature_health_desc' => 'Inteeltrisicobeoordeling met Wright-coëfficiënt',
-        'feature_pathfinder' => 'Doelplanning',
-        'feature_pathfinder_desc' => 'Zoekt fokroute naar doelkleur (PathFinder)',
-        'feature_pedigree' => 'Pedigree',
-        'feature_pedigree_desc' => 'Visuele weergave en export van stamboom',
 
         // Snelstart
-        'quickstart_step1' => 'Stap 1: Selecteer oudervogels',
-        'quickstart_step1_desc' => 'Kies vader (man) en moeder (vrouw) uit je database of voer genotypes handmatig in',
-        'quickstart_step2' => 'Stap 2: Bereken nakomelingen',
-        'quickstart_step2_desc' => 'Klik op "Berekenen" om alle mogelijke nakomelingen met kansen te zien',
-        'quickstart_step3' => 'Stap 3: Analyseer resultaten',
-        'quickstart_step3_desc' => 'Bekijk fenotypeverdeling en fokadvies',
 
         // Genotype Notatie
-        'notation_title' => 'Genotype Notatie Gids',
-        'notation_wildtype' => 'Wild type (geen mutatie)',
-        'notation_heterozygous' => 'Heterozygoot (drager)',
-        'notation_homozygous' => 'Homozygoot (visueel)',
-        'notation_hemizygous' => 'Hemizygoot (vrouwtje geslachtsgebonden)',
-        'notation_example' => 'Voorbeeld',
-        'notation_dark_factor' => 'Donkerfactor: D (donker), d (wild)',
-        'notation_violet' => 'Violet: V (violet), v (wild)',
-        'notation_parblue' => 'Parblue: aq (aqua), tq (turquoise), + (wild)',
-        'notation_ino' => 'INO: ino (lutino/albino), pld (pallid), + (wild)',
 
         // Demogegevens
-        'demo_title' => 'Demogegevens',
-        'demo_description' => '72 voorbeeldvogels inbegrepen voor testen',
-        'demo_family_a' => 'Familie A: Standaard groene lijn',
-        'demo_family_b' => 'Familie B: Parblue serie',
-        'demo_family_c' => 'Familie C: INO/Cinnamon serie',
-        'demo_how_to' => 'Klik op "Demo Laden" om voorbeeldgegevens te laden',
 
         // Licentie
-        'license_title' => 'Licentie',
-        'license_type' => 'CC BY-NC-SA 4.0',
-        'license_allowed' => 'Toegestaan: Persoonlijk gebruik, aanpassing, herdistributie (met naamsvermelding)',
-        'license_prohibited' => 'Verboden: Commercieel gebruik',
-        'license_attribution' => 'Naamsvermelding vereist bij delen',
 
         // Architectuur
-        'arch_title' => 'Technische Architectuur',
-        'arch_ssot' => 'Single Source of Truth (SSOT): Alle genetische gegevens gecentraliseerd in genetics.php',
-        'arch_no_deps' => 'Nul Externe Afhankelijkheden: Puur PHP + vanilla JavaScript',
-        'arch_localStorage' => 'Clientzijde Opslag: localStorage voor vogelendatabase',
-        'arch_i18n' => 'Internationalisering: 11 talen ondersteund',
 
         // Overervingstypen
-        'inheritance_ar' => 'Autosomaal Recessief',
-        'inheritance_ad' => 'Autosomaal Dominant',
-        'inheritance_aid' => 'Autosomaal Onvolledig Dominant',
-        'inheritance_slr' => 'Geslachtsgebonden Recessief',
-        'inheritance_sl_multi' => 'Geslachtsgebonden Multi-allelisch',
-        'inheritance_ar_multi' => 'Autosomaal Multi-allelisch',
 
         // Inteeltdrempels
-        'inbreeding_threshold_title' => 'Waarom 12,5% als Waarschuwingsdrempel?',
-        'inbreeding_threshold_scientific' => 'Wetenschappelijke Basis',
-        'inbreeding_threshold_math' => 'Mathematische Definitie: F = 12,5% komt overeen met ouder-kleinkind of oom/tante-neef/nicht paring',
-        'inbreeding_threshold_effect' => 'Biologisch Effect: Elke 10% toename in F verlaagt overlevingskans met ~5-10%',
-        'inbreeding_threshold_research' => 'Onderzoeksondersteuning',
-        'inbreeding_threshold_study1' => 'Keller & Waller (2002): Meta-analyse van 157 studies toonde sterke inteeltdepressie',
-        'inbreeding_threshold_study2' => 'Charlesworth & Willis (2009): F>10% verhoogt ziekterisico aanzienlijk',
-        'inbreeding_threshold_practical' => 'Praktische Normen',
-        'inbreeding_threshold_kennel' => 'Hondenrassen',
-        'inbreeding_threshold_kennel_val' => '≤6,25% aanbevolen (bijv. KC UK)',
         'inbreeding_threshold_wildlife' => 'Wildbehoud',
         'inbreeding_threshold_wildlife_val' => '≤6% aanbevolen',
         'inbreeding_threshold_zoo' => 'Dierentuin fokprogramma\'s',
@@ -1969,12 +1777,6 @@ const README_LANG = [
         'req_2' => 'Webserver (Apache/Nginx) of de ingebouwde PHP-server',
         'installation' => 'Installatie',
         'open_browser' => 'Open <code>http://localhost:8000</code> in uw browser.',
-        'examples' => 'Gebruiksvoorbeelden',
-        'example_1' => 'Nakomelingen berekenen (PHP)',
-        'example_2' => 'Kleurnaam opvragen',
-        'example_3' => 'Genotype schatten',
-        'example_4' => 'Familie-afleiding (API)',
-        'example_4_result' => 'Resultaat: er verschijnt een aqua jong → beide ouders worden afgeleid als <code>+aq</code> (split aqua)',
         'colors' => 'Kleurcategorieën',
         'col_category' => 'Categorie',
         'col_count' => 'Kleuren',
@@ -2050,94 +1852,24 @@ const README_LANG = [
     // ============================================================
     'tl' => [
         // Section titles
-        'section_features' => 'Mga Tampok',
-        'section_quickstart' => 'Mabilis na Pagsisimula',
-        'section_genotype_notation' => 'Notasyon ng Genotype',
-        'section_demo_data' => 'Demo Data',
-        'section_license' => 'Lisensya',
-        'section_architecture' => 'Arkitektura',
 
         // Main description
-        'main_description' => 'Genetics Calculator para sa Agapornis roseicollis',
-        'main_feature_1' => 'Sumusuporta sa 14 genetic loci na may 310+ phenotype na kulay',
-        'main_feature_2' => 'Pangalan ng ALBS class kung mayroon; ang ibang kulay ay AOC na may internasyonal na pangalan',
-        'main_feature_3' => 'Suporta sa maraming wika (JA/EN/DE/FR/IT/ES/PT/NL/ID/TH/TL)',
 
         // Features
-        'feature_breeding' => 'Mga Resulta ng Pagpapalahi',
-        'feature_breeding_desc' => 'Kinakalkula ang mga posibilidad ng anak para sa lahat ng 14 loci',
-        'feature_estimation' => 'Pagtatantya ng Genotype',
-        'feature_estimation_desc' => 'Hinuha ang genotype mula sa phenotype',
-        'feature_family' => 'Family Inference',
-        'feature_family_desc' => 'Hinuha ang mga genotype mula sa family tree (FamilyEstimatorV3)',
-        'feature_health' => 'Health Assessment',
-        'feature_health_desc' => 'Pagsusuri ng panganib ng inbreeding gamit ang Wright coefficient',
-        'feature_pathfinder' => 'Goal Planning',
-        'feature_pathfinder_desc' => 'Naghahanap ng breeding route patungo sa target na kulay (PathFinder)',
-        'feature_pedigree' => 'Pedigree',
-        'feature_pedigree_desc' => 'Visual display at export ng family tree',
 
         // Quickstart
-        'quickstart_step1' => 'Hakbang 1: Pumili ng mga magulang na ibon',
-        'quickstart_step1_desc' => 'Pumili ng ama (lalaki) at ina (babae) mula sa iyong database o manu-manong ilagay ang mga genotype',
-        'quickstart_step2' => 'Hakbang 2: Kalkulahin ang mga anak',
-        'quickstart_step2_desc' => 'I-click ang "Kalkulahin" upang makita ang lahat ng posibleng anak na may mga posibilidad',
-        'quickstart_step3' => 'Hakbang 3: Suriin ang mga resulta',
-        'quickstart_step3_desc' => 'Tingnan ang distribusyon ng phenotype at mga payo sa pagpapalahi',
 
         // Genotype Notation
-        'notation_title' => 'Gabay sa Notasyon ng Genotype',
-        'notation_wildtype' => 'Wild type (walang mutasyon)',
-        'notation_heterozygous' => 'Heterozygous (carrier)',
-        'notation_homozygous' => 'Homozygous (visual)',
-        'notation_hemizygous' => 'Hemizygous (babae sex-linked)',
-        'notation_example' => 'Halimbawa',
-        'notation_dark_factor' => 'Dark factor: D (dark), d (wild)',
-        'notation_violet' => 'Violet: V (violet), v (wild)',
-        'notation_parblue' => 'Parblue: aq (aqua), tq (turquoise), + (wild)',
-        'notation_ino' => 'INO: ino (lutino/albino), pld (pallid), + (wild)',
 
         // Demo data
-        'demo_title' => 'Demo Data',
-        'demo_description' => 'May kasamang 72 sample na ibon para sa pagsusuri',
-        'demo_family_a' => 'Family A: Standard green line',
-        'demo_family_b' => 'Family B: Parblue series',
-        'demo_family_c' => 'Family C: INO/Cinnamon series',
-        'demo_how_to' => 'I-click ang "Load Demo" upang i-load ang sample data',
 
         // License
-        'license_title' => 'Lisensya',
-        'license_type' => 'CC BY-NC-SA 4.0',
-        'license_allowed' => 'Pinapayagan: Personal na paggamit, pagbabago, muling pamamahagi (na may attribution)',
-        'license_prohibited' => 'Ipinagbabawal: Komersyal na paggamit',
-        'license_attribution' => 'Kailangan ng attribution kapag nagbabahagi',
 
         // Architecture
-        'arch_title' => 'Technical Architecture',
-        'arch_ssot' => 'Single Source of Truth (SSOT): Lahat ng genetic data ay sentralisado sa genetics.php',
-        'arch_no_deps' => 'Zero External Dependencies: Purong PHP + vanilla JavaScript',
-        'arch_localStorage' => 'Client-side Storage: localStorage para sa bird database',
-        'arch_i18n' => 'Internationalization: 11 wika ang sinusuportahan',
 
         // Inheritance types
-        'inheritance_ar' => 'Autosomal Recessive',
-        'inheritance_ad' => 'Autosomal Dominant',
-        'inheritance_aid' => 'Autosomal Incomplete Dominant',
-        'inheritance_slr' => 'Sex-Linked Recessive',
-        'inheritance_sl_multi' => 'Sex-Linked Multi-allelic',
-        'inheritance_ar_multi' => 'Autosomal Multi-allelic',
 
         // Inbreeding thresholds
-        'inbreeding_threshold_title' => 'Bakit 12.5% ang Warning Threshold?',
-        'inbreeding_threshold_scientific' => 'Scientific na Batayan',
-        'inbreeding_threshold_math' => 'Mathematical na Depinisyon: F = 12.5% ay katumbas ng magulang-apo o tito/tita-pamangkin na pagpapares',
-        'inbreeding_threshold_effect' => 'Biological na Epekto: Bawat 10% na pagtaas ng F ay nagpapababa ng survival rate ng ~5-10%',
-        'inbreeding_threshold_research' => 'Suporta ng Pananaliksik',
-        'inbreeding_threshold_study1' => 'Keller & Waller (2002): Meta-analysis ng 157 pag-aaral na nagpakita ng malakas na inbreeding depression',
-        'inbreeding_threshold_study2' => 'Charlesworth & Willis (2009): F>10% ay makabuluhang nagpapataas ng panganib ng sakit',
-        'inbreeding_threshold_practical' => 'Mga Praktikal na Pamantayan',
-        'inbreeding_threshold_kennel' => 'Mga lahi ng aso',
-        'inbreeding_threshold_kennel_val' => '≤6.25% inirerekomenda (hal. KC UK)',
         'inbreeding_threshold_wildlife' => 'Pangangalaga ng wildlife',
         'inbreeding_threshold_wildlife_val' => '≤6% inirerekomenda',
         'inbreeding_threshold_zoo' => 'Mga programa ng pagpapalahi sa zoo',
@@ -2231,12 +1963,6 @@ const README_LANG = [
         'req_2' => 'Web server (Apache/Nginx) o ang built-in na server ng PHP',
         'installation' => 'Pag-install',
         'open_browser' => 'Buksan ang <code>http://localhost:8000</code> sa iyong browser.',
-        'examples' => 'Mga Halimbawa ng Paggamit',
-        'example_1' => 'Kalkulasyon ng Supling (PHP)',
-        'example_2' => 'Pagkuha ng Pangalan ng Kulay',
-        'example_3' => 'Pagtantiya ng Genotype',
-        'example_4' => 'Paghinuha ng Pamilya (API)',
-        'example_4_result' => 'Resulta: May lumabas na aqua na supling → Hinuhang <code>+aq</code> (split sa aqua) ang parehong magulang',
         'colors' => 'Mga Kategorya ng Kulay',
         'col_category' => 'Kategorya',
         'col_count' => 'Mga Kulay',
