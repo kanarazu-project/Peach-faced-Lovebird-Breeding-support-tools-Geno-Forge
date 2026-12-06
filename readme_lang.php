@@ -67,7 +67,7 @@ const README_LANG = [
         'feat_family' => '一族推計（血統導出）',
         'feat_family_1' => 'FamilyEstimator V3: 家系図ベースの遺伝子型推論エンジン',
         'feat_family_2' => '多世代推論: 祖父母まで遡った遺伝子型推論',
-        'feat_family_3' => '証拠ベース確率: 家系図全体（親・祖父母・配偶者・兄弟・子）からの事後確率。「座位ごとの確信度の平均」と「全座位が同時に正しい確率」を分けて表示し、矛盾した入力は矛盾として知らせる',
+        'feat_family_3' => '証拠ベース確率: 家系図全体（親・祖父母・配偶者・兄弟・子）からの事後確率。「座位ごとの確信度の平均」と「全座位が同時に正しい確率」を分けて表示し、矛盾した入力は矛盾として知らせる。ドミナントパイドの矛盾には、見た目に出ない親（不完全浸透）の可能性を添える',
         'feat_family_4' => '家系図UI: ドラッグ&ドロップで血縁関係を構築',
         
         'feat_lang' => '多言語対応',
@@ -257,7 +257,7 @@ const README_LANG = [
         'feat_family' => 'Family Estimator',
         'feat_family_1' => 'FamilyEstimator V3: Pedigree-based genotype inference engine',
         'feat_family_2' => 'Multi-Generation Inference: Trace back to grandparents',
-        'feat_family_3' => 'Evidence-Based Probability: Posterior probability from the whole pedigree (parents, grandparents, mates, siblings, offspring). "Mean confidence per locus" and "probability that all loci are correct" are shown separately; contradictory input is reported as such',
+        'feat_family_3' => 'Evidence-Based Probability: Posterior probability from the whole pedigree (parents, grandparents, mates, siblings, offspring). "Mean confidence per locus" and "probability that all loci are correct" are shown separately; contradictory input is reported as such; a contradiction at dominant pied comes with a note that a parent may carry it without showing it (non-penetrance)',
         'feat_family_4' => 'Family Tree UI: Build relationships with drag & drop',
         
         'feat_lang' => 'Multilingual Support',
@@ -447,7 +447,7 @@ const README_LANG = [
         'feat_family' => 'Familienschätzer',
         'feat_family_1' => 'FamilyEstimator V3: Stammbaum-basierte Genotyp-Inferenz',
         'feat_family_2' => 'Mehrgenerationen-Inferenz: Bis zu Großeltern',
-        'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: A-posteriori-Wahrscheinlichkeit aus dem ganzen Stammbaum (Eltern, Großeltern, Partner, Geschwister, Nachkommen). „Mittlere Sicherheit pro Genort“ und „Wahrscheinlichkeit, dass alle Genorte stimmen“ werden getrennt angezeigt; Widersprüche werden gemeldet',
+        'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: A-posteriori-Wahrscheinlichkeit aus dem ganzen Stammbaum (Eltern, Großeltern, Partner, Geschwister, Nachkommen). „Mittlere Sicherheit pro Genort“ und „Wahrscheinlichkeit, dass alle Genorte stimmen“ werden getrennt angezeigt; Widersprüche werden gemeldet; bei einem Widerspruch am dominanten Schecken wird auf einen Elternteil hingewiesen, der es nicht zeigt (unvollständige Penetranz)',
         'feat_family_4' => 'Stammbaum-UI: Drag & Drop',
         
         'feat_lang' => 'Mehrsprachig',
@@ -637,7 +637,7 @@ const README_LANG = [
         'feat_family' => 'Estimateur famille',
         'feat_family_1' => 'FamilyEstimator V3: Moteur inférence basé pédigrée',
         'feat_family_2' => 'Inférence multi-génération: Jusqu\'aux grands-parents',
-        'feat_family_3' => 'Probabilité basée preuves: probabilité a posteriori d\'après tout le pedigree (parents, grands-parents, partenaires, fratrie, descendants). « Confiance moyenne par locus » et « probabilité que tous les loci soient corrects » sont affichées séparément; les contradictions sont signalées',
+        'feat_family_3' => 'Probabilité basée preuves: probabilité a posteriori d\'après tout le pedigree (parents, grands-parents, partenaires, fratrie, descendants). « Confiance moyenne par locus » et « probabilité que tous les loci soient corrects » sont affichées séparément; les contradictions sont signalées ; une contradiction au panaché dominant est accompagnée d\'une note : un parent peut le porter sans l\'exprimer (pénétrance incomplète)',
         'feat_family_4' => 'UI arbre: Glisser-déposer',
         
         'feat_lang' => 'Multilingue',
@@ -827,7 +827,7 @@ const README_LANG = [
         'feat_family' => 'Stimatore famiglia',
         'feat_family_1' => 'FamilyEstimator V3: Motore inferenza basato pedigree',
         'feat_family_2' => 'Inferenza multi-generazione: Fino ai nonni',
-        'feat_family_3' => 'Probabilità basata prove: probabilità a posteriori dall\'intero pedigree (genitori, nonni, partner, fratelli, discendenti). «Confidenza media per locus» e «probabilità che tutti i loci siano corretti» sono mostrate separatamente; le contraddizioni vengono segnalate',
+        'feat_family_3' => 'Probabilità basata prove: probabilità a posteriori dall\'intero pedigree (genitori, nonni, partner, fratelli, discendenti). «Confidenza media per locus» e «probabilità che tutti i loci siano corretti» sono mostrate separatamente; le contraddizioni vengono segnalate; una contraddizione al pezzato dominante è accompagnata da una nota: un genitore può portarlo senza mostrarlo (penetranza incompleta)',
         'feat_family_4' => 'UI albero: Drag & drop',
         
         'feat_lang' => 'Multilingue',
@@ -1017,7 +1017,7 @@ const README_LANG = [
         'feat_family' => 'Estimador familia',
         'feat_family_1' => 'FamilyEstimator V3: Motor inferencia basado en pedigrí',
         'feat_family_2' => 'Inferencia multi-generación: Hasta abuelos',
-        'feat_family_3' => 'Probabilidad basada en evidencia: probabilidad a posteriori de todo el pedigrí (padres, abuelos, parejas, hermanos, descendientes). «Confianza media por locus» y «probabilidad de que todos los loci sean correctos» se muestran por separado; las contradicciones se señalan',
+        'feat_family_3' => 'Probabilidad basada en evidencia: probabilidad a posteriori de todo el pedigrí (padres, abuelos, parejas, hermanos, descendientes). «Confianza media por locus» y «probabilidad de que todos los loci sean correctos» se muestran por separado; las contradicciones se señalan; una contradicción en el pío dominante lleva una nota: un progenitor puede portarlo sin mostrarlo (penetrancia incompleta)',
         'feat_family_4' => 'UI árbol: Arrastrar y soltar',
         
         'feat_lang' => 'Multilingüe',
@@ -1207,7 +1207,7 @@ const README_LANG = [
         'feat_family' => 'Estimator Keluarga',
         'feat_family_1' => 'FamilyEstimator V3: Mesin inferensi genotipe berbasis silsilah',
         'feat_family_2' => 'Inferensi Multi-Generasi: Menelusuri kembali ke kakek-nenek',
-        'feat_family_3' => 'Probabilitas Berbasis Bukti: Probabilitas posterior dari seluruh silsilah (orang tua, kakek-nenek, pasangan, saudara, keturunan). "Rata-rata keyakinan per lokus" dan "peluang semua lokus benar sekaligus" ditampilkan terpisah; masukan yang bertentangan dilaporkan',
+        'feat_family_3' => 'Probabilitas Berbasis Bukti: Probabilitas posterior dari seluruh silsilah (orang tua, kakek-nenek, pasangan, saudara, keturunan). "Rata-rata keyakinan per lokus" dan "peluang semua lokus benar sekaligus" ditampilkan terpisah; masukan yang bertentangan dilaporkan; pertentangan pada dominant pied disertai catatan bahwa salah satu induk mungkin membawanya tanpa tampak (penetrans tidak lengkap)',
         'feat_family_4' => 'UI Pohon Keluarga: Membangun hubungan dengan drag & drop',
 
         'feat_lang' => 'Dukungan Multibahasa',
@@ -1377,7 +1377,7 @@ const README_LANG = [
         'feat_family' => 'แผนผังครอบครัว',
         'feat_family_1' => 'การอนุมานสมาชิก 7 คน: พ่อแม่, ปู่ย่าตายายสี่คน, ลูกหลาน',
         'feat_family_2' => 'การตรวจจับพงศาวลีอัตโนมัติ: กรอกข้อมูลอัตโนมัติจากข้อมูลพงศาวลีที่ลงทะเบียน',
-        'feat_family_3' => 'ความน่าจะเป็นจากหลักฐาน: ความน่าจะเป็นภายหลังจากพงศาวลีทั้งหมด (พ่อแม่ ปู่ย่าตายาย คู่ พี่น้อง ลูก) แสดง "ความมั่นใจเฉลี่ยต่อโลคัส" และ "ความน่าจะเป็นที่ทุกโลคัสถูกต้องพร้อมกัน" แยกกัน และแจ้งเมื่อข้อมูลขัดแย้งกัน',
+        'feat_family_3' => 'ความน่าจะเป็นจากหลักฐาน: ความน่าจะเป็นภายหลังจากพงศาวลีทั้งหมด (พ่อแม่ ปู่ย่าตายาย คู่ พี่น้อง ลูก) แสดง "ความมั่นใจเฉลี่ยต่อโลคัส" และ "ความน่าจะเป็นที่ทุกโลคัสถูกต้องพร้อมกัน" แยกกัน และแจ้งเมื่อข้อมูลขัดแย้งกัน ความขัดแย้งที่โดมิแนนต์พายด์จะมีหมายเหตุว่าพ่อหรือแม่อาจมียีนนี้โดยไม่แสดงออก (เพเนแทรนซ์ไม่สมบูรณ์)',
 
         'feat_planner' => 'การวางแผนการผสมพันธุ์',
         'feat_planner_1' => 'ค้นหาเส้นทาง: แสดงเส้นทางสู่สีเป้าหมาย',
@@ -1500,7 +1500,7 @@ const README_LANG = [
         'feat_family' => 'Mapa Familiar',
         'feat_family_1' => 'Inferência de 7 membros: Pais, quatro avós, descendência',
         'feat_family_2' => 'Detecção automática de pedigree: Preenchimento automático a partir de dados de pedigree registrados',
-        'feat_family_3' => 'Probabilidade baseada em evidências: probabilidade a posteriori de todo o pedigree (pais, avós, parceiros, irmãos, descendentes). "Confiança média por locus" e "probabilidade de todos os loci estarem corretos" são mostradas separadamente; entradas contraditórias são assinaladas',
+        'feat_family_3' => 'Probabilidade baseada em evidências: probabilidade a posteriori de todo o pedigree (pais, avós, parceiros, irmãos, descendentes). "Confiança média por locus" e "probabilidade de todos os loci estarem corretos" são mostradas separadamente; entradas contraditórias são assinaladas; uma contradição no arlequim dominante vem com uma nota: um dos pais pode portá-lo sem mostrá-lo (penetrância incompleta)',
 
         'feat_planner' => 'Planejamento de Acasalamento',
         'feat_planner_1' => 'Busca de caminho: Exibe caminho para cor alvo',

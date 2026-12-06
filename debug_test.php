@@ -2843,6 +2843,35 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 4)) : "$n names and 1 cross OK"];
     });
 
+    // Test 22-37: 不完全浸透が報告されている座位（ドミナントパイド）で家系図が矛盾したら、「見た目に出ない親」という説明がありうることを知らせる。
+    // 確率は作らない（矛盾は矛盾のまま）。記録された遺伝子型や、報告の無い座位では知らせない
+    // 出典: Van den Abeele 2026, Principles of Avian Genetics for Aviculture "Non-penetrance"（docs/evidence.md 7 節）
+    $reg('Non-penetrance: a contradiction at dominant pied is reported with a possible explanation', function () {
+        $b = fn(string $sex, string $colour, array $geno = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $geno];
+        $run = function (array $sire, array $dam, array $kid) {
+            $r = (new FamilyEstimatorV3())->estimate(['sire' => $sire, 'dam' => $dam, 'offspring' => [$kid]], 'offspring_0');
+            return [$r['confidence']['inconsistentLoci'], $r['confidence']['nonPenetranceLoci'] ?? null, array_column($r['loci'], null, 'locusKey')];
+        };
+        [$bad1, $np1, $loci1] = $run($b('male', 'green'), $b('female', 'green'), $b('male', 'pied_dom_green'));
+        [$bad2, $np2] = $run($b('male', 'aqua'), $b('female', 'aqua'), $b('male', 'green'));
+        [$bad3, $np3] = $run($b('male', 'green', ['pied_dom' => '++']), $b('female', 'green', ['pied_dom' => '++']), $b('male', 'pied_dom_green'));
+        [$bad4, $np4] = $run($b('male', 'green'), $b('female', 'pied_dom_green'), $b('male', 'pied_dom_green'));
+        $api = (new GeneticsCalculator())->checkOffspringConsistency($b('male', 'green'), $b('female', 'green'), $b('male', 'pied_dom_green'));
+        $green = array_column((new GenotypeEstimator())->estimate('male', 'green', 'black', 'none', false)['loci'], null, 'locusKey');
+        $checks = [
+            'the constant names dominant pied only' => defined('AgapornisLoci::NON_PENETRANCE_REPORTED') && AgapornisLoci::NON_PENETRANCE_REPORTED === ['pied_dom'],
+            'green x green with a dominant pied chick: still a contradiction, with the note' => $bad1 === ['pied_dom'] && $np1 === ['pied_dom']
+                && !empty($loci1['pied_dom']['nonPenetrancePossible']) && empty($loci1['pied_dom']['candidates']),
+            'aqua x aqua with a green chick: contradiction without the note (no report for parblue)' => $bad2 === ['parblue'] && $np2 === [],
+            'parents recorded as ++: contradiction without the note (a recorded genotype is not relaxed)' => $bad3 === ['pied_dom'] && $np3 === [],
+            'no contradiction: no note' => $bad4 === [] && $np4 === [],
+            'confidence is unchanged: a green bird is still not dominant pied (100)' => $green['pied_dom']['confidence'] === 100,
+            'checkOffspringConsistency passes the note on' => $api['consistent'] === false && ($api['nonPenetranceLoci'] ?? null) === ['pied_dom'],
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

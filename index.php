@@ -719,6 +719,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             </div>
                             <?php endforeach; ?>
                             <?php if (!empty($locus['inconsistent'])): ?><div style="font-size:.75rem;color:#ff8a80;">⛔ <?= htmlspecialchars(t('fam_inconsistent')) ?></div><?php endif; ?>
+                            <?php if (!empty($locus['nonPenetrancePossible'])): ?><div class="fam-non-penetrance" style="font-size:.7rem;color:var(--text-muted);">ℹ️ <?= htmlspecialchars(t('fam_non_penetrance')) ?></div><?php endif; ?>
                             <?php if (!empty($locus['priorSensitive'])): ?><div style="font-size:.7rem;color:var(--text-muted);"><?= htmlspecialchars(t('fam_prior_sensitive')) ?></div><?php endif; ?>
                         </div>
                         <?php endforeach; ?>

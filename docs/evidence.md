@@ -151,7 +151,7 @@ Lovebirds Compendium の PDF（769 頁、画像のみ）は利用者から提供
 - 原文: "an individual may carry a dominant gene for a certain feather pattern, yet some birds with that gene do not develop the pattern. In those cases, the gene is considered 'non-penetrant.'" / "I had a case where two green birds were paired and several of the offspring were dominant pied. … Test mating revealed that the male was SF dominant pied, but the mutation was not visually expressed."
 - 証拠水準: **C**（専門家の記述。著者自身の 1 例で、頻度・個体数・種は書かれていない）。
 - 実装との関係: Gene-Forge は、優性・不完全優性の変異（ドミナントパイド・ダーク・バイオレット・ペールヘッド）が色に出ていない個体を「持っていない」と確定する（`GenotypeEstimator` の確信度 100、`FamilyEstimatorV3` の観察、交配計算の `no_hidden_splits` の前提）。不完全浸透の個体では、この前提が破れる。
-- 採否: **現行のまま（確信度の数字は変えない）。扱っていない現象として記録する。** 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
+- 採否: **確信度・事後確率は現行のまま。家系図が矛盾したときの注記にだけ使う（2026-12-06、利用者の指示）。** `AgapornisLoci::NON_PENETRANCE_REPORTED = ['pied_dom']`。 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
 - 実務上の現れ方: 両親がどちらもドミナントパイドに見えないのにドミナントパイドの子が出ると、家系推定はその座位を「矛盾」と報告する。記録の誤りのほかに、不完全浸透の親がありうる。
 - 確定に要るもの: 不完全浸透の頻度の観察（何羽中何羽）、または著者への照会。
 

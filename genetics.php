@@ -399,6 +399,15 @@ final class AgapornisLoci
      */
     private const ALLELE_DOMINANCE = [];
 
+    /**
+     * 不完全浸透（non-penetrance）が報告されている座位: 変異アレルを持つのに、見た目に出ない個体がいる。
+     * 出典: Van den Abeele (2026) Principles of Avian Genetics for Aviculture, "Non-penetrance"・"Incomplete penetrance"
+     *   （著者の例: グリーン × グリーンからドミナントパイドの子。検定交配で父が見た目に出ない SF ドミナントパイドと分かった。
+     *     "Genetically pied birds may appear completely normal"）。証拠水準 C（頻度の数字は無い）。docs/evidence.md 7 節。
+     * 頻度が分からないので、計算（確信度・事後確率）には入れない。家系図が矛盾したときの「ありうる説明」として知らせるだけに使う。
+     */
+    public const NON_PENETRANCE_REPORTED = ['pied_dom'];
+
     /** 色の判定で、INO の発現に隠される座位（INO の色は濃さで名前が変わらない） */
     private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];
 
@@ -2176,6 +2185,15 @@ class FamilyEstimatorV3
             // 家系図の観察どうしが矛盾している（どの遺伝子型でも説明できない）。別の値で埋めずに、矛盾として返す
             $result['inconsistent'] = true;
             $result['note'] = "{$locusKey}: 家系図の入力が矛盾しています（この座位はどの遺伝子型でも説明できません）";
+            // 不完全浸透が報告されている座位: 「羽色に出ていない」という観察を外すと矛盾が消えるなら、ありうる説明として知らせる。
+            // 確率は作らない（頻度が分からない）。記録された遺伝子型は外さない
+            if (in_array($locusKey, AgapornisLoci::NON_PENETRANCE_REPORTED, true)) {
+                $this->ignoreNonExpression = true;
+                $relaxed = array_sum($this->locusPosterior($locusKey));
+                $this->ignoreNonExpression = false;
+                $this->locusCache = [];
+                if ($relaxed > 0) $result['nonPenetrancePossible'] = true;
+            }
         }
         return $result;
     }
@@ -2214,6 +2232,8 @@ class FamilyEstimatorV3
             'undeterminedLoci' => $undetermined,
             'priorSensitiveLoci' => array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => !empty($r['priorSensitive'])))),
             'inconsistentLoci' => $inconsistent,
+            // 矛盾した座位のうち、不完全浸透（見た目に出ない個体）で説明がつくもの
+            'nonPenetranceLoci' => array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => !empty($r['nonPenetrancePossible'])))),
         ];
     }
 
@@ -2240,6 +2260,9 @@ class FamilyEstimatorV3
     }
 
     private array $locusCache = [];
+
+    /** true のあいだ、「羽色に出ていない」という観察（羽色からの読み取り）を制約にしない。矛盾の説明を探すときだけ使う */
+    private bool $ignoreNonExpression = false;
 
     private function positionExists(string $pos): bool
     {
@@ -2348,6 +2371,7 @@ class FamilyEstimatorV3
         if ($o['type'] === 'genotype') return $g === $o['value'] ? 1.0 : 0.0;
         if ($o['type'] === 'set') return in_array($g, $o['values'], true) ? 1.0 : 0.0;
         if ($o['type'] === 'expressed') return $info['phenoForm'] !== null ? 1.0 : 0.0;
+        if ($o['value'] === null && $this->ignoreNonExpression) return 1.0;
         return $info['phenoForm'] === $o['value'] ? 1.0 : 0.0;
     }
 
@@ -3704,6 +3728,7 @@ class GeneticsCalculator
         return [
             'consistent' => !$bad,
             'loci' => $bad,
+            'nonPenetranceLoci' => $r['confidence']['nonPenetranceLoci'] ?? [],
             'message' => $bad ? '両親の記録からは、この子は生まれません（' . implode('・', $names) . '）' : null,
         ];
     }

@@ -1064,7 +1064,7 @@ const FamilyMap = {
         html += '<ul class="locus-results">';
         (result.loci || []).forEach(l => {
             const cands = (l.candidates || []).map(c => `${esc(c.genotype)} <span class="prob">(${esc(c.probability)}%)</span>`).join(', ');
-            html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.priorSensitive ? ' <small>' + esc(T.fam_prior_sensitive) + '</small>' : ''}</li>`;
+            html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + esc(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small>' + esc(T.fam_prior_sensitive) + '</small>' : ''}</li>`;
         });
         html += '</ul></div>';
         resultEl.innerHTML = html;
@@ -1432,7 +1432,7 @@ const FamilyMap = {
             if (result.success && result.consistent === false) {
                 const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
                 const names = (result.loci || []).map(l => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[l] && LOCI_MASTER[l].name) || {})[langKey] || l);
-                return `${T.fam_inconsistent}: ${names.join(', ')}`;
+                return `${T.fam_inconsistent}: ${names.join(', ')}` + ((result.nonPenetranceLoci || []).length ? ` (ℹ️ ${T.fam_non_penetrance})` : '');
             }
             return null;
         } catch (error) {
