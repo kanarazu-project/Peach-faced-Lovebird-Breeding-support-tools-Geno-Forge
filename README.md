@@ -128,17 +128,17 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | debug_test.php | 3,602 | Debug test suite |
 | index.php | 2,364 | Main UI + JS constant injection |
 | birds.js | 2,428 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,203 | PathFinder i18n (11 languages) |
+| lang_pathfinder.php | 2,375 | PathFinder i18n (11 languages) |
 | planner.js | 1,799 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,035 | README i18n (11 languages) |
 | family.js | 1,487 | Family tree UI + Auto Populate |
-| lang_guardian.php | 1,165 | Guardian i18n (11 languages) |
+| lang_guardian.php | 1,105 | Guardian i18n (11 languages) |
 | app.js | 947 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
 | guardian.js | 507 | Health assessment engine |
 | readme.php | 380 | README page |
 | infer.php | 215 | Genotype inference logic |
-| lang.php | 182 | Base i18n (11 languages) |
+| lang.php | 217 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
 
 ### Key Classes
@@ -491,7 +491,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 - PHP Regression tests (37): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
-Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the in-app README dictionary: every language has exactly the keys of the English version) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
 **Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 14%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
 

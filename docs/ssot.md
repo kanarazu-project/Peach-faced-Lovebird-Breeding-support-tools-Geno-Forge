@@ -68,7 +68,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、guardian.js の INO 型、planner.js の目標・ino/pld の区別・確率（PHP の calculateOffspring と照合）、genodata.js の引き方 |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（30件）、debug_test.php・index.php のページのエラー、index.php での確率・色名 |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
-| 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか。アプリ内 README の辞書（readme_lang.php）は英語版が正本で、全言語が英語版と同じ項目を持つか（欠け・余り・空の値・HTML タグの違いなし）、readme.php が引く項目と英語版の項目が一致するか |
+| 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか。アプリ内 README の辞書（readme_lang.php）は英語版が正本で、全言語が英語版と同じ項目を持つか（欠け・余り・空の値・HTML タグの違いなし）、readme.php が引く項目と英語版の項目が一致するか。画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本で、源ごと・統合後のどちらでも全言語が英語版と同じ項目を持つか、差し込み記号 {…} と HTML タグが英語版と同じか、コードが引く項目と計算が返す符号の項目（calc_…）が英語版にあるか、言語の切り替えが辞書の全言語を扱うか |
 | 付録の照合 | `scripts/appendix-check`（読み取りが local/ にあるときだけ動く。agent-check には入れていない）。読み取りは `scripts/appendix-ocr` が頁の画像から作る。目で読んだ結果は `scripts/appendix-eye.json` | 出典の付録の交配表 2,921（一致 2,832、原典の誤植 89、未確定 0）と本番の交配計算 |
 | 入口 | `scripts/agent-check` | 上の検査をまとめて実行 |
 | CI | `.github/workflows/verify.yml` | push（main）と pull request で `scripts/agent-check` を全量実行 |

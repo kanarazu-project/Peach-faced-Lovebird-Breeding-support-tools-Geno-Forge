@@ -6,6 +6,9 @@
 #   3. 「Total Tests | T (PHP p + JS j)」の p が debug_test.php の PHP テスト数、T が p + j に一致する
 #   5. アプリ内 README の辞書（readme_lang.php）は、英語版が正本。全言語が英語版と同じ項目を持ち（欠け・余りなし）、
 #      値が空でなく、HTML タグの並びが英語版と同じ。readme.php が rt() で引く項目と英語版の項目が一致する
+#   6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本。源ごと・統合後のどちらでも全言語が英語版と
+#      同じ項目を持ち、値が空でなく、差し込み記号 {…} と HTML タグが英語版と同じ。コードが引く項目と、計算が返す符号の項目が
+#      英語版にある。言語の切り替えは辞書の全言語を扱う
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -56,6 +59,36 @@ foreach (README_LANG as $lang => $dict) {
 preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique($u[1]);
 $check(count($used) > 0 && !array_diff($used, array_keys($en)), "readme.php が引く項目が英語版に無い: " . $short(array_diff($used, array_keys($en))));
 $check(!array_diff(array_keys($en), $used), "英語版の項目を readme.php が引いていない: " . $short(array_diff(array_keys($en), $used)));
+// 6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）: 英語版が正本
+require_once "lang.php";
+$marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
+$dicts = ["統合後" => $translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations];
+foreach ($dicts as $name => $set) {
+    $check(array_keys($set) === array_keys(README_LANG), "画面の辞書（{$name}）の言語の並びがアプリ内 README と違う: " . implode(",", array_keys($set)));
+    foreach ($set as $lang => $dict) {
+        $miss = array_diff(array_keys($set["en"]), array_keys($dict)); $extra = array_diff(array_keys($dict), array_keys($set["en"]));
+        $check(!$miss, "画面の辞書（{$name}）の $lang に英語版の項目が無い: " . $short($miss));
+        $check(!$extra, "画面の辞書（{$name}）の $lang に英語版に無い項目がある: " . $short($extra));
+        $empty = array_keys(array_filter($dict, fn($v) => trim((string)$v) === ""));
+        $check(!$empty, "画面の辞書（{$name}）の $lang に空の値がある: " . $short($empty));
+        $bad = array_keys(array_filter($dict, fn($v, $k) => isset($set["en"][$k]) && $marks($v) !== $marks($set["en"][$k]), ARRAY_FILTER_USE_BOTH));
+        $check(!$bad, "画面の辞書（{$name}）の $lang の差し込み記号（{…}）か HTML タグが英語版と違う: " . $short($bad));
+    }
+}
+// コードが引く項目は英語版にある（辞書に無いと、埋め込みの英語か項目名がそのまま表示される）
+$code = ""; foreach (array_merge(glob("*.php"), glob("*.js")) as $f) if (!preg_match("/^(lang|readme_lang|debug_test)/", $f)) $code .= file_get_contents($f);
+$calls = [];
+foreach (["/\\bT(?:_DICT)?\\.([a-zA-Z0-9_]+)/", "/\\bT(?:_DICT)?\\[\\s*[\\x27\\x22]([a-zA-Z0-9_]+)[\\x27\\x22]\\s*\\]/", "/\\b(?:t|t_pf|tg|_t)\\(\\s*[\\x27\\x22]([a-zA-Z0-9_]*[a-zA-Z0-9])[\\x27\\x22]/"] as $re) { preg_match_all($re, $code, $u2); $calls = array_merge($calls, $u2[1]); }
+$calls = array_unique($calls);
+$check(count($calls) > 100 && !array_diff($calls, array_keys($translations["en"])), "コードが引く項目が画面の辞書の英語版に無い: " . $short(array_diff($calls, array_keys($translations["en"]))));
+preg_match_all("/\\x27code\\x27 => \\x27([a-z_]+)\\x27|\\\$err\\(\\x27([a-z_]+)\\x27/", file_get_contents("genetics.php"), $cm);
+$codes = array_unique(array_filter(array_merge($cm[1], $cm[2])));
+$noKey = array_filter($codes, fn($c) => !isset($translations["en"]["calc_" . $c]));
+$check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号に対応する項目（calc_…）が英語版に無い: " . $short($noKey));
+// 言語の切り替え: 画面の言語リンクと、選んだ言語を覚える処理が、辞書の全言語を扱う
+$index = file_get_contents("index.php");
+foreach (array_keys($translations) as $lang) $check(strpos($index, "?lang=$lang\"") !== false, "index.php に言語 $lang への切り替えリンクが無い");
+$check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.php が言語の一覧を自前で持っている（辞書の言語から決めること）");
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
-echo "OK   doc-check: README の数字とアプリ内 README の辞書 $n 件すべて一致\n";
+echo "OK   doc-check: README の数字・アプリ内 README の辞書・画面の辞書 $n 件すべて一致\n";
 ' 

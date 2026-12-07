@@ -37,8 +37,8 @@ function t_pf_fix(string $text, array $params = []): string {
 
 $lang = getLang();
 // セキュリティ: langパラメータをホワイトリストで検証
-if (isset($_GET['lang']) && in_array($_GET['lang'], ['ja', 'en', 'de', 'fr', 'it', 'es'], true)) {
-    setcookie('lang', $_GET['lang'], [
+if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() が辞書の言語だけに絞った値
+    setcookie('lang', $lang, [
         'expires' => time() + 86400 * 365,
         'path' => '/',
         'secure' => isset($_SERVER['HTTPS']),
