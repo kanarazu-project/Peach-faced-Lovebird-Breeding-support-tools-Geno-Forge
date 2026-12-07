@@ -2729,6 +2729,35 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
     });
 
+    // Test 22-42: INO の個体で見えるもの・見えないもの（Lovebirds Compendium pp.388–391・428・441・620。docs/evidence.md 2d 節）。
+    // 推定と家系推定は、INO に隠される座位だけを「見た目から決められない」とし、オパーリン・シナモン・ペールヘッドなどは読む
+    $reg('INO birds: opaline, cinnamon, pale headed still show; pied, dilute, fallow, edged and dark do not', function () {
+        $est = new GenotypeEstimator();
+        $conf = function (string $sex, string $colour) use ($est) {
+            $out = [];
+            foreach ($est->estimate($sex, $colour, 'red', 'none', false)['loci'] as $l) $out[$l['locusKey']] = [$l['genotype'], $l['confidence']];
+            return $out;
+        };
+        $hen = $conf('female', 'lutino'); $cock = $conf('male', 'lutino'); $opHen = $conf('female', 'opaline_lutino');
+        $fam = function (string $colour, string $locus) {
+            $r = (new FamilyEstimatorV3())->estimate(['dam' => ['sex' => 'female', 'phenotype' => ['baseColor' => $colour]]], 'dam');
+            $l = array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === $locus))[0];
+            return array_column($l['candidates'], 'probability', 'genotype');
+        };
+        $checks = [
+            'estimator: lutino hen is not opaline and not cinnamon (+W, confidence 100)' => $hen['opaline'] === ['+W', 100] && $hen['cinnamon'] === ['+W', 100],
+            'estimator: opaline lutino hen is opaline (100)' => $opHen['opaline'] === ['opW', 100],
+            'estimator: lutino is not pale headed (100; pale headed shows on INO, p.391)' => $hen['pale_headed'] === ['++', 100] && $cock['pale_headed'] === ['++', 100],
+            'estimator: lutino cock may still be split for opaline (0)' => $cock['opaline'][1] === 0,
+            'estimator: hidden by INO -> cannot tell (0): dominant pied, recessive pied, dilute, both fallows, edged, dark' =>
+                array_sum(array_map(fn($l) => $hen[$l][1], ['pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged', 'dark'])) === 0,
+            'family: a lutino hen is observed as not opaline' => $fam('lutino', 'opaline') === ['+W' => 100.0],
+            'family: a lutino hen gives no observation on dominant pied (prior kept)' => count($fam('lutino', 'pied_dom')) > 1,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$hen['opaline'], $hen['pale_headed'], $fam('lutino', 'opaline')]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-33: ユーメラニン変異どうしの組み合わせの色は、見た目から遺伝子型を決めない（Lovebirds Compendium p.266。乗換えの cinnamon-ino は例外、p.267）
     $reg('Eumelanin combinations: not read back from the look; cinnamon-ino is the recognisable exception', function () {
         $est = new GenotypeEstimator();

@@ -385,6 +385,17 @@ FAM = {
         'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')),
         'offspring_0': ('female', 'sire', 'dam', only('ino')), 'offspring_1': ('female', 'sire', 'dam', only('+'))}, 'sire',
         {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino'), col('female', 'green')]}),
+    # INO の個体でも見える座位・見えない座位（REF_HIDDEN_BY_INO。docs/evidence.md 2d 節）
+    # オパーリンは INO でも見える（p.428「頭全体が赤い」）: ルチノーの娘はオパーリンを持たない（父がオパーリンのスプリットでも）
+    'opaline of a lutino daughter (opaline shows on INO, p.428)': ('opaline', ['+', 'op'], True, {
+        'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')),
+        'offspring_0': ('female', 'sire', 'dam', only('+')), 'offspring_1': ('female', 'sire', 'dam', only('op'))}, 'offspring_0',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino'), col('female', 'opaline_green')]}),
+    # ドミナントパイドは INO では見えない（p.620）: ルチノーの母は観察なし。グリーンの父との息子がパイドなら、母が Pi を持つ
+    'dominant pied of a lutino hen (hidden by INO, p.620), pied son': ('pied_dom', ['+', 'Pi'], False, {
+        'sire': ('male', None, None, only('+', '+')), 'dam': ('female', None, None, None),
+        'offspring_0': ('male', 'sire', 'dam', has('Pi'))}, 'dam',
+        {'sire': col('male', 'green'), 'dam': col('female', 'lutino'), 'offspring': [col('male', 'pied_dom_green')]}),
     # 子のダーク1因子を濃さ欄で入力したとき（利用者の入力として確定）
     'dark of a lutino sire (dark hidden), dam green, child entered as one dark factor': ('dark', DK, False, {
         'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')),
@@ -651,7 +662,8 @@ COLOUR_CASES_FOR_EST = list(COLOUR_CASES)
 #   - 紛れる見た目（REF_LOOKALIKES の組の1つ目の色名）では、ダークとバイオレットの候補に組の2つ目も入る（濃さ欄で sf を入れたら、ダークは入力どおり）
 #   - ユーメラニン変異どうしの組み合わせ（REF_EUMELANIN、p.266。乗換えで成り立つ cinnamon と ino 座位の組は例外、p.267）→ その座位は決められない
 # 本番の確信度 100 は「候補が1つで、それが本番の遺伝子型」、50 は「候補が本番の2つの候補とちょうど同じ」でなければ NG（本当より確かだと言わない）。
-# 本番の 0（決められない）は、候補が2つ以上か「決められない」のときに合う。候補が1つなのに 0 のもの（本番が慎重すぎる）は NG にせず数える。
+# 本番の 0（決められない）は、候補が2つ以上か「決められない」のときに合う。候補が1つなのに 0 のもの（本番が慎重すぎる）は数え、
+# グリーン系のバイオレット（本番の取り決め）以外なら NG。
 REF_EUMELANIN = {'ino', 'cinnamon', 'fallow_pale', 'fallow_bronze', 'dilute', 'edged', 'pied_dom', 'pied_rec'}
 REF_EUMELANIN_RECOGNISABLE = {'cinnamon', 'ino'}
 def ref_candidates(g, sex, darkness):
@@ -698,7 +710,11 @@ for eid, sex, g, darkness, colour in EST_CASES:
                   f'{eid} {colour} {locus}: 本番 {alts} 参照の候補 {c}')
         else:
             check('15. 推定の確信度は 100・50・0 のどれか', conf == 0, f'{eid} {locus} {conf}')
-            if c is not None and len(c) == 1: too_careful[locus] += 1
+            if c is not None and len(c) == 1:
+                too_careful[locus] += 1
+                # 慎重すぎてよいのは、グリーン系のバイオレットだけ（本番の取り決め。docs/evidence.md 2c 節）。ほかの座位は見た目から決まるのに 0 なら NG
+                check('15. 推定の確信度 0: 参照で1つに決まる座位を「決められない」としない（グリーン系のバイオレットを除く）', locus == 'violet',
+                      f'{eid} {colour} {locus}: 参照の候補 {c}')
 check('15. 推定の照合: 紛れる見た目（組の1つ目）を 2 組とも含む', len({id(ref_lookalike({l: ref_look(l, v) for l, v in g.items()})) for _, _, g, d, _ in EST_CASES
       if d == 'none' and ref_lookalike({l: ref_look(l, v) for l, v in g.items()})}) == len(REF_LOOKALIKES), '')
 check('15. 推定の照合: INO の個体・ユーメラニン変異の組み合わせを含む', any(ref_look('ino', g['ino']) == ('ino', 'ino') for _, _, g, _, _ in EST_CASES)

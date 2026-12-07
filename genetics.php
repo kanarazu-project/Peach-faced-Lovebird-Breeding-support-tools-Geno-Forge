@@ -2554,8 +2554,8 @@ class FamilyEstimatorV3
             if ($form('parblue') === null) return null;
         }
         if ($defForm !== null) return ['type' => 'form', 'value' => $defForm];
-        $inoColour = in_array($form('ino'), $data['colorName']['inoGenotypes'], true);
-        if ($inoColour && !in_array($locusKey, ['ino', 'parblue'], true)) return null;
+        // INO の色: INO に隠される座位だけは観察に使わない（見える座位は色名どおり。docs/evidence.md 2d 節）
+        if (in_array($locusKey, AgapornisLoci::lociHiddenByIno($def), true)) return null;
         return ['type' => 'form', 'value' => null];
     }
 
@@ -5384,10 +5384,9 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             return count($same) > 1 ? [50, false, $same] : [100, true, []];
         }
 
-        // INO は他の座位の見た目を覆い隠す（parblue は色名で、dark は入力で決まるので除外）
-        $inoMasked = in_array($genotype['ino'] ?? '', ['inoino', 'inoW'], true)
-            && !in_array($locusKey, ['ino', 'parblue', 'dark'], true);
-        if ($inoMasked) return [0, false, []];
+        // INO に隠される座位（AgapornisLoci::lociHiddenByIno。dark は上で、濃さ欄の入力で決まる）は見た目から決められない。
+        // パーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモンは INO でも見える（Compendium pp.388–391・428・441。docs/evidence.md 2d 節）
+        if ($locusKey !== 'dark' && in_array($locusKey, AgapornisLoci::lociHiddenByIno($genotype), true)) return [0, false, []];
 
         // バイオレットはグリーン系で見分けられるかを一次資料で確かめていない。家系推定（observation）と同じく、
         // パーブルー系でないときは「出ていない」とは言い切らない
