@@ -664,7 +664,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
     <a href="?lang=th" class="<?= $lang === 'th' ? 'active' : '' ?>">TH</a>
     <a href="?lang=tl" class="<?= $lang === 'tl' ? 'active' : '' ?>">TL</a>
 </div>
-                        <span class="version-tag"><a href="https://github.com/kanarazu-project/gene-forge" target="_blank" style="color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="color:#666;font-size:.65rem;text-decoration:none;">README</a></span>
+                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="color:#666;font-size:.65rem;text-decoration:none;">README</a></span>
             <h1 class="logo">🦜 GENE-FORGE</h1>
 <p class="app-subtitle"><?= t('subtitle') ?></p>
 <span class="version-badge"><?= t('coming_soon') ?> | ALBS / AOC</span>

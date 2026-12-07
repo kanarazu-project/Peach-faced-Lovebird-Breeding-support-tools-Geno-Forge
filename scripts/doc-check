@@ -11,11 +11,14 @@
 #      英語版にある。言語の切り替えは辞書の全言語を扱う
 #   7. 世代の上限の文言（general_limit など）の数字が guardian.js の INBREEDING_LIMITS と同じ
 #   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
+#   9. リポジトリの名前: README.md・readme.php・readme_lang.php・index.php の github.com/kanarazu-project/〈名前〉と、クローンの直後の
+#      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
+repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
 total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
-exec env TOTAL_LINES="$total_lines" php -r '
+exec env TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" php -r '
 $_GET["run_tests"] = 1;
 ob_start(); include "debug_test.php"; ob_end_clean();
 $readme = file_get_contents("README.md");
@@ -109,6 +112,17 @@ $check(strpos($index, "INO (") !== false && preg_match_all("/: (\\d) \\x27 \\. t
 $files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
 $strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));
 $check(!$strict, "商用利用を「禁止」と書いているファイルがある（「要相談」で統一）: " . implode(",", $strict));
+// 9. リポジトリの名前（クローンの手順と GitHub へのリンク）
+$repo = (string)getenv("REPO_NAME");
+if ($repo !== "") {
+    foreach (["README.md", "readme.php", "readme_lang.php", "index.php"] as $f) {
+        $text = file_get_contents($f);
+        preg_match_all("#github\\.com/kanarazu-project/([A-Za-z0-9_.-]+?)(?:\\.git)?(?=[\\s\"\x27<)/]|$)#", $text, $gm);
+        foreach (array_unique($gm[1]) as $name) $check($name === $repo, "{$f} の GitHub の URL のリポジトリ名 {$name}（実際は {$repo}）");
+        if (preg_match_all("#git clone \\S+\\s+cd (\\S+)#", $text, $cm)) foreach ($cm[1] as $dir) $check($dir === $repo, "{$f} のクローン後の cd {$dir}（実際は {$repo}）");
+        $check(stripos($text, "YOUR_USERNAME") === false, "{$f} に書き換え前提の YOUR_USERNAME がある");
+    }
+}
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
 echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 

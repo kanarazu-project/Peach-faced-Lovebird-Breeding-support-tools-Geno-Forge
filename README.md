@@ -43,8 +43,8 @@ Supports 14 loci with 380 defined phenotypes.
 
 Local execution:
 ```bash
-git clone https://github.com/kanarazu-project/gene-forge.git
-cd gene-forge
+git clone https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge.git
+cd Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge
 php -S localhost:8000
 ```
 

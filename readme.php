@@ -144,7 +144,7 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <hr>
 
 <h2>📁 <?= rt('files') ?></h2>
-<pre><code>gene-forge/
+<pre><code>Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge/
 ├── index.php            # Main UI (2,174 lines)
 ├── genetics.php         # Genetics Engine - SSOT (4,842 lines)
 ├── infer.php            # Family Inference API
@@ -172,8 +172,8 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 </ul>
 
 <h3><?= rt('installation') ?></h3>
-<pre><code>git clone https://github.com/YOUR_USERNAME/gene-forge.git
-cd gene-forge
+<pre><code>git clone https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge.git
+cd Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge
 php -S localhost:8000</code></pre>
 <p><?= rt('open_browser') ?></p>
 
