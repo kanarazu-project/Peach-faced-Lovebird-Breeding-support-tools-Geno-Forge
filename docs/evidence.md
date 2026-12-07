@@ -91,6 +91,37 @@
        `dd`・`VV` と同じ重みで平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確信度 50）にした。
        debug_test.php Test 22-32・22-39、scripts/ref-check 14 節（REF_LOOKALIKES）。
 
+## 2d. SL ino の個体で、ほかの変異が見た目に出るか（2026-12-07、頁の画像で確認）
+
+- 出典と原文（Lovebirds Compendium。PDF の頁 = 本の頁 + 1）:
+  - p.388（画像）: "The result is that in A. roseicollis we can only see the yellow and red psittacine in the plumage: a bright yellow bird with a normal red mask. This yellow and red psittacine is not affected in an ino mutation"
+  - p.389（画像）: "you can combine this with a number of different mutations of this species, namely with orange face, pale headed, aqua, turquoise and opaline. Combinations with dark factors are genetically possible but produce little or no visual differences, similar to NSL ino. The only thing which is influenced in A. roseicollis is the blue colour on the rump"
+  - p.391（文字起こし）: 遺伝式と交配結果で "SF pale headed SL ino green" と "DF pale headed SL ino green" を別の見た目として書き分けている。
+  - p.325（文字起こし）: pale headed は "partial psittacine reduction"（赤いサイッタシンが桃色になる。マスクと尾羽の斑で見える）。
+  - p.428（画像）: opaline-SL ino green "The opaline factor ensures that the head is entirely red, the tail feathers are also red at the bottom … except for the rump. In the opaline-SL ino green this is nearly completely yellow."
+  - p.441（画像）: cinnamon-SL ino "we might suspect at first glance to be an SL ino green … But if you look more closely you will see that the birds have a typical purple blue rump and that the flight feathers are a very light brown"（p.267 も "clearly recognizable"）。
+  - p.620（画像）: "An ino on the other hand is a bird with a nearly complete eumelanin reduction and is therefore nearly completely yellow or white. Hence a pied ino green cannot occur in principle because what is completely yellow cannot have yellow spots."
+- 証拠水準: **B**（著者の記述。頁を確認。測定の数字は無い）。
+- 分かったこと:
+
+| 座位 | SL ino の個体で見た目に出るか | 典拠 |
+|---|---|---|
+| ダーク | ほとんど出ない（腰の青みだけ） | p.389（既に REF_HIDDEN_BY_INO・COLOR_LOCI_HIDDEN_BY_INO） |
+| パーブルー（アクア・ターコイズ・ブルー） | 出る | p.389・pp.392–395 |
+| オレンジフェイス | 出る | p.389 |
+| ペールヘッド（SF と DF も） | 出る | p.389・p.391・p.325 |
+| オパーリン | 出る（頭全体が赤い） | p.389・p.428 |
+| シナモン | 出る（紫がかった青い腰、ごく薄い茶色の風切羽） | p.441・p.267 |
+| ドミナントパイド | 出ない | p.620 |
+| レセッシブパイド・ダイリュート・ファロー・エッジド | **未確認**。p.388「見えるのは黄色と赤のサイッタシンだけ」と、これらがユーメラニン変異であること（p.266）から、出ないと推論はできる | [INFER] |
+| バイオレット | **未確認**（記述が見つからない） | — |
+
+- 実装との突き合わせ（変更はしていない。判断待ち）:
+  1. 見た目からの推定（`GenotypeEstimator::phenotypeConfidence`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確信度 0）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
+  2. ドミナントパイドは INO では見えない（p.620）。推定の「決められない」は出典と合う。独立検算（`REF_HIDDEN_BY_INO = ['dark']`）はこれを入れておらず、15 節の「本番が慎重すぎる」ドミナントパイド 48 件は、独立検算の側の誤り。
+     交配結果の色のまとめ方（本番の `COLOR_LOCI_HIDDEN_BY_INO = ['dark']`、独立検算の 3・10 節）も、INO の個体のドミナントパイドを別の見た目として数えている。
+  3. 色の定義で INO と組む変異は、シナモン・オパーリン・オレンジフェイス（各4色）だけ。どれも出典が「見える」とする変異で、合っている。ペールヘッドの INO（p.391 の SF / DF pale headed SL ino green）は色の定義に無い。
+
 ## 3. dark–parblue の組換え率
 
 | 出典 | 値 | 該当箇所・原文 | 水準 |
