@@ -297,9 +297,9 @@ final class AgapornisLoci
 
     /**
      * 表現型から、ありうるダーク因子の遺伝子型の一覧を返す（逆推定用。分からなければ null）。
-     * グリーン系で、色名がダーク1因子（Dd）・バイオレットなしの色は、見た目だけでは Dd と決まらない:
-     * バイオレット1因子のグリーン（dd・Vv）がダーク1因子のグリーンとほとんど同じに見える
-     * （Van den Abeele 2016, Lovebirds Compendium pp.554–555。docs/evidence.md 2c 節）。このとき [Dd, dd] を返す。
+     * グリーン系で、色名がダーク1因子（Dd）の色のうち VIOLET_LOOKALIKES にあたる色は、見た目だけでは Dd と決まらない
+     * （バイオレット1因子のグリーンがダーク1因子のグリーンと、バイオレット2因子のグリーンがバイオレット1因子のダークグリーンと紛れる。
+     * Van den Abeele 2016, Lovebirds Compendium pp.554–555。docs/evidence.md 2c 節）。このとき [Dd, dd] を返す。
      * 濃さ欄で sf / df を明示したときは、利用者の入力としてその1つだけを返す。
      */
     public static function darkGenotypesOfPhenotype(array $phenotype): ?array
@@ -311,16 +311,22 @@ final class AgapornisLoci
         return self::darkLooksLikeViolet($phenotype) ? [$dark, self::wildGenotype('dark')] : [$dark];
     }
 
-    /** グリーン系・ダーク1因子・バイオレットなしの色名か（＝バイオレット1因子のグリーンと紛れる見た目か） */
+    /** グリーン系（INO が出ていない）で、色名のダーク・バイオレットが VIOLET_LOOKALIKES の見た目にあたる色名か */
     public static function darkLooksLikeViolet(array $phenotype): bool
     {
+        return self::lookalikeKey($phenotype) !== null;
+    }
+
+    /** darkLooksLikeViolet にあたる色名なら、VIOLET_LOOKALIKES の鍵（色名のダーク|バイオレット）。でなければ null */
+    private static function lookalikeKey(array $phenotype): ?string
+    {
         $def = self::COLOR_DEFINITIONS[strtolower((string)($phenotype['baseColor'] ?? ''))]['genotype'] ?? null;
-        if ($def === null) return false;
+        if ($def === null) return null;
         $loci = self::genotypeData()['loci'];
         $form = fn(string $l) => isset($def[$l]) ? ($loci[$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null;
-        return $form('parblue') === null && $form('violet') === null
-            && ($def['dark'] ?? null) === self::DARK_CONFUSED_WITH_VIOLET
-            && !in_array($form('ino'), self::genotypeData()['colorName']['inoGenotypes'], true);
+        if ($form('parblue') !== null || in_array($form('ino'), self::genotypeData()['colorName']['inoGenotypes'], true)) return null;
+        $key = ($def['dark'] ?? self::wildGenotype('dark')) . '|' . ($def['violet'] ?? self::wildGenotype('violet'));
+        return isset(self::VIOLET_LOOKALIKES[$key]) ? $key : null;
     }
 
     /**
@@ -349,21 +355,29 @@ final class AgapornisLoci
         return $sorted === self::EUMELANIN_RECOGNISABLE_COMBINATION ? [] : $expressed;
     }
 
-    /** バイオレット1因子のグリーンと紛れるダークの遺伝子型（ダーク1因子） */
-    private const DARK_CONFUSED_WITH_VIOLET = 'Dd';
-    /** ダーク1因子のグリーンと紛れるバイオレットの遺伝子型（バイオレット1因子） */
-    private const VIOLET_CONFUSED_WITH_DARK = 'Vv';
+    /**
+     * グリーン系で紛れる見た目: 色名のダーク|バイオレット → 同じに見えるもう一方のダーク・バイオレット。
+     * 出典 Lovebirds Compendium pp.554–555（頁の画像で確認。docs/evidence.md 2c 節）:
+     * - "SF violet green looks practically the same as a D green bird" → ダーク1因子のグリーン（Dd・vv）と、バイオレット1因子のグリーン（dd・Vv）
+     * - "DF violet green looks like a D green with one violet factor" → バイオレット1因子のダークグリーン（Dd・Vv）と、バイオレット2因子のグリーン（dd・VV）
+     * 鍵の側は「似ている先」の色名（ダークグリーン、バイオレットダークグリーン）。値の側の色名（バイオレットグリーン、DFバイオレットグリーン）を
+     * 選ぶのは、その個体だという利用者の申告として扱う。
+     */
+    private const VIOLET_LOOKALIKES = [
+        'Dd|vv' => ['dark' => 'dd', 'violet' => 'Vv'],
+        'Dd|Vv' => ['dark' => 'dd', 'violet' => 'VV'],
+    ];
 
     /**
-     * 羽色名が「ダーク1因子・バイオレットなし」と「ダークなし・バイオレット1因子」のどちらとも取れるとき、もう一方の読み方の
-     * ダーク・バイオレットの遺伝子型を返す（Compendium pp.554–555: "SF violet green looks practically the same as a D green bird"）。
+     * 羽色名が VIOLET_LOOKALIKES の見た目のとき、もう一方の読み方のダーク・バイオレットの遺伝子型を返す。
      * 濃さ欄で sf / df を明示したとき、紛れない羽色のときは null。交配計算はこの2通りを同じ重みで平均する。
      */
     public static function violetLookalike(array $phenotype): ?array
     {
         $darkness = strtolower((string)($phenotype['darkness'] ?? ''));
-        if (isset(self::DARKNESS_TO_DARK[$darkness]) || !self::darkLooksLikeViolet($phenotype)) return null;
-        return ['dark' => self::wildGenotype('dark'), 'violet' => self::VIOLET_CONFUSED_WITH_DARK];
+        $key = self::lookalikeKey($phenotype);
+        if (isset(self::DARKNESS_TO_DARK[$darkness]) || $key === null) return null;
+        return self::VIOLET_LOOKALIKES[$key];
     }
 
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
@@ -3049,8 +3063,8 @@ class GeneticsCalculator
      * - 羽色から分かるのは「表現している座位」だけで、隠れたスプリットは分からない。スプリットなしとして計算するので、
      *   その仮定を $assumptions に積む（no_hidden_splits）。
      * - INO の色は濃さ欄が sf / df でない限りダーク因子が分からない。dd として計算し、仮定に積む（ino_dark_unknown）。
-     * - グリーン系の「ダーク1因子」の色は、ダークなし・バイオレット1因子とも取れる（violetLookalike）。$alternatives に2通りを
-     *   同じ重みで返し、仮定に積む（dark_or_violet）。交配計算は2通りの結果を平均する。返り値は1つ目（色名どおりの読み方）。
+     * - グリーン系の「ダーク1因子」の色（バイオレットなし・1因子）は、ダークを1つ減らしバイオレットを1つ増やした個体とも取れる
+     *   （violetLookalike）。$alternatives に2通りを同じ重みで返し、仮定に積む（dark_or_violet。value・to は2通りのダーク・バイオレット）。交配計算は2通りの結果を平均する。返り値は1つ目（色名どおりの読み方）。
      *
      * @param array|null $alternatives 出力: [[重み, 遺伝子型], ...]（重みの和は1。紛れない色では1通り）
      * @return array|null 座位キー => 遺伝子型（その性別の表記）
@@ -3081,7 +3095,8 @@ class GeneticsCalculator
         $lookalike = AgapornisLoci::violetLookalike(['baseColor' => $baseColor, 'darkness' => $darkness]);
         if ($lookalike !== null) {
             $alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];
-            $assumptions[] = ['code' => 'dark_or_violet', 'parent' => $side];
+            $assumptions[] = ['code' => 'dark_or_violet', 'parent' => $side,
+                'value' => implode(' ', array_map(fn($l) => $geno[$l], array_keys($lookalike))), 'to' => implode(' ', $lookalike)];
         }
         if (AgapornisLoci::eumelaninCombination($geno)) $assumptions[] = ['code' => 'eumelanin_combination', 'parent' => $side];
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
@@ -5285,10 +5300,11 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
                 $genoValue = ($isSexLinked && $isFemale) ? $wild . 'W' : $wild . $wild;
             }
             [$confidence, $isConfirmed, $alternatives] = $this->phenotypeConfidence($locusKey, $config, $genoValue, $isSexLinked, $isFemale, $genotype);
-            // グリーン系のダーク1因子は、バイオレット1因子のグリーンと紛れる（濃さ欄で明示したときを除く）→ 2通りのどちらか
-            if ($locusKey === 'dark') {
-                $darks = AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkFactor]) ?? [];
-                if (count($darks) > 1) [$confidence, $isConfirmed, $alternatives] = [50, false, $darks];
+            // グリーン系のダーク1因子の色は、ダークを1つ減らしバイオレットを1つ増やした個体と紛れる（濃さ欄で明示したときを除く）
+            // → ダークもバイオレットも2通りのどちらか（violetLookalike）
+            $lookalike = AgapornisLoci::violetLookalike(['baseColor' => $baseColor, 'darkness' => $darkFactor]);
+            if ($lookalike !== null && isset($lookalike[$locusKey])) {
+                [$confidence, $isConfirmed, $alternatives] = [50, false, [$genoValue, $lookalike[$locusKey]]];
             }
             // ユーメラニン変異どうしの組み合わせの色: その座位は見た目から決められない（色名どおりとは言い切らない）
             $caveat = in_array($locusKey, $eumelanin, true) ? 'eumelanin_combination' : null;

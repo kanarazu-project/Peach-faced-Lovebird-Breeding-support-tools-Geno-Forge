@@ -37,6 +37,8 @@ MUTANTS = [
     ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));"),
     ('ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[1.0, $geno]];"),
     ('紛れる羽色の2通りの重みを 7:3 にする', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[0.7, $geno], [0.3, array_merge($geno, $lookalike)]];"),
+    ('バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす', "        'Dd|Vv' => ['dark' => 'dd', 'violet' => 'VV'],\n", ""),
+    ('見た目からの推定で、紛れる羽色のバイオレットを2通りにしない（ダークだけ）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if ($lookalike !== null && $locusKey === 'dark' && isset($lookalike[$locusKey])) {"),
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", ""),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()

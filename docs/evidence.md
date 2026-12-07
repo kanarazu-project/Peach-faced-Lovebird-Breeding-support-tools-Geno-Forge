@@ -87,7 +87,9 @@
     5. （解決、2026-12-07）グリーン系のバイオレット（1因子・2因子）とブルー系のバイオレット2因子に色の名前が無く、記録の羽色として書けなかった。
        ブルー系1因子の 34 色と同じ組み合わせで 58 色を足した（名前は generateColorName と同じ）。グリーン系は品評会に出せない（p.552）ので
        ALBS 区分なし。ブルー系2因子の ALBS 区分は未確認（null）。バイオレットの名前を選ぶのは利用者の申告として扱い、平均しない。
-    6. （未解決）p.555 "DF violet green looks like a D green with one violet factor"（`dd`・`VV` と `Dd`・`Vv` が紛れる）は、まだ平均していない。
+    6. （解決、2026-12-07、利用者の指示）p.555 "DF violet green looks like a D green with one violet factor": 色名「バイオレットダークグリーン」（`Dd`・`Vv`）を、
+       `dd`・`VV` と同じ重みで平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確信度 50）にした。
+       debug_test.php Test 22-32・22-39、scripts/ref-check 14 節（REF_LOOKALIKES）。
 
 ## 3. dark–parblue の組換え率
 

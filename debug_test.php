@@ -2688,12 +2688,13 @@ if ($runTests) {
         $n = 0; $wrong = [];
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
             $g = $def['genotype'];
-            $expected = ($g['parblue'] ?? '++') === '++' && ($g['dark'] ?? '') === 'Dd' && !isset($g['violet']) && ($g['ino'] ?? '') !== 'inoino';
+            // ダーク1因子のグリーン（バイオレットなし・1因子）。バイオレット1因子のダークグリーンは DF バイオレットグリーンと紛れる（p.555）
+            $expected = ($g['parblue'] ?? '++') === '++' && ($g['dark'] ?? '') === 'Dd' && in_array($g['violet'] ?? 'vv', ['vv', 'Vv'], true) && ($g['ino'] ?? '') !== 'inoino';
             if (AgapornisLoci::darkLooksLikeViolet(['baseColor' => $key]) !== $expected) $wrong[] = $key;
             $n += $expected ? 1 : 0;
         }
         $checks = [
-            'the rule covers exactly the green-series Dd colours without violet' => !$wrong && $n > 0,
+            'the rule covers exactly the green-series Dd colours without violet or with single violet' => !$wrong && $n > 0,
             'dark green: Dd or dd, confidence 50' => $dark('darkgreen')['confidence'] === 50 && $dark('darkgreen')['alternatives'] === ['Dd', 'dd'],
             'dark green with the darkness field set: Dd for certain' => $dark('darkgreen', 'sf')['confidence'] === 100,
             'olive and aqua dark stay certain' => $dark('olive')['confidence'] === 100 && $dark('aqua_dark')['confidence'] === 100,
@@ -2707,6 +2708,11 @@ if ($runTests) {
             'calculator: with the darkness entered, single dark only (1/2 dark, no violet)' => $near($shares($cross('darkgreen', 'sf')), ['dark' => 0.5, 'violet' => 0.0]),
             'calculator: violet green (green series, single violet) is a colour: 1/2 violet, no dark' => $near($shares($cross('violet_green')), ['dark' => 0.0, 'violet' => 0.5]),
             'calculator: DF violet green: every chick carries violet' => $near($shares($cross('df_violet_green')), ['dark' => 0.0, 'violet' => 1.0]),
+            // バイオレット1因子のダークグリーン × アクア: 「Dd・Vv」なら 1/2 ダーク・1/2 バイオレット、「dd・VV」なら全部バイオレット。平均で 1/4・3/4
+            'calculator: violet dark green x aqua averages Dd Vv and dd VV (1/4 dark, 3/4 violet)' => $near($shares($cross('violet_darkgreen')), ['dark' => 0.25, 'violet' => 0.75])
+                && in_array('dark_or_violet', $calc('violet_darkgreen'), true),
+            'estimator: violet dark green: dark Dd/dd and violet Vv/VV, confidence 50' => ($v = array_values(array_filter($est->estimate('male', 'violet_darkgreen', 'black', 'none', false)['loci'],
+                fn($l) => $l['locusKey'] === 'violet'))[0]) && $v['confidence'] === 50 && $v['alternatives'] === ['Vv', 'VV'] && $dark('violet_darkgreen')['alternatives'] === ['Dd', 'dd'],
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
@@ -2969,6 +2975,8 @@ if ($runTests) {
         $r9 = $damCross(['dark' => $byColour['darkgreen']['female']['dark']] + $wild('female') + [$key => ['violet']], 'darkgreen', 'green');
         $r10 = $damCross(['dark' => 'dd'] + $wild('female') + [$key => ['violet']], 'darkgreen', 'green');
         $r11 = $damCross(['violet' => 'Vv'] + $wild('female') + [$key => ['dark']], 'darkgreen', 'green');
+        $r12 = $damCross(['dark' => 'dd'] + $wild('female') + [$key => ['violet']], 'violet_darkgreen', 'green');
+        $r13 = $damCross($wild('female') + [$key => ['dark', 'violet']], 'violet_darkgreen', 'green');
         $codes = fn(array $r) => array_column($r['assumptions'] ?? [], 'code');
         $checks = [
             'recorded ++ at parblue: an aqua chick is a contradiction' => $c1['consistent'] === false,
@@ -2984,6 +2992,10 @@ if ($runTests) {
             'dark green hen, dark entered, violet unknown: no such note' => !in_array('dark_or_violet', $codes($r9), true) && abs($share($r9, 'violet')) < 1e-12,
             'dark green hen, recorded dd, violet unknown: she must be single violet (1/2 violet, no note)' => !in_array('dark_or_violet', $codes($r10), true)
                 && abs($share($r10, 'violet') - 0.5) < 1e-12 && abs($share($r10, 'dark')) < 1e-12,
+            'violet dark green hen, recorded dd, violet unknown: she must be DF violet (all chicks violet, no note)' => !in_array('dark_or_violet', $codes($r12), true)
+                && abs($share($r12, 'violet') - 1.0) < 1e-12 && abs($share($r12, 'dark')) < 1e-12,
+            'violet dark green hen, dark and violet unknown: Dd Vv and dd VV averaged (1/4 dark, 3/4 violet)' => in_array('dark_or_violet', $codes($r13), true)
+                && abs($share($r13, 'dark') - 0.25) < 1e-12 && abs($share($r13, 'violet') - 0.75) < 1e-12,
             'dark green hen, recorded Vv, dark unknown: she must be without dark (no dark chicks, no note)' => !in_array('dark_or_violet', $codes($r11), true)
                 && abs($share($r11, 'dark')) < 1e-12 && abs($share($r11, 'violet') - 0.5) < 1e-12,
         ];

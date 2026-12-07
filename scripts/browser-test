@@ -140,6 +140,9 @@ const base = process.env.BASE, ng = [];
         rec({ dark: 'dd', violet: 'vv' }, 'darkgreen').error === 'reg_color_conflict',
         rec({ dark: 'dd', parblue: 'aqaq' }, 'darkgreen').error === 'reg_color_conflict',
         !rec({}, 'violet_green').error && !rec({}, 'df_violet_aqua').error,
+        // バイオレット1因子のダークグリーンは、DF バイオレットグリーン（dd・VV）とも取れる（p.555）
+        !rec({ dark: 'dd' }, 'violet_darkgreen').error && !rec({ violet: 'VV' }, 'violet_darkgreen').error,
+        rec({ dark: 'dd', violet: 'Vv' }, 'violet_darkgreen').error === 'reg_color_conflict',
       ];
     } catch (e) { out.lookalikeError = e.message; }
     // 相の推定: DB の父（cin·ino を両方の Z に持つシナモンイノのオス）と母（グリーン）を選ぶと、cin・ino スプリットの息子の相は
