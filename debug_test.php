@@ -2996,6 +2996,8 @@ if ($runTests) {
         };
         $p1 = $cis($calc->phasePosterior($son, $rec('male', 'cinnamon_ino_green'), $rec('female', 'green')));   // 父の Z は両方 cin·ino → cis
         $p2 = $cis($calc->phasePosterior($son, $rec('male', 'cinnamon_green'), $rec('female', 'lutino')));     // cin は父から、ino は母から → trans
+        // ino は父から、cin は母から（並べ方の1本目に置かれる cin を母が渡す側。父母の入れ替えを数えないと成り立たなくなる）
+        $p6 = $cis($calc->phasePosterior($son, $rec('male', 'lutino'), $rec('female', 'cinnamon_green')));
         $none = $calc->phasePosterior($son, null, null);
         $dau = fn(string $c) => ['bird' => $rec('female', $c), 'mate' => $rec('female', 'green')];
         $p3 = $cis($calc->phasePosterior($son, null, null, [$dau('cinnamon_ino_green'), $dau('cinnamon_ino_green'), $dau('green')]));
@@ -3027,6 +3029,7 @@ if ($runTests) {
         $checks = [
             'father with cin·ino on both Z: cis is certain' => $p1 !== null && abs($p1 - 1) < 1e-12,
             'cin from the father, ino from the mother: trans is certain' => $p2 !== null && abs($p2) < 1e-12,
+            'ino from the father, cin from the mother: trans is certain' => $p6 !== null && abs($p6) < 1e-12,
             'no relatives: equal weights, not informative' => abs(($cis($none) ?? 0) - 0.5) < 1e-12 && empty($none['Z_linked']['informative']),
             'two lacewing daughters and one green: cis by the recombination rates' => $p3 !== null && abs($p3 - $e3) < 1e-9,
             'a cinnamon and a lutino daughter: trans by the recombination rates' => $p4 !== null && abs($p4 - $e4) < 1e-9,

@@ -22,6 +22,7 @@ EPS = 1e-9
 REF_GROUPS = {'Z_linked': (['cinnamon', 'ino', 'opaline'], [0.03, 0.30]), 'autosomal_1': (['dark', 'parblue'], [0.14])}
 REF_OUTER = {'Z_linked': 0.33}
 HAP_FIELDS = {'Z_linked': ('Z1', 'Z2'), 'autosomal_1': ('chr1', 'chr2')}
+PHASE_FLAG = {'Z_linked': 'phase_known', 'autosomal_1': 'phase_known_autosomal_1'}   # 記録の相の確定の印
 PHASE_PARAM = {'Z_linked': 'z_phase', 'autosomal_1': 'a1_phase'}
 # 見た目で区別できない遺伝子型（繁殖計画の「目標の色が出た」の判定にだけ使う）。優性パイドは1因子と2因子が同じ色の定義に入る。
 SAME_LOOK = {'pied_dom': [('+', 'Pi'), ('Pi', 'Pi')]}
@@ -492,12 +493,24 @@ def make_family(locus, alleles, sl, n_kids, grand):
         pat = rng.choice(truth[fa])
         return (pat,) if (sl and sex == 'female') else (pat, rng.choice(truth[mo]))
     def note(g): return ''.join(g) + ('W' if len(g) == 1 else '')
+    wild = LOCI[locus]['wild']
     def put(name, sex, fa, mo):
         truth[name] = founder(sex) if fa is None else child(sex, fa, mo)
         shown = rng.random() < 0.55
         g = tuple(sorted(truth[name]))
-        people[name] = (sex, fa, mo, (lambda x, g=g: x == g) if shown else None)
-        rec = {'sex': sex, 'genotype': {locus: note(truth[name])} if shown else {}}
+        # 記録の種類: 手入力（書いた値は確定）、登録データ（「不明」の一覧つき。一覧に無い値は野生型も確定、一覧の座位は仮の野生型で観察ではない）、
+        # 旧い登録データ（一覧なし。野生型の値は入力しなかったのか確かめたのか分からないので観察ではない。変異・スプリットは確定）
+        kind = rng.choice(['entered', 'entered', 'registered', 'registered', 'legacy'])
+        all_wild = all(a == wild for a in truth[name])
+        observed = shown and not (kind == 'legacy' and all_wild)
+        people[name] = (sex, fa, mo, (lambda x, g=g: x == g) if observed else None)
+        if kind == 'entered':
+            rec = {'sex': sex, 'genotype': {locus: note(truth[name])} if shown else {}}
+        elif kind == 'registered':
+            placeholder = tuple(wild for _ in truth[name])
+            rec = {'sex': sex, 'fromDB': True, 'genotype': {locus: note(truth[name] if shown else placeholder), 'unknown_loci': [] if shown else [locus]}}
+        else:
+            rec = {'sex': sex, 'fromDB': True, 'genotype': {locus: note(truth[name])} if shown else {}}
         if name.startswith('offspring_'): fmap['offspring'].append(rec)
         else: fmap[name] = rec
     if grand:
@@ -514,6 +527,33 @@ for i in range(70 if not quick else 20):
     target = rng.choice(list(people))
     SYN[f's{i}'] = (locus, alleles, sl, people, target, truth)
     freq[f's{i}'] = {'map': fmap, 'target': target, 'locus': locus}
+
+# ================= 交配: 相の確率を記録した親（登録データ。相は不明で、親・子から推定した並べ方の確率を持つ） =================
+# 参照: 父の連鎖する組は、並べ方ごとに記録の確率で重み付けした配偶子の混合（等しい重みではない）。
+# 同じ父の記録に「不明」の座位（独立な座位。羽色はグリーン）も混ぜる: 交配計算は羽色どおりの野生型で埋める取り決め
+PW = {}
+for i in range(60 if not quick else 20):
+    group = rng.choice(list(REF_GROUPS))
+    loci = REF_GROUPS[group][0]
+    for _ in range(200):
+        pairs = [(rng.choice(LOCI[l]['alleles']), rng.choice(LOCI[l]['alleles'])) for l in loci]
+        if sum(a != b for a, b in pairs) >= 2: break
+    arr = arrangements(pairs)
+    raw = [rng.random() + 0.05 for _ in arr]
+    ws = [x / sum(raw) for x in raw]
+    f1, f2 = HAP_FIELDS[group]
+    unknown = [l for l in INDEP if rng.random() < 0.15]
+    rec = {group: {f1: dict(zip(loci, [p[0] for p in pairs])), f2: dict(zip(loci, [p[1] for p in pairs]))},
+           PHASE_FLAG[group]: False, 'unknown_loci': unknown,
+           'phase_weights': {group: [[dict(zip(loci, h1)), dict(zip(loci, h2)), w] for (_, h1, h2), w in zip(arr, ws)]}}
+    for l in unknown: rec[l] = rng.choice(LOCI[l]['alleles']) * 2   # 「不明」の座位に入っている値は使わない（羽色で埋める）
+    father = read_bird({}, 'male')
+    father[group] = [(w, h1, h2) for (_, h1, h2), w in zip(arr, ws)]
+    dam_in = hap_input(group, tuple(rng.choice(LOCI[l]['alleles']) for l in loci), None if group == 'Z_linked' else tuple(rng.choice(LOCI[l]['alleles']) for l in loci))
+    cid = f'pw_rec{i}'
+    creq[cid] = {'f_mode': 'fromdb', 'f_db_genotype': json.dumps(rec), 'f_db_baseColor': 'green', 'm_mode': 'genotype', **{f'm_{k}': v for k, v in dam_in.items()}}
+    cexp[cid] = offspring(father, read_bird(dam_in, 'female'))
+    PW[cid] = bool(unknown)
 
 # ================= 既定の経路（画面と同じ計算。組み合わせが多いと一覧を省く）でも確率を失わない =================
 dreq = {f'c{i}': creq[f'c{i}'] for i in range(0, N, 4)}
@@ -533,7 +573,6 @@ for k in (2, 3, 4, 7, 9): dreq[f'het{k}'] = many_het(k)
 # を求めて、並べ方（順序なしの組）ごとに足して割る（ベイズの定理）。配偶子は上の gametes()（減数分裂の定義）で作る。
 # 記録で「不明」の座位は照合に使わない（本番の取り決め）。娘は父の Z をそのまま受け取る。息子・常染色体の子は個体と相手の配偶子からできる。
 UNKNOWN_KEY = 'unknown_loci'
-PHASE_FLAG = {'Z_linked': 'phase_known', 'autosomal_1': 'phase_known_autosomal_1'}
 
 def ph_sample(dist):
     x, acc = rng.random(), 0.0
@@ -718,6 +757,12 @@ for name, (inp, code) in bad.items():
 for pid, want in pexp.items():
     got = R['parse'][pid]
     check('11. 表記の読み方が文法どおり（W は伴性の座位だけ。読めない表記は読まない）', (sorted(got) if isinstance(got, list) and want is not None and len(want) == 2 else got) == want, f'{pid}: 本番 {got} 参照 {want}')
+
+# ---- 相の確率を記録した親: 前提の申告 ----
+for cid, has_unknown in PW.items():
+    asm = R['crosses'][cid]['assumptions']
+    check('13. 相の確率を記録した親: 前提に「推定した確率で平均した」と載る', 'phase_estimated' in asm and 'phase_unknown' not in asm, f'{cid} {asm}')
+    check('13. 記録の「不明」の座位: 前提に「羽色どおりに埋めた」と載る', ('record_unknown_loci' in asm) == has_unknown, f'{cid} {asm}')
 
 # ---- 家系推定の照合 ----
 for name, (locus, alleles, sl, people, target, _) in FAM.items():

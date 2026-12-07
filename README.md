@@ -125,7 +125,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 |------|------:|---------|
 | genetics.php | 5,247 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,769 | Debug test suite |
+| debug_test.php | 3,772 | Debug test suite |
 | index.php | 2,376 | Main UI + JS constant injection |
 | birds.js | 2,472 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -528,6 +528,8 @@ It also checks: the default calculation path (the one the page uses) loses no pr
 *Notation grammar.* The reference states the grammar itself (two alleles of the locus in either order, or one allele + `W` on a sex-linked locus only) and asks the production parser about every allele pair, every `allele + W` and some junk strings on all 14 loci (180 strings).
 
 *Linkage phase from relatives.* 500 random cases (120 with `--quick`): a bird with two or more heterozygous linked loci, with or without a recorded sire and dam, and zero to four offspring with or without a recorded mate. Records mix haplotype-only and per-locus notation, known and unknown phase, and loci marked unknown. Most birds and chicks are drawn from the recorded parents, so the cases are mostly consistent; some are random. The reference enumerates every ordered pair (chromosome from the sire, chromosome from the dam) and multiplies the probability that each parent passes it on by the probability of each offspring's record (a daughter takes her sire's Z as it is; a son or an autosomal chick is one gamete of the bird and one of its mate), then sums per arrangement. It compares, per case, whether the records are consistent and every arrangement's probability with `GeneticsCalculator::phasePosterior()`. It found two production defects in December 2026: a son with a recorded dam stopped the calculation (a private function was called), and a relative stored only as haplotypes was read as wild type at the linked loci. Both fixed; Test 22-41.
+
+*Records with unknown loci and recorded phase probabilities.* The family cases built from true genotypes mix three kinds of record: entered by hand (a value is a fact), registered with the list of unknown loci (a value outside the list is a fact, wild type included; a listed locus holds a placeholder that is not an observation), and older registered records without the list (a wild-type value is not an observation). 60 crosses (20 with `--quick`) use a sire taken from the database whose linked group has an unknown phase and recorded arrangement probabilities; the reference mixes his gametes with those weights, and checks that the result names the assumption (`phase_estimated`, and `record_unknown_loci` when the record also marks loci unknown).
 
 *Stored records.* A family case with a registered bird whose stored genotype is wild type: the store cannot hold "unknown", so the reference treats that value as no observation (the bird only looks green), while the same value entered by hand is treated as confirmed.
 
