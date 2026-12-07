@@ -1954,7 +1954,7 @@ final class GametesGenerator
     /**
      * ハプロタイプを一意のキー文字列に変換
      */
-    private static function haplotypeKey(array $haplotype): string
+    public static function haplotypeKey(array $haplotype): string
     {
         return implode('|', [
             $haplotype['cinnamon'] ?? '+',
@@ -3795,8 +3795,17 @@ class GeneticsCalculator
         $list = $geno[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
         $inoShown = in_array($r['loci'][self::LOCUS_FIELDS['ino']], $data['colorName']['inoGenotypes'], true);
         $known = []; $alleles = [];
+        $groupOf = [];
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) foreach ($cfg['loci'] as $l) $groupOf[$l] = $group;
         foreach (self::LOCUS_FIELDS as $locus => $field) {
             $value = $r['loci'][$field];
+            if (isset($groupOf[$locus])) {
+                // 連鎖する座位は、記録のハプロタイプ（無ければ座位ごとの値から作った並べ方）から読む。並べ方が違ってもアレルの組は同じ
+                [$h1, $h2] = $r[$groupOf[$locus]][0];
+                $pair = $h2 === null ? [$h1[$locus]] : [$h1[$locus], $h2[$locus]];
+                sort($pair);
+                $value = $data['loci'][$locus]['byAlleles'][count($pair) === 1 ? $pair[0] . '|W' : implode('|', $pair)] ?? $value;
+            }
             $info = $data['loci'][$locus]['genotypes'][$value];
             $alleles[$locus] = count($info['alleles']) === 1 ? [$info['alleles'][0], $info['alleles'][0]] : $info['alleles'];
             // 見た目で遺伝子型が1つに決まる座位（同じ見た目の遺伝子型が他に無く、INO に隠されない）は、記録が何であれ既知

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 独立検算。本番（genetics.php）の交配計算・家系推定・繁殖計画を、本番の関数を使わない別の計算（下の Python）で計算し直して比べる。
+# 独立検算。本番（genetics.php）の交配計算・家系推定・繁殖計画・連鎖の相の推定を、本番の関数を使わない別の計算（下の Python）で計算し直して比べる。
 # 参照計算の根拠は定義だけ: 減数分裂（各区間の乗換えは独立）、メンデルの分離、ZW 型の性決定、ベイズの定理（家系図の総当たり）。
 # 本番から受け取るのは、名前の表（座位・アレル・入力欄）と計算結果だけ（scripts/ref-dump.php）。
 # 使い方: scripts/ref-check [--quick]   （--quick は繁殖計画の全色の再現を省く。pre-commit 用）
@@ -527,10 +527,141 @@ def many_het(k):
     return inp
 for k in (2, 3, 4, 7, 9): dreq[f'het{k}'] = many_het(k)
 
+# ================= 12. 連鎖の相の推定（親・子の記録から） =================
+# 参照の式: 個体が父から受け取った染色体 hs と母から受け取った染色体 hd の「順序つきの組」を全部数え上げ、
+#   P(hs, hd, 子の記録) = P(父が hs を渡す) × P(母が hd を渡す) × Π_子 P(子の記録 | 個体の配偶子)
+# を求めて、並べ方（順序なしの組）ごとに足して割る（ベイズの定理）。配偶子は上の gametes()（減数分裂の定義）で作る。
+# 記録で「不明」の座位は照合に使わない（本番の取り決め）。娘は父の Z をそのまま受け取る。息子・常染色体の子は個体と相手の配偶子からできる。
+UNKNOWN_KEY = 'unknown_loci'
+PHASE_FLAG = {'Z_linked': 'phase_known', 'autosomal_1': 'phase_known_autosomal_1'}
+
+def ph_sample(dist):
+    x, acc = rng.random(), 0.0
+    for k, p in dist.items():
+        acc += p
+        if x <= acc: return k
+    return k
+
+def ph_record(group, sex, h1, h2, unknown=(), phase_known=True, style='haps'):
+    """参照計算の記録（並べ方の重み・既知の座位）と、本番に渡す記録（JSON）。style: 'haps' はハプロタイプだけ、'loci' は座位ごとの表記だけ"""
+    loci = REF_GROUPS[group][0]
+    wild = [LOCI[l]['wild'] for l in loci]
+    unknown = [l for l in unknown if l in loci]
+    # 「不明」の座位は、本番では羽色（グリーン）どおりの野生型で埋まる。参照でも同じ値にする（照合には使わない）
+    h1 = tuple(wild[i] if loci[i] in unknown else a for i, a in enumerate(h1))
+    h2 = None if h2 is None else tuple(wild[i] if loci[i] in unknown else a for i, a in enumerate(h2))
+    if h2 is None: arr = [(1.0, h1, None)]
+    elif phase_known and style == 'haps': arr = [(1.0, h1, h2)]
+    else: arr = arrangements(list(zip(h1, h2)))
+    if style == 'haps':
+        g = hap_input(group, h1, h2); g[PHASE_FLAG[group]] = bool(phase_known)
+    else:
+        g = {}
+        for i, l in enumerate(loci):
+            g[l] = (h1[i] + 'W') if h2 is None else h1[i] + h2[i]
+    g[UNKNOWN_KEY] = list(unknown)
+    rec = {'sex': sex, 'phenotype': {'baseColor': 'green'}, 'genotype': g}
+    return {'arr': arr, 'known': [i for i, l in enumerate(loci) if l not in unknown], 'h1': h1, 'h2': h2}, rec
+
+def ph_gam(group, arr):
+    out = defaultdict(float)
+    for w, a, b in arr:
+        for hap, p in gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group)).items(): out[hap] += w * p
+    return out
+
+def ph_ref(group, bird, sire, dam, kids):
+    """並べ方（順序なしの組）→ 事後確率。成り立たなければ None"""
+    n = len(REF_GROUPS[group][0])
+    het = [i for i in range(n) if bird['h1'][i] != bird['h2'][i]]
+    def transmit(r, h, female_z):
+        if r is None: return 1.0
+        if female_z: return 1.0 if all(r['h1'][i] == h[i] for i in r['known']) else 0.0
+        return sum(p for g, p in ph_gam(group, r['arr']).items() if all(g[i] == h[i] for i in r['known']))
+    score = defaultdict(float)
+    for flips in itertools.product((0, 1), repeat=len(het)):
+        hs = tuple(bird['h2'][i] if (i in het and flips[het.index(i)]) else bird['h1'][i] for i in range(n))
+        hd = tuple(bird['h1'][i] if (i in het and flips[het.index(i)]) else bird['h2'][i] for i in range(n))
+        p = transmit(sire, hs, False) * transmit(dam, hd, group == 'Z_linked')
+        gam = gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))
+        for kid, ksex, mate in kids:
+            if group == 'Z_linked' and ksex == 'female':
+                like = sum(q for g, q in gam.items() if all(g[i] == kid['h1'][i] for i in kid['known']))
+            else:
+                pairs = {i: (kid['h1'][i], kid['h2'][i]) for i in kid['known']}
+                if mate is None:
+                    like = sum(q for g, q in gam.items() if all(g[i] in pr for i, pr in pairs.items()))
+                else:
+                    mg = {mate['h1']: 1.0} if group == 'Z_linked' else ph_gam(group, mate['arr'])
+                    like = 0.0
+                    for g, q in gam.items():
+                        for m, r in mg.items():
+                            if all((sorted((g[i], m[i])) == sorted(pr)) if i in mate['known'] else (g[i] in pr) for i, pr in pairs.items()):
+                                like += q * r
+            p *= like
+        score[frozenset((hs, hd))] += p
+    tot = sum(score.values())
+    return None if tot <= 0 else {k: v / tot for k, v in score.items()}
+
+phreq, phexp = {}, {}
+def ph_rand_hap(group, sex):
+    return tuple(rng.choice(LOCI[l]['alleles']) for l in REF_GROUPS[group][0])
+def ph_unknown(group, sex):
+    """「不明」にしてよい座位: オスの Z とパーブルー（野生型と同じ見た目の遺伝子型が複数ある座位）。メスの Z とダークは見た目で決まる"""
+    cand = [l for l in REF_GROUPS[group][0] if (l == 'parblue') or (group == 'Z_linked' and sex == 'male')]
+    return [l for l in cand if rng.random() < 0.2]
+for case in range(500 if not quick else 120):
+    group = rng.choice(list(REF_GROUPS))
+    zhemi = lambda sx: group == 'Z_linked' and sx == 'female'
+    bsex = 'male' if group == 'Z_linked' else rng.choice(['male', 'female'])
+    style = lambda: rng.choice(['haps', 'loci'])
+    sire = dam = None; sire_r = dam_r = None
+    if rng.random() < 0.75:
+        a, b = ph_rand_hap(group, 'male'), ph_rand_hap(group, 'male')
+        sire, sire_r = ph_record(group, 'male', a, b, ph_unknown(group, 'male'), rng.random() < 0.5, style())
+    if rng.random() < 0.75:
+        a = ph_rand_hap(group, 'female'); b = None if zhemi('female') else ph_rand_hap(group, 'female')
+        dam, dam_r = ph_record(group, 'female', a, b, ph_unknown(group, 'female'), rng.random() < 0.5, style())
+    # 個体: 親から受け取った染色体（親がいなければでたらめ）。ヘテロが2座位以上になるまで引き直す
+    for _ in range(200):
+        hs = ph_sample(ph_gam(group, sire['arr'])) if sire and rng.random() < 0.9 else ph_rand_hap(group, 'male')
+        hd = (dam['h1'] if zhemi('female') else ph_sample(ph_gam(group, dam['arr']))) if dam and rng.random() < 0.9 else ph_rand_hap(group, 'female')
+        if sum(x != y for x, y in zip(hs, hd)) >= 2: break
+    else: continue
+    bird, bird_r = ph_record(group, bsex, hs, hd, (), rng.random() < 0.5, style())
+    kids, kids_r = [], []
+    for _ in range(rng.choice([0, 0, 1, 2, 3, 4])):
+        ksex = rng.choice(['male', 'female'])
+        msex = 'female' if bsex == 'male' else 'male'
+        mate = mate_r = None
+        if rng.random() < 0.7:
+            ma = ph_rand_hap(group, msex); mb = None if zhemi(msex) else ph_rand_hap(group, msex)
+            mate, mate_r = ph_record(group, msex, ma, mb, ph_unknown(group, msex), rng.random() < 0.5, style())
+        g1 = ph_sample(gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))) if rng.random() < 0.9 else ph_rand_hap(group, 'male')
+        if zhemi(ksex): k1, k2 = g1, None
+        else:
+            other = (mate['h1'] if (mate and zhemi(msex)) else (ph_sample(ph_gam(group, mate['arr'])) if mate else ph_rand_hap(group, msex)))
+            k1, k2 = (g1, other) if rng.random() < 0.5 else (other, g1)
+        kid, kid_r = ph_record(group, ksex, k1, k2, ph_unknown(group, ksex), True, style())
+        kids.append((kid, ksex, mate)); kids_r.append({'bird': kid_r, 'mate': mate_r})
+    pid = f'ph{case}'
+    phreq[pid] = {'bird': bird_r, 'sire': sire_r, 'dam': dam_r, 'children': kids_r}
+    phexp[pid] = (group, ph_ref(group, bird, sire, dam, kids))
+
 T0 = time.time()
-R = php({'defaults': dreq, 'crosses': creq, 'gametes': greq, 'families': freq, 'parse': preq, 'paths': not quick})
+R = php({'defaults': dreq, 'crosses': creq, 'gametes': greq, 'families': freq, 'parse': preq, 'phases': phreq, 'paths': not quick})
 
 T1 = time.time()
+# ---- 相の推定の照合 ----
+for pid, (group, exp) in phexp.items():
+    got = (R['phases'][pid] or {}).get(group) if isinstance(R['phases'][pid], dict) else None
+    check('12. 相の推定: ヘテロが2座位以上の組を返す', got is not None, pid)
+    if got is None: continue
+    check('12. 相の推定: 記録どうしが成り立つか（参照・本番）', got['consistent'] == (exp is not None), f'{pid} 本番 {got["consistent"]} 参照 {exp is not None}')
+    if exp is None or not got['consistent']: continue
+    loci = REF_GROUPS[group][0]
+    prod = {frozenset((tuple(a['haps'][0][l] for l in loci), tuple(a['haps'][1][l] for l in loci))): a['probability'] for a in got['arrangements']}
+    d = max(abs(prod.get(k, 0) - exp.get(k, 0)) for k in set(prod) | set(exp))
+    check('12. 相の推定: 並べ方ごとの事後確率が参照計算と一致（親の配偶子・母の Z・娘・息子と相手・不明の座位）', d < 1e-9, f'{pid} diff={d} req={json.dumps(phreq[pid])[:300]}')
 # ---- 配偶子の照合 ----
 for gid, exp in gexp.items():
     got = {('W' if k == 'W' else tuple(k.split('|'))): v for k, v in R['gametes'][gid].items()}

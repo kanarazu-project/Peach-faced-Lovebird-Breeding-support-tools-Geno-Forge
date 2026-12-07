@@ -59,6 +59,10 @@ foreach ($req['families'] ?? [] as $id => $f) {
         }
     }
 }
+// 連鎖の相の推定: 個体・父・母・子（と相手）の記録 → 組ごとの並べ方の事後確率
+foreach ($req['phases'] ?? [] as $id => $c) {
+    $out['phases'][$id] = $calc->phasePosterior($c['bird'], $c['sire'] ?? null, $c['dam'] ?? null, $c['children'] ?? []);
+}
 if (!empty($req['paths'])) {
     $pf = new PathFinder();
     foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {

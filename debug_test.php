@@ -3017,6 +3017,13 @@ if ($runTests) {
         $fam = (new FamilyEstimatorV3())->estimate(['sire' => $rec('male', 'cinnamon_ino_green'), 'dam' => $rec('female', 'green'),
             'offspring' => [$son]], 'offspring_0');
         $famCis = $cis($fam['linkage'] ?? []);
+        // 息子（相手の母の記録つき）と、連鎖する組をハプロタイプだけで持つ記録（座位ごとの値が無い）。
+        // 独立検算が見つけた穴: 前者は内部関数の呼び出しで落ち、後者は子のアレルを野生型と読んでいた
+        $wildHap = array_combine(AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'], array_map(fn($l) => $wildAllele($l), AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']));
+        $cinOnly = ['cinnamon' => $mutAllele('cinnamon', 'cinnamon_green')] + $wildHap;   // 組換え型（cis の父からは 1.5%、trans の父からは 48.5%）
+        $grandson = ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'],
+            'genotype' => ['Z_linked' => ['Z1' => $cinOnly, 'Z2' => $wildHap], 'phase_known' => true, $key => []]];
+        $p5 = $cis($calc->phasePosterior($son, null, null, [['bird' => $grandson, 'mate' => $rec('female', 'green', [$key => []])]]));
         $checks = [
             'father with cin·ino on both Z: cis is certain' => $p1 !== null && abs($p1 - 1) < 1e-12,
             'cin from the father, ino from the mother: trans is certain' => $p2 !== null && abs($p2) < 1e-12,
@@ -3026,6 +3033,7 @@ if ($runTests) {
             'calculator: recorded weights (cis 0.9) are used' => abs($pw - 0.5 * (0.9 * 0.485 + 0.1 * 0.015)) < 1e-9 && in_array('phase_estimated', $cw, true),
             'calculator: weights that do not match the arrangements are ignored' => abs($pu - 0.5 * 0.25) < 1e-9 && in_array('phase_unknown', $cu, true),
             'family inference: the son\'s phase from the pedigree is cis' => $famCis !== null && abs($famCis - 1) < 1e-12,
+            'a son recorded as haplotypes (cin only), with his dam recorded: cis 0.015 : trans 0.485' => $p5 !== null && abs($p5 - 0.03) < 1e-12,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
