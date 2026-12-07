@@ -290,6 +290,43 @@ function openBirdForm(birdId = null) {
     modal.classList.add('active');
 }
 
+/**
+ * 交配結果の子を個体として登録する（結果の「見た目 × 性別」の組ごとのボタンから呼ぶ）。
+ * 下書き（genetics.php の offspringRecordTemplate）: 組の子すべてで同じ座位は記録し、子によって違う座位は「不明」。
+ * 相は、組の子すべてで同じハプロタイプなら確定として選び、違えば「不明」のまま。羽色・性別・DB から選んだ親も入れる。
+ * 名前を付けて保存するのは使う人（保存の検証は saveBird と同じ）。
+ */
+function registerOffspring(btn) {
+    let d;
+    try { d = JSON.parse(btn.dataset.offspring || ''); } catch (e) { return; }
+    if (!d || !d.record) return;
+    if (typeof showTab === 'function') showTab('birddb');
+    openBirdForm();
+    document.getElementById('birdSex').value = d.sex === 'female' ? 'female' : 'male';
+    updateGenotypeOptions();
+    const rec = d.record;
+    UI_GENOTYPE_LOCI.forEach(config => {
+        const el = document.getElementById('geno_' + config.key);
+        const v = (rec.genotype || {})[config.source];
+        if (el) el.value = v && [...el.options].some(o => o.value === v) ? v : '';
+    });
+    const colourEl = document.getElementById('birdColor');
+    if (colourEl) colourEl.value = d.colour || '';
+    ['birdSire', 'birdDam'].forEach((id, i) => {
+        const el = document.getElementById(id), want = i === 0 ? d.sire : d.dam;
+        if (el && want && [...el.options].some(o => o.value === want)) el.value = want;
+    });
+    // 確定した相: 下書きのハプロタイプが、相の並べ方の何番目かを選ぶ
+    const genotype = formGenotype();
+    Object.entries(rec.haplotypes || {}).forEach(([group, haps]) => {
+        const [f1, f2] = BirdDB.HAPLOTYPE_FIELDS[group] || [];
+        if (!f1) return;
+        genotype[group] = { [f1]: haps[0], [f2]: haps[1] || null };
+        genotype[BirdDB.PHASE_FLAGS[group]] = true;
+    });
+    refreshPhaseFields(currentPhaseChoices(genotype, d.sex));
+}
+
 function closeBirdForm() {
     const modal = document.getElementById('birdModal');
     if (modal) modal.classList.remove('active');

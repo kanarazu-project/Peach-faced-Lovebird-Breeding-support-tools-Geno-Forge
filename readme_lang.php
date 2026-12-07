@@ -48,7 +48,7 @@ const README_LANG = [
         'feat_path_2' => '世代数見積もり: このプランの型（変異を1つずつ足す）の中での最短世代数。2つ以上の変異では、足す順番と雌雄の割り当てを実際の交配計算で比べる',
         
         'feat_calc' => '配合結果（交配期待）',
-        'feat_calc_1' => '子孫予測: 親の遺伝子型から子の表現型確率を計算',
+        'feat_calc_1' => '子孫予測: 親の遺伝子型から子の表現型確率を計算。結果の見た目ごとに、子を個体として登録できる（見た目で分からない座位は「不明」）',
         'feat_calc_2' => '14座位対応: 全座位の組み合わせを網羅',
         'feat_calc_3' => '伴性遺伝計算: Z染色体連鎖遺伝の計算（オスのスプリット、メスのヘミ接合）。成り立たない入力（メスのスプリット、未定義の羽色など）は野生型に置き換えず、エラーにする。結果の前提（相が不明など）も表示する',
 
@@ -232,7 +232,7 @@ const README_LANG = [
         'feat_path_2' => 'Generation Estimate: Minimum generations within this plan template (one mutation at a time). For two or more mutations, the order and the sex assignment are compared with the real offspring calculation',
         
         'feat_calc' => 'Offspring Calculator',
-        'feat_calc_1' => 'Offspring Prediction: Calculate phenotype probabilities from parental genotypes',
+        'feat_calc_1' => 'Offspring Prediction: Calculate phenotype probabilities from parental genotypes. Each result can be registered as a bird (loci the colour cannot tell are left unknown)',
         'feat_calc_2' => '14 Loci Support: Covers all locus combinations',
         'feat_calc_3' => 'Sex-Linked Calculation: Z-chromosome inheritance (male splits, female hemizygous). Impossible input (a split hen, an undefined colour, …) is an error, never replaced by wild type. The assumptions behind a result (e.g. unknown phase) are shown',
 
@@ -416,7 +416,7 @@ const README_LANG = [
         'feat_path_2' => 'Generationsschätzung: Mindestgenerationen innerhalb dieser Planvorlage (eine Mutation nach der anderen). Bei zwei oder mehr Mutationen werden Reihenfolge und Geschlechterzuordnung mit der echten Nachzuchtberechnung verglichen',
         
         'feat_calc' => 'Nachkommen-Rechner',
-        'feat_calc_1' => 'Nachkommen-Vorhersage: Phänotyp-Wahrscheinlichkeiten aus Eltern-Genotypen',
+        'feat_calc_1' => 'Nachkommen-Vorhersage: Phänotyp-Wahrscheinlichkeiten aus Eltern-Genotypen. Jedes Ergebnis kann als Vogel erfasst werden (Loci, die die Farbe nicht verrät, bleiben unbekannt)',
         'feat_calc_2' => '14 Loci: Alle Locus-Kombinationen',
         'feat_calc_3' => 'Geschlechtsgebundene Berechnung: Z-Chromosom-Vererbung (Hähne spalterbig, Hennen hemizygot). Unmögliche Eingaben (spalterbige Henne, undefinierte Farbe …) sind ein Fehler und werden nie durch den Wildtyp ersetzt. Die Annahmen hinter einem Ergebnis (z. B. unbekannte Phase) werden angezeigt',
 
@@ -600,7 +600,7 @@ const README_LANG = [
         'feat_path_2' => 'Estimation générations: minimum dans ce modèle de plan (une mutation à la fois). Pour deux mutations ou plus, l\'ordre et la répartition des sexes sont comparés avec le vrai calcul de descendance',
         
         'feat_calc' => 'Calculateur descendance',
-        'feat_calc_1' => 'Prédiction descendance: Probabilités phénotypes depuis génotypes parents',
+        'feat_calc_1' => 'Prédiction descendance: Probabilités phénotypes depuis génotypes parents. Chaque résultat peut être enregistré comme oiseau (les loci que la couleur ne révèle pas restent inconnus)',
         'feat_calc_2' => '14 loci: Toutes combinaisons',
         'feat_calc_3' => 'Calcul lié au sexe: Hérédité chromosome Z (mâles porteurs, femelles hémizygotes). Une saisie impossible (femelle porteuse, couleur non définie…) est une erreur, jamais remplacée par le type sauvage. Les hypothèses d\'un résultat (p. ex. phase inconnue) sont affichées',
 
@@ -784,7 +784,7 @@ const README_LANG = [
         'feat_path_2' => 'Stima generazioni: minimo all\'interno di questo modello di piano (una mutazione alla volta). Con due o più mutazioni, ordine e assegnazione dei sessi sono confrontati con il vero calcolo della prole',
         
         'feat_calc' => 'Calcolatore prole',
-        'feat_calc_1' => 'Previsione prole: Probabilità fenotipi da genotipi genitori',
+        'feat_calc_1' => 'Previsione prole: Probabilità fenotipi da genotipi genitori. Ogni risultato può essere registrato come uccello (i loci che il colore non rivela restano sconosciuti)',
         'feat_calc_2' => '14 loci: Tutte le combinazioni',
         'feat_calc_3' => 'Calcolo legato al sesso: Ereditarietà cromosoma Z (maschi portatori, femmine emizigoti). Un inserimento impossibile (femmina portatrice, colore non definito…) è un errore, mai sostituito dal tipo selvatico. Le ipotesi dietro un risultato (es. fase sconosciuta) sono mostrate',
 
@@ -968,7 +968,7 @@ const README_LANG = [
         'feat_path_2' => 'Estimación generaciones: mínimo dentro de esta plantilla de plan (una mutación cada vez). Con dos o más mutaciones, el orden y la asignación de sexos se comparan con el cálculo real de descendencia',
         
         'feat_calc' => 'Calculadora descendencia',
-        'feat_calc_1' => 'Predicción descendencia: Probabilidades fenotipo desde genotipos padres',
+        'feat_calc_1' => 'Predicción descendencia: Probabilidades fenotipo desde genotipos padres. Cada resultado puede registrarse como ave (los loci que el color no revela quedan desconocidos)',
         'feat_calc_2' => '14 loci: Todas las combinaciones',
         'feat_calc_3' => 'Cálculo ligado al sexo: Herencia del cromosoma Z (machos portadores, hembras hemicigotas). Una entrada imposible (hembra portadora, color no definido…) es un error, nunca se sustituye por el tipo salvaje. Se muestran los supuestos de cada resultado (p. ej. fase desconocida)',
 
@@ -1152,7 +1152,7 @@ const README_LANG = [
         'feat_path_2' => 'Estimasi Generasi: Generasi minimum dalam pola rencana ini (satu mutasi setiap kali). Untuk dua mutasi atau lebih, urutan dan pembagian jenis kelamin dibandingkan dengan perhitungan keturunan yang sebenarnya',
 
         'feat_calc' => 'Kalkulator Keturunan',
-        'feat_calc_1' => 'Prediksi Keturunan: Menghitung probabilitas fenotipe dari genotipe induk',
+        'feat_calc_1' => 'Prediksi Keturunan: Menghitung probabilitas fenotipe dari genotipe induk. Setiap hasil dapat didaftarkan sebagai burung (lokus yang tidak terlihat dari warna dibiarkan tidak diketahui)',
         'feat_calc_2' => 'Dukungan 14 Lokus: Mencakup semua kombinasi lokus',
         'feat_calc_3' => 'Perhitungan Terpaut Kelamin: Pewarisan kromosom Z (split jantan, betina hemizigot). Masukan yang mustahil (betina split, warna tak terdefinisi, …) menjadi galat, tidak pernah diganti tipe liar. Asumsi di balik hasil (mis. fase tidak diketahui) ditampilkan',
 
@@ -1401,7 +1401,7 @@ const README_LANG = [
         'feat_path_1' => 'เส้นทางตามลักษณะ: ขั้นตอนการเพาะพันธุ์เพื่อให้ลักษณะที่ต้องการแสดงออก',
         'feat_path_2' => 'ประมาณจำนวนรุ่น: จำนวนรุ่นขั้นต่ำภายในแม่แบบแผนนี้ (ทีละหนึ่งมิวเทชัน) หากมีสองมิวเทชันขึ้นไป จะเปรียบเทียบลำดับและการกำหนดเพศกับผลคำนวณลูกจริง',
         'feat_calc' => 'เครื่องคำนวณลูก',
-        'feat_calc_1' => 'ทำนายลูก: คำนวณความน่าจะเป็นของฟีโนไทป์จากจีโนไทป์ของพ่อแม่',
+        'feat_calc_1' => 'ทำนายลูก: คำนวณความน่าจะเป็นของฟีโนไทป์จากจีโนไทป์ของพ่อแม่ และลงทะเบียนผลแต่ละแบบเป็นนกได้ (โลคัสที่ดูจากสีไม่ได้จะเป็น "ไม่ทราบ")',
         'feat_calc_2' => 'รองรับ 14 โลคัส: ครอบคลุมทุกชุดผสมของโลคัส',
         'feat_calc_3' => 'คำนวณยีนเกาะเพศ: การถ่ายทอดบนโครโมโซม Z (ตัวผู้เป็นสปลิทได้ ตัวเมียเป็นเฮมิไซกัส) ข้อมูลที่เป็นไปไม่ได้ (ตัวเมียสปลิท สีที่ไม่ได้นิยาม ฯลฯ) ถือเป็นข้อผิดพลาด ไม่ถูกแทนด้วยไวลด์ไทป์ และแสดงข้อสมมติของผลลัพธ์ (เช่น ไม่ทราบเฟส)',
         'feat_linkage' => 'พันธุกรรมการเชื่อมโยง (ใหม่ใน v7.0)',
@@ -1577,7 +1577,7 @@ const README_LANG = [
         'feat_path_1' => 'Rotas por característica: procedimentos de criação para expressar uma característica',
         'feat_path_2' => 'Estimativa de gerações: mínimo de gerações dentro deste modelo de plano (uma mutação por vez). Com duas ou mais mutações, a ordem e a atribuição dos sexos são comparadas com o cálculo real da prole',
         'feat_calc' => 'Calculadora de prole',
-        'feat_calc_1' => 'Previsão da prole: calcula as probabilidades de fenótipo a partir dos genótipos dos pais',
+        'feat_calc_1' => 'Previsão da prole: calcula as probabilidades de fenótipo a partir dos genótipos dos pais. Cada resultado pode ser registrado como ave (os loci que a cor não revela ficam desconhecidos)',
         'feat_calc_2' => '14 loci: cobre todas as combinações de loci',
         'feat_calc_3' => 'Cálculo ligado ao sexo: herança pelo cromossomo Z (machos portadores, fêmeas hemizigotas). Uma entrada impossível (fêmea portadora, cor não definida…) é um erro e nunca é substituída pelo tipo selvagem. As suposições por trás de um resultado (p. ex. fase desconhecida) são mostradas',
         'feat_linkage' => 'Genética de ligação (novo na v7.0)',
@@ -1750,7 +1750,7 @@ const README_LANG = [
         'feat_path_1' => 'Kenmerkroutes: kweekprocedures om een bepaald kenmerk tot uiting te brengen',
         'feat_path_2' => 'Schatting van generaties: het minimum aantal generaties binnen dit plansjabloon (één mutatie tegelijk). Bij twee of meer mutaties worden de volgorde en de verdeling over de geslachten vergeleken met de echte nakomelingenberekening',
         'feat_calc' => 'Nakomelingencalculator',
-        'feat_calc_1' => 'Voorspelling van nakomelingen: berekent de kansen op fenotypen uit de genotypen van de ouders',
+        'feat_calc_1' => 'Voorspelling van nakomelingen: berekent de kansen op fenotypen uit de genotypen van de ouders. Elk resultaat kan als vogel worden vastgelegd (loci die de kleur niet laat zien, blijven onbekend)',
         'feat_calc_2' => '14 loci: alle combinaties van loci worden gedekt',
         'feat_calc_3' => 'Geslachtsgebonden berekening: vererving via het Z-chromosoom (split bij de man, hemizygoot bij de pop). Onmogelijke invoer (een splitpop, een niet-gedefinieerde kleur …) is een fout en wordt nooit vervangen door wildkleur. De aannames achter een resultaat (bijv. onbekende fase) worden getoond',
         'feat_linkage' => 'Koppelingsgenetica (nieuw in v7.0)',
@@ -1936,7 +1936,7 @@ const README_LANG = [
         'feat_path_1' => 'Mga Ruta ng Katangian: Mga pamamaraan ng pagpapalahi para lumabas ang isang katangian',
         'feat_path_2' => 'Tantiya ng Henerasyon: Pinakamababang bilang ng henerasyon sa loob ng template ng planong ito (isang mutation sa bawat pagkakataon). Para sa dalawa o higit pang mutation, inihahambing ang pagkakasunod-sunod at ang pagtatakda ng kasarian sa totoong kalkulasyon ng supling',
         'feat_calc' => 'Kalkulador ng Supling',
-        'feat_calc_1' => 'Paghula sa Supling: Kinakalkula ang probabilidad ng phenotype mula sa genotype ng mga magulang',
+        'feat_calc_1' => 'Paghula sa Supling: Kinakalkula ang probabilidad ng phenotype mula sa genotype ng mga magulang. Maaaring irehistro bilang ibon ang bawat resulta (hindi alam ang mga locus na hindi makikita sa kulay)',
         'feat_calc_2' => 'Suporta sa 14 na Locus: Saklaw ang lahat ng kombinasyon ng locus',
         'feat_calc_3' => 'Kalkulasyong Sex-Linked: Pagmamana sa Z chromosome (split ang lalaki, hemizygous ang babae). Ang imposibleng input (babaeng split, kulay na hindi tinukoy, …) ay error at hindi kailanman pinapalitan ng wild type. Ipinapakita ang mga palagay sa likod ng resulta (hal. hindi alam na phase)',
         'feat_linkage' => 'Linkage Genetics (Bago sa v7.0)',

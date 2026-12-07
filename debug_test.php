@@ -2945,6 +2945,35 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-40: 交配結果の子を個体として登録する下書き。見た目 × 性別の組の子すべてで同じ座位は記録し、
+    // 子によって違う座位は「不明」。連鎖する組のハプロタイプが組で1つに決まれば相は確定。頼んだときだけ作る
+    $reg('Offspring calculator: registration draft per colour and sex (shared loci recorded, varying loci unknown)', function () {
+        $calc = new GeneticsCalculator();
+        $byColour = AgapornisLoci::genotypeData()['byColor'];
+        $carrier = fn(string $locus, string $colour) => (function () use ($locus, $colour, $byColour) {
+            $loci = AgapornisLoci::genotypeData()['loci'][$locus];
+            $mut = array_values(array_filter($loci['genotypes'][$byColour[$colour]['male'][$locus]]['alleles'], fn($a) => $a !== AgapornisLoci::wildAllele($locus)))[0];
+            return $loci['byAlleles'][AgapornisLoci::wildAllele($locus) . '|' . $mut] ?? $loci['byAlleles'][$mut . '|' . AgapornisLoci::wildAllele($locus)];
+        })();
+        $in = ['f_mode' => 'genotype', 'm_mode' => 'genotype', 'f_ino' => $carrier('ino', 'lutino'), 'f_cinnamon' => $carrier('cinnamon', 'cinnamon_green'),
+            'f_z_phase' => 'cis', 'no_filter' => 1];
+        $rows = fn(array $r) => array_column(array_map(fn($p) => [$p['sex'] . ':' . $p['colorKey'], $p['record'] ?? null], $r['phenotype']), 1, 0);
+        $r = $rows($calc->calculateOffspring($in + ['offspring_records' => 1]));
+        $plain = $calc->calculateOffspring($in);
+        $son = $r['male:green'] ?? null; $dau = $r['female:cinnamon_ino_green'] ?? null;
+        $sorted = function (array $x) { sort($x); return $x; };
+        $checks = [
+            'green son: ino and cinnamon unknown (split or not is not visible)' => $son && $sorted($son['unknown']) === ['cinnamon', 'ino'],
+            'green son: the other loci recorded as wild type' => $son && count($son['genotype']) === count(AgapornisLoci::LOCI) - 2,
+            'green son: no fixed Z haplotypes' => $son && !isset($son['haplotypes']['Z_linked']),
+            'cinnamon ino daughter: every locus recorded, Z haplotype fixed' => $dau && $dau['unknown'] === [] && isset($dau['haplotypes']['Z_linked'])
+                && $dau['haplotypes']['Z_linked'][1] === null,
+            'without the request there is no draft' => !array_key_exists('record', $plain['phenotype'][0] ?? []),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

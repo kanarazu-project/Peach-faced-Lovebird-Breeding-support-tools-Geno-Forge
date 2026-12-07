@@ -3448,6 +3448,7 @@ class GeneticsCalculator
         $allResults = array_merge($maleResults, $femaleResults);
 
         // 結果を集約
+        $withRecords = !empty($input['offspring_records']);
         $phenotypeAggregated = [];
         $genotypeAggregated = [];
 
@@ -3481,6 +3482,7 @@ class GeneticsCalculator
                 ];
             }
             $phenotypeAggregated[$phenoKey]['probability'] += $prob;
+            if ($withRecords) $this->collectRecordValues($phenotypeAggregated[$phenoKey], $genotype, $geno, $sex);
             if (!empty($splits)) {
                 foreach ($splits as $s) {
                     if (!in_array($s, $phenotypeAggregated[$phenoKey]['splits'])) {
@@ -3502,6 +3504,14 @@ class GeneticsCalculator
             }
             $genotypeAggregated[$genoKey]['probability'] += $prob;
         }
+
+        // 見た目 × 性別ごとの「登録の下書き」: その組の子すべてで同じ座位は記録し、ばらつく座位は「不明」にする。
+        // 画面から頼まれたときだけ作る（繁殖計画の検算は計算結果を何百も溜めるので、そこでは作らない）
+        if ($withRecords) foreach ($phenotypeAggregated as &$agg) {
+            $agg['record'] = $this->offspringRecordTemplate($agg);
+            unset($agg['_values'], $agg['_haps']);
+        }
+        unset($agg);
 
         // 確率でソート
         uasort($phenotypeAggregated, fn($a, $b) => $b['probability'] <=> $a['probability']);
@@ -3525,6 +3535,47 @@ class GeneticsCalculator
         if ($notices) $result['notices'] = $notices;
         if ($assumptions) $result['assumptions'] = $assumptions;
         return $result;
+    }
+
+    /**
+     * 交配結果の「見た目 × 性別」の組に、子1つ（遺伝子型の行）の座位ごとの値と、連鎖する組のハプロタイプの対を積む。
+     * 行そのものは持たない（組み合わせが多い交配でもメモリを食わない）。
+     */
+    private function collectRecordValues(array &$agg, array $genotype, array $raw, string $sex): void
+    {
+        $data = AgapornisLoci::genotypeData();
+        foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
+            $v = $genotype[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);
+            $agg['_values'][$locus][$data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v] = true;
+        }
+        foreach (array_keys(AgapornisLoci::LINKAGE_GROUPS) as $group) {
+            $h = array_map(fn($k) => $k === 'W' ? null : GametesGenerator::keyToHaplotype($k), explode('/', (string)($raw[$group] ?? '')));
+            $keys = array_map(fn($x) => $x === null ? 'W' : json_encode($x), $h);
+            sort($keys);
+            $agg['_haps'][$group][implode('/', $keys)] = $h;
+        }
+    }
+
+    /**
+     * 交配結果の「見た目 × 性別」の組から、子を個体として登録するときの下書きを作る。
+     * 組の子すべてで同じ遺伝子型の座位は記録し、子によって違う座位（スプリットかどうかが見た目で分からない）は「不明」にする。
+     * 連鎖する組は、組の子すべてで同じハプロタイプの対なら相が確定（haplotypes に入れる）、違えば入れない（相は不明）。
+     * @return array ['genotype' => [座位 → 正規の遺伝子型（記録する座位だけ）], 'unknown' => [座位, ...],
+     *                'haplotypes' => [組 → [染色体1, 染色体2|null]]]
+     */
+    private function offspringRecordTemplate(array $agg): array
+    {
+        $genotype = []; $unknown = []; $haplotypes = [];
+        foreach ($agg['_values'] ?? [] as $locus => $values) {
+            if (count($values) === 1) $genotype[$locus] = (string)array_key_first($values);
+            else $unknown[] = $locus;
+        }
+        foreach ($agg['_haps'] ?? [] as $group => $pairs) {
+            if (count($pairs) !== 1) continue;
+            $h = array_values($pairs)[0];
+            $haplotypes[$group] = [$h[0], $h[1] ?? null];
+        }
+        return ['genotype' => $genotype, 'unknown' => $unknown, 'haplotypes' => $haplotypes];
     }
 
     /**

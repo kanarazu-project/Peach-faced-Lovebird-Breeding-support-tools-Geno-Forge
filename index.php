@@ -159,7 +159,8 @@ if ($action === 'calculate') {
         error_log('DEBUG calculate: ' . json_encode($_REQUEST));
 
         $calculator = new GeneticsCalculator();
-        $result = $calculator->calculateOffspring($_REQUEST);
+        // offspring_records: 結果の組ごとに「個体として登録」の下書きを作る
+        $result = $calculator->calculateOffspring(['offspring_records' => 1] + $_REQUEST);
 
         // DEBUG: 結果確認
         error_log('DEBUG result: ' . json_encode(array_keys($result ?? [])));
@@ -1793,7 +1794,15 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     $langKey = ($lang === 'ja') ? 'ja' : 'en';
                     $phenoDisplay = $o['phenotype_' . $langKey] ?? $o['phenotype'] ?? $o['displayName'] ?? '';
                     ?>
-                    <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= number_format($probValue, 1) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div></div><?php endforeach; ?>
+                    <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= number_format($probValue, 1) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><?php
+                        // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
+                        $rec = $o['record'] ?? null;
+                        $colourKey = isset(AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey'] ?? '']) ? $o['colorKey'] : '';
+                        if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']))):
+                            $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
+                                'sire' => ($fMode === 'fromdb') ? (string)($_REQUEST['f_db_id'] ?? '') : '',
+                                'dam' => ($mMode === 'fromdb') ? (string)($_REQUEST['m_db_id'] ?? '') : ''];
+                        ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php endif; ?></div><?php endforeach; ?>
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
                     <span style="font-size:.85rem;color:var(--text-muted);">

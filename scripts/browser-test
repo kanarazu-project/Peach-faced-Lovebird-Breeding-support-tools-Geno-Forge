@@ -194,6 +194,49 @@ const base = process.env.BASE, ng = [];
   if (!(app.rtEdit === true && app.rtImport === true && app.rtImportOk === true)) ng.push(`index.php: 記録の往復で内容が変わった（編集後 ${app.rtEdit}、インポート後 ${app.rtImport}）`);
   if (app.rtPhaseUnknown !== true) ng.push('index.php: 相を選ばずに登録した二重ヘテロの個体の相が「不明」になっていない');
   for (const e of ix.errors) ng.push('index.php ' + e);
+  // 交配結果から子を個体として登録する: シナモン・INO を cis で持つオス × グリーンのメス。
+  // グリーンの息子は ino・cinnamon が「不明」（スプリットかどうか見た目で分からない）、シナモンイノの娘は全座位を記録し Z の相が確定
+  const q = new URLSearchParams({ action: 'calculate', f_mode: 'genotype', m_mode: 'genotype', f_ino: '+ino', f_cinnamon: '+cin', f_z_phase: 'cis' });
+  const cx = await open('/index.php?' + q.toString() + '#feasibility');
+  await cx.page.waitForTimeout(1500);
+  const reg = await cx.page.evaluate(() => {
+    const out = {};
+    try {
+      const buttons = [...document.querySelectorAll('button.register-offspring')].map(b => ({ b, d: JSON.parse(b.dataset.offspring) }));
+      out.buttons = buttons.length;
+      const keyOf = d => d.sex + ':' + d.colour;
+      const save = (want, name) => {
+        const hit = buttons.find(x => keyOf(x.d) === want);
+        if (!hit) return null;
+        registerOffspring(hit.b);
+        document.getElementById('birdName').value = name;
+        saveBird({ preventDefault() {} });
+        return BirdDB.getAllBirds().find(x => x.name === name) || null;
+      };
+      const unknownKey = GenoData.data().recordUnknownLoci;
+      const son = save('male:green', '__offspring_son__');
+      out.sonUnknown = son ? [...son.genotype[unknownKey]].sort().join(',') : null;
+      out.sonColour = son ? son.observed.baseColor : null;
+      const dau = save('female:cinnamon_ino_green', '__offspring_daughter__');
+      out.dauUnknown = dau ? dau.genotype[unknownKey].length : null;
+      out.dauZ = dau ? ['cinnamon', 'ino'].every(l => GenoData.isExpressed(l, BirdDB.locusGenotype(dau.genotype, l, 'female'))) : null;
+      // DB から選んだ親は登録画面の父・母に入る
+      const sire = BirdDB.addBird({ name: '__offspring_sire__', sex: 'male', genotype: {} });
+      const fake = document.createElement('button');
+      fake.dataset.offspring = JSON.stringify({ sex: 'male', colour: 'green', sire: sire.id, dam: '', record: { genotype: {}, unknown: ['parblue'], haplotypes: {} } });
+      registerOffspring(fake);
+      out.sireSet = document.getElementById('birdSire').value === sire.id;
+      closeBirdForm();
+      [son, dau, sire].forEach(b => b && BirdDB.deleteBird(b.id));
+    } catch (e) { out.error = e.message; }
+    return out;
+  });
+  if (reg.error) ng.push('index.php: 子の登録でエラー: ' + reg.error);
+  if (!(reg.buttons > 0)) ng.push('index.php: 交配結果に「個体として登録」のボタンが無い');
+  if (reg.sonUnknown !== 'cinnamon,ino' || reg.sonColour !== 'green') ng.push(`index.php: グリーンの息子の記録（不明 ${reg.sonUnknown}、羽色 ${reg.sonColour}）が cinnamon,ino / green でない`);
+  if (reg.dauUnknown !== 0 || reg.dauZ !== true) ng.push(`index.php: シナモンイノの娘の記録（不明 ${reg.dauUnknown} 座位、Z の発現 ${reg.dauZ}）が違う`);
+  if (reg.sireSet !== true) ng.push('index.php: 子の登録で DB の父が登録画面に入らない');
+  for (const e of cx.errors) ng.push('index.php（計算結果） ' + e);
   await browser.close();
   if (ng.length) { console.log(ng.slice(0, 30).map(m => 'NG   browser-test: ' + m).join('\n')); console.log(`NG   browser-test: ${ng.length} 件`); process.exit(1); }
   console.log(`OK   browser-test: JS テスト ${total} 件すべて合格、debug_test.php・index.php にページのエラーなし`);
