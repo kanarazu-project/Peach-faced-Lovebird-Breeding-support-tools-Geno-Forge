@@ -71,7 +71,7 @@ const README_LANG = [
         'feat_family_4' => '家系図UI: ドラッグ&ドロップで血縁関係を構築',
         
         'feat_lang' => '多言語対応',
-        'feat_lang_list' => '日本語 / English / Deutsch / Français / Italiano / Español',
+        'feat_lang_list' => '日本語 / English / Deutsch / Français / Italiano / Español / Bahasa Indonesia / ไทย / Português / Nederlands / Tagalog',
         
         'files' => 'ファイル構成',
         'quickstart' => 'クイックスタート',
@@ -255,7 +255,7 @@ const README_LANG = [
         'feat_family_4' => 'Family Tree UI: Build relationships with drag & drop',
         
         'feat_lang' => 'Multilingual Support',
-        'feat_lang_list' => 'Japanese / English / German / French / Italian / Spanish',
+        'feat_lang_list' => 'Japanese / English / German / French / Italian / Spanish / Indonesian / Thai / Portuguese / Dutch / Tagalog',
         
         'files' => 'File Structure',
         'quickstart' => 'Quick Start',
@@ -439,7 +439,7 @@ const README_LANG = [
         'feat_family_4' => 'Stammbaum-UI: Drag & Drop',
         
         'feat_lang' => 'Mehrsprachig',
-        'feat_lang_list' => 'Japanisch / Englisch / Deutsch / Französisch / Italienisch / Spanisch',
+        'feat_lang_list' => 'Japanisch / Englisch / Deutsch / Französisch / Italienisch / Spanisch / Indonesisch / Thailändisch / Portugiesisch / Niederländisch / Tagalog',
         
         'files' => 'Dateistruktur',
         'quickstart' => 'Schnellstart',
@@ -623,7 +623,7 @@ const README_LANG = [
         'feat_family_4' => 'UI arbre: Glisser-déposer',
         
         'feat_lang' => 'Multilingue',
-        'feat_lang_list' => 'Japonais / Anglais / Allemand / Français / Italien / Espagnol',
+        'feat_lang_list' => 'Japonais / Anglais / Allemand / Français / Italien / Espagnol / Indonésien / Thaï / Portugais / Néerlandais / Tagalog',
         
         'files' => 'Structure fichiers',
         'quickstart' => 'Démarrage rapide',
@@ -807,7 +807,7 @@ const README_LANG = [
         'feat_family_4' => 'UI albero: Drag & drop',
         
         'feat_lang' => 'Multilingue',
-        'feat_lang_list' => 'Giapponese / Inglese / Tedesco / Francese / Italiano / Spagnolo',
+        'feat_lang_list' => 'Giapponese / Inglese / Tedesco / Francese / Italiano / Spagnolo / Indonesiano / Thailandese / Portoghese / Olandese / Tagalog',
         
         'files' => 'Struttura file',
         'quickstart' => 'Avvio rapido',
@@ -991,7 +991,7 @@ const README_LANG = [
         'feat_family_4' => 'UI árbol: Arrastrar y soltar',
         
         'feat_lang' => 'Multilingüe',
-        'feat_lang_list' => 'Japonés / Inglés / Alemán / Francés / Italiano / Español',
+        'feat_lang_list' => 'Japonés / Inglés / Alemán / Francés / Italiano / Español / Indonesio / Tailandés / Portugués / Neerlandés / Tagalo',
         
         'files' => 'Estructura archivos',
         'quickstart' => 'Inicio rápido',
@@ -1175,7 +1175,7 @@ const README_LANG = [
         'feat_family_4' => 'UI Pohon Keluarga: Membangun hubungan dengan drag & drop',
 
         'feat_lang' => 'Dukungan Multibahasa',
-        'feat_lang_list' => 'Jepang / Inggris / Jerman / Prancis / Italia / Spanyol / Indonesia',
+        'feat_lang_list' => 'Jepang / Inggris / Jerman / Prancis / Italia / Spanyol / Indonesia / Thai / Portugis / Belanda / Tagalog',
 
         'files' => 'Struktur File',
         'quickstart' => 'Mulai Cepat',
