@@ -30,6 +30,7 @@ MUTANTS = [
     ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)\n                       + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);", "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b);"),
     ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {"),
     ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {"),
+    ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "            $raw[$locus] = $colour[$locus];", "            $raw[$locus] = AgapornisLoci::wildGenotype($locus, $sex);"),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')

@@ -59,6 +59,12 @@ foreach ($req['families'] ?? [] as $id => $f) {
         }
     }
 }
+// 色の名前: 座位 → 表記 の遺伝子型 → 本番の色キー（定義に無ければ null）。表記は語彙の表で正規の形にそろえるだけ
+foreach ($req['colours'] ?? [] as $id => $g) {
+    $canon = [];
+    foreach ($g as $l => $text) $canon[$l] = $data['loci'][$l]['genotypes'][$text]['canonical'] ?? null;
+    $out['colours'][$id] = in_array(null, $canon, true) ? null : AgapornisLoci::findColorKey($canon);
+}
 // 連鎖の相の推定: 個体・父・母・子（と相手）の記録 → 組ごとの並べ方の事後確率
 foreach ($req['phases'] ?? [] as $id => $c) {
     $out['phases'][$id] = $calc->phasePosterior($c['bird'], $c['sire'] ?? null, $c['dam'] ?? null, $c['children'] ?? []);

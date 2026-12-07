@@ -555,6 +555,66 @@ for i in range(60 if not quick else 20):
     cexp[cid] = offspring(father, read_bird(dam_in, 'female'))
     PW[cid] = bool(unknown)
 
+# ================= 交配: 「不明」の座位を、記録の羽色から読む（グリーン以外の羽色を含む） =================
+# 参照: 羽色から読む遺伝子型は「その見た目になる遺伝子型のうち、変異アレルが最も少ないもの」（隠れたスプリットなし）。
+# 見た目は出典から書いた様式（REF_MODES・ref_look）だけで決め、本番の色の表は読まない。
+# 本番から受け取るのは、参照が作った遺伝子型の色の名前（色キー）だけ。記録の羽色にはその名前を書き、本番が名前から
+# 遺伝子型を読み戻す。参照の期待: 不明の座位は参照が作った遺伝子型（スプリットなし）、入力した座位は記録の値（スプリットを足したもの）。
+def genos_of(locus, sex):
+    al = LOCI[locus]['alleles']
+    if sex == 'female' and locus in REF_SEX_LINKED: return [(a,) for a in al]
+    return list(itertools.combinations_with_replacement(al, 2))
+def notation(locus, g):
+    return g[0] + 'W' if len(g) == 1 else g[0] + g[1]
+def ref_min(locus, look, sex):
+    """その見た目（ref_look）になる遺伝子型のうち、変異アレルが最も少ないもの。同じ数が2つ以上あれば None（決まらない）"""
+    wild = LOCI[locus]['wild']
+    cands = [g for g in genos_of(locus, sex) if ref_look(locus, g) == look]
+    if not cands: return None
+    best = min(sum(a != wild for a in g) for g in cands)
+    top = [g for g in cands if sum(a != wild for a in g) == best]
+    return top[0] if len(top) == 1 else None
+COLOUR_REQ, COLOUR_CASES = {}, []
+for i in range(400 if not quick else 120):
+    sex = rng.choice(['male', 'female'])
+    g = {}
+    for l in LOCI:
+        pick = rng.choice(genos_of(l, sex)) if (rng.random() < 0.3 and l != 'violet') else tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0])
+        g[l] = ref_min(l, ref_look(l, pick), sex)
+    if any(v is None for v in g.values()): continue
+    if ref_look('ino', g['ino']) == ('ino', 'ino'):   # INO が出ていればダークは見た目に出ない（REF_HIDDEN_BY_INO）。羽色から読めないので野生型の個体にする
+        for l in REF_HIDDEN_BY_INO: g[l] = tuple(LOCI[l]['wild'] for _ in g[l])
+    COLOUR_REQ[f'col{i}'] = {l: notation(l, v) for l, v in g.items()}
+    COLOUR_CASES.append((f'col{i}', sex, g))
+COLOURS = php({'colours': COLOUR_REQ}).get('colours', {})
+UNK_COLOURED = {}
+for cid0, sex, g in COLOUR_CASES:
+    colour = COLOURS.get(cid0)
+    if not colour: continue
+    # 入力した座位にはスプリットを足してよい（見た目は変わらない）。不明の座位には、使われないはずのでたらめな値を入れる
+    rec, final = {}, dict(g)
+    unknown = [l for l in LOCI if rng.random() < 0.4] or [rng.choice(list(LOCI))]
+    for l in LOCI:
+        if l in unknown:
+            rec[l] = notation(l, rng.choice(genos_of(l, sex)))
+            continue
+        v = g[l]
+        if REF_MODES[l][0] == 'recessive' and len(v) == 2 and v == (LOCI[l]['wild'],) * 2 and rng.random() < 0.4:
+            v = (LOCI[l]['wild'], rng.choice([a for a in LOCI[l]['alleles'] if a != LOCI[l]['wild']]))
+        final[l] = v
+        rec[l] = notation(l, v)
+    rec['unknown_loci'] = unknown
+    side, other = ('f', 'm') if sex == 'male' else ('m', 'f')
+    osex = 'female' if sex == 'male' else 'male'
+    oin = {FIELDS[l]: notation(l, rng.choice(genos_of(l, osex))) for l in LOCI if rng.random() < 0.3}
+    cid = f'uc{len(UNK_COLOURED)}'
+    creq[cid] = {f'{side}_mode': 'fromdb', f'{side}_db_genotype': json.dumps(rec), f'{side}_db_baseColor': colour,
+                 f'{other}_mode': 'genotype', **{f'{other}_{k}': v for k, v in oin.items()}}
+    bird = read_bird({FIELDS[l]: notation(l, v) for l, v in final.items()}, sex)
+    obird = read_bird(oin, osex)
+    cexp[cid] = offspring(bird, obird) if sex == 'male' else offspring(obird, bird)
+    UNK_COLOURED[cid] = (colour, unknown)
+
 # ================= 既定の経路（画面と同じ計算。組み合わせが多いと一覧を省く）でも確率を失わない =================
 dreq = {f'c{i}': creq[f'c{i}'] for i in range(0, N, 4)}
 def many_het(k):
@@ -757,6 +817,12 @@ for name, (inp, code) in bad.items():
 for pid, want in pexp.items():
     got = R['parse'][pid]
     check('11. 表記の読み方が文法どおり（W は伴性の座位だけ。読めない表記は読まない）', (sorted(got) if isinstance(got, list) and want is not None and len(want) == 2 else got) == want, f'{pid}: 本番 {got} 参照 {want}')
+
+# ---- 「不明」の座位を羽色から読む: 前提の申告と、羽色の幅 ----
+for cid, (colour, unknown) in UNK_COLOURED.items():
+    check('14. 「不明」の座位を記録の羽色から読む: 前提に載る', 'record_unknown_loci' in R['crosses'][cid]['assumptions'], f'{cid} {R["crosses"][cid]["assumptions"]}')
+check('14. 「不明」の座位を記録の羽色から読む: グリーン以外の羽色が 20 色以上', len({c for c, _ in UNK_COLOURED.values()} - {'green'}) >= 20,
+      str(sorted({c for c, _ in UNK_COLOURED.values()})))
 
 # ---- 相の確率を記録した親: 前提の申告 ----
 for cid, has_unknown in PW.items():
