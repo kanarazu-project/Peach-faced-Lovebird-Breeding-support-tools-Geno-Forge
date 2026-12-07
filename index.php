@@ -6,7 +6,7 @@ error_reporting(E_ALL);
 
 /**
  * @license CC BY-NC-SA 4.0
- * Commercial use strictly prohibited.
+ * Commercial use requires consultation.
  * NPO/Educational use welcome.
  * 
  * 「制度は責任を放棄した。制度外がそれを果たす。」

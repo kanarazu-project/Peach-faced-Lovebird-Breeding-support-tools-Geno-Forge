@@ -135,7 +135,7 @@ const README_LANG = [
         'thanks_2' => '<strong>世界中のコザクラインコブリーダー</strong> — 遺伝学的知見の蓄積',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — 鳥類遺伝学の科学的権威 (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">Free e-book</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercial use strictly prohibited. | NPO/Educational use welcome.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercial use requires consultation. | NPO/Educational use welcome.',
         'footer_quote' => '「制度は責任を放棄した。制度外がそれを果たす。」',
         'footer_project' => '制度外文明・かならづプロジェクト',
 
@@ -319,7 +319,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Lovebird breeders worldwide</strong> — Accumulated genetics knowledge',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Scientific authority for avian genetics (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">Free e-book</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercial use strictly prohibited. | NPO/Educational use welcome.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercial use requires consultation. | NPO/Educational use welcome.',
         'footer_quote' => '"The institution abandoned responsibility. The extra-institutional fulfills it."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
 
@@ -503,7 +503,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Unzertrennlichen-Züchter weltweit</strong> — Gesammeltes Genetik-Wissen',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Wissenschaftliche Autorität für Vogelgenetik (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">Kostenloses E-Book</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Kommerzielle Nutzung verboten. | NPO/Bildung willkommen.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Kommerzielle Nutzung auf Anfrage. | NPO/Bildung willkommen.',
         'footer_quote' => '„Die Institution gab die Verantwortung auf. Das Außerinstitutionelle erfüllt sie."',
         'footer_project' => 'Außerinstitutionelle Zivilisation / Kanarazu-Projekt',
 
@@ -687,7 +687,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Éleveurs d\'inséparables du monde entier</strong> — Connaissances génétiques accumulées',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Autorité scientifique en génétique aviaire (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">E-book gratuit</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Usage commercial interdit. | NPO/Éducation bienvenu.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Usage commercial sur demande. | NPO/Éducation bienvenu.',
         'footer_quote' => '« L\'institution a abandonné la responsabilité. L\'extra-institutionnel l\'accomplit. »',
         'footer_project' => 'Civilisation extra-institutionnelle / Projet Kanarazu',
 
@@ -871,7 +871,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Allevatori di inseparabili di tutto il mondo</strong> — Conoscenze genetiche accumulate',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Autorità scientifica per la genetica aviaria (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">E-book gratuito</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso commerciale severamente vietato. | Uso NPO/educativo benvenuto.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso commerciale su richiesta. | Uso NPO/educativo benvenuto.',
         'footer_quote' => '«L\'istituzione ha abbandonato la responsabilità. L\'extra-istituzionale la compie.»',
         'footer_project' => 'Civiltà extra-istituzionale / Progetto Kanarazu',
 
@@ -1055,7 +1055,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Criadores de agapornis de todo el mundo</strong> — Conocimientos de genética acumulados',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Autoridad científica en genética aviar (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">E-book gratis</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso comercial estrictamente prohibido. | Uso sin ánimo de lucro/educativo bienvenido.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso comercial bajo consulta. | Uso sin ánimo de lucro/educativo bienvenido.',
         'footer_quote' => '«La institución abandonó la responsabilidad. Lo extra-institucional la cumple.»',
         'footer_project' => 'Civilización extra-institucional / Proyecto Kanarazu',
 
@@ -1239,7 +1239,7 @@ const README_LANG = [
         'thanks_2' => '<strong>Peternak Lovebird di seluruh dunia</strong> — Akumulasi pengetahuan genetika',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — Otoritas ilmiah untuk genetika burung (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">E-book gratis</a>)',
 
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Penggunaan komersial dilarang keras. | Penggunaan NPO/Edukasi diterima.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Penggunaan komersial memerlukan konsultasi. | Penggunaan NPO/Edukasi diterima.',
         'footer_quote' => '"Institusi meninggalkan tanggung jawab. Yang ekstra-institusional memenuhinya."',
         'footer_project' => 'Peradaban Ekstra-Institusional / Proyek Kanarazu',
 
@@ -1304,7 +1304,7 @@ const README_LANG = [
         'logic_edged_2' => 'Nama ALBS: Edged Dilute. Nama internasional: marbled (simbol mb). “Edged Dilute” berasal dari salah terjemahan bahasa Belanda pastelgezoomd (edged pastel); bukan kombinasi edged dan dilute.',
         'logic_edged_3' => 'Dominant edged pada lovebird Fischer dan Masked (ALBS: Spangled) adalah mutasi lain yang dominan.',
         'logic_color_h' => 'Penentuan warna: berdasarkan tampilan',
-        'logic_color' => 'Genotipe dicocokkan dengan warna menurut tampilan setiap lokus. Pembawa (+aq, +Ed…) tidak mengubah warna; aW betina tampak seperti aa; PiPi tampak seperti Pi+. pldino adalah Pallidino, warna di antara pallid dan ino; pale headed bersifat dominan tidak sempurna, sehingga +ph (SF) dan phph (DF) tampak berbeda (sumber hlm. 325, 397–399). Warna INO tidak memperhitungkan faktor dark.',
+        'logic_color' => 'Genotipe dicocokkan dengan warna menurut tampilan setiap lokus. Split (+aq, +Ed…) tidak mengubah warna; aW betina tampak seperti aa; PiPi tampak seperti Pi+. pldino adalah Pallidino, warna di antara pallid dan ino; pale headed bersifat dominan tidak sempurna, sehingga +ph (SF) dan phph (DF) tampak berbeda (sumber hlm. 325, 397–399). Warna INO tidak memperhitungkan faktor dark.',
         'logic_plan_h' => 'Peluang perencana: termasuk linkage dan fase',
         'logic_plan' => 'Perencana menghitung peluang anakan tampak persis seperti target, dengan tabel dari perhitungan keturunan PHP. Lokus terpaut (cin–ino–op, dark–parblue) memakai fase induk (cis/trans) dan laju rekombinasi. Jika fase tidak diketahui, ditampilkan rata-rata dan rentangnya. Contoh: lutino × lutino → hijau 0%.',
     ],
@@ -1468,7 +1468,7 @@ const README_LANG = [
         'thanks_1' => '<strong>ALBS (African Love Bird Society)</strong> — แหล่งอ้างอิงชื่อสี',
         'thanks_2' => '<strong>ผู้เพาะเลิฟเบิร์ดทั่วโลก</strong> — ความรู้พันธุศาสตร์ที่สั่งสมมา',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — ผู้ทรงคุณวุฒิทางวิทยาศาสตร์ด้านพันธุศาสตร์นก (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">อีบุ๊กฟรี</a>)',
-        'footer_license' => '@license CC BY-NC-SA 4.0 | ห้ามใช้เชิงพาณิชย์โดยเด็ดขาด | ยินดีให้องค์กรไม่แสวงกำไร/การศึกษาใช้',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | การใช้เชิงพาณิชย์ต้องปรึกษาก่อน | ยินดีให้องค์กรไม่แสวงกำไร/การศึกษาใช้',
         'footer_quote' => '"สถาบันละทิ้งความรับผิดชอบ ผู้อยู่นอกสถาบันทำหน้าที่นั้นแทน"',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
         'inbreeding_threshold_patterns' => 'รูปแบบการผสมที่ให้ F=12.5%:',
@@ -1644,7 +1644,7 @@ const README_LANG = [
         'thanks_1' => '<strong>ALBS (African Love Bird Society)</strong> — referência de nomenclatura de cores',
         'thanks_2' => '<strong>Criadores de agapórnis do mundo todo</strong> — conhecimento acumulado de genética',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — autoridade científica em genética de aves (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">e-book gratuito</a>)',
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso comercial estritamente proibido. | Uso por ONGs e ensino é bem-vindo.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Uso comercial requer consulta. | Uso por ONGs e ensino é bem-vindo.',
         'footer_quote' => '"A instituição abandonou a responsabilidade. O que está fora dela a cumpre."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
         'inbreeding_threshold_patterns' => 'Acasalamentos que resultam em F=12,5%:',
@@ -1823,7 +1823,7 @@ const README_LANG = [
         'thanks_1' => '<strong>ALBS (African Love Bird Society)</strong> — referentie voor kleurbenamingen',
         'thanks_2' => '<strong>Agapornidenkwekers wereldwijd</strong> — de opgebouwde kennis van genetica',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — wetenschappelijke autoriteit voor vogelgenetica (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">gratis e-book</a>)',
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercieel gebruik strikt verboden. | Gebruik door non-profit en onderwijs welkom.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Commercieel gebruik alleen na overleg. | Gebruik door non-profit en onderwijs welkom.',
         'footer_quote' => '"De instelling liet haar verantwoordelijkheid varen. Wat buiten de instelling staat, neemt haar op."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
         'inbreeding_threshold' => 'Waarom de grens van 12,5%?',
@@ -2009,7 +2009,7 @@ const README_LANG = [
         'thanks_1' => '<strong>ALBS (African Love Bird Society)</strong> — sanggunian sa pagpapangalan ng kulay',
         'thanks_2' => '<strong>Mga breeder ng lovebird sa buong mundo</strong> — naipong kaalaman sa genetika',
         'thanks_3' => '<strong>Ornitho-Genetics VZW (OGVZW)</strong> — siyentipikong awtoridad sa genetika ng ibon (<a href="https://www.ogvzw.org/" target="_blank">ogvzw.org</a> | <a href="https://genetics.ogvzw.org/ebookaviangenetics/" target="_blank">libreng e-book</a>)',
-        'footer_license' => '@license CC BY-NC-SA 4.0 | Mahigpit na ipinagbabawal ang komersiyal na paggamit. | Malugod ang paggamit ng NPO/edukasyon.',
+        'footer_license' => '@license CC BY-NC-SA 4.0 | Kailangan ng konsultasyon para sa komersiyal na paggamit. | Malugod ang paggamit ng NPO/edukasyon.',
         'footer_quote' => '"Tinalikuran ng institusyon ang pananagutan. Ang nasa labas ng institusyon ang tumutupad nito."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
         'inbreeding_threshold' => 'Bakit 12.5% ang Hangganan?',

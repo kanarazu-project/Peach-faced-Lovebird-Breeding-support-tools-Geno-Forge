@@ -9,6 +9,8 @@
 #   6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本。源ごと・統合後のどちらでも全言語が英語版と
 #      同じ項目を持ち、値が空でなく、差し込み記号 {…} と HTML タグが英語版と同じ。コードが引く項目と、計算が返す符号の項目が
 #      英語版にある。言語の切り替えは辞書の全言語を扱う
+#   7. 世代の上限の文言（general_limit など）の数字が guardian.js の INBREEDING_LIMITS と同じ
+#   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -89,6 +91,24 @@ $check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号
 $index = file_get_contents("index.php");
 foreach (array_keys($translations) as $lang) $check(strpos($index, "?lang=$lang\"") !== false, "index.php に言語 $lang への切り替えリンクが無い");
 $check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.php が言語の一覧を自前で持っている（辞書の言語から決めること）");
+// 7. 世代の上限: 文言の数字は guardian.js の INBREEDING_LIMITS と同じ
+$guardian = file_get_contents("guardian.js");
+$limit = function (string $trait) use ($guardian) { return preg_match("/\\b" . $trait . ": \\{ limit: (\\d+)/", $guardian, $m) ? $m[1] : null; };
+$needs = ["general" => ["general_limit", "static_general_limit", "refresh_general"], "dark_df" => ["dark_df_warning", "static_dark_df_desc"], "ino" => ["static_ino_limit_desc"], "pallid" => ["static_pallid_limit_desc"]];
+foreach ($needs as $trait => $keys) {
+    $n1 = $limit($trait);
+    $check($n1 !== null, "guardian.js の INBREEDING_LIMITS に $trait の上限が無い");
+    foreach ($keys as $key) {
+        $off = array_keys(array_filter($translations, fn($d) => !preg_match("/(?<!\\d)" . $n1 . "(?!\\d)/", $d[$key] ?? "")));
+        $check(!$off, "文言 $key の世代数が guardian.js の上限（{$n1}）と違う: " . $short($off));
+    }
+}
+$check(strpos($index, "INO (") !== false && preg_match_all("/: (\\d) \\x27 \\. t\\(\\x27generation\\x27\\)/", $index, $gm) === 4 && $gm[1] === [$limit("ino"), $limit("pallid"), $limit("fallow"), $limit("dark_df")],
+    "index.php の近親交配制限の世代数が guardian.js の上限と違う: " . implode(",", $gm[1] ?? []));
+// 8. 商用利用の扱い: 「要相談」で統一（ヘッダ・フッタ・README）
+$files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
+$strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));
+$check(!$strict, "商用利用を「禁止」と書いているファイルがある（「要相談」で統一）: " . implode(",", $strict));
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
-echo "OK   doc-check: README の数字・アプリ内 README の辞書・画面の辞書 $n 件すべて一致\n";
+echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 

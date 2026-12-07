@@ -1756,7 +1756,7 @@ function renderInbreedingLimitSectionJS(_t) {
                     <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_dark_df_desc', 'Dark DF x DF: Up to 3 generations')}</span>
                 </li>
                 <li style="padding: 0.75rem; border-left: 4px solid #4caf50; background: rgba(76, 175, 80, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('static_general_limit', 'Others: 5 generations')}</strong>
+                    <strong style="color: #fff !important;">${_t('static_general_limit', 'Others: 4 generations')}</strong>
                 </li>
             </ul>
         </div>
