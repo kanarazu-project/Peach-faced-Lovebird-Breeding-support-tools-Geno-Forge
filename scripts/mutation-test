@@ -2,8 +2,9 @@
 # ミューテーションテスト。genetics.php の写しに誤りを1つずつ入れ、検証系（scripts/ref-check と scripts/php-test）が検出するかを確かめる。
 # 本番のファイルは変えない（作業用の写しの中だけで書き換える）。1つでも検出されなければ NG・終了コード 1。
 # 時間がかかるので agent-check には入れていない。検証系を変えたときに手で走らせる: bash scripts/mutation-test
+# --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
-exec python3 -I - "$root" <<'PY'
+exec python3 -I - "$root" "$@" <<'PY'
 import os, shutil, subprocess, sys, tempfile
 root = sys.argv[1]
 MUTANTS = [
@@ -30,7 +31,7 @@ MUTANTS = [
     ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)\n                       + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);", "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b);"),
     ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {"),
     ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {"),
-    ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "            $raw[$locus] = $colour[$locus];", "            $raw[$locus] = AgapornisLoci::wildGenotype($locus, $sex);"),
+    ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "                $r[$locus] = $reading[$locus];", "                $r[$locus] = AgapornisLoci::wildGenotype($locus, $sex);"),
     ('羽色から読んだ前提（ino_dark_unknown・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", ""),
     ('INO の羽色のダークを、野生型ではなく1因子として読む', "            $dark = AgapornisLoci::wildGenotype('dark');\n            $assumptions[] = ['code' => 'ino_dark_unknown'", "            $dark = 'Dd';\n            $assumptions[] = ['code' => 'ino_dark_unknown'"),
     ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));"),
@@ -39,6 +40,11 @@ MUTANTS = [
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", ""),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
+if '--targets' in sys.argv[2:]:
+    bad = [name for name, old, _ in MUTANTS if src.count(old) != 1]
+    for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
+    print(('NG' if bad else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、書き換える箇所が見つかるもの {len(MUTANTS) - len(bad)} 個')
+    sys.exit(1 if bad else 0)
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
 survived, rows = [], []
 for name, old, new in MUTANTS:
