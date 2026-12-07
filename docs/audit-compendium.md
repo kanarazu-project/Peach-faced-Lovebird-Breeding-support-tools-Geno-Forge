@@ -80,7 +80,7 @@
 
 - p.277: "The combination of two birds with both a double dark factor must be avoided"。理由は羽の構造（羽枝の間隔、羽小枝のかみ合わせ）で、同じ段落に "It cannot be said that this mutation produces weaker young" とある。勧めは DD × ダークなし、DD を作るなら D × D。
 - 実装:
-  - HealthGuardian: DD × DD に警告 `DARK_DF_ACCUMULATION`（`guardian.js:383`、重さ moderate）がある。文言は「体格が小さくなるおそれ」。出典の理由は羽の質と体格（"plumage and size will be better"）で、致死・虚弱ではない。文言は変えていない。
+  - HealthGuardian: DD × DD に警告 `DARK_DF_ACCUMULATION`（`guardian.js:383`、重さ moderate）がある。文言は「体格が小さくなるおそれ」。出典の理由は羽の質と体格（"plumage and size will be better"）で、致死・虚弱ではない。2026-12-07 に、理由の文言 `hg_dark_df_reason` を「体格縮小・繁殖能力低下」から「羽の質と体格の低下」に直した（繁殖能力の低下は出典に無く、同じ段落の "It cannot be said that this mutation produces weaker young" と合わない）。
   - **PathFinder（確定バグ、表示）**: オリーブなど DD が目標の計画で、1因子どうしの交配を「オリーブ（SF 個体）× オリーブ（SF 個体）」と、目標の色名で表示していた。さらに2段目に「DF 個体 × 任意のメス → 目標」という、DD の目標では成り立たない交配を出していた。→ 1因子の色（ダークグリーン）で表示し、2段目を削除、警告 `pf_warning_dd_pairing`（11言語）を追加（`genetics.php:4270`・`4109`）。
 - 分離: 遺伝的に成り立つか（DD × DD → 100% DD）は交配計算が出す。勧めるかどうかは警告で示す。
 - 追加の研究: DD どうしの交配の観測データは見つけていない。

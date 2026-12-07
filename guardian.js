@@ -306,7 +306,7 @@ const HealthGuardian = {
             ino: { limit: 2, risk: 'critical', reason: this._t('hg_ino_reason', 'Immune vulnerability due to melanin deficiency (Lutino/Creamino/Pure White)'), icon: '🧬' },
             pallid: { limit: 2, risk: 'critical', reason: this._t('hg_pallid_reason', 'Immune vulnerability due to reduced melanin'), icon: '🧬' },
             fallow: { limit: 2, risk: 'high', reason: this._t('hg_fallow_reason', 'Weakness due to melanin synthesis disorder'), icon: '⚗️' },
-            dark_df: { limit: 3, risk: 'moderate', reason: this._t('hg_dark_df_reason', 'Reduced body size and breeding capacity'), icon: '📏' },
+            dark_df: { limit: 3, risk: 'moderate', reason: this._t('hg_dark_df_reason', 'Poorer feather quality and smaller size'), icon: '📏' },
             general: { limit: 4, risk: 'low', reason: this._t('hg_general_reason', 'Reduced vitality'), icon: '💪' }
         };
     },

@@ -2872,6 +2872,37 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-38: 画面の文言に書いた遺伝の数字は、計算の結果と一致する（11 言語）
+    // 以前は「野生型オス × 発現メス → ♀子は50%発現」（実際は 0%）、「Cis で Lacewing が約24%・Trans で約1.5%」（分母が違っていた）と書いていた
+    $reg('UI text: the genetic numbers in the dictionary match the calculator (11 languages)', function () {
+        require_once 'lang.php';
+        $dict = $GLOBALS['translations'];
+        $calc = new GeneticsCalculator();
+        $share = function (array $input, callable $pick) use ($calc) {   // 娘のうち $pick に当てはまる割合（%）
+            $hit = 0.0; $all = 0.0;
+            foreach ($calc->calculateOffspring($input + ['no_filter' => 1])['genotype'] as $row) {
+                if ($row['sex'] !== 'female') continue;
+                $all += $row['probability']; if ($pick($row)) $hit += $row['probability'];
+            }
+            return round(100 * $hit / $all, 2);
+        };
+        $lacewing = AgapornisLoci::COLOR_DEFINITIONS['cinnamon_ino_green']['en'];
+        $green = AgapornisLoci::COLOR_DEFINITIONS['green']['en'];
+        $isLacewing = fn($row) => $row['phenotype_en'] === $lacewing;
+        $cis = $share(['f_ino' => '+ino', 'f_cinnamon' => '+cin', 'f_z_phase' => 'cis'], $isLacewing);
+        $trans = $share(['f_ino' => '+ino', 'f_cinnamon' => '+cin', 'f_z_phase' => 'trans'], $isLacewing);
+        $slr = $share(['m_ino' => 'inoW'], fn($row) => $row['phenotype_en'] !== $green);
+        $has = fn(string $text, float $n) => (bool)preg_match('/(?<![\d.,])' . str_replace('.', '[.,]', (string)$n) . '\s*%/u', $text);
+        $bad = [];
+        foreach ($dict as $lang => $d) {
+            if (!$has($d['phase_z_cis_tip'], $cis)) $bad[] = "$lang phase_z_cis_tip (expected {$cis}%)";
+            if (!$has($d['phase_z_trans_tip'], $trans)) $bad[] = "$lang phase_z_trans_tip (expected {$trans}%)";
+            if (!$has($d['pf_slr_result'], $slr) || !$has($d['pf_slr_result'], 100.0)) $bad[] = "$lang pf_slr_result (expected {$slr}% of daughters)";
+        }
+        $ok = $cis === 48.5 && $trans === 1.5 && $slr === 0.0 && !$bad;
+        return [$ok, $ok ? "cis {$cis}% / trans {$trans}% / daughters of wild cock x ino hen {$slr}%: 11 languages agree" : 'NG: ' . implode(' / ', $bad ?: ["cis $cis trans $trans slr $slr"])];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

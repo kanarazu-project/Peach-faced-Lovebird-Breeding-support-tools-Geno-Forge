@@ -31,7 +31,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'メラニン欠損による免疫脆弱化（ルチノー/クリーミノ/ピュアホワイト共通）',
     'hg_pallid_reason' => 'メラニン減少による免疫脆弱化',
     'hg_fallow_reason' => 'メラニン合成異常による虚弱化',
-    'hg_dark_df_reason' => '体格縮小・繁殖能力低下',
+    'hg_dark_df_reason' => '羽の質と体格の低下',
     'hg_general_reason' => '活力低下',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -129,7 +129,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Immune weakness due to melanin deficiency (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Immune weakness due to melanin reduction',
     'hg_fallow_reason' => 'Weakness due to melanin synthesis abnormality',
-    'hg_dark_df_reason' => 'Size reduction and decreased breeding ability',
+    'hg_dark_df_reason' => 'Poorer feather quality and smaller size',
     'hg_general_reason' => 'Decreased vitality',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -227,7 +227,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Immunschwäche durch Melaninmangel (Lutino/Creamino/Reinweiß)',
     'hg_pallid_reason' => 'Immunschwäche durch Melaninreduktion',
     'hg_fallow_reason' => 'Schwäche durch Melaninsynthesestörung',
-    'hg_dark_df_reason' => 'Größenreduktion und verminderte Zuchtfähigkeit',
+    'hg_dark_df_reason' => 'Schlechtere Gefiederqualität und geringere Größe',
     'hg_general_reason' => 'Verminderte Vitalität',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -248,7 +248,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Pallid-Linie Inzucht Generation {gen} - Limit nächste Generation',
     'pallid_limit_detail' => 'Einführung anderer Blutlinie für Nachkommen obligatorisch',
     'pallid_limit_action' => 'Bitte führen Sie Pallid-Vögel aus anderer Blutlinie ein',
-    'pallid_limit_action_plan' => 'Planen Sie den Erwerb von Pallid-Vögeln aus anderer Blutlinie',
+    'pallid_limit_action_plan' => 'Planen Sie den Erwerb von Pallid-Vögeln aus anderer Blutlinie vor der nächsten Zucht',
     
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow-Linie Inzucht Generation {gen} - Schwächefixierungsrisiko',
@@ -260,7 +260,7 @@ $guardian_translations = [
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'DF×DF Zucht - Größenreduktionsrisiko',
     'dark_df_detail' => 'Alle Nachkommen werden DF (D/D) mit Größenreduktionstendenz',
-    'dark_df_action' => 'Einführung von SF/Light-Vögeln empfohlen',
+    'dark_df_action' => 'Einführung von SF- oder hellen Vögeln empfohlen',
     
     // --- 近交係数チェック ---
     'f_critical_message' => 'Inzuchtkoeffizient F={f}% - Zuchtverbot',
@@ -274,7 +274,7 @@ $guardian_translations = [
     'f_moderate_action' => 'Kontinuierliches Blutlinienmanagement erforderlich',
     
     // --- 多重スプリット交配 ---
-    'multi_split_message' => 'Multi-Split-Zucht ({m}×{f})',
+    'multi_split_message' => 'Multi-Spalt-Zucht ({m}×{f})',
     'multi_split_detail' => 'Risiko unvorhersehbarer Ergebnisse oder schwacher Individuen',
     'multi_split_action' => 'Zielmerkmal eingrenzen und schrittweise fixieren',
     
@@ -325,7 +325,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Faiblesse immunitaire due à une déficience en mélanine (Lutino/Creamino/Blanc pur)',
     'hg_pallid_reason' => 'Faiblesse immunitaire due à une réduction de mélanine',
     'hg_fallow_reason' => 'Faiblesse due à une anomalie de synthèse de mélanine',
-    'hg_dark_df_reason' => 'Réduction de taille et diminution de la capacité de reproduction',
+    'hg_dark_df_reason' => 'Qualité du plumage et taille réduites',
     'hg_general_reason' => 'Diminution de la vitalité',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -346,7 +346,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Lignée Pallid consanguinité gén {gen} - Limite prochaine génération',
     'pallid_limit_detail' => 'L\'introduction d\'une autre lignée est obligatoire pour la descendance',
     'pallid_limit_action' => 'Veuillez introduire des oiseaux Pallid d\'une autre lignée',
-    'pallid_limit_action_plan' => 'Planifiez l\'acquisition d\'oiseaux Pallid d\'une autre lignée',
+    'pallid_limit_action_plan' => 'Planifiez l\'acquisition d\'oiseaux Pallid d\'une autre lignée avant la prochaine reproduction',
     
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Lignée Fallow consanguinité gén {gen} - Risque de fixation de faiblesse',
@@ -423,7 +423,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Debolezza immunitaria per carenza di melanina (Lutino/Creamino/Bianco puro)',
     'hg_pallid_reason' => 'Debolezza immunitaria per riduzione di melanina',
     'hg_fallow_reason' => 'Debolezza per anomalia nella sintesi della melanina',
-    'hg_dark_df_reason' => 'Riduzione delle dimensioni e diminuzione della capacità riproduttiva',
+    'hg_dark_df_reason' => 'Qualità del piumaggio e taglia ridotte',
     'hg_general_reason' => 'Diminuzione della vitalità',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -444,7 +444,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Linea Pallid consanguineità gen {gen} - Limite prossima generazione',
     'pallid_limit_detail' => 'L\'introduzione di altra linea è obbligatoria per la prole',
     'pallid_limit_action' => 'Per favore introduci uccelli Pallid da un\'altra linea',
-    'pallid_limit_action_plan' => 'Pianifica l\'acquisizione di uccelli Pallid da altra linea',
+    'pallid_limit_action_plan' => 'Pianifica l\'acquisizione di uccelli Pallid da altra linea prima del prossimo allevamento',
     
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Linea Fallow consanguineità gen {gen} - Rischio di fissazione debolezza',
@@ -456,7 +456,7 @@ $guardian_translations = [
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Allevamento DF×DF - Rischio riduzione dimensioni',
     'dark_df_detail' => 'Tutta la prole sarà DF (D/D) con tendenza alla riduzione delle dimensioni',
-    'dark_df_action' => 'Raccomandato introdurre uccelli SF/Light',
+    'dark_df_action' => 'Raccomandato introdurre uccelli SF/Chiaro',
     
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coefficiente consanguineità F={f}% - Livello di divieto riproduzione',
@@ -521,7 +521,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Debilidad inmune por deficiencia de melanina (Lutino/Creamino/Blanco puro)',
     'hg_pallid_reason' => 'Debilidad inmune por reducción de melanina',
     'hg_fallow_reason' => 'Debilidad por anomalía en la síntesis de melanina',
-    'hg_dark_df_reason' => 'Reducción de tamaño y disminución de la capacidad reproductiva',
+    'hg_dark_df_reason' => 'Peor calidad del plumaje y menor tamaño',
     'hg_general_reason' => 'Disminución de la vitalidad',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -542,7 +542,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Línea Pallid consanguinidad gen {gen} - Límite próxima generación',
     'pallid_limit_detail' => 'Introducir otra línea es obligatorio para la descendencia',
     'pallid_limit_action' => 'Por favor introduzca aves Pallid de otra línea',
-    'pallid_limit_action_plan' => 'Planifique adquirir aves Pallid de otra línea',
+    'pallid_limit_action_plan' => 'Planifique adquirir aves Pallid de otra línea antes de la próxima cría',
     
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Línea Fallow consanguinidad gen {gen} - Riesgo de fijación de debilidad',
@@ -554,14 +554,14 @@ $guardian_translations = [
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Cría DF×DF - Riesgo de reducción de tamaño',
     'dark_df_detail' => 'Toda la descendencia será DF (D/D) con tendencia a reducción de tamaño',
-    'dark_df_action' => 'Recomendado introducir aves SF/Light',
+    'dark_df_action' => 'Recomendado introducir aves SF/Claro',
     
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coeficiente consanguinidad F={f}% - Nivel de prohibición de cría',
     'f_critical_detail' => 'Equivalente a padre-hijo o hermanos completos',
     'f_critical_action' => 'Por favor introduzca aves de línea completamente diferente',
     'f_high_message' => 'Coeficiente consanguinidad F={f}% - Alto riesgo',
-    'f_high_detail' => 'Equivalente a medio hermanos',
+    'f_high_detail' => 'Equivalente a medios hermanos',
     'f_high_action' => 'Fuertemente recomendado introducir línea diferente',
     'f_moderate_message' => 'Coeficiente consanguinidad F={f}%',
     'f_moderate_detail' => 'Equivalente a primos',
@@ -619,7 +619,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Kelemahan imun karena defisiensi melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Kelemahan imun karena pengurangan melanin',
     'hg_fallow_reason' => 'Kelemahan karena kelainan sintesis melanin',
-    'hg_dark_df_reason' => 'Pengurangan ukuran dan penurunan kemampuan berkembang biak',
+    'hg_dark_df_reason' => 'Kualitas bulu dan ukuran tubuh menurun',
     'hg_general_reason' => 'Penurunan vitalitas',
 
     // --- HealthGuardian RISK_LEVELS label ---
@@ -640,7 +640,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Garis Pallid inbreeding gen {gen} - Batas generasi berikutnya',
     'pallid_limit_detail' => 'Memasukkan garis keturunan berbeda wajib untuk keturunan',
     'pallid_limit_action' => 'Silakan masukkan burung Pallid dari garis keturunan berbeda',
-    'pallid_limit_action_plan' => 'Rencanakan untuk mendapatkan burung Pallid dari garis keturunan berbeda',
+    'pallid_limit_action_plan' => 'Rencanakan untuk mendapatkan burung Pallid dari garis keturunan berbeda sebelum perkawinan berikutnya',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Garis Fallow inbreeding gen {gen} - Risiko fiksasi kelemahan',
@@ -717,7 +717,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากขาดเมลานิน (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากเมลานินลดลง',
     'hg_fallow_reason' => 'อ่อนแอเนื่องจากความผิดปกติในการสังเคราะห์เมลานิน',
-    'hg_dark_df_reason' => 'ขนาดลดลงและความสามารถในการสืบพันธุ์ลดลง',
+    'hg_dark_df_reason' => 'คุณภาพขนและขนาดตัวลดลง',
     'hg_general_reason' => 'ความมีชีวิตชีวาลดลง',
 
     // --- HealthGuardian RISK_LEVELS label ---
@@ -738,7 +738,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'สาย Pallid ผสมเลือดชิดรุ่นที่ {gen} - ขีดจำกัดรุ่นถัดไป',
     'pallid_limit_detail' => 'จำเป็นต้องนำเข้าสายพันธุ์อื่นสำหรับลูกหลาน',
     'pallid_limit_action' => 'กรุณานำเข้านก Pallid จากสายพันธุ์อื่น',
-    'pallid_limit_action_plan' => 'วางแผนหานก Pallid จากสายพันธุ์อื่น',
+    'pallid_limit_action_plan' => 'วางแผนหานก Pallid จากสายพันธุ์อื่นก่อนการเพาะพันธุ์ถัดไป',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'สาย Fallow ผสมเลือดชิดรุ่นที่ {gen} - เสี่ยงตรึงความอ่อนแอ',
@@ -815,7 +815,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Sistema imunológico enfraquecido devido à deficiência de melanina (Lutino/Creamino/Branco Puro)',
     'hg_pallid_reason' => 'Sistema imunológico enfraquecido devido à redução de melanina',
     'hg_fallow_reason' => 'Fraqueza devido à anormalidade na síntese de melanina',
-    'hg_dark_df_reason' => 'Redução do porte e diminuição da capacidade reprodutiva',
+    'hg_dark_df_reason' => 'Pior qualidade da plumagem e porte menor',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Seguro',
@@ -870,7 +870,7 @@ $guardian_translations = [
     'f_critical_detail' => 'Equivale a pai-filho ou irmãos completos',
     'f_critical_action' => 'Introduza aves de uma linhagem completamente diferente',
     'f_high_message' => 'Coeficiente de consanguinidade F={f}% - Alto risco',
-    'f_high_detail' => 'Equivale a meio-irmãos',
+    'f_high_detail' => 'Equivale a meios-irmãos',
     'f_high_action' => 'Recomenda-se fortemente introduzir outra linhagem',
     'f_moderate_message' => 'Coeficiente de consanguinidade F={f}%',
     'f_moderate_detail' => 'Equivale a primos',
@@ -909,7 +909,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Verzwakt immuunsysteem door melaninedeficiëntie (Lutino/Creamino/Puur Wit)',
     'hg_pallid_reason' => 'Verzwakt immuunsysteem door verminderde melanine',
     'hg_fallow_reason' => 'Zwakte door abnormale melaninesynthese',
-    'hg_dark_df_reason' => 'Kleiner formaat en verminderd fokvermogen',
+    'hg_dark_df_reason' => 'Mindere bevederingskwaliteit en kleiner formaat',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Veilig',
@@ -951,7 +951,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Pallid-lijn, inteelt generatie {gen} - limiet in de volgende generatie',
     'pallid_limit_detail' => 'Voor de jongen is het inbrengen van een andere bloedlijn verplicht',
     'pallid_limit_action' => 'Breng Pallid-vogels uit een andere bloedlijn in',
-    'pallid_limit_action_plan' => 'Plan de aanschaf van Pallid-vogels uit een andere bloedlijn',
+    'pallid_limit_action_plan' => 'Plan vóór de volgende kweek de aanschaf van Pallid-vogels uit een andere bloedlijn',
     'fallow_limit_exceeded' => 'Fallow-lijn, inteelt generatie {gen} - risico dat zwakte wordt vastgelegd',
     'fallow_limit_warning' => 'Fallow-lijn, inteelt generatie {gen} - limiet in de volgende generatie',
     'fallow_limit_detail' => 'Risico dat de zwakte wordt vastgelegd',
@@ -1003,7 +1003,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Mahinang immune system dahil sa kakulangan ng melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Mahinang immune system dahil sa nabawasang melanin',
     'hg_fallow_reason' => 'Kahinaan dahil sa abnormal na melanin synthesis',
-    'hg_dark_df_reason' => 'Pagliit ng katawan at paghina ng kakayahang magpalahi',
+    'hg_dark_df_reason' => 'Paghina ng kalidad ng balahibo at pagliit ng katawan',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Ligtas',
@@ -1045,7 +1045,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Linyang Pallid, ika-{gen} henerasyon ng inbreeding - Limitasyon na sa susunod na henerasyon',
     'pallid_limit_detail' => 'Kailangang magpasok ng ibang lahi para sa mga anak',
     'pallid_limit_action' => 'Magpasok ng mga ibong Pallid mula sa ibang lahi',
-    'pallid_limit_action_plan' => 'Planuhing kumuha ng mga ibong Pallid mula sa ibang lahi',
+    'pallid_limit_action_plan' => 'Planuhing kumuha ng mga ibong Pallid mula sa ibang lahi bago ang susunod na pagpapalahi',
     'fallow_limit_exceeded' => 'Linyang Fallow, ika-{gen} henerasyon ng inbreeding - Panganib na maging permanente ang panghihina',
     'fallow_limit_warning' => 'Linyang Fallow, ika-{gen} henerasyon ng inbreeding - Limitasyon na sa susunod na henerasyon',
     'fallow_limit_detail' => 'Panganib na maging permanente ang panghihina',
