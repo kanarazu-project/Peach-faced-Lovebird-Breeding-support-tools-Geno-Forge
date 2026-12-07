@@ -268,14 +268,18 @@ function openBirdForm(birdId = null) {
             if (bird.dam?.id) document.getElementById('birdDam').value = bird.dam.id;
             
             if (bird.genotype) {
-                // 欄ごとに座位の遺伝子型を読む（ハプロタイプ・旧キーも BirdDB.locusGenotype が読む）
+                // 欄ごとに座位の遺伝子型を読む（ハプロタイプ・旧キーも BirdDB.locusGenotype が読む）。「不明」と記録した座位は空欄
                 generateGenotypeFields();
+                const unknown = BirdDB.unknownLoci(bird) || [];
                 UI_GENOTYPE_LOCI.forEach(config => {
                     const el = document.getElementById('geno_' + config.key);
-                    if (el) el.value = BirdDB.locusGenotype(bird.genotype, config.source, bird.sex);
+                    if (el) el.value = unknown.includes(config.source) ? '' : BirdDB.locusGenotype(bird.genotype, config.source, bird.sex);
                 });
                 refreshPhaseFields(currentPhaseChoices(bird.genotype, bird.sex));
             }
+            // 羽色の欄: 入力した羽色なら表示し、遺伝子型から導いた羽色なら「遺伝子型から導く」
+            const colourEl = document.getElementById('birdColor');
+            if (colourEl) colourEl.value = (bird.observed && bird.observed.source !== 'genotype' && bird.observed.baseColor) || '';
         }
     } else {
         title.textContent = t('register');
@@ -321,10 +325,22 @@ function generateGenotypeFields() {
         };
     });
 
-    container.innerHTML = loci.map(locus => `
+    // 羽色（見た目）の欄と、座位ごとの欄。座位の欄は「不明」が既定（入力しない座位を野生型として保存しない）
+    const colourOptions = Object.keys(typeof COLOR_MASTER !== 'undefined' ? COLOR_MASTER : {})
+        .map(key => `<option value="${escapeHtml(key)}">${escapeHtml(typeof keyToLabel === 'function' ? keyToLabel(key) : key)}</option>`).join('');
+    container.innerHTML = `
+        <div class="form-group">
+            <label class="form-label">${t('reg_color')}</label>
+            <select id="birdColor">
+                <option value="">${t('reg_color_from_genotype')}</option>
+                ${colourOptions}
+            </select>
+        </div>
+    ` + loci.map(locus => `
         <div class="form-group">
             <label class="form-label">${locus.label}</label>
             <select id="geno_${locus.key}" onchange="refreshPhaseFields()">
+                <option value="">${t('unknown')}</option>
                 ${locus.options.map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}
             </select>
         </div>
@@ -332,14 +348,22 @@ function generateGenotypeFields() {
     refreshPhaseFields();
 }
 
-/** 登録画面の遺伝子型の欄を、座位キーの genotype にする */
+/** 登録画面の遺伝子型の欄を、座位キーの genotype にする（「不明」の座位は入れない） */
 function formGenotype() {
     const genotype = {};
     UI_GENOTYPE_LOCI.forEach(config => {
         const el = document.getElementById('geno_' + config.key);
-        if (el) genotype[config.source] = el.value;
+        if (el && el.value) genotype[config.source] = el.value;
     });
     return genotype;
+}
+
+/** 登録画面で「不明」のままの座位 */
+function formUnknownLoci() {
+    return UI_GENOTYPE_LOCI.filter(config => {
+        const el = document.getElementById('geno_' + config.key);
+        return el && !el.value;
+    }).map(config => config.source);
 }
 
 /** 記録のハプロタイプが、相の並べ方の何番目にあたるか（相が未確定なら null） */
@@ -433,8 +457,15 @@ function saveBird(event) {
         return;
     }
     
-    // 座位キーで保存し、連鎖する組のハプロタイプと相の印を書き込む（相の欄が「不明」なら未確定）
-    const genotype = formGenotype();
+    // 座位キーで保存し、連鎖する組のハプロタイプと相の印を書き込む（相の欄が「不明」なら未確定）。
+    // 「不明」の座位は一覧に残す。羽色は、選んだならそれ、「遺伝子型から導く」なら遺伝子型から（不明があれば羽色が要る）
+    const colour = document.getElementById('birdColor')?.value || '';
+    const record = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), sex, colour);
+    if (record.error) {
+        showToast(t(record.error), 'error');
+        return;
+    }
+    const genotype = record.genotype;
     const choices = {};
     document.querySelectorAll('#phaseFields select[data-group]').forEach(el => {
         choices[el.dataset.group] = el.value === '' ? null : Number(el.value);
@@ -484,6 +515,7 @@ function saveBird(event) {
         birthDate: document.getElementById('birdBirthDate').value,
         lineage: document.getElementById('birdLineage').value.trim(),
         genotype,
+        observed: record.observed,
         notes: document.getElementById('birdNotes').value.trim(),
         sire: sireId ? { id: sireId, ...BirdDB.getBird(sireId) } : null,
         dam: damId ? { id: damId, ...BirdDB.getBird(damId) } : null,

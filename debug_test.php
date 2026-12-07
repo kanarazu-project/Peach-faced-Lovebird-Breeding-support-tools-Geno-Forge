@@ -2903,6 +2903,48 @@ if ($runTests) {
         return [$ok, $ok ? "cis {$cis}% / trans {$trans}% / daughters of wild cock x ino hen {$slr}%: 11 languages agree" : 'NG: ' . implode(' / ', $bad ?: ["cis $cis trans $trans slr $slr"])];
     });
 
+    // Test 22-39: 個体の記録の「不明」。一覧（unknown_loci）がある記録では、一覧に無い座位の値（野生型を含む）は確かめた遺伝子型、
+    // 一覧の座位は分からないものとして扱う。一覧の無い旧い記録は、これまでどおり野生型を「確かめていない」とみなす
+    $reg('Bird records: loci marked unknown are unknown, the others (wild type included) are recorded facts', function () {
+        $key = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $allLoci = array_keys(AgapornisLoci::LOCI);
+        $wild = fn(string $sex) => array_combine($allLoci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $allLoci));
+        $rec = function (string $sex, string $colour, array $unknown) use ($wild, $key) {
+            return ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $wild($sex) + [$key => $unknown], 'fromDB' => true];
+        };
+        $legacy = fn(string $sex, string $colour) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $wild($sex), 'fromDB' => true];
+        $child = ['sex' => 'male', 'phenotype' => ['baseColor' => 'aqua'], 'genotype' => []];
+        $others = array_values(array_diff($allLoci, ['parblue']));
+        $calc = new GeneticsCalculator();
+        // 1. 両親ともパーブルーを「確かめた ++」と記録: アクアの子は矛盾
+        $c1 = $calc->checkOffspringConsistency($rec('male', 'green', $others), $rec('female', 'green', $others), $child);
+        // 2. パーブルーを「不明」と記録: 矛盾しない（両親とも +aq でありうる）
+        $c2 = $calc->checkOffspringConsistency($rec('male', 'green', $allLoci), $rec('female', 'green', $allLoci), $child);
+        // 3. 一覧の無い旧い記録: これまでどおり矛盾しない
+        $c3 = $calc->checkOffspringConsistency($legacy('male', 'green'), $legacy('female', 'green'), $child);
+        // 4. 交配計算: ルチノーのメスで INO を「不明」と記録 → 羽色どおり（inoW）で計算し、息子はすべて INO のスプリット
+        $dam = $wild('female') + [$key => ['ino']];
+        $r4 = $calc->calculateOffspring(['f_mode' => 'genotype', 'm_mode' => 'fromdb', 'm_db_genotype' => json_encode($dam), 'm_db_baseColor' => 'lutino', 'no_filter' => 1]);
+        $sonsSplit = 0.0;
+        foreach ($r4['genotype'] as $row) {
+            if ($row['sex'] !== 'male') continue;
+            $g = $calc->convertToGenotypeArrayV7($row['genotype'], 'male');
+            if (AgapornisLoci::genotypeData()['loci']['ino']['genotypes'][$g['ino']]['wild'] === false) $sonsSplit += $row['probability'];
+        }
+        $codes4 = array_column($r4['assumptions'] ?? [], 'code');
+        $r5 = $calc->calculateOffspring(['f_mode' => 'genotype', 'm_mode' => 'fromdb', 'm_db_genotype' => json_encode($wild('female')), 'm_db_baseColor' => 'lutino', 'no_filter' => 1]);
+        $checks = [
+            'recorded ++ at parblue: an aqua chick is a contradiction' => $c1['consistent'] === false,
+            'parblue recorded unknown: no contradiction' => $c2['consistent'] === true,
+            'old record without the list: unchanged (no contradiction)' => $c3['consistent'] === true,
+            'calculator: unknown ino on a lutino hen is read from the colour (all sons split)' => abs($sonsSplit - 0.5) < 1e-9,
+            'calculator: the assumption names the unknown loci' => in_array('record_unknown_loci', $codes4, true) && !in_array('record_as_entered', $codes4, true),
+            'calculator: old record still says it is used as entered' => in_array('record_as_entered', array_column($r5['assumptions'] ?? [], 'code'), true),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

@@ -74,6 +74,7 @@ const base = process.env.BASE, ng = [];
       openBirdForm();
       document.getElementById('birdSex').value = 'male'; updateGenotypeOptions();
       const setv = (k, v) => { const el = document.getElementById('geno_' + k); el.value = v; el.dispatchEvent(new Event('change')); };
+      UI_GENOTYPE_LOCI.forEach(c => setv(c.key, GenoData.wildGenotype(c.source, 'male')));   // 確かめた野生型（欄の既定は「不明」）
       setv('cin', GenoData.carrier('cinnamon', GenoData.colorGenotype('cinnamon_green', 'male').cinnamon));
       setv('op', GenoData.carrier('opaline', GenoData.colorGenotype('opaline_green', 'male').opaline));
       const sel = document.querySelector('#phaseFields select[data-group="Z_linked"]');
@@ -91,6 +92,41 @@ const base = process.env.BASE, ng = [];
         BirdDB.deleteBird(saved.id);
       }
     } catch (e) { out.formError = e.message; }
+    // 登録画面の「不明」: 欄の既定は不明。不明があるのに羽色が無い・羽色と記録が合わないときは保存しない。
+    // 羽色を選んで保存すると、不明の一覧と入力した羽色が記録に残り、編集画面で同じ欄に戻る
+    try {
+      const count = () => BirdDB.getAllBirds().length;
+      const unknownKey = GenoData.data().recordUnknownLoci;
+      const n0 = count();
+      openBirdForm();
+      document.getElementById('birdSex').value = 'female'; updateGenotypeOptions();
+      out.unkDefault = UI_GENOTYPE_LOCI.every(c => document.getElementById('geno_' + c.key).value === '');
+      document.getElementById('birdName').value = '__browser_test_unknown__';
+      saveBird({ preventDefault() {} });
+      out.unkNoColourRefused = count() === n0;
+      document.getElementById('birdColor').value = 'aqua';
+      const pb = UI_GENOTYPE_LOCI.find(c => c.source === 'parblue');
+      document.getElementById('geno_' + pb.key).value = GenoData.wildGenotype('parblue', 'female');
+      saveBird({ preventDefault() {} });
+      out.unkConflictRefused = count() === n0;
+      document.getElementById('geno_' + pb.key).value = '';
+      document.getElementById('birdColor').value = 'lutino';
+      saveBird({ preventDefault() {} });
+      const saved = BirdDB.getAllBirds().find(x => x.name === '__browser_test_unknown__');
+      out.unkSaved = !!saved && (saved.genotype[unknownKey] || []).length === UI_GENOTYPE_LOCI.length
+        && saved.observed.baseColor === 'lutino' && saved.observed.source !== 'genotype';
+      if (saved) {
+        openBirdForm(saved.id);
+        out.unkEdit = UI_GENOTYPE_LOCI.every(c => document.getElementById('geno_' + c.key).value === '') && document.getElementById('birdColor').value === 'lutino';
+        closeBirdForm();
+        const json = BirdDB.exportJSON();
+        BirdDB.deleteBird(saved.id);
+        BirdDB.importJSON(json, 'merge');
+        const back = BirdDB.getBird(saved.id);
+        out.unkImport = !!back && JSON.stringify(back.genotype[unknownKey]) === JSON.stringify(saved.genotype[unknownKey]);
+        BirdDB.deleteBird(saved.id);
+      }
+    } catch (e) { out.unkError = e.message; }
     // 家系図の入力画面: 全14座位の遺伝子型が保存される（欄の名前と保存のキーの食い違いで6座位が落ちていた）
     try {
       FamilyMap.openInputModal('sire');
@@ -144,6 +180,13 @@ const base = process.env.BASE, ng = [];
   if (!(Math.abs(app.formCis - 0.1675) < 1e-9)) ng.push(`index.php: 登録画面で cis を選んだ個体の確率が 16.75% でない（${app.formCis}）`);
   if (app.formEdit !== true) ng.push('index.php: 編集画面で保存した相が選ばれていない');
   if (app.name !== 'Bronze Fallow Dominant Pied Aqua Dark') ng.push(`index.php: 色名の組み立てが PHP と違う（${app.name}）`);
+  if (app.unkError) ng.push('index.php: 登録画面の「不明」でエラー: ' + app.unkError);
+  if (app.unkDefault !== true) ng.push('index.php: 登録画面の座位の欄の既定が「不明」でない');
+  if (app.unkNoColourRefused !== true) ng.push('index.php: 不明の座位があり羽色が無いのに保存された');
+  if (app.unkConflictRefused !== true) ng.push('index.php: 羽色と記録した遺伝子型が合わないのに保存された');
+  if (app.unkSaved !== true) ng.push('index.php: 不明の一覧か入力した羽色が記録に残っていない');
+  if (app.unkEdit !== true) ng.push('index.php: 編集画面で「不明」と羽色が戻らない');
+  if (app.unkImport !== true) ng.push('index.php: エクスポート → インポートで不明の一覧が変わった');
   if (app.familyError) ng.push('index.php: 家系図の入力画面でエラー: ' + app.familyError);
   if (!(app.familyWant === 14 && app.familySaved === 14)) ng.push(`index.php: 家系図の入力画面で保存された遺伝子型が ${app.familySaved} / ${app.familyWant} 座位（14 のはず）`);
   if (app.rtError) ng.push('index.php: 記録の往復でエラー: ' + app.rtError);

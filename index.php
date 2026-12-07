@@ -2183,9 +2183,12 @@ function downloadFullCSV() {
                 ['parblue', null], ['ino', null], ['dark', null], ['opaline', 'op'], ['cinnamon', 'cin'],
                 ['pied_rec', 'pirec'], ['pied_dom', 'pidom'], ['fallow_pale', 'flp'], ['fallow_bronze', 'flb']
             ];
+            // 記録で「不明」の座位は変異として数えず、末尾に「?座位の数」を付ける（野生型と言い切らない）
+            const unknown = BirdDB.unknownLoci({ genotype: geno }) || [];
             const parts = shown
-                .filter(([locus]) => geno[locus] && !GenoData.isWild(locus, geno[locus]))
+                .filter(([locus]) => !unknown.includes(locus) && geno[locus] && !GenoData.isWild(locus, geno[locus]))
                 .map(([locus, label]) => label || geno[locus]);
+            if (unknown.length) return (parts.length ? parts.join('/') + ' ' : '') + '?' + unknown.length;
             return parts.length > 0 ? parts.join('/') : 'WT';
         }
         /**

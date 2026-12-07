@@ -1588,6 +1588,50 @@ const BirdDB = {
         return bird;
     },
 
+    /**
+     * 記録で遺伝子型が「不明」の座位の一覧（欄の名前は GENOTYPE_DATA.recordUnknownLoci）。
+     * 欄が無い旧い記録は null（入力しなかった座位が野生型で保存されていて、確かめた野生型と区別できない）。
+     */
+    unknownLoci(bird) {
+        const key = (GenoData.data() || {}).recordUnknownLoci;
+        const list = key && bird && bird.genotype ? bird.genotype[key] : null;
+        return Array.isArray(list) ? list : null;
+    },
+
+    /**
+     * 登録画面の入力から記録を作る。known は座位 → 遺伝子型（入力した座位だけ）、unknown は「不明」の座位。
+     * 不明の座位は野生型を仮に入れ、一覧に残す（記録を読む側は一覧で見分ける）。
+     * 羽色: colour を選んだならそれ（記録した遺伝子型と合わなければ reg_color_conflict）。選ばなければ遺伝子型から導く
+     * （不明の座位があると導けないので reg_color_required）。
+     * @return {{genotype, observed}|{error}}
+     */
+    recordFromForm(known, unknown, sex, colour) {
+        const d = GenoData.data() || {};
+        const s = sex === 'female' ? 'female' : 'male';
+        const loci = Object.keys(d.loci || {});
+        const genotype = {};
+        for (const [locus, value] of Object.entries(known || {})) genotype[locus] = GenoData.canonical(locus, value);
+        const list = [...new Set((unknown || []).filter(l => loci.includes(l)))];
+        list.forEach(l => { genotype[l] = GenoData.wildGenotype(l, s); });
+        genotype[d.recordUnknownLoci] = list;
+        if (!colour) {
+            if (list.length) return { error: 'reg_color_required' };
+            return { genotype, observed: this.observedFromGenotype(genotype, s) };
+        }
+        const def = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colour]) || null;
+        const byColour = GenoData.colorGenotype(colour, s);
+        if (!def || !byColour) return { error: 'reg_color_conflict' };
+        // 羽色の遺伝子型（隠れたスプリットなし）に、記録した座位を重ねても同じ羽色なら合っている（スプリットは見た目を変えない）
+        const flat = {};
+        loci.forEach(l => { flat[l] = byColour[l] || GenoData.wildGenotype(l, s); });
+        Object.keys(known || {}).forEach(l => { flat[l] = genotype[l]; });
+        if (this.colorKeyOf(flat) !== colour) return { error: 'reg_color_conflict' };
+        return {
+            genotype,
+            observed: { baseColor: colour, eyeColor: def.eye || 'black', darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }
+        };
+    },
+
     /** 記録のハプロタイプの欄名（連鎖する組 → [1本目, 2本目]）と、相の確定の印 */
     HAPLOTYPE_FIELDS: { Z_linked: ['Z1', 'Z2'], autosomal_1: ['chr1', 'chr2'] },
     PHASE_FLAGS: { Z_linked: 'phase_known', autosomal_1: 'phase_known_autosomal_1' },

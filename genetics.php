@@ -408,6 +408,12 @@ final class AgapornisLoci
      */
     public const NON_PENETRANCE_REPORTED = ['pied_dom'];
 
+    /**
+     * 個体の記録（genotype）で、遺伝子型が分からない座位の一覧を入れる欄の名前。
+     * この欄がある記録では、一覧に無い座位の値は確かめた遺伝子型（野生型を含む）。欄が無い旧い記録は区別できない。
+     */
+    public const RECORD_UNKNOWN_LOCI = 'unknown_loci';
+
     /** 色の判定で、INO の発現に隠される座位（INO の色は濃さで名前が変わらない） */
     private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];
 
@@ -796,6 +802,7 @@ final class AgapornisLoci
             'linkageGroups' => array_map(fn($g) => $g['loci'], self::LINKAGE_GROUPS),
             'uiKeys' => array_column(self::UI_GENOTYPE_LOCI, 'source', 'key'),
             'darknessByDark' => $darknessByDark,
+            'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
         ];
     }
 
@@ -2383,9 +2390,15 @@ class FamilyEstimatorV3
         $sex = $this->positionSex($pos);
 
         $known = $bird['genotype'][$locusKey] ?? null;
-        // 登録データ（fromDB）は「不明」を持てず、入力しなかった座位が野生型で保存されている。
-        // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す
-        if (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) $known = null;
+        $unknown = $bird['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        if (is_array($unknown)) {
+            // 座位ごとの「不明」を持つ記録: 不明と記録された座位だけを羽色の観察へ回す。野生型の値は「確かめた野生型」
+            if (in_array($locusKey, $unknown, true)) $known = null;
+        } elseif (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) {
+            // 「不明」を持たない旧い登録データは、入力しなかった座位が野生型で保存されている。
+            // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す
+            $known = null;
+        }
         if (is_string($known) && $known !== '') {
             $info = $loci['genotypes'][$known] ?? null;
             $canonical = $info['canonical'] ?? null;
@@ -3768,8 +3781,14 @@ class GeneticsCalculator
             $record = json_decode((string)($input[$side . '_db_genotype'] ?? ''), true);
             if (is_array($record) && $record) {
                 $raw = $record;
-                // 登録データは座位ごとの「不明」を持てない。入力しなかった座位は野生型として保存されている
-                $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
+                $unknown = $record[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+                if (!is_array($unknown)) {
+                    // 「不明」を持たない旧い記録。入力しなかった座位は野生型として保存されている
+                    $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
+                } else {
+                    $unknown = array_values(array_intersect(array_keys(self::LOCUS_FIELDS), $unknown));
+                    if ($unknown && !$this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions)) return null;
+                }
             } elseif ((string)($input[$side . '_db_baseColor'] ?? '') !== '') {
                 $raw = $this->phenotypeToGenotype(
                     (string)$input[$side . '_db_baseColor'], (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $assumptions);
@@ -3890,6 +3909,37 @@ class GeneticsCalculator
             if (isset($genotypes[$locus])) $out['loci'][$field] = $genotypes[$locus];
         }
         return $out;
+    }
+
+    /**
+     * 記録で「不明」の座位に、記録の羽色が示す遺伝子型（隠れたスプリットなし）を入れる。交配計算は遺伝子型を1つに決めて計算するため。
+     * 連鎖する組のハプロタイプがあれば、その座位のアレルも同じ値にする（羽色の遺伝子型がヘテロなら、並べ方が決まらないのでハプロタイプを捨てる）。
+     * 結果の「前提」に、どの座位をそう扱ったかを載せる。羽色が無い・未知ならエラー。
+     */
+    private function fillUnknownFromColour(array &$raw, array $unknown, array $input, string $side, string $sex, array &$errors, array &$assumptions): bool
+    {
+        $data = AgapornisLoci::genotypeData();
+        $colourAssumptions = [];
+        $colour = $this->phenotypeToGenotype(
+            (string)($input[$side . '_db_baseColor'] ?? ''), (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions);
+        if ($colour === null) return false;
+        foreach ($unknown as $locus) {
+            $raw[$locus] = $colour[$locus];
+            foreach ($data['uiKeys'] as $key => $l) if ($l === $locus && $key !== $locus) unset($raw[$key]);
+            $group = null;
+            foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) if (in_array($locus, $cfg['loci'], true)) $group = $g;
+            if ($group === null || !isset($raw[$group]) || !is_array($raw[$group])) continue;
+            [$f1, $f2] = self::LINKED_INPUT[$group]['fields'];
+            $al = $data['loci'][$locus]['genotypes'][$colour[$locus]]['alleles'];
+            if (count($al) === 2 && $al[0] !== $al[1]) { unset($raw[$group]); continue; }
+            if (isset($raw[$group][$f1]) && is_array($raw[$group][$f1])) $raw[$group][$f1][$locus] = $al[0];
+            if (isset($raw[$group][$f2]) && is_array($raw[$group][$f2])) $raw[$group][$f2][$locus] = $al[0];
+        }
+        foreach ($colourAssumptions as $a) {
+            if (in_array('dark', $unknown, true) && in_array($a['code'], ['ino_dark_unknown', 'dark_not_violet'], true)) $assumptions[] = $a;
+        }
+        $assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];
+        return true;
     }
 
     /**
