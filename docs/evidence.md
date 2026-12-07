@@ -80,6 +80,14 @@
     1. （解決、2026-12-04）見た目が「ダークグリーン」の個体は、逆推定で `Dd` か `dd` のどちらかとして扱う（`darkGenotypesOfPhenotype`。濃さ欄で明示したときは確定）。以前は `Dd` と確定で読んでいた。debug_test.php Test 22-32。
     2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（`INTL_NAME_PARTS`）。以前は1因子を "violet" と書いていた。
     3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
+    4. （解決、2026-12-07）交配計算で「ダークグリーン」に見える個体を `Dd`・`vv` の1通りとして計算していた（取り決め）。いまは「`Dd`・`vv`」と
+       「`dd`・`Vv`」（`AgapornisLoci::violetLookalike`）の2通りを同じ重みで平均し、前提 `dark_or_violet` を出す。同じ重みは取り決め
+       （どちらが多いかの数字は出典に無い。**未確認**）。記録でダークかバイオレットが分かっていれば、合う読み方だけを使う。
+       debug_test.php Test 22-32・22-39、scripts/ref-check 14 節。
+    5. （解決、2026-12-07）グリーン系のバイオレット（1因子・2因子）とブルー系のバイオレット2因子に色の名前が無く、記録の羽色として書けなかった。
+       ブルー系1因子の 34 色と同じ組み合わせで 58 色を足した（名前は generateColorName と同じ）。グリーン系は品評会に出せない（p.552）ので
+       ALBS 区分なし。ブルー系2因子の ALBS 区分は未確認（null）。バイオレットの名前を選ぶのは利用者の申告として扱い、平均しない。
+    6. （未解決）p.555 "DF violet green looks like a D green with one violet factor"（`dd`・`VV` と `Dd`・`Vv` が紛れる）は、まだ平均していない。
 
 ## 3. dark–parblue の組換え率
 

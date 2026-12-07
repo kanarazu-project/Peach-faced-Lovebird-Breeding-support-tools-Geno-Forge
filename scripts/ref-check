@@ -65,7 +65,8 @@ REF_HIDDEN_BY_INO = ['dark']
 
 # グリーン系（パーブルーが見た目に出ない）で、INO が出ていない個体では、バイオレット1因子はダーク1因子とほとんど同じに見える。
 # 出典 Lovebirds Compendium pp.554–555 "SF violet green looks practically the same as a D green bird"（頁の画像で確認。docs/evidence.md 2c 節）。
-# 羽色の名前は片方（ダーク1因子・バイオレットなし）にしか無いので、記録の羽色が「ダーク1因子のグリーン」なら、もう片方（ダークなし・バイオレット1因子）でもありうる。
+# 記録の羽色が「ダーク1因子のグリーン」なら、もう片方（ダークなし・バイオレット1因子）でもありうる。参照の取り決め: 記録で分かっている
+# ダーク・バイオレットと合う読み方だけを残し、残った読み方を同じ重みで平均する（どちらが多いかを示す数字は出典に無い）。
 REF_LOOKALIKE = ({'dark': ('D',), 'violet': None}, {'dark': None, 'violet': ('V',)})
 def ref_lookalike(looks):
     """座位 → 見た目 の組が、REF_LOOKALIKE の1つ目（ダーク1因子・バイオレットなし）にあたり、グリーン系で INO が出ていないか"""
@@ -613,7 +614,26 @@ for i in range(80 if not quick else 30):
     if any(v is None for v in g.values()): continue
     COLOUR_REQ[f'in{i}'] = {l: notation(l, v) for l, v in g.items()}
     COLOUR_CASES.append((f'in{i}', sex, g))
+# バイオレットの組み合わせを全部足す: パーブルーの見た目（グリーン系・ブルー系の各型）× ダーク 0〜2因子 × バイオレット 1・2因子。
+# どれも羽色の名前があり（記録の羽色として書ける）、名前から読み戻した遺伝子型で計算が合うこと
+VIOLET_IDS = []
+for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male')}, key=str):
+    for dk_look in sorted({ref_look('dark', g) for g in genos_of('dark', 'male')}, key=str):
+        for vi_look in sorted({ref_look('violet', g) for g in genos_of('violet', 'male')} - {None}, key=str):
+            sex = rng.choice(['male', 'female'])
+            g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+            g['parblue'], g['dark'], g['violet'] = ref_min('parblue', pb_look, sex), ref_min('dark', dk_look, sex), ref_min('violet', vi_look, sex)
+            if any(v is None for v in g.values()): continue
+            cid = f'vi{len(VIOLET_IDS)}'
+            VIOLET_IDS.append((cid, pb_look, dk_look, vi_look))
+            COLOUR_REQ[cid] = {l: notation(l, v) for l, v in g.items()}
+            COLOUR_CASES.append((cid, sex, g))
 COLOURS = php({'colours': COLOUR_REQ}).get('colours', {})
+for cid, pb_look, dk_look, vi_look in VIOLET_IDS:
+    check('14. バイオレットのどの組み合わせ（グリーン系の1因子・2因子、ブルー系の2因子を含む）にも羽色の名前がある', bool(COLOURS.get(cid)),
+          f'パーブルー {pb_look} ダーク {dk_look} バイオレット {vi_look}')
+check('14. バイオレットの組み合わせ: グリーン系・ブルー系 × ダーク 3 × 1因子・2因子を含む',
+      len({(p is None, d, v) for _, p, d, v in VIOLET_IDS}) == 12, str(len(VIOLET_IDS)))
 UNK_COLOURED = {}
 for cid0, sex, g in COLOUR_CASES:
     colour = COLOURS.get(cid0)
@@ -630,15 +650,20 @@ for cid0, sex, g in COLOUR_CASES:
         truth['dark'] = rng.choice(genos_of('dark', sex))
         if rng.random() < 0.7 and 'dark' not in unknown: unknown.append('dark')
     if lookalike and rng.random() < 0.7:
-        # 羽色はダーク1因子のグリーン。ダークを不明にすると、バイオレットも決まらない（記録の照合で、ダークが不明ならバイオレットも不明にしかできない）
-        for l in ('dark', 'violet'):
-            if l not in unknown: unknown.append(l)
-        if rng.random() < 0.5:   # 本当はダークなし・バイオレット1因子の個体（同じ羽色に見える）
+        # 羽色はダーク1因子のグリーン。半分は本当はダークなし・バイオレット1因子の個体（同じ羽色に見える）。
+        # ダークとバイオレットの両方・ダークだけ・バイオレットだけを不明にする
+        if rng.random() < 0.5:
             truth['dark'], truth['violet'] = ref_min('dark', None, sex), ref_min('violet', ('V',), sex)
-    if 'dark' in unknown and lookalike and 'violet' not in unknown: unknown.append('violet')
+        for l in rng.choice([('dark', 'violet'), ('dark', 'violet'), ('dark',), ('violet',)]):
+            if l not in unknown: unknown.append(l)
     # 期待: 不明の座位は羽色の名前の遺伝子型（g。INO のダークは野生型）、入力した座位は本当の値（スプリットを足すこともある）
     if ino_shows and 'dark' in unknown: final['dark'] = ref_min('dark', None, sex)
-    expect_asm = {'ino_dark_unknown': ino_shows and 'dark' in unknown, 'dark_not_violet': lookalike and 'dark' in unknown}
+    # 紛れる羽色: 記録で分かっているダーク・バイオレットと合う読み方（REF_LOOKALIKE）を残す。不明の座位はその読み方の遺伝子型
+    readings = [{}]
+    if lookalike:
+        readings = [{l: ref_min(l, look, sex) for l, look in r.items() if l in unknown} for r in REF_LOOKALIKE
+                    if all(ref_look(l, truth[l]) == look for l, look in r.items() if l not in unknown)]
+    expect_asm = {'ino_dark_unknown': ino_shows and 'dark' in unknown, 'dark_or_violet': len(readings) > 1}
     for l in LOCI:
         if l in unknown:
             rec[l] = notation(l, rng.choice(genos_of(l, sex)))
@@ -655,9 +680,13 @@ for cid0, sex, g in COLOUR_CASES:
     cid = f'uc{len(UNK_COLOURED)}'
     creq[cid] = {f'{side}_mode': 'fromdb', f'{side}_db_genotype': json.dumps(rec), f'{side}_db_baseColor': colour,
                  f'{other}_mode': 'genotype', **{f'{other}_{k}': v for k, v in oin.items()}}
-    bird = read_bird({FIELDS[l]: notation(l, v) for l, v in final.items()}, sex)
     obird = read_bird(oin, osex)
-    cexp[cid] = offspring(bird, obird) if sex == 'male' else offspring(obird, bird)
+    # 読み方ごとの子の分布を、同じ重みで平均する
+    mix = defaultdict(float)
+    for reading in readings:
+        bird = read_bird({FIELDS[l]: notation(l, v) for l, v in {**final, **reading}.items()}, sex)
+        for k, p in (offspring(bird, obird) if sex == 'male' else offspring(obird, bird)).items(): mix[k] += p / len(readings)
+    cexp[cid] = dict(mix)
     UNK_COLOURED[cid] = (colour, unknown, expect_asm)
 
 # ================= 既定の経路（画面と同じ計算。組み合わせが多いと一覧を省く）でも確率を失わない =================
@@ -869,13 +898,15 @@ for cid, (colour, unknown, expect_asm) in UNK_COLOURED.items():
     check('14. 「不明」の座位を記録の羽色から読む: 前提に載る', 'record_unknown_loci' in asm, f'{cid} {asm}')
     check('14. INO の個体のダークを不明にしたとき: 野生型として計算し、前提に載る（ダークを入力したときは載らない）',
           ('ino_dark_unknown' in asm) == expect_asm['ino_dark_unknown'], f'{cid} {colour} 不明 {unknown} 前提 {asm}')
-    check('14. ダーク1因子のグリーンでダークを不明にしたとき: バイオレット1因子と紛れると前提に載る（それ以外は載らない）',
-          ('dark_not_violet' in asm) == expect_asm['dark_not_violet'], f'{cid} {colour} 不明 {unknown} 前提 {asm}')
+    check('14. ダーク1因子のグリーンで、ダークもバイオレットも記録から決まらないとき: 2通りを平均したと前提に載る（それ以外は載らない）',
+          ('dark_or_violet' in asm) == expect_asm['dark_or_violet'], f'{cid} {colour} 不明 {unknown} 前提 {asm}')
 cols = [c for c, _, _ in UNK_COLOURED.values()]
 check('14. 「不明」の座位を記録の羽色から読む: グリーン以外の羽色が 20 色以上', len(set(cols) - {'green'}) >= 20, str(sorted(set(cols))))
 check('14. バイオレットの羽色を含む', any('violet' in c for c in cols), str(sorted(set(cols))))
 check('14. INO の個体でダークを不明にした例を含む', sum(e['ino_dark_unknown'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
-check('14. バイオレット1因子と紛れる例を含む', sum(e['dark_not_violet'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
+check('14. バイオレット1因子と紛れて、2通りを平均する例を含む', sum(e['dark_or_violet'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
+check('14. 紛れる羽色で、記録したダークかバイオレットから読み方が1つに決まる例を含む',
+      sum(1 for c, u, e in UNK_COLOURED.values() if not e['dark_or_violet'] and len({'dark', 'violet'} & set(u)) == 1 and 'darkgreen' in c) >= 5, '')
 
 # ---- 相の確率を記録した親: 前提の申告 ----
 for cid, has_unknown in PW.items():

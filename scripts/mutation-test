@@ -31,9 +31,12 @@ MUTANTS = [
     ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {"),
     ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {"),
     ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "            $raw[$locus] = $colour[$locus];", "            $raw[$locus] = AgapornisLoci::wildGenotype($locus, $sex);"),
-    ('羽色から読んだダーク・バイオレットの前提（ino_dark_unknown・dark_not_violet）を落とす', "            if (in_array('dark', $unknown, true) && in_array($a['code'], ['ino_dark_unknown', 'dark_not_violet'], true)) $assumptions[] = $a;\n", ""),
+    ('羽色から読んだ前提（ino_dark_unknown・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", ""),
     ('INO の羽色のダークを、野生型ではなく1因子として読む', "            $dark = AgapornisLoci::wildGenotype('dark');\n            $assumptions[] = ['code' => 'ino_dark_unknown'", "            $dark = 'Dd';\n            $assumptions[] = ['code' => 'ino_dark_unknown'"),
     ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));"),
+    ('ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[1.0, $geno]];"),
+    ('紛れる羽色の2通りの重みを 7:3 にする', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[0.7, $geno], [0.3, array_merge($geno, $lookalike)]];"),
+    ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", ""),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')

@@ -1621,11 +1621,25 @@ const BirdDB = {
         const def = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colour]) || null;
         const byColour = GenoData.colorGenotype(colour, s);
         if (!def || !byColour) return { error: 'reg_color_conflict' };
-        // 羽色の遺伝子型（隠れたスプリットなし）に、記録した座位を重ねても同じ羽色なら合っている（スプリットは見た目を変えない）
-        const flat = {};
-        loci.forEach(l => { flat[l] = byColour[l] || GenoData.wildGenotype(l, s); });
-        Object.keys(known || {}).forEach(l => { flat[l] = genotype[l]; });
-        if (this.colorKeyOf(flat) !== colour) return { error: 'reg_color_conflict' };
+        // 羽色の遺伝子型（隠れたスプリットなし）に、記録した座位を重ねても同じ羽色なら合っている（スプリットは見た目を変えない）。
+        // 羽色がもう一方の読み方とも取れるとき（GENOTYPE_DATA.colourLookalikes: ダーク1因子のグリーン ↔ バイオレット1因子のグリーン）は、
+        // 記録したダーク・バイオレットがその読み方と合い、ほかの座位が羽色と合っていれば合っている
+        const overlay = (extra) => {
+            const flat = {};
+            loci.forEach(l => { flat[l] = (extra || {})[l] || byColour[l] || GenoData.wildGenotype(l, s); });
+            Object.keys(known || {}).forEach(l => { flat[l] = genotype[l]; });
+            return flat;
+        };
+        let flat = overlay(null);
+        if (this.colorKeyOf(flat) !== colour) {
+            const reading = (d.colourLookalikes || {})[colour];
+            if (!reading) return { error: 'reg_color_conflict' };
+            const others = { ...flat };
+            Object.keys(reading).forEach(l => { others[l] = byColour[l] || GenoData.wildGenotype(l, s); });
+            const agrees = Object.keys(reading).every(l => !Object.prototype.hasOwnProperty.call(known || {}, l) || genotype[l] === GenoData.canonical(l, reading[l]));
+            if (!agrees || this.colorKeyOf(others) !== colour) return { error: 'reg_color_conflict' };
+            flat = overlay(reading);
+        }
         return {
             genotype,
             observed: { baseColor: colour, eyeColor: def.eye || 'black', darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }

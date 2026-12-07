@@ -127,6 +127,21 @@ const base = process.env.BASE, ng = [];
         BirdDB.deleteBird(saved.id);
       }
     } catch (e) { out.unkError = e.message; }
+    // 登録画面の羽色の照合: 「ダークグリーン」はダークなし・バイオレット1因子とも取れる（Compendium pp.554–555）。
+    // dd だけ・Vv だけを記録しても合っている。Dd と Vv の両方、dd と vv の両方は、どちらの読み方とも合わない
+    try {
+      const unk = UI_GENOTYPE_LOCI.map(c => c.source);
+      const rec = (known, colour) => BirdDB.recordFromForm(known, unk.filter(l => !(l in known)), 'female', colour);
+      out.lookalike = [
+        !rec({}, 'darkgreen').error,
+        !rec({ dark: 'dd' }, 'darkgreen').error && rec({ dark: 'dd' }, 'darkgreen').observed.darkness === 'none',
+        !rec({ violet: 'Vv' }, 'darkgreen').error,
+        rec({ dark: 'Dd', violet: 'Vv' }, 'darkgreen').error === 'reg_color_conflict',
+        rec({ dark: 'dd', violet: 'vv' }, 'darkgreen').error === 'reg_color_conflict',
+        rec({ dark: 'dd', parblue: 'aqaq' }, 'darkgreen').error === 'reg_color_conflict',
+        !rec({}, 'violet_green').error && !rec({}, 'df_violet_aqua').error,
+      ];
+    } catch (e) { out.lookalikeError = e.message; }
     // 相の推定: DB の父（cin·ino を両方の Z に持つシナモンイノのオス）と母（グリーン）を選ぶと、cin・ino スプリットの息子の相は
     // cis に決まり、欄に選ばれる。父を「cis が確定したスプリットのオス」にすると cis 97%（決まらない）。「不明」のまま保存すると確率が記録に残る
     try {
@@ -231,6 +246,7 @@ const base = process.env.BASE, ng = [];
   if (app.unkSaved !== true) ng.push('index.php: 不明の一覧か入力した羽色が記録に残っていない');
   if (app.unkEdit !== true) ng.push('index.php: 編集画面で「不明」と羽色が戻らない');
   if (app.unkImport !== true) ng.push('index.php: エクスポート → インポートで不明の一覧が変わった');
+  if (!Array.isArray(app.lookalike) || app.lookalike.some(x => x !== true)) ng.push('index.php: ダークグリーンの羽色の照合（バイオレット1因子の読み方）: ' + JSON.stringify(app.lookalike) + ' ' + (app.lookalikeError || ''));
   if (app.phError) ng.push('index.php: 相の推定でエラー: ' + app.phError);
   if (app.phFixed !== true) ng.push(`index.php: 親から cis に決まる息子で、相の欄に cis が選ばれない（推定の表示: ${app.phNote}）`);
   if (app.phKnown !== true) ng.push('index.php: 親から決まった相が「確定」として保存されない');

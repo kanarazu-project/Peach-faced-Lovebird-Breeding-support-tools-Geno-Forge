@@ -1,7 +1,7 @@
 <?php
 /**
  * Agapornis Gene-Forge v7.3
- * Genetics Calculation Engine (314 colours; ALBS show-class names where ALBS has a class, AOC otherwise)
+ * Genetics Calculation Engine (372 colours; ALBS show-class names where ALBS has a class, AOC otherwise)
  *
  * Chief Product Officer: Shohei T(Homo repugnans)
  * Tactical Decision Intelligence: Sirius (Electronic Spirit)
@@ -351,6 +351,20 @@ final class AgapornisLoci
 
     /** バイオレット1因子のグリーンと紛れるダークの遺伝子型（ダーク1因子） */
     private const DARK_CONFUSED_WITH_VIOLET = 'Dd';
+    /** ダーク1因子のグリーンと紛れるバイオレットの遺伝子型（バイオレット1因子） */
+    private const VIOLET_CONFUSED_WITH_DARK = 'Vv';
+
+    /**
+     * 羽色名が「ダーク1因子・バイオレットなし」と「ダークなし・バイオレット1因子」のどちらとも取れるとき、もう一方の読み方の
+     * ダーク・バイオレットの遺伝子型を返す（Compendium pp.554–555: "SF violet green looks practically the same as a D green bird"）。
+     * 濃さ欄で sf / df を明示したとき、紛れない羽色のときは null。交配計算はこの2通りを同じ重みで平均する。
+     */
+    public static function violetLookalike(array $phenotype): ?array
+    {
+        $darkness = strtolower((string)($phenotype['darkness'] ?? ''));
+        if (isset(self::DARKNESS_TO_DARK[$darkness]) || !self::darkLooksLikeViolet($phenotype)) return null;
+        return ['dark' => self::wildGenotype('dark'), 'violet' => self::VIOLET_CONFUSED_WITH_DARK];
+    }
 
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
     public const DARKNESS_TO_DARK = ['sf' => 'Dd', 'df' => 'DD'];
@@ -792,7 +806,7 @@ final class AgapornisLoci
             if (!isset($colorBySignature[$sig])) $colorBySignature[$sig] = (string)$color;
         }
 
-        return $cache = [
+        $cache = [
             'loci' => $loci,
             'byColor' => $byColor,
             'targets' => $targets,
@@ -811,6 +825,14 @@ final class AgapornisLoci
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
             'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
         ];
+        // 羽色名 → もう一方の読み方のダーク・バイオレット（violetLookalike。登録画面の羽色の照合が、両方の読み方を受け付けるため）。
+        // violetLookalike は genotypeData を引くので、表を作り終えてから足す
+        $cache['colourLookalikes'] = [];
+        foreach (array_keys(self::COLOR_DEFINITIONS) as $color) {
+            $alt = self::violetLookalike(['baseColor' => (string)$color]);
+            if ($alt !== null) $cache['colourLookalikes'][(string)$color] = $alt;
+        }
+        return $cache;
     }
 
     /**
@@ -1435,6 +1457,67 @@ final class AgapornisLoci
         'yellowfaced_edged_seagreen'=>['ja'=>'イエローフェイスエッジドシーグリーン','en'=>'Yellowfaced Edged Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','orangeface'=>'ofof','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_orangeface_edged','tier'=>2],
         'yellowfaced_edged_seagreen_dark'=>['ja'=>'イエローフェイスエッジドシーグリーンダーク','en'=>'Yellowfaced Edged Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','orangeface'=>'ofof','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_orangeface_edged','tier'=>2],
         'yellowfaced_edged_seagreen_olive'=>['ja'=>'イエローフェイスエッジドシーグリーンオリーブ','en'=>'Yellowfaced Edged Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','orangeface'=>'ofof','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_orangeface_edged','tier'=>2],
+        // グリーン系のバイオレット（1因子・2因子）と、ブルー系のバイオレット2因子。上のブルー系1因子の各色と同じ組み合わせ。
+        // 名前は generateColorName と同じ。出典 Lovebirds Compendium pp.551–560（docs/evidence.md 2c 節）。グリーン系のバイオレットは
+        // 品評会に出せない（p.552）ので ALBS 区分なし。ブルー系2因子の ALBS 区分は未確認なので null
+        'df_violet_aqua'=>['ja'=>'DFバイオレットアクア','en'=>'DF Violet Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd'],'eye'=>'black','category'=>'violet'],
+        'violet_green'=>['ja'=>'バイオレットグリーン','en'=>'Violet Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
+        'df_violet_green'=>['ja'=>'DFバイオレットグリーン','en'=>'DF Violet Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_aqua_dark'=>['ja'=>'DFバイオレットアクアダーク','en'=>'DF Violet Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd'],'eye'=>'black','category'=>'violet'],
+        'violet_darkgreen'=>['ja'=>'バイオレットダークグリーン','en'=>'Violet Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
+        'df_violet_darkgreen'=>['ja'=>'DFバイオレットダークグリーン','en'=>'DF Violet Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_aqua_olive'=>['ja'=>'DFバイオレットアクアオリーブ','en'=>'DF Violet Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD'],'eye'=>'black','category'=>'violet'],
+        'violet_olive'=>['ja'=>'バイオレットオリーブ','en'=>'Violet Olive','albs'=>null,'genotype'=>['dark'=>'DD','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
+        'df_violet_olive'=>['ja'=>'DFバイオレットオリーブ','en'=>'DF Violet Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD'],'eye'=>'black','category'=>'violet'],
+        'df_violet_turquoise'=>['ja'=>'DFバイオレットターコイズ','en'=>'DF Violet Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_turquoise_dark'=>['ja'=>'DFバイオレットターコイズダーク','en'=>'DF Violet Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_turquoise_olive'=>['ja'=>'DFバイオレットターコイズオリーブ','en'=>'DF Violet Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD'],'eye'=>'black','category'=>'violet'],
+        'df_violet_seagreen'=>['ja'=>'DFバイオレットシーグリーン','en'=>'DF Violet Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_seagreen_dark'=>['ja'=>'DFバイオレットシーグリーンダーク','en'=>'DF Violet Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd'],'eye'=>'black','category'=>'violet'],
+        'df_violet_seagreen_olive'=>['ja'=>'DFバイオレットシーグリーンオリーブ','en'=>'DF Violet Seagreen Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'DD'],'eye'=>'black','category'=>'violet'],
+        'opaline_df_violet_aqua'=>['ja'=>'オパーリンDFバイオレットアクア','en'=>'Opaline DF Violet Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_violet_green'=>['ja'=>'オパーリンバイオレットグリーン','en'=>'Opaline Violet Green','albs'=>null,'genotype'=>['dark'=>'dd','opaline'=>'opop','violet'=>'Vv'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_green'=>['ja'=>'オパーリンDFバイオレットグリーン','en'=>'Opaline DF Violet Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_aqua_dark'=>['ja'=>'オパーリンDFバイオレットアクアダーク','en'=>'Opaline DF Violet Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_violet_darkgreen'=>['ja'=>'オパーリンバイオレットダークグリーン','en'=>'Opaline Violet Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','opaline'=>'opop','violet'=>'Vv'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_darkgreen'=>['ja'=>'オパーリンDFバイオレットダークグリーン','en'=>'Opaline DF Violet Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_aqua_olive'=>['ja'=>'オパーリンDFバイオレットアクアオリーブ','en'=>'Opaline DF Violet Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_violet_olive'=>['ja'=>'オパーリンバイオレットオリーブ','en'=>'Opaline Violet Olive','albs'=>null,'genotype'=>['dark'=>'DD','opaline'=>'opop','violet'=>'Vv'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_olive'=>['ja'=>'オパーリンDFバイオレットオリーブ','en'=>'Opaline DF Violet Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_turquoise'=>['ja'=>'オパーリンDFバイオレットターコイズ','en'=>'Opaline DF Violet Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_turquoise_dark'=>['ja'=>'オパーリンDFバイオレットターコイズダーク','en'=>'Opaline DF Violet Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_turquoise_olive'=>['ja'=>'オパーリンDFバイオレットターコイズオリーブ','en'=>'Opaline DF Violet Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_seagreen'=>['ja'=>'オパーリンDFバイオレットシーグリーン','en'=>'Opaline DF Violet Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_seagreen_dark'=>['ja'=>'オパーリンDFバイオレットシーグリーンダーク','en'=>'Opaline DF Violet Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'opaline_df_violet_seagreen_olive'=>['ja'=>'オパーリンDFバイオレットシーグリーンオリーブ','en'=>'Opaline DF Violet Seagreen Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'DD','opaline'=>'opop'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
+        'df_violet_pied_dom_aqua'=>['ja'=>'DFバイオレットドミナントパイドアクア','en'=>'DF Violet Dominant Pied Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'violet_pied_dom_green'=>['ja'=>'バイオレットドミナントパイドグリーン','en'=>'Violet Dominant Pied Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_green'=>['ja'=>'DFバイオレットドミナントパイドグリーン','en'=>'DF Violet Dominant Pied Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_aqua_dark'=>['ja'=>'DFバイオレットドミナントパイドアクアダーク','en'=>'DF Violet Dominant Pied Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'violet_pied_dom_darkgreen'=>['ja'=>'バイオレットドミナントパイドダークグリーン','en'=>'Violet Dominant Pied Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_darkgreen'=>['ja'=>'DFバイオレットドミナントパイドダークグリーン','en'=>'DF Violet Dominant Pied Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_aqua_olive'=>['ja'=>'DFバイオレットドミナントパイドアクアオリーブ','en'=>'DF Violet Dominant Pied Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'violet_pied_dom_olive'=>['ja'=>'バイオレットドミナントパイドオリーブ','en'=>'Violet Dominant Pied Olive','albs'=>null,'genotype'=>['dark'=>'DD','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_olive'=>['ja'=>'DFバイオレットドミナントパイドオリーブ','en'=>'DF Violet Dominant Pied Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_turquoise'=>['ja'=>'DFバイオレットドミナントパイドターコイズ','en'=>'DF Violet Dominant Pied Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_turquoise_dark'=>['ja'=>'DFバイオレットドミナントパイドターコイズダーク','en'=>'DF Violet Dominant Pied Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_turquoise_olive'=>['ja'=>'DFバイオレットドミナントパイドターコイズオリーブ','en'=>'DF Violet Dominant Pied Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_seagreen'=>['ja'=>'DFバイオレットドミナントパイドシーグリーン','en'=>'DF Violet Dominant Pied Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_seagreen_dark'=>['ja'=>'DFバイオレットドミナントパイドシーグリーンダーク','en'=>'DF Violet Dominant Pied Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_edged_aqua'=>['ja'=>'エッジドDFバイオレットアクア','en'=>'Edged DF Violet Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_green'=>['ja'=>'エッジドバイオレットグリーン','en'=>'Edged Violet Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_green'=>['ja'=>'エッジドDFバイオレットグリーン','en'=>'Edged DF Violet Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_aqua_dark'=>['ja'=>'エッジドDFバイオレットアクアダーク','en'=>'Edged DF Violet Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_darkgreen'=>['ja'=>'エッジドバイオレットダークグリーン','en'=>'Edged Violet Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_darkgreen'=>['ja'=>'エッジドDFバイオレットダークグリーン','en'=>'Edged DF Violet Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_aqua_olive'=>['ja'=>'エッジドDFバイオレットアクアオリーブ','en'=>'Edged DF Violet Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_olive'=>['ja'=>'エッジドバイオレットオリーブ','en'=>'Edged Violet Olive','albs'=>null,'genotype'=>['dark'=>'DD','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_olive'=>['ja'=>'エッジドDFバイオレットオリーブ','en'=>'Edged DF Violet Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise'=>['ja'=>'エッジドDFバイオレットターコイズ','en'=>'Edged DF Violet Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise_dark'=>['ja'=>'エッジドDFバイオレットターコイズダーク','en'=>'Edged DF Violet Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise_olive'=>['ja'=>'エッジドDFバイオレットターコイズオリーブ','en'=>'Edged DF Violet Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_seagreen'=>['ja'=>'エッジドDFバイオレットシーグリーン','en'=>'Edged DF Violet Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_seagreen_dark'=>['ja'=>'エッジドDFバイオレットシーグリーンダーク','en'=>'Edged DF Violet Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
 ]; // COLOR_DEFINITIONS終了
 
     /**
@@ -2966,11 +3049,15 @@ class GeneticsCalculator
      * - 羽色から分かるのは「表現している座位」だけで、隠れたスプリットは分からない。スプリットなしとして計算するので、
      *   その仮定を $assumptions に積む（no_hidden_splits）。
      * - INO の色は濃さ欄が sf / df でない限りダーク因子が分からない。dd として計算し、仮定に積む（ino_dark_unknown）。
+     * - グリーン系の「ダーク1因子」の色は、ダークなし・バイオレット1因子とも取れる（violetLookalike）。$alternatives に2通りを
+     *   同じ重みで返し、仮定に積む（dark_or_violet）。交配計算は2通りの結果を平均する。返り値は1つ目（色名どおりの読み方）。
      *
+     * @param array|null $alternatives 出力: [[重み, 遺伝子型], ...]（重みの和は1。紛れない色では1通り）
      * @return array|null 座位キー => 遺伝子型（その性別の表記）
      */
-    private function phenotypeToGenotype(string $baseColor, string $darkness, string $side, string $sex, array &$errors, array &$assumptions): ?array
+    private function phenotypeToGenotype(string $baseColor, string $darkness, string $side, string $sex, array &$errors, array &$assumptions, ?array &$alternatives = null): ?array
     {
+        $alternatives = null;
         if ($baseColor === '') {
             $errors[] = ['code' => 'colour_missing', 'parent' => $side];
             return null;
@@ -2990,8 +3077,11 @@ class GeneticsCalculator
             $assumptions[] = ['code' => 'ino_dark_unknown', 'parent' => $side];
         }
         $geno['dark'] = $dark;
-        if (count(AgapornisLoci::darkGenotypesOfPhenotype(['baseColor' => $baseColor, 'darkness' => $darkness]) ?? []) > 1) {
-            $assumptions[] = ['code' => 'dark_not_violet', 'parent' => $side];
+        $alternatives = [[1.0, $geno]];
+        $lookalike = AgapornisLoci::violetLookalike(['baseColor' => $baseColor, 'darkness' => $darkness]);
+        if ($lookalike !== null) {
+            $alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];
+            $assumptions[] = ['code' => 'dark_or_violet', 'parent' => $side];
         }
         if (AgapornisLoci::eumelaninCombination($geno)) $assumptions[] = ['code' => 'eumelanin_combination', 'parent' => $side];
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
@@ -3044,52 +3134,58 @@ class GeneticsCalculator
             foreach ($parent['loci'] as $field => $value) $input[$side . '_' . $field] = $value;
         }
 
-        // Z染色体連鎖座位の計算（組み換え率適用）。相が未確定の親は、相の並べ方を重み付きで平均した配偶子分布を使う
-        $zOffspring = GametesGenerator::combineGametes(
-            $this->linkedGameteMix('Z_linked', $sire['Z_linked']),
-            GametesGenerator::generateZLinkedFemale($dam['Z_linked'][0][0])
-        );
-        $zLinkedResults = ['male' => [], 'female' => []];
-        foreach ($zOffspring as $genoKey => $prob) {
-            $zLinkedResults[strpos($genoKey, '/W') !== false ? 'female' : 'male'][$genoKey] = $prob;
+        // 親の読み方が2通りあるとき（羽色が紛れる: dark_or_violet）は、父と母の読み方の組ごとに計算し、重みを掛けて合わせる
+        $pairs = [];
+        foreach ($sire['alternatives'] ?? [[1.0, $sire]] as [$ws, $s]) {
+            foreach ($dam['alternatives'] ?? [[1.0, $dam]] as [$wd, $d]) $pairs[] = [$ws * $wd, $s, $d];
         }
+        $parts = [];
+        foreach ($pairs as [$w, $s, $d]) {
+            // Z染色体連鎖座位の計算（組み換え率適用）。相が未確定の親は、相の並べ方を重み付きで平均した配偶子分布を使う
+            $zOffspring = GametesGenerator::combineGametes(
+                $this->linkedGameteMix('Z_linked', $s['Z_linked']),
+                GametesGenerator::generateZLinkedFemale($d['Z_linked'][0][0])
+            );
+            $zLinkedResults = ['male' => [], 'female' => []];
+            foreach ($zOffspring as $genoKey => $prob) {
+                $zLinkedResults[strpos($genoKey, '/W') !== false ? 'female' : 'male'][$genoKey] = $prob;
+            }
 
-        // 常染色体連鎖座位の計算（組み換え率適用）
-        $autosomal1Results = GametesGenerator::combineGametes(
-            $this->linkedGameteMix('autosomal_1', $sire['autosomal_1']),
-            $this->linkedGameteMix('autosomal_1', $dam['autosomal_1'])
-        );
+            // 常染色体連鎖座位の計算（組み換え率適用）
+            $autosomal1Results = GametesGenerator::combineGametes(
+                $this->linkedGameteMix('autosomal_1', $s['autosomal_1']),
+                $this->linkedGameteMix('autosomal_1', $d['autosomal_1'])
+            );
 
-        // 独立座位の計算（連鎖する組に入らない座位。値は resolveParent が検証済みの正規の遺伝子型）
-        $independentLoci = [];
-        foreach (AgapornisLoci::INDEPENDENT_LOCI as $locus) {
-            $independentLoci[self::LOCUS_FIELDS[$locus]] = $this->calcAutosomal($locus, $sire['loci'][self::LOCUS_FIELDS[$locus]], $dam['loci'][self::LOCUS_FIELDS[$locus]]);
+            // 独立座位の計算（連鎖する組に入らない座位。値は resolveParent が検証済みの正規の遺伝子型）
+            $independentLoci = [];
+            foreach (AgapornisLoci::INDEPENDENT_LOCI as $locus) {
+                $independentLoci[self::LOCUS_FIELDS[$locus]] = $this->calcAutosomal($locus, $s['loci'][self::LOCUS_FIELDS[$locus]], $d['loci'][self::LOCUS_FIELDS[$locus]]);
+            }
+            $parts[] = [$w, $zLinkedResults, $autosomal1Results, $independentLoci];
         }
 
         // 結果を組み合わせる
         // v7.3.15: no_filterオプションで確率フィルタリングを無効化可能
         // 組み合わせの数が LIST_LIMIT 以下なら全部を列挙する（確率の和は1）。それを超えるときだけ、確率が LIST_THRESHOLD 未満の
         // 遺伝子型を一覧から省き、省いた分の確率を omitted に載せる（黙って捨てない）。no_filter なら常に全部
-        $combos = count($autosomal1Results) * (count($zLinkedResults['male']) + count($zLinkedResults['female']))
-            * array_product(array_map('count', $independentLoci));
+        $combos = 0;
+        foreach ($parts as [, $zLinkedResults, $autosomal1Results, $independentLoci]) {
+            $combos += count($autosomal1Results) * (count($zLinkedResults['male']) + count($zLinkedResults['female']))
+                * array_product(array_map('count', $independentLoci));
+        }
         $noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;
         $PROB_THRESHOLD = $noFilter ? 0 : self::LIST_THRESHOLD;
-        $maleResults = $this->enumerateCombinationsV7(
-            $autosomal1Results,
-            $zLinkedResults['male'],
-            $independentLoci,
-            'male',
-            $PROB_THRESHOLD
-        );
-        $femaleResults = $this->enumerateCombinationsV7(
-            $autosomal1Results,
-            $zLinkedResults['female'],
-            $independentLoci,
-            'female',
-            $PROB_THRESHOLD
-        );
-
-        $allResults = array_merge($maleResults, $femaleResults);
+        $allResults = [];
+        foreach ($parts as [$w, $zLinkedResults, $autosomal1Results, $independentLoci]) {
+            foreach (['male', 'female'] as $childSex) {
+                // 省く基準は合わせたあとの確率に当てる（重み w の組では、組の中の確率が threshold / w 未満のものを省く）
+                foreach ($this->enumerateCombinationsV7($autosomal1Results, $zLinkedResults[$childSex], $independentLoci, $childSex, $PROB_THRESHOLD / $w) as $r) {
+                    $r['prob'] *= $w;
+                    $allResults[] = $r;
+                }
+            }
+        }
 
         // 結果を集約
         $withRecords = !empty($input['offspring_records']);
@@ -3466,11 +3562,12 @@ class GeneticsCalculator
         $mode = (string)($input[$side . '_mode'] ?? 'genotype');
         $err = function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
 
-        // 1. 入力元ごとに、鍵（接頭辞なし）→ 値 の表にする
+        // 1. 入力元ごとに、鍵（接頭辞なし）→ 値 の表にする。羽色が2通りに読めるときは、読み方ごとの表を重みつきで持つ
         $raw = [];
+        $alternatives = null;
         if ($mode === 'phenotype') {
             $raw = $this->phenotypeToGenotype(
-                (string)($input[$side . '_baseColor'] ?? ''), (string)($input[$side . '_darkness'] ?? ''), $side, $sex, $errors, $assumptions);
+                (string)($input[$side . '_baseColor'] ?? ''), (string)($input[$side . '_darkness'] ?? ''), $side, $sex, $errors, $assumptions, $alternatives);
             if ($raw === null) return null;
         } elseif ($mode === 'fromdb') {
             $record = json_decode((string)($input[$side . '_db_genotype'] ?? ''), true);
@@ -3482,11 +3579,14 @@ class GeneticsCalculator
                     $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
                 } else {
                     $unknown = array_values(array_intersect(array_keys(self::LOCUS_FIELDS), $unknown));
-                    if ($unknown && !$this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions)) return null;
+                    if ($unknown) {
+                        $alternatives = $this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions);
+                        if ($alternatives === null) return null;
+                    }
                 }
             } elseif ((string)($input[$side . '_db_baseColor'] ?? '') !== '') {
                 $raw = $this->phenotypeToGenotype(
-                    (string)$input[$side . '_db_baseColor'], (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $assumptions);
+                    (string)$input[$side . '_db_baseColor'], (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $assumptions, $alternatives);
                 if ($raw === null) return null;
             } else {
                 $err('record_missing');
@@ -3497,6 +3597,33 @@ class GeneticsCalculator
                 if (strncmp((string)$k, $side . '_', 2) === 0) $raw[substr((string)$k, 2)] = $v;
             }
         }
+        $alternatives = $alternatives ?? [[1.0, $raw]];
+        if (count($alternatives) === 1) return $this->parentFromRaw($alternatives[0][1], $input, $side, $sex, $errors, $notices, $assumptions);
+        // 読み方ごとに親を組み立てる。前提（相が不明など）は、読み方ごとに出たものを重ねずに合わせる
+        $out = null; $all = [];
+        foreach ($alternatives as [$w, $r]) {
+            $e = []; $n = []; $asm = [];
+            $p = $this->parentFromRaw($r, $input, $side, $sex, $e, $n, $asm);
+            foreach ([[&$errors, $e], [&$notices, $n], [&$assumptions, $asm]] as [&$list, $items]) {
+                foreach ($items as $a) if (!in_array($a, $list, true)) $list[] = $a;
+            }
+            unset($list);
+            if ($p === null) return null;
+            $out = $out ?? $p;
+            $all[] = [$w, $p];
+        }
+        $out['alternatives'] = $all;
+        return $out;
+    }
+
+    /**
+     * 入力元ごとの表（鍵 → 値）から、計算に使う親を組み立てる（resolveParent の 2・3）。
+     * @return array|null ['loci' => 欄名 → 遺伝子型, 連鎖する組 → [[染色体1, 染色体2, 重み], ...]]
+     */
+    private function parentFromRaw(array $raw, array $input, string $side, string $sex, array &$errors, array &$notices, array &$assumptions): ?array
+    {
+        $data = AgapornisLoci::genotypeData();
+        $err = function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
         foreach (self::LINKED_INPUT as $cfg) {
             $k = $side . '_' . $cfg['phase'];
             if (isset($input[$k]) && !isset($raw[$cfg['phase']])) $raw[$cfg['phase']] = $input[$k];
@@ -3615,32 +3742,73 @@ class GeneticsCalculator
     /**
      * 記録で「不明」の座位に、記録の羽色が示す遺伝子型（隠れたスプリットなし）を入れる。交配計算は遺伝子型を1つに決めて計算するため。
      * 連鎖する組のハプロタイプがあれば、その座位のアレルも同じ値にする（羽色の遺伝子型がヘテロなら、並べ方が決まらないのでハプロタイプを捨てる）。
-     * 結果の「前提」に、どの座位をそう扱ったかを載せる。羽色が無い・未知ならエラー。
+     * 羽色が2通りに読めるとき（ダーク1因子のグリーンとバイオレット1因子のグリーン）は、記録で分かっている座位と合う読み方だけを残す。
+     * 2通りとも残れば、読み方ごとの表を同じ重みで返し、前提 dark_or_violet を載せる。
+     * 結果の「前提」に、どの座位をそう扱ったかを載せる。羽色が無い・未知ならエラー（null）。
+     * @return array|null [[重み, 表], ...]
      */
-    private function fillUnknownFromColour(array &$raw, array $unknown, array $input, string $side, string $sex, array &$errors, array &$assumptions): bool
+    private function fillUnknownFromColour(array $raw, array $unknown, array $input, string $side, string $sex, array &$errors, array &$assumptions): ?array
     {
         $data = AgapornisLoci::genotypeData();
         $colourAssumptions = [];
+        $readings = null;
         $colour = $this->phenotypeToGenotype(
-            (string)($input[$side . '_db_baseColor'] ?? ''), (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions);
-        if ($colour === null) return false;
-        foreach ($unknown as $locus) {
-            $raw[$locus] = $colour[$locus];
-            foreach ($data['uiKeys'] as $key => $l) if ($l === $locus && $key !== $locus) unset($raw[$key]);
-            $group = null;
-            foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) if (in_array($locus, $cfg['loci'], true)) $group = $g;
-            if ($group === null || !isset($raw[$group]) || !is_array($raw[$group])) continue;
-            [$f1, $f2] = self::LINKED_INPUT[$group]['fields'];
-            $al = $data['loci'][$locus]['genotypes'][$colour[$locus]]['alleles'];
-            if (count($al) === 2 && $al[0] !== $al[1]) { unset($raw[$group]); continue; }
-            if (isset($raw[$group][$f1]) && is_array($raw[$group][$f1])) $raw[$group][$f1][$locus] = $al[0];
-            if (isset($raw[$group][$f2]) && is_array($raw[$group][$f2])) $raw[$group][$f2][$locus] = $al[0];
+            (string)($input[$side . '_db_baseColor'] ?? ''), (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);
+        if ($colour === null) return null;
+        // 記録で分かっている座位と食い違う読み方を除く（どれも合わなければ色名どおりの読み方で埋める）
+        $differ = array_keys(array_filter($colour, fn($v, $l) => count(array_unique(array_map(fn($x) => $x[1][$l], $readings))) > 1, ARRAY_FILTER_USE_BOTH));
+        $kept = array_values(array_filter($readings, function ($reading) use ($raw, $unknown, $data, $differ) {
+            foreach (array_diff($differ, $unknown) as $locus) {
+                $v = $reading[1][$locus];
+                $recorded = $this->recordedGenotype($raw, $locus);
+                if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;
+            }
+            return true;
+        }));
+        if (!$kept) $kept = [$readings[0]];
+        $out = [];
+        foreach ($kept as [$w, $reading]) {
+            $r = $raw;
+            foreach ($unknown as $locus) {
+                $r[$locus] = $reading[$locus];
+                foreach ($data['uiKeys'] as $key => $l) if ($l === $locus && $key !== $locus) unset($r[$key]);
+                $group = null;
+                foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) if (in_array($locus, $cfg['loci'], true)) $group = $g;
+                if ($group === null || !isset($r[$group]) || !is_array($r[$group])) continue;
+                [$f1, $f2] = self::LINKED_INPUT[$group]['fields'];
+                $al = $data['loci'][$locus]['genotypes'][$reading[$locus]]['alleles'];
+                if (count($al) === 2 && $al[0] !== $al[1]) { unset($r[$group]); continue; }
+                if (isset($r[$group][$f1]) && is_array($r[$group][$f1])) $r[$group][$f1][$locus] = $al[0];
+                if (isset($r[$group][$f2]) && is_array($r[$group][$f2])) $r[$group][$f2][$locus] = $al[0];
+            }
+            $out[] = [$w / array_sum(array_column($kept, 0)), $r];
         }
         foreach ($colourAssumptions as $a) {
-            if (in_array('dark', $unknown, true) && in_array($a['code'], ['ino_dark_unknown', 'dark_not_violet'], true)) $assumptions[] = $a;
+            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;
+            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;
         }
         $assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];
-        return true;
+        return $out;
+    }
+
+    /** 記録（入力元の表）に書かれた座位の遺伝子型（正規の表記）。座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプの順に探す。無ければ null */
+    private function recordedGenotype(array $raw, string $locus): ?string
+    {
+        $data = AgapornisLoci::genotypeData();
+        $keys = [$locus, self::LOCUS_FIELDS[$locus] ?? $locus];
+        foreach ($data['uiKeys'] as $key => $l) if ($l === $locus) $keys[] = $key;
+        foreach ($keys as $k) {
+            if (isset($raw[$k]) && is_string($raw[$k]) && $raw[$k] !== '') return $data['loci'][$locus]['genotypes'][$raw[$k]]['canonical'] ?? null;
+        }
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) {
+            if (!in_array($locus, $cfg['loci'], true) || !isset($raw[$g]) || !is_array($raw[$g])) continue;
+            [$f1, $f2] = self::LINKED_INPUT[$g]['fields'];
+            $a = array_filter([$raw[$g][$f1][$locus] ?? null, $raw[$g][$f2][$locus] ?? null], 'is_string');
+            if (count($a) !== 2) return null;
+            $a = array_values($a);
+            return $data['loci'][$locus]['byAlleles'][$a[0] . '|' . $a[1]] ?? $data['loci'][$locus]['byAlleles'][$a[1] . '|' . $a[0]] ?? null;
+        }
+        return null;
     }
 
     // ========================================

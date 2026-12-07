@@ -2550,7 +2550,7 @@ if ($runTests) {
     });
 
     // Test 22-29 (AUDIT-A): 遺伝子型 → 色 → 逆推定の往復。逆推定は元の遺伝子型を否定しない（確定と言うなら一致、候補を出すなら含む）
-    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (314 colours x 2 sexes x 12 genotypes)', function () {
+    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (372 colours x 2 sexes x 12 genotypes)', function () {
         mt_srand(20261204);
         $data = AgapornisLoci::genotypeData();
         $est = new GenotypeEstimator();
@@ -2672,8 +2672,19 @@ if ($runTests) {
             $l = array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === $locus))[0];
             return [array_column($l['candidates'], 'probability', 'genotype'), !empty($l['inconsistent'])];
         };
-        $calc = fn(string $colour, string $darkness = '') => array_column((new GeneticsCalculator())->calculateOffspring(
-            ['f_mode' => 'phenotype', 'f_baseColor' => $colour, 'f_darkness' => $darkness, 'm_mode' => 'phenotype', 'm_baseColor' => 'aqua'])['assumptions'] ?? [], 'code');
+        $cross = fn(string $colour, string $darkness = '') => (new GeneticsCalculator())->calculateOffspring(
+            ['f_mode' => 'phenotype', 'f_baseColor' => $colour, 'f_darkness' => $darkness, 'm_mode' => 'phenotype', 'm_baseColor' => 'aqua', 'no_filter' => 1]);
+        $calc = fn(string $colour, string $darkness = '') => array_column($cross($colour, $darkness)['assumptions'] ?? [], 'code');
+        // 子のうち、ダーク・バイオレットが野生型でない割合（父の読み方ごとの子の割合を、重みつきで合わせた結果）
+        $shares = function (array $r) {
+            $calc = new GeneticsCalculator(); $loci = AgapornisLoci::genotypeData()['loci']; $p = ['dark' => 0.0, 'violet' => 0.0];
+            foreach ($r['genotype'] as $row) {
+                $g = $calc->convertToGenotypeArrayV7($row['genotype'], $row['sex']);
+                foreach ($p as $l => $_) if (empty($loci[$l]['genotypes'][$g[$l]]['wild'])) $p[$l] += $row['probability'];
+            }
+            return $p;
+        };
+        $near = fn(array $a, array $b) => max(array_map(fn($l) => abs($a[$l] - $b[$l]), array_keys($b))) < 1e-12;
         $n = 0; $wrong = [];
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
             $g = $def['genotype'];
@@ -2689,8 +2700,13 @@ if ($runTests) {
             'family: green x green -> dark-green-looking chick is possible (dd, carrying violet)' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark') === [['dd' => 100.0], false],
             'family: the same chick entered as single dark factor is a contradiction' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen', 'sf')]], 'offspring_0', 'dark')[1] === true,
             'family: olive x green -> dark green chick is Dd' => $fam(['sire' => $b('male', 'olive'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark')[0] === ['Dd' => 100.0],
-            'calculator: colour input "dark green" reports the assumption' => in_array('dark_not_violet', $calc('darkgreen'), true),
-            'calculator: not reported when the darkness is entered, or for olive' => !in_array('dark_not_violet', $calc('darkgreen', 'sf'), true) && !in_array('dark_not_violet', $calc('olive'), true),
+            'calculator: colour input "dark green" reports the assumption' => in_array('dark_or_violet', $calc('darkgreen'), true),
+            'calculator: not reported when the darkness is entered, or for olive' => !in_array('dark_or_violet', $calc('darkgreen', 'sf'), true) && !in_array('dark_or_violet', $calc('olive'), true),
+            // ダークグリーン × アクア: 「Dd・vv」なら子の 1/2 がダーク、「dd・Vv」なら 1/2 がバイオレット。同じ重みで平均して 1/4 ずつ
+            'calculator: dark green x aqua averages both readings (1/4 dark, 1/4 violet)' => $near($shares($cross('darkgreen')), ['dark' => 0.25, 'violet' => 0.25]),
+            'calculator: with the darkness entered, single dark only (1/2 dark, no violet)' => $near($shares($cross('darkgreen', 'sf')), ['dark' => 0.5, 'violet' => 0.0]),
+            'calculator: violet green (green series, single violet) is a colour: 1/2 violet, no dark' => $near($shares($cross('violet_green')), ['dark' => 0.0, 'violet' => 0.5]),
+            'calculator: DF violet green: every chick carries violet' => $near($shares($cross('df_violet_green')), ['dark' => 0.0, 'violet' => 1.0]),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
@@ -2951,6 +2967,8 @@ if ($runTests) {
         $r7 = $damCross($wild('female') + [$key => ['violet']], 'violet_aqua', 'aqua');
         $r8 = $damCross($wild('female') + [$key => ['dark', 'violet']], 'darkgreen', 'green');
         $r9 = $damCross(['dark' => $byColour['darkgreen']['female']['dark']] + $wild('female') + [$key => ['violet']], 'darkgreen', 'green');
+        $r10 = $damCross(['dark' => 'dd'] + $wild('female') + [$key => ['violet']], 'darkgreen', 'green');
+        $r11 = $damCross(['violet' => 'Vv'] + $wild('female') + [$key => ['dark']], 'darkgreen', 'green');
         $codes = fn(array $r) => array_column($r['assumptions'] ?? [], 'code');
         $checks = [
             'recorded ++ at parblue: an aqua chick is a contradiction' => $c1['consistent'] === false,
@@ -2961,8 +2979,13 @@ if ($runTests) {
             'calculator: old record still says it is used as entered' => in_array('record_as_entered', array_column($r5['assumptions'] ?? [], 'code'), true),
             'lutino hen, dark unknown: no dark chicks from a green cock, and it says the dark is not visible' => abs($share($r6, 'dark')) < 1e-12 && in_array('ino_dark_unknown', $codes($r6), true),
             'violet aqua hen, violet unknown: half the chicks of an aqua cock carry violet' => abs($share($r7, 'violet') - 0.5) < 1e-12,
-            'dark green hen, dark and violet unknown: it says the colour may be single violet' => in_array('dark_not_violet', $codes($r8), true) && abs($share($r8, 'dark') - 0.5) < 1e-12,
-            'dark green hen, dark entered, violet unknown: no such note' => !in_array('dark_not_violet', $codes($r9), true) && abs($share($r9, 'violet')) < 1e-12,
+            'dark green hen, dark and violet unknown: both readings averaged (1/4 dark, 1/4 violet) and said so' => in_array('dark_or_violet', $codes($r8), true)
+                && abs($share($r8, 'dark') - 0.25) < 1e-12 && abs($share($r8, 'violet') - 0.25) < 1e-12,
+            'dark green hen, dark entered, violet unknown: no such note' => !in_array('dark_or_violet', $codes($r9), true) && abs($share($r9, 'violet')) < 1e-12,
+            'dark green hen, recorded dd, violet unknown: she must be single violet (1/2 violet, no note)' => !in_array('dark_or_violet', $codes($r10), true)
+                && abs($share($r10, 'violet') - 0.5) < 1e-12 && abs($share($r10, 'dark')) < 1e-12,
+            'dark green hen, recorded Vv, dark unknown: she must be without dark (no dark chicks, no note)' => !in_array('dark_or_violet', $codes($r11), true)
+                && abs($share($r11, 'dark')) < 1e-12 && abs($share($r11, 'violet') - 0.5) < 1e-12,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
