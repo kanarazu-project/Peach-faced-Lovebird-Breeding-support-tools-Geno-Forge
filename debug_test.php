@@ -2264,7 +2264,17 @@ if ($runTests) {
             'green: parblue allows splits' => in_array('+aq', $t['green']['allowed']['parblue'], true) && !in_array('aqaq', $t['green']['allowed']['parblue'], true),
             'lutino: dark not constrained (hidden by INO)' => !isset($t['lutino']['allowed']['dark']),
             'pied_dom_green: Pi+ and PiPi' => $t['pied_dom_green']['allowed']['pied_dom'] === ['Pi+', 'PiPi'],
-            'every target constrains every locus (INO colours: all but dark)' => count(array_filter($t, fn($x) => count($x['allowed']) < count(AgapornisLoci::LOCI) - 1)) === 0,
+            // INO の色は、INO に隠される7座位（ダーク・ドミナントパイド・レセッシブパイド・ダイリュート・ファロー2種・エッジド）を問わない
+            'every target constrains every locus (INO colours: all but the 7 hidden by INO)' => count(array_filter($t, fn($x, $k) => count($x['allowed'])
+                < count(AgapornisLoci::LOCI) - (($x['allowed']['ino'] ?? null) === ['inoino', 'inoW'] ? 7 : 0), ARRAY_FILTER_USE_BOTH)) === 0,
+            'calculator: dominant pied SL ino cock x green hen -> the INO daughters are lutino (pied hidden, p.620); dominant pied green sons' => (function () {
+                $r = (new GeneticsCalculator())->calculateOffspring(['f_ino' => 'inoino', 'f_pied_dom' => 'PiPi', 'm_mode' => 'phenotype', 'm_baseColor' => 'green', 'no_filter' => 1]);
+                $names = array_map(fn($p) => $p['sex'] . ':' . $p['colorKey'] . ':' . round($p['probability'], 6), $r['phenotype']);
+                sort($names);
+                return $names === ['female:lutino:0.5', 'male:pied_dom_green:0.5'];
+            })(),
+            'lutino: dominant pied and dilute not constrained (hidden by INO, Compendium pp.388, 620)' => !isset($t['lutino']['allowed']['pied_dom']) && !isset($t['lutino']['allowed']['dilute'])
+                && isset($t['lutino']['allowed']['opaline']) && isset($t['lutino']['allowed']['pale_headed']),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
@@ -2311,7 +2321,7 @@ if ($runTests) {
             'unknown colour -> error colour_unknown, no results' => ($unknown['errors'][0]['code'] ?? '') === 'colour_unknown' && !$unknown['phenotype'],
             'missing colour -> error colour_missing' => ($missing['errors'][0]['code'] ?? '') === 'colour_missing' && !$missing['phenotype'],
             'fromdb without record -> error record_missing' => ($noRecord['errors'][0]['code'] ?? '') === 'record_missing',
-            'valid colours -> results + assumptions' => count($ok['phenotype']) > 0 && $asm === ['f:no_hidden_splits', 'm:ino_dark_unknown', 'm:no_hidden_splits'],
+            'valid colours -> results + assumptions' => count($ok['phenotype']) > 0 && $asm === ['f:no_hidden_splits', 'm:ino_dark_unknown', 'm:ino_hidden', 'm:no_hidden_splits'],
             'family: bird without colour keeps every parblue genotype possible' => count($famParblue) === 6 && abs(array_sum($famParblue) - 100) < 0.5,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
@@ -2515,7 +2525,8 @@ if ($runTests) {
         $walk(0, []);
         $checks = [
             'forms enumerated = 221,184' => $n === 221184,
-            'signatures = 184,320 (INO hides the dark factor only)' => count($bySig) === 184320,
+            // INO が出ている形 55,296 のうち、隠される7座位の見た目の組み合わせ 3 × 2^6 = 192 通りが1つにまとまる: 221,184 − 55,296 + 55,296 / 192 = 166,176
+            'signatures = 166,176 (INO hides dark, dominant / recessive pied, dilute, both fallows, edged)' => count($bySig) === 166176,
             'one colour name per signature' => count($byName) === count($bySig) && $nameClash === 0,
             'one international name per signature' => count($byIntl) === count($bySig) && $intlClash === 0,
             'no undefined combination carries the name of a defined colour' => $keyMismatch === 0,

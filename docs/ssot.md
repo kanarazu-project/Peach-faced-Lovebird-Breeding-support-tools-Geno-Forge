@@ -64,7 +64,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / inject-* | JS の率の直書き、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度と PHP の phenotypeConfidence（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり）・繁殖計画の再現（全目標）・座位ごとの遺伝様式（出典の本文から書いた表 `REF_MODES` と、本番が遺伝子型に当てた見た目の突き合わせ）・連鎖の相の推定（乱数 500 例。親と子の記録から、順序つきの染色体の組を数え上げる）・記録の種類（手入力・「不明」の一覧つきの登録データ・一覧なしの旧い登録データ）を混ぜた家系推定・相の確率を記録した親の交配・記録の「不明」の座位を羽色から読む交配（約 70 色。参照は出典の様式の表から「同じ見た目で変異アレルが最も少ない遺伝子型」を作り、本番からは色キーだけを受け取る。INO が隠すダーク（REF_HIDDEN_BY_INO）と、グリーン系で紛れるダーク・バイオレットの組（REF_LOOKALIKES、pp.554–555）は出典から書いた規則で、読み方と前提の申告を照合する）・見た目からの推定（GenotypeEstimator。参照は座位ごとに同じ見た目の遺伝子型の集合を作り、確信度 100 は候補1つ、50 は候補2つと一致することを確かめる。0 は候補2つ以上なら可。候補1つなのに 0 の座位は数えて表示する） |
-| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。検証系を変えたら手で走らせる。agent-check は `--targets` で、書き換える箇所がちょうど1つずつあるかだけを確かめる） | genetics.php の写しに誤りを37種入れ、ref-check と php-test が検出するか |
+| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。検証系を変えたら手で走らせる。agent-check は `--targets` で、書き換える箇所がちょうど1つずつあるかだけを確かめる） | genetics.php の写しに誤りを40種入れ、ref-check と php-test が検出するか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、guardian.js の INO 型、planner.js の目標・ino/pld の区別・確率（PHP の calculateOffspring と照合）、genodata.js の引き方 |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（30件）、debug_test.php・index.php のページのエラー、index.php での確率・色名 |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
@@ -85,7 +85,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | PathFinder の型 | 変異を1つずつ足す鎖だけを比べる。並行系統・戻し交配は比べない。伴性の変異1つの計画は2世代（発現オス × 任意のメスなら1世代で発現メスが出る） | 範囲を画面と README に明記。型そのものの見直しは未着手 |
 | 独立検算が共有する仮定 | 組換え率の値（本番も検算も出典の同じ頁の値を使う）、dark–parblue の率が雌雄で同じ、等頻度の事前分布、優性パイドの1因子と2因子が同じ見た目 | 一致しても確かめたことにならない。一次資料での確認が要る |
 | 二重組換えの割合 | 出典（Lovebirds Compendium p.231）の3つの値（3%・30%・33%）から 0% に決まる。直接数えた実測ではなく、33% が足し算（地図距離）なら真の値は不明。OGVZW の FAQ（2023）の「opaline–cinnamon +/- 40%」（種もデータも無し）とは合わない | 3点交雑の実測が見つかれば置き換える |
-| INO が隠す座位 | 色の署名でまとめるのはダークだけ（Compendium p.264・pp.387–388、水準 B）。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）。INO × ファロー・ダイリュート・マーブルド・パイドは、Compendium p.266 が「ユーメラニン変異どうしの組み合わせは、ほとんど見分けられない」とする（水準 B、一般の記述）。docs/evidence.md | 個別の組の見た目が確かめられたら COLOR_LOCI_HIDDEN_BY_INO に足す |
+| INO が隠す座位 | `COLOR_LOCI_HIDDEN_BY_INO` = ダーク（p.389）・ドミナントパイド（p.620）・レセッシブパイド・ダイリュート・ペールファロー・ブロンズファロー・エッジド（p.388 と p.266 からの推論。利用者の判断、2026-12-07）。見えるのはパーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモン。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）で、隠していない。docs/evidence.md 2d 節 | バイオレットの見え方が確かめられたら足す |
 | グリーン系のバイオレット | 出典（Compendium pp.551–555）で確認: 野生型のグリーンとは違って見えるが、ダーク1因子のグリーンとほとんど同じに見える。色の署名で別の色にし、逆推定で vv と結論しない現行の扱いは出典と合う | 解決（残りは上の「判断待ち」） |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 

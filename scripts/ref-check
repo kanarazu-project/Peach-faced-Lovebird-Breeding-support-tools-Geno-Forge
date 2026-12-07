@@ -59,9 +59,14 @@ def ref_look(locus, alleles):
     if mode == 'incomplete': return mutant or None
     return mutant[:1] or None
 
-# SL ino が見た目に出ている個体（ino の見た目が ino だけ）では、ダークは色を変えない。
-# 出典 p.264・pp.387–388（頁の画像で確認。docs/audit-compendium.md ISSUE-07）。パリッド・パリッドイノはここに入らない。
-REF_HIDDEN_BY_INO = ['dark']
+# SL ino が見た目に出ている個体（ino の見た目が ino だけ）で、見た目に出ない座位。パリッド・パリッドイノはここに入らない。
+# 出典 Lovebirds Compendium（頁の画像で確認。docs/evidence.md 2d 節）:
+#   dark: p.389 "Combinations with dark factors are genetically possible but produce little or no visual differences"
+#   pied_dom: p.620 "a pied ino green cannot occur in principle because what is completely yellow cannot have yellow spots"
+#   pied_rec・dilute・fallow_pale・fallow_bronze・edged: p.388 "we can only see the yellow and red psittacine in the plumage" と、
+#     これらがユーメラニン変異であること（p.266）からの推論（利用者の判断で隠す側に入れた）
+#   見える: parblue・orangeface・pale_headed（p.389・391）、opaline（p.428）、cinnamon（p.441）
+REF_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged']
 
 # グリーン系（パーブルーが見た目に出ない）で、INO が出ていない個体では、次の2組がそれぞれほとんど同じに見える。
 # 出典 Lovebirds Compendium pp.554–555（頁の画像で確認。docs/evidence.md 2c 節）:
@@ -654,13 +659,15 @@ def ref_candidates(g, sex, darkness):
     looks = {l: ref_look(l, v) for l, v in g.items()}
     cand = {l: {tuple(sorted(x)) for x in genos_of(l, sex) if ref_look(l, x) == looks[l]} for l in LOCI}
     if looks['ino'] == ('ino', 'ino'):
-        for l in REF_HIDDEN_BY_INO: cand[l] = None if darkness == 'none' else {tuple(sorted(g[l]))}
+        for l in REF_HIDDEN_BY_INO: cand[l] = None if l != 'dark' or darkness == 'none' else {tuple(sorted(g[l]))}
     pair = ref_lookalike(looks)
     if pair:
         readings = [r for r in pair if darkness == 'none' or r['dark'] == looks['dark']]
         for l in pair[0]:
             cand[l] = {tuple(sorted(x)) for x in genos_of(l, sex) if any(ref_look(l, x) == r[l] for r in readings)}
-    expressed = {l for l in REF_EUMELANIN if looks[l] is not None}
+    # ユーメラニン変異の組み合わせは、見た目に出ている座位で数える（INO に隠される座位は数えない）
+    hidden = REF_HIDDEN_BY_INO if looks['ino'] == ('ino', 'ino') else []
+    expressed = {l for l in REF_EUMELANIN if looks[l] is not None and l not in hidden}
     if len(expressed) >= 2 and expressed != REF_EUMELANIN_RECOGNISABLE:
         for l in expressed: cand[l] = None
     return cand
@@ -713,8 +720,9 @@ for cid0, sex, g in COLOUR_CASES:
     unknown = [l for l in LOCI if rng.random() < 0.4] or [rng.choice(list(LOCI))]
     truth = dict(g)
     if ino_shows:
-        # INO が出ている個体: 本当のダークはでたらめ（見た目に出ない）。ダークを不明にすれば、羽色から読めないので野生型として計算し、そう申告する
-        truth['dark'] = rng.choice(genos_of('dark', sex))
+        # INO が出ている個体: 隠される座位（REF_HIDDEN_BY_INO）の本当の値はでたらめ（見た目に出ない）。不明にすれば、羽色から読めないので
+        # 野生型として計算し、そう申告する（ダークは ino_dark_unknown、ほかは ino_hidden）
+        for l in REF_HIDDEN_BY_INO: truth[l] = rng.choice(genos_of(l, sex))
         if rng.random() < 0.7 and 'dark' not in unknown: unknown.append('dark')
     if lookalike and rng.random() < 0.7:
         # 羽色は組の1つ目。半分は本当は組の2つ目の個体（同じ羽色に見える）。
@@ -724,13 +732,16 @@ for cid0, sex, g in COLOUR_CASES:
         for l in rng.choice([('dark', 'violet'), ('dark', 'violet'), ('dark',), ('violet',)]):
             if l not in unknown: unknown.append(l)
     # 期待: 不明の座位は羽色の名前の遺伝子型（g。INO のダークは野生型）、入力した座位は本当の値（スプリットを足すこともある）
-    if ino_shows and 'dark' in unknown: final['dark'] = ref_min('dark', None, sex)
+    if ino_shows:
+        for l in REF_HIDDEN_BY_INO:
+            if l in unknown: final[l] = ref_min(l, None, sex)
     # 紛れる羽色: 記録で分かっているダーク・バイオレットと合う読み方（REF_LOOKALIKES の組）を残す。不明の座位はその読み方の遺伝子型
     readings = [{}]
     if lookalike:
         readings = [{l: ref_min(l, look, sex) for l, look in r.items() if l in unknown} for r in lookalike
                     if all(ref_look(l, truth[l]) == look for l, look in r.items() if l not in unknown)]
-    expect_asm = {'ino_dark_unknown': ino_shows and 'dark' in unknown, 'dark_or_violet': len(readings) > 1}
+    expect_asm = {'ino_dark_unknown': ino_shows and 'dark' in unknown, 'dark_or_violet': len(readings) > 1,
+                  'ino_hidden': ino_shows and any(l in unknown for l in REF_HIDDEN_BY_INO if l != 'dark')}
     for l in LOCI:
         if l in unknown:
             rec[l] = notation(l, rng.choice(genos_of(l, sex)))
@@ -970,6 +981,10 @@ for cid, (colour, unknown, expect_asm) in UNK_COLOURED.items():
 cols = [c for c, _, _ in UNK_COLOURED.values()]
 check('14. 「不明」の座位を記録の羽色から読む: グリーン以外の羽色が 20 色以上', len(set(cols) - {'green'}) >= 20, str(sorted(set(cols))))
 check('14. バイオレットの羽色を含む', any('violet' in c for c in cols), str(sorted(set(cols))))
+for cid, (colour, unknown, expect_asm) in UNK_COLOURED.items():
+    check('14. INO の個体で、ダーク以外の隠される座位（パイドなど）を不明にしたとき: 野生型として計算し、前提に載る（それ以外は載らない）',
+          ('ino_hidden' in R['crosses'][cid]['assumptions']) == expect_asm['ino_hidden'], f'{cid} {colour} 不明 {unknown} 前提 {R["crosses"][cid]["assumptions"]}')
+check('14. INO の個体で、ダーク以外の隠される座位を不明にした例を含む', sum(e['ino_hidden'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
 check('14. INO の個体でダークを不明にした例を含む', sum(e['ino_dark_unknown'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
 check('14. バイオレット1因子と紛れて、2通りを平均する例を含む', sum(e['dark_or_violet'] for _, _, e in UNK_COLOURED.values()) >= 5, '')
 check('14. 紛れる羽色で、記録したダークかバイオレットから読み方が1つに決まる例を含む',

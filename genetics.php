@@ -346,7 +346,8 @@ final class AgapornisLoci
     {
         $loci = self::genotypeData()['loci'];
         $expressed = [];
-        foreach (self::EUMELANIN_LOCI as $l) {
+        $hidden = self::lociHiddenByIno($genotype);   // INO に隠される座位は見た目に出ないので数えない
+        foreach (array_diff(self::EUMELANIN_LOCI, $hidden) as $l) {
             $g = isset($genotype[$l]) ? self::canonicalGenotype($l, (string)$genotype[$l]) : null;
             if ($g !== null && ($loci[$l]['genotypes'][$g]['phenoForm'] ?? null) !== null) $expressed[] = $l;
         }
@@ -448,8 +449,24 @@ final class AgapornisLoci
      */
     public const RECORD_PHASE_WEIGHTS = 'phase_weights';
 
-    /** 色の判定で、INO の発現に隠される座位（INO の色は濃さで名前が変わらない） */
-    private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];
+    /**
+     * INO（SL ino）の発現に隠される座位。色の判定（署名）・見た目からの推定・家系推定の観察で、INO の個体ではこの座位を見た目から読まない。
+     * 出典 Lovebirds Compendium（docs/evidence.md 2d 節。頁の画像で確認）:
+     * - dark: p.389 "Combinations with dark factors are genetically possible but produce little or no visual differences"
+     * - pied_dom: p.620 "a pied ino green cannot occur in principle because what is completely yellow cannot have yellow spots"
+     * - pied_rec・dilute・fallow_pale・fallow_bronze・edged: p.388 "we can only see the yellow and red psittacine in the plumage" と、
+     *   これらがユーメラニン変異であること（p.266）からの推論（直接の記述は無い。利用者の判断で隠す側に入れた、2026-12-07）
+     * 見える座位（p.388–391・428・441）: parblue・orangeface・pale_headed・opaline・cinnamon。violet は記述が無く、ここに入れていない。
+     */
+    private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged'];
+
+    /** 遺伝子型で INO（SL ino の見た目が ino だけ）が出ていれば、COLOR_LOCI_HIDDEN_BY_INO。出ていなければ空 */
+    public static function lociHiddenByIno(array $genotype): array
+    {
+        $g = isset($genotype['ino']) ? self::canonicalGenotype('ino', (string)$genotype['ino']) : null;
+        $form = $g === null ? null : (self::genotypeData()['loci']['ino']['genotypes'][$g]['phenoForm'] ?? null);
+        return $form !== null && array_unique(self::splitGenotype('ino', $form) ?? []) === [self::COLOR_NAME_INO_ALLELE] ? self::COLOR_LOCI_HIDDEN_BY_INO : [];
+    }
 
     /** INO 型の表示の優先順（健康評価の文言で、両親のうちより白い系統を示す） */
     private const INO_TYPE_PRIORITY = ['pure_white', 'creamino', 'creamino_seagreen', 'lutino'];
@@ -516,7 +533,9 @@ final class AgapornisLoci
             return $loci[$l]['genotypes'][$i['phenoForm']]['alleles'] ?? [];
         };
         $parts = [];
+        $hidden = self::lociHiddenByIno($genotype);   // INO に隠される座位は名前に出さない
         foreach (self::INTL_NAME_PARTS as $p) {
+            if (in_array($p['locus'], $hidden, true)) continue;
             $al = $look($p['locus']);
             $hits = count(array_filter($al, fn($a) => $a === $p['allele']));
             if ($al && match ($p['mode']) { 'any' => $hits > 0, 'het' => $hits > 0 && $hits < count($al), default => $hits === count($al) }) $parts[] = $p['name'];
@@ -783,7 +802,8 @@ final class AgapornisLoci
             $parts[] = [
                 'locus' => $part['locus'],
                 'genotypes' => $withAllele($part['locus'], $part['allele'], $part['mode']),
-                'noIno' => $part['noIno'] ?? false,
+                // INO に隠される座位（COLOR_LOCI_HIDDEN_BY_INO）の名前も、INO の発現時は付けない（見た目に出ないので）
+                'noIno' => ($part['noIno'] ?? false) || in_array($part['locus'], self::COLOR_LOCI_HIDDEN_BY_INO, true),
                 'parblueOnly' => $part['parblueOnly'] ?? false,
                 'eye' => $part['eye'] ?? null,
                 'name' => ['ja' => $part['ja'], 'en' => $part['en']],
@@ -3098,6 +3118,9 @@ class GeneticsCalculator
             $assumptions[] = ['code' => 'dark_or_violet', 'parent' => $side,
                 'value' => implode(' ', array_map(fn($l) => $geno[$l], array_keys($lookalike))), 'to' => implode(' ', $lookalike)];
         }
+        // INO の色: ダーク以外の隠される座位（パイドなど）も見た目に出ないので、羽色からは野生型として読む。そう申告する
+        $hidden = array_values(array_diff(AgapornisLoci::lociHiddenByIno($geno), ['dark']));
+        if ($hidden) $assumptions[] = ['code' => 'ino_hidden', 'parent' => $side, 'loci' => $hidden];
         if (AgapornisLoci::eumelaninCombination($geno)) $assumptions[] = ['code' => 'eumelanin_combination', 'parent' => $side];
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
         return $geno;
@@ -3800,6 +3823,7 @@ class GeneticsCalculator
         }
         foreach ($colourAssumptions as $a) {
             if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;
+            if ($a['code'] === 'ino_hidden' && ($l = array_values(array_intersect($a['loci'], $unknown)))) $assumptions[] = ['loci' => $l] + $a;
             if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;
         }
         $assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];
