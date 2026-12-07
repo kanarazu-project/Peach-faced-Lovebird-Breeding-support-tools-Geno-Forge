@@ -2933,6 +2933,25 @@ if ($runTests) {
         }
         $codes4 = array_column($r4['assumptions'] ?? [], 'code');
         $r5 = $calc->calculateOffspring(['f_mode' => 'genotype', 'm_mode' => 'fromdb', 'm_db_genotype' => json_encode($wild('female')), 'm_db_baseColor' => 'lutino', 'no_filter' => 1]);
+        // 羽色から読めない・紛れる座位: INO の羽色のダークは見た目に出ない（野生型で計算し申告）。バイオレットのアクアはバイオレット1因子と読む。
+        // ダーク1因子のグリーンでダークを不明にすると、バイオレット1因子のグリーンと紛れる（Compendium pp.554–555）ので申告する
+        $byColour = AgapornisLoci::genotypeData()['byColor'];
+        $share = function (array $r, string $locus) use ($calc) {   // 子のうち、その座位が野生型でない割合
+            $p = 0.0;
+            foreach ($r['genotype'] as $row) {
+                $g = $calc->convertToGenotypeArrayV7($row['genotype'], $row['sex']);
+                if (empty(AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$g[$locus]]['wild'])) $p += $row['probability'];
+            }
+            return $p;
+        };
+        $damCross = fn(array $rec, string $colour, string $sireColour) => $calc->calculateOffspring(['m_mode' => 'fromdb', 'm_db_genotype' => json_encode($rec),
+            'm_db_baseColor' => $colour, 'f_mode' => 'genotype', 'no_filter' => 1] + array_combine(
+                array_map(fn($l) => 'f_' . GeneticsCalculator::LOCUS_FIELDS[$l], array_keys($byColour[$sireColour]['male'])), array_values($byColour[$sireColour]['male'])));
+        $r6 = $damCross($wild('female') + [$key => ['dark']], 'lutino', 'green');
+        $r7 = $damCross($wild('female') + [$key => ['violet']], 'violet_aqua', 'aqua');
+        $r8 = $damCross($wild('female') + [$key => ['dark', 'violet']], 'darkgreen', 'green');
+        $r9 = $damCross(['dark' => $byColour['darkgreen']['female']['dark']] + $wild('female') + [$key => ['violet']], 'darkgreen', 'green');
+        $codes = fn(array $r) => array_column($r['assumptions'] ?? [], 'code');
         $checks = [
             'recorded ++ at parblue: an aqua chick is a contradiction' => $c1['consistent'] === false,
             'parblue recorded unknown: no contradiction' => $c2['consistent'] === true,
@@ -2940,6 +2959,10 @@ if ($runTests) {
             'calculator: unknown ino on a lutino hen is read from the colour (all sons split)' => abs($sonsSplit - 0.5) < 1e-9,
             'calculator: the assumption names the unknown loci' => in_array('record_unknown_loci', $codes4, true) && !in_array('record_as_entered', $codes4, true),
             'calculator: old record still says it is used as entered' => in_array('record_as_entered', array_column($r5['assumptions'] ?? [], 'code'), true),
+            'lutino hen, dark unknown: no dark chicks from a green cock, and it says the dark is not visible' => abs($share($r6, 'dark')) < 1e-12 && in_array('ino_dark_unknown', $codes($r6), true),
+            'violet aqua hen, violet unknown: half the chicks of an aqua cock carry violet' => abs($share($r7, 'violet') - 0.5) < 1e-12,
+            'dark green hen, dark and violet unknown: it says the colour may be single violet' => in_array('dark_not_violet', $codes($r8), true) && abs($share($r8, 'dark') - 0.5) < 1e-12,
+            'dark green hen, dark entered, violet unknown: no such note' => !in_array('dark_not_violet', $codes($r9), true) && abs($share($r9, 'violet')) < 1e-12,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
