@@ -150,7 +150,7 @@ $guardian_translations = [
     'pallid_limit_warning' => 'Pallid line inbreeding gen {gen} - Limit next generation',
     'pallid_limit_detail' => 'Introducing different bloodline is mandatory for offspring',
     'pallid_limit_action' => 'Please introduce Pallid birds from a different bloodline',
-    'pallid_limit_action_plan' => 'Plan to acquire Pallid birds from different bloodline',
+    'pallid_limit_action_plan' => 'Plan to acquire Pallid birds from different bloodline before next breeding',
     
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow line inbreeding gen {gen} - Weakness fixation risk',
@@ -237,22 +237,22 @@ $guardian_translations = [
     'risk_safe' => 'Sicher',
     
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type}-Linie Inzucht Gen {gen} - Immunkollapsgefahr',
-    'ino_limit_warning' => '{type}-Linie Inzucht Gen {gen} - Limit nächste Generation erreicht',
+    'ino_limit_exceeded' => '{type}-Linie Inzucht Generation {gen} - Immunkollapsgefahr',
+    'ino_limit_warning' => '{type}-Linie Inzucht Generation {gen} - Limit nächste Generation erreicht',
     'ino_limit_detail' => 'Einführung anderer Blutlinie für Nachkommen obligatorisch',
     'ino_limit_action' => 'Bitte führen Sie {type}-Vögel aus anderer Blutlinie ein',
     'ino_limit_action_plan' => 'Planen Sie den Erwerb von {type}-Vögeln aus anderer Blutlinie vor der nächsten Zucht',
     
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid-Linie Inzucht Gen {gen} - Schwächerisiko',
-    'pallid_limit_warning' => 'Pallid-Linie Inzucht Gen {gen} - Limit nächste Generation',
+    'pallid_limit_exceeded' => 'Pallid-Linie Inzucht Generation {gen} - Schwächerisiko',
+    'pallid_limit_warning' => 'Pallid-Linie Inzucht Generation {gen} - Limit nächste Generation',
     'pallid_limit_detail' => 'Einführung anderer Blutlinie für Nachkommen obligatorisch',
     'pallid_limit_action' => 'Bitte führen Sie Pallid-Vögel aus anderer Blutlinie ein',
     'pallid_limit_action_plan' => 'Planen Sie den Erwerb von Pallid-Vögeln aus anderer Blutlinie',
     
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow-Linie Inzucht Gen {gen} - Schwächefixierungsrisiko',
-    'fallow_limit_warning' => 'Fallow-Linie Inzucht Gen {gen} - Limit nächste Generation',
+    'fallow_limit_exceeded' => 'Fallow-Linie Inzucht Generation {gen} - Schwächefixierungsrisiko',
+    'fallow_limit_warning' => 'Fallow-Linie Inzucht Generation {gen} - Limit nächste Generation',
     'fallow_limit_detail' => 'Risiko der Schwächefixierung',
     'fallow_limit_action' => 'Bitte führen Sie Fallow-Vögel aus anderer Blutlinie ein',
     'fallow_limit_action_plan' => 'Erwägen Sie den Erwerb von Fallow-Vögeln aus anderer Blutlinie',
@@ -260,7 +260,7 @@ $guardian_translations = [
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'DF×DF Zucht - Größenreduktionsrisiko',
     'dark_df_detail' => 'Alle Nachkommen werden DF (D/D) mit Größenreduktionstendenz',
-    'dark_df_action' => 'Empfehlen Sie die Einführung von SF/Light-Vögeln',
+    'dark_df_action' => 'Einführung von SF/Light-Vögeln empfohlen',
     
     // --- 近交係数チェック ---
     'f_critical_message' => 'Inzuchtkoeffizient F={f}% - Zuchtverbot',
@@ -268,10 +268,10 @@ $guardian_translations = [
     'f_critical_action' => 'Bitte führen Sie Vögel aus völlig anderer Blutlinie ein',
     'f_high_message' => 'Inzuchtkoeffizient F={f}% - Hohes Risiko',
     'f_high_detail' => 'Entspricht Halbgeschwistern',
-    'f_high_action' => 'Dringend empfohlen andere Blutlinie einzuführen',
+    'f_high_action' => 'Einführung einer anderen Blutlinie dringend empfohlen',
     'f_moderate_message' => 'Inzuchtkoeffizient F={f}%',
     'f_moderate_detail' => 'Entspricht Cousins',
-    'f_moderate_action' => 'Kontinuierliche Blutlinienführung erforderlich',
+    'f_moderate_action' => 'Kontinuierliches Blutlinienmanagement erforderlich',
     
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Multi-Split-Zucht ({m}×{f})',
@@ -279,7 +279,7 @@ $guardian_translations = [
     'multi_split_action' => 'Zielmerkmal eingrenzen und schrittweise fixieren',
     
     // --- 一般形質制限 ---
-    'general_limit_message' => 'Allgemeine Merkmale Gen {gen}',
+    'general_limit_message' => 'Allgemeine Merkmale Generation {gen}',
     'general_limit_detail' => 'Mögliche Vitalitätsabnahme',
     'general_limit_action' => 'Erwägen Sie eine Auffrischung der gesamten Blutlinie',
     
@@ -300,7 +300,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
     'color_pure_white' => 'Reinweiß',
     'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagrün',
+    'color_creamino_seagreen' => 'Creamino Seagreen',
     'color_lutino' => 'Lutino',
     
     // --- 確定/推定ステータス ---
@@ -358,11 +358,11 @@ $guardian_translations = [
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Élevage DF×DF - Risque de réduction de taille',
     'dark_df_detail' => 'Toute la descendance sera DF (D/D) avec tendance à la réduction de taille',
-    'dark_df_action' => 'Recommandé d\'introduire des oiseaux SF/Light',
+    'dark_df_action' => 'Recommandé d\'introduire des oiseaux SF/Clair',
     
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coefficient de consanguinité F={f}% - Niveau d\'interdiction de reproduction',
-    'f_critical_detail' => 'Équivalent à parent-enfant ou frères/sœurs complets',
+    'f_critical_detail' => 'Équivalent à parent-enfant ou pleins frères/sœurs',
     'f_critical_action' => 'Veuillez introduire des oiseaux d\'une lignée complètement différente',
     'f_high_message' => 'Coefficient de consanguinité F={f}% - Risque élevé',
     'f_high_detail' => 'Équivalent à demi-frères/sœurs',
@@ -372,7 +372,7 @@ $guardian_translations = [
     'f_moderate_action' => 'Gestion continue de la lignée requise',
     
     // --- 多重スプリット交配 ---
-    'multi_split_message' => 'Élevage multi-split ({m}×{f})',
+    'multi_split_message' => 'Accouplement multi-porteurs ({m}×{f})',
     'multi_split_detail' => 'Risque de résultats imprévisibles ou d\'individus faibles',
     'multi_split_action' => 'Affiner les traits cibles et fixer progressivement',
     
@@ -470,7 +470,7 @@ $guardian_translations = [
     'f_moderate_action' => 'Richiesta gestione continua della linea',
     
     // --- 多重スプリット交配 ---
-    'multi_split_message' => 'Allevamento multi-split ({m}×{f})',
+    'multi_split_message' => 'Allevamento multi-portatore ({m}×{f})',
     'multi_split_detail' => 'Rischio di risultati imprevedibili o individui deboli',
     'multi_split_action' => 'Restringere i tratti obiettivo e fissare gradualmente',
     
@@ -515,7 +515,7 @@ $guardian_translations = [
     'bv_sex_male' => 'Por favor especifique un macho como padre',
     'bv_sex_female' => 'Por favor especifique una hembra como madre',
     'bv_same_bird' => 'Mismo individuo',
-    'bv_pedigree_conflict' => 'No se puede colocar este ave. Por favor modifique manualmente los datos del pedigrí.',
+    'bv_pedigree_conflict' => 'No se puede colocar esta ave. Por favor modifique manualmente los datos del pedigrí.',
     
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Debilidad inmune por deficiencia de melanina (Lutino/Creamino/Blanco puro)',
@@ -568,7 +568,7 @@ $guardian_translations = [
     'f_moderate_action' => 'Requiere gestión continua de línea',
     
     // --- 多重スプリット交配 ---
-    'multi_split_message' => 'Cría multi-split ({m}×{f})',
+    'multi_split_message' => 'Cría multi-portador ({m}×{f})',
     'multi_split_detail' => 'Riesgo de resultados impredecibles o individuos débiles',
     'multi_split_action' => 'Reducir rasgos objetivo y fijar gradualmente',
     
@@ -609,9 +609,9 @@ $guardian_translations = [
 'id' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Perkawinan berbahaya. Penurunan tingkat kelangsungan hidup tidak dapat dihindari.',
-    'bv_warning' => 'Perkawinan ini dilarang dalam peternakan murni',
+    'bv_warning' => 'Perkawinan ini dilarang dalam pembiakan kuda pacu (Thoroughbred)',
     'bv_sex_male' => 'Silakan tentukan jantan sebagai ayah',
-    'bv_sex_female' => 'Silakan tentukan betina sebagai induk',
+    'bv_sex_female' => 'Silakan tentukan betina sebagai ibu',
     'bv_same_bird' => 'Individu yang sama',
     'bv_pedigree_conflict' => 'Tidak dapat menempatkan burung ini. Silakan ubah data silsilah secara manual.',
 
@@ -633,7 +633,7 @@ $guardian_translations = [
     'ino_limit_warning' => 'Garis {type} inbreeding gen {gen} - Batas tercapai generasi berikutnya',
     'ino_limit_detail' => 'Memasukkan garis keturunan berbeda wajib untuk keturunan',
     'ino_limit_action' => 'Silakan masukkan burung {type} dari garis keturunan berbeda',
-    'ino_limit_action_plan' => 'Rencanakan untuk mendapatkan burung {type} dari garis keturunan berbeda sebelum peternakan berikutnya',
+    'ino_limit_action_plan' => 'Rencanakan untuk mendapatkan burung {type} dari garis keturunan berbeda sebelum perkawinan berikutnya',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Garis Pallid inbreeding gen {gen} - Risiko kelemahan',
@@ -650,23 +650,23 @@ $guardian_translations = [
     'fallow_limit_action_plan' => 'Pertimbangkan untuk mendapatkan burung Fallow dari garis keturunan berbeda',
 
     // --- ダークDF蓄積チェック ---
-    'dark_df_message' => 'Peternakan DF×DF - Risiko pengurangan ukuran',
+    'dark_df_message' => 'Perkawinan DF×DF - Risiko pengurangan ukuran',
     'dark_df_detail' => 'Semua keturunan akan DF (D/D) dengan kecenderungan pengurangan ukuran',
     'dark_df_action' => 'Disarankan memasukkan burung SF/Light',
 
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Koefisien inbreeding F={f}% - Level larangan peternakan',
+    'f_critical_message' => 'Koefisien inbreeding F={f}% - Level larangan perkawinan',
     'f_critical_detail' => 'Setara dengan orang tua-anak atau saudara kandung penuh',
     'f_critical_action' => 'Silakan masukkan burung dari garis keturunan yang benar-benar berbeda',
     'f_high_message' => 'Koefisien inbreeding F={f}% - Risiko tinggi',
-    'f_high_detail' => 'Setara dengan saudara tiri',
+    'f_high_detail' => 'Setara dengan saudara seayah/seibu',
     'f_high_action' => 'Sangat disarankan memasukkan garis keturunan berbeda',
     'f_moderate_message' => 'Koefisien inbreeding F={f}%',
     'f_moderate_detail' => 'Setara dengan sepupu',
     'f_moderate_action' => 'Diperlukan manajemen garis keturunan berkelanjutan',
 
     // --- 多重スプリット交配 ---
-    'multi_split_message' => 'Peternakan multi-split ({m}×{f})',
+    'multi_split_message' => 'Perkawinan multi-split ({m}×{f})',
     'multi_split_detail' => 'Risiko hasil tak terduga atau individu lemah',
     'multi_split_action' => 'Persempit sifat target dan fiksasi secara bertahap',
 
@@ -676,8 +676,8 @@ $guardian_translations = [
     'general_limit_action' => 'Pertimbangkan untuk menyegarkan seluruh garis keturunan',
 
     // --- サマリー ---
-    'summary_blocked' => '⛔ Peternakan tidak disarankan: {msg}',
-    'summary_no_breed' => 'Peternakan tidak disarankan',
+    'summary_blocked' => '⛔ Perkawinan tidak disarankan: {msg}',
+    'summary_no_breed' => 'Perkawinan tidak disarankan',
     'summary_caution' => 'Perhatian',
     'summary_high' => '⚠️ Risiko tinggi: {msg}',
     'summary_moderate' => '⚡ Perlu perhatian',
@@ -707,11 +707,11 @@ $guardian_translations = [
 'th' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'การจับคู่อันตราย อัตราการรอดชีวิตลดลงอย่างหลีกเลี่ยงไม่ได้',
-    'bv_warning' => 'การจับคู่นี้ห้ามในการเพาะพันธุ์แท้',
+    'bv_warning' => 'การจับคู่นี้ต้องห้ามในการเพาะพันธุ์ม้าแข่งพันธุ์แท้',
     'bv_sex_male' => 'กรุณาระบุตัวผู้เป็นพ่อพันธุ์',
     'bv_sex_female' => 'กรุณาระบุตัวเมียเป็นแม่พันธุ์',
     'bv_same_bird' => 'นกตัวเดียวกัน',
-    'bv_pedigree_conflict' => 'ไม่สามารถวางนกนี้ได้ กรุณาแก้ไขข้อมูลสายพันธุ์ด้วยตนเอง',
+    'bv_pedigree_conflict' => 'ไม่สามารถวางนกนี้ได้ กรุณาแก้ไขข้อมูลพงศาวลีด้วยตนเอง',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากขาดเมลานิน (Lutino/Creamino/Pure White)',
@@ -729,23 +729,23 @@ $guardian_translations = [
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => 'สาย {type} ผสมเลือดชิดรุ่นที่ {gen} - เสี่ยงภูมิคุ้มกันล่มสลาย',
     'ino_limit_warning' => 'สาย {type} ผสมเลือดชิดรุ่นที่ {gen} - ถึงขีดจำกัดรุ่นถัดไป',
-    'ino_limit_detail' => 'จำเป็นต้องนำเข้าสายพันธุ์ต่างสำหรับลูกหลาน',
-    'ino_limit_action' => 'กรุณานำเข้านก {type} จากสายพันธุ์ต่าง',
-    'ino_limit_action_plan' => 'วางแผนหานก {type} จากสายพันธุ์ต่างก่อนการเพาะพันธุ์ถัดไป',
+    'ino_limit_detail' => 'จำเป็นต้องนำเข้าสายพันธุ์อื่นสำหรับลูกหลาน',
+    'ino_limit_action' => 'กรุณานำเข้านก {type} จากสายพันธุ์อื่น',
+    'ino_limit_action_plan' => 'วางแผนหานก {type} จากสายพันธุ์อื่นก่อนการเพาะพันธุ์ถัดไป',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'สาย Pallid ผสมเลือดชิดรุ่นที่ {gen} - เสี่ยงอ่อนแอ',
     'pallid_limit_warning' => 'สาย Pallid ผสมเลือดชิดรุ่นที่ {gen} - ขีดจำกัดรุ่นถัดไป',
-    'pallid_limit_detail' => 'จำเป็นต้องนำเข้าสายพันธุ์ต่างสำหรับลูกหลาน',
-    'pallid_limit_action' => 'กรุณานำเข้านก Pallid จากสายพันธุ์ต่าง',
-    'pallid_limit_action_plan' => 'วางแผนหานก Pallid จากสายพันธุ์ต่าง',
+    'pallid_limit_detail' => 'จำเป็นต้องนำเข้าสายพันธุ์อื่นสำหรับลูกหลาน',
+    'pallid_limit_action' => 'กรุณานำเข้านก Pallid จากสายพันธุ์อื่น',
+    'pallid_limit_action_plan' => 'วางแผนหานก Pallid จากสายพันธุ์อื่น',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'สาย Fallow ผสมเลือดชิดรุ่นที่ {gen} - เสี่ยงตรึงความอ่อนแอ',
     'fallow_limit_warning' => 'สาย Fallow ผสมเลือดชิดรุ่นที่ {gen} - ขีดจำกัดรุ่นถัดไป',
     'fallow_limit_detail' => 'เสี่ยงตรึงความอ่อนแอ',
-    'fallow_limit_action' => 'กรุณานำเข้านก Fallow จากสายพันธุ์ต่าง',
-    'fallow_limit_action_plan' => 'พิจารณาหานก Fallow จากสายพันธุ์ต่าง',
+    'fallow_limit_action' => 'กรุณานำเข้านก Fallow จากสายพันธุ์อื่น',
+    'fallow_limit_action_plan' => 'พิจารณาหานก Fallow จากสายพันธุ์อื่น',
 
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'เพาะพันธุ์ DF×DF - เสี่ยงขนาดลดลง',
@@ -758,7 +758,7 @@ $guardian_translations = [
     'f_critical_action' => 'กรุณานำเข้านกจากสายพันธุ์ที่ไม่เกี่ยวข้องโดยสิ้นเชิง',
     'f_high_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ความเสี่ยงสูง',
     'f_high_detail' => 'เทียบเท่าพี่น้องต่างบิดาหรือมารดา',
-    'f_high_action' => 'แนะนำอย่างยิ่งให้นำเข้าสายพันธุ์ต่าง',
+    'f_high_action' => 'แนะนำอย่างยิ่งให้นำเข้าสายพันธุ์อื่น',
     'f_moderate_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}%',
     'f_moderate_detail' => 'เทียบเท่าลูกพี่ลูกน้อง',
     'f_moderate_action' => 'ต้องการการจัดการสายพันธุ์อย่างต่อเนื่อง',
@@ -771,7 +771,7 @@ $guardian_translations = [
     // --- 一般形質制限 ---
     'general_limit_message' => 'ลักษณะทั่วไปรุ่นที่ {gen}',
     'general_limit_detail' => 'อาจมีความมีชีวิตชีวาลดลง',
-    'general_limit_action' => 'พิจารณาเติมสายพันธุ์ทั้งหมด',
+    'general_limit_action' => 'พิจารณาเติมเลือดใหม่ให้ทั้งสายพันธุ์',
 
     // --- サマリー ---
     'summary_blocked' => '⛔ ไม่แนะนำให้เพาะพันธุ์: {msg}',
@@ -815,7 +815,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Sistema imunológico enfraquecido devido à deficiência de melanina (Lutino/Creamino/Branco Puro)',
     'hg_pallid_reason' => 'Sistema imunológico enfraquecido devido à redução de melanina',
     'hg_fallow_reason' => 'Fraqueza devido à anormalidade na síntese de melanina',
-    'hg_dark_df_reason' => 'Possível aumento de anormalidades no metabolismo devido ao duplo fator escuro',
+    'hg_dark_df_reason' => 'Redução do porte e diminuição da capacidade reprodutiva',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Seguro',
@@ -899,9 +899,9 @@ $guardian_translations = [
 'nl' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Gevaarlijke paring. Onvermijdelijke afname van overlevingspercentage.',
-    'bv_warning' => 'Deze paring is verboden bij rasechte fok.',
-    'bv_sex_male' => 'Geef een mannetje op als vader.',
-    'bv_sex_female' => 'Geef een vrouwtje op als moeder.',
+    'bv_warning' => 'Deze paring is verboden in de volbloedfokkerij',
+    'bv_sex_male' => 'Geef een man op als vader',
+    'bv_sex_female' => 'Geef een pop op als moeder',
     'bv_same_bird' => 'Dezelfde vogel',
     'bv_pedigree_conflict' => 'Kon deze vogel niet positioneren. Pas de stamboomgegevens handmatig aan.',
 
@@ -909,7 +909,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Verzwakt immuunsysteem door melaninedeficiëntie (Lutino/Creamino/Puur Wit)',
     'hg_pallid_reason' => 'Verzwakt immuunsysteem door verminderde melanine',
     'hg_fallow_reason' => 'Zwakte door abnormale melaninesynthese',
-    'hg_dark_df_reason' => 'Mogelijke toename van stofwisselingsafwijkingen door dubbele donkerfactor',
+    'hg_dark_df_reason' => 'Kleiner formaat en verminderd fokvermogen',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Veilig',
@@ -993,7 +993,7 @@ $guardian_translations = [
 'tl' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Mapanganib na pagpapares. Hindi maiiwasang pagbaba ng survival rate.',
-    'bv_warning' => 'Ang pagpapares na ito ay ipinagbabawal sa purebred breeding.',
+    'bv_warning' => 'Ang pagpapares na ito ay ipinagbabawal sa pagpapalahi ng thoroughbred',
     'bv_sex_male' => 'Pakitukoy ang lalaki bilang ama.',
     'bv_sex_female' => 'Pakitukoy ang babae bilang ina.',
     'bv_same_bird' => 'Parehong ibon',
@@ -1003,7 +1003,7 @@ $guardian_translations = [
     'hg_ino_reason' => 'Mahinang immune system dahil sa kakulangan ng melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Mahinang immune system dahil sa nabawasang melanin',
     'hg_fallow_reason' => 'Kahinaan dahil sa abnormal na melanin synthesis',
-    'hg_dark_df_reason' => 'Posibleng pagtaas ng metabolic abnormalities dahil sa double dark factor',
+    'hg_dark_df_reason' => 'Pagliit ng katawan at paghina ng kakayahang magpalahi',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Ligtas',
