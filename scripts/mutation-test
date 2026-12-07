@@ -39,6 +39,11 @@ MUTANTS = [
     ('紛れる羽色の2通りの重みを 7:3 にする', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[0.7, $geno], [0.3, array_merge($geno, $lookalike)]];"),
     ('バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす', "        'Dd|Vv' => ['dark' => 'dd', 'violet' => 'VV'],\n", ""),
     ('見た目からの推定で、紛れる羽色のバイオレットを2通りにしない（ダークだけ）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if ($lookalike !== null && $locusKey === 'dark' && isset($lookalike[$locusKey])) {"),
+    ('見た目からの推定で、紛れる見た目を扱わない（ダークもバイオレットも確定）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if (false) {"),
+    ('見た目からの推定で、INO の色のダークを確定とする', "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [0, false, []];", "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [100, true, []];"),
+    ('見た目からの推定で、ユーメラニン変異の組み合わせの座位を決められるとする', "if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];", ""),
+    ('見た目からの推定で、優性の Pi+ / PiPi を確定とする', "return count($same) > 1 ? [50, false, $same] : [100, true, []];", "return [100, true, []];"),
+    ('見た目からの推定で、劣性が出ていないオスを野生型で確定とする', "        return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない", "        return [100, true, []];"),
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", ""),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()

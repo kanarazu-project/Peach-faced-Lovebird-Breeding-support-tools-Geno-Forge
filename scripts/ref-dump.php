@@ -66,6 +66,13 @@ foreach ($req['colours'] ?? [] as $id => $g) {
     $out['colours'][$id] = in_array(null, $canon, true) ? null : AgapornisLoci::findColorKey($canon);
 }
 // 連鎖の相の推定: 個体・父・母・子（と相手）の記録 → 組ごとの並べ方の事後確率
+// 見た目からの推定（GenotypeEstimator）: 座位ごとに [座位, アレル, 確信度, 見た目が同じ候補のアレル]。遺伝子型の文字列は本番の読み方でアレルに分ける
+$est = new GenotypeEstimator();
+foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
+    $r = $est->estimate($sex, $colour, 'black', $darkness, false);
+    $out['estimates'][$id] = isset($r['error']) ? null : array_map(fn($l) => [$l['locusKey'], AgapornisLoci::splitGenotype($l['locusKey'], $l['genotype']),
+        $l['confidence'], array_map(fn($g) => AgapornisLoci::splitGenotype($l['locusKey'], $g), $l['alternatives'])], $r['loci']);
+}
 foreach ($req['phases'] ?? [] as $id => $c) {
     $out['phases'][$id] = $calc->phasePosterior($c['bird'], $c['sire'] ?? null, $c['dam'] ?? null, $c['children'] ?? []);
 }

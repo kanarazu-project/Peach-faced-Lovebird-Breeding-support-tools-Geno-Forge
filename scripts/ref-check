@@ -639,6 +639,63 @@ for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male
             COLOUR_REQ[cid] = {l: notation(l, v) for l, v in g.items()}
             COLOUR_CASES.append((cid, sex, g))
 COLOURS = php({'colours': COLOUR_REQ}).get('colours', {})
+COLOUR_CASES_FOR_EST = list(COLOUR_CASES)
+# ================= 15. 見た目からの推定（GenotypeEstimator）の照合 =================
+# 参照: 参照が作った遺伝子型 g と、座位ごとに同じ見た目になる遺伝子型の集合（候補）を、出典から書いた様式（ref_look）だけで作る。
+#   - INO が出ている個体のダーク（REF_HIDDEN_BY_INO）は見た目に出ない → 決められない
+#   - 紛れる見た目（REF_LOOKALIKES の組の1つ目の色名）では、ダークとバイオレットの候補に組の2つ目も入る（濃さ欄で sf を入れたら、ダークは入力どおり）
+#   - ユーメラニン変異どうしの組み合わせ（REF_EUMELANIN、p.266。乗換えで成り立つ cinnamon と ino 座位の組は例外、p.267）→ その座位は決められない
+# 本番の確信度 100 は「候補が1つで、それが本番の遺伝子型」、50 は「候補が本番の2つの候補とちょうど同じ」でなければ NG（本当より確かだと言わない）。
+# 本番の 0（決められない）は、候補が2つ以上か「決められない」のときに合う。候補が1つなのに 0 のもの（本番が慎重すぎる）は NG にせず数える。
+REF_EUMELANIN = {'ino', 'cinnamon', 'fallow_pale', 'fallow_bronze', 'dilute', 'edged', 'pied_dom', 'pied_rec'}
+REF_EUMELANIN_RECOGNISABLE = {'cinnamon', 'ino'}
+def ref_candidates(g, sex, darkness):
+    """座位 → 候補（アレルを並べ替えた組の集合）。決められない座位は None"""
+    looks = {l: ref_look(l, v) for l, v in g.items()}
+    cand = {l: {tuple(sorted(x)) for x in genos_of(l, sex) if ref_look(l, x) == looks[l]} for l in LOCI}
+    if looks['ino'] == ('ino', 'ino'):
+        for l in REF_HIDDEN_BY_INO: cand[l] = None if darkness == 'none' else {tuple(sorted(g[l]))}
+    pair = ref_lookalike(looks)
+    if pair:
+        readings = [r for r in pair if darkness == 'none' or r['dark'] == looks['dark']]
+        for l in pair[0]:
+            cand[l] = {tuple(sorted(x)) for x in genos_of(l, sex) if any(ref_look(l, x) == r[l] for r in readings)}
+    expressed = {l for l in REF_EUMELANIN if looks[l] is not None}
+    if len(expressed) >= 2 and expressed != REF_EUMELANIN_RECOGNISABLE:
+        for l in expressed: cand[l] = None
+    return cand
+EST_REQ, EST_CASES = {}, []
+for cid0, sex, g in COLOUR_CASES_FOR_EST:
+    colour = COLOURS.get(cid0)
+    if not colour: continue
+    # 濃さ欄: ふだんは none。ダーク1因子の個体では sf も（利用者がダーク1因子だと入れた場合）
+    for darkness in ['none'] + (['sf'] if ref_look('dark', g['dark']) == ('D',) else []):
+        eid = f'{cid0}:{darkness}'
+        EST_REQ[eid] = [sex, colour, darkness]
+        EST_CASES.append((eid, sex, g, darkness, colour))
+EST = php({'estimates': EST_REQ}).get('estimates', {})
+too_careful = defaultdict(int)
+for eid, sex, g, darkness, colour in EST_CASES:
+    rows = EST.get(eid)
+    check('15. 推定が羽色の名前を受け付ける', rows is not None, eid)
+    if rows is None: continue
+    cand = ref_candidates(g, sex, darkness)
+    for locus, alleles, conf, alts in rows:
+        c = cand[locus]
+        got = tuple(sorted(alleles or ()))
+        if conf == 100:
+            check('15. 推定の確信度 100: 見た目から遺伝子型が1つに決まり、それが本番の遺伝子型', c is not None and c == {got},
+                  f'{eid} {colour} {locus}: 本番 {got} 参照の候補 {c}')
+        elif conf == 50:
+            check('15. 推定の確信度 50: 見た目が同じ2通りが、参照の候補とちょうど同じ', c is not None and len(c) == 2 and c == {tuple(sorted(a)) for a in alts} and got in c,
+                  f'{eid} {colour} {locus}: 本番 {alts} 参照の候補 {c}')
+        else:
+            check('15. 推定の確信度は 100・50・0 のどれか', conf == 0, f'{eid} {locus} {conf}')
+            if c is not None and len(c) == 1: too_careful[locus] += 1
+check('15. 推定の照合: 紛れる見た目（組の1つ目）を 2 組とも含む', len({id(ref_lookalike({l: ref_look(l, v) for l, v in g.items()})) for _, _, g, d, _ in EST_CASES
+      if d == 'none' and ref_lookalike({l: ref_look(l, v) for l, v in g.items()})}) == len(REF_LOOKALIKES), '')
+check('15. 推定の照合: INO の個体・ユーメラニン変異の組み合わせを含む', any(ref_look('ino', g['ino']) == ('ino', 'ino') for _, _, g, _, _ in EST_CASES)
+      and any(None in ref_candidates(g, s, d).values() for _, s, g, d, _ in EST_CASES), '')
 for cid, pb_look, dk_look, vi_look in VIOLET_IDS:
     check('14. バイオレットのどの組み合わせ（グリーン系の1因子・2因子、ブルー系の2因子を含む）にも羽色の名前がある', bool(COLOURS.get(cid)),
           f'パーブルー {pb_look} ダーク {dk_look} バイオレット {vi_look}')
@@ -1080,6 +1137,7 @@ print('     遺伝子型空間: ' + '、'.join(f'{k} {v:,}' for k, v in sp.items
 print(f'     交配の空間（相を区別する）: {sp["オスの遺伝子型（相を区別する）"] * sp["メスの遺伝子型（相を区別する）"]:.3e} 組。全数は不可能なので、独立に掛け合わさる単位ごとに全数で確かめる:')
 print(f'       Z の連鎖群 {len(zmales)} × {len(zh)} = {len(zmales) * len(zh)} 組、dark–parblue {len(apairs)} × {len(apairs)} = {len(apairs) ** 2} 組、表記での入力 {len(nz_m)} × {len(nz_f)} + {len(na)} × {len(na)} = {len(nz_m) * len(nz_f) + len(na) ** 2} 組' + ('（--quick では省略）' if quick else '') + f'、独立な座位 {indep_pairs} 組、単位の対 {pairwise} 組、乱数 {N} 組、多世代 {gens} 組')
 if not quick: print(f'     （計画の確率: 下限＝上限で一点に決まったもの {tight} 件、幅が残ったもの {loose} 件）')
+print(f'     推定（見た目から遺伝子型）: {len(EST_CASES)} 件。本番が「決められない」とし、参照では1つに決まる座位（本番が慎重すぎる。NG にしない）: ' + ('、'.join(f'{l} {n}' for l, n in sorted(too_careful.items())) or 'なし'))
 print(f'     交配 {len(cexp) + gens} 組の最大差 {maxdiff:.2e}（本番の計算 {T1-T0:.0f} 秒・照合 {T2-T1:.0f} 秒・計画の再現 {time.time()-T2:.0f} 秒）')
 for f in fails: print('NG   ref-check: ' + f)
 print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else ''))
