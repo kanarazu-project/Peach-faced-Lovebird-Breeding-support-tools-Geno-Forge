@@ -654,7 +654,22 @@ for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male
             VIOLET_IDS.append((cid, pb_look, dk_look, vi_look))
             COLOUR_REQ[cid] = {l: notation(l, v) for l, v in g.items()}
             COLOUR_CASES.append((cid, sex, g))
+# ペールヘッドの INO: パーブルーの見た目（4つ）× ペールヘッド SF・DF。どれも羽色の名前があること（p.391。docs/evidence.md 2d 節）
+PH_INO_IDS = []
+for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male')}, key=str):
+    for ph_look in sorted({ref_look('pale_headed', g) for g in genos_of('pale_headed', 'male')} - {None}, key=str):
+        sex = rng.choice(['male', 'female'])
+        g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+        g['parblue'], g['pale_headed'], g['ino'] = ref_min('parblue', pb_look, sex), ref_min('pale_headed', ph_look, sex), ref_min('ino', ('ino', 'ino'), sex)
+        if any(v is None for v in g.values()): continue
+        cid = f'ph{len(PH_INO_IDS)}'
+        PH_INO_IDS.append((cid, pb_look, ph_look))
+        COLOUR_REQ[cid] = {l: notation(l, v) for l, v in g.items()}
+        COLOUR_CASES.append((cid, sex, g))
 COLOURS = php({'colours': COLOUR_REQ}).get('colours', {})
+for cid, pb_look, ph_look in PH_INO_IDS:
+    check('14. ペールヘッドの INO（SF・DF、パーブルー 4 種）に羽色の名前がある', bool(COLOURS.get(cid)), f'パーブルー {pb_look} ペールヘッド {ph_look}')
+check('14. ペールヘッドの INO: 4 × 2 = 8 組を含み、名前がすべて違う', len(PH_INO_IDS) == 8 and len({COLOURS.get(c) for c, _, _ in PH_INO_IDS}) == 8, str(len(PH_INO_IDS)))
 COLOUR_CASES_FOR_EST = list(COLOUR_CASES)
 # ================= 15. 見た目からの推定（GenotypeEstimator）の照合 =================
 # 参照: 参照が作った遺伝子型 g と、座位ごとに同じ見た目になる遺伝子型の集合（候補）を、出典から書いた様式（ref_look）だけで作る。

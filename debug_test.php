@@ -2561,7 +2561,7 @@ if ($runTests) {
     });
 
     // Test 22-29 (AUDIT-A): 遺伝子型 → 色 → 逆推定の往復。逆推定は元の遺伝子型を否定しない（確定と言うなら一致、候補を出すなら含む）
-    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (372 colours x 2 sexes x 12 genotypes)', function () {
+    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (380 colours x 2 sexes x 12 genotypes)', function () {
         mt_srand(20261204);
         $data = AgapornisLoci::genotypeData();
         $est = new GenotypeEstimator();
@@ -2753,6 +2753,16 @@ if ($runTests) {
                 array_sum(array_map(fn($l) => $hen[$l][1], ['pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged', 'dark'])) === 0,
             'family: a lutino hen is observed as not opaline' => $fam('lutino', 'opaline') === ['+W' => 100.0],
             'family: a lutino hen gives no observation on dominant pied (prior kept)' => count($fam('lutino', 'pied_dom')) > 1,
+            // p.391: SF / DF pale headed SL ino green は別の見た目。INO の4つの基本色それぞれに SF と DF の色名がある
+            'colours: SF and DF pale headed for lutino, creamino, creamino seagreen, pure white' => (function () {
+                $w = []; foreach (array_keys(AgapornisLoci::LOCI) as $l) $w[$l] = AgapornisLoci::wildGenotype($l, 'male');
+                $keys = [];
+                foreach (['++', 'aqaq', 'tqaq', 'tqtq'] as $pb) foreach (['+ph', 'phph'] as $ph) {
+                    $keys[] = AgapornisLoci::findColorKey(array_merge($w, ['parblue' => $pb, 'pale_headed' => $ph, 'ino' => 'inoino']));
+                }
+                return !in_array(null, $keys, true) && count(array_unique($keys)) === 8 && $keys[1] === 'paleheaded_lutino' && $keys[0] === 'sf_paleheaded_lutino';
+            })(),
+            'estimator: SF pale headed lutino is +ph for certain' => $conf('female', 'sf_paleheaded_lutino')['pale_headed'] === ['+ph', 100],
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$hen['opaline'], $hen['pale_headed'], $fam('lutino', 'opaline')]) : count($checks) . ' checks OK'];

@@ -1,7 +1,7 @@
 <?php
 /**
  * Agapornis Gene-Forge v7.3
- * Genetics Calculation Engine (372 colours; ALBS show-class names where ALBS has a class, AOC otherwise)
+ * Genetics Calculation Engine (380 colours; ALBS show-class names where ALBS has a class, AOC otherwise)
  *
  * Chief Product Officer: Shohei T(Homo repugnans)
  * Tactical Decision Intelligence: Sirius (Electronic Spirit)
@@ -1476,6 +1476,17 @@ final class AgapornisLoci
         'yellowfaced_creamino'=>['ja'=>'イエローフェイスクリーミノ','en'=>'Yellowfaced Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','orangeface'=>'ofof','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_orangeface_ino','tier'=>2],
         'yellowfaced_creamino_seagreen'=>['ja'=>'イエローフェイスクリーミノシーグリーン','en'=>'Yellowfaced Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','orangeface'=>'ofof','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_orangeface_ino','tier'=>2],
         'yellowfaced_pure_white'=>['ja'=>'イエローフェイスピュアホワイト','en'=>'Yellowfaced Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','orangeface'=>'ofof','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_orangeface_ino','tier'=>2],
+        // ペールヘッドの INO（SF・DF）。Lovebirds Compendium p.391 が "SF / DF pale headed SL ino green" を別の見た目として書き分ける
+        // （ペールヘッドは赤いサイッタシンを減らす変異で、SL ino でもサイッタシンは見える: p.325・p.388。docs/evidence.md 2d 節）。
+        // 基本色はオレンジフェイスの INO と同じ4つ。名前は generateColorName と同じ。ALBS 区分は未確認なので null
+        'sf_paleheaded_lutino'=>['ja'=>'SFペールヘッドルチノー','en'=>'SF Pale Headed Lutino','albs'=>null,'genotype'=>['parblue'=>'++','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_lutino'=>['ja'=>'ペールヘッドルチノー','en'=>'Pale Headed Lutino','albs'=>null,'genotype'=>['parblue'=>'++','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'sf_paleheaded_creamino'=>['ja'=>'SFペールヘッドクリーミノ','en'=>'SF Pale Headed Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_creamino'=>['ja'=>'ペールヘッドクリーミノ','en'=>'Pale Headed Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'sf_paleheaded_creamino_seagreen'=>['ja'=>'SFペールヘッドクリーミノシーグリーン','en'=>'SF Pale Headed Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_creamino_seagreen'=>['ja'=>'ペールヘッドクリーミノシーグリーン','en'=>'Pale Headed Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'sf_paleheaded_pure_white'=>['ja'=>'SFペールヘッドピュアホワイト','en'=>'SF Pale Headed Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_pure_white'=>['ja'=>'ペールヘッドピュアホワイト','en'=>'Pale Headed Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
         // ============================================================
         // TIER 2: Orangefaced + Edged（12色）#297-308
         // ============================================================
@@ -1735,6 +1746,7 @@ final class AgapornisLoci
             'tier2_pied_dom_orangeface' => ['ja' => 'ドミナントパイド+オレンジフェイス系', 'en' => 'Dominant Pied + Orangefaced'],
             'tier2_pied_dom_edged' => ['ja' => 'ドミナントパイド+エッジド系', 'en' => 'Dominant Pied + Edged'],
             'tier2_orangeface_ino' => ['ja' => 'オレンジフェイス+INO系', 'en' => 'Orangefaced + INO'],
+            'tier2_paleheaded_ino' => ['ja' => 'ペールヘッド+INO系', 'en' => 'Pale Headed + INO'],
             'tier2_orangeface_edged' => ['ja' => 'オレンジフェイス+エッジド系', 'en' => 'Orangefaced + Edged'],
             'tier3_dynamic' => ['ja' => '複合色（動的生成）', 'en' => 'Complex (Dynamic)'],
         ];

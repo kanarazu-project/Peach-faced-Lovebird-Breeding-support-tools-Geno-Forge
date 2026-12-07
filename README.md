@@ -3,7 +3,7 @@
 **Agapornis Genetics Calculator — ALBS show-class names, international names for AOC colours**
 
 Genetic calculation engine for Rosy-faced Lovebirds (Agapornis roseicollis).
-Supports 14 loci with 372 defined phenotypes.
+Supports 14 loci with 380 defined phenotypes.
 
 > **Naming:** ALBS (African Love Bird Society) show-class names where ALBS has a class (176 colours); the other 138 colours are AOC and use international names
 > **Science:** Based on Dirk Van den Abeele / Ornitho-Genetics VZW research
@@ -21,7 +21,7 @@ Supports 14 loci with 372 defined phenotypes.
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
-| Phenotype Definitions | 372 (176 with an ALBS show class, 196 AOC) |
+| Phenotype Definitions | 380 (176 with an ALBS show class, 204 AOC) |
 | License | CC BY-NC-SA 4.0 |
 
 ---
@@ -94,7 +94,7 @@ All genetic data is centralized in `genetics.php`. JavaScript never hardcodes ge
 genetics.php (SSOT)
     │
     ├─ LOCI (14 locus definitions)
-    ├─ COLOR_DEFINITIONS (372 colours)
+    ├─ COLOR_DEFINITIONS (380 colours)
     ├─ RECOMBINATION_RATES (linkage rates)
     ├─ GenotypeEstimator::pedigreeData() (wild types, academic notation, confidence table)
     ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, planner targets, colour keys, colour-name rules)
@@ -123,9 +123,9 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,454 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,466 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,870 | Debug test suite |
+| debug_test.php | 3,880 | Debug test suite |
 | index.php | 2,376 | Main UI + JS constant injection |
 | birds.js | 2,486 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -344,7 +344,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - `GenotypeEstimator`: those loci get confidence 0 and the page says why (they were "confirmed").
 - `FamilyEstimatorV3`: the colour is not used as an observation for those loci.
 - Offspring calculation with colour input: computed with the genotype the name states, and the assumption `eumelanin_combination` is shown.
-- 36 of the 372 defined colours are such combinations (dominant pied with cinnamon, pallid or edged). The genotype itself is never changed: the calculation carries every locus.
+- 36 of the 380 defined colours are such combinations (dominant pied with cinnamon, pallid or edged). The genotype itself is never changed: the calculation carries every locus.
 
 In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, child entered as one dark factor → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (7%) is not used in family inference; each locus is inferred independently.
 
@@ -424,7 +424,7 @@ A genotype is matched to a colour by how it looks, not by its exact notation. Ea
 - in the ino locus a cock with one `pld` and one `ino` allele (`pldino`) is its own form, **Pallidino**: an intermediate colour, clearly paler than a pallid, with much paler flight feathers (*Lovebirds Compendium* pp.397–399). It has no defined colour key; the name is built as "Pallidino Green", international name `pallidino green`. (Until December 2026 `pld` was treated as dominant and `pldino` read as pallid, which did not match the source.) Hens cannot be Pallidino;
 - a dominant (AD) locus reads as its heterozygote, so `PiPi` reads as `Pi+`.
 
-The phenotype forms are joined into a signature. When INO is expressed, the loci INO hides are left out (`COLOR_LOCI_HIDDEN_BY_INO`): dark (*Lovebirds Compendium* p.389), dominant pied (p.620: "a pied ino green cannot occur in principle because what is completely yellow cannot have yellow spots"), and recessive pied, dilute, pale fallow, bronze fallow and edged (inferred from p.388, "we can only see the yellow and red psittacine in the plumage", and p.266, which lists them as eumelanin mutations; the user chose to hide them). Parblue, orange face, pale headed, opaline and cinnamon stay visible on INO (pp.389, 391, 428, 441); violet is not described and is not hidden. So a dominant pied SL ino bird is named lutino, the same goes for the colour name and the international name, and colour input of an INO colour reports the assumption `ino_hidden`. The colour is the definition with the same signature. `BirdDB.colorKeyOf()` builds the same signature, and `scripts/js-check` compares the two on 3,314 genotypes.
+The phenotype forms are joined into a signature. When INO is expressed, the loci INO hides are left out (`COLOR_LOCI_HIDDEN_BY_INO`): dark (*Lovebirds Compendium* p.389), dominant pied (p.620: "a pied ino green cannot occur in principle because what is completely yellow cannot have yellow spots"), and recessive pied, dilute, pale fallow, bronze fallow and edged (inferred from p.388, "we can only see the yellow and red psittacine in the plumage", and p.266, which lists them as eumelanin mutations; the user chose to hide them). Parblue, orange face, pale headed, opaline and cinnamon stay visible on INO (pp.389, 391, 428, 441), and pale headed INO colours are defined for single and double factor on lutino, creamino, creamino seagreen and pure white (8 colours, from p.391's "SF / DF pale headed SL ino green"; no ALBS class verified); violet is not described and is not hidden. So a dominant pied SL ino bird is named lutino, the same goes for the colour name and the international name, and colour input of an INO colour reports the assumption `ino_hidden`. The colour is the definition with the same signature. `BirdDB.colorKeyOf()` builds the same signature, and `scripts/js-check` compares the two on 3,314 genotypes.
 
 Before this, the match compared notation strings, so offspring carrying `+aq`, `+Ed` or `ino+` got the colour key `unknown` in the offspring calculator, and `PiPi` / `pldino` had no colour. On the old code, 1,030 of 20,310 sampled genotypes changed from no colour to a colour; no defined colour changed. Phenotype confidence uses the same forms: the genotypes that look the same give the 50% alternatives (`Pi+`/`PiPi`, male `pldpld`/`pldino`); its output is unchanged.
 
@@ -435,7 +435,7 @@ Before this, the match compared notation strings, so offspring carrying `+aq`, `
 ### ALBS show classes, AOC and international names
 
 `AgapornisLoci::ALBS_PEACHFACED_CLASSES` holds the ALBS 2016 Show Classifications for peachfaced (Sections 5–13, class names verbatim). The ALBS comparison table with international nomenclature uses the same class names.
-- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 176 of the 372 colours. `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
+- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 176 of the 380 colours. `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
 - **AOC colours.** The other 138 colours are AOC (Any Other Color) and have `albs` = null:
   - every colour with recessive pied, dilute, pale fallow, bronze fallow or pale headed (ALBS has no peachfaced class for these);
   - most turquoise/seagreen combinations (e.g. pied Australian cinnamon whitefaced par-blue);
@@ -500,7 +500,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (42): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (372 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied, genetic numbers quoted in the UI text match the calculator in all 11 languages, unknown loci in bird records (recorded wild type vs unknown, calculator fill-in), the registration draft for offspring, the linkage phase estimated from parents and offspring, what shows on INO birds (opaline, cinnamon, pale headed) and what INO hides
+- PHP Regression tests (42): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (380 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied, genetic numbers quoted in the UI text match the calculator in all 11 languages, unknown loci in bird records (recorded wild type vs unknown, calculator fill-in), the registration draft for offspring, the linkage phase estimated from parents and offspring, what shows on INO birds (opaline, cinnamon, pale headed) and what INO hides
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `guardian.js`; the commercial-use wording is the same everywhere) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
