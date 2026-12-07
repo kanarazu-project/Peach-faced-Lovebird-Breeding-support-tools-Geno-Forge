@@ -123,21 +123,21 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,392 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,238 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,704 | Debug test suite |
+| debug_test.php | 3,761 | Debug test suite |
 | index.php | 2,376 | Main UI + JS constant injection |
 | birds.js | 2,472 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
-| planner.js | 1,799 | Breeding planner + linkage evaluation |
+| planner.js | 1,809 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,035 | README i18n (11 languages) |
-| family.js | 1,487 | Family tree UI + Auto Populate |
+| family.js | 1,499 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,105 | Guardian i18n (11 languages) |
-| app.js | 1,016 | Main application logic |
+| app.js | 1,103 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
 | guardian.js | 507 | Health assessment engine |
 | readme.php | 380 | README page |
-| infer.php | 215 | Genotype inference logic |
+| infer.php | 240 | Genotype inference logic |
 | lang.php | 217 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
 
@@ -278,6 +278,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `z_double_crossover`: a cock heterozygous at all three Z loci. The result then depends on the share of double crossovers, which is 0% by the three published rates but has never been counted directly.
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
+- `phase_estimated`: the phase is not fixed, but the record holds probabilities estimated from the parents and offspring; the arrangements are averaged with them.
 - `record_as_entered`: "from database" input uses the registered genotype as it is. Records made before December 2026 cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
 - `record_unknown_loci`: the record marks some loci as unknown (`unknown_loci`). The calculation takes those loci from the recorded colour, with no hidden splits, and names them.
 
@@ -407,6 +408,10 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 **Registering offspring from a calculation (December 2026).** Each result card of the offspring calculator (one colour × one sex) has a "Register as a bird" button. It opens the registration form with the sex, the colour and the parents (when they were picked from the database). A locus is filled in when every chick in that card has the same genotype there; when the chicks differ (for example a green son that may or may not be split for ino), the locus is left "Unknown". A linkage group whose haplotypes are the same in every chick of the card gets its phase fixed. The draft is built in `GeneticsCalculator::offspringRecordTemplate()`, only when the page asks for it (`offspring_records`).
 
+**Estimating the phase from relatives (December 2026).** When a linkage group of a bird has two or more heterozygous loci, `GeneticsCalculator::phasePosterior()` gives the probability of each arrangement from the records of its relatives. The parents give the prior: the sire's gametes (his own phase, or the average of his arrangements, with the recombination rates) and the dam's gametes (on Z, her single Z chromosome). Each offspring gives a likelihood: a daughter receives her sire's Z as it is; a son, or any chick for the autosomal group, must be made from one gamete of the bird and one of its mate. Loci that are unknown are left out of the comparison, except loci whose genotype the colour fixes (a hen's Z loci, the dark factor). Examples: a cinnamon-ino cock × green hen gives a split son in cis with probability 1; a cinnamon cock × lutino hen, trans with probability 1; a cock with two cinnamon-ino daughters and one green daughter is cis with 0.485³ / (0.485³ + 0.015³).
+
+The registration form shows the estimate under the phase field and selects the arrangement when it is certain. If the field is left "Unknown", the probabilities are saved in `genotype.phase_weights` (`AgapornisLoci::RECORD_PHASE_WEIGHTS`), and the offspring calculator (assumption `phase_estimated`) and the breeding planner average the arrangements with them instead of with equal weights. Family inference reports the target's phase in the same way (`FamilyEstimatorV3::inferLinkagePhase`). Before, family inference guessed cis / trans from colour-name strings such as "lacewing" (not a colour key any more) and offspring ratios against fixed thresholds, and the result was not shown.
+
 **Stored records (data version 7.3.15).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated. From 7.3.15, a registered bird's colour (`observed`) is derived from the entered genotype instead of defaulting to green; records whose colour was defaulted to green although the genotype is not green are re-derived (`migrateDefaultedColour`). The registration form also records fallow bronze, dominant pied, edged, orangeface and pale headed.
 
 ### Colour of a genotype (`AgapornisLoci::findColorKey()`)
@@ -486,14 +491,14 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 153 (PHP 123 + JS 30) |
+| Total Tests | 154 (PHP 124 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
 **Test Categories:**
 - PHP Unit tests (50): Core classes, calculations, color definitions
 - PHP Integration tests (33): UI/API compatibility, SSOT integrity, i18n coverage
-- PHP Regression tests (40): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied, genetic numbers quoted in the UI text match the calculator in all 11 languages, unknown loci in bird records (recorded wild type vs unknown, calculator fill-in), the registration draft for offspring
+- PHP Regression tests (41): cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (314 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied, genetic numbers quoted in the UI text match the calculator in all 11 languages, unknown loci in bird records (recorded wild type vs unknown, calculator fill-in), the registration draft for offspring, the linkage phase estimated from parents and offspring
 - JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
 
 Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check, the rule table, the PHP tests, the pedigree PHP/JS match check, the independent reference check (`scripts/ref-check`, below), the SSOT literal check, the JS/PHP match check, the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `guardian.js`; the commercial-use wording is the same everywhere) and the browser test. The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.

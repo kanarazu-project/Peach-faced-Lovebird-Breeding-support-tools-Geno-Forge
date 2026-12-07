@@ -87,9 +87,9 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 二重組換えの割合 | 出典（Lovebirds Compendium p.231）の3つの値（3%・30%・33%）から 0% に決まる。直接数えた実測ではなく、33% が足し算（地図距離）なら真の値は不明。OGVZW の FAQ（2023）の「opaline–cinnamon +/- 40%」（種もデータも無し）とは合わない | 3点交雑の実測が見つかれば置き換える |
 | INO が隠す座位 | 色の署名でまとめるのはダークだけ（Compendium p.264・pp.387–388、水準 B）。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）。INO × ファロー・ダイリュート・マーブルド・パイドは、Compendium p.266 が「ユーメラニン変異どうしの組み合わせは、ほとんど見分けられない」とする（水準 B、一般の記述）。docs/evidence.md | 個別の組の見た目が確かめられたら COLOR_LOCI_HIDDEN_BY_INO に足す |
 | グリーン系のバイオレット | 出典（Compendium pp.551–555）で確認: 野生型のグリーンとは違って見えるが、ダーク1因子のグリーンとほとんど同じに見える。色の署名で別の色にし、逆推定で vv と結論しない現行の扱いは出典と合う | 解決（残りは上の「判断待ち」） |
-| 相の「確率的な推定」 | 相は「確定（ハプロタイプを記録）」と「不明（並べ方の平均）」の2状態だけ。子や親の記録から相を推定する機能は無い（家系推定は連鎖を使わない） | 未着手 |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
+解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（親: 父の配偶子と組換え率・母の Z、子: 娘の Z・息子や常染色体の子の対）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のまま保存すると確率を genotype.phase_weights（AgapornisLoci::RECORD_PHASE_WEIGHTS）に残し、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
 解決済み（2026-12-07）: 計算結果からの個体登録 → 交配計算の結果の「見た目 × 性別」の組ごとに「個体として登録」（GeneticsCalculator::offspringRecordTemplate、offspring_records を頼んだときだけ作る）。組の子すべてで同じ座位は記録し、違う座位は「不明」。連鎖する組のハプロタイプが1つに決まれば相は確定。DB から選んだ親は父・母に入る。
 解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い旧い記録は移行しない（どの座位を入力したか記録から分からない）。
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
@@ -107,6 +107,6 @@ PathFinder → 順番と雌雄の割り当てを実際の交配計算で比べ�
 組換え率 → 原典（Lovebirds Compendium pp.230–231）で確認し、cin–op を出典の 33% に直した（以前は干渉なしの仮定で導いた 31.2%）。配偶子の型は3つの値から決まる（generateZLinkedMale）。出典の計算例を回帰テストにした。
 dark–parblue の組換え率 → 出典 p.294 の明記と計算例に合わせて 14% に直した（以前は p.231 の 7% を率として使っていた）。docs/evidence.md 3a 節。
 グリーン系のダーク1因子 → 逆推定は Dd か dd（darkGenotypesOfPhenotype）。国際名 → SF violet / DF violet。ユーメラニン変異どうしの組み合わせ → 逆推定で確定しない（EUMELANIN_LOCI・eumelaninCombination）。docs/evidence.md 2・2c 節。
-原典照合の監査（2026-12-04）→ docs/audit-compendium.md。PathFinder の DD の計画の表示（1因子どうし）と警告、3座位ヘテロの前提（z_double_crossover）を追加。未解決: 連鎖の相の推定に残る lacewing の文字列照合。
+原典照合の監査（2026-12-04）→ docs/audit-compendium.md。PathFinder の DD の計画の表示（1因子どうし）と警告、3座位ヘテロの前提（z_double_crossover）を追加。（連鎖の相の推定に残っていた lacewing の文字列照合は 2026-12-07 に置き換えた）
 Pallidino（pldino のオス）→ 出典どおり中間の色として独自の見た目にした（ALLELE_DOMINANCE を空に。2026-12-05）。Z の3座位のモデル → 出典の3つの値に従う（docs/evidence.md 6節）。
 ペールヘッドの遺伝様式 → 出典（Lovebirds Compendium pp.325–329）どおり不完全優性（AID）に直した。オレンジフェイスは出典（p.319）どおり劣性のまま。docs/audit-compendium.md。

@@ -252,6 +252,9 @@ function openBirdForm(birdId = null) {
     
     updateParentSelectors();
     generateGenotypeFields();
+    phaseEstimate = null;
+    // 親と羽色を変えたら相の推定をやり直す
+    ['birdSire', 'birdDam'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => estimatePhase(); });
     
     if (birdId) {
         title.textContent = t('edit');
@@ -368,7 +371,7 @@ function generateGenotypeFields() {
     container.innerHTML = `
         <div class="form-group">
             <label class="form-label">${t('reg_color')}</label>
-            <select id="birdColor">
+            <select id="birdColor" onchange="estimatePhase()">
                 <option value="">${t('reg_color_from_genotype')}</option>
                 ${colourOptions}
             </select>
@@ -449,9 +452,90 @@ function refreshPhaseFields(selected) {
                 <option value=""${sel === null || sel === undefined ? ' selected' : ''}>${t('unknown')}</option>
                 ${arr.map((a, i) => `<option value="${i}"${sel === i ? ' selected' : ''}>${escapeHtml(BirdDB.phaseArrangementLabel(group, a))}</option>`).join('')}
             </select>
+            <div class="phase-estimate" data-group="${group}" style="font-size:.8rem;color:var(--text-muted);margin-top:.25rem;"></div>
         </div>`;
     }).join('');
     container.innerHTML = html;
+    if (html) estimatePhase();
+}
+
+/** 相の推定の結果（推定に使った入力の署名つき）。保存のときに、入力が変わっていなければ確率を記録に残す */
+let phaseEstimate = null;
+
+/** 相の推定の要求（infer.php の phase）を JSON にしたもの: 登録画面の個体、選んだ父・母、編集中ならこの個体が親である子と相手 */
+function phaseRequestSignature(record, sex) {
+    const bird = { sex, phenotype: record.observed, genotype: record.genotype };
+    const sire = BirdDB.getBird(document.getElementById('birdSire')?.value || '');
+    const dam = BirdDB.getBird(document.getElementById('birdDam')?.value || '');
+    const children = [];
+    if (currentEditBirdId) {
+        BirdDB.getAllBirds().forEach(b => {
+            const ped = b.pedigree || {};
+            const s = ped.sire || (b.sire && b.sire.id), d = ped.dam || (b.dam && b.dam.id);
+            if (s === currentEditBirdId || d === currentEditBirdId) {
+                children.push({ bird: phaseRecordOf(b), mate: phaseRecordOf(BirdDB.getBird(s === currentEditBirdId ? d : s)) });
+            }
+        });
+    }
+    return JSON.stringify({ action: 'phase', bird, sire: phaseRecordOf(sire), dam: phaseRecordOf(dam), children });
+}
+
+/** 推定に使う記録の形（性別・羽色・遺伝子型） */
+function phaseRecordOf(bird) {
+    return bird ? { sex: bird.sex, phenotype: bird.observed || {}, genotype: bird.genotype || {} } : null;
+}
+
+/**
+ * 登録画面の個体の相（連鎖する組の並べ方）を、父・母と、この個体が親である子の記録から推定する（計算は infer.php の phase）。
+ * 欄の下に並べ方ごとの確率を出す。1つに決まれば、欄が「不明」のときはその並べ方を選ぶ。
+ */
+async function estimatePhase() {
+    const container = document.getElementById('phaseFields');
+    if (!container || !container.querySelector('select[data-group]')) return null;
+    const sex = document.getElementById('birdSex')?.value || 'male';
+    const record = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), sex, document.getElementById('birdColor')?.value || '');
+    if (record.error) return null;
+    const sig = phaseRequestSignature(record, sex);
+    let groups;
+    try {
+        const res = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sig });
+        groups = (await res.json()).groups || {};
+    } catch (e) { return null; }
+    phaseEstimate = { sig, groups };
+    const pct = p => (Math.round(p * 1000) / 10) + '%';
+    Object.entries(groups).forEach(([group, g]) => {
+        const out = container.querySelector(`.phase-estimate[data-group="${group}"]`);
+        const sel = container.querySelector(`select[data-group="${group}"]`);
+        if (!out || !sel) return;
+        if (!g.consistent) { out.textContent = t('phase_estimate_conflict'); return; }
+        if (!g.informative) { out.textContent = ''; return; }
+        const { pairs } = BirdDB.linkedPairs(record.genotype, group, sex);
+        const arr = GenoData.phaseArrangements(group, pairs);
+        const key = (h1, h2) => [GenoData.haplotypeKey(group, h1), GenoData.haplotypeKey(group, h2 || {})].sort().join('/');
+        const rows = g.arrangements.map(a => ({ p: a.probability, i: arr.findIndex(x => key(x.haps[0], x.haps[1]) === key(a.haps[0], a.haps[1])) }))
+            .filter(r => r.i >= 0).sort((x, y) => y.p - x.p);
+        const fixed = rows.length && rows[0].p > 1 - 1e-9;
+        out.textContent = (fixed ? t('phase_estimate_fixed') : t('phase_estimate')) + ': '
+            + rows.map(r => `${BirdDB.phaseArrangementLabel(group, arr[r.i])} ${pct(r.p)}`).join(' / ');
+        if (fixed && sel.value === '') sel.value = String(rows[0].i);
+    });
+    return groups;
+}
+
+/**
+ * 保存する記録に、相が「不明」の組の推定の確率を入れる（推定が入力と同じ状態で求めたもので、情報があるときだけ）。
+ * 交配計算と繁殖計画は、相が不明な組の並べ方をこの確率で平均する。
+ */
+function attachPhaseWeights(genotype, choices) {
+    const key = (GenoData.data() || {}).recordPhaseWeights;
+    delete genotype[key];
+    if (!phaseEstimate) return;
+    const weights = {};
+    Object.entries(phaseEstimate.groups || {}).forEach(([group, g]) => {
+        if (choices[group] !== null || !g.consistent || !g.informative) return;
+        weights[group] = g.arrangements.map(a => [a.haps[0], a.haps[1], a.probability]);
+    });
+    if (Object.keys(weights).length) genotype[key] = weights;
 }
 
 function updateGenotypeOptions() {
@@ -503,11 +587,14 @@ function saveBird(event) {
         return;
     }
     const genotype = record.genotype;
+    const phaseSig = phaseRequestSignature(record, sex);   // 相の推定と同じ入力か（ハプロタイプを書き込む前に取る）
     const choices = {};
     document.querySelectorAll('#phaseFields select[data-group]').forEach(el => {
         choices[el.dataset.group] = el.value === '' ? null : Number(el.value);
     });
     BirdDB.applyPhase(genotype, sex, choices);
+    if (phaseEstimate && phaseEstimate.sig !== phaseSig) phaseEstimate = null;   // 推定の後に入力が変わった
+    attachPhaseWeights(genotype, choices);
     
     const sireId = document.getElementById('birdSire').value;
     const damId = document.getElementById('birdDam').value;

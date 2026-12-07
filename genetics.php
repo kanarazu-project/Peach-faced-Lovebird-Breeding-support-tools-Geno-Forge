@@ -414,6 +414,12 @@ final class AgapornisLoci
      */
     public const RECORD_UNKNOWN_LOCI = 'unknown_loci';
 
+    /**
+     * 個体の記録（genotype）で、相が不明な連鎖する組について、親・子の記録から推定した並べ方の確率を入れる欄の名前。
+     * 形は [組 => [[染色体1, 染色体2, 確率], ...]]。交配計算と繁殖計画は、並べ方を等しい重みではなくこの確率で平均する。
+     */
+    public const RECORD_PHASE_WEIGHTS = 'phase_weights';
+
     /** 色の判定で、INO の発現に隠される座位（INO の色は濃さで名前が変わらない） */
     private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];
 
@@ -803,6 +809,7 @@ final class AgapornisLoci
             'uiKeys' => array_column(self::UI_GENOTYPE_LOCI, 'source', 'key'),
             'darknessByDark' => $darknessByDark,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
+            'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
         ];
     }
 
@@ -2718,386 +2725,23 @@ class FamilyEstimatorV3
     }
 
     // ========================================
-    // v7.0: 連鎖遺伝の相（Phase）推論
+    // 連鎖遺伝の相（Phase）推論
     // ========================================
 
     /**
-     * 連鎖座位群の相（Phase）を推論
-     * @return array 連鎖群ごとの相情報
+     * 対象個体の連鎖する組の相（並べ方）の事後確率。家系図の父・母と、対象が親である子（とその相手）を使い、
+     * 計算は GeneticsCalculator::phasePosterior（組換え率と配偶子の確率）。ヘテロが2座位以上の組だけを返す。
+     * （以前は色名の文字列（"lacewing" など）と子の数の割合のしきい値で cis / trans を当てていた）
      */
     public function inferLinkagePhase(): array
     {
-        $result = [
-            'Z_linked' => $this->detectZLinkedPhase(),
-            'autosomal_1' => $this->detectAutosomal1Phase(),
-        ];
-
-        return $result;
-    }
-
-    /**
-     * Z染色体連鎖座位（cin, ino, opaline）の相を推論
-     */
-    private function detectZLinkedPhase(): array
-    {
-        $sex = $this->targetBird['sex'];
-        $phenotype = $this->targetBird['phenotype'] ?? [];
-        $baseColor = strtolower($phenotype['baseColor'] ?? '');
-
-        // メスはヘミ接合（ZW）なので相の概念なし
-        if ($sex === 'female') {
-            $z1 = $this->detectZLinkedHaplotypeFromPhenotype($baseColor);
-            return [
-                'phase' => 'hemizygous',
-                'Z1' => $z1,
-                'Z2' => null,
-                'confidence' => 100,
-                'note' => 'メスはZ染色体1本のみ（相の概念なし）',
-            ];
-        }
-
-        // オスの場合 - 表現型からの推論を試みる
-        $expressed = $this->detectZLinkedExpressedLoci($baseColor);
-
-        // 2つ以上の伴性形質が同時発現 → 各発現座位でホモ接合確定
-        // cin/ino/op はいずれも劣性伴性形質のため、オスがこれらを「発現」するには
-        // 該当座位でホモ接合（両Z染色体に同一の変異アレル）でなければならない。
-        // 野生型アレルは「発現せず持っているだけ（スプリット）」の状態であり、
-        // 発現とは両立しない。したがって Z2 も発現座位では Z1 と同じ変異アレルを持つ。
-        if (count($expressed) >= 2) {
-            $z1 = ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'];
-            $z2 = ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'];
-            foreach ($expressed as $locus => $allele) {
-                $z1[$locus] = $allele;
-                $z2[$locus] = $allele;
-            }
-            return [
-                'phase' => 'homozygous',
-                'Z1' => $z1,
-                'Z2' => $z2,
-                'confidence' => 100,
-                'note' => '複数伴性形質同時発現 → 各発現座位でホモ接合確定（両Zが同一の変異アレルを保持）',
-            ];
-        }
-
-        // 1つのみ発現 → ホモ接合または相不明
-        if (count($expressed) === 1) {
-            $locus = array_keys($expressed)[0];
-            $allele = $expressed[$locus];
-
-            // 子孫から相を推論
-            $phaseFromOffspring = $this->inferZLinkedPhaseFromOffspring();
-            if ($phaseFromOffspring['phase'] !== 'unknown') {
-                return $phaseFromOffspring;
-            }
-
-            return [
-                'phase' => 'unknown',
-                'Z1' => [$locus => $allele] + ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-                'Z2' => [$locus => $allele] + ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-                'confidence' => 50,
-                'note' => "ホモ{$locus}発現（スプリット座位不明）",
-            ];
-        }
-
-        // 野生型表現 → スプリットの可能性は子孫から推論
-        $phaseFromOffspring = $this->inferZLinkedPhaseFromOffspring();
-        if ($phaseFromOffspring['phase'] !== 'unknown') {
-            return $phaseFromOffspring;
-        }
-
-        // 親からの推論
-        $phaseFromParents = $this->inferZLinkedPhaseFromParents();
-        if ($phaseFromParents['phase'] !== 'unknown') {
-            return $phaseFromParents;
-        }
-
-        return [
-            'phase' => 'unknown',
-            'Z1' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-            'Z2' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-            'confidence' => 0,
-            'note' => '相情報なし（野生型表現）',
-        ];
-    }
-
-    /**
-     * 表現型からZ_linkedハプロタイプを検出
-     */
-    private function detectZLinkedHaplotypeFromPhenotype(string $baseColor): array
-    {
-        $haplotype = ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'];
-
-        // Lacewing = cin + ino
-        if (strpos($baseColor, 'lacewing') !== false) {
-            $haplotype['cinnamon'] = 'cin';
-            $haplotype['ino'] = 'ino';
-        } elseif (strpos($baseColor, 'cinnamon') !== false) {
-            $haplotype['cinnamon'] = 'cin';
-        }
-
-        // INO系
-        if (strpos($baseColor, 'lutino') !== false ||
-            strpos($baseColor, 'creamino') !== false ||
-            strpos($baseColor, 'albino') !== false) {
-            $haplotype['ino'] = 'ino';
-        }
-        if (strpos($baseColor, 'pallid') !== false) {
-            $haplotype['ino'] = 'pld';
-        }
-
-        // Opaline
-        if (strpos($baseColor, 'opaline') !== false) {
-            $haplotype['opaline'] = 'op';
-        }
-
-        return $haplotype;
-    }
-
-    /**
-     * 表現型から発現している伴性座位を検出
-     */
-    private function detectZLinkedExpressedLoci(string $baseColor): array
-    {
-        $expressed = [];
-
-        if (strpos($baseColor, 'cinnamon') !== false || strpos($baseColor, 'lacewing') !== false) {
-            $expressed['cinnamon'] = 'cin';
-        }
-
-        if (strpos($baseColor, 'lutino') !== false ||
-            strpos($baseColor, 'creamino') !== false ||
-            strpos($baseColor, 'albino') !== false ||
-            strpos($baseColor, 'lacewing') !== false) {
-            $expressed['ino'] = 'ino';
-        }
-
-        if (strpos($baseColor, 'pallid') !== false) {
-            $expressed['ino'] = 'pld';
-        }
-
-        if (strpos($baseColor, 'opaline') !== false) {
-            $expressed['opaline'] = 'op';
-        }
-
-        return $expressed;
-    }
-
-    /**
-     * 子孫からZ_linked相を推論
-     * Lacewing子が多い → 親はCis
-     * cin子とino子が別々に出る → 親はTrans
-     */
-    private function inferZLinkedPhaseFromOffspring(): array
-    {
-        $offspring = $this->familyMap['offspring'] ?? [];
-        if (empty($offspring)) {
-            return ['phase' => 'unknown', 'confidence' => 0];
-        }
-
-        $stats = [
-            'lacewing' => 0,       // cin + ino 同時発現
-            'cin_only' => 0,       // cin のみ
-            'ino_only' => 0,       // ino のみ
-            'wild' => 0,           // 野生型
-            'total' => 0,
-        ];
-
-        foreach ($offspring as $child) {
-            $baseColor = strtolower($child['phenotype']['baseColor'] ?? '');
-            $stats['total']++;
-
-            if (strpos($baseColor, 'lacewing') !== false) {
-                $stats['lacewing']++;
-            } elseif (strpos($baseColor, 'cinnamon') !== false) {
-                $stats['cin_only']++;
-            } elseif (strpos($baseColor, 'lutino') !== false || strpos($baseColor, 'creamino') !== false) {
-                $stats['ino_only']++;
-            } else {
-                $stats['wild']++;
-            }
-        }
-
-        // 判定ロジック
-        $total = $stats['total'];
-        if ($total < 5) {
-            return ['phase' => 'unknown', 'confidence' => 0, 'note' => '子数不足'];
-        }
-
-        $lacewingRatio = $stats['lacewing'] / $total;
-        $separateRatio = ($stats['cin_only'] + $stats['ino_only']) / $total;
-
-        // Lacewingが20%以上 → Cis可能性高い（期待値24.25%）
-        if ($lacewingRatio >= 0.20 && $separateRatio < 0.05) {
-            return [
-                'phase' => 'cis',
-                'Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'],
-                'Z2' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-                'confidence' => min(90, $lacewingRatio * 200),
-                'note' => sprintf('Lacewing子%.0f%% → Cis推定', $lacewingRatio * 100),
-            ];
-        }
-
-        // cin/inoが別々に出る → Trans可能性高い
-        if ($separateRatio >= 0.30 && $stats['lacewing'] === 0) {
-            return [
-                'phase' => 'trans',
-                'Z1' => ['cinnamon' => 'cin', 'ino' => '+', 'opaline' => '+'],
-                'Z2' => ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => '+'],
-                'confidence' => min(90, $separateRatio * 150),
-                'note' => sprintf('cin/ino別出現%.0f%% → Trans推定', $separateRatio * 100),
-            ];
-        }
-
-        return ['phase' => 'unknown', 'confidence' => 0];
-    }
-
-    /**
-     * 親からZ_linked相を推論
-     */
-    private function inferZLinkedPhaseFromParents(): array
-    {
-        $parents = $this->getParentsOf($this->targetPosition);
-        $dam = $parents['dam'] ?? null;
-
-        if (!$dam) {
-            return ['phase' => 'unknown', 'confidence' => 0];
-        }
-
-        // 母親がLacewing → 息子はCis cin-ino/+ を母から継承
-        $damColor = strtolower($dam['phenotype']['baseColor'] ?? '');
-        if (strpos($damColor, 'lacewing') !== false) {
-            return [
-                'phase' => 'cis',
-                'Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'],
-                'Z2' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'],
-                'confidence' => 100,
-                'note' => '母がLacewing → 息子のZ1はCis cin-ino',
-            ];
-        }
-
-        return ['phase' => 'unknown', 'confidence' => 0];
-    }
-
-    /**
-     * 常染色体連鎖座位（dark, parblue）の相を推論
-     */
-    private function detectAutosomal1Phase(): array
-    {
-        $phenotype = $this->targetBird['phenotype'] ?? [];
-        $baseColor = strtolower($phenotype['baseColor'] ?? '');
-
-        // 両座位のアレルを検出
-        $darkAllele = $this->detectDarkAllele($baseColor);
-        $parblueAllele = $this->detectParblueAllele($baseColor);
-
-        // 両方とも野生型 → 相の概念なし
-        if ($darkAllele === 'd' && $parblueAllele === '+') {
-            return [
-                'phase' => 'wild',
-                'chr1' => ['dark' => 'd', 'parblue' => '+'],
-                'chr2' => ['dark' => 'd', 'parblue' => '+'],
-                'confidence' => 100,
-                'note' => '両座位野生型',
-            ];
-        }
-
-        // 子孫から相を推論
-        $phaseFromOffspring = $this->inferAutosomal1PhaseFromOffspring();
-        if ($phaseFromOffspring['phase'] !== 'unknown') {
-            return $phaseFromOffspring;
-        }
-
-        // 相不明
-        return [
-            'phase' => 'unknown',
-            'chr1' => ['dark' => $darkAllele, 'parblue' => $parblueAllele],
-            'chr2' => ['dark' => 'd', 'parblue' => '+'],
-            'confidence' => 0,
-            'note' => '相情報不足',
-        ];
-    }
-
-    /**
-     * 表現型からdarkアレルを検出
-     */
-    private function detectDarkAllele(string $baseColor): string
-    {
-        if (strpos($baseColor, 'olive') !== false || strpos($baseColor, 'mauve') !== false) {
-            return 'D'; // DF
-        }
-        if (strpos($baseColor, 'dark') !== false || strpos($baseColor, 'cobalt') !== false) {
-            return 'D'; // SF (ヘテロ)
-        }
-        return 'd';
-    }
-
-    /**
-     * 表現型からparblueアレルを検出
-     */
-    private function detectParblueAllele(string $baseColor): string
-    {
-        if (strpos($baseColor, 'aqua') !== false) return 'aq';
-        if (strpos($baseColor, 'turquoise') !== false) return 'tq';
-        if (strpos($baseColor, 'seagreen') !== false) return 'aq'; // tq/aq
-        return '+';
-    }
-
-    /**
-     * 子孫からautosomal_1相を推論
-     */
-    private function inferAutosomal1PhaseFromOffspring(): array
-    {
-        $offspring = $this->familyMap['offspring'] ?? [];
-        if (count($offspring) < 5) {
-            return ['phase' => 'unknown', 'confidence' => 0];
-        }
-
-        // dark+parblue同時発現 vs 別々発現をカウント
-        $stats = ['combined' => 0, 'dark_only' => 0, 'parblue_only' => 0, 'total' => 0];
-
-        foreach ($offspring as $child) {
-            $baseColor = strtolower($child['phenotype']['baseColor'] ?? '');
-            $stats['total']++;
-
-            $hasDark = strpos($baseColor, 'dark') !== false || strpos($baseColor, 'olive') !== false;
-            $hasParblue = strpos($baseColor, 'aqua') !== false || strpos($baseColor, 'turquoise') !== false;
-
-            if ($hasDark && $hasParblue) {
-                $stats['combined']++;
-            } elseif ($hasDark) {
-                $stats['dark_only']++;
-            } elseif ($hasParblue) {
-                $stats['parblue_only']++;
-            }
-        }
-
-        // 組み換えは 14% なので、Cis なら 86% が同時遺伝
-        $total = $stats['total'];
-        $combinedRatio = $stats['combined'] / $total;
-        $separateRatio = ($stats['dark_only'] + $stats['parblue_only']) / $total;
-
-        if ($combinedRatio >= 0.80) {
-            return [
-                'phase' => 'cis',
-                'chr1' => ['dark' => 'D', 'parblue' => 'aq'],
-                'chr2' => ['dark' => 'd', 'parblue' => '+'],
-                'confidence' => min(90, $combinedRatio * 100),
-                'note' => sprintf('Dark+Parblue同時遺伝%.0f%% → Cis推定', $combinedRatio * 100),
-            ];
-        }
-
-        if ($separateRatio >= 0.80) {
-            return [
-                'phase' => 'trans',
-                'chr1' => ['dark' => 'D', 'parblue' => '+'],
-                'chr2' => ['dark' => 'd', 'parblue' => 'aq'],
-                'confidence' => min(90, $separateRatio * 100),
-                'note' => sprintf('Dark/Parblue別出現%.0f%% → Trans推定', $separateRatio * 100),
-            ];
-        }
-
-        return ['phase' => 'unknown', 'confidence' => 0];
+        $t = $this->targetPosition;
+        $rec = fn(?string $pos) => ($pos !== null && $pos !== '' && $this->positionExists($pos))
+            ? ['sex' => $this->positionSex($pos)] + $this->getBirdAt($pos) : null;
+        [$sirePos, $damPos] = $this->parentsOf($t) ?? [null, null];
+        [$matePos, $childPos] = $this->familyOf($t);
+        $children = array_map(fn($c) => ['bird' => $rec($c), 'mate' => $rec($matePos)], $childPos);
+        return (new GeneticsCalculator())->phasePosterior($rec($t) ?? [], $rec($sirePos), $rec($damPos), $children);
     }
 }
 
@@ -3946,8 +3590,14 @@ class GeneticsCalculator
                         if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;
                     }
                 }
+                $weights = $this->recordedPhaseWeights($raw[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null, $arrangements);
                 if ($pick !== null) {
                     $options = [[$pick[0], $pick[1], 1.0]];
+                } elseif ($weights !== null) {
+                    // 記録にある、親・子の記録から推定した並べ方の確率で平均する
+                    $options = array_map(fn($a, $w) => [$a[0], $a[1], $w], $arrangements, $weights);
+                    $assumptions[] = ['code' => 'phase_estimated', 'parent' => $side, 'group' => $group, 'loci' => $hetLoci,
+                        'arrangements' => count($arrangements), 'value' => round(100 * max($weights), 1)];
                 } else {
                     $options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);
                     $assumptions[] = ['code' => 'phase_unknown', 'parent' => $side, 'group' => $group,
@@ -3991,6 +3641,202 @@ class GeneticsCalculator
         }
         $assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];
         return true;
+    }
+
+    // ========================================
+    // 連鎖の相の推定（親・子の記録から）
+    // ========================================
+
+    /**
+     * 個体の連鎖する組の相（並べ方）の事後確率を、親と子の記録から求める。
+     *
+     * 記録は ['sex', 'genotype'（個体の記録の形）, 'phenotype' => ['baseColor', 'darkness']]。
+     * 子は ['bird' => 記録, 'mate' => 記録|null]（mate はこの個体と組んだ相手）。
+     * - 事前: 父の配偶子の分布（父の相が不明なら並べ方の平均、組換え率を使う）と母の配偶子（Z ではメスの Z そのもの）から、
+     *   この個体が受け取る染色体の対の確率。親がいなければ並べ方は同じ重み。
+     * - 尤度: 子ごとに、この個体の配偶子（並べ方と組換え率から）と相手の配偶子で、子の記録した遺伝子型ができる確率。
+     *   Z の娘は父の Z をそのまま受け取るので、娘の Z と一致する配偶子の確率。
+     * - 分からない座位（記録の「不明」の一覧。一覧の無い旧い記録では野生型の値）は照合に使わない。
+     *   ただし見た目で遺伝子型が1つに決まる座位（メスの Z、ダークなど）は既知として使う（readRecord）。
+     * ヘテロの座位が2つ以上ある組だけを返す。記録どうしが成り立たなければ consistent = false（確率は出さない）。
+     *
+     * @return array [組 => ['loci' => [...], 'arrangements' => [['haps' => [染色体1, 染色体2], 'probability' => p], ...],
+     *                       'informative' => bool, 'consistent' => bool, 'evidence' => ['parents' => n, 'children' => n]]]
+     */
+    public function phasePosterior(array $bird, ?array $sire, ?array $dam, array $children = []): array
+    {
+        $sex = ($bird['sex'] ?? '') === 'female' ? 'female' : 'male';
+        $g = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
+        foreach (self::LINKED_INPUT as $cfg) $g[$cfg['flag']] = false;   // 記録の相は使わず、並べ方をすべて出す
+        $self = $this->readRecord(['genotype' => $g] + $bird, $sex);
+        if ($self === null) return [];
+        $sireR = $sire ? $this->readRecord($sire, 'male') : null;
+        $damR = $dam ? $this->readRecord($dam, 'female') : null;
+        $kids = [];
+        foreach ($children as $c) {
+            $cb = $c['bird'] ?? null;
+            if (!is_array($cb)) continue;
+            $cs = ($cb['sex'] ?? '') === 'female' ? 'female' : 'male';
+            $cr = $this->readRecord($cb, $cs);
+            if ($cr === null) continue;
+            $mate = is_array($c['mate'] ?? null) ? $this->readRecord($c['mate'], $sex === 'male' ? 'female' : 'male') : null;
+            $kids[] = [$cr, $cs, $mate];
+        }
+
+        $out = [];
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
+            $loci = $cfg['loci'];
+            $isZ = $group === 'Z_linked';
+            if ($isZ && $sex === 'female') continue;
+            $options = $self['options'][$group] ?? [];
+            if (count($options) < 2) continue;
+            $gam = fn(array $h1, array $h2) => $isZ ? GametesGenerator::generateZLinkedMale($h1, $h2) : GametesGenerator::generateAutosomal1($h1, $h2);
+            // 親が渡す染色体が h と（親の既知の座位で）一致する確率
+            $fromParent = function (?array $r, string $psex, array $h) use ($group, $isZ, $loci) {
+                if ($r === null) return 1.0;
+                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));
+                if ($isZ && $psex === 'female') return $this->hapAgree($r['options'][$group][0][0], $h, $known) ? 1.0 : 0.0;
+                $p = 0.0;
+                foreach ($this->linkedGameteMix($group, $r['options'][$group]) as $key => $w) {
+                    if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $h, $known)) $p += $w;
+                }
+                return $p;
+            };
+            $usedParents = ($sireR !== null ? 1 : 0) + ($damR !== null ? 1 : 0);
+            $usedKids = 0;
+            $scores = [];
+            foreach ($options as $i => [$a, $b]) {
+                $score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)
+                       + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);
+                $gametes = $gam($a, $b);
+                foreach ($kids as [$cr, $cs, $mate]) {
+                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));
+                    if (!$known) continue;
+                    if ($i === 0) $usedKids++;
+                    $like = 0.0;
+                    if ($isZ && $cs === 'female') {
+                        // 娘は父の Z をそのまま受け取る
+                        $dz = $cr['options'][$group][0][0];
+                        foreach ($gametes as $key => $w) if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $dz, $known)) $like += $w;
+                    } else {
+                        $pairs = [];
+                        foreach ($known as $l) $pairs[$l] = $cr['alleles'][$l];
+                        $mateGametes = null; $mateKnown = [];
+                        if ($mate !== null) {
+                            $mateKnown = array_values(array_filter($loci, fn($l) => $mate['known'][$l]));
+                            $mateGametes = ($isZ && $sex === 'male')
+                                ? [GametesGenerator::haplotypeKey($mate['options'][$group][0][0]) => 1.0]
+                                : $this->linkedGameteMix($group, $mate['options'][$group]);
+                        }
+                        foreach ($gametes as $key => $w) {
+                            $h = GametesGenerator::keyToHaplotype($key);
+                            if ($mateGametes === null) {
+                                $ok = true;
+                                foreach ($pairs as $l => $pair) if (!in_array($h[$l], $pair, true)) $ok = false;
+                                if ($ok) $like += $w;
+                                continue;
+                            }
+                            foreach ($mateGametes as $mkey => $mw) {
+                                $m = GametesGenerator::keyToHaplotype($mkey);
+                                $ok = true;
+                                foreach ($pairs as $l => $pair) {
+                                    if (in_array($l, $mateKnown, true)) {
+                                        $got = [$h[$l], $m[$l]]; $want = $pair; sort($got); sort($want);
+                                        if ($got !== $want) $ok = false;
+                                    } elseif (!in_array($h[$l], $pair, true)) {
+                                        $ok = false;
+                                    }
+                                }
+                                if ($ok) $like += $w * $mw;
+                            }
+                        }
+                    }
+                    $score *= $like;
+                }
+                $scores[$i] = $score;
+            }
+            $total = array_sum($scores);
+            $arr = [];
+            foreach ($options as $i => [$a, $b]) {
+                $arr[] = ['haps' => [$a, $b], 'probability' => $total > 0 ? $scores[$i] / $total : null];
+            }
+            $uniform = 1 / count($options);
+            $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) > 1e-9)) > 0;
+            $out[$group] = ['loci' => $loci, 'arrangements' => $arr, 'informative' => $informative, 'consistent' => $total > 0,
+                'evidence' => ['parents' => $usedParents, 'children' => $usedKids]];
+        }
+        return $out;
+    }
+
+    /** 2つのハプロタイプが、指定した座位でみな同じか */
+    private function hapAgree(array $h, array $target, array $loci): bool
+    {
+        foreach ($loci as $l) if (($h[$l] ?? null) !== ($target[$l] ?? null)) return false;
+        return true;
+    }
+
+    /**
+     * 相の推定に使う形で記録を読む。値は交配計算と同じ resolveParent で読み（「不明」の座位は羽色どおり）、
+     * どの座位が既知かを別に持つ: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、一覧があれば一覧に無い座位、
+     * 一覧の無い旧い記録なら野生型でない値。
+     * 読めない記録（羽色も遺伝子型も無いなど）は null。
+     */
+    private function readRecord(array $rec, string $sex): ?array
+    {
+        $side = $sex === 'female' ? 'm' : 'f';
+        $ph = is_array($rec['phenotype'] ?? null) ? $rec['phenotype'] : ['baseColor' => (string)($rec['phenotype'] ?? '')];
+        $geno = is_array($rec['genotype'] ?? null) ? $rec['genotype'] : [];
+        $input = [$side . '_mode' => 'fromdb', $side . '_db_genotype' => $geno ? json_encode($geno) : '',
+            $side . '_db_baseColor' => (string)($ph['baseColor'] ?? ''), $side . '_db_darkness' => (string)($ph['darkness'] ?? '')];
+        $errors = []; $notices = []; $assumptions = [];
+        $r = $this->resolveParent($input, $side, $sex, $errors, $notices, $assumptions);
+        if ($r === null || $errors) return null;
+        $data = AgapornisLoci::genotypeData();
+        $list = $geno[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        $inoShown = in_array($r['loci'][self::LOCUS_FIELDS['ino']], $data['colorName']['inoGenotypes'], true);
+        $known = []; $alleles = [];
+        foreach (self::LOCUS_FIELDS as $locus => $field) {
+            $value = $r['loci'][$field];
+            $info = $data['loci'][$locus]['genotypes'][$value];
+            $alleles[$locus] = count($info['alleles']) === 1 ? [$info['alleles'][0], $info['alleles'][0]] : $info['alleles'];
+            // 見た目で遺伝子型が1つに決まる座位（同じ見た目の遺伝子型が他に無く、INO に隠されない）は、記録が何であれ既知
+            $sameLooks = [];
+            foreach ($data['loci'][$locus]['genotypes'] as $other) {
+                if (count($other['alleles']) === count($info['alleles']) && $other['phenoForm'] === $info['phenoForm']) $sameLooks[$other['canonical']] = true;
+            }
+            $byLooks = count($sameLooks) === 1 && !($inoShown && in_array($locus, $data['colorKey']['hiddenByIno'], true));
+            $known[$locus] = $byLooks || (is_array($list) ? !in_array($locus, $list, true) : empty($info['wild']));
+        }
+        return ['options' => $r, 'known' => $known, 'alleles' => $alleles];
+    }
+
+    /**
+     * 記録の推定の確率（[[染色体1, 染色体2, 確率], ...]）を、いまの並べ方の順に並べ直す。
+     * 並べ方と1対1に対応しない（記録の後で遺伝子型を変えたなど）・確率の和が 1 でないときは null（使わない）。
+     */
+    private function recordedPhaseWeights($stored, array $arrangements): ?array
+    {
+        if (!is_array($stored) || count($stored) !== count($arrangements)) return null;
+        $key = function ($h1, $h2) { $k = [json_encode($this->sortedHap($h1)), json_encode($this->sortedHap($h2))]; sort($k); return implode('/', $k); };
+        $byKey = [];
+        foreach ($stored as $row) {
+            if (!is_array($row) || count($row) !== 3 || !is_array($row[0]) || !is_array($row[1]) || !is_numeric($row[2]) || $row[2] < 0) return null;
+            $byKey[$key($row[0], $row[1])] = (float)$row[2];
+        }
+        $out = [];
+        foreach ($arrangements as [$h1, $h2]) {
+            $k = $key($h1, $h2);
+            if (!isset($byKey[$k])) return null;
+            $out[] = $byKey[$k];
+        }
+        return abs(array_sum($out) - 1) < 1e-6 ? $out : null;
+    }
+
+    private function sortedHap(?array $h): array
+    {
+        $h = array_map('strval', $h ?? []);
+        ksort($h);
+        return $h;
     }
 
     /**

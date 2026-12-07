@@ -2974,6 +2974,63 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-41: 連鎖の相の推定。親（父の配偶子と組換え率・母の Z）と子（娘の Z・息子や常染色体の子の対）の記録から、
+    // 並べ方ごとの事後確率を出す。記録に残した確率は交配計算が重みとして使う。家系推定の相も同じ計算（色名の文字列は見ない）
+    $reg('Linkage phase: posterior from parents and offspring, used as weights by the calculator', function () {
+        $calc = new GeneticsCalculator();
+        $byColour = AgapornisLoci::genotypeData()['byColor'];
+        $wildAllele = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $mutAllele = fn(string $l, string $colour) => array_values(array_filter(
+            AgapornisLoci::genotypeData()['loci'][$l]['genotypes'][$byColour[$colour]['male'][$l]]['alleles'], fn($a) => $a !== $wildAllele($l)))[0];
+        $split = fn(string $l, string $colour) => AgapornisLoci::genotypeData()['loci'][$l]['byAlleles'][$wildAllele($l) . '|' . $mutAllele($l, $colour)]
+            ?? AgapornisLoci::genotypeData()['loci'][$l]['byAlleles'][$mutAllele($l, $colour) . '|' . $wildAllele($l)];
+        $key = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $rec = fn(string $sex, string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $g];
+        $son = $rec('male', 'green', ['cinnamon' => $split('cinnamon', 'cinnamon_green'), 'ino' => $split('ino', 'lutino'), $key => []]);
+        $cis = function (array $post) use ($wildAllele) {   // cis（変異が同じ染色体）の並べ方の確率
+            foreach ($post['Z_linked']['arrangements'] ?? [] as $a) {
+                $mutOn = fn($h) => count(array_filter(['cinnamon', 'ino'], fn($l) => $h[$l] !== $wildAllele($l)));
+                if ($mutOn($a['haps'][0]) !== 1) return $a['probability'];
+            }
+            return null;
+        };
+        $p1 = $cis($calc->phasePosterior($son, $rec('male', 'cinnamon_ino_green'), $rec('female', 'green')));   // 父の Z は両方 cin·ino → cis
+        $p2 = $cis($calc->phasePosterior($son, $rec('male', 'cinnamon_green'), $rec('female', 'lutino')));     // cin は父から、ino は母から → trans
+        $none = $calc->phasePosterior($son, null, null);
+        $dau = fn(string $c) => ['bird' => $rec('female', $c), 'mate' => $rec('female', 'green')];
+        $p3 = $cis($calc->phasePosterior($son, null, null, [$dau('cinnamon_ino_green'), $dau('cinnamon_ino_green'), $dau('green')]));
+        $p4 = $cis($calc->phasePosterior($son, null, null, [$dau('cinnamon_green'), $dau('lutino')]));
+        // 3: cis 0.485^3 : trans 0.015^3。4: cis 0.015^2 : trans 0.485^2
+        $e3 = 0.485 ** 3 / (0.485 ** 3 + 0.015 ** 3); $e4 = 0.015 ** 2 / (0.015 ** 2 + 0.485 ** 2);
+        // 交配計算: 記録の確率（cis 0.9）で並べ方を平均する。並べ方と合わない記録は使わない
+        $post = $calc->phasePosterior($son, null, null, [$dau('cinnamon_ino_green')]);
+        $weights = array_map(fn($a) => [$a['haps'][0], $a['haps'][1], $cis(['Z_linked' => ['arrangements' => [$a]]]) !== null ? 0.9 : 0.1], $post['Z_linked']['arrangements']);
+        $lace = function (array $g) use ($calc) {
+            $r = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($g), 'f_db_baseColor' => 'green', 'm_mode' => 'genotype', 'no_filter' => 1]);
+            $p = 0.0;
+            foreach ($r['phenotype'] as $row) if ($row['colorKey'] === 'cinnamon_ino_green') $p += $row['probability'];
+            return [$p, array_column($r['assumptions'] ?? [], 'code')];
+        };
+        [$pw, $cw] = $lace($son['genotype'] + [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => $weights]]);
+        [$pu, $cu] = $lace($son['genotype'] + [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => array_slice($weights, 0, 1)]]);
+        // 家系推定: 対象の息子の相を、家系図の父・母から
+        $fam = (new FamilyEstimatorV3())->estimate(['sire' => $rec('male', 'cinnamon_ino_green'), 'dam' => $rec('female', 'green'),
+            'offspring' => [$son]], 'offspring_0');
+        $famCis = $cis($fam['linkage'] ?? []);
+        $checks = [
+            'father with cin·ino on both Z: cis is certain' => $p1 !== null && abs($p1 - 1) < 1e-12,
+            'cin from the father, ino from the mother: trans is certain' => $p2 !== null && abs($p2) < 1e-12,
+            'no relatives: equal weights, not informative' => abs(($cis($none) ?? 0) - 0.5) < 1e-12 && empty($none['Z_linked']['informative']),
+            'two lacewing daughters and one green: cis by the recombination rates' => $p3 !== null && abs($p3 - $e3) < 1e-9,
+            'a cinnamon and a lutino daughter: trans by the recombination rates' => $p4 !== null && abs($p4 - $e4) < 1e-9,
+            'calculator: recorded weights (cis 0.9) are used' => abs($pw - 0.5 * (0.9 * 0.485 + 0.1 * 0.015)) < 1e-9 && in_array('phase_estimated', $cw, true),
+            'calculator: weights that do not match the arrangements are ignored' => abs($pu - 0.5 * 0.25) < 1e-9 && in_array('phase_unknown', $cu, true),
+            'family inference: the son\'s phase from the pedigree is cis' => $famCis !== null && abs($famCis - 1) < 1e-12,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

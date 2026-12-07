@@ -105,6 +105,31 @@ try {
     }
 
     // =========================================
+    // 連鎖の相の推定 API (action: phase)
+    // 入力: bird・sire・dam（記録: sex・phenotype・genotype）と children（[{bird, mate}]）。計算は GeneticsCalculator::phasePosterior
+    // =========================================
+    if ($action === 'phase') {
+        $rec = function ($b): ?array {
+            if (!is_array($b)) return null;
+            $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
+            return [
+                'sex' => (string)($b['sex'] ?? ''),
+                'phenotype' => ['baseColor' => mapLegacyColorName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
+            ];
+        };
+        $bird = $rec($input['bird'] ?? null);
+        if ($bird === null) throw new Exception('bird is required');
+        $children = [];
+        foreach (is_array($input['children'] ?? null) ? $input['children'] : [] as $c) {
+            if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null)];
+        }
+        $groups = (new GeneticsCalculator())->phasePosterior($bird, $rec($input['sire'] ?? null), $rec($input['dam'] ?? null), $children);
+        echo json_encode(['success' => true, 'groups' => $groups], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
     // 家系図推論 API (action: infer / default)
     // =========================================
     $targetPosition = $input['target'] ?? null;

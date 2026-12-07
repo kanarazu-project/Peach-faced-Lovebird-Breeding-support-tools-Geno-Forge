@@ -1066,7 +1066,19 @@ const FamilyMap = {
             const cands = (l.candidates || []).map(c => `${esc(c.genotype)} <span class="prob">(${esc(c.probability)}%)</span>`).join(', ');
             html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + esc(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small>' + esc(T.fam_prior_sensitive) + '</small>' : ''}</li>`;
         });
-        html += '</ul></div>';
+        html += '</ul>';
+        // 連鎖の相（ヘテロが2座位以上の組）: 家系図の父・母と子から推定した並べ方の確率（genetics.php の phasePosterior）
+        Object.entries(result.linkage || {}).forEach(([group, g]) => {
+            if (!g || !Array.isArray(g.arrangements)) return;
+            const label = (g.loci || []).map(locusName).join('–');
+            let text;
+            if (!g.consistent) text = T.phase_estimate_conflict;
+            else if (!g.informative) text = T.unknown;
+            else text = g.arrangements.slice().sort((a, b) => b.probability - a.probability)
+                .map(a => `${BirdDB.phaseArrangementLabel(group, { haps: a.haps })} ${Math.round(a.probability * 1000) / 10}%`).join(' / ');
+            html += `<div class="fam-phase"><strong>${esc(T.phase)}（${esc(label)}）:</strong> ${esc(text)}</div>`;
+        });
+        html += '</div>';
         resultEl.innerHTML = html;
     },
 

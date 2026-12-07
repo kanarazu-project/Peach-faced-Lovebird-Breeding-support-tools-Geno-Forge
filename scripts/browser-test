@@ -127,6 +127,50 @@ const base = process.env.BASE, ng = [];
         BirdDB.deleteBird(saved.id);
       }
     } catch (e) { out.unkError = e.message; }
+    // 相の推定: DB の父（cin·ino を両方の Z に持つシナモンイノのオス）と母（グリーン）を選ぶと、cin・ino スプリットの息子の相は
+    // cis に決まり、欄に選ばれる。父を「cis が確定したスプリットのオス」にすると cis 97%（決まらない）。「不明」のまま保存すると確率が記録に残る
+    try {
+      const setv = (k, v) => { const el = document.getElementById('geno_' + k); el.value = v; el.dispatchEvent(new Event('change')); };
+      const keyOf = l => UI_GENOTYPE_LOCI.find(c => c.source === l).key;
+      const splitOf = (l, c) => GenoData.carrier(l, GenoData.colorGenotype(c, 'male')[l]);
+      const fill = (sireId, damId) => {
+        openBirdForm();
+        document.getElementById('birdSex').value = 'male'; updateGenotypeOptions();
+        UI_GENOTYPE_LOCI.forEach(c => setv(c.key, GenoData.wildGenotype(c.source, 'male')));
+        setv(keyOf('cinnamon'), splitOf('cinnamon', 'cinnamon_green'));
+        setv(keyOf('ino'), splitOf('ino', 'lutino'));
+        document.getElementById('birdSire').value = sireId || '';
+        document.getElementById('birdDam').value = damId || '';
+      };
+      const sel = () => document.querySelector('#phaseFields select[data-group="Z_linked"]');
+      const sire = BirdDB.addBird({ name: '__ph_sire__', sex: 'male', genotype: GenoData.colorGenotype('cinnamon_ino_green', 'male') });
+      const dam = BirdDB.addBird({ name: '__ph_dam__', sex: 'female', genotype: GenoData.colorGenotype('green', 'female') });
+      fill(sire.id, dam.id);
+      await estimatePhase();
+      const s1 = sel();
+      out.phFixed = !!s1 && s1.value !== '' && s1.options[s1.selectedIndex].textContent.trim().endsWith('/ +');
+      out.phNote = (document.querySelector('.phase-estimate[data-group="Z_linked"]') || {}).textContent || '';
+      document.getElementById('birdName').value = '__ph_son1__';
+      saveBird({ preventDefault() {} });
+      const son1 = BirdDB.getAllBirds().find(x => x.name === '__ph_son1__');
+      out.phKnown = !!son1 && son1.genotype.phase_known === true;
+      // 父: cis が確定した cin・ino スプリットのオス
+      const g2 = { cinnamon: splitOf('cinnamon', 'cinnamon_green'), ino: splitOf('ino', 'lutino') };
+      const arr = GenoData.phaseArrangements('Z_linked', BirdDB.linkedPairs(g2, 'Z_linked', 'male').pairs);
+      const cisIdx = arr.findIndex(x => BirdDB.phaseArrangementLabel('Z_linked', x).endsWith('/ +'));
+      const sire2 = BirdDB.addBird({ name: '__ph_sire2__', sex: 'male', genotype: BirdDB.applyPhase(g2, 'male', { Z_linked: cisIdx }) });
+      fill(sire2.id, '');
+      await estimatePhase();
+      out.phOpen = sel() ? sel().value === '' : false;
+      document.getElementById('birdName').value = '__ph_son2__';
+      saveBird({ preventDefault() {} });
+      const son2 = BirdDB.getAllBirds().find(x => x.name === '__ph_son2__');
+      const w = son2 ? ((son2.genotype[GenoData.data().recordPhaseWeights] || {}).Z_linked || []) : [];
+      out.phWeight = w.length ? Math.max(...w.map(r => r[2])) : null;
+      out.phPlanner = son2 ? Math.max(...BreedingPlanner._haplotypeOptions(son2.genotype, 'Z_linked', 'male').map(o => o.w)) : null;
+      closeBirdForm();
+      [son1, son2, sire, sire2, dam].forEach(b => b && BirdDB.deleteBird(b.id));
+    } catch (e) { out.phError = e.message; }
     // 家系図の入力画面: 全14座位の遺伝子型が保存される（欄の名前と保存のキーの食い違いで6座位が落ちていた）
     try {
       FamilyMap.openInputModal('sire');
@@ -187,6 +231,12 @@ const base = process.env.BASE, ng = [];
   if (app.unkSaved !== true) ng.push('index.php: 不明の一覧か入力した羽色が記録に残っていない');
   if (app.unkEdit !== true) ng.push('index.php: 編集画面で「不明」と羽色が戻らない');
   if (app.unkImport !== true) ng.push('index.php: エクスポート → インポートで不明の一覧が変わった');
+  if (app.phError) ng.push('index.php: 相の推定でエラー: ' + app.phError);
+  if (app.phFixed !== true) ng.push(`index.php: 親から cis に決まる息子で、相の欄に cis が選ばれない（推定の表示: ${app.phNote}）`);
+  if (app.phKnown !== true) ng.push('index.php: 親から決まった相が「確定」として保存されない');
+  if (app.phOpen !== true) ng.push('index.php: 決まらない推定で、相の欄が「不明」のままでない');
+  if (!(Math.abs(app.phWeight - 0.97) < 1e-9)) ng.push(`index.php: 記録に残った cis の確率が 0.97 でない（${app.phWeight}）`);
+  if (!(Math.abs(app.phPlanner - 0.97) < 1e-9)) ng.push(`index.php: 繁殖計画が記録の相の確率を使っていない（${app.phPlanner}）`);
   if (app.familyError) ng.push('index.php: 家系図の入力画面でエラー: ' + app.familyError);
   if (!(app.familyWant === 14 && app.familySaved === 14)) ng.push(`index.php: 家系図の入力画面で保存された遺伝子型が ${app.familySaved} / ${app.familyWant} 座位（14 のはず）`);
   if (app.rtError) ng.push('index.php: 記録の往復でエラー: ' + app.rtError);

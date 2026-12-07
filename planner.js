@@ -418,7 +418,7 @@ const BreedingPlanner = {
 
     /**
      * 親の連鎖する組のハプロタイプの候補 [{haps, w}]。相が確定していればその1通り、
-     * 未確定なら GenoData.phaseArrangements の並べ方を等しい重みで返す。
+     * 未確定なら GenoData.phaseArrangements の並べ方を、記録の推定の確率（phase_weights）か等しい重みで返す。
      */
     _haplotypeOptions(geno, group, sex) {
         const loci = GenoData.linkageLoci(group) || [];
@@ -426,6 +426,16 @@ const BreedingPlanner = {
         if (pairs[0] && pairs[0].length === 1) return [{ haps: [Object.fromEntries(loci.map((l, i) => [l, pairs[i][0]]))], w: 1 }];
         if (known) return [{ haps: [Object.fromEntries(loci.map((l, i) => [l, pairs[i][0]])), Object.fromEntries(loci.map((l, i) => [l, pairs[i][1]]))], w: 1 }];
         const arr = GenoData.phaseArrangements(group, pairs);
+        // 記録に親・子の記録から推定した並べ方の確率があれば、それで重み付けする（並べ方と1対1に合わなければ使わない）
+        const stored = ((geno || {})[(GenoData.data() || {}).recordPhaseWeights] || {})[group];
+        if (Array.isArray(stored) && stored.length === arr.length) {
+            const key = (h1, h2) => [GenoData.haplotypeKey(group, h1), GenoData.haplotypeKey(group, h2 || {})].sort().join('/');
+            const byKey = new Map(stored.map(r => [key(r[0], r[1]), Number(r[2])]));
+            const w = arr.map(a => byKey.get(key(a.haps[0], a.haps[1])));
+            if (w.every(x => Number.isFinite(x) && x >= 0) && Math.abs(w.reduce((x, y) => x + y, 0) - 1) < 1e-6) {
+                return arr.map((a, i) => ({ haps: a.haps, w: w[i] }));
+            }
+        }
         return arr.map(a => ({ haps: a.haps, w: 1 / arr.length }));
     },
 
