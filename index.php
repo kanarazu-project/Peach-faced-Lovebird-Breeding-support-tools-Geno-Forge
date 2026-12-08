@@ -24,6 +24,13 @@ error_reporting(E_ALL);
 require_once 'genetics.php';
 require_once 'lang.php';
 
+// URL・フォームの項目は、どれも1つの値（文字列）として受け取る。`target[]=x` のような配列が来たら空の値として扱う
+// （そのまま使うと型の誤りで PHP が止まっていた。空なら、ふだんの入力の誤りとして表示される）
+foreach (['_GET', '_POST', '_REQUEST', '_COOKIE'] as $__src) {
+    foreach ($GLOBALS[$__src] as $__k => $__v) if (is_array($__v)) $GLOBALS[$__src][$__k] = '';
+}
+unset($__src, $__k, $__v);
+
 /**
  * v7.3.2: プレースホルダー置換ヘルパー（opcacheバイパス用）
  * t_pf()の結果に対して追加の置換を行う

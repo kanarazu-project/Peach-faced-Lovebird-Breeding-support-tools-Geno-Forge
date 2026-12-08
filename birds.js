@@ -19,7 +19,8 @@ const BirdDB = {
     STORAGE_KEY_USER: 'geneforge_birds_user',
     STORAGE_KEY_DEMO: 'geneforge_birds_demo',
     MODE_KEY: 'geneforge_mode',
-    VERSION: '7.3.15',
+    // 7.3.16: デモの羽色を遺伝子型から導き、家系推定の練習用の個体に「全座位不明」を持たせた。版を上げて、保存済みのデモを作り直す
+    VERSION: '7.3.16',
     
     _currentMode: 'user',
     _initialized: false,
@@ -188,13 +189,13 @@ const BirdDB = {
         // ============================================================
         // v7.0 ヘルパー: 個体生成関数
         // ============================================================
+        // colorKey は物語の上での呼び名（遺伝子型と食い違うものがあった）。記録の羽色は遺伝子型から導く（登録画面と同じ observedFromGenotype）。
+        // 以前は colorKey をそのまま羽色にしていて、72 羽のうち 26 羽で羽色が遺伝子型と合わず、8 種類は色の定義に無い名前だった
         const createBird = (id, name, sex, colorKey, genotype, pedigree = null, generation = 0, lineage = 'Demo familyA') => {
             const isMale = sex === 'male';
-            const colorDef = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colorKey]) || {};
-            const eyeColor = colorDef.eye || 'black';
-            // SSOT: ダーク因子の遺伝子型 → 濃さ欄の値は GENOTYPE_DATA.darknessByDark（genetics.php）
-            const darkVal = GenoData.canonical('dark', genotype.dark || GenoData.wildGenotype('dark'));
-            const darkness = ((GenoData.data() || {}).darknessByDark || {})[darkVal] || 'none';
+            const derived = this.observedFromGenotype(genotype, sex);
+            const flat = {};
+            Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(genotype, l, sex); });
 
             return {
                 id: id,
@@ -206,14 +207,14 @@ const BirdDB = {
                 dam: null,
                 lineage: lineage,
                 observed: {
-                    baseColor: colorKey,
-                    eyeColor: eyeColor,
-                    darkness: darkness
+                    baseColor: derived.baseColor,
+                    eyeColor: derived.eyeColor,
+                    darkness: derived.darkness
                 },
                 genotype: genotype,
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: genotype.Z_linked ? 'v7_haplotype' : 'independent',
-                phenotype: (typeof keyToLabel === 'function') ? keyToLabel(colorKey) : ((typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[colorKey]) || colorKey),
+                phenotype: this.calculatePhenotype(flat, sex, derived.baseColor ? derived : null),
                 inbreedingGen: generation > 0 ? generation - 1 : 0,
                 notes: `Demo G${generation}`,
                 createdAt: now,
@@ -1156,13 +1157,13 @@ const BirdDB = {
         const createInferenceBird = (id, name, sex, colorKey, pedigree = null, generation = 0) => {
             const colorDef = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colorKey]) || {};
             const eyeColor = colorDef.eye || 'black';
-            // ダーク因子は表現型名から推測
-            let darkness = 'none';
-            if (colorKey.includes('_olive') || colorKey.includes('_df')) {
-                darkness = 'df';
-            } else if (colorKey.includes('_dark') || colorKey.includes('violet')) {
-                darkness = 'sf';
-            }
+            // 濃さ欄は色の定義のダークから（GENOTYPE_DATA.darknessByDark）。以前は名前の文字列から推し量り、
+            // バイオレットの色（ダークなし）をダーク1因子にしていた
+            const defDark = (GenoData.colorGenotype(colorKey, sex) || {}).dark;
+            const darkness = defDark ? (((GenoData.data() || {}).darknessByDark || {})[defDark] || 'none') : 'none';
+            // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの旧い記録」
+            // として全座位を野生型で計算していた: ルチノーがグリーンになる）
+            const unknownAll = { [(GenoData.data() || {}).recordUnknownLoci]: Object.keys((GenoData.data() || {}).loci || {}) };
 
             return {
                 id: id,
@@ -1178,7 +1179,7 @@ const BirdDB = {
                     eyeColor: eyeColor,
                     darkness: darkness
                 },
-                genotype: {},  // 空 - Family Inference で推論する
+                genotype: unknownAll,  // 全座位が不明 - Family Inference で推論する
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: 'unknown',  // 推論対象
                 phenotype: (typeof keyToLabel === 'function') ? keyToLabel(colorKey) : ((typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[colorKey]) || colorKey),
@@ -1516,8 +1517,9 @@ const BirdDB = {
             }
         }
 
-        // v7.0: 連鎖遺伝子座のハプロタイプ形式への移行
-        if (!bird.genotype.Z_linked) {
+        // v7.0: 連鎖遺伝子座のハプロタイプ形式への移行。「不明」の一覧を持つ記録は新しい形式なので作り直さない
+        // （以前は作り直して全座位を野生型で埋め、不明の一覧を消していた: 書き出し → 読み込みで「不明」が「野生型」に変わった）
+        if (!bird.genotype.Z_linked && !Array.isArray(bird.genotype[(GenoData.data() || {}).recordUnknownLoci])) {
             bird.genotype = this.migrateGenotypeToV7(bird.genotype, bird.sex, bird.observed?.baseColor);
         }
         this.migratePhaseAndKeys(bird);

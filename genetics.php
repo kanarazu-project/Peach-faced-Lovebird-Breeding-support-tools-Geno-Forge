@@ -2233,6 +2233,16 @@ class FamilyEstimatorV3
             return ['error' => '家系図データが空です'];
         }
 
+        // 個体の欄は連想配列だけを受け付ける。文字列・数・null の欄は「その位置にはいない」とする（以前は型の誤りで止まった）。
+        // 子の並びは位置（offspring_N）を保つため、番号を詰めない
+        foreach ($familyMap as $pos => $bird) {
+            if ($pos === 'offspring') continue;
+            if (!is_array($bird)) unset($familyMap[$pos]);
+        }
+        if (array_key_exists('offspring', $familyMap)) {
+            $familyMap['offspring'] = is_array($familyMap['offspring']) ? array_filter($familyMap['offspring'], 'is_array') : [];
+        }
+        if (empty($familyMap)) return ['error' => '家系図データが空です'];
         $this->familyMap = $familyMap;
         $this->targetPosition = $targetPosition;
         $this->targetBird = $this->getBirdAt($targetPosition);
