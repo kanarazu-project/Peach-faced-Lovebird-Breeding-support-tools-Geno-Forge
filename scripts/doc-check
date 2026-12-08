@@ -17,6 +17,8 @@
 #      *.php / *.js / *.css とちょうど同じ（行数は readme.php が表示のたびに数える）
 #  11. 仕様の記述: AOC の色数（README と genetics_summary.txt のすべての箇所）、「dark–parblue linkage (N%)」の組換え率、
 #      「`pldino` is named X」の名前（generateColorName）、INO が隠す座位の数（「seven」と COLOR_LOCI_HIDDEN_BY_INO）が本番と同じ
+#  12. ファイル一覧の見出し「File List (N files, M lines)」が表の行数と行数の和、genetics_summary.txt の遺伝様式の分類（AR・AD・AID）が LOCI の type、
+#      INO の色の数・ペールヘッドの色の数・ミューテーションテストの誤りの数が本番と同じ
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -148,6 +150,30 @@ $words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
 preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);
 $check(count($hm[1]) > 0, "README に INO が隠す座位の数の記述が無い");
 foreach ($hm[1] as $w) $check($words[$w] === count($hidden), "README の INO が隠す座位の数 {$w}（実際は " . count($hidden) . "）");
+// 12. 数と分類の記述
+$fileRows = $m;   // 1. の行数表
+$sumLines = array_sum(array_map(fn($r) => is_file($r[1]) ? count(file($r[1])) : 0, $fileRows));
+if (preg_match("/File List \\((\\d+) files, ([\\d,]+) lines\\)/", $readme, $fl)) {
+    $check((int)$fl[1] === count($fileRows) && $num($fl[2]) === $sumLines, "README のファイル一覧の見出し {$fl[1]} files, {$fl[2]} lines（実際は " . count($fileRows) . " files, " . number_format($sumLines) . " lines）");
+} else $check(false, "README にファイル一覧の見出し File List (N files, M lines) が無い");
+foreach (["AR" => "常染色体劣性 \\(AR\\)", "AD" => "常染色体優性 \\(AD\\)", "AID" => "常染色体不完全優性 \\(AID\\)"] as $type => $head) {
+    if (!preg_match("/" . $head . "\\n\\s*→ ([a-z_, ]+)/u", $summary, $tm)) { $check(false, "genetics_summary.txt に {$type} の分類が無い"); continue; }
+    $listed = array_map("trim", explode(",", $tm[1])); sort($listed);
+    $actual = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => ($c["type"] ?? "") === $type && empty($c["sex_linked"]))); sort($actual);
+    $check($listed === $actual, "genetics_summary.txt の {$type} の座位 " . implode(",", $listed) . "（実際は " . implode(",", $actual) . "）");
+}
+$defs = AgapornisLoci::COLOR_DEFINITIONS;
+$inoN = count(array_filter($defs, fn($d) => ($d["genotype"]["ino"] ?? "") === "inoino"));
+$phAll = array_filter($defs, fn($d) => ($d["genotype"]["pale_headed"] ?? "++") !== "++");
+$phSf = count(array_filter($phAll, fn($d) => $d["genotype"]["pale_headed"] === "+ph"));
+if (preg_match("/The (\\d+) INO colours/", $readme, $x)) $check((int)$x[1] === $inoN, "README の INO の色の数 {$x[1]}（実際は {$inoN}）"); else $check(false, "README に INO の色の数が無い");
+if (preg_match("/INO 系(\\d+)色/u", $summary, $x)) $check((int)$x[1] === $inoN, "genetics_summary.txt の INO の色の数 {$x[1]}（実際は {$inoN}）");
+if (preg_match("/Of the (\\d+) defined pale headed colours, (\\d+) are the two-factor form.*? and (\\d+) are single-factor/s", $readme, $x)) {
+    $check([(int)$x[1], (int)$x[2], (int)$x[3]] === [count($phAll), count($phAll) - $phSf, $phSf], "README のペールヘッドの色の数 {$x[1]}/{$x[2]}/{$x[3]}（実際は " . count($phAll) . "/" . (count($phAll) - $phSf) . "/{$phSf}）");
+} else $check(false, "README にペールヘッドの色の数が無い");
+$mt = file_get_contents("scripts/mutation-test");
+$mutants = preg_match("/MUTANTS = \\[(.*?)\\n\\]/s", $mt, $mm) ? preg_match_all("/^    \\(\x27/m", $mm[1]) : 0;
+if (preg_match("/It puts (\\d+) deliberate errors/", $readme, $x)) $check((int)$x[1] === $mutants && $mutants > 0, "README のミューテーションテストの誤りの数 {$x[1]}（実際は {$mutants}）");
 // 10. アプリ内 README のファイル一覧
 $rp = file_get_contents("readme.php");
 $check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
