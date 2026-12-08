@@ -111,6 +111,7 @@ Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds
 - `scripts/js-check` and `scripts/pedigree-check` compare the JS lookups with PHP.
 - `scripts/ref-check` recomputes offspring, family inference and breeding plans with a separate calculation (Python) and compares.
 - `scripts/browser-test` runs the JS tests and the app page in a real browser (Playwright + Chromium).
+- `scripts/ui-fuzz` runs random operations with fixed seeds (about a minute). On the server, the offspring calculation, the planner, the estimator, family inference and the CSV get valid values, aliases, broken strings, array parameters (`x[]=…`) and broken JSON; any PHP fatal error, warning, notice or deprecation fails. In the browser it checks the 72 demo birds (colour defined and matching the genotype; for the inference birds, colour and darkness agree; export → import changes nothing), then adds, edits and deletes birds, switches tabs, runs the planner, the pairing health check and the pedigree, and exports and imports, checking page errors and the records after every step. Its first run found: array parameters stopped PHP with a fatal error; malformed family data stopped family inference; 26 demo birds had a colour that did not match their genotype (8 colour names were not defined at all); the 24 demo inference birds had an empty genotype, so the calculator treated them as wild type everywhere (a lutino calculated as green), and their darkness was guessed from the name (violet colours got one dark factor); and import rebuilt records that had a list of unknown loci but no haplotypes, filling every unknown locus with wild type.
 - `.claude/rule-lint.tsv` checks the injections and the rate fallbacks.
 
 The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](docs/ssot.md).
@@ -119,15 +120,15 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,374 lines)
+### File List (17 files, 29,393 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,493 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,503 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
 | debug_test.php | 3,907 | Debug test suite |
-| index.php | 2,376 | Main UI + JS constant injection |
-| birds.js | 2,486 | Bird DB + 72 demo specimens |
+| index.php | 2,383 | Main UI + JS constant injection |
+| birds.js | 2,488 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
 | planner.js | 1,809 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,035 | README i18n (11 languages) |

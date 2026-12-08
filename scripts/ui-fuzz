@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# 画面の操作を乱数で並べる検査（種は固定。毎回同じ操作を再現する）。1件でも問題があれば NG・終了コード 1。
+#   1. サーバー: 交配計算・繁殖計画・見た目からの推定・家系推定・CSV に、正しい値・別名・壊れた文字列・配列（x[]=…）・壊れた JSON を
+#      混ぜて送る。PHP の Fatal error・Warning・Notice・Deprecated と 200 以外の応答を問題とする
+#   2. ブラウザ: デモの 72 羽の記録の一貫性（羽色が色の定義にあり遺伝子型と合う。全座位不明の個体は羽色と濃さが合う。書き出し → 読み込みで変わらない）
+#   3. ブラウザ: 個体の登録・編集・削除、タブの切り替え、繁殖計画、健康チェック、血統書、書き出し → 読み込みを乱数で並べる。
+#      ページのエラー（pageerror・console.error）、記録の表記・不明の一覧・羽色の不正、書き出し → 読み込みでの変化を問題とする
+#   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
+# Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+command -v php >/dev/null 2>&1 || { echo "NG   ui-fuzz: php が無い"; exit 1; }
+port="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
+log="$(mktemp)"; work="$(mktemp -d)"
+php -d memory_limit=128M -d max_execution_time=60 -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
+for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$port/genodata.js" && break; sleep 0.1; done
+rc=0
+cat > "$work/srv.py" <<'PY'
+import json, random, subprocess, sys, time, urllib.request, urllib.parse, socket, os, collections
+root = os.environ['ROOT']
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+rng = random.Random(seed)
+V = json.loads(subprocess.run(['php', '-r', 'require "genetics.php"; $d=AgapornisLoci::genotypeData(); echo json_encode(["loci"=>array_map(fn($l)=>array_keys($l["genotypes"]),$d["loci"]),"fields"=>GeneticsCalculator::LOCUS_FIELDS,"colours"=>array_keys(AgapornisLoci::COLOR_DEFINITIONS),"groups"=>array_map(fn($g)=>$g["loci"],AgapornisLoci::LINKAGE_GROUPS)]);'], cwd=root, capture_output=True, text=True).stdout)
+base = os.environ['BASE']; logpath = os.environ['SERVER_LOG']
+GARB = ['', 'x', '++++', 'W', 'WW', '<script>', '0', '-1', 'null', 'inoino', 'aqaq', 'ÄÖ', '  ', 'Pi+', 'EdEd']
+def val(choices):
+    r = rng.random()
+    if r < 0.7: return rng.choice(choices)
+    if r < 0.9: return rng.choice(GARB)
+    return ['ARRAY', rng.choice(choices)]
+def side(p, params):
+    mode = rng.choice(['genotype', 'phenotype', 'fromdb', 'garbage'])
+    params[f'{p}_mode'] = mode if mode != 'garbage' else rng.choice(GARB)
+    if mode == 'phenotype':
+        params[f'{p}_baseColor'] = val(V['colours']); params[f'{p}_darkness'] = val(['none', 'sf', 'df', 'unknown', 'SF', 'DF'])
+    elif mode == 'fromdb':
+        rec = {}
+        for l, gs in V['loci'].items():
+            if rng.random() < 0.5: rec[l] = rng.choice(gs + GARB)
+        r = rng.random()
+        if r < 0.3: rec['unknown_loci'] = rng.sample(list(V['loci']), rng.randint(0, 5))
+        elif r < 0.4: rec['unknown_loci'] = rng.choice(['dark', 5, None, {'a': 1}, ['nope']])
+        if rng.random() < 0.3:
+            g = rng.choice(list(V['groups'])); f = ('Z1', 'Z2') if g == 'Z_linked' else ('chr1', 'chr2')
+            rec[g] = {f[0]: {l: rng.choice(['+', 'ino', 'cin', 'op', 'D', 'd', 'aq', 'tq', 'x']) for l in V['groups'][g]}, f[1]: rng.choice([None, {}, 'x', {l: '+' for l in V['groups'][g]}])}
+        if rng.random() < 0.2: rec['phase_weights'] = rng.choice([{'Z_linked': [[{}, {}, 0.5]]}, 'x', {'autosomal_1': 'y'}, {'Z_linked': [[1, 2]]}])
+        params[f'{p}_db_genotype'] = rng.choice([json.dumps(rec), json.dumps(rec), '{bad json', '[]', '"str"', '5'])
+        if rng.random() < 0.7: params[f'{p}_db_baseColor'] = val(V['colours'])
+        if rng.random() < 0.3: params[f'{p}_db_darkness'] = val(['none', 'sf', 'df'])
+    else:
+        for l, f in V['fields'].items():
+            if rng.random() < 0.5: params[f'{p}_{f}'] = val(V['loci'][l])
+        if rng.random() < 0.2: params[f'{p}_z_phase'] = val(['cis', 'trans', 'unknown'])
+def case():
+    a = rng.choice(['calculate', 'calculate', 'calculate', 'pathfind', 'estimate', 'family_infer', 'calculate_csv'])
+    p = {'action': a, 'lang': rng.choice(['ja', 'en', 'th', 'xx'])}
+    if a.startswith('calculate'):
+        side('f', p); side('m', p)
+    elif a == 'pathfind': p['target'] = val(V['colours'])
+    elif a == 'estimate':
+        p['sex'] = val(['male', 'female']); p['est_baseColor'] = val(V['colours']); p['est_eyeColor'] = val(['black', 'red']); p['est_darkness'] = val(['none', 'sf', 'df', 'unknown'])
+    else:
+        fam = {}
+        for pos in rng.sample(['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'], rng.randint(0, 4)):
+            fam[pos] = rng.choice([{'sex': rng.choice(['male', 'female', 'x']), 'phenotype': {'baseColor': rng.choice(V['colours'] + GARB)}},
+                                   {'sex': 'male', 'genotype': {rng.choice(list(V['loci'])): rng.choice(GARB + ['++'])}}, 'x', None, 5])
+        if rng.random() < 0.5: fam['offspring'] = rng.choice([[{'sex': 'female', 'phenotype': {'baseColor': rng.choice(V['colours'])}}], 'x', [None], [5]])
+        p['familyData'] = rng.choice([json.dumps(fam), json.dumps(fam), '{bad', '[]', '"s"'])
+        p['targetPosition'] = val(['sire', 'dam', 'offspring_0', 'sire_sire'])
+    return p
+def enc(p):
+    items = []
+    for k, v in p.items():
+        if isinstance(v, list) and v and v[0] == 'ARRAY': items.append((k + '[]', v[1]))
+        else: items.append((k, v))
+    return urllib.parse.urlencode(items)
+bad = collections.OrderedDict()
+for i in range(N):
+    p = case(); q = enc(p)
+    try:
+        with urllib.request.urlopen(f'{base}/index.php?{q}', timeout=90) as r: st, body = r.status, r.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e: st, body = e.code, e.read().decode('utf-8', 'replace')
+    except Exception as e: st, body = 'EXC', str(e)
+    tail = open(logpath, encoding='utf-8', errors='replace').read()
+    import re as _re
+    probs = sorted(set(_re.findall(r'<b>(Fatal error|Warning|Notice|Deprecated)</b>:|(Uncaught \w+)|(PHP Error:)', body).__iter__().__next__() if False else [m.group(0)[:40] for m in _re.finditer(r'<b>(?:Fatal error|Warning|Notice|Deprecated)</b>:|Uncaught \w+|PHP Error:', body)]))
+    srvp = [l for l in tail.split('\n') if 'PHP Fatal' in l or 'PHP Warning' in l or 'PHP Notice' in l or 'PHP Deprecated' in l]
+    open(logpath, 'w').close()
+    if st != 200 or probs or srvp:
+        msg = (srvp[0].split('PHP ')[1] if srvp else '')
+        import re as _re
+        msg = _re.sub(r'/home/\S+/', '', msg)[:140]
+        key = (p['action'], st, tuple(probs), msg)
+        bad.setdefault(key, q[:300])
+for k, q in bad.items(): print(f'NG   ui-fuzz: サーバー {k[0]} → {k[1]} {" ".join(k[2])} {k[3]}\n       再現: index.php?{q[:240]}')
+print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件（種 {seed}）、問題 {len(bad)} 種類')
+sys.exit(1 if bad else 0)
+PY
+BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" 7 || rc=1
+if node -e "require('playwright')" >/dev/null 2>&1; then
+  cat > "$work/ui.js" <<'JS'
+// ブラウザの中の操作を乱数で並べ、ページのエラーと記録の不変条件を確かめる（探り）
+const { chromium } = require('playwright');
+const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map(Number), STEPS = +(process.env.STEPS || 60);
+(async () => {
+  const browser = await chromium.launch();
+  const found = new Map();
+  {
+    const page = await browser.newPage();
+    await page.goto(base + '/index.php?lang=en', { waitUntil: 'load', timeout: 120000 });
+    const bad = await page.evaluate(() => {
+      localStorage.clear(); BirdDB.setMode('demo');
+      const D = GenoData.data(), out = [];
+      const snap = () => JSON.stringify(BirdDB.getAllBirds().map(b => [b.id, b.genotype, b.observed]).sort());
+      for (const bird of BirdDB.getAllBirds()) {
+        const g = bird.genotype || {}, unk = g[D.recordUnknownLoci], k = bird.observed && bird.observed.baseColor;
+        if (k && !COLOR_MASTER[k]) out.push(`デモ ${bird.name} の羽色 ${k} が色の定義に無い`);
+        if (Array.isArray(unk) && unk.length === Object.keys(D.loci).length) {
+          const def = GenoData.colorGenotype(k, bird.sex);
+          if (!def) out.push(`デモ ${bird.name}（全座位不明）の羽色 ${k} から遺伝子型を読めない`);
+          else if ((D.darknessByDark[def.dark || GenoData.wildGenotype('dark')] || 'none') !== bird.observed.darkness) out.push(`デモ ${bird.name} の濃さ ${bird.observed.darkness} が羽色と合わない`);
+          continue;
+        }
+        if (!Object.keys(D.loci).some(l => g[l] !== undefined) && !g.Z_linked) out.push(`デモ ${bird.name} の遺伝子型が空で、不明の一覧も無い（交配計算で全座位が野生型になる）`);
+        const flat = {}; for (const l of Object.keys(D.loci)) flat[l] = BirdDB.locusGenotype(g, l, bird.sex);
+        if ((BirdDB.colorKeyOf(flat) || '') !== (k || '')) out.push(`デモ ${bird.name} の羽色 ${k} が遺伝子型（${BirdDB.colorKeyOf(flat)}）と合わない`);
+      }
+      const before = snap(); BirdDB.importJSON(BirdDB.exportJSON(), 'replace');
+      if (snap() !== before) out.push('デモの記録が、書き出し → 読み込みで変わる');
+      localStorage.clear();
+      return out;
+    });
+    for (const b of bad) found.set(b, 'デモの記録の照合');
+    await page.close();
+  }
+  for (const seed of seeds) {
+    const page = await browser.newPage();
+    const errs = [];
+    page.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0]));
+    page.on('console', m => { if (m.type() === 'error') errs.push('console.error: ' + m.text().slice(0, 200)); });
+    page.on('dialog', d => d.accept().catch(() => {}));
+    await page.goto(base + '/index.php?lang=' + ['ja', 'en', 'de', 'th'][seed % 4], { waitUntil: 'load', timeout: 120000 });
+    if (seed % 2 === 0) await page.evaluate(() => { try { BirdDB.setMode('demo'); } catch (e) {} });
+    const log = [], stats = [];
+    for (let step = 0; step < STEPS; step++) {
+      const before = errs.length;
+      const r = await page.evaluate(([seed, step]) => {
+        let x = (seed * 1000003 + step * 7919) >>> 0;
+        const rnd = () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; };
+        const pick = a => a[Math.floor(rnd() * a.length)];
+        const birds = () => BirdDB.getAllBirds();
+        const colours = Object.keys(COLOR_MASTER);
+        const acts = ['add', 'add', 'edit', 'delete', 'tab', 'planner', 'health', 'pedigree', 'roundtrip', 'calcFromDb'];
+        const act = pick(acts);
+        try {
+          if (act === 'add' || act === 'edit') {
+            const id = act === 'edit' && birds().length ? pick(birds()).id : null;
+            openBirdForm(id);
+            const form = document.getElementById('birdForm');
+            const sexEl = document.getElementById('birdSex');
+            if (!id) { sexEl.value = pick(['male', 'female']); if (typeof updateGenotypeOptions === 'function') updateGenotypeOptions(); }
+            document.getElementById('birdName').value = '__fz_' + seed + '_' + step;
+            const sex = sexEl.value === 'female' ? 'female' : 'male';
+            const colour = rnd() < 0.9 ? pick(colours) : '';
+            const cs = document.getElementById('birdColor'); if (cs) { cs.value = colour; cs.dispatchEvent(new Event('change')); }
+            const cg = colour ? (GenoData.colorGenotype(colour, sex) || {}) : {};
+            for (const c of UI_GENOTYPE_LOCI) {
+              const sel = document.getElementById('geno_' + c.key); if (!sel) continue;
+              const opts = [...sel.options].map(o => o.value);
+              const r2 = rnd(); let v;
+              if (r2 < 0.45) v = "";
+              else if (r2 < 0.985) v = cg[c.source] || GenoData.wildGenotype(c.source, sex);   // 羽色どおり
+              else if (r2 < 0.995) v = pick(opts.filter(Boolean));                     // 別の値（スプリットなど。食い違えば保存されない）
+              else v = pick(opts);
+              if (opts.includes(v)) { sel.value = v; sel.dispatchEvent(new Event('change')); }
+            }
+            saveBird({ preventDefault() {} });
+            closeBirdForm && closeBirdForm();
+          } else if (act === 'delete' && birds().length) {
+            const b = pick(birds()); deleteBird(b.id);
+          } else if (act === 'tab') {
+            showTab(pick(['birddb', 'estimator', 'family', 'feasibility', 'health', 'pathfinder', 'planner']));
+          } else if (act === 'planner') {
+            showTab('planner'); const t = document.getElementById('plannerTarget');
+            const opts = [...t.options].map(o => o.value).filter(Boolean); if (opts.length) { t.value = pick(opts); runPlanner(); }
+          } else if (act === 'health') {
+            showTab('health'); const s = document.getElementById('healthSire'), d = document.getElementById('healthDam');
+            const so = [...s.options].map(o => o.value).filter(Boolean), dO = [...d.options].map(o => o.value).filter(Boolean);
+            if (so.length && dO.length) { s.value = pick(so); d.value = pick(dO); checkPairingHealth(); }
+          } else if (act === 'pedigree' && birds().length) {
+            showPedigree(pick(birds()).id); if (typeof closePedigreeModal === 'function') closePedigreeModal();
+          } else if (act === 'roundtrip') {
+            const before = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
+            const json = BirdDB.exportJSON(); BirdDB.importJSON(json, 'replace');
+            const after = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
+            if (before !== after) {
+              const A = JSON.parse(before), B = JSON.parse(after);
+              const diff = A.filter(a => JSON.stringify(a) !== JSON.stringify(B.find(b => b[0] === a[0]))).slice(0, 1);
+              return { act, bad: 'export→import で記録が変わった: ' + JSON.stringify(diff).slice(0, 300) + ' → ' + JSON.stringify(B.find(b => diff[0] && b[0] === diff[0][0])).slice(0, 300) };
+            }
+          } else if (act === 'calcFromDb' && birds().length > 1) {
+            // 交配計算の DB 選択と同じ形で、記録を計算の入力にする（PHP は呼ばず、入力が作れることだけ）
+            const m = birds().filter(b => b.sex === 'male'), f = birds().filter(b => b.sex === 'female');
+            if (m.length && f.length) { const s = pick(m); JSON.stringify(s.genotype); }
+          }
+          // 記録の不変条件
+          const D = GenoData.data(), loci = Object.keys(D.loci);
+          for (const b of birds()) {
+            const g = b.genotype || {};
+            for (const l of loci) if (typeof g[l] === 'string' && GenoData.canonical(l, g[l]) !== g[l]) return { act, bad: `記録 ${b.name} の ${l}=${g[l]} が正規の表記でない` };
+            const unk = g[D.recordUnknownLoci];
+            if (unk !== undefined && (!Array.isArray(unk) || unk.some(l => !loci.includes(l)))) return { act, bad: `記録 ${b.name} の不明の一覧が不正 ${JSON.stringify(unk)}` };
+            const bc = b.observed && b.observed.baseColor;
+            if (bc && !COLOR_MASTER[bc]) return { act, bad: `記録 ${b.name} の羽色 ${bc} が定義に無い` };
+          }
+          return { act, n: birds().length, fz: birds().filter(b => (b.name||'').startsWith('__fz_')).length, planner: (document.getElementById('plannerResult')||{}).innerText ? document.getElementById('plannerResult').innerText.length : 0 };
+        } catch (e) { return { act, bad: 'throw: ' + e.message }; }
+      }, [seed, step]);
+      log.push(r.act); stats.push(r);
+      const newErrs = errs.slice(before);
+      for (const e of (r.bad ? [r.bad] : []).concat(newErrs)) {
+        const k = r.act + ' | ' + e.replace(/__fz_\d+_\d+/g, '__fz').slice(0, 220);
+        if (!found.has(k)) found.set(k, `seed ${seed} step ${step} (${log.slice(-4).join(' → ')})`);
+      }
+    }
+    // 空回りしていないこと: 登録が1羽以上残り、繁殖計画が結果を出した
+    const last = stats[stats.length - 1] || {};
+    if (!(last.fz > 0) || !stats.some(t => t.planner > 0)) found.set(`種 ${seed}: 操作が空回りしている（登録 ${last.fz}、計画 ${Math.max(0, ...stats.map(t => t.planner || 0))}）`, '');
+    await page.close();
+  }
+  await browser.close();
+  for (const [k, v] of found) console.log('NG   ui-fuzz: ' + k + '\n       ' + v);
+  console.log((found.size ? 'NG' : 'OK') + `   ui-fuzz: ブラウザの操作 ${seeds.length} 通り × ${STEPS} 回、問題 ${found.size} 種類`);
+  process.exit(found.size ? 1 : 0);
+})();
+JS
+  BASE="http://127.0.0.1:$port" SEEDS="${UI_FUZZ_SEEDS:-1,2,3,4}" STEPS="${UI_FUZZ_STEPS:-60}" NODE_PATH="$(npm root -g 2>/dev/null)" node "$work/ui.js" || rc=1
+elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
+else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi
+exit "$rc"

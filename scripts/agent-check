@@ -12,5 +12,6 @@ bash scripts/ssot-literal-check || rc=1
 bash scripts/js-check || rc=1
 bash scripts/doc-check || rc=1
 bash scripts/browser-test || rc=1
+bash scripts/ui-fuzz || rc=1
 bash scripts/mutation-test --targets || rc=1
 exit "$rc"
