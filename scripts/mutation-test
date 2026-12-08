@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # ミューテーションテスト。genetics.php の写しに誤りを1つずつ入れ、検証系（scripts/ref-check と scripts/php-test）が検出するかを確かめる。
 # 本番のファイルは変えない（作業用の写しの中だけで書き換える）。1つでも検出されなければ NG・終了コード 1。
-# 時間がかかるので agent-check には入れていない。検証系を変えたときに手で走らせる: bash scripts/mutation-test
+# 時間がかかるので agent-check には入れていない。検証系を変えたときに手で走らせる: bash scripts/mutation-test [-j 並行数]
+# 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 44 種で 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
-import os, shutil, subprocess, sys, tempfile
+import concurrent.futures, os, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,"),
@@ -60,10 +61,14 @@ if '--targets' in sys.argv[2:]:
     print(('NG' if bad else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、書き換える箇所が見つかるもの {len(MUTANTS) - len(bad)} 個')
     sys.exit(1 if bad else 0)
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
-survived, rows = [], []
 for name, old, new in MUTANTS:
     if src.count(old) != 1:
         print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
+# 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
+args = sys.argv[2:]
+jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+def run_one(mutant):
+    name, old, new = mutant
     tmp = tempfile.mkdtemp(prefix='mut-')
     try:
         for f in tracked:
@@ -72,7 +77,7 @@ for name, old, new in MUTANTS:
                 shutil.copy(os.path.join(root, f), os.path.join(tmp, f))
         open(os.path.join(tmp, 'genetics.php'), 'w', encoding='utf-8').write(src.replace(old, new))
         if subprocess.run(['php', '-l', 'genetics.php'], cwd=tmp, capture_output=True).returncode != 0:
-            print(f'NG   mutation-test: 書き換えた写しが構文エラー: {name}'); sys.exit(1)
+            return name, None, '書き換えた写しが構文エラー'
         by = []
         r = subprocess.run(['bash', 'scripts/ref-check', '--quick'], cwd=tmp, capture_output=True, text=True)
         if r.returncode != 0: by.append('ref-check')
@@ -82,11 +87,22 @@ for name, old, new in MUTANTS:
             r = subprocess.run(['bash', 'scripts/ref-check'], cwd=tmp, capture_output=True, text=True)
             if r.returncode != 0: by.append('ref-check（全量）')
         first = next((l for l in (r.stdout + t.stdout).split('\n') if l.startswith('NG') and ': ' in l), '')
-        rows.append((name, by, first[:150]))
-        if not by: survived.append(name)
-        print(('     検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else ''), flush=True)
+        return name, by, first[:150]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+start = time.time()
+results = {}
+with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+    futures = [pool.submit(run_one, m) for m in MUTANTS]
+    for n, fut in enumerate(concurrent.futures.as_completed(futures), 1):
+        name, by, first = fut.result()
+        if by is None:
+            print(f'NG   mutation-test: {first}: {name}'); sys.exit(1)
+        results[name] = (by, first)
+        print(f'     [{n}/{len(MUTANTS)}] ' + ('検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else ''), flush=True)
+rows = [(name, results[name][0], results[name][1]) for name, _, _ in MUTANTS]
+survived = [name for name, by, _ in rows if not by]
+print(f'     並行 {jobs}、{time.time() - start:.0f} 秒')
 only_ref = sum(1 for _, by, _ in rows if by and 'php-test' not in by)
 print(f'     独立検算だけが検出: {only_ref} 件、回帰テストだけが検出: {sum(1 for _, by, _ in rows if by == ["php-test"])} 件')
 print(('NG' if survived else 'OK') + f'   mutation-test: 誤り {len(MUTANTS)} 個のうち {len(MUTANTS) - len(survived)} 個を検出' + (f'、見逃し: {" / ".join(survived)}' if survived else ''))
