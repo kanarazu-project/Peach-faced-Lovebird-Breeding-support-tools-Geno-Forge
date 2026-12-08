@@ -1153,6 +1153,8 @@ def cross(m_in, f_in):
     if k not in cache: cache[k] = offspring(read_bird(m_in, 'male'), read_bird(f_in, 'female'))
     return cache[k]
 for key, pth in (R.get('paths') or {}).items():
+    # 比べた経路のうち最善のものがあり、目標が生まれる（確率 > 0）。最善が無いと、画面は目標の出ない計画しか示せない
+    check('10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある', pth.get('best') is not None and pth['best'] > 0, f'{key}: best={pth.get("best")}')
     want = {}
     for l, s in pth['target'].items():
         t = tuple(sorted(tokens(l, s)))

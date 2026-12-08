@@ -90,7 +90,8 @@ if (!empty($req['paths'])) {
     foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
         $e = $pf->findPath((string)$key, true)['evaluation'] ?? null;
         if ($e === null) continue;
-        $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']]))];
+        $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']])),
+            'best' => $e['best'] === null ? null : ($e['best']['final']['total'] ?? null)];
     }
 }
 echo json_encode($out);

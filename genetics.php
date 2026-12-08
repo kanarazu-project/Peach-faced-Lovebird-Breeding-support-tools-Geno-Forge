@@ -687,9 +687,18 @@ final class AgapornisLoci
                 foreach ($names as $b) $genotypes[$a . $b] = $info([$a, $b]);
                 if ($sl) $genotypes[$a . 'W'] = $info([$a]);
             }
-            // 旧表記（小文字の ed など）も正規形に引けるようにする
+            // 旧表記（小文字の ed など）も正規形に引けるようにする。大文字と小文字が混ざった形（Eded・edEd）も splitGenotype は
+            // 読めるので、大文字の綴り（Ed）を1つずつ小文字にした形をすべて別名にする（以前は全部小文字の形だけで、Eded を交配計算が受け付けなかった）
             foreach (array_keys($genotypes) as $g) {
-                foreach ([strtolower($g)] as $alias) {
+                $aliases = [strtolower($g)];
+                if (preg_match_all('/[A-Z][a-z]*/', $g, $caps, PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3) {
+                    for ($mask = 1; $mask < (1 << count($caps[0])); $mask++) {
+                        $v = $g;
+                        foreach ($caps[0] as $i => [$tok, $pos]) if ($mask & (1 << $i)) $v = substr_replace($v, strtolower($tok), $pos, strlen($tok));
+                        $aliases[] = $v;
+                    }
+                }
+                foreach (array_unique($aliases) as $alias) {
                     if ($alias !== $g && !isset($genotypes[$alias]) && self::splitGenotype($key, $alias) !== null) {
                         $genotypes[$alias] = $genotypes[$g];
                     }
@@ -1916,7 +1925,8 @@ final class AgapornisLoci
             'key' => null,
             'ja' => $generated['ja'],
             'en' => $generated['en'],
-            'albs' => $generated['en'],
+            // 定義に無い色は ALBS に区分が無い（AOC）。以前は組み立てた英語名を ALBS 名の欄に入れていた
+            'albs' => null,
             'genotype' => $genotype,
             'eye' => $generated['eye'],
             'category' => 'tier3_dynamic',
@@ -2247,12 +2257,17 @@ class FamilyEstimatorV3
             $this->priorMode = 'rare';
             $alt = $this->inferLocus($locusKey, $config);
             $this->priorMode = 'equal';
+            // 結論が変わる: 一番の候補が入れ替わるか、その確率が PRIOR_SENSITIVE_POINTS ポイントより大きく動く（README の取り決め）。
+            // 以前は、どれかの候補が 0.5 ポイント動けば印を付けていて、ほとんどの座位に付いていた
+            $top = function (array $cands): ?array {
+                $best = null;
+                foreach ($cands as $c) if ($best === null || $c['probability'] > $best['probability']) $best = $c;
+                return $best;
+            };
             $altProb = array_column($alt['candidates'], 'probability', 'genotype');
-            $sensitive = false;
-            foreach ($inference['candidates'] as $c) {
-                if (abs($c['probability'] - ($altProb[$c['genotype']] ?? 0)) > 0.5) $sensitive = true;
-            }
-            $inference['priorSensitive'] = $sensitive;
+            $t1 = $top($inference['candidates']); $t2 = $top($alt['candidates']);
+            $inference['priorSensitive'] = $t1 !== null && $t2 !== null
+                && ($t1['genotype'] !== $t2['genotype'] || abs($t1['probability'] - ($altProb[$t1['genotype']] ?? 0)) > self::PRIOR_SENSITIVE_POINTS);
             $results[] = $inference;
 
             if (!empty($inference['note'])) {
@@ -2382,6 +2397,8 @@ class FamilyEstimatorV3
 
     /** 創始個体の事前分布の種類: equal = 全アレル等頻度（既定）、rare = 野生型 90%・変異アレルで残り 10% を等分（依存の検出用） */
     private string $priorMode = 'equal';
+    /** 事前分布を変えたとき、一番の候補の確率がこのポイントより大きく動けば「家系図だけでは決まらない」と印を付ける */
+    private const PRIOR_SENSITIVE_POINTS = 10.0;
 
     /** 家系の構造: 子の位置 → [父の位置, 母の位置]（子の offspring_N は sire・dam の子） */
     private const PEDIGREE_PARENTS = [
@@ -4302,7 +4319,8 @@ class PathFinder
             'dilute' => ['dildil' => 'dilute_green'],
             'edged' => ['eded' => 'edged_green', 'EdEd' => 'edged_green'],
             'orangeface' => ['ofof' => 'orangefaced_green'],
-            'pale_headed' => ['phph' => 'paleheaded_green'],
+            // 1因子（+ph）の目標も、2因子の親から始める（2因子 × 野生型の子はみな1因子）。以前は +ph が無く、グリーンの親から始めて目標が出なかった
+            'pale_headed' => ['phph' => 'paleheaded_green', '+ph' => 'paleheaded_green'],
             'fallow_pale' => ['flpflp' => 'fallow_pale_green'],
             'fallow_bronze' => ['flbflb' => 'fallow_bronze_green'],
         ];

@@ -2729,6 +2729,30 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . implode(',', array_slice($wrong, 0, 5)) : count($checks) . " checks OK ($n colours)"];
     });
 
+    // Test 22-43: 事前分布への依存の印（priorSensitive）は、一番の候補が入れ替わるか、その確率が 10 ポイントより大きく動くときだけ（README の取り決め）
+    $reg('Prior sensitivity: flagged only when the top genotype changes or moves by more than 10 points', function () {
+        $b = fn(string $s, string $c) => ['sex' => $s, 'phenotype' => ['baseColor' => $c]];
+        $flag = function (array $map, string $target, string $locus) {
+            foreach ((new FamilyEstimatorV3())->estimate($map, $target)['loci'] as $l) if ($l['locusKey'] === $locus) return $l['priorSensitive'];
+            return null;
+        };
+        $checks = [
+            // 6 羽ともグリーンの息子: 父は ++ が 94.1%（等頻度）で、まれな事前分布でも ++ が一番。動きは約 5.5 ポイント → 印なし
+            'green cock x aqua hen, 6 green sons: sire parblue not flagged' => $flag(['sire' => $b('male', 'green'), 'dam' => $b('female', 'aqua'),
+                'offspring' => array_fill(0, 6, $b('male', 'green'))], 'sire', 'parblue') === false,
+            // 家系図の無いグリーンのオス: 等頻度では +aq・+tq が多く、まれな事前分布では ++ が一番 → 印あり
+            'lone green cock: parblue flagged (the top genotype changes with the prior)' => $flag(['sire' => $b('male', 'green')], 'sire', 'parblue') === true,
+            'aqua cock: parblue is aqaq either way, not flagged' => $flag(['sire' => $b('male', 'aqua')], 'sire', 'parblue') === false,
+            // 同じ変更の組で見つかった文書との食い違い: 定義に無い色の ALBS 名は null（AOC）。表記 Eded・edEd も読める
+            'resolveColor: a colour without a definition has no ALBS name (AOC)' => AgapornisLoci::resolveColor(['ino' => 'pldino'])['albs'] === null,
+            'notation: mixed-case legacy edged (Eded, edEd) is read like eded' => AgapornisLoci::canonicalGenotype('edged', 'Eded') === 'EdEd'
+                && AgapornisLoci::canonicalGenotype('edged', 'edEd') === 'EdEd'
+                && empty((new GeneticsCalculator())->calculateOffspring(['f_edged' => 'Eded', 'm_edged' => '+Ed', 'no_filter' => 1])['errors']),
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-42: INO の個体で見えるもの・見えないもの（Lovebirds Compendium pp.388–391・428・441・620。docs/evidence.md 2d 節）。
     // 推定と家系推定は、INO に隠される座位だけを「見た目から決められない」とし、オパーリン・シナモン・ペールヘッドなどは読む
     $reg('INO birds: opaline, cinnamon, pale headed still show; pied, dilute, fallow, edged and dark do not', function () {
