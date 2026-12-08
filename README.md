@@ -136,7 +136,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | app.js | 1,103 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
 | guardian.js | 507 | Health assessment engine |
-| readme.php | 380 | README page |
+| readme.php | 394 | README page |
 | infer.php | 240 | Genotype inference logic |
 | lang.php | 217 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |

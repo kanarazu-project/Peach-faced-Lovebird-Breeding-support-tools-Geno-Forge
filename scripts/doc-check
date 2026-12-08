@@ -13,12 +13,15 @@
 #   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
 #   9. リポジトリの名前: README.md・readme.php・readme_lang.php・index.php の github.com/kanarazu-project/〈名前〉と、クローンの直後の
 #      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
+#  10. アプリ内 README（readme.php）のファイル一覧: 手で書いた行数（「N lines」）が無く、一覧のファイルが追跡中の最上位の
+#      *.php / *.js / *.css とちょうど同じ（行数は readme.php が表示のたびに数える）
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
+top_files=$(git ls-files '*.php' '*.js' '*.css' | grep -v / | tr '\n' ' ')
 repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
 total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
-exec env TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" php -r '
+exec env TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
 $_GET["run_tests"] = 1;
 ob_start(); include "debug_test.php"; ob_end_clean();
 $readme = file_get_contents("README.md");
@@ -123,6 +126,14 @@ if ($repo !== "") {
         $check(stripos($text, "YOUR_USERNAME") === false, "{$f} に書き換え前提の YOUR_USERNAME がある");
     }
 }
+// 10. アプリ内 README のファイル一覧
+$rp = file_get_contents("readme.php");
+$check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
+preg_match("/\\\$readmeFiles = \\[(.*?)\\];/s", $rp, $fm);
+preg_match_all("/\x27([a-z_]+\\.(?:php|js|css))\x27 =>/", $fm[1] ?? "", $lm);
+$listed = $lm[1]; sort($listed);
+$tracked = array_values(array_filter(explode(" ", (string)getenv("TOP_FILES")))); sort($tracked);
+if ($tracked) $check($listed === $tracked, "readme.php のファイル一覧と追跡中のファイルが違う: 一覧に無い " . implode(",", array_diff($tracked, $listed)) . " / 実在しない " . implode(",", array_diff($listed, $tracked)));
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
 echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 

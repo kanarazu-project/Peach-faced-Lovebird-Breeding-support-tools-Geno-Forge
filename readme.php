@@ -144,22 +144,36 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <hr>
 
 <h2>📁 <?= rt('files') ?></h2>
+<?php
+// ファイル一覧。行数は表示のたびに実際のファイルから数える（手で書いた行数は古くなるので書かない。doc-check 10）
+$readmeFiles = [
+    'index.php' => 'Main UI + JS constant injection',
+    'genetics.php' => 'Genetics Engine - SSOT',
+    'infer.php' => 'Family Inference API',
+    'lang.php' => 'Multilingual Dictionary (core)',
+    'lang_guardian.php' => 'Health Evaluation Dictionary',
+    'lang_pathfinder.php' => 'PathFinder Dictionary',
+    'readme.php' => 'README Display Handler',
+    'readme_lang.php' => 'README Multilingual Content',
+    'debug_test.php' => 'Debug test suite',
+    'style.css' => 'Stylesheet',
+    'genodata.js' => 'Genetic fact lookups (reads injected GENOTYPE_DATA)',
+    'birds.js' => 'Bird DB + demo birds',
+    'family.js' => 'Family Tree UI + Auto-populate',
+    'guardian.js' => 'Health Evaluation',
+    'pedigree.js' => 'Pedigree Generation',
+    'planner.js' => 'Path Planner',
+    'app.js' => 'App Init',
+];
+$readmeTree = [];
+$readmeLast = array_key_last($readmeFiles);
+foreach ($readmeFiles as $f => $what) {
+    $lines = is_file(__DIR__ . '/' . $f) ? number_format(count(file(__DIR__ . '/' . $f))) : '?';
+    $readmeTree[] = ($f === $readmeLast ? '└── ' : '├── ') . str_pad($f, 21) . '# ' . $what . ' (' . $lines . ' lines)';
+}
+?>
 <pre><code>Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge/
-├── index.php            # Main UI (2,174 lines)
-├── genetics.php         # Genetics Engine - SSOT (4,842 lines)
-├── infer.php            # Family Inference API
-├── lang.php             # Multilingual Dictionary (core)
-├── lang_guardian.php    # Health Evaluation Dictionary
-├── lang_pathfinder.php  # PathFinder Dictionary (v7.3+)
-├── readme.php           # README Display Handler
-├── readme_lang.php      # README Multilingual Content
-├── style.css            # Stylesheet (3,091 lines)
-├── birds.js             # Bird DB + Demo 72birds (2,298 lines)
-├── family.js            # Family Tree UI + Auto-populate (1,542 lines)
-├── guardian.js          # Health Evaluation
-├── pedigree.js          # Pedigree Generation
-├── planner.js           # Path Planner (2,043 lines)
-└── app.js               # App Init</code></pre>
+<?= htmlspecialchars(implode("\n", $readmeTree)) ?></code></pre>
 
 <hr>
 
