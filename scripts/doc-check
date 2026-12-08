@@ -15,6 +15,8 @@
 #      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
 #  10. アプリ内 README（readme.php）のファイル一覧: 手で書いた行数（「N lines」）が無く、一覧のファイルが追跡中の最上位の
 #      *.php / *.js / *.css とちょうど同じ（行数は readme.php が表示のたびに数える）
+#  11. 仕様の記述: AOC の色数（README と genetics_summary.txt のすべての箇所）、「dark–parblue linkage (N%)」の組換え率、
+#      「`pldino` is named X」の名前（generateColorName）、INO が隠す座位の数（「seven」と COLOR_LOCI_HIDDEN_BY_INO）が本番と同じ
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -126,6 +128,26 @@ if ($repo !== "") {
         $check(stripos($text, "YOUR_USERNAME") === false, "{$f} に書き換え前提の YOUR_USERNAME がある");
     }
 }
+// 11. 仕様の記述（本番の値と照合）
+$aoc = count(array_filter(array_keys(AgapornisLoci::COLOR_DEFINITIONS), fn($k) => AgapornisLoci::albsClass((string)$k) === null));
+$summary = file_get_contents("genetics_summary.txt");
+preg_match_all("/(?:other|The other) (\\d+) colours are AOC|(\\d+) AOC\\)/", $readme, $am);
+preg_match_all("/（(\\d+)色）は AOC|（AOC）(\\d+)）/u", $summary, $sm);
+$aocNums = array_filter(array_merge($am[1], $am[2], $sm[1], $sm[2]), fn($x) => $x !== "");
+$check(count($aocNums) >= 4, "AOC の色数の記述が見つからない（" . count($aocNums) . " 箇所）");
+foreach ($aocNums as $x) $check((int)$x === $aoc, "AOC の色数 {$x}（実際は {$aoc}）");
+preg_match_all("/dark–parblue linkage \\((\\d+)%\\)/u", $readme, $lm);
+$rate = round(AgapornisLoci::RECOMBINATION_RATES["dark-parblue"] * 100);
+foreach ($lm[1] as $x) $check((int)$x === (int)$rate, "README の dark–parblue linkage ({$x}%)（実際は {$rate}%）");
+if (preg_match("/`pldino` is named ([A-Za-z]+)/", $readme, $pm)) {
+    $pn = AgapornisLoci::generateColorName(["ino" => "pldino"], false)["en"];
+    $check(strpos($pn, $pm[1]) === 0 && preg_match("/^" . $pm[1] . "\\b/", $pn), "README の「pldino is named {$pm[1]}」（実際は {$pn}）");
+}
+$hidden = (new ReflectionClassConstant("AgapornisLoci", "COLOR_LOCI_HIDDEN_BY_INO"))->getValue();
+$words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
+preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);
+$check(count($hm[1]) > 0, "README に INO が隠す座位の数の記述が無い");
+foreach ($hm[1] as $w) $check($words[$w] === count($hidden), "README の INO が隠す座位の数 {$w}（実際は " . count($hidden) . "）");
 // 10. アプリ内 README のファイル一覧
 $rp = file_get_contents("readme.php");
 $check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
