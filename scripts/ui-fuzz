@@ -236,7 +236,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   process.exit(found.size ? 1 : 0);
 })();
 JS
-  BASE="http://127.0.0.1:$port" SEEDS="${UI_FUZZ_SEEDS:-1,2,3,4}" STEPS="${UI_FUZZ_STEPS:-60}" NODE_PATH="$(npm root -g 2>/dev/null)" node "$work/ui.js" || rc=1
+  BASE="http://127.0.0.1:$port" SEEDS="${UI_FUZZ_SEEDS:-1,2,3,4}" STEPS="${UI_FUZZ_STEPS:-60}" node - < "$work/ui.js" || rc=1
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
 else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi
 exit "$rc"
