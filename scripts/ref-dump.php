@@ -32,6 +32,15 @@ foreach ($req['crosses'] ?? [] as $id => $input) {
         'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . $p['phenotype_en'], $p['probability']], $r['phenotype'] ?? []),
     ];
 }
+// 既定の経路で一覧に載った遺伝子型と、省く基準（画面と同じ計算。省くかどうかの判定を照合するため）
+foreach ($req['cuts'] ?? [] as $id => $input) {
+    $r = $calc->calculateOffspring($input);
+    $out['cuts'][$id] = [
+        'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
+        'threshold' => $r['omitted']['threshold'] ?? null,
+        'omitted' => $r['omitted']['probability'] ?? null,
+    ];
+}
 // 既定の経路（画面と同じ。no_filter を付けない）: 一覧の和と、省いた分の申告だけを返す
 foreach ($req['defaults'] ?? [] as $id => $input) {
     $r = $calc->calculateOffspring($input);

@@ -23,6 +23,8 @@ MUTANTS = [
     ('INO が隠す座位を、ダークだけに戻す', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged'];", "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];"),
     ('見た目からの推定で、INO の個体の座位を（パーブルー以外）すべて決められないとする', "if ($locusKey !== 'dark' && in_array($locusKey, AgapornisLoci::lociHiddenByIno($genotype), true)) return [0, false, []];", "if ($locusKey !== 'dark' && !in_array($locusKey, ['ino', 'parblue'], true) && AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];"),
     ('家系推定で、INO の色の個体の座位を（パーブルー以外）観察に使わない', "        if (in_array($locusKey, AgapornisLoci::lociHiddenByIno($def), true)) return null;", "        if (AgapornisLoci::lociHiddenByIno($def) && !in_array($locusKey, ['ino', 'parblue'], true)) return null;"),
+    ('見た目からの推定で、INO のブルー系のバイオレットを「無い」と言い切る', "            if (AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];\n", ""),
+    ('既定の経路で、読み方の組ごとに基準で省く（合わせる前に判定する）', "$PROB_THRESHOLD / ($w * $k)) as $r) {", "$PROB_THRESHOLD / $w) as $r) {"),
     ('INO の個体で隠される座位の前提（ino_hidden）を出さない', "        if ($hidden) $assumptions[] = ['code' => 'ino_hidden',", "        if (false) $assumptions[] = ['code' => 'ino_hidden',"),
     ('未知の羽色を野生型で補う', "$errors[] = ['code' => 'colour_unknown', 'parent' => $side, 'value' => $baseColor];\n            return null;", "$byColor = [];"),
     ('メスの伴性ヘテロを受け入れる', "$err('female_heterozygous', ['locus' => $locus, 'value' => $value]);\n                    continue;", ""),

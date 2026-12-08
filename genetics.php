@@ -2564,6 +2564,8 @@ class FamilyEstimatorV3
             // 出ていないと言えるのはパーブルー系だけ（バイオレットアクアなどが別の色として定義されている）。
             // グリーン系で見分けられるかは一次資料で確かめていないので、制約にしない（GenotypeEstimator::phenotypeConfidence と同じ扱い）
             if ($form('parblue') === null) return null;
+            // INO の個体では、出ていないとは言い切らない（見えるかが確かめられていない。GenotypeEstimator と同じ扱い）
+            if (AgapornisLoci::lociHiddenByIno($def)) return null;
         }
         if ($defForm !== null) return ['type' => 'form', 'value' => $defForm];
         // INO の色: INO に隠される座位だけは観察に使わない（見える座位は色名どおり。docs/evidence.md 2d 節）
@@ -3226,16 +3228,20 @@ class GeneticsCalculator
         }
         $noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;
         $PROB_THRESHOLD = $noFilter ? 0 : self::LIST_THRESHOLD;
-        $allResults = [];
+        // 省く基準は、読み方の組を合わせたあとの確率に当てる。同じ遺伝子型が k 組から来るとき、合計が threshold 以上なら、
+        // どれか1組の重みつきの確率は threshold / k 以上。だから各組では threshold / k 未満だけを先に省き、合わせてから threshold で省く
+        $k = count($parts);
+        $merged = [];
         foreach ($parts as [$w, $zLinkedResults, $autosomal1Results, $independentLoci]) {
             foreach (['male', 'female'] as $childSex) {
-                // 省く基準は合わせたあとの確率に当てる（重み w の組では、組の中の確率が threshold / w 未満のものを省く）
-                foreach ($this->enumerateCombinationsV7($autosomal1Results, $zLinkedResults[$childSex], $independentLoci, $childSex, $PROB_THRESHOLD / $w) as $r) {
-                    $r['prob'] *= $w;
-                    $allResults[] = $r;
+                foreach ($this->enumerateCombinationsV7($autosomal1Results, $zLinkedResults[$childSex], $independentLoci, $childSex, $PROB_THRESHOLD / ($w * $k)) as $r) {
+                    $key = $childSex . '|' . json_encode($r['geno']);
+                    if (isset($merged[$key])) $merged[$key]['prob'] += $r['prob'] * $w;
+                    else $merged[$key] = ['prob' => $r['prob'] * $w] + $r;
                 }
             }
         }
+        $allResults = array_values(array_filter($merged, fn($r) => $r['prob'] >= $PROB_THRESHOLD));
 
         // 結果を集約
         $withRecords = !empty($input['offspring_records']);
@@ -5405,6 +5411,9 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
         if ($locusKey === 'violet') {
             $pb = AgapornisLoci::genotypeData()['loci']['parblue']['genotypes'][AgapornisLoci::canonicalGenotype('parblue', (string)($genotype['parblue'] ?? ''))] ?? null;
             if ($pb === null || $pb['phenoForm'] === null) return [0, false, []];
+            // INO の個体でバイオレットが見えるかは Compendium に記述が無い（AGASSCOM は「見えない」とする、水準 C。docs/evidence.md 2d 節）。
+            // 色名に出ていなくても「無い」とは言い切らない（INO が隠す座位には入れていないので、ここで個別に扱う）
+            if (AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];
         }
         if ($type === 'AD' || $type === 'AID') return [100, true, []];   // 優性が出ていない → 野生型で確定
         if ($isSexLinked && $isFemale) return [100, true, []];             // メスはヘミ接合なので隠れキャリアがいない

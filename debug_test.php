@@ -2753,6 +2753,9 @@ if ($runTests) {
                 array_sum(array_map(fn($l) => $hen[$l][1], ['pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged', 'dark'])) === 0,
             'family: a lutino hen is observed as not opaline' => $fam('lutino', 'opaline') === ['+W' => 100.0],
             'family: a lutino hen gives no observation on dominant pied (prior kept)' => count($fam('lutino', 'pied_dom')) > 1,
+            // INO の個体でバイオレットが見えるかは未確認: クリーミノ（ブルー系の INO）でも「バイオレットなし」と言い切らない。アクアでは言い切る
+            'estimator: creamino is not concluded vv (violet on INO unverified); aqua is vv (100)' => $conf('female', 'creamino')['violet'] === ['vv', 0] && $conf('female', 'aqua')['violet'] === ['vv', 100],
+            'family: a creamino hen gives no observation on violet; an aqua hen is vv' => count($fam('creamino', 'violet')) > 1 && $fam('aqua', 'violet') === ['vv' => 100.0],
             // p.391: SF / DF pale headed SL ino green は別の見た目。INO の4つの基本色それぞれに SF と DF の色名がある
             'colours: SF and DF pale headed for lutino, creamino, creamino seagreen, pure white' => (function () {
                 $w = []; foreach (array_keys(AgapornisLoci::LOCI) as $l) $w[$l] = AgapornisLoci::wildGenotype($l, 'male');

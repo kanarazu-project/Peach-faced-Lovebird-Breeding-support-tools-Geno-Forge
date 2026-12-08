@@ -687,6 +687,8 @@ def ref_candidates(g, sex, darkness):
     cand = {l: {tuple(sorted(x)) for x in genos_of(l, sex) if ref_look(l, x) == looks[l]} for l in LOCI}
     if looks['ino'] == ('ino', 'ino'):
         for l in REF_HIDDEN_BY_INO: cand[l] = None if l != 'dark' or darkness == 'none' else {tuple(sorted(g[l]))}
+        # INO の個体のバイオレットは、見えるかを出典で確かめられていない（Compendium に記述なし）。出ていないときは決められない
+        if looks['violet'] is None: cand['violet'] = None
     pair = ref_lookalike(looks)
     if pair:
         readings = [r for r in pair if darkness == 'none' or r['dark'] == looks['dark']]
@@ -930,6 +932,19 @@ for case in range(500 if not quick else 120):
     phexp[pid] = (group, ph_ref(group, bird, sire, dam, kids))
 
 T0 = time.time()
+# 省く判定の例: 多くの座位がヘテロのオス × ダークグリーンのメス（羽色の入力。2通りの読み方を平均する）。組み合わせは 20,000 を超える
+CUTS = {}
+for drop in (('parblue', 'pale_headed'), ('opaline', 'cinnamon')):
+    hets = {'parblue': '+aq', 'dark': 'Dd', 'violet': 'Vv', 'fallow_pale': '+flp', 'fallow_bronze': '+flb', 'pied_dom': 'Pi+', 'pied_rec': '+pi',
+            'dilute': '+dil', 'edged': '+Ed', 'orangeface': '+of', 'pale_headed': '+ph', 'ino': '+ino', 'cinnamon': '+cin', 'opaline': '+op'}
+    finp = {FIELDS[l]: v for l, v in hets.items() if l not in drop}
+    father = read_bird(finp, 'male')
+    mix = defaultdict(float)
+    for reading in REF_LOOKALIKES[0]:
+        mother_in = {FIELDS[l]: notation(l, ref_min(l, look, 'female')) for l, look in reading.items()}
+        for k, p in offspring(father, read_bird(mother_in, 'female')).items(): mix[k] += p / len(REF_LOOKALIKES[0])
+    CUTS['cut_' + '_'.join(drop)] = (finp, dict(mix))
+R2 = php({'cuts': {cid: {'m_mode': 'phenotype', 'm_baseColor': 'darkgreen', **{f'f_{k}': v for k, v in finp.items()}} for cid, (finp, _) in CUTS.items()}})
 R = php({'defaults': dreq, 'crosses': creq, 'gametes': greq, 'families': freq, 'parse': preq, 'phases': phreq, 'paths': not quick})
 
 T1 = time.time()
@@ -1049,6 +1064,17 @@ for did, d in R['defaults'].items():
     om = d['omitted'] or 0.0
     check('2・3. 既定の経路: 一覧の和 + 省いた分 = 1（黙って捨てない）', abs(d['genotypeSum'] + om - 1) < EPS and abs(d['phenotypeSum'] + om - 1) < EPS, f'{did}: 一覧 {d["genotypeSum"]} 省略 {d["omitted"]}')
 check('2・3. 既定の経路: 組み合わせの少ない交配は全部が一覧に載る', all(R['defaults'][f'het{k}']['omitted'] is None for k in (2, 3, 4)), str({k: R['defaults'][f'het{k}'] for k in (2, 3, 4)}))
+# 既定の経路で省く判定: 一覧に載るのは、正確な確率（参照計算）が基準以上の遺伝子型ちょうど。読み方が2通りある親（ダークグリーンの母。
+# REF_LOOKALIKES）では、同じ遺伝子型が2通りから来る。合わせた確率で判定しなければならない（各通りだけでは基準未満になりうる）
+for cid, (finp, exact) in CUTS.items():
+    r = R2['cuts'][cid]
+    T = r['threshold']
+    check('2・3. 既定の経路: 省く交配では基準を申告する', T is not None and r['omitted'] is not None, f'{cid} {r["threshold"]} {r["omitted"]}')
+    if T is None: continue
+    got = {prod_key(sex, g) for sex, g, p in r['genotype']}
+    want = {k for k, p in exact.items() if p >= T - 1e-15}
+    check('2・3. 既定の経路: 一覧に載る遺伝子型は、正確な確率が基準以上のものちょうど（読み方を合わせたあとで判定）', got == want and len(want) > 0,
+          f'{cid}: 基準以上 {len(want)} 通り、一覧 {len(got)} 通り、載っていない {len(want - got)}、余分 {len(got - want)}')
 check('2・3. 既定の経路: 省くときは省いた確率を申告する', R['defaults']['het9']['omitted'] is not None and R['defaults']['het9']['omitted'] > 0, str(R['defaults']['het9']))
 
 # ---- メタモルフィック ----
