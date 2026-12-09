@@ -5,7 +5,7 @@
 Genetic calculation engine for Rosy-faced Lovebirds (Agapornis roseicollis).
 Supports 14 loci with 380 defined phenotypes.
 
-> **Naming:** ALBS (African Love Bird Society) show-class names where ALBS has a class (176 colours); the other 204 colours are AOC and use international names
+> **Naming:** ALBS (African Love Bird Society) show-class names where ALBS has a class (185 colours); the other 195 colours are AOC and use international names
 > **Science:** Based on Dirk Van den Abeele / Ornitho-Genetics VZW research
 
 ---
@@ -21,7 +21,7 @@ Supports 14 loci with 380 defined phenotypes.
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
-| Phenotype Definitions | 380 (176 with an ALBS show class, 204 AOC) |
+| Phenotype Definitions | 380 (185 with an ALBS show class, 195 AOC) |
 | License | CC BY-NC-SA 4.0 |
 
 ---
@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,441 lines)
+### File List (17 files, 29,452 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,440 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,442 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 4,020 | Debug test suite |
+| debug_test.php | 4,029 | Debug test suite |
 | index.php | 2,383 | Main UI + JS constant injection |
 | birds.js | 2,488 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -431,11 +431,14 @@ Before this, the match compared notation strings, so offspring carrying `+aq`, `
 ### ALBS show classes, AOC and international names
 
 `AgapornisLoci::ALBS_PEACHFACED_CLASSES` holds the ALBS 2016 Show Classifications for peachfaced (Sections 5–13, class names verbatim). The ALBS comparison table with international nomenclature uses the same class names.
-- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 176 of the 380 colours. `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
-- **AOC colours.** The other 204 colours are AOC (Any Other Color) and have `albs` = null. A combination without a colour definition (a name built by `generateColorName()`) is AOC too: `resolveColor()` returns `albs` = null for it (before December 2026 it put the built English name there). The defined AOC colours:
+- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 185 of the 380 colours. `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
+- **AOC colours.** The other 195 colours are AOC (Any Other Color) and have `albs` = null. A combination without a colour definition (a name built by `generateColorName()`) is AOC too: `resolveColor()` returns `albs` = null for it (before December 2026 it put the built English name there). The defined AOC colours:
   - every colour with recessive pied, dilute, pale fallow, bronze fallow or pale headed (ALBS has no peachfaced class for these);
   - most turquoise/seagreen combinations (e.g. pied Australian cinnamon whitefaced par-blue);
-  - cinnamon ino.
+  - cinnamon ino;
+  - edged violet in the green series, and double-factor violet (ALBS class not confirmed).
+
+  Single-factor violet in the green series has a class (Violet Green, Opaline Violet Green, Pied Violet Green – All), so its 9 colours have ALBS names. (Before December 2026 they were AOC, from the source's remark that green violets are not admitted at shows (*Lovebirds Compendium* p.552); that is the source's show rule, not the ALBS class list.)
 - **International names.** `AgapornisLoci::internationalName()` builds a name in the style of the comparison table's right column, e.g. `DD green`, `ino turquoise`, `pale fallow green`, `cinnamon ino AquaTurquoise`. The comparison table has no names for recessive pied, dilute, pale fallow, bronze fallow and pale headed. Their names come from: *dilute* — Van den Abeele, [Agapornis roseicollis: dilute versus pallid](https://www.ogvzw.org/agapornis-roseicollis-dilute-versus-pallid/) (BVA 2014; the name adopted when BVA introduced international names); *bronze fallow*, *pale fallow* — Van den Abeele, [Fallow mysteries](https://www.ogvzw.org/fallow-mysteries/) (BVA 2017; names under the international agreements); *recessive pied*, *pale headed* — [AGASSCOM Nomenclature, Group 1 – Agapornis roseicollis](https://agasscom.org/site/en/standards-and-nomenclatures/agasscom-nomenclature/group-1-agapornis-roseicollis/), which also lists the other three (as "dilute (japanese)", "bronze fallow (west germany)", "pale (yellow) fallow").
 - **INO names fixed to ALBS:** Whitefaced Par-Blue Creamino (pure white), Seagreen Par-Blue Creamino, Opaline Creamino, Opaline Whitefaced Par-Blue Creamino, Opaline Seagreen Par-Blue Creamino.
 - **Cinnamon ino** (cinnamon + ino, often called lacewing) is defined for the four parblue series (`cinnamon_ino_green`, `_aqua`, `_turquoise`, `_seagreen`). When INO is expressed together with cinnamon, the base name is "Cinnamon Ino …", e.g. Opaline Cinnamon Ino Green.
