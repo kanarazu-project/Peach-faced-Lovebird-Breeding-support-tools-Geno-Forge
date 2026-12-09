@@ -4006,6 +4006,9 @@ class GeneticsCalculator
             if ($isZ && $sex === 'female') continue;
             $options = $self['options'][$group] ?? [];
             if (count($options) < 2) continue;
+            // この個体の遺伝子型が羽色の読み方で変わる組は、並べ方そのものが決まらないので出さない
+            if (array_filter($loci, fn($l) => !$self['known'][$l] && count(array_unique(array_map(
+                fn($x) => json_encode(array_map(fn($o) => [$o[0][$l], $o[1][$l] ?? null], $x[1][$group])), $self['readings']))) > 1)) continue;
             $gam = fn(array $h1, array $h2) => $isZ ? GametesGenerator::generateZLinkedMale($h1, $h2) : GametesGenerator::generateAutosomal1($h1, $h2);
             // 親が渡す染色体が h と（親の既知の座位で）一致する確率
             $fromParent = function (?array $r, string $psex, array $h) use ($group, $isZ, $loci) {
@@ -4013,7 +4016,7 @@ class GeneticsCalculator
                 $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));
                 if ($isZ && $psex === 'female') return $this->hapAgree($r['options'][$group][0][0], $h, $known) ? 1.0 : 0.0;
                 $p = 0.0;
-                foreach ($this->linkedGameteMix($group, $r['options'][$group]) as $key => $w) {
+                foreach ($this->recordGameteMix($r, $group) as $key => $w) {
                     if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $h, $known)) $p += $w;
                 }
                 return $p;
@@ -4042,7 +4045,7 @@ class GeneticsCalculator
                             $mateKnown = array_values(array_filter($loci, fn($l) => $mate['known'][$l]));
                             $mateGametes = ($isZ && $sex === 'male')
                                 ? [GametesGenerator::haplotypeKey($mate['options'][$group][0][0]) => 1.0]
-                                : $this->linkedGameteMix($group, $mate['options'][$group]);
+                                : $this->recordGameteMix($mate, $group);
                         }
                         foreach ($gametes as $key => $w) {
                             $h = GametesGenerator::keyToHaplotype($key);
@@ -4113,15 +4116,23 @@ class GeneticsCalculator
         $known = []; $alleles = [];
         $groupOf = [];
         foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) foreach ($cfg['loci'] as $l) $groupOf[$l] = $group;
-        foreach (self::LOCUS_FIELDS as $locus => $field) {
-            $value = $r['loci'][$field];
+        // 羽色が2通りに読める記録（ダーク1因子とバイオレット1因子のグリーンなど）は、読み方ごとの親を重みつきで持つ
+        $readings = $r['alternatives'] ?? [[1.0, $r]];
+        $valueIn = function (array $p, string $locus) use ($data, $groupOf) {
+            $value = $p['loci'][self::LOCUS_FIELDS[$locus]];
             if (isset($groupOf[$locus])) {
                 // 連鎖する座位は、記録のハプロタイプ（無ければ座位ごとの値から作った並べ方）から読む。並べ方が違ってもアレルの組は同じ
-                [$h1, $h2] = $r[$groupOf[$locus]][0];
+                [$h1, $h2] = $p[$groupOf[$locus]][0];
                 $pair = $h2 === null ? [$h1[$locus]] : [$h1[$locus], $h2[$locus]];
                 sort($pair);
                 $value = $data['loci'][$locus]['byAlleles'][count($pair) === 1 ? $pair[0] . '|W' : implode('|', $pair)] ?? $value;
             }
+            return $value;
+        };
+        foreach (self::LOCUS_FIELDS as $locus => $field) {
+            $value = $valueIn($r, $locus);
+            // 読み方によって遺伝子型が違う座位は、見た目からも記録からも決まらない
+            $agree = count(array_unique(array_map(fn($x) => $valueIn($x[1], $locus), $readings))) === 1;
             $info = $data['loci'][$locus]['genotypes'][$value];
             $alleles[$locus] = count($info['alleles']) === 1 ? [$info['alleles'][0], $info['alleles'][0]] : $info['alleles'];
             // 見た目で遺伝子型が1つに決まる座位（同じ見た目の遺伝子型が他に無く、INO に隠されない）は、記録が何であれ既知
@@ -4130,9 +4141,19 @@ class GeneticsCalculator
                 if (count($other['alleles']) === count($info['alleles']) && $other['phenoForm'] === $info['phenoForm']) $sameLooks[$other['canonical']] = true;
             }
             $byLooks = count($sameLooks) === 1 && !($inoShown && in_array($locus, $data['colorKey']['hiddenByIno'], true));
-            $known[$locus] = $byLooks || (is_array($list) ? !in_array($locus, $list, true) : empty($info['wild']));
+            $known[$locus] = $agree && ($byLooks || (is_array($list) ? !in_array($locus, $list, true) : empty($info['wild'])));
         }
-        return ['options' => $r, 'known' => $known, 'alleles' => $alleles];
+        return ['options' => $r, 'readings' => $readings, 'known' => $known, 'alleles' => $alleles];
+    }
+
+    /** 記録の配偶子分布（連鎖する組）。羽色の読み方が複数あれば、読み方の重みで平均する */
+    private function recordGameteMix(array $rec, string $group): array
+    {
+        $out = [];
+        foreach ($rec['readings'] as [$w, $p]) {
+            foreach ($this->linkedGameteMix($group, $p[$group]) as $k => $v) $out[$k] = ($out[$k] ?? 0) + $w * $v;
+        }
+        return $out;
     }
 
     /**

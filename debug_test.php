@@ -3204,7 +3204,19 @@ if ($runTests) {
         $r3 = $cross(['opaline' => AgapornisLoci::wildGenotype('opaline'), 'Z_linked' => ['Z1' => ['opaline' => $opAllele] + $zWild, 'Z2' => ['opaline' => $opAllele] + $zWild], 'phase_known' => true], 'opaline_green');
         $r4 = $cross(['parblue' => [$byColour['aqua']['male']['parblue']]], 'aqua');
         $codes = fn(array $r) => array_column($r['errors'] ?? [], 'code');
+        // 3. 相の推定: 羽色が2通りに読める記録（ダーク1因子 / バイオレット1因子のグリーン）は、ダークもバイオレットも既知として扱わない。
+        //    下の組では、子の記録は相について何も言わない（cis でも trans でも 0.25）ので 0.5 / 0.5
+        $gt = fn(string $l, string $colour) => $byColour[$colour]['male'][$l];
+        $pbSplit = AgapornisLoci::genotypeData()['loci']['parblue']['byAlleles'][AgapornisLoci::wildAllele('parblue') . '|' . $aq];
+        $dvBird = ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen'],
+            'genotype' => ['dark' => $gt('dark', 'darkgreen'), 'parblue' => $pbSplit, 'violet' => AgapornisLoci::wildGenotype('violet'), $key => []]];
+        $dvMate = ['sex' => 'female', 'phenotype' => ['baseColor' => 'violet_aqua'],
+            'genotype' => ['dark' => $gt('dark', 'violet_aqua'), 'parblue' => $gt('parblue', 'violet_aqua'), 'violet' => $gt('violet', 'violet_aqua'), $key => []]];
+        $dvKid = ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen'], 'genotype' => ['parblue' => $pbSplit, $key => ['dark', 'violet']]];
+        $post = $calc->phasePosterior($dvBird, null, null, [['bird' => $dvKid, 'mate' => $dvMate]]);
+        $probs = array_column($post['autosomal_1']['arrangements'] ?? [], 'probability');
         $checks = [
+            'phase posterior: a dark-or-violet chick says nothing about the phase (0.5 / 0.5)' => count($probs) === 2 && abs($probs[0] - 0.5) < 1e-9,
             'aqua-dark record with haplotypes, dark unknown, x aqua: all chicks aqua, half dark' => abs($aquaKids - 1) < 1e-12 && abs($darkKids - 0.5) < 1e-12,
             'opaline cock whose haplotypes omit opaline: filled from the recorded genotype (all daughters opaline)' => !$codes($r2) && abs($opKids - 0.5) < 1e-12,
             'haplotypes and per-locus genotype disagree: an error, not a silent choice' => in_array('invalid_haplotype', $codes($r3), true),
