@@ -3258,7 +3258,18 @@ if ($runTests) {
         // 緑のオスだけなら ++ 1/9 : +tq 2/9 : +aq 2/9 → 20 / 40 / 40。空欄を遡る下の世代では、等しい頻度の事前分布の誤りは配偶子で消えて見えない
         $f4 = $fam(['sire_sire_sire' => $greenRec('male')], 'sire_sire_sire', 'parblue');
         $tb = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male')], 'sire')['testBreedings'] ?? [];
-        $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendation'] ?? '';
+        $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendationKey'] ?? '';
+        // 文言は辞書の項目名で返り、11 言語の辞書にある（以前は日本語の文をそのまま返し、どの言語でも日本語で表示されていた）
+        $tbKeysOk = $tb !== [] && !array_filter($tb, function ($t) {
+            foreach (['recommendationKey', 'expectedResultKey'] as $f) {
+                if (!isset($t[$f])) return true;
+                // 辞書（lang.php）の言語ごとの行に、その項目があるか
+                preg_match_all("/^'[a-z]{2}' => \\[.*$/m", (string)file_get_contents(__DIR__ . '/lang.php'), $rows);
+                if (count($rows[0]) < 11) return true;
+                foreach ($rows[0] as $row) if (strpos($row, "'" . $t[$f] . "'=>") === false) return true;
+            }
+            return isset($t['recommendation']) || isset($t['expectedResult']);
+        });
         // 6. 読めない表記（無効な文字列・文字列でない値）は、色を決めない（野生型のグリーンにしない）
         $badColour = AgapornisLoci::findColorKey(['parblue' => 'garbage']) === null && AgapornisLoci::findColorKey(['parblue' => ['x']]) === null
             && AgapornisLoci::resolveColor(['parblue' => 'garbage'])['invalidLoci'] === ['parblue']
@@ -3295,7 +3306,8 @@ if ($runTests) {
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
-            'family: test breeding for a dominant locus is with a non-expressing bird' => $tbViolet !== '' && strpos($tbViolet, 'ホモ') === false,
+            'family: test breeding for a dominant locus is with a non-expressing bird' => $tbViolet === 'tb_dominant_violet',
+            'family: test breeding text is a dictionary key in every language (not Japanese text)' => $tbKeysOk,
             'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
             'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
                 && abs($planHits['seagreen'][1] - 1) < 1e-9 && $planHits['seagreen'][2] === 1,

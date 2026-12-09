@@ -735,18 +735,26 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <?php if (!empty($familyResult['testBreedings'])): ?>
                     <h4 style="margin-top:1.5rem;color:#fff;">🧪 <?= t('test_breeding_proposal') ?></h4>
                     <?php foreach ($familyResult['testBreedings'] as $tb): ?>
+                    <?php
+                        // 文言は辞書の項目名と差し込む値で返る。座位は LOCI の名前で表示する（calcMessage と同じ: 日本語の画面は日本語、ほかは英語）
+                        $tbLocusName = fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l;
+                        $tbParams = $tb['params'] ?? [];
+                        $tbVars = [];
+                        foreach ($tbParams as $pk => $pv) $tbVars['{' . $pk . '}'] = $pk === 'locus' ? $tbLocusName((string)$pv) : (string)$pv;
+                        $tbVars['{n}'] = (string)($tb['minOffspring'] ?? '');
+                    ?>
                     <div class="test-item">
-                        <div class="test-locus"><?= htmlspecialchars(t($tb['locus']) ?: ucfirst($tb['locus'])) ?></div>
+                        <div class="test-locus"><?= htmlspecialchars($tbLocusName((string)$tb['locus'])) ?></div>
                         <div style="margin:.5rem 0;">
                             <strong style="color:#4ecdc4;"><?= t('recommendation') ?>:</strong>
-                            <span style="color:#ddd;"><?= htmlspecialchars($tb['recommendation'] ?? '') ?></span>
+                            <span style="color:#ddd;"><?= htmlspecialchars(strtr(t($tb['recommendationKey'] ?? ''), $tbVars)) ?></span>
                         </div>
                         <div style="margin-top:.75rem;padding:.5rem;background:rgba(0,0,0,.2);border-radius:4px;">
                             <div style="font-size:.85rem;color:#aaa;margin-bottom:.3rem;"><?= t('determination_by_offspring') ?>:</div>
-                            <div style="font-size:.85rem;color:#ddd;padding:.2rem 0;"><?= htmlspecialchars($tb['expectedResult'] ?? '') ?></div>
+                            <div style="font-size:.85rem;color:#ddd;padding:.2rem 0;"><?= htmlspecialchars(strtr(t($tb['expectedResultKey'] ?? ''), $tbVars)) ?></div>
                             <?php if (!empty($tb['minOffspring'])): ?>
                             <div style="font-size:.8rem;color:#888;margin-top:.3rem;">
-                                (<?= $lang === 'ja' ? '推奨子数: ' . $tb['minOffspring'] . '羽以上' : 'Recommended offspring: ' . $tb['minOffspring'] . '+' ?>)
+                                (<?= htmlspecialchars(strtr(t('tb_min_offspring'), $tbVars)) ?>)
                             </div>
                             <?php endif; ?>
                         </div>

@@ -2715,7 +2715,8 @@ class FamilyEstimatorV3
     }
 
     /**
-     * 特定座位のテスト交配を提案
+     * 特定座位のテスト交配を提案。文言は画面の辞書（lang.php の tb_…）の項目名と差し込む値（params）で返す
+     * （以前は日本語の文をそのまま返していて、どの言語の画面でも日本語で表示されていた）
      */
     private function proposeTestBreeding(string $locusKey, array $candidates, string $sex): ?array
     {
@@ -2727,8 +2728,9 @@ class FamilyEstimatorV3
                 // オスのスプリット確認 → 発現メスと交配
                 return [
                     'locus' => $locusKey,
-                    'recommendation' => "発現メス（{$locusKey}）と交配",
-                    'expectedResult' => '娘に発現 → スプリット確定',
+                    'recommendationKey' => 'tb_sl_male',
+                    'expectedResultKey' => 'tb_sl_male_result',
+                    'params' => ['locus' => $locusKey],
                     'minOffspring' => 5,
                 ];
             } else {
@@ -2744,8 +2746,9 @@ class FamilyEstimatorV3
             // バイオレットはグリーン系の子では見分けにくい（observation と同じ扱い）ので、相手はパーブルー系（アクアなど）の非バイオレット
             return [
                 'locus' => $locusKey,
-                'recommendation' => $locusKey === 'violet' ? '野生型（violet を発現しない）パーブルー系の個体（アクアなど）と交配' : "野生型（{$locusKey} を発現しない個体）と交配",
-                'expectedResult' => '子に発現 → 保有確定（全羽に発現なら2因子の見込み）',
+                'recommendationKey' => $locusKey === 'violet' ? 'tb_dominant_violet' : 'tb_dominant',
+                'expectedResultKey' => 'tb_dominant_result',
+                'params' => ['locus' => $locusKey],
                 'minOffspring' => 8,
             ];
         }
@@ -2762,8 +2765,9 @@ class FamilyEstimatorV3
         $homo = $mutant !== null ? ($data['byAlleles'][$mutant . '|' . $mutant] ?? null) : null;
         return [
             'locus' => $locusKey,
-            'recommendation' => $homo !== null ? "発現個体（{$homo}）と交配" : "発現個体（{$locusKey}ホモ）と交配",
-            'expectedResult' => '子に発現 → スプリット確定',
+            'recommendationKey' => 'tb_recessive',
+            'expectedResultKey' => 'tb_recessive_result',
+            'params' => ['locus' => $locusKey, 'genotype' => $homo ?? $locusKey],
             'minOffspring' => 8,
         ];
     }
