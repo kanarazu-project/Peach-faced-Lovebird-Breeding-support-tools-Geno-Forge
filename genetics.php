@@ -1891,13 +1891,27 @@ final class AgapornisLoci
     /**
      * 遺伝子型から色キーを逆引き
      */
+    /** 遺伝子型として読めない座位（座位の名前は LOCI にあるが、値が無効な表記か文字列でない）。空文字と null は「書いていない」 */
+    public static function invalidLoci(array $genotype): array
+    {
+        $bad = [];
+        foreach ($genotype as $locus => $value) {
+            if (!isset(self::LOCI[$locus]) || $value === null || $value === '') continue;
+            if (!is_string($value) || self::splitGenotype($locus, $value) === null) $bad[] = $locus;
+        }
+        return $bad;
+    }
+
     public static function findColorKey(array $genotype): ?string
     {
         // 座位ごとの見た目（phenoForm）の署名で、色の定義を引く。表記の違い（ino+ / +ino、+Ed / Ed+、aq+ / +aq）と
         // 表現しないスプリットは見た目に影響しないので、どの書き方でも同じ色になる
+        // 座位の値が遺伝子型として読めない（無効な表記・文字列でない）ときは、色を決めない（null）。
+        // 以前は署名からその座位が落ち、野生型（グリーン）として引かれていた
+        if (self::invalidLoci($genotype)) return null;
         $canon = [];
         foreach ($genotype as $locus => $value) {
-            if (isset(self::LOCI[$locus]) && is_string($value)) $canon[$locus] = self::canonicalGenotype($locus, $value);
+            if (isset(self::LOCI[$locus]) && is_string($value) && $value !== '') $canon[$locus] = self::canonicalGenotype($locus, $value);
         }
         $key = self::genotypeData()['colorKey']['bySignature'][self::genotypeSignature($canon)] ?? null;
         return $key === null ? null : (string)$key;
@@ -1919,6 +1933,12 @@ final class AgapornisLoci
             return $color;
         }
         
+        // 無効な表記の座位があれば、名前を作らない（野生型として名付けない）
+        if ($bad = self::invalidLoci($genotype)) {
+            return ['key' => null, 'ja' => null, 'en' => null, 'albs' => null, 'genotype' => $genotype, 'eye' => null,
+                'category' => null, 'tier' => null, 'invalidLoci' => $bad];
+        }
+
         // 2. Tier 3: 動的生成
         $generated = self::generateColorName($genotype);
         return [
@@ -4302,6 +4322,9 @@ class PathFinder
      * （変異は最大4つなので 24 通り × 8 通り）実際の交配計算で再現し、最終世代で目標が出る確率を比べる（evaluation）。
      * 最も確率の高い割り当てで scenario を作る。探索の範囲はこの「逐次の鎖」の中だけで、範囲外の経路
      * （発現個体どうしの直接交配、2系統の並行、戻し交配など）は比べていない。
+     * $evaluate が false のとき（画面の読み込みを速く保つ既定）、変異が2つ以上の目標の scenario は固定の順番の手順で、
+     * 確かめていない。シーグリーンを含む 61 色では、その手順から目標は出ない。結果の scenarioChecked が false になる。
+     * 計画を人に示すときは true で呼ぶ（index.php はそうしている）。
      */
     public function findPath(string $targetKey, bool $evaluate = false): array
     {
@@ -4334,6 +4357,8 @@ class PathFinder
         return [
             // 実際の交配計算による計画の検算と、順番・雌雄の割り当ての比較（$evaluate のときだけ）
             'evaluation' => $evaluation,
+            // scenario を交配計算で確かめたか（変異が1つ以下の目標は定型の手順で確か。2つ以上は $evaluate のときだけ）
+            'scenarioChecked' => $plan !== null || count(array_merge(...array_values($this->categorizeRequiredGenes($genotype)))) < 2,
             'targetKey' => $targetKey,
             'genotype' => $genotype,
             'steps' => $steps,

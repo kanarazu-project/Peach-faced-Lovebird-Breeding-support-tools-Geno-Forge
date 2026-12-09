@@ -2437,6 +2437,8 @@ if ($runTests) {
             'scenario shows the best assignment (opaline cock x aqua hen)' => $scenario['male_key'] === 'opaline_green' && $scenario['female_key'] === 'aqua',
             'opaline seagreen dark: fixed plan cannot produce it, best plan can' => $cs['legacy']['final']['total'] == 0 && $cs['best'] !== null && $cs['best']['final']['total'] > 0,
             'no evaluation unless asked (page load stays fast)' => $plain['evaluation'] === null,
+            'an unchecked plan says so (scenarioChecked false), a checked one true' => ($plain['scenarioChecked'] ?? null) === false
+                && ($pf->findPath('opaline_aqua', true)['scenarioChecked'] ?? null) === true && ($pf->findPath('lutino')['scenarioChecked'] ?? null) === true,
             'every tier-1 multi-gene plan is reproducible' => $unreproducible === [],
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
@@ -3254,7 +3256,12 @@ if ($runTests) {
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
         $tb = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male')], 'sire')['testBreedings'] ?? [];
         $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendation'] ?? '';
+        // 6. 読めない表記（無効な文字列・文字列でない値）は、色を決めない（野生型のグリーンにしない）
+        $badColour = AgapornisLoci::findColorKey(['parblue' => 'garbage']) === null && AgapornisLoci::findColorKey(['parblue' => ['x']]) === null
+            && AgapornisLoci::resolveColor(['parblue' => 'garbage'])['invalidLoci'] === ['parblue']
+            && AgapornisLoci::findColorKey(['parblue' => $byColour['aqua']['male']['parblue']]) === 'aqua';
         $checks = [
+            'colour lookup: an unreadable genotype gives no colour (not green)' => $badColour,
             'family: unknown-sex chick of two aqua parents is aqua for certain' => ($f1[$aqaq] ?? 0) == 100,
             'family: unknown-sex chick of two lutinos: lutino cock or hen, half each' => count($f1z) === 2 && abs(array_sum($f1z) - 100) < 0.2 && min($f1z) == 50,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
