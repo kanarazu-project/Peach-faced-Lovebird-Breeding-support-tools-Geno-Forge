@@ -5087,15 +5087,19 @@ class PathFinder
             $cisProb = (1 - $rate) / 2 * 100;  // 片方のメス子 48.5%
             $transProb = $rate / 2 * 100;       // 組み換え必要 1.5%
 
+            // 割合と羽数は「娘」あたり（娘は父の Z をそのまま受け取る。息子には出ない）。全ヒナあたりはその半分
             return [
+                'basis' => 'daughters',
                 'cisExpectedRatio' => $cisProb,
                 'transExpectedRatio' => $transProb,
+                'cisExpectedRatioAllChicks' => $cisProb / 2,
+                'transExpectedRatioAllChicks' => $transProb / 2,
                 'cisExpectedOffspring' => round(100 / $cisProb, 1),
                 'transExpectedOffspring' => round(100 / $transProb, 1),
                 'efficiencyRatio' => round((100 / $transProb) / (100 / $cisProb), 1),
                 'note' => sprintf(
-                    'Cis: %.1f%%確率（期待%.1f羽）, Trans: %.1f%%確率（期待%.0f羽）',
-                    $cisProb, 100 / $cisProb, $transProb, 100 / $transProb
+                    'Cis: 娘の %.1f%%（全ヒナの %.2f%%、娘 %.1f 羽に1羽）, Trans: 娘の %.1f%%（全ヒナの %.2f%%、娘 %.0f 羽に1羽）',
+                    $cisProb, $cisProb / 2, 100 / $cisProb, $transProb, $transProb / 2, 100 / $transProb
                 ),
             ];
         }
@@ -5116,6 +5120,7 @@ class PathFinder
         $transProb = $rate * 50;
 
         return [
+            'basis' => 'daughters',
             'cisExpectedRatio' => $cisProb,
             'transExpectedRatio' => $transProb,
             'note' => 'Cis配置が効率的',
