@@ -3254,6 +3254,9 @@ if ($runTests) {
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
+        // 創始個体（曾祖父母）そのものの推定には事前分布（ハーディー・ワインベルグ比、ヘテロは 2 倍）が直接出る:
+        // 緑のオスだけなら ++ 1/9 : +tq 2/9 : +aq 2/9 → 20 / 40 / 40。空欄を遡る下の世代では、等しい頻度の事前分布の誤りは配偶子で消えて見えない
+        $f4 = $fam(['sire_sire_sire' => $greenRec('male')], 'sire_sire_sire', 'parblue');
         $tb = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male')], 'sire')['testBreedings'] ?? [];
         $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendation'] ?? '';
         // 6. 読めない表記（無効な文字列・文字列でない値）は、色を決めない（野生型のグリーンにしない）
@@ -3291,6 +3294,7 @@ if ($runTests) {
             'family: unknown-sex chick of two lutinos: lutino cock or hen, half each' => count($f1z) === 2 && abs(array_sum($f1z) - 100) < 0.2 && min($f1z) == 50,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
+            'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
             'family: test breeding for a dominant locus is with a non-expressing bird' => $tbViolet !== '' && strpos($tbViolet, 'ホモ') === false,
             'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
             'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
