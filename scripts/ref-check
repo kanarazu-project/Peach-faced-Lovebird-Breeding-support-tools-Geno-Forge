@@ -415,6 +415,23 @@ FAM = {
         'sire': ('male', None, None, only('tq', 'aq')), 'dam': ('female', None, None, has('+')),
         'offspring_0': ('male', 'sire', 'dam', has('+')), 'offspring_1': ('male', 'sire', 'dam', has('+')), 'offspring_2': ('female', 'sire', 'dam', only('aq', 'aq'))}, 'offspring_0',
         {'sire': col('male', 'seagreen'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green'), col('male', 'green'), col('female', 'aqua')]}),
+    # 曾祖父母が対象: 本番が事前分布（創始個体の確率）を直接使うのは曾祖父母だけ。空欄の祖父母を遡る下の世代では、
+    # アレル頻度が等しい事前分布の誤り（ヘテロの係数を落とすなど）が配偶子の比に出ず見えないので、曾祖父母そのものを照合する
+    'great-grandsire alone, green (founder prior)': ('parblue', PB, False, {'sire_sire_sire': ('male', None, None, has('+'))}, 'sire_sire_sire',
+        {'sire_sire_sire': col('male', 'green')}),
+    'great-grandsire green, grandparents blank, sire green x dilute hen, dilute chick': ('dilute', ['+', 'dil'], False, {
+        'sire_sire_sire': ('male', None, None, has('+')), 'sire_sire_dam': ('female', None, None, only('dil', 'dil')),
+        'sire_sire': ('male', 'sire_sire_sire', 'sire_sire_dam', None), 'sire_dam': ('female', None, None, None),
+        'sire': ('male', 'sire_sire', 'sire_dam', has('+')), 'dam': ('female', None, None, only('dil', 'dil')),
+        'offspring_0': ('male', 'sire', 'dam', only('dil', 'dil'))}, 'sire_sire_sire',
+        {'sire_sire_sire': col('male', 'green'), 'sire_sire_dam': col('female', 'dilute_green'), 'sire': col('male', 'green'),
+         'dam': col('female', 'dilute_green'), 'offspring': [col('male', 'dilute_green')]}),
+    'great-grandsire green, grandparents blank, sire green, lutino granddaughter (sex-linked)': ('ino', INO, True, {
+        'sire_sire_sire': ('male', None, None, has('+')), 'sire_sire_dam': ('female', None, None, None),
+        'sire_sire': ('male', 'sire_sire_sire', 'sire_sire_dam', None), 'sire_dam': ('female', None, None, None),
+        'sire': ('male', 'sire_sire', 'sire_dam', has('+')), 'dam': ('female', None, None, only('+')),
+        'offspring_0': ('female', 'sire', 'dam', only('ino'))}, 'sire_sire_sire',
+        {'sire_sire_sire': col('male', 'green'), 'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino')]}),
     'bird with no colour record (nothing known)': ('parblue', PB, False, {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('aq', 'aq'))}, 'sire',
         {'sire': {'sex': 'male', 'phenotype': {'baseColor': ''}}, 'dam': col('female', 'aqua')}),
     # 登録データは「不明」を保存できず、入力しなかった座位が野生型で入る。だから登録データの野生型は観察ではない（Unknown ≠ Wild Type）。
