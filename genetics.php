@@ -16,6 +16,11 @@ if (!function_exists('str_contains')) {
         return $needle === '' || strpos($haystack, $needle) !== false;
     }
 }
+if (!function_exists('str_starts_with')) {
+    function str_starts_with(string $haystack, string $needle): bool {
+        return strncmp($haystack, $needle, strlen($needle)) === 0;
+    }
+}
 if (!function_exists('str_ends_with')) {
     function str_ends_with(string $haystack, string $needle): bool {
         return $needle === '' || substr($haystack, -strlen($needle)) === $needle;
@@ -538,7 +543,10 @@ final class AgapornisLoci
             if (in_array($p['locus'], $hidden, true)) continue;
             $al = $look($p['locus']);
             $hits = count(array_filter($al, fn($a) => $a === $p['allele']));
-            if ($al && match ($p['mode']) { 'any' => $hits > 0, 'het' => $hits > 0 && $hits < count($al), default => $hits === count($al) }) $parts[] = $p['name'];
+            // match 式は PHP 8.0 からなので使わない（README の要件は PHP 7.4 以上）
+            $mode = $p['mode'];
+            $hit = $mode === 'any' ? $hits > 0 : ($mode === 'het' ? ($hits > 0 && $hits < count($al)) : $hits === count($al));
+            if ($al && $hit) $parts[] = $p['name'];
         }
         $inoExpressed = in_array('ino', $parts, true);
         $dark = $look('dark');

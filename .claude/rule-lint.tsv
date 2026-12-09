@@ -10,3 +10,5 @@ inject-pedigree-data	require	index.php	const PEDIGREE_DATA = <\?= json_encode\(G
 inject-genotype-data	require	index.php	const GENOTYPE_DATA = <\?= json_encode\(AgapornisLoci::genotypeData\(\)\) \?>
 inject-cross-table	require	index.php	const CROSS_TABLE = <\?= json_encode\(GeneticsCalculator::crossTable\(\)\) \?>
 inject-linked-cross-table	require	index.php	const LINKED_CROSS_TABLE = <\?= json_encode\(GeneticsCalculator::linkedCrossTable\(\)\) \?>
+# README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
+php74-no-match	forbid	*.php	\bmatch\s*\([^;{]*\)\s*\{
