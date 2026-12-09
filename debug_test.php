@@ -3215,7 +3215,27 @@ if ($runTests) {
         $dvKid = ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen'], 'genotype' => ['parblue' => $pbSplit, $key => ['dark', 'violet']]];
         $post = $calc->phasePosterior($dvBird, null, null, [['bird' => $dvKid, 'mate' => $dvMate]]);
         $probs = array_column($post['autosomal_1']['arrangements'] ?? [], 'probability');
+        // 4. 計画: 1座位の目標で勧める組は、計算して実際に目標が出る（DF バイオレットグリーン・シーグリーン）
+        $pf = new PathFinder();
+        $planHits = [];
+        foreach (['df_violet_green', 'seagreen', 'olive'] as $target) {
+            $sc = $pf->findPath($target, true)['scenario'];
+            $pair = $sc['phases'][0]['pairings'][0];
+            $in = ['no_filter' => 1];
+            foreach (['f' => [$pair['male_key'], 'male'], 'm' => [$pair['female_key'], 'female']] as $side => [$colour, $sx]) {
+                foreach ($byColour[$colour][$sx] ?? [] as $l => $v) $in[$side . '_' . GeneticsCalculator::LOCUS_FIELDS[$l]] = $v;
+            }
+            $hit = 0;
+            foreach ($calc->calculateOffspring($in)['genotype'] ?? [] as $row) {
+                if (AgapornisLoci::findColorKey($calc->convertToGenotypeArrayV7($row['genotype'], $row['sex'])) === $target) $hit += $row['probability'];
+            }
+            $planHits[$target] = [$hit, (float)($pair['result_params']['prob'] ?? 25) / 100, $sc['totalGenerations']];
+        }
         $checks = [
+            'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
+            'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
+                && abs($planHits['seagreen'][1] - 1) < 1e-9 && $planHits['seagreen'][2] === 1,
+            'planner: olive from dark green x dark green (25%)' => abs($planHits['olive'][0] - 0.25) < 1e-9,
             'phase posterior: a dark-or-violet chick says nothing about the phase (0.5 / 0.5)' => count($probs) === 2 && abs($probs[0] - 0.5) < 1e-9,
             'aqua-dark record with haplotypes, dark unknown, x aqua: all chicks aqua, half dark' => abs($aquaKids - 1) < 1e-12 && abs($darkKids - 0.5) < 1e-12,
             'opaline cock whose haplotypes omit opaline: filled from the recorded genotype (all daughters opaline)' => !$codes($r2) && abs($opKids - 0.5) < 1e-12,

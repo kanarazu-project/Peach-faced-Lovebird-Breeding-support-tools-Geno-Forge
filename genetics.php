@@ -4610,7 +4610,9 @@ class PathFinder
             // （Van den Abeele 2016, Lovebirds Compendium p.277）。
             // 1因子の色: 目標の色の定義と、この座位だけが「野生型アレル1つ＋変異アレル1つ」に変わった色の定義を探す
             // （genotypeData() はこの PathFinder を使って作られるので、ここでは LOCI と COLOR_DEFINITIONS だけを使う）
-            $targetDef = AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'] ?? [];
+            // 他の座位は「目標の色」と同じものを探す（以前は親の色 $gene['colorKey'] と比べていて、DF バイオレットグリーンの目標に
+            // バイオレットアクアどうし（子はみなアクア系で目標は 0%）を勧めていた）
+            $targetDef = AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [];
             $wild = AgapornisLoci::wildAllele($gene['locus']);
             $sfKey = 'sf_individual';   // 1因子の色が定義に無いとき（ペールヘッド）は「SF 個体」とだけ示す
             foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
@@ -4671,6 +4673,30 @@ class PathFinder
      */
     private function generateRecessiveScenario(array $gene, string $targetKey): array
     {
+        // 目標が2つの違う変異アレルの組（シーグリーン tq/aq）なら、それぞれのホモの個体どうしで子はみな目標になる（1世代）。
+        // 以前は「目標 × 野生型 → スプリットどうし 25%」としていたが、その子は +tq と +aq が半々で見分けられず、同じ側どうしの組では 0%
+        $alleles = AgapornisLoci::splitGenotype($gene['locus'], $gene['allele']) ?? [];
+        $wild = AgapornisLoci::wildAllele($gene['locus']);
+        if (count($alleles) === 2 && $alleles[0] !== $alleles[1] && !in_array($wild, $alleles, true)) {
+            [$a, $b] = $alleles;
+            // genotypeData() はこの PathFinder を使って作られるので使わない。ホモの表記はアレル名を2つ並べた形（LOCI の正規の表記）
+            $homo = fn(string $x) => $this->getAlleleColorKey($gene['locus'], $x . $x);
+            return [
+                'totalGenerations' => 1,
+                'phases' => [[
+                    'phase' => 1,
+                    'title_key' => 'pf_scenario_simple',
+                    'pairings' => [[
+                        'male_key' => $homo($a),
+                        'female_key' => $homo($b),
+                        'result_key' => 'pf_scenario_simple_result',
+                        'result_params' => ['target' => $targetKey, 'prob' => '100'],
+                    ]],
+                ]],
+                'summary_key' => 'pf_scenario_simple_summary',
+                'summary_params' => ['target' => $targetKey],
+            ];
+        }
         return [
             'totalGenerations' => 2,
             'phases' => [
