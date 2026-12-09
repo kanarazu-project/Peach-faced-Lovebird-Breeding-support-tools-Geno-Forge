@@ -3177,6 +3177,28 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-44: genetics.php の全行精査（2026-12-09）で見つかった誤り。直したものごとに1つずつ確かめる
+    $reg('Full review of genetics.php: fixed defects stay fixed', function () {
+        $calc = new GeneticsCalculator();
+        $key = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $byColour = AgapornisLoci::genotypeData()['byColor'];
+        $share = function (array $r, callable $pred) { $p = 0; foreach ($r['phenotype'] ?? [] as $row) if ($pred($row)) $p += $row['probability']; return $p; };
+        // 1. 「不明」の座位を羽色のヘテロで埋めるとき、連鎖する組の他の座位（ハプロタイプの記録）を野生型にしない
+        $aq = AgapornisLoci::genotypeData()['loci']['parblue']['genotypes'][$byColour['aqua']['male']['parblue']]['alleles'][0];
+        $d = AgapornisLoci::wildAllele('dark');
+        $aquaDarkRec = ['autosomal_1' => ['chr1' => ['dark' => $d, 'parblue' => $aq], 'chr2' => ['dark' => $d, 'parblue' => $aq]],
+            'phase_known_autosomal_1' => true, $key => ['dark']];
+        $r1 = $calc->calculateOffspring(['no_filter' => 1, 'f_mode' => 'fromdb', 'f_db_genotype' => json_encode($aquaDarkRec), 'f_db_baseColor' => 'aqua_dark',
+            'm_mode' => 'phenotype', 'm_baseColor' => 'aqua']);
+        $aquaKids = $share($r1, fn($row) => stripos($row['phenotype_en'], 'aqua') !== false);
+        $darkKids = $share($r1, fn($row) => stripos($row['phenotype_en'], 'dark') !== false);
+        $checks = [
+            'aqua-dark record with haplotypes, dark unknown, x aqua: all chicks aqua, half dark' => abs($aquaKids - 1) < 1e-12 && abs($darkKids - 0.5) < 1e-12,
+        ];
+        $failed = array_keys(array_filter($checks, fn($v) => !$v));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();

@@ -3824,7 +3824,8 @@ class GeneticsCalculator
 
     /**
      * 記録で「不明」の座位に、記録の羽色が示す遺伝子型（隠れたスプリットなし）を入れる。交配計算は遺伝子型を1つに決めて計算するため。
-     * 連鎖する組のハプロタイプがあれば、その座位のアレルも同じ値にする（羽色の遺伝子型がヘテロなら、並べ方が決まらないのでハプロタイプを捨てる）。
+     * 連鎖する組のハプロタイプがあれば、その座位のアレルも同じ値にする（羽色の遺伝子型がヘテロなら、どちらの染色体に乗るかは決まらないので、
+     * 組の他の座位とその相は残したまま、2通りの向きを半分ずつの重みにする: placeHetInStore）。
      * 羽色が2通りに読めるとき（ダーク1因子のグリーンとバイオレット1因子のグリーン）は、記録で分かっている座位と合う読み方だけを残す。
      * 2通りとも残れば、読み方ごとの表を同じ重みで返し、前提 dark_or_violet を載せる。
      * 結果の「前提」に、どの座位をそう扱ったかを載せる。羽色が無い・未知ならエラー（null）。
@@ -3860,7 +3861,7 @@ class GeneticsCalculator
                 if ($group === null || !isset($r[$group]) || !is_array($r[$group])) continue;
                 [$f1, $f2] = self::LINKED_INPUT[$group]['fields'];
                 $al = $data['loci'][$locus]['genotypes'][$reading[$locus]]['alleles'];
-                if (count($al) === 2 && $al[0] !== $al[1]) { unset($r[$group]); continue; }
+                if (count($al) === 2 && $al[0] !== $al[1]) { $r = $this->placeHetInStore($r, $group, $locus, $al); continue; }
                 if (isset($r[$group][$f1]) && is_array($r[$group][$f1])) $r[$group][$f1][$locus] = $al[0];
                 if (isset($r[$group][$f2]) && is_array($r[$group][$f2])) $r[$group][$f2][$locus] = $al[0];
             }
@@ -3873,6 +3874,50 @@ class GeneticsCalculator
         }
         $assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];
         return $out;
+    }
+
+    /**
+     * 記録のハプロタイプに、ヘテロで埋める座位のアレルを置く（fillUnknownFromColour）。どちらの染色体に乗るかは分からないので、
+     * 記録が持っていた並べ方（相が既知ならその1つ、不明なら記録の推定の確率か同じ重み）のそれぞれを、その座位の2通りの向きに
+     * 半分ずつ分け、相は不明・推定の確率つきとして記録に書き戻す。組の他の座位のアレルと、それらの間の相はそのまま残す。
+     * ハプロタイプの形が壊れていれば何もしない（parentFromRaw がエラーにする）。
+     */
+    private function placeHetInStore(array $r, string $group, string $locus, array $al): array
+    {
+        $cfg = self::LINKED_INPUT[$group];
+        [$f1, $f2] = $cfg['fields'];
+        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
+        $store = $r[$group];
+        if (!isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || !is_array($store[$f2])) return $r;
+        foreach ($loci as $l) if ($l !== $locus && (!isset($store[$f1][$l], $store[$f2][$l]))) return $r;
+        $hap = fn(array $h) => array_combine($loci, array_map(fn($l) => (string)($h[$l] ?? ''), $loci));
+        $h1 = $hap($store[$f1]); $h2 = $hap($store[$f2]);
+        $old = $this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci));
+        if (($r[$cfg['flag']] ?? true) !== false) {
+            $oldOptions = [[$h1, $h2, 1.0]];
+        } else {
+            $w = $this->recordedPhaseWeights($r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null, $old);
+            $oldOptions = array_map(fn($a, $i) => [$a[0], $a[1], $w ? $w[$i] : 1.0 / count($old)], $old, array_keys($old));
+        }
+        $key = function ($a, $b) { $k = [json_encode($this->sortedHap($a)), json_encode($this->sortedHap($b))]; sort($k); return implode('/', $k); };
+        $byKey = [];
+        foreach ($oldOptions as [$a, $b, $w]) {
+            foreach ([[0, 1], [1, 0]] as [$i, $j]) {
+                $a[$locus] = $al[$i]; $b[$locus] = $al[$j];
+                $byKey[$key($a, $b)] = ($byKey[$key($a, $b)] ?? 0) + $w / 2;
+            }
+        }
+        $h1[$locus] = $al[0]; $h2[$locus] = $al[1];
+        $rows = [];
+        foreach ($this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci)) as [$a, $b]) {
+            $rows[] = [$a, $b, $byKey[$key($a, $b)] ?? 0.0];
+        }
+        $r[$group] = [$f1 => $h1, $f2 => $h2];
+        $r[$cfg['flag']] = false;
+        unset($r[$cfg['phase']]);
+        if (!is_array($r[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null)) $r[AgapornisLoci::RECORD_PHASE_WEIGHTS] = [];
+        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
+        return $r;
     }
 
     /** 記録（入力元の表）に書かれた座位の遺伝子型（正規の表記）。座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプの順に探す。無ければ null */

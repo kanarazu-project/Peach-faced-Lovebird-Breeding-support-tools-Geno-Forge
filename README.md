@@ -17,7 +17,7 @@ Supports 14 loci with 380 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~29,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,393 lines)
+### File List (17 files, 29,460 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,503 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,548 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,907 | Debug test suite |
+| debug_test.php | 3,929 | Debug test suite |
 | index.php | 2,383 | Main UI + JS constant injection |
 | birds.js | 2,488 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -494,7 +494,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 156 (PHP 126 + JS 30) |
+| Total Tests | 157 (PHP 127 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
