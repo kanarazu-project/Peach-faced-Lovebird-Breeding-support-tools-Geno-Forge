@@ -3369,7 +3369,6 @@ class GeneticsCalculator
             $colorName = $colorNameJa; // 内部集約用キーは日本語維持
 
             $splits = $this->extractSplitsV7($geno, $sex);
-            $splitStr = !empty($splits) ? ' /' . implode(',', $splits) : '';
 
             // 色キーがあれば色キーで、無ければ名前でまとめる（同じ名前でも色キーが違うものを混ぜない）
             $phenoKey = (($colorInfo['key'] ?? null) !== null ? 'key:' . $colorInfo['key'] : 'name:' . $colorName) . '|' . $sex;
@@ -3640,44 +3639,19 @@ class GeneticsCalculator
      */
     private function extractSplitsV7(array $geno, string $sex): array
     {
+        // スプリット = 見た目に出ていない変異アレル（その座位の見た目が野生型のまま、変異アレルを持つ）。
+        // 連鎖する組（パーブルー・Z の座位）も座位ごとの遺伝子型にしてから見る。優性（Pi+・Vv）は見た目に出ているのでスプリットではない。
+        // メスの伴性座位はヘミ接合なので、スプリットにならない。以前は parblue を見ず、優性の Pi・V をスプリットに数えていた
+        $data = AgapornisLoci::genotypeData()['loci'];
         $splits = [];
-
-        // Z_linked からスプリット抽出
-        if (isset($geno['Z_linked']) && $sex === 'male') {
-            if (strpos($geno['Z_linked'], '/W') === false) {
-                $parts = explode('/', $geno['Z_linked']);
-                if (count($parts) === 2) {
-                    $z1 = GametesGenerator::keyToHaplotype($parts[0]);
-                    $z2 = GametesGenerator::keyToHaplotype($parts[1]);
-
-                    foreach (['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => 'op'] as $locus => $short) {
-                        $a1 = $z1[$locus] ?? '+';
-                        $a2 = $z2[$locus] ?? '+';
-                        if (($a1 !== '+' && $a2 === '+') || ($a1 === '+' && $a2 !== '+')) {
-                            $mutant = $a1 !== '+' ? $a1 : $a2;
-                            $splits[] = $mutant;
-                        }
-                    }
-                }
+        foreach ($this->convertToGenotypeArrayV7($geno, $sex) as $locus => $g) {
+            $info = $data[$locus]['genotypes'][$g] ?? null;
+            if ($info === null || $info['phenoForm'] !== null) continue;
+            foreach ($info['alleles'] as $al) {
+                if ($al !== AgapornisLoci::wildAllele($locus)) $splits[] = $al;
             }
         }
-
-        // 独立座位からスプリット抽出
-        foreach ($geno as $key => $value) {
-            if (in_array($key, ['autosomal_1', 'Z_linked'])) continue;
-            if (strpos($value, '/') !== false) {
-                $parts = explode('/', $value);
-                if (count($parts) === 2 && $parts[0] !== $parts[1]) {
-                    // ヘテロ接合
-                    $mutant = $parts[0] !== '+' ? $parts[0] : $parts[1];
-                    if ($mutant !== '+') {
-                        $splits[] = $mutant;
-                    }
-                }
-            }
-        }
-
-        return array_unique($splits);
+        return array_values(array_unique($splits));
     }
 
     /**
@@ -5632,49 +5606,25 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
      */
     private function calculateSplitPossibilities(array $genotype, bool $isFemale, bool $isJa = true): array
     {
+        // 見た目に出ない劣性のアレルを隠し持てるのは、その座位で野生型アレルを2本持つ（変異が見えていない）ときだけ。
+        // ホモで発現している座位（ルチノーの inoino・アクアの aqaq など）には空きの染色体が無いので、その座位のスプリットは無い。
+        // 伴性の座位はオスだけ（メスはヘミ接合）。アレルは LOCI から引く（以前はエッジドを小文字の ed と書いていて、EdEd の個体にも出ていた）
         $possibilities = [];
-
-        // 表現型に現れない劣性因子の可能性
-        $recessiveLoci = [
-            'parblue' => ['aq', 'tq'],
-            'pied_rec' => ['pi'],
-            'dilute' => ['dil'],
-            'edged' => ['ed'],
-            'orangeface' => ['of'],
-            'fallow_pale' => ['flp'],
-            'fallow_bronze' => ['flb'],
-        ];
-
-        // 伴性（オスのみスプリット可能）
-        if (!$isFemale) {
-            $sexLinkedLoci = [
-                'ino' => ['ino', 'pld'],
-                'opaline' => ['op'],
-                'cinnamon' => ['cin'],
-            ];
-            $recessiveLoci = array_merge($recessiveLoci, $sexLinkedLoci);
-        }
-
         $noteText = $isJa ? '親の情報があれば確定可能' : 'Can be confirmed with parental info';
-
-        foreach ($recessiveLoci as $locus => $alleles) {
-            $current = $genotype[$locus] ?? '++';
-            // 既にホモ発現していなければスプリットの可能性あり
-            foreach ($alleles as $allele) {
-                if (strpos($current, $allele) === false) {
-                    $locusConfig = AgapornisLoci::LOCI[$locus] ?? null;
-                    $locusName = $locusConfig
-                        ? ($isJa ? ($locusConfig['name']['ja'] ?? $locus) : ($locusConfig['name']['en'] ?? $locus))
-                        : $locus;
-                    $possibilities[] = [
-                        'locus' => $locusName,
-                        'allele' => $allele,
-                        'note' => $noteText,
-                    ];
-                }
+        foreach (AgapornisLoci::LOCI as $locus => $cfg) {
+            $type = (string)($cfg['type'] ?? '');
+            $sexLinked = !empty($cfg['sex_linked']);
+            if ($sexLinked ? $isFemale : !in_array($type, ['AR', 'AR_MULTI'], true)) continue;
+            $wild = AgapornisLoci::wildAllele($locus);
+            $current = (string)($genotype[$locus] ?? AgapornisLoci::wildGenotype($locus));
+            $alleles = AgapornisLoci::splitGenotype($locus, $current) ?? [];
+            if (!$alleles || count(array_filter($alleles, fn($a) => $a !== $wild)) > 0) continue;
+            $locusName = $isJa ? ($cfg['name']['ja'] ?? $locus) : ($cfg['name']['en'] ?? $locus);
+            foreach (array_keys($cfg['alleles']) as $allele) {
+                if ((string)$allele === $wild) continue;
+                $possibilities[] = ['locus' => $locusName, 'allele' => (string)$allele, 'note' => $noteText];
             }
         }
-
         return $possibilities;
     }
 }

@@ -3260,7 +3260,16 @@ if ($runTests) {
         $badColour = AgapornisLoci::findColorKey(['parblue' => 'garbage']) === null && AgapornisLoci::findColorKey(['parblue' => ['x']]) === null
             && AgapornisLoci::resolveColor(['parblue' => 'garbage'])['invalidLoci'] === ['parblue']
             && AgapornisLoci::findColorKey(['parblue' => $byColour['aqua']['male']['parblue']]) === 'aqua';
+        // 7. スプリットの欄: 優性（Pi+）はスプリットでない、パーブルーの +aq はスプリット。スプリット候補はホモで発現している座位には出さない
+        $splitsOf = function (array $in) use ($calc) { $o = []; foreach ($calc->calculateOffspring($in)['phenotype'] ?? [] as $p) $o = array_merge($o, $p['splits'] ?? []); return array_values(array_unique($o)); };
+        $pidomSplits = $splitsOf(['f_pidom' => $byColour['pied_dom_green']['male']['pied_dom']]);
+        $aqSplits = $splitsOf(['f_parblue' => $byColour['aqua']['male']['parblue']]);
+        $poss = fn(string $c) => array_column((new GenotypeEstimator())->estimate('male', $c, 'black', 'none', false)['splitPossibilities'], 'allele');
         $checks = [
+            'offspring splits: dominant pied is not a split, a parblue split is listed' => $pidomSplits === [] && $aqSplits === [$aq],
+            'split possibilities: none at a locus the bird shows as homozygous (lutino, aqua, edged)' =>
+                !array_intersect($poss('lutino'), AgapornisLoci::splitGenotype('ino', $byColour['pallid_green']['male']['ino']))
+                && !in_array($aq, $poss('aqua'), true) && !in_array('Ed', $poss('edged_green'), true) && in_array('Ed', $poss('green'), true),
             'colour lookup: an unreadable genotype gives no colour (not green)' => $badColour,
             'family: unknown-sex chick of two aqua parents is aqua for certain' => ($f1[$aqaq] ?? 0) == 100,
             'family: unknown-sex chick of two lutinos: lutino cock or hen, half each' => count($f1z) === 2 && abs(array_sum($f1z) - 100) < 0.2 && min($f1z) == 50,
