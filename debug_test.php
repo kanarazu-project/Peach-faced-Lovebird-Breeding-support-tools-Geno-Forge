@@ -2946,7 +2946,7 @@ if ($runTests) {
         // 交配: DD × dd で子は全てダーク1因子。母がターコイズなので子は全てスプリット。色名はどれも「…Dark Green」
         $rows = (new GeneticsCalculator())->calculateOffspring(['f_dark' => 'DD', 'f_flb' => 'flbflb', 'f_pidom' => 'PiPi', 'm_parblue' => 'tqtq', 'm_flb' => 'flbflb', 'no_filter' => 1])['phenotype'];
         $names = array_values(array_unique(array_column($rows, 'phenotype_en')));
-        if ($names !== ['Bronze Fallow Dominant Pied Dark Green']) $bad[] = 'cross: ' . json_encode($names);
+        if ($names !== ['Dominant Pied Bronze Fallow Dark Green']) $bad[] = 'cross: ' . json_encode($names);
         return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 4)) : "$n names and 1 cross OK"];
     });
 
@@ -3271,7 +3271,14 @@ if ($runTests) {
             && AgapornisLoci::albsClass('violet_edged_green') === null && AgapornisLoci::albsClass('df_violet_green') === null;
         // 9. ラッシングの cis/trans の割合は娘あたりと明示し、全ヒナあたりはその半分
         $cisInfo = (new PathFinder())->findPath('cinnamon_ino_green')['linkage']['Z_linked']['cisAdvantage'] ?? [];
+        // 10. 色名: 定義の名前と generateColorName の名前が、全色で同じ語順（ALBS の出陳名の語順。Violet Edged・Dominant Pied Cinnamon など）
+        $nameDiff = [];
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $ck => $def) {
+            $g = $byColour[$ck]['male'];
+            if (AgapornisLoci::generateColorName($g, false)['en'] !== $def['en'] || AgapornisLoci::generateColorName($g, true)['ja'] !== $def['ja']) $nameDiff[] = $ck;
+        }
         $checks = [
+            'colour names: every definition has the same word order as the generated name' => $nameDiff === [],
             'ALBS: single-factor violet green colours have the ALBS classes the list has' => $albsOk,
             'lacewing cis/trans shares say they are per daughter; per chick is half' => ($cisInfo['basis'] ?? '') === 'daughters'
                 && abs(($cisInfo['cisExpectedRatioAllChicks'] ?? 0) * 2 - ($cisInfo['cisExpectedRatio'] ?? -1)) < 1e-9,

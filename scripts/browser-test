@@ -241,7 +241,7 @@ const base = process.env.BASE, ng = [];
   if (app.formError) ng.push('index.php: 登録画面の相の入力でエラー: ' + app.formError);
   if (!(Math.abs(app.formCis - 0.1675) < 1e-9)) ng.push(`index.php: 登録画面で cis を選んだ個体の確率が 16.75% でない（${app.formCis}）`);
   if (app.formEdit !== true) ng.push('index.php: 編集画面で保存した相が選ばれていない');
-  if (app.name !== 'Bronze Fallow Dominant Pied Aqua Dark') ng.push(`index.php: 色名の組み立てが PHP と違う（${app.name}）`);
+  if (app.name !== 'Dominant Pied Bronze Fallow Aqua Dark') ng.push(`index.php: 色名の組み立てが PHP と違う（${app.name}）`);
   if (app.unkError) ng.push('index.php: 登録画面の「不明」でエラー: ' + app.unkError);
   if (app.unkDefault !== true) ng.push('index.php: 登録画面の座位の欄の既定が「不明」でない');
   if (app.unkNoColourRefused !== true) ng.push('index.php: 不明の座位があり羽色が無いのに保存された');

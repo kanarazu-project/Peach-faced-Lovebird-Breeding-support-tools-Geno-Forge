@@ -401,7 +401,12 @@ final class AgapornisLoci
      * generateColorName と birds.js（GENOTYPE_DATA.colorName 経由）が同じこの表で名前を作る。
      */
     private const COLOR_NAME_PARTS = [
+        // 並びは ALBS の出陳名の語順に合わせる（Pied American Cinnamon・Violet Edged Dilute・Orangefaced Edged Dilute など）
         ['locus' => 'opaline', 'allele' => 'op', 'mode' => 'all', 'ja' => 'オパーリン', 'en' => 'Opaline'],
+        // バイオレットは不完全優性。色の定義は SF（Vv）だけなので、DF（VV）は別の名前にする（SF violet / DF violet の呼び方は AGASSCOM の命名表）
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'ja' => 'DFバイオレット', 'en' => 'DF Violet'],
+        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'ja' => 'バイオレット', 'en' => 'Violet'],
+        ['locus' => 'pied_dom', 'allele' => 'Pi', 'mode' => 'any', 'ja' => 'ドミナントパイド', 'en' => 'Dominant Pied'],
         ['locus' => 'cinnamon', 'allele' => 'cin', 'mode' => 'all', 'noIno' => true, 'ja' => 'シナモン', 'en' => 'Cinnamon'],
         ['locus' => 'ino', 'allele' => 'pld', 'mode' => 'all', 'noIno' => true, 'ja' => 'パリッド', 'en' => 'Pallid'],
         // パリッドイノ: pld と ino を1つずつ持つオス（中間の色。出典の名前は Pallidino）
@@ -409,14 +414,10 @@ final class AgapornisLoci
         ['locus' => 'fallow_pale', 'allele' => 'flp', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ペールファロー', 'en' => 'Pale Fallow'],
         ['locus' => 'fallow_bronze', 'allele' => 'flb', 'mode' => 'all', 'eye' => 'red', 'ja' => 'ブロンズファロー', 'en' => 'Bronze Fallow'],
         ['locus' => 'dilute', 'allele' => 'dil', 'mode' => 'all', 'ja' => 'ダイリュート', 'en' => 'Dilute'],
-        ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'ja' => 'エッジド', 'en' => 'Edged'],
-        // バイオレットは不完全優性。色の定義は SF（Vv）だけなので、DF（VV）は別の名前にする（SF violet / DF violet の呼び方は AGASSCOM の命名表）
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'all', 'ja' => 'DFバイオレット', 'en' => 'DF Violet'],
-        ['locus' => 'violet', 'allele' => 'V', 'mode' => 'het', 'ja' => 'バイオレット', 'en' => 'Violet'],
-        ['locus' => 'pied_dom', 'allele' => 'Pi', 'mode' => 'any', 'ja' => 'ドミナントパイド', 'en' => 'Dominant Pied'],
         ['locus' => 'pied_rec', 'allele' => 'pi', 'mode' => 'all', 'ja' => 'レセッシブパイド', 'en' => 'Recessive Pied'],
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'ja' => 'オレンジフェイス', 'en' => 'Orangefaced',
          'parblueName' => ['ja' => 'イエローフェイス', 'en' => 'Yellowfaced']],
+        ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'ja' => 'エッジド', 'en' => 'Edged'],
         // 色の定義のペールヘッドは2因子（phph）。1因子（+ph）は別の見た目なので、SF を付けた名前にする
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'ja' => 'ペールヘッド', 'en' => 'Pale Headed'],
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'het', 'ja' => 'SFペールヘッド', 'en' => 'SF Pale Headed'],
@@ -1568,20 +1569,20 @@ final class AgapornisLoci
         'df_violet_pied_dom_turquoise_olive'=>['ja'=>'DFバイオレットドミナントパイドターコイズオリーブ','en'=>'DF Violet Dominant Pied Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'df_violet_pied_dom_seagreen'=>['ja'=>'DFバイオレットドミナントパイドシーグリーン','en'=>'DF Violet Dominant Pied Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'df_violet_pied_dom_seagreen_dark'=>['ja'=>'DFバイオレットドミナントパイドシーグリーンダーク','en'=>'DF Violet Dominant Pied Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
-        'df_violet_edged_aqua'=>['ja'=>'エッジドDFバイオレットアクア','en'=>'Edged DF Violet Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'violet_edged_green'=>['ja'=>'エッジドバイオレットグリーン','en'=>'Edged Violet Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_green'=>['ja'=>'エッジドDFバイオレットグリーン','en'=>'Edged DF Violet Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_aqua_dark'=>['ja'=>'エッジドDFバイオレットアクアダーク','en'=>'Edged DF Violet Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'violet_edged_darkgreen'=>['ja'=>'エッジドバイオレットダークグリーン','en'=>'Edged Violet Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_darkgreen'=>['ja'=>'エッジドDFバイオレットダークグリーン','en'=>'Edged DF Violet Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_aqua_olive'=>['ja'=>'エッジドDFバイオレットアクアオリーブ','en'=>'Edged DF Violet Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'violet_edged_olive'=>['ja'=>'エッジドバイオレットオリーブ','en'=>'Edged Violet Olive','albs'=>null,'genotype'=>['dark'=>'DD','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_olive'=>['ja'=>'エッジドDFバイオレットオリーブ','en'=>'Edged DF Violet Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_turquoise'=>['ja'=>'エッジドDFバイオレットターコイズ','en'=>'Edged DF Violet Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_turquoise_dark'=>['ja'=>'エッジドDFバイオレットターコイズダーク','en'=>'Edged DF Violet Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_turquoise_olive'=>['ja'=>'エッジドDFバイオレットターコイズオリーブ','en'=>'Edged DF Violet Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_seagreen'=>['ja'=>'エッジドDFバイオレットシーグリーン','en'=>'Edged DF Violet Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
-        'df_violet_edged_seagreen_dark'=>['ja'=>'エッジドDFバイオレットシーグリーンダーク','en'=>'Edged DF Violet Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_aqua'=>['ja'=>'DFバイオレットエッジドアクア','en'=>'DF Violet Edged Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_green'=>['ja'=>'バイオレットエッジドグリーン','en'=>'Violet Edged Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_green'=>['ja'=>'DFバイオレットエッジドグリーン','en'=>'DF Violet Edged Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_aqua_dark'=>['ja'=>'DFバイオレットエッジドアクアダーク','en'=>'DF Violet Edged Aqua Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_darkgreen'=>['ja'=>'バイオレットエッジドダークグリーン','en'=>'Violet Edged Dark Green','albs'=>null,'genotype'=>['dark'=>'Dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_darkgreen'=>['ja'=>'DFバイオレットエッジドダークグリーン','en'=>'DF Violet Edged Dark Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_aqua_olive'=>['ja'=>'DFバイオレットエッジドアクアオリーブ','en'=>'DF Violet Edged Aqua Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_olive'=>['ja'=>'バイオレットエッジドオリーブ','en'=>'Violet Edged Olive','albs'=>null,'genotype'=>['dark'=>'DD','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_olive'=>['ja'=>'DFバイオレットエッジドオリーブ','en'=>'DF Violet Edged Olive','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise'=>['ja'=>'DFバイオレットエッジドターコイズ','en'=>'DF Violet Edged Turquoise','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise_dark'=>['ja'=>'DFバイオレットエッジドターコイズダーク','en'=>'DF Violet Edged Turquoise Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_turquoise_olive'=>['ja'=>'DFバイオレットエッジドターコイズオリーブ','en'=>'DF Violet Edged Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_seagreen'=>['ja'=>'DFバイオレットエッジドシーグリーン','en'=>'DF Violet Edged Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_seagreen_dark'=>['ja'=>'DFバイオレットエッジドシーグリーンダーク','en'=>'DF Violet Edged Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
 ]; // COLOR_DEFINITIONS終了
 
     /**
