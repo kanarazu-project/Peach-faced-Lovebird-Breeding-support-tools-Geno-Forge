@@ -19,6 +19,8 @@
 #      「`pldino` is named X」の名前（generateColorName）、INO が隠す座位の数（「seven」と COLOR_LOCI_HIDDEN_BY_INO）が本番と同じ
 #  12. ファイル一覧の見出し「File List (N files, M lines)」が表の行数と行数の和、genetics_summary.txt の遺伝様式の分類（AR・AD・AID）が LOCI の type、
 #      INO の色の数・ペールヘッドの色の数・ミューテーションテストの誤りの数が本番と同じ
+#  13. 検証入口の一覧: CLAUDE.md の「検証入口は `bash scripts/agent-check`（…）」の括弧内の検査名と、README の「It runs …」の段落の
+#      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -182,6 +184,21 @@ preg_match_all("/\x27([a-z_]+\\.(?:php|js|css))\x27 =>/", $fm[1] ?? "", $lm);
 $listed = $lm[1]; sort($listed);
 $tracked = array_values(array_filter(explode(" ", (string)getenv("TOP_FILES")))); sort($tracked);
 if ($tracked) $check($listed === $tracked, "readme.php のファイル一覧と追跡中のファイルが違う: 一覧に無い " . implode(",", array_diff($tracked, $listed)) . " / 実在しない " . implode(",", array_diff($listed, $tracked)));
+// 13. 検証入口の一覧
+preg_match_all("/^bash scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)/m", file_get_contents("scripts/agent-check"), $am);
+$runs = array_values(array_unique($am[1])); sort($runs);
+$check(count($runs) > 0, "scripts/agent-check から検査を読めない");
+$claude = file_get_contents("CLAUDE.md");
+if (preg_match("/検証入口は `bash scripts\/agent-check`（(.*?)）。/u", $claude, $cm)) {
+    preg_match_all("/（([a-z][a-z0-9-]*(?: --[a-z-]+)*)）/u", $cm[1], $cn);
+    $named = array_values(array_unique($cn[1])); sort($named);
+    $check($named === $runs, "CLAUDE.md の検証入口の一覧が agent-check と違う: 書かれていない " . implode(",", array_diff($runs, $named)) . " / 走らない " . implode(",", array_diff($named, $runs)));
+} else $check(false, "CLAUDE.md に検証入口の一覧が無い");
+if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test needs/s", $readme, $rm)) {
+    preg_match_all("/`scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)`/", $rm[1], $rn);
+    $named = array_values(array_diff(array_unique($rn[1]), ["agent-check"])); sort($named);
+    $check($named === $runs, "README の agent-check の説明が agent-check と違う: 書かれていない " . implode(",", array_diff($runs, $named)) . " / 走らない " . implode(",", array_diff($named, $runs)));
+} else $check(false, "README に agent-check の説明（It runs …）が無い");
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
 echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 
