@@ -286,7 +286,7 @@ final class AgapornisLoci
      *
      * 1. 濃さ欄（darkness）が sf / df なら、それを優先する（大文字小文字は問わない）。
      * 2. なし・不明・未入力なら、色名の定義（COLOR_DEFINITIONS の dark）に従う。
-     * 3. 色名に dark の定義がない（INO 系の12色）なら判断できないので $default を返す。
+     * 3. 色名に dark の定義がない（INO の色。ダークは INO に隠される）なら判断できないので $default を返す。
      *    INO ではダーク因子は黄色の体色に影響せず、腰の青みが濃くなるだけのため
      *    （Van den Abeele, Ornitho-Genetics VZW FAQ, 2023）。
      *
@@ -395,7 +395,7 @@ final class AgapornisLoci
     /**
      * 定義に無い組み合わせの色名の部品（この順に並べ、最後に基本色の名前を置く）。
      * allele の変異アレルを、mode=all なら全アレルが、mode=any なら1つでも、mode=het なら一部だけ（ヘテロ）持つと付く。
-     * 名前は色の署名（colorSignature）と1対1にする: 署名に入る座位は必ず名前に出し、署名から外れる座位（INO のダーク）は出さない。
+     * 名前は色の署名（colorSignature）と1対1にする: 署名に入る座位は必ず名前に出し、署名から外れる座位（INO に隠される座位: COLOR_LOCI_HIDDEN_BY_INO）は出さない。
      * INO × バイオレットは AGASSCOM に「見えない」との記述があるが、原データ・原典が未確認（docs/evidence.md、水準 C）。ファロー・ダイリュート・エッジドは記述なし（水準 D）。どれも同じ色とは扱わず、名前にも出す。
      * noIno: INO の発現時は付けない（シナモンは「シナモンイノ」の基本色名になり、パリッドは INO と同時には表現しない）。parblueOnly: パーブルー系列だけ。parblueName: パーブルー系列での名前。eye: 目の色。
      * generateColorName と birds.js（GENOTYPE_DATA.colorName 経由）が同じこの表で名前を作る。
@@ -632,13 +632,13 @@ final class AgapornisLoci
      * JS が遺伝の事実を引くための表（index.php が GENOTYPE_DATA として注入。JS 側の引き出しは genodata.js）
      *
      * - loci[座位]: sexLinked / wild{male,female} / genotypes[表記] / byAlleles[アレルの組]
-     *     genotypes[表記] = {canonical, alleles, mutant, dose, wild, expressed, hemi}
+     *     genotypes[表記] = {canonical, alleles, mutant, dose, wild, expressed, hemi, phenoForm}
      *     表記は正規形に加えて、並び順違い（ino+）と旧表記（eded）も引けるようにする
      * - byColor[色][性別]: 色の定義の遺伝子型（伴性メスはヘミ接合に変換）
      * - targets[色]: 繁殖計画の目標（required / slr / tier / minGen / difficulty / inbreedingLimit）
      * - plannerSlrKeys: 繁殖計画の伴性キー → 座位
      * - inoTypes: [[パーブルーの遺伝子型, INO 色キー], ...]（表示の優先順）
-     * - colorKey: 遺伝子型から色キーを組み立てる規則（birds.js の calculatePhenotype が解釈する）
+     * - colorKey: 見た目の署名 → 色キーの表（bySignature）と、INO に隠される座位（hiddenByIno）
      * - darknessByDark: ダーク因子の遺伝子型 → 濃さ欄の値
      */
     public static function genotypeData(): array
@@ -1193,7 +1193,7 @@ final class AgapornisLoci
         'opaline_seagreen'=>['ja'=>'オパーリンシーグリーン','en'=>'Opaline Seagreen','albs'=>'Opaline Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'dd','opaline'=>'opop'],'eye'=>'black','category'=>'opaline'],
         'opaline_seagreen_dark'=>['ja'=>'オパーリンシーグリーンダーク','en'=>'Opaline Seagreen Dark','albs'=>'Opaline Medium Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'Dd','opaline'=>'opop'],'eye'=>'black','category'=>'opaline'],
         'opaline_seagreen_olive'=>['ja'=>'オパーリンシーグリーンオリーブ','en'=>'Opaline Seagreen Olive','albs'=>'Opaline Dark Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'DD','opaline'=>'opop'],'eye'=>'black','category'=>'opaline'],
-        // Violet（8色）- parblue系のみ視覚発現
+        // Violet（グリーン系のバイオレットも見た目に出る。docs/evidence.md 2c 節）
         'violet_aqua'=>['ja'=>'バイオレットアクア','en'=>'Violet Aqua','albs'=>'Violet Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'dd','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
         'violet_aqua_dark'=>['ja'=>'バイオレットアクアダーク','en'=>'Violet Aqua Dark','albs'=>'Violet Medium Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'Dd','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
         'violet_aqua_olive'=>['ja'=>'バイオレットアクアオリーブ','en'=>'Violet Aqua Olive','albs'=>'Violet Dark Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'DD','violet'=>'Vv'],'eye'=>'black','category'=>'violet'],
@@ -1347,7 +1347,7 @@ final class AgapornisLoci
         'opaline_pallid_seagreen_dark'=>['ja'=>'オパーリンパリッドシーグリーンダーク','en'=>'Opaline Pallid Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','opaline'=>'opop','ino'=>'pldpld'],'eye'=>'black','category'=>'tier2_opaline_pallid','tier'=>2],
         'opaline_pallid_seagreen_olive'=>['ja'=>'オパーリンパリッドシーグリーンオリーブ','en'=>'Opaline Pallid Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','opaline'=>'opop','ino'=>'pldpld'],'eye'=>'black','category'=>'tier2_opaline_pallid','tier'=>2],
         // ============================================================
-        // TIER 2: Opaline + Violet（8色）#185-192
+        // TIER 2: Opaline + Violet
         // ============================================================
         'opaline_violet_aqua'=>['ja'=>'オパーリンバイオレットアクア','en'=>'Opaline Violet Aqua','albs'=>'Opaline Violet Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'dd','opaline'=>'opop','violet'=>'Vv'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
         'opaline_violet_aqua_dark'=>['ja'=>'オパーリンバイオレットアクアダーク','en'=>'Opaline Violet Aqua Dark','albs'=>'Opaline Violet Medium Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'Dd','opaline'=>'opop','violet'=>'Vv'],'eye'=>'black','category'=>'tier2_opaline_violet','tier'=>2],
@@ -1405,7 +1405,7 @@ final class AgapornisLoci
         'opaline_edged_seagreen_dark'=>['ja'=>'オパーリンエッジドシーグリーンダーク','en'=>'Opaline Edged Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','opaline'=>'opop','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_opaline_edged','tier'=>2],
         'opaline_edged_seagreen_olive'=>['ja'=>'オパーリンエッジドシーグリーンオリーブ','en'=>'Opaline Edged Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','opaline'=>'opop','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_opaline_edged','tier'=>2],
         // ============================================================
-        // TIER 2: Violet + Pied Dom（8色）#229-236
+        // TIER 2: Violet + Pied Dom
         // ============================================================
         'violet_pied_dom_aqua'=>['ja'=>'バイオレットドミナントパイドアクア','en'=>'Violet Dominant Pied Aqua','albs'=>'Violet Pied Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'violet_pied_dom_aqua_dark'=>['ja'=>'バイオレットドミナントパイドアクアダーク','en'=>'Violet Dominant Pied Aqua Dark','albs'=>'Violet Pied Medium Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'Dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
@@ -1416,7 +1416,7 @@ final class AgapornisLoci
         'violet_pied_dom_seagreen'=>['ja'=>'バイオレットドミナントパイドシーグリーン','en'=>'Violet Dominant Pied Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'violet_pied_dom_seagreen_dark'=>['ja'=>'バイオレットドミナントパイドシーグリーンダーク','en'=>'Violet Dominant Pied Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         // ============================================================
-        // TIER 2: Violet + Edged（8色）#237-244
+        // TIER 2: Violet + Edged
         // ============================================================
         'violet_edged_aqua'=>['ja'=>'バイオレットエッジドアクア','en'=>'Violet Edged Aqua','albs'=>'Violet Edged Dilute Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'violet_edged_aqua_dark'=>['ja'=>'バイオレットエッジドアクアダーク','en'=>'Violet Edged Aqua Dark','albs'=>'Violet Edged Dilute Medium Par-Blue','genotype'=>['parblue'=>'aqaq','dark'=>'Dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
@@ -1617,85 +1617,15 @@ final class AgapornisLoci
         'orangeface' => ['ja' => 'オレンジフェイス', 'en' => 'Orangefaced'],
         'yellowface' => ['ja' => 'イエローフェイス', 'en' => 'Yellowfaced'],
         'headed' => ['ja' => 'ヘッド', 'en' => 'Headed'],
+        // 色キーで1語になっている部分（paleheaded_… / orangefaced_… / yellowfaced_…）
+        'paleheaded' => ['ja' => 'ペールヘッド', 'en' => 'Pale Headed'],
+        'orangefaced' => ['ja' => 'オレンジフェイス', 'en' => 'Orangefaced'],
+        'yellowfaced' => ['ja' => 'イエローフェイス', 'en' => 'Yellowfaced'],
         'sf' => ['ja' => 'SF', 'en' => 'SF'],
         'df' => ['ja' => 'DF', 'en' => 'DF'],
         'dd' => ['ja' => 'DD', 'en' => 'DD'],
     ];
 
-    /**
-     * Tier2色を動的生成
-     */
-    public static function generateTier2Color(array $factors, string $baseKey): array
-    {
-        $base = self::COLOR_DEFINITIONS[$baseKey] ?? null;
-        if (!$base) return [];
-        
-        $ja = '';
-        $en = '';
-        $genotype = $base['genotype'];
-        $eye = $base['eye'];
-        
-        // 因子を優先順に処理
-        $priority = ['opaline','cinnamon','pallid','fallow_pale','fallow_bronze','dilute','edged','violet','pied_dom','pied_rec','orangeface','pale_headed','ino'];
-        
-        foreach ($priority as $factor) {
-            if (!in_array($factor, $factors)) continue;
-            
-            switch ($factor) {
-                case 'opaline':
-                    $ja .= 'オパーリン';
-                    $en .= 'Opaline ';
-                    $genotype['opaline'] = 'opop';
-                    break;
-                case 'cinnamon':
-                    $ja .= 'シナモン';
-                    $en .= 'Cinnamon ';
-                    $genotype['cinnamon'] = 'cincin';
-                    break;
-                case 'pallid':
-                    $ja .= 'パリッド';
-                    $en .= 'Pallid ';
-                    $genotype['ino'] = 'pldpld';
-                    break;
-                case 'violet':
-                    $ja .= 'バイオレット';
-                    $en .= 'Violet ';
-                    $genotype['violet'] = 'Vv';
-                    break;
-                case 'pied_dom':
-                    $ja .= 'ドミナントパイド';
-                    $en .= 'Dominant Pied ';
-                    $genotype['pied_dom'] = 'Pi+';
-                    break;
-                case 'orangeface':
-                    $isParblue = ($genotype['parblue'] ?? '++') !== '++';
-                    $ja .= $isParblue ? 'イエローフェイス' : 'オレンジフェイス';
-                    $en .= $isParblue ? 'Yellowfaced ' : 'Orangefaced ';
-                    $genotype['orangeface'] = 'ofof';
-                    break;
-                case 'edged':
-                    $ja .= 'エッジド';
-                    $en .= 'Edged ';
-                    $genotype['edged'] = 'EdEd';
-                    break;
-                case 'ino':
-                    $genotype['ino'] = 'inoino';
-                    $eye = 'red';
-                    break;
-            }
-        }
-        
-        $ja .= $base['ja'];
-        $en .= $base['en'];
-        
-        return [
-            'ja' => $ja,
-            'en' => trim($en),
-            'genotype' => $genotype,
-            'eye' => $eye,
-            'category' => 'tier2_generated',
-        ];
-    }
     
     /**
      * 全色取得（Tier1 + キャッシュ済みTier2）
@@ -2072,7 +2002,7 @@ final class GametesGenerator
         $gametes = [];
 
         // 親型（組み換えなし）: 各50% × (1-r)
-        $noRecomb = 1 - $r;  // 0.93
+        $noRecomb = 1 - $r;  // 0.86（組換え率 14%）
         $gametes[self::autosomalKey($chr1)] = ($gametes[self::autosomalKey($chr1)] ?? 0) + $noRecomb / 2;
         $gametes[self::autosomalKey($chr2)] = ($gametes[self::autosomalKey($chr2)] ?? 0) + $noRecomb / 2;
 
@@ -2085,38 +2015,6 @@ final class GametesGenerator
         return $gametes;
     }
 
-    /**
-     * 独立座位の配偶子確率分布を生成
-     *
-     * 連鎖しない座位は従来通り独立分離。
-     *
-     * @param string $genotype 遺伝型文字列（例: 'Vv', '++', 'flpflp'）
-     * @param string $locusKey 座位キー（LOCI定義に準拠）
-     * @return array 配偶子 => 確率 の連想配列
-     */
-    public static function generateIndependent(string $genotype, string $locusKey): array
-    {
-        $locus = AgapornisLoci::LOCI[$locusKey] ?? null;
-        if (!$locus) {
-            return ['+' => 1.0];
-        }
-
-        $alleles = array_keys($locus['alleles']);
-
-        // 遺伝型をパース（簡易版）
-        $parsed = self::parseGenotype($genotype, $alleles);
-
-        if ($parsed['a1'] === $parsed['a2']) {
-            // ホモ接合
-            return [$parsed['a1'] => 1.0];
-        } else {
-            // ヘテロ接合
-            return [
-                $parsed['a1'] => 0.5,
-                $parsed['a2'] => 0.5,
-            ];
-        }
-    }
 
     /**
      * ハプロタイプを一意のキー文字列に変換
@@ -2162,31 +2060,6 @@ final class GametesGenerator
         return [];
     }
 
-    /**
-     * 遺伝型文字列をパース
-     */
-    private static function parseGenotype(string $genotype, array $alleles): array
-    {
-        // 代表的なパターンをハンドル
-        if ($genotype === '++') {
-            return ['a1' => '+', 'a2' => '+'];
-        }
-
-        // VV, Vv, vv パターン
-        if (preg_match('/^([A-Z])([A-Z])$/i', $genotype, $m)) {
-            return ['a1' => $m[1], 'a2' => $m[2]];
-        }
-
-        // +x, xx パターン
-        if (preg_match('/^\+([a-z]+)$/', $genotype, $m)) {
-            return ['a1' => '+', 'a2' => $m[1]];
-        }
-        if (preg_match('/^([a-z]+)([a-z]+)$/', $genotype, $m)) {
-            return ['a1' => $m[1], 'a2' => $m[2]];
-        }
-
-        return ['a1' => '+', 'a2' => '+'];
-    }
 
     /**
      * 配偶子確率分布を正規化（合計が1.0になるように）
@@ -2752,69 +2625,6 @@ class FamilyEstimatorV3
         return $this->locusCache[$key] = $out;
     }
 
-    /**
-     * 指定位置の親を取得
-     */
-    private function getParentsOf(string $position): array
-    {
-        // 子供の親
-        if (strpos($position, 'offspring') === 0) {
-            return [
-                'sire' => $this->familyMap['sire'] ?? null,
-                'dam' => $this->familyMap['dam'] ?? null,
-            ];
-        }
-
-        // sireの親
-        if ($position === 'sire') {
-            return [
-                'sire' => $this->familyMap['sire_sire'] ?? null,
-                'dam' => $this->familyMap['sire_dam'] ?? null,
-            ];
-        }
-
-        // damの親
-        if ($position === 'dam') {
-            return [
-                'sire' => $this->familyMap['dam_sire'] ?? null,
-                'dam' => $this->familyMap['dam_dam'] ?? null,
-            ];
-        }
-
-        // sire_sireの親
-        if ($position === 'sire_sire') {
-            return [
-                'sire' => $this->familyMap['sire_sire_sire'] ?? null,
-                'dam' => $this->familyMap['sire_sire_dam'] ?? null,
-            ];
-        }
-
-        // sire_damの親
-        if ($position === 'sire_dam') {
-            return [
-                'sire' => $this->familyMap['sire_dam_sire'] ?? null,
-                'dam' => $this->familyMap['sire_dam_dam'] ?? null,
-            ];
-        }
-
-        // dam_sireの親
-        if ($position === 'dam_sire') {
-            return [
-                'sire' => $this->familyMap['dam_sire_sire'] ?? null,
-                'dam' => $this->familyMap['dam_sire_dam'] ?? null,
-            ];
-        }
-
-        // dam_damの親
-        if ($position === 'dam_dam') {
-            return [
-                'sire' => $this->familyMap['dam_dam_sire'] ?? null,
-                'dam' => $this->familyMap['dam_dam_dam'] ?? null,
-            ];
-        }
-
-        return ['sire' => null, 'dam' => null];
-    }
 
 
 
@@ -2955,21 +2765,6 @@ class FamilyEstimatorV3
         ];
     }
 
-    /**
-     * 空の結果を生成
-     */
-    private function createEmptyResult(string $locusKey): array
-    {
-        return [
-            'locusKey' => $locusKey,
-            'locusName' => $locusKey,
-            'topGenotype' => '?',
-            'topProbability' => 0,
-            'isConfirmed' => false,
-            'candidates' => [],
-            'note' => '座位情報が見つかりません',
-        ];
-    }
 
     // ========================================
     // 連鎖遺伝の相（Phase）推論
@@ -2998,11 +2793,11 @@ class FamilyEstimatorV3
 
 class GeneticsCalculator
 {
-    /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
     /** 子の遺伝子型の組み合わせがこの数以下なら全部を列挙する。超えるときは LIST_THRESHOLD 未満を一覧から省き、省いた確率を結果に載せる */
     private const LIST_LIMIT = 20000;   // 1行あたり約 2KB。20,000 行で約 45MB（PHP の標準のメモリ上限 128MB に収まる大きさ）
     private const LIST_THRESHOLD = 0.0001;
 
+    /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
     public const LOCUS_FIELDS = [
         'parblue' => 'parblue', 'dark' => 'dark', 'violet' => 'vio',
         'fallow_pale' => 'flp', 'fallow_bronze' => 'flb', 'pied_dom' => 'pidom', 'pied_rec' => 'pirec',
@@ -3035,7 +2830,7 @@ class GeneticsCalculator
 
     /**
      * 連鎖する組（LINKAGE_GROUPS）ごとの交配表。親のハプロタイプの組から、組換え率を使って子の分布を出す
-     * （calculateOffspring と同じ calcZLinkedV7 / calcAutosomal1V7）。index.php が LINKED_CROSS_TABLE として注入し、
+     * （calculateOffspring と同じ GametesGenerator の配偶子。calculateOffspring は linkedGameteMix 経由で使う）。index.php が LINKED_CROSS_TABLE として注入し、
      * JS は GenoData.linkedProbability で引く。子は座位ごとの正規の遺伝子型の組（loci の順に sep でつなぐ）で表す。
      * @return array [組] => ['loci', 'sep', 'pairSep', 'sexLinked', 'cross' => [父の鍵][母の鍵] => ['male' => [子の組 => 確率], 'female' => [...]]]
      */
@@ -5270,7 +5065,7 @@ class PathFinder
             $info['cinnamon-opaline'] = [
                 'rate' => $rate,
                 'parentalProb' => 1 - $rate,
-                'note' => sprintf('%.1f%%組み換え（ほぼ独立分離）', $rate * 100),
+                'note' => sprintf('%.1f%%組み換え（弱い連鎖。独立なら 50%%）', $rate * 100),
             ];
         }
 
