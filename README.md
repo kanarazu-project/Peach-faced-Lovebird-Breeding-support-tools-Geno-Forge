@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,573 lines)
+### File List (17 files, 29,656 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,614 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,675 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,976 | Debug test suite |
+| debug_test.php | 3,998 | Debug test suite |
 | index.php | 2,383 | Main UI + JS constant injection |
 | birds.js | 2,488 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -303,6 +303,10 @@ P(target genotype | observations) ∝ Σ over all genotype assignments of the fa
 The pedigree is a tree, so the sum is computed by passing weights up and down it (`upWeight` / `downWeight`); `scripts/ref-check` recomputes it by brute-force enumeration.
 
 **Observations** (`observation()`): a recorded genotype; the dark factor (below); the colour, as the phenotype form of each locus (expressed or not). In INO birds the loci INO hides (dark, dominant and recessive pied, dilute, both fallows, edged; see *Epistasis* below) are not judged; the others (parblue, orange face, pale headed, opaline, cinnamon, …) are read from the colour like in any bird. Violet: a colour that shows it is an observation; a parblue-series colour without violet in its name means `vv`; in the green series and in INO birds a colour without violet says nothing about it. A missing or unknown colour constrains nothing.
+
+**Blank positions and unknown sex.** A position left blank between recorded birds (e.g. a grandparent whose parents are recorded) is a bird with no observation: its genotypes are summed over, so the birds beyond it still count, and full siblings count even when both parents are blank. A target chick of unknown sex is computed as a cock and as a hen with equal weight at the sex-linked loci (the candidates list both, e.g. lutino `inoino` 50% / `inoW` 50% from two lutino parents); siblings of unknown sex are averaged the same way. (Before December 2026, a blank position cut the pedigree there, siblings were ignored when both parents were blank, and a target of unknown sex got the founder prior, ignoring its parents.)
+
+**Test breeding.** For a recessive locus the proposal names the homozygous bird to use (`aqaq` for parblue); for a dominant or incompletely dominant locus it proposes a bird that does not show the factor (for violet, a parblue-series bird such as an aqua), because pairing with a homozygous bird makes every chick show it. (Before, every autosomal locus got the recessive advice.)
 
 **Prior for birds without parents in the pedigree.** Hardy–Weinberg proportions with every allele of the locus equally frequent (`founderPrior`). This is an assumption, not a measured frequency: real allele frequencies in aviary stock are unknown. Each locus is therefore recomputed with a second prior (wild allele 90%). If the top genotype changes or its probability moves by more than 10 points, the locus is flagged `priorSensitive` and the page says that the pedigree alone does not decide it.
 

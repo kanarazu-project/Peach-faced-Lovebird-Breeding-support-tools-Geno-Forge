@@ -2422,12 +2422,29 @@ class FamilyEstimatorV3
     {
         $this->locusCache = [];
         $t = $this->targetPosition;
+        if ($this->positionSex($t) === null) {
+            // 性別が不明の対象（子）: 常染色体の座位はオスとして（遺伝子型の候補と伝わり方は同じ）、伴性の座位はオス・メスを半々として
+            // 両方の遺伝子型を候補に並べる。以前は創始個体の事前分布を返し、両親の記録を使っていなかった
+            $sexes = AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked'] ? ['male' => 0.5, 'female' => 0.5] : ['male' => 1.0];
+            $out = [];
+            foreach ($sexes as $sx => $w) {
+                $this->sexOverride[$t] = $sx;
+                $this->locusCache = [];
+                foreach ($this->locusPosterior($locusKey) as $g => $p) $out[$g] = ($out[$g] ?? 0) + $w * $p;
+            }
+            unset($this->sexOverride[$t]);
+            $this->locusCache = [];
+            return $out;
+        }
         $out = [];
         foreach ($this->locusGenotypes($locusKey, $this->positionSex($t)) as $g) {
             $out[$g] = $this->obsWeight($locusKey, $t, $g) * $this->upWeight($locusKey, $t)[$g] * $this->downWeight($locusKey, $t)[$g];
         }
         return $out;
     }
+
+    /** 性別が不明の子を、計算のあいだだけオス・メスのどちらかとして扱う（位置 → 性別） */
+    private array $sexOverride = [];
 
     private array $locusCache = [];
 
@@ -2441,6 +2458,7 @@ class FamilyEstimatorV3
 
     private function positionSex(string $pos): ?string
     {
+        if (isset($this->sexOverride[$pos])) return $this->sexOverride[$pos];
         if (strncmp($pos, 'offspring_', 10) === 0) {
             $sex = $this->getBirdAt($pos)['sex'] ?? null;
             return in_array($sex, ['male', 'female'], true) ? $sex : null;
@@ -2455,7 +2473,10 @@ class FamilyEstimatorV3
         return self::PEDIGREE_PARENTS[$pos] ?? null;
     }
 
-    /** その位置が親である組の [配偶者の位置, 子の位置の一覧] */
+    /**
+     * その位置が親である組の [配偶者の位置, 子の位置の一覧]。祖父母・曾祖父母の組の子の位置は、空欄でも含める
+     * （空欄の個体は観察なしとして周辺化し、その先の記録を伝える。以前は空欄で家系が切れ、その先の祖先・子孫を使っていなかった）
+     */
     private function familyOf(string $pos): array
     {
         if ($pos === 'sire' || $pos === 'dam') {
@@ -2466,7 +2487,7 @@ class FamilyEstimatorV3
             return [$pos === 'sire' ? 'dam' : 'sire', $children];
         }
         foreach (self::PEDIGREE_PARENTS as $child => [$f, $m]) {
-            if ($pos === $f || $pos === $m) return [$pos === $f ? $m : $f, $this->positionExists($child) ? [$child] : []];
+            if ($pos === $f || $pos === $m) return [$pos === $f ? $m : $f, [$child]];
         }
         return ['', []];
     }
@@ -2531,7 +2552,7 @@ class FamilyEstimatorV3
      */
     private function obsWeight(string $locusKey, string $pos, string $g): float
     {
-        $key = "O|$locusKey|$pos";
+        $key = "O|$locusKey|$pos|" . $this->positionSex($pos);
         if (!isset($this->locusCache[$key])) {
             $this->locusCache[$key] = $this->observation($locusKey, $pos);
         }
@@ -2603,23 +2624,39 @@ class FamilyEstimatorV3
     /** 無効な遺伝子型の記録（推定には使わなかったもの）。結果の inputIssues に載せる */
     private array $inputIssues = [];
 
-    /** 個体の重み: 家系図にいれば 観察 × 親側の情報、いなければ創始個体の事前分布 */
+    /**
+     * 個体の重み: 観察 × 親側の情報。空欄の位置は観察なし（その祖先の記録は親側の情報として使う）。
+     * 家系図の構造に無い位置（''）は創始個体の事前分布
+     */
     private function parentWeight(string $locusKey, string $pos, ?string $sex): array
     {
-        if ($pos === '' || !$this->positionExists($pos)) return $this->founderPrior($locusKey, $sex);
+        if ($pos === '') return $this->founderPrior($locusKey, $sex);
         $up = $this->upWeight($locusKey, $pos);
         $out = [];
         foreach ($up as $g => $w) $out[$g] = $w * $this->obsWeight($locusKey, $pos, $g);
         return $out;
     }
 
-    /** 子1羽ぶんの尤度: Σ_gc T(gc | 父, 母) · obs(子, gc) · down(子, gc)。性別不明の子は伴性座位では使わない */
+    /**
+     * 子1羽ぶんの尤度: Σ_gc T(gc | 父, 母) · obs(子, gc) · down(子, gc)。
+     * 性別不明の子は、常染色体の座位ではオスとして、伴性の座位ではオス・メスを半々として平均する
+     */
     private function childLikelihood(string $locusKey, string $child, string $gf, string $gm): float
     {
         $sex = $this->positionSex($child);
         if ($sex === null) {
-            if (AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked']) return 1.0;
-            $sex = 'male';
+            if (!AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked']) {
+                $this->sexOverride[$child] = 'male';
+                $v = $this->childLikelihood($locusKey, $child, $gf, $gm);
+            } else {
+                $v = 0.0;
+                foreach (['male', 'female'] as $sx) {
+                    $this->sexOverride[$child] = $sx;
+                    $v += 0.5 * $this->childLikelihood($locusKey, $child, $gf, $gm);
+                }
+            }
+            unset($this->sexOverride[$child]);
+            return $v;
         }
         $down = $this->downWeight($locusKey, $child);
         $sum = 0.0;
@@ -2632,11 +2669,13 @@ class FamilyEstimatorV3
     /** 親側の情報: 両親（とその祖先）と兄弟姉妹の観察を周辺化した、その個体の遺伝子型の重み */
     private function upWeight(string $locusKey, string $pos): array
     {
-        $key = "U|$locusKey|$pos";
-        if (isset($this->locusCache[$key])) return $this->locusCache[$key];
         $sex = $this->positionSex($pos);
+        $key = "U|$locusKey|$pos|$sex";
+        if (isset($this->locusCache[$key])) return $this->locusCache[$key];
         $parents = $this->parentsOf($pos);
-        if ($parents === null || (!$this->positionExists($parents[0]) && !$this->positionExists($parents[1])) || $sex === null) {
+        // 親の位置が空欄でも、その先の祖先と兄弟姉妹の記録を使う（空欄の親は観察なしとして周辺化する）。
+        // 親が家系図の構造に無い位置（曾祖父母）だけが創始個体
+        if ($parents === null) {
             return $this->locusCache[$key] = $this->founderPrior($locusKey, $sex);
         }
         [$f, $m] = $parents;
@@ -2660,9 +2699,9 @@ class FamilyEstimatorV3
     /** 子側の情報: 配偶者と子（とその子孫）の観察を周辺化した、その個体の遺伝子型ごとの尤度 */
     private function downWeight(string $locusKey, string $pos): array
     {
-        $key = "D|$locusKey|$pos";
-        if (isset($this->locusCache[$key])) return $this->locusCache[$key];
         $sex = $this->positionSex($pos);
+        $key = "D|$locusKey|$pos|$sex";
+        if (isset($this->locusCache[$key])) return $this->locusCache[$key];
         $genos = $this->locusGenotypes($locusKey, $sex);
         [$mate, $children] = $this->familyOf($pos);
         if (!$children) return $this->locusCache[$key] = array_fill_keys($genos, 1.0);
@@ -2857,10 +2896,32 @@ class FamilyEstimatorV3
             }
         }
 
-        // 常染色体劣性の場合
+        // 優性・不完全優性（ダーク・バイオレット・ドミナントパイド・ペールヘッド）: 変異アレルを持つかは、野生型（発現しない）個体との
+        // 交配で分かる。子に1羽でも出れば保有、すべての子に出れば2因子の見込みが高い。発現個体のホモ（VV など）と組むと子はみな発現し、何も分からない
+        $type = AgapornisLoci::LOCI[$locusKey]['type'] ?? '';
+        if ($type === 'AD' || $type === 'AID') {
+            // バイオレットはグリーン系の子では見分けにくい（observation と同じ扱い）ので、相手はパーブルー系（アクアなど）の非バイオレット
+            return [
+                'locus' => $locusKey,
+                'recommendation' => $locusKey === 'violet' ? '野生型（violet を発現しない）パーブルー系の個体（アクアなど）と交配' : "野生型（{$locusKey} を発現しない個体）と交配",
+                'expectedResult' => '子に発現 → 保有確定（全羽に発現なら2因子の見込み）',
+                'minOffspring' => 8,
+            ];
+        }
+
+        // 常染色体劣性: 候補に出ている変異アレルのホモの個体と交配する。複数の変異アレルを持つ座位（パーブルー）では、どのホモと組むかを示す
+        $data = AgapornisLoci::genotypeData()['loci'][$locusKey];
+        $wild = AgapornisLoci::wildAllele($locusKey);
+        $mutant = null;
+        foreach ($candidates as $c) {
+            foreach ($data['genotypes'][$c['genotype']]['alleles'] ?? [] as $a) {
+                if ($a !== $wild) { $mutant = $a; break 2; }
+            }
+        }
+        $homo = $mutant !== null ? ($data['byAlleles'][$mutant . '|' . $mutant] ?? null) : null;
         return [
             'locus' => $locusKey,
-            'recommendation' => "発現個体（{$locusKey}ホモ）と交配",
+            'recommendation' => $homo !== null ? "発現個体（{$homo}）と交配" : "発現個体（{$locusKey}ホモ）と交配",
             'expectedResult' => '子に発現 → スプリット確定',
             'minOffspring' => 8,
         ];

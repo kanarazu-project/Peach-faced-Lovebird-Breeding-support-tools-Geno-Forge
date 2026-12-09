@@ -3231,7 +3231,29 @@ if ($runTests) {
             }
             $planHits[$target] = [$hit, (float)($pair['result_params']['prob'] ?? 25) / 100, $sc['totalGenerations']];
         }
+        // 5. 家族推定: 性別不明の対象・親が空欄の兄弟・家系の途中の空欄でも、記録を使う。優性の座位の試し交配は野生型と組む
+        $fam = function (array $fm, string $target, string $locus) {
+            $r = (new FamilyEstimatorV3())->estimate($fm, $target);
+            foreach ($r['loci'] ?? [] as $l) if ($l['locusKey'] === $locus) return array_column($l['candidates'], 'probability', 'genotype');
+            return [];
+        };
+        $aqRec = fn(string $sx) => ['sex' => $sx, 'phenotype' => ['baseColor' => 'aqua'], 'genotype' => ['parblue' => $byColour['aqua']['male']['parblue']]];
+        $greenRec = fn(string $sx) => ['sex' => $sx, 'phenotype' => ['baseColor' => 'green'], 'genotype' => []];
+        $aqaq = $byColour['aqua']['male']['parblue'];
+        $f1 = $fam(['sire' => $aqRec('male'), 'dam' => $aqRec('female'), 'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => []]]], 'offspring_0', 'parblue');
+        $luti = fn(string $sx) => ['sex' => $sx, 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => []];
+        $f1z = $fam(['sire' => $luti('male'), 'dam' => $luti('female'), 'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => []]]], 'offspring_0', 'ino');
+        $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
+        $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
+        $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
+        $tb = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male')], 'sire')['testBreedings'] ?? [];
+        $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendation'] ?? '';
         $checks = [
+            'family: unknown-sex chick of two aqua parents is aqua for certain' => ($f1[$aqaq] ?? 0) == 100,
+            'family: unknown-sex chick of two lutinos: lutino cock or hen, half each' => count($f1z) === 2 && abs(array_sum($f1z) - 100) < 0.2 && min($f1z) == 50,
+            'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
+            'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
+            'family: test breeding for a dominant locus is with a non-expressing bird' => $tbViolet !== '' && strpos($tbViolet, 'ホモ') === false,
             'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
             'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
                 && abs($planHits['seagreen'][1] - 1) < 1e-9 && $planHits['seagreen'][2] === 1,
