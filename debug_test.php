@@ -3192,8 +3192,23 @@ if ($runTests) {
             'm_mode' => 'phenotype', 'm_baseColor' => 'aqua']);
         $aquaKids = $share($r1, fn($row) => stripos($row['phenotype_en'], 'aqua') !== false);
         $darkKids = $share($r1, fn($row) => stripos($row['phenotype_en'], 'dark') !== false);
+        // 2. 連鎖する組のハプロタイプと座位ごとの値: 欠けた座位はホモの値で補い、食い違い・文字列でない値はエラー（野生型で黙って埋めない）
+        $zWild = array_combine(AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'], array_map(fn($l) => AgapornisLoci::wildAllele($l), AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']));
+        $op = $byColour['opaline_green']['male']['opaline'];
+        $opAllele = AgapornisLoci::genotypeData()['loci']['opaline']['genotypes'][$op]['alleles'][0];
+        $zNoOp = array_diff_key($zWild, ['opaline' => 1]);
+        $cross = fn(array $rec, string $colour) => $calc->calculateOffspring(['no_filter' => 1, 'f_mode' => 'fromdb', 'f_db_genotype' => json_encode($rec + [$key => []]),
+            'f_db_baseColor' => $colour, 'm_mode' => 'phenotype', 'm_baseColor' => 'green']);
+        $r2 = $cross(['opaline' => $op, 'Z_linked' => ['Z1' => $zNoOp, 'Z2' => $zNoOp], 'phase_known' => true], 'opaline_green');
+        $opKids = $share($r2, fn($row) => $row['sex'] === 'female' && stripos($row['phenotype_en'], 'opaline') !== false);
+        $r3 = $cross(['opaline' => AgapornisLoci::wildGenotype('opaline'), 'Z_linked' => ['Z1' => ['opaline' => $opAllele] + $zWild, 'Z2' => ['opaline' => $opAllele] + $zWild], 'phase_known' => true], 'opaline_green');
+        $r4 = $cross(['parblue' => [$byColour['aqua']['male']['parblue']]], 'aqua');
+        $codes = fn(array $r) => array_column($r['errors'] ?? [], 'code');
         $checks = [
             'aqua-dark record with haplotypes, dark unknown, x aqua: all chicks aqua, half dark' => abs($aquaKids - 1) < 1e-12 && abs($darkKids - 0.5) < 1e-12,
+            'opaline cock whose haplotypes omit opaline: filled from the recorded genotype (all daughters opaline)' => !$codes($r2) && abs($opKids - 0.5) < 1e-12,
+            'haplotypes and per-locus genotype disagree: an error, not a silent choice' => in_array('invalid_haplotype', $codes($r3), true),
+            'a non-string genotype value: an error, not wild type' => in_array('invalid_genotype', $codes($r4), true),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];

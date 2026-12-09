@@ -3714,14 +3714,20 @@ class GeneticsCalculator
 
         // 2. 座位ごとに値を取り出して検証する（入力欄名・座位名・登録画面の欄のキーのどれでも受ける）
         $aliases = [];
-        foreach (self::LOCUS_FIELDS as $locus => $field) $aliases[$locus] = [$field, $locus];
+        // 鍵を探す順は recordedGenotype と同じ（座位名・入力欄名・登録画面の欄のキー）。文字列でない値（配列・数値など）は、書いたのに無効な値としてエラー
+        foreach (self::LOCUS_FIELDS as $locus => $field) $aliases[$locus] = [$locus, $field];
         foreach ($data['uiKeys'] as $key => $locus) $aliases[$locus][] = $key;
         $genotypes = [];
+        $given = [];   // 記録に値が書いてあった座位（連鎖する組のハプロタイプとの照合に使う）
         foreach (self::LOCUS_FIELDS as $locus => $field) {
             $value = null;
+            $bad = null;
             foreach (array_unique($aliases[$locus]) as $k) {
-                if (isset($raw[$k]) && is_string($raw[$k]) && $raw[$k] !== '') { $value = $raw[$k]; break; }
+                if (!isset($raw[$k]) || $raw[$k] === '') continue;
+                if (is_string($raw[$k])) { $value = $raw[$k]; break; }
+                $bad = $bad ?? $raw[$k];
             }
+            if ($value === null && $bad !== null) { $err('invalid_genotype', ['locus' => $locus, 'value' => json_encode($bad)]); continue; }
             $sexLinked = (bool)$data['loci'][$locus]['sexLinked'];
             if ($value === null) {
                 $genotypes[$locus] = AgapornisLoci::wildGenotype($locus, $sex);
@@ -3743,6 +3749,7 @@ class GeneticsCalculator
                 $notices[] = ['code' => 'female_notation', 'parent' => $side, 'locus' => $locus, 'value' => $value, 'to' => $canonical];
             }
             $genotypes[$locus] = $canonical;
+            $given[$locus] = true;
         }
 
         // 3. 連鎖する組: 記録のハプロタイプがあればそれを使い、無ければ座位ごとの遺伝子型から相の並べ方を作る
@@ -3759,10 +3766,21 @@ class GeneticsCalculator
                     || ($hemi ? !empty($store[$f2]) : (!isset($store[$f2]) || !is_array($store[$f2])));
                 foreach ($loci as $l) {
                     $names = array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles']));
-                    $wild = AgapornisLoci::wildAllele($l);
-                    $h1[$l] = (string)($store[$f1][$l] ?? $wild);
-                    $h2[$l] = $hemi ? null : (string)($store[$f2][$l] ?? $wild);
-                    if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) $bad = true;
+                    // ハプロタイプに無い座位は、座位ごとに書いた遺伝子型がホモ（メスの Z は1つ）のときだけそのアレルで補う。
+                    // 書いていない・ヘテロ（どちらの染色体か分からない）なら、野生型で埋めずにエラー
+                    $al = isset($given[$l]) ? $data['loci'][$l]['genotypes'][$genotypes[$l]]['alleles'] : null;
+                    $fill = ($al !== null && count(array_unique($al)) === 1) ? $al[0] : null;
+                    $v1 = $bad ? null : ($store[$f1][$l] ?? $fill);
+                    $v2 = $hemi ? null : ($bad ? null : ($store[$f2][$l] ?? $fill));
+                    if (!is_string($v1) || (!$hemi && !is_string($v2))) { $bad = true; continue; }
+                    $h1[$l] = $v1; $h2[$l] = $v2;
+                    if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) { $bad = true; continue; }
+                    // 座位ごとに書いた遺伝子型とハプロタイプの組が食い違えば、どちらが正しいか分からないのでエラー
+                    if ($al !== null) {
+                        $pair = $hemi ? [$h1[$l]] : [$h1[$l], $h2[$l]];
+                        $mine = $al; sort($pair); sort($mine);
+                        if ($pair !== $mine) $bad = true;
+                    }
                 }
                 if ($bad) { $err('invalid_haplotype', ['value' => $group]); continue; }
                 $pairs = array_map(fn($l) => $hemi ? [$h1[$l]] : [$h1[$l], $h2[$l]], $loci);
@@ -3856,6 +3874,7 @@ class GeneticsCalculator
             foreach ($unknown as $locus) {
                 $r[$locus] = $reading[$locus];
                 foreach ($data['uiKeys'] as $key => $l) if ($l === $locus && $key !== $locus) unset($r[$key]);
+                if (self::LOCUS_FIELDS[$locus] !== $locus) unset($r[self::LOCUS_FIELDS[$locus]]);
                 $group = null;
                 foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) if (in_array($locus, $cfg['loci'], true)) $group = $g;
                 if ($group === null || !isset($r[$group]) || !is_array($r[$group])) continue;
