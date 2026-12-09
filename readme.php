@@ -262,13 +262,11 @@ php -S localhost:8000</code></pre>
 
 <h3><?= rt('logic_mingen_h') ?></h3>
 <p><?= rt('logic_mingen') ?></p>
-<p><code>minGenerations = 1 + ⌈log₂ n⌉ + (fixation ? 1 : 0)</code> &nbsp;(n = mutant loci; wild type = 0)</p>
 <table>
-<tr><th>Target</th><th>n</th><th>minGenerations</th></tr>
-<tr><td>Green</td><td>0</td><td>0</td></tr>
-<tr><td>Dominant Pied Green</td><td>1</td><td>1</td></tr>
-<tr><td>Lutino / Dilute Green</td><td>1</td><td>2</td></tr>
-<tr><td>Pure White</td><td>2</td><td>3</td></tr>
+<tr><th>Target</th><th>minGenerations</th></tr>
+<tr><td>Green</td><td>0</td></tr>
+<tr><td>Dominant Pied Green / Olive</td><td>1</td></tr>
+<tr><td>Lutino / Dilute Green / Pure White</td><td>2</td></tr>
 </table>
 
 <h3><?= rt('logic_conf_h') ?></h3>

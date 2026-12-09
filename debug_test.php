@@ -2026,13 +2026,19 @@ if ($runTests) {
     // Test 22-6: 最短世代数がプランの交配モデルと一致する
     $reg('PathFinder: minGenerations follows breeding model', function () {
         $pf = new PathFinder();
-        $expect = ['green' => 0, 'pied_dom_green' => 1, 'lutino' => 2, 'dilute_green' => 2, 'pure_white' => 3];
+        // 計画の画面に出す手順の世代数（野生型は 0）。どの色でも計画（scenario）の世代数と同じ（以前は別の式で、ピュアホワイトは 3）
+        $expect = ['green' => 0, 'pied_dom_green' => 1, 'olive' => 1, 'lutino' => 2, 'dilute_green' => 2, 'pure_white' => 2];
         $got = [];
         foreach ($expect as $key => $_) {
             $got[$key] = $pf->findPath($key)['minGenerations'] ?? null;
         }
-        $msg = implode(', ', array_map(fn($k) => "{$k}={$got[$k]}", array_keys($got)));
-        return [$got === $expect, $msg];
+        $differ = [];
+        foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $key) {
+            $r = $pf->findPath($key);
+            if ($r['minGenerations'] !== ($key === 'green' ? 0 : $r['scenario']['totalGenerations'])) $differ[] = $key;
+        }
+        $msg = implode(', ', array_map(fn($k) => "{$k}={$got[$k]}", array_keys($got))) . ($differ ? ' / differ from the plan: ' . count($differ) : '');
+        return [$got === $expect && !$differ, $msg];
     });
 
     // Test 22-8: エッジドは劣性（LOCI の型・計算本体・色定義が一致する）

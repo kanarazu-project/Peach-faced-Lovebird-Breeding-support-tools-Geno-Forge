@@ -4338,7 +4338,9 @@ class PathFinder
             'genotype' => $genotype,
             'steps' => $steps,
             'warnings' => $warnings,
-            'minGenerations' => $this->calculateMinGenerations($genotype),
+            // 画面に出す計画（scenario）そのものの世代数。野生型は 0。以前は「各変異を野生型と交配して並行に合流させる」別の式で数えていて、
+            // 380 色中 269 色で計画の世代数と食い違っていた（ピュアホワイトは計画どおり 2 世代で出るのに 3）
+            'minGenerations' => $this->requiresMutation($genotype) ? (int)$scenario['totalGenerations'] : 0,
             // v7.0: 連鎖遺伝情報
             'linkage' => $linkageAnalysis,
             // v7.2: 交配シナリオ
@@ -4374,35 +4376,15 @@ class PathFinder
         return $steps;
     }
     
-    /**
-     * 最短世代数（このプランの手順に沿った値）
-     *
-     * 各座位の表現個体を野生型と交配する系統を並行して進める（1世代目）。
-     * 系統が n 本あれば、2本ずつ合流させて全座位を1羽に集めるのに ceil(log2 n) 世代かかる。
-     * 目標の遺伝子型が野生型アレルを含まない座位（劣性ホモ、伴性メスのヘミ、DD など）が
-     * 1つでもあれば、ヘテロ同士を交配してそろえる世代が1つ増える。
-     * 変異座位がない（野生型）なら 0。
-     */
-    private function calculateMinGenerations(array $genotype): int
+    /** 目標に変異アレルが1つでもあるか（野生型の目標は 0 世代） */
+    private function requiresMutation(array $genotype): bool
     {
-        $lociCount = 0;
-        $needsFixation = false;
         foreach ($genotype as $locus => $value) {
             if (!isset(AgapornisLoci::LOCI[$locus])) continue;
-            if (in_array($value, ['++', 'dd', '+W', 'vv'], true)) continue;
-            $lociCount++;
-            $alleles = AgapornisLoci::splitGenotype($locus, $value);
-            if ($alleles === null || !in_array(AgapornisLoci::wildAllele($locus), $alleles, true)) {
-                $needsFixation = true;
-            }
+            $alleles = AgapornisLoci::splitGenotype($locus, (string)$value) ?? [];
+            foreach ($alleles as $al) if ($al !== AgapornisLoci::wildAllele($locus) && $al !== 'W') return true;
         }
-        if ($lociCount === 0) return 0;
-
-        $mergeGenerations = 0;
-        while ((1 << $mergeGenerations) < $lociCount) {
-            $mergeGenerations++;
-        }
-        return 1 + $mergeGenerations + ($needsFixation ? 1 : 0);
+        return false;
     }
 
     private function generateStepForLocus(string $locus, string $targetAllele): ?array

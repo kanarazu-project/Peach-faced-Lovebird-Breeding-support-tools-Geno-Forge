@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,656 lines)
+### File List (17 files, 29,642 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 5,675 | Genetics calculation engine (SSOT) |
+| genetics.php | 5,657 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 3,998 | Debug test suite |
+| debug_test.php | 4,004 | Debug test suite |
 | index.php | 2,383 | Main UI + JS constant injection |
 | birds.js | 2,488 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,364 | PathFinder i18n (11 languages) |
@@ -137,7 +137,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | app.js | 1,103 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
 | guardian.js | 507 | Health assessment engine |
-| readme.php | 394 | README page |
+| readme.php | 392 | README page |
 | infer.php | 240 | Genotype inference logic |
 | lang.php | 217 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
@@ -357,31 +357,22 @@ In family inference, the dark genotype read this way is an observation like any 
 
 ### Minimum generations (`PathFinder::findPath()['minGenerations']`)
 
-This follows the plan's own model: each mutant locus is introduced by crossing an expressing bird with a wild-type bird. These lines run in parallel and are then merged.
+The number of generations of the plan the planner shows (`scenario.totalGenerations`); 0 for the wild type.
 
-```
-minGenerations = 0                                     (wild type)
-               = 1 + ceil(log2 n) + (fixation ? 1 : 0)  (n mutant loci)
-```
+| Target | minGenerations | Plan |
+|---|---|---|
+| Green | 0 | – |
+| Dominant Pied Green (`Pi+`), Olive (`DD`) | 1 | expressing × wild type; dark green × dark green |
+| Lutino, Dilute Green | 2 | a split bird first, then split × expressing or split × split |
+| Pure White (`tqtq` + `inoino`) | 2 | the evaluated two-generation chain (12.5% pure white in the second generation) |
 
-- `1`: the first outcross of every line (in parallel).
-- `ceil(log2 n)`: merging n lines two at a time until one bird carries all of them.
-- `fixation`: +1 if any target genotype contains no wild allele (recessive homozygote, hemizygous sex-linked female, `DD`, `tqaq`, …), because heterozygotes must be paired to reach it.
-
-| Target | n | fixation | minGenerations |
-|---|---|---|---|
-| Green | 0 | – | 0 |
-| Dominant Pied Green (`Pi+`) | 1 | no | 1 |
-| Lutino, Dilute Green | 1 | yes | 2 |
-| Pure White (`tqtq` + `inoino`) | 2 | yes | 3 |
-
-This is the minimum *for this plan*. Shorter routes, such as pairing two expressing birds directly, are not counted.
+It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours, e.g. pure white 3 against the plan's 2.)
 
 **Two dark factors.** The source advises against pairing two double dark factor birds (looser plumage; it says the mutation cannot be said to produce weaker young) and recommends single × single to produce them (*Lovebirds Compendium* p.277). The plan for a double dark target (olive, …) shows single factor × single factor (dark green × dark green) and a warning. Before, it labelled both birds with the target colour ("olive × olive") and added a second step that cannot produce the target. The full record of the collation of the source is `docs/audit-compendium.md`.
 
 ### Plan check (`PathFinder::findPath($target, true)['evaluation']`)
 
-PathFinder is a rule-based template, not a search: it adds the mutations in a fixed order (autosomal first, then sex-linked) with a fixed sex assignment. "Shortest" in its text means the shortest plan *of this template*. The step-by-step scenario is a sequential chain (one mutation per generation, then a sib mating), which is a different model from the parallel-merge model of `minGenerations`.
+PathFinder is a rule-based template, not a search: it adds the mutations in a fixed order (autosomal first, then sex-linked) with a fixed sex assignment. "Shortest" in its text means the shortest plan *of this template*. The step-by-step scenario is a sequential chain (one mutation per generation, then a sib mating); `minGenerations` is its number of generations.
 
 For targets with two or more mutations, the pathfinder page now reproduces the chain with the real offspring calculation and compares every order of the mutations × every sex assignment (at most 4! × 2³ = 192 chains; no pruning needed). Each chain takes, per generation, the offspring that carries the most target alleles, and the final pairing is the best of the top 3 × top 3 carriers of the last generation. The chain with the highest probability of the target in the final generation is shown, with the fixed-order plan next to it.
 
