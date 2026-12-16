@@ -58,6 +58,7 @@ MUTANTS = [
     ('見た目からの推定で、優性の Pi+ / PiPi を確定とする', "return count($same) > 1 ? [50, false, $same] : [100, true, []];", "return [100, true, []];", ['C7']),
     ('見た目からの推定で、劣性が出ていないオスを野生型で確定とする', "        return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない", "        return [100, true, []];", ['C7']),
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", "", ['C3']),
+    ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 if '--targets' in sys.argv[2:]:

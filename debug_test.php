@@ -2494,6 +2494,10 @@ if ($runTests) {
         }
         $legacy = AgapornisLoci::canonicalGenotype('edged', 'eded') === 'EdEd' && AgapornisLoci::splitGenotype('edged', 'edW') === null;
         if (!$legacy) $bad[] = 'edged legacy notation';
+        // 大文字・小文字の混ざった旧い表記（Eded・edEd）も eded と同じに読み、交配計算に通る
+        $mixed = AgapornisLoci::canonicalGenotype('edged', 'Eded') === 'EdEd' && AgapornisLoci::canonicalGenotype('edged', 'edEd') === 'EdEd'
+            && empty((new GeneticsCalculator())->calculateOffspring(['f_edged' => 'Eded', 'm_edged' => '+Ed', 'no_filter' => 1])['errors']);
+        if (!$mixed) $bad[] = 'edged mixed-case notation (Eded, edEd)';
         return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 8)) : '14 loci: hemizygous / malformed / ambiguous notations OK'];
     });
 
@@ -2753,10 +2757,6 @@ if ($runTests) {
             // 家系図の無いグリーンのオス: 等頻度では +aq・+tq が多く、まれな事前分布では ++ が一番 → 印あり
             'lone green cock: parblue flagged (the top genotype changes with the prior)' => $flag(['sire' => $b('male', 'green')], 'sire', 'parblue') === true,
             'aqua cock: parblue is aqaq either way, not flagged' => $flag(['sire' => $b('male', 'aqua')], 'sire', 'parblue') === false,
-            // 同じ変更の組で見つかった文書との食い違い: 表記 Eded・edEd も読める（定義に無い色の ALBS 名は「ALBS classes」のテストへ移した）
-            'notation: mixed-case legacy edged (Eded, edEd) is read like eded' => AgapornisLoci::canonicalGenotype('edged', 'Eded') === 'EdEd'
-                && AgapornisLoci::canonicalGenotype('edged', 'edEd') === 'EdEd'
-                && empty((new GeneticsCalculator())->calculateOffspring(['f_edged' => 'Eded', 'm_edged' => '+Ed', 'no_filter' => 1])['errors']),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
