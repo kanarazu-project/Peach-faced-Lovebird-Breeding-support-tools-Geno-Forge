@@ -68,6 +68,7 @@ See docs/llm-software-design-constitution.md.
 - 安全なリファクタ（リファクタ・リファクタリング・refactor）では、先に .claude/skills/safe-refactor/SKILL.md を読み、その手順に従え。
 - コードレビュー（レビュー・差分・プルリク・review）では、先に .claude/skills/code-review/SKILL.md を読み、その手順に従え。
 - 遺伝のデータ・判定の変更（遺伝・座位・アレル・遺伝子型・組換え・SSOT）では、先に .claude/skills/genetics-change/SKILL.md を読み、その手順に従え。
+- 振り返り（振り返り・省察・自浄・retro・reflect）では、先に .claude/skills/reflection/SKILL.md を読み、その手順に従え。
 
 ## このファイルの保ち方
 - Skill・サブエージェント・docs に手順や規則を置いたら、このファイルに「〈条件〉では、先に 〈パス〉 を読み、従え。」の1行を必ず足せ。このファイルから名指しされていない手順は、読まれないものとして扱え。
