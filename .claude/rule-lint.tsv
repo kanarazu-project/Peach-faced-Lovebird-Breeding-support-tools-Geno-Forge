@@ -12,3 +12,8 @@ inject-cross-table	require	index.php	const CROSS_TABLE = <\?= json_encode\(Genet
 inject-linked-cross-table	require	index.php	const LINKED_CROSS_TABLE = <\?= json_encode\(GeneticsCalculator::linkedCrossTable\(\)\) \?>
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
 php74-no-match	forbid	*.php	\bmatch\s*\([^;{]*\)\s*\{
+# CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
+# （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
+ci-runs-agent-check	require	.github/workflows/verify.yml	run: bash scripts/agent-check\s*$
+ci-browser-required	require	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"
+ci-on-push-main	require	.github/workflows/verify.yml	push:\n\s+branches: \[main\]
