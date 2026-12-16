@@ -2292,6 +2292,8 @@ if ($runTests) {
         $named = array_filter(array_keys($defs), fn($k) => $defs[$k]['albs'] !== null);
         $classed = array_filter(array_keys($defs), fn($k) => AgapornisLoci::albsClass($k) !== null);
         $checks = [
+            // 定義に無い色（generateColorName で名付けた色）は ALBS に区分が無い（AOC）。組み立てた英語名を ALBS 名に入れない
+            'resolveColor: a colour without a definition has no ALBS name (AOC)' => AgapornisLoci::resolveColor(['ino' => 'pldino'])['albs'] === null,
             'every ALBS name maps to an ALBS class' => array_values($named) === array_values($classed),
             'pure_white: Whitefaced Par-Blue Creamino' => AgapornisLoci::albsClass('pure_white') === 'Whitefaced Par-Blue Creamino',
             'creamino_seagreen: Seagreen Par-Blue Creamino' => AgapornisLoci::albsClass('creamino_seagreen') === 'Seagreen Par-Blue Creamino',
@@ -2751,8 +2753,7 @@ if ($runTests) {
             // 家系図の無いグリーンのオス: 等頻度では +aq・+tq が多く、まれな事前分布では ++ が一番 → 印あり
             'lone green cock: parblue flagged (the top genotype changes with the prior)' => $flag(['sire' => $b('male', 'green')], 'sire', 'parblue') === true,
             'aqua cock: parblue is aqaq either way, not flagged' => $flag(['sire' => $b('male', 'aqua')], 'sire', 'parblue') === false,
-            // 同じ変更の組で見つかった文書との食い違い: 定義に無い色の ALBS 名は null（AOC）。表記 Eded・edEd も読める
-            'resolveColor: a colour without a definition has no ALBS name (AOC)' => AgapornisLoci::resolveColor(['ino' => 'pldino'])['albs'] === null,
+            // 同じ変更の組で見つかった文書との食い違い: 表記 Eded・edEd も読める（定義に無い色の ALBS 名は「ALBS classes」のテストへ移した）
             'notation: mixed-case legacy edged (Eded, edEd) is read like eded' => AgapornisLoci::canonicalGenotype('edged', 'Eded') === 'EdEd'
                 && AgapornisLoci::canonicalGenotype('edged', 'edEd') === 'EdEd'
                 && empty((new GeneticsCalculator())->calculateOffspring(['f_edged' => 'Eded', 'm_edged' => '+Ed', 'no_filter' => 1])['errors']),
