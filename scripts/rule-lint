@@ -9,6 +9,7 @@
 #   require   正規表現 arg1 に一致する箇所が、ファイルに1つ以上あること
 # 意図した例外は、該当行かその直前の1行に「lint-allow:<id>」と理由を書く（効くのはその1箇所だけ）。
 # 判定は「ファイルのどこかに有れば合格」にしない。出現1つずつを見る。違反はすべて NG（警告止まりを作らない）。
+# 全体の検査で当たるファイルが無い規則も NG（確かめられなかった規則を通さない）。例外の印で通した箇所の数を出す。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import sys, os, re, glob
@@ -40,9 +41,12 @@ def calls(s, name):
     return out
 
 def allowed(lines, ln, rid):
-    return any(('lint-allow:' + rid) in l for l in lines[max(0, ln - 2):ln])
+    global nallow
+    hit = any(('lint-allow:' + rid) in l for l in lines[max(0, ln - 2):ln])
+    if hit: nallow += 1
+    return hit
 
-ng = []; nrule = 0; seen = set()
+ng = []; nrule = 0; seen = set(); nallow = 0
 for i, raw in enumerate(open(table, encoding='utf-8'), 1):
     row = raw.rstrip('\n')
     if not row.strip() or row.startswith('#'): continue
@@ -61,6 +65,10 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
             ng.append(f'NG   規則表 {i} 行目: 無効な正規表現 /{a1}/（{e}）'); continue
     nrule += 1
     files = sorted(os.path.normpath(p) for p in glob.glob(pat, recursive=True) if os.path.isfile(p))
+    # 全体の検査で、規則が当たるファイルが1本も無ければ不合格（確かめられなかった規則を「違反なし」にしない。
+    # ファイルの名前が変わると require の規則が黙って通っていた）。変更ファイルだけの検査（pre-commit）では、当たらないのが普通なので見ない
+    if not only and not files:
+        ng.append(f'NG   規則表 {i} 行目: [{rid}] 当たるファイルが無い（{pat}）。名前が変わったなら規則表を直す'); continue
     if only: files = [p for p in files if p in only]
     for p in files:
         seen.add(p)
@@ -79,5 +87,5 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
                 ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い')
 if ng:
     print('\n'.join(ng)); sys.exit(1)
-print(f'OK   rule-lint: 規則 {nrule} 本 × ファイル {len(seen)} 本、違反なし')
+print(f'OK   rule-lint: 規則 {nrule} 本 × ファイル {len(seen)} 本、違反なし（例外の印 lint-allow で通した箇所 {nallow} 件）')
 PY
