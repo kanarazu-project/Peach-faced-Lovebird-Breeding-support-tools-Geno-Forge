@@ -4,74 +4,88 @@
 # 時間がかかるので agent-check には入れていない。検証系を変えたときに手で走らせる: bash scripts/mutation-test [-j 並行数]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 44 種で 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
+# 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, os, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
-    ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,"),
-    ('組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）', "'dark-parblue' => 0.14,", "'dark-parblue' => 0.07,"),
-    ('cin–op を干渉なしの導出値（31.2%）にする', "'cinnamon-opaline' => 0.33,", "'cinnamon-opaline' => 0.312,"),
-    ('二重組換えを r1·r2（0.9%）にする', "$doubleRecomb = max(0.0, ($r1 + $r2 - $r13) / 2);", "$doubleRecomb = $r1 * $r2;"),
-    ('cis / trans の反転', "if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;", "if (($onFirst !== 1) === ($phase === 'trans')) $pick = $a;"),
-    ('相が不明のとき cis に決める（平均しない）', "$options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);", "$options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];"),
-    ('相の並べ方の重みを正規化しない', "1.0 / count($arrangements)], $arrangements);", "1.0], $arrangements);"),
-    ('優性・劣性の判定の反転', "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) > 0;", "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) === count($alleles);"),
-    ('性染色体: メスの配偶子の Z と W の比を 7:3 にする', "self::haplotypeKey($Z1) => 0.5,\n            'W' => 0.5,", "self::haplotypeKey($Z1) => 0.7,\n            'W' => 0.3,"),
-    ('性染色体: 家系推定で娘が母の Z も受け取る', "if ($loci['sexLinked'] && $childSex === 'female') {\n                $g = $loci['byAlleles'][$a . '|W'];", "if (false) {\n                $g = $loci['byAlleles'][$a . '|W'];"),
-    ('エピスタシスの無効化（INO がダークを隠さない）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom',", "private const COLOR_LOCI_HIDDEN_BY_INO = ['pied_dom',"),
-    ('INO がドミナントパイドを隠さない（p.620）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom',", "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark',"),
-    ('INO が隠す座位を、ダークだけに戻す', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged'];", "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];"),
-    ('見た目からの推定で、INO の個体の座位を（パーブルー以外）すべて決められないとする', "if ($locusKey !== 'dark' && in_array($locusKey, AgapornisLoci::lociHiddenByIno($genotype), true)) return [0, false, []];", "if ($locusKey !== 'dark' && !in_array($locusKey, ['ino', 'parblue'], true) && AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];"),
-    ('家系推定で、INO の色の個体の座位を（パーブルー以外）観察に使わない', "        if (in_array($locusKey, AgapornisLoci::lociHiddenByIno($def), true)) return null;", "        if (AgapornisLoci::lociHiddenByIno($def) && !in_array($locusKey, ['ino', 'parblue'], true)) return null;"),
-    ('見た目からの推定で、INO のブルー系のバイオレットを「無い」と言い切る', "            if (AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];\n", ""),
-    ('既定の経路で、読み方の組ごとに基準で省く（合わせる前に判定する）', "$PROB_THRESHOLD / ($w * $k)) as $r) {", "$PROB_THRESHOLD / $w) as $r) {"),
-    ('家系推定の事前分布の印を、0.5 ポイントの動きで付ける（以前の値）', "private const PRIOR_SENSITIVE_POINTS = 10.0;", "private const PRIOR_SENSITIVE_POINTS = 0.5;"),
-    ('繁殖計画で、1因子のペールヘッドの目標をグリーンの親から始める', " '+ph' => 'paleheaded_green'],", "],"),
-    ('定義に無い色の ALBS 名に、組み立てた英語名を入れる', "            'albs' => null,\n            'genotype' => $genotype,", "            'albs' => $generated['en'],\n            'genotype' => $genotype,"),
-    ('INO の個体で隠される座位の前提（ino_hidden）を出さない', "        if ($hidden) $assumptions[] = ['code' => 'ino_hidden',", "        if (false) $assumptions[] = ['code' => 'ino_hidden',"),
-    ('未知の羽色を野生型で補う', "$errors[] = ['code' => 'colour_unknown', 'parent' => $side, 'value' => $baseColor];\n            return null;", "$byColor = [];"),
-    ('メスの伴性ヘテロを受け入れる', "$err('female_heterozygous', ['locus' => $locus, 'value' => $value]);\n                    continue;", ""),
-    ('常染色体の W 表記を受け入れる', "if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;", ""),
-    ('家系推定の正規化を落とす', "'probability' => round($p / $total * 100, 1)", "'probability' => round($p * 100, 1)"),
-    ('家系推定の事前分布を偏らせる（ヘテロの係数 2 を落とす）', "($al[0] === $al[1] ? 1 : 2) * $freq[$al[0]] * $freq[$al[1]]", "$freq[$al[0]] * $freq[$al[1]]"),
-    ('組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く', "$noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;", "$noFilter = !empty($input['no_filter']); $combos = 0;"),
-    ('ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）', "'en'=>'Pale Headed'],'type'=>'AID',", "'en'=>'Pale Headed'],'type'=>'AR',"),
-    ('登録データの野生型を確定扱いに戻す', "            // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す\n            $known = null;", ""),
-    ('記録の「不明」の一覧を無視する', "            if (in_array($locusKey, $unknown, true)) $known = null;", ""),
-    ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)\n                       + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);", "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b);"),
-    ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {"),
-    ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {"),
-    ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "                $r[$locus] = $reading[$locus];", "                $r[$locus] = AgapornisLoci::wildGenotype($locus, $sex);"),
-    ('羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'ino_hidden' && ($l = array_values(array_intersect($a['loci'], $unknown)))) $assumptions[] = ['loci' => $l] + $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", ""),
-    ('INO の羽色のダークを、野生型ではなく1因子として読む', "            $dark = AgapornisLoci::wildGenotype('dark');\n            $assumptions[] = ['code' => 'ino_dark_unknown'", "            $dark = 'Dd';\n            $assumptions[] = ['code' => 'ino_dark_unknown'"),
-    ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));"),
-    ('ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[1.0, $geno]];"),
-    ('紛れる羽色の2通りの重みを 7:3 にする', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[0.7, $geno], [0.3, array_merge($geno, $lookalike)]];"),
-    ('バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす', "        'Dd|Vv' => ['dark' => 'dd', 'violet' => 'VV'],\n", ""),
-    ('見た目からの推定で、紛れる羽色のバイオレットを2通りにしない（ダークだけ）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if ($lookalike !== null && $locusKey === 'dark' && isset($lookalike[$locusKey])) {"),
-    ('見た目からの推定で、紛れる見た目を扱わない（ダークもバイオレットも確定）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if (false) {"),
-    ('見た目からの推定で、INO の色のダークを確定とする', "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [0, false, []];", "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [100, true, []];"),
-    ('見た目からの推定で、ユーメラニン変異の組み合わせの座位を決められるとする', "if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];", ""),
-    ('見た目からの推定で、優性の Pi+ / PiPi を確定とする', "return count($same) > 1 ? [50, false, $same] : [100, true, []];", "return [100, true, []];"),
-    ('見た目からの推定で、劣性が出ていないオスを野生型で確定とする', "        return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない", "        return [100, true, []];"),
-    ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", ""),
+    ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,", ['C6', 'C14']),
+    ('組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）', "'dark-parblue' => 0.14,", "'dark-parblue' => 0.07,", ['C6', 'C14']),
+    ('cin–op を干渉なしの導出値（31.2%）にする', "'cinnamon-opaline' => 0.33,", "'cinnamon-opaline' => 0.312,", ['C6']),
+    ('二重組換えを r1·r2（0.9%）にする', "$doubleRecomb = max(0.0, ($r1 + $r2 - $r13) / 2);", "$doubleRecomb = $r1 * $r2;", ['C6']),
+    ('cis / trans の反転', "if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;", "if (($onFirst !== 1) === ($phase === 'trans')) $pick = $a;", ['C6']),
+    ('相が不明のとき cis に決める（平均しない）', "$options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);", "$options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];", ['C6', 'C10']),
+    ('相の並べ方の重みを正規化しない', "1.0 / count($arrangements)], $arrangements);", "1.0], $arrangements);", ['C6', 'C1']),
+    ('優性・劣性の判定の反転', "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) > 0;", "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) === count($alleles);", ['C12']),
+    ('性染色体: メスの配偶子の Z と W の比を 7:3 にする', "self::haplotypeKey($Z1) => 0.5,\n            'W' => 0.5,", "self::haplotypeKey($Z1) => 0.7,\n            'W' => 0.3,", ['C5', 'C1']),
+    ('性染色体: 家系推定で娘が母の Z も受け取る', "if ($loci['sexLinked'] && $childSex === 'female') {\n                $g = $loci['byAlleles'][$a . '|W'];", "if (false) {\n                $g = $loci['byAlleles'][$a . '|W'];", ['C5', 'C9']),
+    ('エピスタシスの無効化（INO がダークを隠さない）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom',", "private const COLOR_LOCI_HIDDEN_BY_INO = ['pied_dom',", ['C8']),
+    ('INO がドミナントパイドを隠さない（p.620）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom',", "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark',", ['C8']),
+    ('INO が隠す座位を、ダークだけに戻す', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'fallow_bronze', 'edged'];", "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark'];", ['C8']),
+    ('見た目からの推定で、INO の個体の座位を（パーブルー以外）すべて決められないとする', "if ($locusKey !== 'dark' && in_array($locusKey, AgapornisLoci::lociHiddenByIno($genotype), true)) return [0, false, []];", "if ($locusKey !== 'dark' && !in_array($locusKey, ['ino', 'parblue'], true) && AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];", ['C7', 'C8']),
+    ('家系推定で、INO の色の個体の座位を（パーブルー以外）観察に使わない', "        if (in_array($locusKey, AgapornisLoci::lociHiddenByIno($def), true)) return null;", "        if (AgapornisLoci::lociHiddenByIno($def) && !in_array($locusKey, ['ino', 'parblue'], true)) return null;", ['C8', 'C9']),
+    ('見た目からの推定で、INO のブルー系のバイオレットを「無い」と言い切る', "            if (AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];\n", "", ['C7', 'C8']),
+    ('既定の経路で、読み方の組ごとに基準で省く（合わせる前に判定する）', "$PROB_THRESHOLD / ($w * $k)) as $r) {", "$PROB_THRESHOLD / $w) as $r) {", ['C2']),
+    ('家系推定の事前分布の印を、0.5 ポイントの動きで付ける（以前の値）', "private const PRIOR_SENSITIVE_POINTS = 10.0;", "private const PRIOR_SENSITIVE_POINTS = 0.5;", ['C9']),
+    ('繁殖計画で、1因子のペールヘッドの目標をグリーンの親から始める', " '+ph' => 'paleheaded_green'],", "],", ['C11']),
+    ('定義に無い色の ALBS 名に、組み立てた英語名を入れる', "            'albs' => null,\n            'genotype' => $genotype,", "            'albs' => $generated['en'],\n            'genotype' => $genotype,", ['C12']),
+    ('INO の個体で隠される座位の前提（ino_hidden）を出さない', "        if ($hidden) $assumptions[] = ['code' => 'ino_hidden',", "        if (false) $assumptions[] = ['code' => 'ino_hidden',", ['C10']),
+    ('未知の羽色を野生型で補う', "$errors[] = ['code' => 'colour_unknown', 'parent' => $side, 'value' => $baseColor];\n            return null;", "$byColor = [];", ['C3']),
+    ('メスの伴性ヘテロを受け入れる', "$err('female_heterozygous', ['locus' => $locus, 'value' => $value]);\n                    continue;", "", ['C5', 'C4']),
+    ('常染色体の W 表記を受け入れる', "if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;", "", ['C4']),
+    ('家系推定の正規化を落とす', "'probability' => round($p / $total * 100, 1)", "'probability' => round($p * 100, 1)", ['C9']),
+    ('家系推定の事前分布を偏らせる（ヘテロの係数 2 を落とす）', "($al[0] === $al[1] ? 1 : 2) * $freq[$al[0]] * $freq[$al[1]]", "$freq[$al[0]] * $freq[$al[1]]", ['C2']),
+    ('組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く', "$noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;", "$noFilter = !empty($input['no_filter']); $combos = 0;", ['C12']),
+    ('ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）', "'en'=>'Pale Headed'],'type'=>'AID',", "'en'=>'Pale Headed'],'type'=>'AR',", ['C9']),
+    ('登録データの野生型を確定扱いに戻す', "            // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す\n            $known = null;", "", ['C3']),
+    ('記録の「不明」の一覧を無視する', "            if (in_array($locusKey, $unknown, true)) $known = null;", "", ['C3']),
+    ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)\n                       + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);", "$score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b);", ['C6']),
+    ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {", ['C6']),
+    ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {", ['C6']),
+    ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "                $r[$locus] = $reading[$locus];", "                $r[$locus] = AgapornisLoci::wildGenotype($locus, $sex);", ['C3']),
+    ('羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'ino_hidden' && ($l = array_values(array_intersect($a['loci'], $unknown)))) $assumptions[] = ['loci' => $l] + $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", "", ['C8']),
+    ('INO の羽色のダークを、野生型ではなく1因子として読む', "            $dark = AgapornisLoci::wildGenotype('dark');\n            $assumptions[] = ['code' => 'ino_dark_unknown'", "            $dark = 'Dd';\n            $assumptions[] = ['code' => 'ino_dark_unknown'", ['C10']),
+    ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));", ['C7']),
+    ('ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[1.0, $geno]];", ['C7', 'C10']),
+    ('紛れる羽色の2通りの重みを 7:3 にする', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[0.7, $geno], [0.3, array_merge($geno, $lookalike)]];", ['C7']),
+    ('バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす', "        'Dd|Vv' => ['dark' => 'dd', 'violet' => 'VV'],\n", "", ['C7']),
+    ('見た目からの推定で、紛れる羽色のバイオレットを2通りにしない（ダークだけ）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if ($lookalike !== null && $locusKey === 'dark' && isset($lookalike[$locusKey])) {", ['C7']),
+    ('見た目からの推定で、紛れる見た目を扱わない（ダークもバイオレットも確定）', "if ($lookalike !== null && isset($lookalike[$locusKey])) {", "if (false) {", ['C7']),
+    ('見た目からの推定で、INO の色のダークを確定とする', "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [0, false, []];", "if ($locusKey === 'dark' && !isset($genotype['dark'])) return [100, true, []];", ['C7', 'C8']),
+    ('見た目からの推定で、ユーメラニン変異の組み合わせの座位を決められるとする', "if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];", "", ['C7']),
+    ('見た目からの推定で、優性の Pi+ / PiPi を確定とする', "return count($same) > 1 ? [50, false, $same] : [100, true, []];", "return [100, true, []];", ['C7']),
+    ('見た目からの推定で、劣性が出ていないオスを野生型で確定とする', "        return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない", "        return [100, true, []];", ['C7']),
+    ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", "", ['C7']),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 if '--targets' in sys.argv[2:]:
-    bad = [name for name, old, _ in MUTANTS if src.count(old) != 1]
-    for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
+    bad = [name for name, old, _, _ in MUTANTS if src.count(old) != 1]
+    for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
     print(('NG' if bad else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、書き換える箇所が見つかるもの {len(MUTANTS) - len(bad)} 個')
     sys.exit(1 if bad else 0)
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
-for name, old, new in MUTANTS:
+for name, old, new, _ in MUTANTS:
     if src.count(old) != 1:
         print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
 # 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
 args = sys.argv[2:]
 jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+# 核契約（docs/core-contract.md）: 約束ごとに名指しした検査（php-test のテスト名・ref-check の照合名の先頭）。
+# 誤りには、それが破る約束の印を付ける。誤りを入れたとき、印の約束ごとに、名指しした検査のどれかが NG を出さなければ
+# 「約束の検査が、約束を破る誤りを捕まえていない」として NG（名指しが実在するだけでなく、効いていることを確かめる）
+import re
+CONTRACT = {}
+for line in open(os.path.join(root, 'docs/core-contract.md'), encoding='utf-8'):
+    m = re.match(r'^\| (C\d+) \| .+? \| (.*) \|\s*$', line)
+    if m: CONTRACT[m.group(1)] = [(k, n) for k, n in re.findall(r'`([a-z-]+): ([^`]+)`', m.group(2)) if k in ('php-test', 'ref-check')]
+def contract_hit(cid, ng_lines):
+    for kind, name in CONTRACT.get(cid, []):
+        prefix = 'NG   php-test: ' if kind == 'php-test' else 'NG   ref-check: '
+        if any(l.startswith(prefix) and name in l for l in ng_lines): return True
+    return False
 def run_one(mutant):
-    name, old, new = mutant
+    name, old, new, tags = mutant
     tmp = tempfile.mkdtemp(prefix='mut-')
     try:
         for f in tracked:
@@ -86,11 +100,14 @@ def run_one(mutant):
         if r.returncode != 0: by.append('ref-check')
         t = subprocess.run(['bash', 'scripts/php-test'], cwd=tmp, capture_output=True, text=True)
         if t.returncode != 0: by.append('php-test')
-        if not by:
+        ng_lines = [l for l in (r.stdout + t.stdout).split('\n') if l.startswith('NG')]
+        if not by or not all(contract_hit(c, ng_lines) for c in tags):
             r = subprocess.run(['bash', 'scripts/ref-check'], cwd=tmp, capture_output=True, text=True)
-            if r.returncode != 0: by.append('ref-check（全量）')
-        first = next((l for l in (r.stdout + t.stdout).split('\n') if l.startswith('NG') and ': ' in l), '')
-        return name, by, first[:150]
+            if r.returncode != 0 and 'ref-check' not in by: by.append('ref-check（全量）')
+            ng_lines += [l for l in r.stdout.split('\n') if l.startswith('NG')]
+        missed = [c for c in tags if not contract_hit(c, ng_lines)]
+        first = next((l for l in ng_lines if ': ' in l), '')
+        return name, by, first[:150], missed
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 start = time.time()
@@ -98,16 +115,23 @@ results = {}
 with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
     futures = [pool.submit(run_one, m) for m in MUTANTS]
     for n, fut in enumerate(concurrent.futures.as_completed(futures), 1):
-        name, by, first = fut.result()
-        if by is None:
-            print(f'NG   mutation-test: {first}: {name}'); sys.exit(1)
-        results[name] = (by, first)
-        print(f'     [{n}/{len(MUTANTS)}] ' + ('検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else ''), flush=True)
-rows = [(name, results[name][0], results[name][1]) for name, _, _ in MUTANTS]
+        res = fut.result()
+        if res[1] is None:
+            print(f'NG   mutation-test: {res[2]}: {res[0]}'); sys.exit(1)
+        name, by, first, missed = res
+        results[name] = (by, first, missed)
+        print(f'     [{n}/{len(MUTANTS)}] ' + ('検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else '')
+              + (f'  ／ 約束 {",".join(missed)} の検査は捕まえていない' if by and missed else ''), flush=True)
+rows = [(name, results[name][0], results[name][1]) for name, _, _, _ in MUTANTS]
+contract_missed = [(name, results[name][2]) for name, _, _, _ in MUTANTS if results[name][0] and results[name][2]]
 survived = [name for name, by, _ in rows if not by]
 print(f'     並行 {jobs}、{time.time() - start:.0f} 秒')
 only_ref = sum(1 for _, by, _ in rows if by and 'php-test' not in by)
 print(f'     独立検算だけが検出: {only_ref} 件、回帰テストだけが検出: {sum(1 for _, by, _ in rows if by == ["php-test"])} 件')
 print(('NG' if survived else 'OK') + f'   mutation-test: 誤り {len(MUTANTS)} 個のうち {len(MUTANTS) - len(survived)} 個を検出' + (f'、見逃し: {" / ".join(survived)}' if survived else ''))
-sys.exit(1 if survived else 0)
+for name, missed in contract_missed:
+    print(f'NG   mutation-test: 約束 {",".join(missed)}（docs/core-contract.md）に名指しした検査が、その約束を破る誤りを捕まえていない: {name}')
+ntag = sum(len(t) for _, _, _, t in MUTANTS)
+print(('NG' if contract_missed else 'OK') + f'   mutation-test: 約束の印 {ntag} 個のうち、約束に名指しした検査が捕まえたもの {ntag - sum(len(m) for _, m in contract_missed)} 個')
+sys.exit(1 if survived or contract_missed else 0)
 PY
