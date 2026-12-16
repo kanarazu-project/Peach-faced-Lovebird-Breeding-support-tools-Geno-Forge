@@ -18,10 +18,17 @@ on:
 permissions:
   contents: read
 
+# 全量（約 50 分）を2つのジョブに分けて並行に走らせる。誤りは並びの順に交互に振り分ける（--shard i/2）。
+# 片方が NG でも、もう片方は最後まで走らせて結果を出す（fail-fast: false）
 jobs:
   mutation-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: mutation-test (${{ matrix.shard }}/2)
     steps:
       - uses: actions/checkout@v5
       - name: Tool versions
@@ -29,4 +36,4 @@ jobs:
           php -v
           python3 --version
       - name: scripts/mutation-test
-        run: bash scripts/mutation-test -j 4
+        run: bash scripts/mutation-test -j 4 --shard ${{ matrix.shard }}/2

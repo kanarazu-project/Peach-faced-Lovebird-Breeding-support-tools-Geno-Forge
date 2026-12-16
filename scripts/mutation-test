@@ -2,7 +2,7 @@
 # ミューテーションテスト。genetics.php の写しに誤りを1つずつ入れ、検証系（scripts/ref-check と scripts/php-test）が検出するかを確かめる。
 # 本番のファイルは変えない（作業用の写しの中だけで書き換える）。1つでも検出されなければ NG・終了コード 1。
 # 時間がかかるので agent-check には入れていない。genetics.php・テスト・検証系を変えて main に push すると、CI（.github/workflows/mutation.yml）が
-# 全量を走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数]
+# 全量を2つのジョブに分けて（--shard 1/2・2/2）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 44 種で 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
 # 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる
@@ -73,6 +73,17 @@ for name, old, new, _ in MUTANTS:
 # 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
 args = sys.argv[2:]
 jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+# --shard i/n: 誤りを並びの順に n 組へ順番に振り分け（0 番目は組 1、1 番目は組 2、…）、i 組目だけを走らせる。
+# CI はこれで全量を n 個のジョブに分けて並行に走らせる（.github/workflows/mutation.yml の matrix）。どの誤りもちょうど1つの組に入る
+shard = ''
+if '--shard' in args:
+    try:
+        k, n = (int(x) for x in args[args.index('--shard') + 1].split('/'))
+        assert 1 <= k <= n
+    except Exception:
+        print('NG   mutation-test: --shard は i/n（1 ≤ i ≤ n）で指定する'); sys.exit(1)
+    MUTANTS = [m for i, m in enumerate(MUTANTS) if i % n == k - 1]
+    shard = f'（組 {k}/{n}）'
 # 核契約（docs/core-contract.md）: 約束ごとに名指しした検査（php-test のテスト名・ref-check の照合名の先頭）。
 # 誤りには、それが破る約束の印を付ける。誤りを入れたとき、印の約束ごとに、名指しした検査のどれかが NG を出さなければ
 # 「約束の検査が、約束を破る誤りを捕まえていない」として NG（名指しが実在するだけでなく、効いていることを確かめる）
@@ -127,13 +138,13 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
 rows = [(name, results[name][0], results[name][1]) for name, _, _, _ in MUTANTS]
 contract_missed = [(name, results[name][2]) for name, _, _, _ in MUTANTS if results[name][0] and results[name][2]]
 survived = [name for name, by, _ in rows if not by]
-print(f'     並行 {jobs}、{time.time() - start:.0f} 秒')
+print(f'     並行 {jobs}、{time.time() - start:.0f} 秒{shard}')
 only_ref = sum(1 for _, by, _ in rows if by and 'php-test' not in by)
 print(f'     独立検算だけが検出: {only_ref} 件、回帰テストだけが検出: {sum(1 for _, by, _ in rows if by == ["php-test"])} 件')
-print(('NG' if survived else 'OK') + f'   mutation-test: 誤り {len(MUTANTS)} 個のうち {len(MUTANTS) - len(survived)} 個を検出' + (f'、見逃し: {" / ".join(survived)}' if survived else ''))
+print(('NG' if survived else 'OK') + f'   mutation-test{shard}: 誤り {len(MUTANTS)} 個のうち {len(MUTANTS) - len(survived)} 個を検出' + (f'、見逃し: {" / ".join(survived)}' if survived else ''))
 for name, missed in contract_missed:
     print(f'NG   mutation-test: 約束 {",".join(missed)}（docs/core-contract.md）に名指しした検査が、その約束を破る誤りを捕まえていない: {name}')
 ntag = sum(len(t) for _, _, _, t in MUTANTS)
-print(('NG' if contract_missed else 'OK') + f'   mutation-test: 約束の印 {ntag} 個のうち、約束に名指しした検査が捕まえたもの {ntag - sum(len(m) for _, m in contract_missed)} 個')
+print(('NG' if contract_missed else 'OK') + f'   mutation-test{shard}: 約束の印 {ntag} 個のうち、約束に名指しした検査が捕まえたもの {ntag - sum(len(m) for _, m in contract_missed)} 個')
 sys.exit(1 if survived or contract_missed else 0)
 PY

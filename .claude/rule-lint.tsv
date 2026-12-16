@@ -18,5 +18,7 @@ ci-runs-agent-check	require	.github/workflows/verify.yml	run: bash scripts/agent
 ci-browser-required	require	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"
 ci-on-push-main	require	.github/workflows/verify.yml	push:\n\s+branches: \[main\]
 # 判定・検査を変えたコミットでは、CI が mutation-test の全量を自動で走らせる（.github/workflows/mutation.yml）
-ci-mutation-full	require	.github/workflows/mutation.yml	run: bash scripts/mutation-test -j \d+\s*$
+ci-mutation-full	require	.github/workflows/mutation.yml	run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/2\s*$
+# 組の数（--shard の /2）と matrix の組の一覧（1, 2）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
+ci-mutation-shards	require	.github/workflows/mutation.yml	shard: \[1, 2\]
 ci-mutation-on-genetics	require	.github/workflows/mutation.yml	paths:\n(\s+- .+\n)*\s+- genetics\.php
