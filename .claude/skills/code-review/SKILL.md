@@ -15,6 +15,22 @@ Operate read-only. Leave all files unchanged.
 4. Report style-only issues only when they hide a correctness or maintainability problem.
 5. Require evidence for each finding.
 
+## Genetics lenses (for genetics.php and anything that shows genetic results)
+Read the code under review through each lens separately; for a large file, split it into ranges and give each range all the lenses (the 2026-12-09 full review of genetics.php found 10 result-changing defects that all existing checks had passed).
+1. **Probability**: sums to 1 per sex, nothing dropped silently, normalisation, double counting (docs/core-contract.md C1–C2).
+2. **Unknown ≠ wild type**: missing, unreadable or "unknown" input is never filled with the wild type without saying so (C3–C4).
+3. **Sex chromosomes**: hens hemizygous, no W on cocks, daughters take the father's Z (C5).
+4. **Linkage and phase**: rates from the source, unknown phase averaged and declared, haplotypes kept consistent with per-locus values (C6).
+5. **Epistasis and look-alikes**: INO hides seven loci; dark vs violet in the green series; eumelanin combinations (C7–C8).
+6. **Input shapes**: vary the shape, not only the values — blank pedigree positions, unknown sex, records with and without haplotypes or an unknown-loci list, colours with two readings.
+7. **Claims in text**: every percentage or generation count in a plan or message is reproduced by running the calculator on the pairing it names.
+8. **Sources**: a genetic fact cites docs/evidence.md at its evidence level; a change of fact is a genetics change, not a review fix.
+
+## Findings are claims until verified
+- A finding from a reviewer, a sub-agent or another model is a claim. Reproduce it on the current code with a command and its output before reporting it as confirmed; otherwise label it unverified.
+- Sort confirmed findings into safe fixes and decisions (policy, naming, evidence choices). Report decisions; do not apply them silently.
+- A fix is shown by a regression test that fails on the old code and passes on the new one. After changing an inference or calculation path, run the full `scripts/mutation-test` once: `--targets` only checks that the mutation sites exist.
+
 ## Output
 - Summary
 - Required Findings
