@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# 核契約（docs/core-contract.md）の検査。約束の1行ごとに、守る検査が1つ以上名指しされていて、名指しされた検査が実在するかを照合する。
+#   php-test: 〈名前の先頭〉  … debug_test.php の $reg('…') のテスト名
+#   ref-check: 〈名前の先頭〉 … scripts/ref-check の check('…') の照合名
+#   script: 〈名前〉          … scripts/ にある検査
+#   rule-lint: 〈id〉         … .claude/rule-lint.tsv の規則
+# 検査の無い約束・実在しない検査を名指しした約束は NG（検査の名前を変えたのに表を直していない、を見つける）。
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 -I - "$root" <<'PY'
+import sys, os, re
+root = sys.argv[1]; os.chdir(root)
+doc = 'docs/core-contract.md'
+if not os.path.isfile(doc):
+    print(f'NG   contract-check: {doc} が無い'); sys.exit(1)
+tests = re.findall(r"\$reg\('((?:[^'\\]|\\.)*)'", open('debug_test.php', encoding='utf-8').read())
+tests = [t.replace("\\'", "'") for t in tests]
+checks = re.findall(r"check\('((?:[^'\\]|\\.)*)'", open('scripts/ref-check', encoding='utf-8').read())
+rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')}
+ng = []; rows = 0; refs = 0
+for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
+    m = re.match(r'^\| (C\d+) \| (.+?) \| (.*) \|\s*$', line)
+    if not m: continue
+    rows += 1
+    cid, _, col = m.groups()
+    found = re.findall(r'`([a-z-]+): ([^`]+)`', col)
+    if not found:
+        ng.append(f'NG   {doc}:{ln}: {cid} に守る検査が名指しされていない'); continue
+    for kind, name in found:
+        refs += 1
+        ok = {'php-test': lambda n: any(t.startswith(n) for t in tests),
+              'ref-check': lambda n: any(c.startswith(n) for c in checks),
+              'script': lambda n: os.path.isfile(os.path.join('scripts', n)),
+              'rule-lint': lambda n: n in rules}.get(kind)
+        if ok is None:
+            ng.append(f'NG   {doc}:{ln}: {cid} の検査の種類「{kind}」が分からない（php-test / ref-check / script / rule-lint）')
+        elif not ok(name):
+            ng.append(f'NG   {doc}:{ln}: {cid} が名指しした {kind}「{name}」が見つからない')
+if rows == 0:
+    ng.append(f'NG   {doc}: 約束の行（| C1 | … |）が無い')
+if ng:
+    print('\n'.join(ng)); print(f'NG   contract-check: {len(ng)} 件 / 約束 {rows} 行'); sys.exit(1)
+print(f'OK   contract-check: 約束 {rows} 行すべてに検査があり、名指しした検査 {refs} 件がすべて実在する')
+PY

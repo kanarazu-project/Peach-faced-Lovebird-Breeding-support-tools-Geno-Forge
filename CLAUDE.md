@@ -50,11 +50,12 @@ See docs/llm-software-design-constitution.md.
 - JS では、index.php が注入した定数（GENOTYPE_DATA・PEDIGREE_DATA・LOCI_MASTER・COLOR_MASTER・RECOMBINATION_RATES など）から遺伝の事実を引け。遺伝子型の中身は genodata.js の GenoData で座位名・アレル名を指定して引け。他の PHP では AgapornisLoci を呼べ。
 - JS に遺伝の結果が要るときは、PHP で計算した表を index.php から注入せよ（例: AgapornisLoci::genotypeData()、GenotypeEstimator::pedigreeData()）。
 - 個体の記録（デモ・サンプル）は ssot-data:begin 〜 ssot-data:end で囲み、正本の表記で書け。
-- 検証入口は `bash scripts/agent-check`（Skill の登録の照合（route-check）・規則表（rule-lint）・PHP テスト（php-test）・血統書の一致検査（pedigree-check）・独立検算（ref-check）・SSOT リテラル検査（ssot-literal-check）・JS の一致検査（js-check）・README の数字の検査（doc-check）・ブラウザ検査（browser-test）・画面の操作の乱数検査（ui-fuzz）・判定の要所の変異検査（mutation-test --targets））。完了の報告には、その出力と終了コードを添えよ。CI（.github/workflows/verify.yml）が同じ入口を全量で走らせる。クローンしたら `bash scripts/install-hooks` で pre-commit を有効にせよ。
+- 検証入口は `bash scripts/agent-check`（Skill の登録の照合（route-check）・規則表（rule-lint）・PHP テスト（php-test）・血統書の一致検査（pedigree-check）・独立検算（ref-check）・SSOT リテラル検査（ssot-literal-check）・JS の一致検査（js-check）・README の数字の検査（doc-check）・核契約の照合（contract-check）・ブラウザ検査（browser-test）・画面の操作の乱数検査（ui-fuzz）・判定の要所の変異検査（mutation-test --targets））。完了の報告には、その出力と終了コードを添えよ。CI（.github/workflows/verify.yml）が同じ入口を全量で走らせる。クローンしたら `bash scripts/install-hooks` で pre-commit を有効にせよ。
 
 ## 文書（docs）
 - 遺伝のデータ・判定・注入に触れる作業では、先に docs/ssot.md を読み、そこに書かれた正本の地図と規則に従え。
 - 設計判断・危険領域・報告の形では、先に docs/llm-software-design-constitution.md を読み、そこに書かれた規則に従え。
+- 計算の約束（確率の保存・Unknown ≠ Wild Type など）に触れるとき、精度を上げた・直したと主張するときは、先に docs/core-contract.md を読み、約束ごとの検査が通ることで示せ。
 - 遺伝の事実・数値の典拠を調べるとき、採否を決めるときは、先に docs/evidence.md を読み、そこに書かれた証拠水準と記録の形に従え。
 - 出典（Lovebirds Compendium）と実装の照合に触れる作業では、先に docs/audit-compendium.md を読み、そこに書かれた判定と未実施の項目に従え。
 - 出典の誤植を扱うとき（計算例・回帰テストの期待値に出典の数字を使うとき）は、先に docs/compendium-errata.md を読み、そこに挙がった箇所の数字を使うな。
