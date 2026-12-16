@@ -3,6 +3,7 @@
 #   1. route-check  … Skill の名指し・経路の登録・語の一致
 #   2. rule-lint    … ステージした変更ファイルだけ（規則表 .claude/rule-lint.tsv）
 #   3. ssot-literal-check … ステージした変更ファイルだけ（遺伝子型を genetics.php 以外に書かない）
+#   0. doc-check --fix … コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
 cd "$root" || exit 1
@@ -10,6 +11,11 @@ rc=0
 bash scripts/route-check >/dev/null || { bash scripts/route-check | grep '^NG'; rc=1; }
 files=()
 while IFS= read -r -d '' f; do [ -f "$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+# 自己修復: ステージしたファイルに *.php / *.js / *.css があれば、README の機械的な数字（行数・テスト数など）を書き直して
+# README.md を一緒にステージする。README.md にステージしていない変更があるときは、その変更を混ぜないよう何もしない（検査だけ CI が受ける）
+if printf '%s\n' "${files[@]}" | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
+  bash scripts/doc-check --fix | grep '^FIX' && git add README.md
+fi
 if [ "${#files[@]}" -gt 0 ]; then
   bash scripts/rule-lint "${files[@]}" || rc=1
   bash scripts/ssot-literal-check "${files[@]}" || rc=1

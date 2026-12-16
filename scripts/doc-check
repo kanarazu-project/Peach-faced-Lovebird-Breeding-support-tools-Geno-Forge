@@ -23,8 +23,31 @@
 #      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
 #  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
+# --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
+#        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
+if [ "${1:-}" = "--fix" ]; then
+  php_tests=$(php -r '$_GET["run_tests"] = 1; ob_start(); include "debug_test.php"; ob_end_clean(); echo $totalTests;')
+  PHP_TESTS="$php_tests" python3 -I - <<'PY' || exit 1
+import os, re, subprocess
+s = open('README.md', encoding='utf-8').read(); orig = s
+count = lambda f: sum(1 for _ in open(f, encoding='utf-8'))
+fmt = lambda n: f'{n:,}'
+rows = re.findall(r'^\| ([a-z_]+\.(?:php|js|css)) \| [\d,]+ \|', s, re.M)
+rows = [f for f in rows if os.path.isfile(f)]
+for f in rows:
+    s = re.sub(r'^(\| ' + re.escape(f) + r' \| )[\d,]+( \|)', lambda m: m.group(1) + fmt(count(f)) + m.group(2), s, flags=re.M)
+s = re.sub(r'File List \(\d+ files, [\d,]+ lines\)', f'File List ({len(rows)} files, {fmt(sum(count(f) for f in rows))} lines)', s)
+total = sum(count(f) for f in subprocess.run(['git', 'ls-files', '*.php', '*.js', '*.css'], capture_output=True, text=True).stdout.split())
+s = re.sub(r'Codebase Size \| ~[\d,]+ lines', f'Codebase Size | ~{fmt(round(total / 1000) * 1000)} lines', s)
+p = int(os.environ['PHP_TESTS'])
+s = re.sub(r'Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)', lambda m: f'Total Tests | {p + int(m.group(1))} (PHP {p} + JS {m.group(1)})', s)
+if s != orig:
+    open('README.md', 'w', encoding='utf-8').write(s)
+    print('FIX  doc-check: README の機械的な数字（行数・ファイル数・コード規模・テスト数）を書き直した')
+PY
+fi
 top_files=$(git ls-files '*.php' '*.js' '*.css' | grep -v / | tr '\n' ' ')
 repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
 total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
