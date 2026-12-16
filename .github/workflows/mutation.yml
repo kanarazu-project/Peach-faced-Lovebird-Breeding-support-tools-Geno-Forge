@@ -1,0 +1,32 @@
+# ミューテーションテストの全量（scripts/mutation-test）。わざと入れた誤りを検査が捕まえるか、核契約（docs/core-contract.md）の約束ごとに
+# 名指しした検査が効いているかを確かめる。約 25 分かかるので agent-check には入れず、判定・検査を変えたコミットで自動に走らせる
+# （「推定の仕組みを変えたら全量を走らせる」を人の記憶に頼らない。2026-12-09 に走らせ忘れて誤りを1つ見逃した）。
+name: mutation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - genetics.php
+      - debug_test.php
+      - scripts/ref-check
+      - scripts/ref-dump.php
+      - scripts/mutation-test
+      - docs/core-contract.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tool versions
+        run: |
+          php -v
+          python3 --version
+      - name: scripts/mutation-test
+        run: bash scripts/mutation-test -j 4

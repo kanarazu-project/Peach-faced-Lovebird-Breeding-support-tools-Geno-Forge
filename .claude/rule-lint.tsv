@@ -17,3 +17,6 @@ php74-no-match	forbid	*.php	\bmatch\s*\([^;{]*\)\s*\{
 ci-runs-agent-check	require	.github/workflows/verify.yml	run: bash scripts/agent-check\s*$
 ci-browser-required	require	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"
 ci-on-push-main	require	.github/workflows/verify.yml	push:\n\s+branches: \[main\]
+# 判定・検査を変えたコミットでは、CI が mutation-test の全量を自動で走らせる（.github/workflows/mutation.yml）
+ci-mutation-full	require	.github/workflows/mutation.yml	run: bash scripts/mutation-test -j \d+\s*$
+ci-mutation-on-genetics	require	.github/workflows/mutation.yml	paths:\n(\s+- .+\n)*\s+- genetics\.php
