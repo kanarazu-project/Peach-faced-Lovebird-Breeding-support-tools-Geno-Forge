@@ -25,7 +25,11 @@ for _ in $(seq 1 50); do
   node -e "require('http').get('http://127.0.0.1:$port/genodata.js',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))" && break
   node -e "setTimeout(()=>{},100)"
 done
-BASE="http://127.0.0.1:$port" node - <<'JS'
+# 色名の組み立ての照合: 期待値は PHP（generateColorName）に同じ遺伝子型で作らせる（期待値の文字列を直書きすると、
+# 名前の規則を変えたときに検査のほうが古くなる。2026-12-09 に語順を変えたとき、直書きの期待値で NG になった）
+probe='{"parblue":"aqaq","dark":"Dd","pied_dom":"Pi+","fallow_bronze":"flbflb"}'
+expect_name="$(PROBE="$probe" php -r 'require "genetics.php"; echo AgapornisLoci::generateColorName(json_decode(getenv("PROBE"), true), false)["en"];')"
+BASE="http://127.0.0.1:$port" PROBE="$probe" EXPECT_NAME="$expect_name" node - <<'JS'
 const { chromium } = require('playwright');
 const base = process.env.BASE, ng = [];
 (async () => {
@@ -60,7 +64,7 @@ const base = process.env.BASE, ng = [];
   // 2・3. index.php
   const ix = await open('/index.php');
   await ix.page.waitForTimeout(1500);
-  const app = await ix.page.evaluate(async () => {
+  const app = await ix.page.evaluate(async (probe) => {
     const out = { GenoData: typeof GenoData, CROSS_TABLE: typeof CROSS_TABLE };
     if (typeof GenoData === 'undefined' || typeof BreedingPlanner === 'undefined' || typeof BirdDB === 'undefined') return out;
     const bird = (c, sex) => ({ sex, genotype: GenoData.colorGenotype(c, sex) });
@@ -231,9 +235,9 @@ const base = process.env.BASE, ng = [];
       out.rtPhaseUnknown = BirdDB.getBird(b.id).genotype.phase_known === false;   // 相を選ばずに登録した二重ヘテロは「不明」のまま
       BirdDB.deleteBird(b.id); BirdDB.deleteBird(dam.id);
     } catch (e) { out.rtError = e.message; }
-    out.name = BirdDB.composeColorName({ parblue: 'aqaq', dark: 'Dd', pied_dom: 'Pi+', fallow_bronze: 'flbflb' }, 'en');
+    out.name = BirdDB.composeColorName(probe, 'en');
     return out;
-  });
+  }, JSON.parse(process.env.PROBE));
   if (app.GenoData !== 'object') ng.push('index.php: GenoData が無い');
   if (app.CROSS_TABLE !== 'object') ng.push('index.php: CROSS_TABLE が無い');
   if (app.seagreen === undefined || Math.abs(app.seagreen - 1) > 1e-9) ng.push(`index.php: turquoise × aqua → seagreen の確率が 1 でない（${app.seagreen}）`);
@@ -241,7 +245,7 @@ const base = process.env.BASE, ng = [];
   if (app.formError) ng.push('index.php: 登録画面の相の入力でエラー: ' + app.formError);
   if (!(Math.abs(app.formCis - 0.1675) < 1e-9)) ng.push(`index.php: 登録画面で cis を選んだ個体の確率が 16.75% でない（${app.formCis}）`);
   if (app.formEdit !== true) ng.push('index.php: 編集画面で保存した相が選ばれていない');
-  if (app.name !== 'Dominant Pied Bronze Fallow Aqua Dark') ng.push(`index.php: 色名の組み立てが PHP と違う（${app.name}）`);
+  if (!process.env.EXPECT_NAME || app.name !== process.env.EXPECT_NAME) ng.push(`index.php: 色名の組み立てが PHP と違う（JS ${app.name} / PHP ${process.env.EXPECT_NAME}）`);
   if (app.unkError) ng.push('index.php: 登録画面の「不明」でエラー: ' + app.unkError);
   if (app.unkDefault !== true) ng.push('index.php: 登録画面の座位の欄の既定が「不明」でない');
   if (app.unkNoColourRefused !== true) ng.push('index.php: 不明の座位があり羽色が無いのに保存された');
