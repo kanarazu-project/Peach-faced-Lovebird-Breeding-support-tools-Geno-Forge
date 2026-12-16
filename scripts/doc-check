@@ -21,6 +21,7 @@
 #      INO の色の数・ペールヘッドの色の数・ミューテーションテストの誤りの数が本番と同じ
 #  13. 検証入口の一覧: CLAUDE.md の「検証入口は `bash scripts/agent-check`（…）」の括弧内の検査名と、README の「It runs …」の段落の
 #      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
+#  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
@@ -199,6 +200,22 @@ if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test 
     $named = array_values(array_diff(array_unique($rn[1]), ["agent-check"])); sort($named);
     $check($named === $runs, "README の agent-check の説明が agent-check と違う: 書かれていない " . implode(",", array_diff($runs, $named)) . " / 走らない " . implode(",", array_diff($named, $runs)));
 } else $check(false, "README に agent-check の説明（It runs …）が無い");
+// 14. 訂正の記録（docs/harness-corrections.md）: 記録の行はみな 5 列（日付・起きたこと・根本原因・教訓・昇格先）で、日付の形が正しく、
+//     昇格先が空でない（教訓をどこへ昇格したか・しなかったかを必ず書く）。バッククォートの中の縦棒は列の区切りに数えない
+$hc = is_file("docs/harness-corrections.md") ? file("docs/harness-corrections.md") : [];
+$check(count($hc) > 0, "docs/harness-corrections.md が無い");
+$hcRows = 0;
+foreach ($hc as $i => $line) {
+    if (!preg_match("/^\\| \\d/", $line)) continue;
+    $hcRows++;
+    $t = preg_replace("/`[^`]*`/", "X", rtrim($line));
+    $cells = explode("|", trim(trim($t), "|"));
+    $no = $i + 1;
+    $check(count($cells) === 5, "docs/harness-corrections.md {$no} 行目: 列が " . count($cells) . " 個（5 列: 日付・起きたこと・根本原因・教訓・昇格先）");
+    $check(preg_match("/^\\d{4}-\\d{2}-\\d{2}$/", trim($cells[0])) === 1, "docs/harness-corrections.md {$no} 行目: 日付が YYYY-MM-DD でない");
+    $check(trim($cells[4] ?? "") !== "", "docs/harness-corrections.md {$no} 行目: 昇格先が空");
+}
+$check($hcRows > 0, "docs/harness-corrections.md に記録の行が無い");
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
 echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 
