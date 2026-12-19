@@ -2462,6 +2462,7 @@ class FamilyEstimatorV3
         }
         $o = $this->locusCache[$key];
         if ($o === null) return 1.0;
+        if ($o['type'] === 'impossible') return 0.0;
         $info = AgapornisLoci::genotypeData()['loci'][$locusKey]['genotypes'][$g];
         if ($o['type'] === 'genotype') return $g === $o['value'] ? 1.0 : 0.0;
         if ($o['type'] === 'set') return in_array($g, $o['values'], true) ? 1.0 : 0.0;
@@ -2489,12 +2490,20 @@ class FamilyEstimatorV3
         }
         if (is_string($known) && $known !== '') {
             $info = $loci['genotypes'][$known] ?? null;
-            $canonical = $info['canonical'] ?? null;
-            if ($info !== null && $loci['sexLinked'] && $sex === 'female' && count($info['alleles']) === 2) {
-                $canonical = $info['alleles'][0] === $info['alleles'][1] ? $loci['byAlleles'][$info['alleles'][0] . '|W'] : null;
-            }
-            if ($info !== null && $loci['sexLinked'] && $sex === 'male' && count($info['alleles']) === 1) $canonical = null;
+            // その性別として読んだ記録の遺伝子型（その性別にありえない値は null）
+            $read = function (?string $sx) use ($info, $loci): ?string {
+                $canonical = $info['canonical'] ?? null;
+                if ($info !== null && $loci['sexLinked'] && $sx === 'female' && count($info['alleles']) === 2) {
+                    $canonical = $info['alleles'][0] === $info['alleles'][1] ? $loci['byAlleles'][$info['alleles'][0] . '|W'] : null;
+                }
+                if ($info !== null && $loci['sexLinked'] && $sx === 'male' && count($info['alleles']) === 1) $canonical = null;
+                return $canonical;
+            };
+            $canonical = $read($sex);
             if ($canonical !== null) return ['type' => 'genotype', 'value' => $canonical];
+            // 性別が不明の個体を、計算のあいだだけ片方の性別として扱っているとき: もう片方の性別でなら読める記録（inoW・+ino など）は、
+            // 入力の誤りではなく「この性別ではありえない」という観察（重み 0）。以前は記録を捨てて絞り込まず、誤りとして警告していた
+            if (isset($this->sexOverride[$pos]) && $read($sex === 'male' ? 'female' : 'male') !== null) return ['type' => 'impossible'];
             $this->inputIssues[] = ['position' => $pos, 'locus' => $locusKey, 'value' => $known];
         }
 

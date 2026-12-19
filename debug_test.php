@@ -3252,6 +3252,13 @@ if ($runTests) {
         $f1 = $fam(['sire' => $aqRec('male'), 'dam' => $aqRec('female'), 'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => []]]], 'offspring_0', 'parblue');
         $luti = fn(string $sx) => ['sex' => $sx, 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => []];
         $f1z = $fam(['sire' => $luti('male'), 'dam' => $luti('female'), 'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => []]]], 'offspring_0', 'ino');
+        // 性別不明の子にメスだけの記録（ルチノーのメスの ino）があれば、オスとしての読み方は重み 0（記録を捨てず、入力の誤りとも言わない）
+        $luHen = $byColour['lutino']['female']['ino'];
+        $unkHenMap = ['sire' => ['sex' => 'male', 'phenotype' => [], 'genotype' => []], 'dam' => ['sex' => 'female', 'phenotype' => [], 'genotype' => ['ino' => AgapornisLoci::wildGenotype('ino', 'female')]],
+            'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => ['ino' => $luHen]]]];
+        $fUnkChick = $fam($unkHenMap, 'offspring_0', 'ino');
+        $fUnkSire = $fam($unkHenMap, 'sire', 'ino');
+        $unkIssues = (new FamilyEstimatorV3())->estimate($unkHenMap, 'sire')['inputIssues'] ?? null;
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3304,6 +3311,10 @@ if ($runTests) {
             'colour lookup: an unreadable genotype gives no colour (not green)' => $badColour,
             'family: unknown-sex chick of two aqua parents is aqua for certain' => ($f1[$aqaq] ?? 0) == 100,
             'family: unknown-sex chick of two lutinos: lutino cock or hen, half each' => count($f1z) === 2 && abs(array_sum($f1z) - 100) < 0.2 && min($f1z) == 50,
+            'family: an unknown-sex chick recorded with a hen-only genotype is a hen (no warning; the sire carries ino)' =>
+                $fUnkChick == [$luHen => 100] && $unkIssues === []
+                && count($fUnkSire) === 3 && abs(array_sum($fUnkSire) - 100) < 0.2
+                && !array_filter(array_keys($fUnkSire), fn($g) => !in_array('ino', AgapornisLoci::genotypeData()['loci']['ino']['genotypes'][$g]['alleles'], true)),
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
