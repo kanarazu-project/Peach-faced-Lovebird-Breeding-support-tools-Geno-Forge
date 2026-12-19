@@ -6,7 +6,7 @@ hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total T
 hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\njs-rate-fallback\tforbid
 hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n	
 hm-agent-list-mismatch	H2	bash scripts/doc-check	scripts/agent-check	run scripts/ui-fuzz\n	
-hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	retro|reflect\t.claude/skills/reflection/SKILL.md\n	retro|reflect\t.claude/skills/nonexistent/SKILL.md\n
+hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	\t.claude/skills/reflection/SKILL.md\n	\t.claude/skills/nonexistent/SKILL.md\n
 hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.md を読み	先に その文書 を読み
 hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`
 hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n

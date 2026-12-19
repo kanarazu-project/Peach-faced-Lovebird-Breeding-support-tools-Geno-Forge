@@ -8,12 +8,21 @@ root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
 routes="$root/.claude/skill-routes.tsv"
 [ -f "$routes" ] || exit 0
 max="${SKILL_ROUTER_MAX:-3}"
+# 依頼文は JSON の prompt。読めたら（空でも）それだけを照合する。入力全体（cwd などのパス）で照合すると、
+# 空の依頼でもパスの語で手順が入っていた（2026-12-19 のレビューで再現）。JSON として読めないときだけ入力全体を使う
+parsed=0
 if command -v python3 >/dev/null 2>&1; then
   prompt="$(printf '%s' "$input" | python3 -I -c 'import json,sys
-try: print(json.load(sys.stdin).get("prompt",""))
-except Exception: pass' 2>/dev/null)"
+try:
+    d = json.load(sys.stdin)
+    p = d.get("prompt", "") if isinstance(d, dict) else ""
+    print("1" + (p if isinstance(p, str) else ""))
+except Exception: print("0")' 2>/dev/null)"
+  [ "${prompt:0:1}" = "1" ] && parsed=1
+  prompt="${prompt:1}"
 fi
-[ -n "${prompt:-}" ] || prompt="$input"
+[ "$parsed" -eq 1 ] || prompt="$input"
+[ -n "$prompt" ] || exit 0
 tab="$(printf '\t')"; seen=""; n=0
 while IFS="$tab" read -r regex path; do
   case "$regex" in ''|'#'*) continue;; esac

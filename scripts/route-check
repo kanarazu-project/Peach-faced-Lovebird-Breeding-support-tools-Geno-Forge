@@ -62,8 +62,11 @@ while IFS= read -r row || [ -n "$row" ]; do
   [ "$?" -eq 2 ] && { ng "経路表 ${ln} 行目: 無効な正規表現 /$regex/"; continue; }
   case "$path" in *..*) ng "経路表 ${ln} 行目: パスに .. を含む（$path）"; continue;; .claude/skills/*/SKILL.md) ;; *) ng "経路表 ${ln} 行目: パスが .claude/skills/<名前>/SKILL.md の形でない（$path）"; continue;; esac
   [ -f "$path" ] || { ng "経路表 ${ln} 行目: パスが実在しない（$path）"; continue; }
-  for canary in "あ" "x"; do
-    if printf '%s' "$canary" | grep -Eiq -e "$regex" 2>/dev/null; then ng "経路表 ${ln} 行目: 中身のない依頼文「$canary」に一致する（常時発火）。/$regex/ を絞れ"; break; fi
+  # どの手順にも当たらないはずの依頼文（中身のない文字と、ありふれた依頼）。一致したら発火が広すぎる
+  # （「preview」で code-review、「retrofit」「reflects」で reflection が入っていた。2026-12-19 のレビューで再現）
+  for canary in "あ" "x" "fix the typo in the footer" "フッターの誤字を直して" "show me a preview of the page" \
+                "retrofit the CSS" "it reflects old numbers" "focus the input box" "ボタンの色を変えて" "add a dark mode toggle"; do
+    if printf '%s' "$canary" | grep -Eiq -e "$regex" 2>/dev/null; then ng "経路表 ${ln} 行目: どの手順にも当たらないはずの依頼文「$canary」に一致する（発火が広すぎる）。/$regex/ を絞れ"; break; fi
   done
 done < "$routes"
 
