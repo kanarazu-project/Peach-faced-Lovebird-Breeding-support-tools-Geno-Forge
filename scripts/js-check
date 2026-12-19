@@ -97,6 +97,31 @@ for (const color of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male',
   check(got === color, `birds.calculatePhenotype ${color}/${sex}: ${got}`);
 }
 for (const [pb, color] of D.inoTypes) check(ctx.$H._getINOTypeName({ parblue: pb }, { parblue: pb }) === color, `guardian._getINOTypeName ${pb}: expected ${color}`);
+// 2b. guardian.js の健康の規則は、記録の形（座位ごとの欄・連鎖する組のハプロタイプだけ）によらず同じ結果を出す。
+//     デモの全個体について、記録をそのまま渡したときと、座位ごとの欄にそろえて渡したときで、世代制限・健康スコア・更新の要否が一致する。
+//     INO を Z の中にだけ持つ個体どうし（次の世代が制限以上）には、INO の世代制限が実際に出る
+{
+  const demo = ctx.$B.generateDemoBirds();
+  const flat = b => { const c = JSON.parse(JSON.stringify(b)); for (const l of Object.keys(D.loci)) c.genotype[l] = ctx.$B.locusGenotype(b.genotype, l, b.sex); return c; };
+  const sig = r => JSON.stringify([r.canBreed, r.riskLevel, (r.blocks || []).map(x => x.type), (r.warnings || []).map(x => x.type)]);
+  const hasIno = b => ctx.$G.mutantAlleles('ino', ctx.$B.locusGenotype(b.genotype, 'ino', b.sex)).includes('ino');
+  let pairs = 0, inoPairs = 0, storeOnly = 0;
+  for (const b of demo) {
+    if (b.genotype.ino === undefined && hasIno(b)) storeOnly++;
+    check(ctx.$H.calculateHealthScore(b) === ctx.$H.calculateHealthScore(flat(b)), `guardian.calculateHealthScore ${b.name}: 記録の形で値が変わる`);
+    check(JSON.stringify(ctx.$H.needsRefresh(b)) === JSON.stringify(ctx.$H.needsRefresh(flat(b))), `guardian.needsRefresh ${b.name}: 記録の形で値が変わる`);
+  }
+  const males = demo.filter(b => b.sex === 'male'), females = demo.filter(b => b.sex === 'female');
+  for (const m of males) for (const f of females) {
+    const r = ctx.$H.evaluateHealth(m, f, 0); pairs++;
+    check(sig(r) === sig(ctx.$H.evaluateHealth(flat(m), flat(f), 0)), `guardian.evaluateHealth ${m.name} × ${f.name}: 記録の形で結果が変わる`);
+    if (hasIno(m) && hasIno(f) && Math.max(m.inbreedingGen || 0, f.inbreedingGen || 0) + 1 >= 2) {
+      inoPairs++;
+      check((r.blocks || []).some(x => x.type === 'INO_LIMIT_EXCEEDED') || (r.warnings || []).some(x => /INO/.test(x.type)), `guardian.evaluateHealth ${m.name} × ${f.name}: INO を持つ個体どうしなのに INO の世代制限が出ない`);
+    }
+  }
+  check(storeOnly > 0 && inoPairs > 0 && pairs > 100, `guardian: 照合の対象が足りない（Z の中にだけ ino を持つ個体 ${storeOnly}、INO どうしの組 ${inoPairs}、組 ${pairs}）`);
+}
 check(ctx.$P.TARGET_REQUIREMENTS === D.targets, 'planner.TARGET_REQUIREMENTS is not GENOTYPE_DATA.targets');
 check(ctx.$P.isCompatibleSplit('+pld', ['pldpld', 'pldW'], 'ino') === true, 'planner.isCompatibleSplit +pld vs pallid');
 check(ctx.$P.isCompatibleSplit('+ino', ['pldpld', 'pldW'], 'ino') === false, 'planner.isCompatibleSplit +ino vs pallid');

@@ -102,3 +102,4 @@ C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダ�
 C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力の INO の色のバイオレットを「無し」として計算したことを、前提に載せない
+C16	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ハプロタイプにだけ書かれたアレルを読まない

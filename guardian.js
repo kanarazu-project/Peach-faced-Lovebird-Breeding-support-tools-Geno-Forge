@@ -323,7 +323,7 @@ const HealthGuardian = {
 
     evaluateHealth(male, female, inbreedingCoef, options = {}) {
         const risks = [], warnings = [], blocks = [];
-        const mGeno = male.genotype || {}, fGeno = female.genotype || {};
+        const mGeno = this._flatGenotype(male), fGeno = this._flatGenotype(female);
         const mGen = male.inbreedingGen || 0, fGen = female.inbreedingGen || 0;
         this._checkINOLimit(mGeno, fGeno, mGen, fGen, blocks, warnings);
         this._checkPallidLimit(mGeno, fGeno, mGen, fGen, blocks, warnings);
@@ -416,6 +416,20 @@ const HealthGuardian = {
             action: this._t('general_limit_action', 'Consider refreshing entire bloodline') });
     },
 
+    /**
+     * 個体の記録を、座位ごとの遺伝子型（正規の表記）にそろえる。記録の読み方は BirdDB.locusGenotype の1か所:
+     * 連鎖する組のハプロタイプ（Z_linked / autosomal_1）にだけ書かれたアレルも読む。以前は geno.ino などの欄を直接読んでいて、
+     * デモの個体・旧形式から移した記録（ino が Z の中にだけある）で、INO・パリッドの世代制限と健康スコアを見逃していた
+     * （ルチノー × ルチノー、2 世代目が「安全」）
+     */
+    _flatGenotype(bird) {
+        const g = (bird && bird.genotype) || {};
+        if (typeof BirdDB === 'undefined' || !BirdDB.locusGenotype) return g;
+        const out = { ...g };
+        Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { out[l] = BirdDB.locusGenotype(g, l, bird.sex); });
+        return out;
+    },
+
     // SSOT: 遺伝子型の中身は genodata.js（GENOTYPE_DATA）で引く。座位名・アレル名で問い合わせる
     _hasINOGenes(geno) { return GenoData.mutantAlleles('ino', geno.ino).includes('ino'); },
     _hasPallidGenes(geno) { return GenoData.mutantAlleles('ino', geno.ino).includes('pld'); },
@@ -480,7 +494,7 @@ const HealthGuardian = {
 
     // v7.0: 翻訳対応リフレッシュ判定
     needsRefresh(bird) {
-        const gen = bird.inbreedingGen || 0, geno = bird.genotype || {};
+        const gen = bird.inbreedingGen || 0, geno = this._flatGenotype(bird);
         if (this._hasINOGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_ino', 'INO lineage (Lutino/Creamino/Pure White) reached 2 generations'), urgency: 'critical' };
         if (this._hasPallidGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_pallid', 'Pallid lineage reached 2 generations'), urgency: 'critical' };
         if (this._hasFallowGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_fallow', 'Fallow lineage reached 2 generations'), urgency: 'high' };
@@ -489,7 +503,7 @@ const HealthGuardian = {
     },
     calculateHealthScore(bird) {
         let score = 100;
-        const geno = bird.genotype || {}, gen = bird.inbreedingGen || 0;
+        const geno = this._flatGenotype(bird), gen = bird.inbreedingGen || 0;
         if (this._hasINOGenes(geno)) score -= gen * 15;
         if (this._hasPallidGenes(geno)) score -= gen * 12;
         if (this._hasFallowGenes(geno)) score -= gen * 10;

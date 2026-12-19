@@ -71,7 +71,7 @@ MUTANTS = [
     ('読めない遺伝子型（無効な表記）に色を付ける（グリーンとして引く）', "        if (self::invalidLoci($genotype)) return null;\n        $canon = [];", "        $canon = [];", ['C4']),
     ('子の遺伝子型の行に、反対の性別を表示する', "                    'genotype' => $geno,\n                    'sex' => $sex,", "                    'genotype' => $geno,\n                    'sex' => $sex === 'male' ? 'female' : 'male',", ['C5']),
     ('計画の最終交配の親が生まれる割合を、半分に申告する', "'parentShare' => ['male' => round($m['share'], 6), 'female' => round($f['share'], 6)], 'pair' => $finalPair];", "'parentShare' => ['male' => round($m['share'] * 0.5, 6), 'female' => round($f['share'], 6)], 'pair' => $finalPair];", ['C11']),
-    ('家族推定で、ハプロタイプにだけ書かれたアレルを読まない', "            $known = GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locusKey) ?? $known;\n", "", ['C9']),
+    ('家族推定で、ハプロタイプにだけ書かれたアレルを読まない', "            $known = GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locusKey) ?? $known;\n", "", ['C9', 'C16']),
     ('家族推定で、バイオレットの因子の数（1因子・2因子）を見た目から読まない', "                return ['type' => 'form', 'value' => $defForm];\n            }\n", "                return ['type' => 'expressed'];\n            }\n", ['C9']),
     ('家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）', "            return ($readings === null || in_array($g, $readings, true)) ? $w : 0.0;", "            return $w;", ['C9']),
     ('性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）', "        return $t > 0 ? ['male' => $w['male'] / $t, 'female' => $w['female'] / $t] : ['male' => 0.5, 'female' => 0.5];", "        return ['male' => 0.5, 'female' => 0.5];", ['C5']),

@@ -38,6 +38,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | C13 | 遺伝の事実と判定は genetics.php にだけあり、JS は注入された表から引く。 | `script: ssot-literal-check` `script: js-check` `script: pedigree-check` `rule-lint: inject-genotype-data` `mut: hm-ssot-literal` `mut: hm-js-check` `mut: hm-pedigree-check` `mut: hm-inject` `script: browser-test` `mut: hm-darkness-from-colour` |
 | C14 | 文書と画面の文言に書いた遺伝の数字は、計算と一致する。 | `php-test: UI text: the genetic numbers in the dictionary match the calculator` `script: doc-check` `mut: hm-readme-number` `script: browser-test` `mut: hm-js-count` |
 | C15 | 検査は誤りを捕まえる。わざと入れた誤りは、どれも少なくとも1つの検査で NG になる。 | `script: mutation-test` `mut: hm-mutation-targets` `self: 誤りの一つひとつについて、入れた写しで検査が NG を出したかを数え、1つでも見逃せば NG（全量は CI の mutation.yml）` |
+| C16 | 記録の読み方は1つ。遺伝子型が座位ごとの欄に書かれていても、連鎖する組のハプロタイプ（Z_linked・autosomal_1）にだけ書かれていても、交配計算・家族推定・健康の規則・繁殖計画は同じ遺伝子型を読む。 | `php-test: Full review of genetics.php: fixed defects stay fixed` `script: js-check` `mut: hm-guardian-record-shape` |
 | H1 | 規則表の規則は、対象の全ファイルの全箇所で検査され、当たるファイルの無い規則は不合格になる。 | `script: rule-lint` `mut: hm-rule-nofile` |
 | H2 | 検証入口（agent-check）は、一覧に書いた検査をすべて呼び、どれか1つを外すと不合格になる。 | `rule-lint: agent-wired-contract-check` `script: doc-check` `mut: hm-agent-unwired` `mut: hm-agent-list-mismatch` `mut: hm-wiring-unfixed` |
 | H3 | 実在する Skill と docs は、どれも CLAUDE.md から名指しされ、Skill は経路表で本文が届く。 | `script: route-check` `mut: hm-skill-unrouted` `mut: hm-doc-unnamed` `mut: hm-path-missing` |
