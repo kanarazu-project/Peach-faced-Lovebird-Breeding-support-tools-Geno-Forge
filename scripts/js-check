@@ -20,6 +20,8 @@
 #                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
 #  14. planner.js  連鎖の助言（generateLinkageRecommendation）は、確率の計算と同じ相を言う: 相が確定した cis のオスには「Cis」、
 #                 trans のオスには「Trans」（確率は cis より低い）、相が未確定のオスには「相不明」（確率に幅が付く）。相が結果を変えない個体には何も言わない
+#   0. 検査の文脈は画面と同じ定数を持つ: index.php が注入する定数のうち、読み込む JS（genodata・guardian・birds・planner）が
+#                 参照するものは、すべてこの検査の文脈にも入っている（定数が無いために眠る分岐を、検査が見逃さないように）
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -27,6 +29,7 @@ command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r 'require "genetics.php"; echo json_encode(["COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
+  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),
   "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
   "LINK_CASES" => array_map(function ($c) {
     [$name, $target, $male, $female] = $c; $in = ["no_filter" => 1];
@@ -101,6 +104,14 @@ for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js']) vm.run
 vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$H = HealthGuardian; this.$P = BreedingPlanner;', ctx);
 const D = consts.GENOTYPE_DATA, ng = []; let n = 0;
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
+// 0. 検査の文脈は画面と同じ定数を持つ（T は言語ごとの辞書で、文脈は window.T を持つ）
+{
+  const injected = [...fs.readFileSync(`${root}/index.php`, 'utf8').matchAll(/^\s*const ([A-Z][A-Z_0-9]*) = <\?=/gm)].map(m => m[1]).filter(c => c !== 'T');
+  const src = ['genodata.js', 'guardian.js', 'birds.js', 'planner.js'].map(f => fs.readFileSync(`${root}/${f}`, 'utf8')).join('\n');
+  const used = injected.filter(c => new RegExp(`\\b${c}\\b`).test(src));
+  check(injected.length >= 10 && used.length >= 5, `js-check の文脈: index.php の注入する定数を読めていない（${injected.length} 個、JS が使うもの ${used.length} 個）`);
+  for (const c of used) check(consts[c] !== undefined, `js-check の文脈に、画面が注入する定数 ${c} が無い（この定数を前提にした分岐を検査できない）`);
+}
 for (const color of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male', 'female']) {
   const got = ctx.$B.calculatePhenotype(ctx.$G.colorGenotype(color, sex), sex, null);
   check(got === color, `birds.calculatePhenotype ${color}/${sex}: ${got}`);

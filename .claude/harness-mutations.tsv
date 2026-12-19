@@ -48,3 +48,4 @@ hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v
 hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;	        const lookup = id => null;	近交係数
 hm-migrate-locus-keys	C16	bash scripts/js-check	birds.js	            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];	            if (false) return oldGenotype[locusKey];	migrateBird: 旧い記録の
 hm-linkage-advice-phase	C17	bash scripts/js-check	planner.js	        if (!known) {	        if (false) {	planner 連鎖の助言
+hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に

@@ -57,6 +57,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H14 | 検証入口と CI は、検査を浅くする指定（ref-check --quick・SKIP を通す口・ui-fuzz の種と回数）を使わない。ui-fuzz は既定より浅い指定を受け付けない。 | `rule-lint: agent-no-weakening` `rule-lint: ci-no-weakening` `script: ui-fuzz` `mut: hm-agent-quick` `mut: hm-ci-shallow` `mut: hm-ui-fuzz-shallow` |
 | H15 | 検査の中で PHP の警告が出たら、その検査は不合格になる（未定義の変数などで照合が空振りしても合格にしない）。 | `script: doc-check` `mut: hm-doc-check-warning` |
 | H16 | 規則を書いた文書（CLAUDE.md・Skill・docs/ssot.md）の節は、1つ残らず台帳にあって守り方を宣言している。節を足す・本文を変えると、台帳を見直すまで不合格になる。名指しした検査は実在する。 | `script: rule-ledger` `mut: hm-ledger-edit` `mut: hm-ledger-new-section` `mut: hm-ledger-bad-check` |
+| H17 | JS の検査（js-check）の文脈は、画面と同じ定数を持つ。index.php が注入する定数のうち、検査が読み込む JS の参照するものが文脈に無ければ不合格になる（定数が無いために眠る分岐を、検査が「通った」と数えない）。 | `script: js-check` `mut: hm-js-check-context` |
 
 ## 名指しから外している検査
 
