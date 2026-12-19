@@ -2247,6 +2247,9 @@ class FamilyEstimatorV3
     {
         $post = $this->locusPosterior($locusKey);
         $total = array_sum($post);
+        // 子がいない家系図では、父側と母側はつながっていない。対象のいない側の記録どうしが矛盾していても（例: ++ の父から pipi の子）、
+        // 対象の重みには現れないので、家系図全体で確かめる。どの記録が誤りかは分からないので、矛盾があればこの座位の推定は出さない
+        if ($total > 0 && $this->evidenceElsewhere($locusKey) <= 0) $total = 0.0;
         $candidates = [];
         if ($total > 0) {
             foreach ($post as $g => $p) $candidates[$g] = ['genotype' => $g, 'probability' => round($p / $total * 100, 1)];
@@ -2261,13 +2264,31 @@ class FamilyEstimatorV3
             // 確率は作らない（頻度が分からない）。記録された遺伝子型は外さない
             if (in_array($locusKey, AgapornisLoci::NON_PENETRANCE_REPORTED, true)) {
                 $this->ignoreNonExpression = true;
-                $relaxed = array_sum($this->locusPosterior($locusKey));
+                $relaxed = min(array_sum($this->locusPosterior($locusKey)), $this->evidenceElsewhere($locusKey));
                 $this->ignoreNonExpression = false;
                 $this->locusCache = [];
                 if ($relaxed > 0) $result['nonPenetrancePossible'] = true;
             }
         }
         return $result;
+    }
+
+    /**
+     * 対象のいない側も含めて、家系図の記録が説明できるか: 父・母の位置から見た重みの合計のうち、小さいほう（0 なら、その側の記録が矛盾している）。
+     * 父・母から見れば、その側の祖父母・曾祖父母と、子と相手側のすべてが入る。
+     */
+    private function evidenceElsewhere(string $locusKey): float
+    {
+        $target = $this->targetPosition;
+        $min = INF;
+        foreach (['sire', 'dam'] as $root) {
+            if ($root === $target) continue;
+            $this->targetPosition = $root;
+            $min = min($min, array_sum($this->locusPosterior($locusKey)));
+        }
+        $this->targetPosition = $target;
+        $this->locusCache = [];
+        return $min;
     }
 
     /**
