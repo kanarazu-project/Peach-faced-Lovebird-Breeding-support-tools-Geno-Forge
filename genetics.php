@@ -2517,6 +2517,10 @@ class FamilyEstimatorV3
         $sex = $this->positionSex($pos);
 
         $known = $bird['genotype'][$locusKey] ?? null;
+        // 座位名の欄に無ければ、記録のほかの書き方（欄名・登録画面のキー・連鎖する組のハプロタイプ）から読む（交配計算と同じ読み方）
+        if ((!is_string($known) || $known === '') && is_array($bird['genotype'] ?? null)) {
+            $known = GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locusKey) ?? $known;
+        }
         $unknown = $bird['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
         if (is_array($unknown)) {
             // 座位ごとの「不明」を持つ記録: 不明と記録された座位だけを羽色の観察へ回す。野生型の値は「確かめた野生型」
@@ -3910,6 +3914,17 @@ class GeneticsCalculator
     /** 記録（入力元の表）に書かれた座位の遺伝子型（正規の表記）。座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプの順に探す。無ければ null */
     private function recordedGenotype(array $raw, string $locus): ?string
     {
+        return self::recordLocusGenotype($raw, $locus);
+    }
+
+    /**
+     * 記録（個体の genotype の表）に書かれた、その座位の遺伝子型（正規の表記）。記録の読み方はここ1か所: 交配計算・家族推定・矛盾の検査が同じ読み方をする。
+     * 座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプ（Z_linked / autosomal_1）の順に探す。メスの Z（1本だけ）はヘミ接合として読む。
+     * 以前は家族推定だけが座位名の欄しか読まず、ハプロタイプにだけ書かれたアレル（デモの個体・旧形式から移した記録）を無いものとして扱っていた
+     * （ino のスプリットのオスの息子に、ありえないパリッドのスプリットが 20% と出ていた）。無ければ・読めなければ null
+     */
+    public static function recordLocusGenotype(array $raw, string $locus): ?string
+    {
         $data = AgapornisLoci::genotypeData();
         $keys = [$locus, self::LOCUS_FIELDS[$locus] ?? $locus];
         foreach ($data['uiKeys'] as $key => $l) if ($l === $locus) $keys[] = $key;
@@ -3919,9 +3934,12 @@ class GeneticsCalculator
         foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) {
             if (!in_array($locus, $cfg['loci'], true) || !isset($raw[$g]) || !is_array($raw[$g])) continue;
             [$f1, $f2] = self::LINKED_INPUT[$g]['fields'];
-            $a = array_filter([$raw[$g][$f1][$locus] ?? null, $raw[$g][$f2][$locus] ?? null], 'is_string');
+            $a = array_values(array_filter([$raw[$g][$f1][$locus] ?? null, $raw[$g][$f2][$locus] ?? null], 'is_string'));
+            // メスの Z: 染色体は1本（2本目は無い）。ヘミ接合の遺伝子型として読む
+            if (count($a) === 1 && !empty($data['loci'][$locus]['sexLinked']) && empty($raw[$g][$f2]) && is_array($raw[$g][$f1] ?? null)) {
+                return $data['loci'][$locus]['byAlleles'][$a[0] . '|W'] ?? null;
+            }
             if (count($a) !== 2) return null;
-            $a = array_values($a);
             return $data['loci'][$locus]['byAlleles'][$a[0] . '|' . $a[1]] ?? $data['loci'][$locus]['byAlleles'][$a[1] . '|' . $a[0]] ?? null;
         }
         return null;

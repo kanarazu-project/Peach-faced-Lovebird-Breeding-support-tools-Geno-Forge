@@ -3372,6 +3372,14 @@ if ($runTests) {
                 [$zh($cin, $w1, $w2), $zh($w0, $inoA, $op), 0.04], [$zh($cin, $inoA, $w2), $zh($w0, $w1, $op), 0.06]]]];
         $rPw = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($pwRec), 'f_db_baseColor' => 'lutino', 'm_mode' => 'genotype']);
         $pwAsm = array_values(array_filter($rPw['assumptions'] ?? [], fn($x) => in_array($x['code'], ['phase_estimated', 'phase_unknown'], true)));
+        // 家族推定は、連鎖する組のハプロタイプにだけ書かれたアレルも読む（デモの個体・旧形式から移した記録の形）: ino のスプリットのオス（Z の片方に ino）と
+        // グリーンのメスの息子は ++ か +ino（半々）で、パリッドのスプリットはありえない。Z が1本のメスの記録はヘミ接合として読む
+        $storeSire = ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'fromDB' => true,
+            'genotype' => ['Z_linked' => ['Z1' => $zh($w0, $inoA, $w2), 'Z2' => $zh($w0, $w1, $w2)]]];
+        $storeHen = ['sex' => 'female', 'phenotype' => [], 'fromDB' => true, 'genotype' => ['Z_linked' => ['Z1' => $zh($w0, $inoA, $w2), 'Z2' => null]]];
+        $fStoreSon = $fam(['sire' => $storeSire, 'dam' => $greenRec('female'), 'offspring' => [$greenRec('male')]], 'offspring_0', 'ino');
+        $fStoreHen = $fam(['dam' => $storeHen], 'dam', 'ino');
+        $inoSplit = $gd['ino']['byAlleles'][$w1 . '|' . $inoA];
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3435,6 +3443,8 @@ if ($runTests) {
                 abs($absentViolet - 0.25) < 1e-9 && in_array('dark_or_violet', array_column($rAbsent['assumptions'] ?? [], 'code'), true),
             'record: filling an unknown Z locus as homozygous keeps the recorded phase probability of the other loci (90%)' =>
                 count($pwAsm) === 1 && $pwAsm[0]['code'] === 'phase_estimated' && abs($pwAsm[0]['value'] - 90) < 1e-9,
+            'family: alleles written only in the haplotype store are read (split-ino sire: son is wild or split ino, never split pallid; a one-Z hen is hemizygous)' =>
+                $fStoreSon == [AgapornisLoci::wildGenotype('ino') => 50, $inoSplit => 50] && $fStoreHen == [$luHen => 100],
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
