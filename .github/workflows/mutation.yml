@@ -12,6 +12,8 @@ on:
       - scripts/ref-check
       - scripts/ref-dump.php
       - scripts/mutation-test
+      - scripts/php-test
+      - .github/workflows/mutation.yml
       - docs/core-contract.md
   workflow_dispatch:
 

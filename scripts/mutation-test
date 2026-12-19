@@ -61,6 +61,10 @@ MUTANTS = [
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
+# 誤りの名前は重ねない（名前で印を付け、結果を名前で報告するので、重なると片方の結果が読めなくなる）
+_seen = set(); DUP = [n for n, _, _, _ in MUTANTS if n in _seen or _seen.add(n)]
+for name in DUP: print(f'NG   mutation-test: 誤りの名前が重なっている: {name}')
+if DUP: sys.exit(1)
 if '--targets' in sys.argv[2:]:
     bad = [name for name, old, _, _ in MUTANTS if src.count(old) != 1]
     for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
