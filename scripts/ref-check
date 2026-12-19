@@ -350,7 +350,17 @@ for l in LOCI:
 
 # ================= 9. 家系推定（総当たり） =================
 def family_posterior(alleles, sex_linked, people, target):
-    """people: 名前 → (性別, 父, 母, 観察=遺伝子型（アレルの並び）を受け入れるかの関数)。創始個体のアレルは等頻度で独立（本番が明示している仮定）"""
+    """people: 名前 → (性別, 父, 母, 観察=遺伝子型（アレルの並び）を受け入れるかの関数)。創始個体のアレルは等頻度で独立（本番が明示している仮定）。
+    people が [(重み, people), ...] のときは、性別不明の個体の性別ごとの家系図: 正規化する前の重みを足してから正規化する"""
+    if isinstance(people, list):
+        post = defaultdict(float)
+        for w0, alt in people:
+            for k, v in _family_posterior(alleles, sex_linked, alt, target, True).items(): post[k] += w0 * v
+        tot = sum(post.values())
+        return {k: v / tot for k, v in post.items()} if tot else {}
+    return _family_posterior(alleles, sex_linked, people, target, False)
+
+def _family_posterior(alleles, sex_linked, people, target, raw):
     names = list(people)
     def slots(n): return 1 if (sex_linked and people[n][0] == 'female') else 2
     post = defaultdict(float)
@@ -365,6 +375,7 @@ def family_posterior(alleles, sex_linked, people, target):
                 if len(g[n]) == 2: w *= g[mo].count(g[n][1]) / len(g[mo])    # 2本目は母から（メスの伴性座位は父の1本だけ）
             if w == 0: break
         if w: post[tuple(sorted(g[target]))] += w
+    if raw: return dict(post)
     tot = sum(post.values())
     return {k: v / tot for k, v in post.items()} if tot else {}
 
@@ -372,6 +383,13 @@ has = lambda a: (lambda g: a in g)
 only = lambda *a: (lambda g: g == tuple(sorted(a)))
 PB, INO, DK = ['+', 'tq', 'aq'], ['+', 'pld', 'ino'], ['d', 'D']
 col = lambda sex, c: {'sex': sex, 'phenotype': {'baseColor': c}}
+PI = ['+', 'pi']
+rec = lambda sex, locus, g: {'sex': sex, 'phenotype': {}, 'genotype': {locus: g}}   # 遺伝子型をその場で入力した個体（確定の記録）
+ANY = lambda g: True
+NEVER = lambda g: False
+def unknown_sex(people, child, as_cock, as_hen):
+    """性別不明の子1羽を、オスとして・メスとしての2つの家系図（半々）にする。as_cock / as_hen: その性別としての観察（None = その性別ではありえない）"""
+    return [(0.5, dict(people, **{child: ('male', 'sire', 'dam', as_cock or NEVER)})), (0.5, dict(people, **{child: ('female', 'sire', 'dam', as_hen or NEVER)}))]
 FAM = {
     'aqua cock alone': ('parblue', PB, False, {'sire': ('male', None, None, only('aq', 'aq'))}, 'sire', {'sire': col('male', 'aqua')}),
     'green x green, chicks green + aqua': ('parblue', PB, False, {
@@ -450,6 +468,37 @@ FAM = {
         'sire': ('male', None, None, only('+', '+')), 'dam': ('female', None, None, only('aq', 'aq')),
         'offspring_0': ('male', 'sire', 'dam', only('aq', 'aq'))}, 'sire',
         {'sire': dict(col('male', 'green'), genotype={'parblue': '++'}), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'aqua')]}),
+    # 子がいない家系図では父側と母側がつながっていない。対象（母方の祖父）のいない父側の記録が矛盾していれば（野生型の父 × パイドの母 →
+    # パイドの子）、その座位は矛盾。矛盾の元（曾祖父の記録）を外した対照では、対象の記録どおりに決まる
+    'contradiction on the far side, no offspring (wild cock x pied hen, pied son), target on the dam side': ('pied_rec', PI, False, {
+        'sire_sire_sire': ('male', None, None, only('+', '+')), 'sire_sire_dam': ('female', None, None, only('pi', 'pi')),
+        'sire_sire': ('male', 'sire_sire_sire', 'sire_sire_dam', only('pi', 'pi')), 'dam_sire': ('male', None, None, only('+', 'pi'))}, 'dam_sire',
+        {'sire_sire_sire': rec('male', 'pied_rec', '++'), 'sire_sire_dam': rec('female', 'pied_rec', 'pipi'),
+         'sire_sire': rec('male', 'pied_rec', 'pipi'), 'dam_sire': rec('male', 'pied_rec', '+pi')}),
+    'far side consistent, no offspring (control)': ('pied_rec', PI, False, {
+        'sire_sire_sire': ('male', None, None, None), 'sire_sire_dam': ('female', None, None, only('pi', 'pi')),
+        'sire_sire': ('male', 'sire_sire_sire', 'sire_sire_dam', only('pi', 'pi')), 'dam_sire': ('male', None, None, only('+', 'pi'))}, 'dam_sire',
+        {'sire_sire_dam': rec('female', 'pied_rec', 'pipi'), 'sire_sire': rec('male', 'pied_rec', 'pipi'), 'dam_sire': rec('male', 'pied_rec', '+pi')}),
+    # 性別不明の個体: 伴性座位はオス・メス半々。記録のアレルの数が性別を示す（1つ = メス、2つ = オス）ので、合わない側は重み 0
+    'unknown-sex chick recorded as a lutino hen (one allele): the sire carries ino': ('ino', INO, True, unknown_sex(
+        {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('+'))}, 'offspring_0', None, only('ino')), 'sire',
+        {'sire': {'sex': 'male', 'phenotype': {}}, 'dam': rec('female', 'ino', '+W'), 'offspring': [rec('unknown', 'ino', 'inoW')]}),
+    'unknown-sex chick recorded as a lutino hen: the chick is a hen': ('ino', INO, True, unknown_sex(
+        {'sire': ('male', None, None, only('+', 'ino')), 'dam': ('female', None, None, only('+'))}, 'offspring_0', None, only('ino')), 'offspring_0',
+        {'sire': rec('male', 'ino', '+ino'), 'dam': rec('female', 'ino', '+W'), 'offspring': [rec('unknown', 'ino', 'inoW')]}),
+    'unknown-sex chick recorded in two-allele notation (opaline cock): the chick is a cock': ('opaline', ['+', 'op'], True, unknown_sex(
+        {'sire': ('male', None, None, only('op', 'op')), 'dam': ('female', None, None, only('op'))}, 'offspring_0', only('op', 'op'), None), 'offspring_0',
+        {'sire': rec('male', 'opaline', 'opop'), 'dam': rec('female', 'opaline', 'opW'), 'offspring': [rec('unknown', 'opaline', 'opop')]}),
+    'unknown-sex chick recorded as a split cock (two alleles): the sire of a +ino chick, dam lutino': ('ino', INO, True, unknown_sex(
+        {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('ino'))}, 'offspring_0', only('+', 'ino'), None), 'sire',
+        {'sire': {'sex': 'male', 'phenotype': {}}, 'dam': rec('female', 'ino', 'inoW'), 'offspring': [rec('unknown', 'ino', '+ino')]}),
+    'unknown-sex chick with no record, lutino parents: lutino cock or hen, half each': ('ino', INO, True, unknown_sex(
+        {'sire': ('male', None, None, only('ino', 'ino')), 'dam': ('female', None, None, only('ino'))}, 'offspring_0', ANY, ANY), 'offspring_0',
+        {'sire': col('male', 'lutino'), 'dam': col('female', 'lutino'), 'offspring': [{'sex': 'unknown', 'phenotype': {}}]}),
+    'unknown-sex sibling with no record, green x green, lutino sister: the sire': ('ino', INO, True, unknown_sex(
+        {'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')), 'offspring_1': ('female', 'sire', 'dam', only('ino'))},
+        'offspring_0', ANY, ANY), 'sire',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [{'sex': 'unknown', 'phenotype': {}}, col('female', 'lutino')]}),
     'contradiction: aqua x aqua with a green chick': ('parblue', PB, False, {
         'sire': ('male', None, None, only('aq', 'aq')), 'dam': ('female', None, None, only('aq', 'aq')),
         'offspring_0': ('male', 'sire', 'dam', has('+'))}, 'offspring_0',
@@ -1085,6 +1134,8 @@ for name, (locus, alleles, sl, people, target, _) in FAM.items():
     check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < 0.003, f'{name}: {sum(gotk.values())}')
     check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0006 for k in set(gotk) | set(exp)),
           f'{name}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
+    if name.startswith('unknown-sex chick recorded') or 'control' in name:
+        check('9. 性別不明の個体の記録・対照の例は、候補が1つ以上に絞られる', len(exp) >= 1 and max(exp.values()) > 0.3, f'{name}: {exp}')
     if 'nothing known' in name:
         check('8. 何も分からない個体は、確定にならない', max(exp.values()) < 0.5 and max(gotk.values()) < 0.5, f'{name}: {dict(gotk)}')
 
