@@ -14,6 +14,8 @@
 #  11. planner.js  多世代の計画（planMultiGeneration）: 「1世代で作出可能」は、目標の色の確率が 0 より大きいペアが実在するときだけ。
 #                 出ないときは 2 世代以上とし、最終世代の確率を出さない（作り物の数字を出さない）。「未保有」のアレルは手持ちのどの個体にも無く、
 #                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）
+#  12. guardian.js 近交係数（calcInbreedingCoefficient）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
+#                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -257,6 +259,52 @@ else {
       `planner 計画 組み合わせの世代: 実在のペアを挙げ、2座位をまたぐ確率は出さない（${mid && JSON.stringify(mid.pairings.map(p => p.probability))}）`);
   }
   [B.getAllBirds, B.getBird] = keep;
+}
+// 12. 近交係数は Wright の F（父母の血縁係数）
+{
+  const B = ctx.$B, V = vm.runInContext('BreedingValidator', ctx), keep = B.getBird;
+  let db = {};
+  B.getBird = id => db[id] || null;
+  const F = (a, b) => V.calcInbreedingCoefficient(a, b);
+  const near = (x, y) => Math.abs(x - y) < 1e-12;
+  // (a) 教科書の値。各個体の記録には父母だけを書く（登録画面で親を選んだ形。祖父母は親の記録からたどる）
+  const mk = (id, s, d) => (db[id] = { id, pedigree: { sire: s || null, dam: d || null } });
+  'A B C D E F'.split(' ').forEach(x => mk(x));
+  mk('P1', 'A', 'B'); mk('P2', 'A', 'B'); mk('P3', 'C', 'D'); mk('P4', 'C', 'D');
+  mk('S1', 'P1', 'P3'); mk('S2', 'P1', 'P3'); mk('H1', 'P1', 'E'); mk('H2', 'P1', 'F'); mk('C1', 'P1', 'E'); mk('C2', 'P2', 'F');
+  mk('DC1', 'P1', 'P3'); mk('DC2', 'P2', 'P4'); mk('I1', 'S1', 'S2'); mk('I2', 'S1', 'S2');
+  for (const [name, a, b, expected] of [['全兄弟', 'S1', 'S2', 0.25], ['半兄弟', 'H1', 'H2', 0.125], ['いとこ', 'C1', 'C2', 0.0625], ['二重いとこ', 'DC1', 'DC2', 0.125],
+    ['親子', 'P1', 'S1', 0.25], ['祖父母と孫', 'A', 'S1', 0.125], ['おじ・めい', 'P2', 'C1', 0.125], ['全兄弟どうしの子の全兄弟', 'I1', 'I2', 0.375], ['血縁なし', 'P1', 'P3', 0]]) {
+    check(near(F(db[a], db[b]), expected) && near(F(db[b], db[a]), expected), `近交係数 ${name}: ${F(db[a], db[b])}（Wright の F は ${expected}）`);
+  }
+  // (b) 血統欄に祖父母まで書いてあり、祖先が登録されていない形
+  db = {};
+  const flat = (id, p) => ({ id, pedigree: p });
+  const sib = { sire: 'q1', dam: 'q2', sire_sire: 'g1', sire_dam: 'g2', dam_sire: 'g3', dam_dam: 'g4' };
+  check(near(F(flat('x', sib), flat('y', sib)), 0.25), `近交係数 血統欄だけの全兄弟: ${F(flat('x', sib), flat('y', sib))}（0.25）`);
+  check(near(F(flat('u', { sire: 'q1', dam: 'q5', sire_sire: 'g1', sire_dam: 'g2' }), flat('w', { sire: 'q6', dam: 'q7', sire_sire: 'g1', sire_dam: 'g2' })), 0.0625), '近交係数 血統欄だけのいとこ: 0.0625 でない');
+  // (c) 乱数の血統: 血縁行列を生まれた順に埋める表の方法（別の算法）と一致する
+  let seed = 20240607, pairs = 0, positive = 0, inbredAncestor = 0;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let round = 0; round < 12; round++) {
+    db = {};
+    const N = 26, par = [], A = [];
+    for (let i = 0; i < N; i++) {
+      const founder = i < 4 || rnd(5) === 0;
+      par.push(founder ? null : [rnd(i), rnd(i)]);
+      mk('n' + i, par[i] && 'n' + par[i][0], par[i] && 'n' + par[i][1]);
+      A.push([]);
+      for (let j = 0; j < i; j++) A[i][j] = A[j][i] = par[i] ? (A[j][par[i][0]] + A[j][par[i][1]]) / 2 : 0;
+      A[i][i] = 1 + (par[i] ? A[par[i][0]][par[i][1]] / 2 : 0);
+      if (A[i][i] > 1) inbredAncestor++;
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < i; j++) {
+      pairs++; if (A[i][j] > 0) positive++;
+      check(near(F(db['n' + i], db['n' + j]), A[i][j] / 2), `近交係数 乱数の血統 ${round}: n${i} × n${j} = ${F(db['n' + i], db['n' + j])}（表の方法 ${A[i][j] / 2}）`);
+    }
+  }
+  check(pairs > 3000 && positive > 1000 && inbredAncestor > 20, `近交係数: 照合の対象が足りない（組 ${pairs}、血縁あり ${positive}、近交の個体 ${inbredAncestor}）`);
+  B.getBird = keep;
 }
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);

@@ -117,26 +117,79 @@ const BreedingValidator = {
     },
     
     /**
-     * 近交係数を計算（Wright's F）
+     * この父母から生まれる子の近交係数（Wright の F）＝ 父と母の血縁係数（kinship）。
+     * 血統は、2羽の記録の血統欄（曽祖父母まで）と、登録済みの個体の記録（BirdDB）をつないで親子の表にし、
+     *   φ(a, a) = (1 + F_a) / 2、φ(a, b) = (φ(aの父, b) + φ(aの母, b)) / 2（a は b の祖先でない側）
+     * で求める。共通祖先を経路ごとに数えるので、共通祖先の祖先を二重に数えず、一方が他方の祖先である組も数える。
+     * 親が記録に無い個体は、血縁の無い始祖として扱う。
      * @param {Object} sire - 父個体
      * @param {Object} dam - 母個体
      * @returns {number} 近交係数（0.0 - 1.0）
      */
     calcInbreedingCoefficient(sire, dam) {
-        const sireAncestors = this._getAncestorMap(sire);
-        const damAncestors = this._getAncestorMap(dam);
-        
-        let ic = 0;
-        for (const [id, sireGen] of Object.entries(sireAncestors)) {
-            if (id && damAncestors[id]) {
-                const damGen = damAncestors[id];
-                // Wright's F: (1/2)^(n1+n2+1)
-                ic += Math.pow(0.5, sireGen + damGen + 1);
+        if (!sire || !dam) return 0;
+        const parents = this._parentTable([sire, dam]);
+        const depthMemo = {}, kinMemo = {};
+        // 世代の深さ（始祖 0）。血統の循環は 0 で打ち切る
+        const depth = (id, seen = new Set()) => {
+            if (id in depthMemo) return depthMemo[id];
+            if (seen.has(id)) return 0;
+            seen.add(id);
+            const p = parents[id];
+            const d = p ? 1 + Math.max(...p.map(x => (x ? depth(x, seen) : -1)), -1) : 0;
+            seen.delete(id);
+            return (depthMemo[id] = d);
+        };
+        const kin = (a, b) => {
+            if (!a || !b) return 0;
+            const key = a < b ? a + '|' + b : b + '|' + a;
+            if (key in kinMemo) return kinMemo[key];
+            kinMemo[key] = 0;
+            let v;
+            if (a === b) {
+                const p = parents[a];
+                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));
+            } else {
+                // 深い側（もう一方の祖先ではあり得ない側）を親へ展開する
+                const [x, y] = depth(a) >= depth(b) ? [a, b] : [b, a];
+                const p = parents[x];
+                v = p ? 0.5 * (kin(p[0], y) + kin(p[1], y)) : 0;
             }
-        }
-        return ic;
+            return (kinMemo[key] = v);
+        };
+        return kin(String(sire.id), String(dam.id));
     },
-    
+
+    /**
+     * 親子の表 { 個体のID: [父のID, 母のID] }。起点の個体の血統欄（父・母・祖父母・曽祖父母）と、
+     * そこに出てくる個体のうち登録済みのものの記録を、たどれるだけつなぐ。自分の記録にある親を優先する
+     */
+    _parentTable(birds) {
+        const table = {};
+        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;
+        const put = (id, s, d) => {
+            if (!id || (!s && !d)) return;
+            const cur = table[id] || [null, null];
+            table[id] = [cur[0] || (s ? String(s) : null), cur[1] || (d ? String(d) : null)];
+        };
+        const queue = birds.slice(), done = new Set();
+        while (queue.length) {
+            const b = queue.shift();
+            if (!b || b.id == null || done.has(String(b.id))) continue;
+            done.add(String(b.id));
+            const p = b.pedigree || {};
+            put(String(b.id), p.sire, p.dam);
+            put(p.sire && String(p.sire), p.sire_sire, p.sire_dam);
+            put(p.dam && String(p.dam), p.dam_sire, p.dam_dam);
+            put(p.sire_sire && String(p.sire_sire), p.sire_sire_sire, p.sire_sire_dam);
+            put(p.sire_dam && String(p.sire_dam), p.sire_dam_sire, p.sire_dam_dam);
+            put(p.dam_sire && String(p.dam_sire), p.dam_sire_sire, p.dam_sire_dam);
+            put(p.dam_dam && String(p.dam_dam), p.dam_dam_sire, p.dam_dam_dam);
+            this._getAllAncestorIds(b).forEach(id => { const r = lookup(id); if (r && !done.has(String(r.id))) queue.push(r); });
+        }
+        return table;
+    },
+
     /**
      * 近交係数の評価メッセージを取得
      * @param {number} ic - 近交係数
@@ -243,37 +296,6 @@ const BreedingValidator = {
         ].filter(Boolean);
         
         return sireGrandparents.some(gp => damGrandparents.includes(gp));
-    },
-    
-    // ========================================
-    // 内部メソッド - 祖先マップ生成
-    // ========================================
-    
-    _getAncestorMap(bird) {
-        const map = {};
-        if (!bird.pedigree) return map;
-        
-        // 世代1（親）
-        if (bird.pedigree.sire) map[bird.pedigree.sire] = 1;
-        if (bird.pedigree.dam) map[bird.pedigree.dam] = 1;
-        
-        // 世代2（祖父母）
-        if (bird.pedigree.sire_sire) map[bird.pedigree.sire_sire] = 2;
-        if (bird.pedigree.sire_dam) map[bird.pedigree.sire_dam] = 2;
-        if (bird.pedigree.dam_sire) map[bird.pedigree.dam_sire] = 2;
-        if (bird.pedigree.dam_dam) map[bird.pedigree.dam_dam] = 2;
-        
-        // 世代3（曽祖父母）
-        if (bird.pedigree.sire_sire_sire) map[bird.pedigree.sire_sire_sire] = 3;
-        if (bird.pedigree.sire_sire_dam) map[bird.pedigree.sire_sire_dam] = 3;
-        if (bird.pedigree.sire_dam_sire) map[bird.pedigree.sire_dam_sire] = 3;
-        if (bird.pedigree.sire_dam_dam) map[bird.pedigree.sire_dam_dam] = 3;
-        if (bird.pedigree.dam_sire_sire) map[bird.pedigree.dam_sire_sire] = 3;
-        if (bird.pedigree.dam_sire_dam) map[bird.pedigree.dam_sire_dam] = 3;
-        if (bird.pedigree.dam_dam_sire) map[bird.pedigree.dam_dam_sire] = 3;
-        if (bird.pedigree.dam_dam_dam) map[bird.pedigree.dam_dam_dam] = 3;
-        
-        return map;
     }
 };
 

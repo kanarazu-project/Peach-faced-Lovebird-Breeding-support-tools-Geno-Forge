@@ -40,6 +40,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | C15 | 検査は誤りを捕まえる。わざと入れた誤りは、どれも少なくとも1つの検査で NG になる。 | `script: mutation-test` `mut: hm-mutation-targets` `self: 誤りの一つひとつについて、入れた写しで検査が NG を出したかを数え、1つでも見逃せば NG（全量は CI の mutation.yml）` |
 | C16 | 記録の読み方は1つ。遺伝子型が座位ごとの欄に書かれていても、連鎖する組のハプロタイプ（Z_linked・autosomal_1）にだけ書かれていても、交配計算・家族推定・健康の規則・繁殖計画は同じ遺伝子型を読む。 | `php-test: Full review of genetics.php: fixed defects stay fixed` `script: js-check` `mut: hm-guardian-record-shape` |
 | C17 | 繁殖計画が言い切ること（「1世代で作出可能」・ペアの確率・「未保有」・「手持ちにある」）は、交配表の実計算と手持ちの記録から出す。目標の色の確率が 0 より大きいペアが無ければ「1世代で作出可能」と言わず、まだ居ない個体どうしの組に確率を出さない。 | `script: js-check` `mut: hm-planner-one-gen` `mut: hm-planner-final-prob` `mut: hm-planner-absent` |
+| C18 | 近交係数は Wright の F（父と母の血縁係数）。共通祖先を経路ごとに数え、共通祖先自身の近交も、一方が他方の祖先である組も数える。祖父母が自分の記録に無くても、登録済みの親の記録からたどる。計算は BreedingValidator.calcInbreedingCoefficient の1か所。 | `script: js-check` `mut: hm-inbreeding-ancestor-f` `mut: hm-inbreeding-lookup` |
 | H1 | 規則表の規則は、対象の全ファイルの全箇所で検査され、当たるファイルの無い規則は不合格になる。 | `script: rule-lint` `mut: hm-rule-nofile` |
 | H2 | 検証入口（agent-check）は、一覧に書いた検査をすべて呼び、どれか1つを外すと不合格になる。 | `rule-lint: agent-wired-contract-check` `script: doc-check` `mut: hm-agent-unwired` `mut: hm-agent-list-mismatch` `mut: hm-wiring-unfixed` |
 | H3 | 実在する Skill と docs は、どれも CLAUDE.md から名指しされ、Skill は経路表で本文が届く。 | `script: route-check` `mut: hm-skill-unrouted` `mut: hm-doc-unnamed` `mut: hm-path-missing` |

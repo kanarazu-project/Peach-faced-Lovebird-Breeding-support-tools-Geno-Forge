@@ -999,18 +999,8 @@ function checkPairingHealth() {
         return;
     }
     
-    let inbreedingCoef = 0;
-    
-    const ssId = sire.sire?.id;
-    const sdId = sire.dam?.id;
-    const dsId = dam.sire?.id;
-    const ddId = dam.dam?.id;
-
-    if (ssId && dsId && ssId === dsId && sdId && ddId && sdId === ddId) {
-        inbreedingCoef = 0.25;
-    } else if ((ssId && dsId && ssId === dsId) || (sdId && ddId && sdId === ddId)) {
-        inbreedingCoef = 0.125;
-    }
+    // 近交係数は BreedingValidator の1か所で計算する（Wright の F）
+    const inbreedingCoef = (typeof BreedingValidator !== 'undefined') ? BreedingValidator.calcInbreedingCoefficient(sire, dam) : 0;
     
     if (typeof HealthGuardian === 'undefined') {
         resultEl.innerHTML = `<div class="warning-box">${t('health_guardian_missing')}</div>`;
