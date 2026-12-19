@@ -91,3 +91,5 @@ C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定�
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
 C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
 C9	ref-check: 9. 矛盾した家系図は	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
+C5	php-test: Full review of genetics.php: fixed defects stay fixed	性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）
+C5	ref-check: 9. 家系推定の事後確率が総当たりと一致	性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）

@@ -2179,6 +2179,7 @@ class FamilyEstimatorV3
         $results = [];
         $notes = [];
         $this->inputIssues = [];
+        $this->prepareSexEvidence();
 
         // v6.8対応: AgapornisLoci::LOCI の全座位を処理
         foreach (AgapornisLoci::LOCI as $locusKey => $config) {
@@ -2382,7 +2383,7 @@ class FamilyEstimatorV3
         if ($this->positionSex($t) === null) {
             // 性別が不明の対象（子）: 常染色体の座位はオスとして（遺伝子型の候補と伝わり方は同じ）、伴性の座位はオス・メスを半々として
             // 両方の遺伝子型を候補に並べる。以前は創始個体の事前分布を返し、両親の記録を使っていなかった
-            $sexes = $this->isSexLinked($locusKey) ? ['male' => 0.5, 'female' => 0.5] : ['male' => 1.0];
+            $sexes = $this->isSexLinked($locusKey) ? $this->sexWeights($t, $locusKey) : ['male' => 1.0];
             $out = [];
             foreach ($sexes as $sx => $w) {
                 $this->sexOverride[$t] = $sx;
@@ -2398,6 +2399,53 @@ class FamilyEstimatorV3
             $out[$g] = $this->obsWeight($locusKey, $t, $g) * $this->upWeight($locusKey, $t)[$g] * $this->downWeight($locusKey, $t)[$g];
         }
         return $out;
+    }
+
+    /**
+     * 性別が不明の子の性別は、座位をまたいで1つ。ある伴性座位でメスと決まった子（ルチノーで、父がスプリット・母が野生型）は、
+     * ほかの伴性座位でもメスとして読む。以前は座位ごとにオス・メス半々で平均していたので、ino 座位で娘と決まった子のオパーリン座位に
+     * オスの遺伝子型（++・+op）が残っていた。
+     * sexEvidence[子の位置][伴性座位][性別] = その子をその性別としたときに、その座位で家系図全体が説明できる重み（ほかの性別不明の子は半々）。
+     * 座位 L を推定するときの性別の重みは、L 以外の伴性座位の重みの積（L 自身の証拠は L の計算の中で数えるので、二重に数えない）。
+     * 性別不明の子が2羽以上いるとき、子どうしの性別の組み合わせまでは同時に数えていない（1羽ずつ、ほかの子は半々として求める）。
+     */
+    private array $sexEvidence = [];
+
+    private function prepareSexEvidence(): void
+    {
+        $this->sexEvidence = [];
+        $unknown = [];
+        foreach (array_keys($this->familyMap['offspring'] ?? []) as $i) {
+            if ($this->positionSex("offspring_$i") === null) $unknown[] = "offspring_$i";
+        }
+        if (!$unknown) return;
+        $issues = $this->inputIssues;
+        foreach ($unknown as $child) {
+            foreach (AgapornisLoci::LOCI as $locusKey => $_) {
+                if (!$this->isSexLinked($locusKey)) continue;
+                foreach (['male', 'female'] as $sx) {
+                    $this->sexOverride[$child] = $sx;
+                    $this->sexEvidence[$child][$locusKey][$sx] = array_sum($this->locusPosterior($locusKey));
+                }
+                unset($this->sexOverride[$child]);
+            }
+        }
+        $this->locusCache = [];
+        $this->inputIssues = $issues;
+    }
+
+    /** 性別不明の子の、座位 $locusKey を推定するときの性別の重み（ほかの伴性座位の証拠の積。証拠が無ければ半々） */
+    private function sexWeights(string $child, string $locusKey): array
+    {
+        $w = ['male' => 1.0, 'female' => 1.0];
+        foreach ($this->sexEvidence[$child] ?? [] as $l => $e) {
+            if ($l === $locusKey) continue;
+            $t = $e['male'] + $e['female'];
+            if ($t <= 0) continue;   // その座位が矛盾しているときは、性別の証拠に使わない（矛盾はその座位で報告する）
+            $w['male'] *= $e['male'] / $t; $w['female'] *= $e['female'] / $t;
+        }
+        $t = $w['male'] + $w['female'];
+        return $t > 0 ? ['male' => $w['male'] / $t, 'female' => $w['female'] / $t] : ['male' => 0.5, 'female' => 0.5];
     }
 
     /** 性別が不明の子を、計算のあいだだけオス・メスのどちらかとして扱う（位置 → 性別） */
@@ -2692,9 +2740,10 @@ class FamilyEstimatorV3
                 $v = $this->childLikelihood($locusKey, $child, $gf, $gm);
             } else {
                 $v = 0.0;
+                $weights = $this->sexWeights($child, $locusKey);
                 foreach (['male', 'female'] as $sx) {
                     $this->sexOverride[$child] = $sx;
-                    $v += 0.5 * $this->childLikelihood($locusKey, $child, $gf, $gm);
+                    $v += $weights[$sx] * $this->childLikelihood($locusKey, $child, $gf, $gm);
                 }
             }
             unset($this->sexOverride[$child]);

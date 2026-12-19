@@ -3401,6 +3401,12 @@ if ($runTests) {
         $jBad = $famRow(['sire' => $dvRec('male', ['dark' => $wD, 'violet' => $wV]), 'dam' => $dvRec('female', ['dark' => $wD, 'violet' => $wV]), 'offspring' => [$dgSon]], 'offspring_0', 'dark');
         $jNoViolet = $fam(['sire' => $dvRec('male', ['violet' => $wV]), 'dam' => $dvRec('female', ['violet' => $wV]), 'offspring' => [$dgSon]], 'offspring_0', 'dark');
         $jNoDark = $fam(['sire' => $dvRec('male', ['dark' => $wD]), 'dam' => $dvRec('female', ['dark' => $wD]), 'offspring' => [$dgSon]], 'offspring_0', 'violet');
+        // 性別不明の子の性別は座位をまたいで1つ: 父が ino とオパーリンのスプリット、母がグリーンで、性別不明のルチノーの子は娘。
+        // だからオパーリン座位もメスの遺伝子型（オパーリンが出ていないので野生型のヘミ接合）で、オスの遺伝子型は残らない
+        $opSplit = $gd['opaline']['byAlleles'][$w2 . '|' . $op];
+        $sexMap = ['sire' => ['sex' => 'male', 'phenotype' => [], 'genotype' => ['ino' => $inoSplit, 'opaline' => $opSplit]], 'dam' => $greenRec('female'),
+            'offspring' => [['sex' => 'unknown', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => []]]];
+        $fSexOp = $fam($sexMap, 'offspring_0', 'opaline');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3472,6 +3478,8 @@ if ($runTests) {
             'family: a dark-green look is one dark factor OR one violet factor, inferred jointly (alone 50/50; dd vv parents contradict; vv parents give Dd; dd parents give Vv)' =>
                 $jAloneD == [$wD => 50, $dSF => 50] && $jAloneV == [$wV => 50, $vSF => 50] && !empty($jBad['inconsistent'])
                 && $jNoViolet == [$dSF => 100] && $jNoDark == [$vSF => 100],
+            'family: the sex of an unknown-sex chick is one across loci (a lutino chick of a split sire and a green dam is a hen at the opaline locus too)' =>
+                $fSexOp == [AgapornisLoci::wildGenotype('opaline', 'female') => 100],
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

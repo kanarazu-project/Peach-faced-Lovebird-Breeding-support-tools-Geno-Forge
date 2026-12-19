@@ -391,6 +391,10 @@ def _family_posterior(alleles, sex_linked, people, target, raw):
     tot = sum(post.values())
     return {k: v / tot for k, v in post.items()} if tot else {}
 
+def sex_from_other_locus(other_alleles, other_people, other_obs, people, obs):
+    """性別不明の子の性別の重みを、もう1つの伴性座位の家系図から求めて、この座位の2つの家系図（オスとして・メスとして）の重みにする"""
+    w = {sx: sum(_family_posterior(other_alleles, True, other_people(sx, other_obs[sx]), 'offspring_0', True).values()) for sx in ('male', 'female')}
+    return [(w[sx], people(sx, obs[sx])) for sx in ('male', 'female')]
 has = lambda a: (lambda g: a in g)
 only = lambda *a: (lambda g: g == tuple(sorted(a)))
 PB, INO, DK = ['+', 'tq', 'aq'], ['+', 'pld', 'ino'], ['d', 'D']
@@ -507,6 +511,15 @@ FAM = {
         {'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('+')), 'offspring_1': ('female', 'sire', 'dam', only('ino'))},
         'offspring_0', ANY, ANY), 'sire',
         {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [{'sex': 'unknown', 'phenotype': {}}, col('female', 'lutino')]}),
+    # 性別不明の子の性別は座位をまたいで1つ: 父が ino とオパーリンのスプリット、母がグリーン、性別不明のルチノーの子。ino 座位の重み（オスなら 0）で
+    # 性別を決め、オパーリン座位はメスとしてだけ読む（参照: ino 座位の家系図を性別ごとに数え、その重みでオパーリン座位の2つの家系図を混ぜる）
+    'unknown-sex lutino chick of a split sire: a hen at the opaline locus too': ('opaline', ['+', 'op'], True, sex_from_other_locus(
+        INO, lambda sx, o: {'sire': ('male', None, None, only('+', 'ino')), 'dam': ('female', None, None, only('+')), 'offspring_0': (sx, 'sire', 'dam', o)},
+        {'male': only('ino', 'ino'), 'female': only('ino')},
+        lambda sx, o: {'sire': ('male', None, None, only('+', 'op')), 'dam': ('female', None, None, only('+')), 'offspring_0': (sx, 'sire', 'dam', o)},
+        {'male': has('+'), 'female': only('+')}), 'offspring_0',
+        {'sire': {'sex': 'male', 'phenotype': {}, 'genotype': {'ino': '+ino', 'opaline': '+op'}}, 'dam': col('female', 'green'),
+         'offspring': [{'sex': 'unknown', 'phenotype': {'baseColor': 'lutino'}}]}),
     'contradiction: aqua x aqua with a green chick': ('parblue', PB, False, {
         'sire': ('male', None, None, only('aq', 'aq')), 'dam': ('female', None, None, only('aq', 'aq')),
         'offspring_0': ('male', 'sire', 'dam', has('+'))}, 'offspring_0',
