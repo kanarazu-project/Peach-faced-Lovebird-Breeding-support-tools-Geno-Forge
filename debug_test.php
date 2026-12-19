@@ -3270,6 +3270,48 @@ if ($runTests) {
                 }
             } else $nPlain++;
         }
+        // 全目標（変異が2つ以上の計画を含む）・全世代の組: 親が2羽とも色のキーの組について、親を「色名どおりの遺伝子型」で入れた子の分布と
+        // 「羽色だけ」で入れた子の分布を比べる。分布が違う組には注意があり、同じ組には無い（注意は、違いを生む親の色を指している）
+        $dist = function (array $in) use ($calc) {
+            $d = [];
+            foreach ($calc->calculateOffspring($in + ['no_filter' => 1])['genotype'] ?? [] as $row) {
+                $k = $row['sex'] . '|' . json_encode($row['genotype']);
+                $d[$k] = ($d[$k] ?? 0) + $row['probability'];
+            }
+            ksort($d);
+            return $d;
+        };
+        $pairDiffers = [];   // 「オスの色|メスの色」→ 分布が違うか
+        $allOk = true; $nAllCaution = 0; $nAllPlain = 0; $nMulti = 0; $allBad = [];
+        foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $ck) {
+            $res = $pf->findPath((string)$ck, false);
+            $multi = count($res['scenario']['phases'] ?? []) > 1;
+            foreach ($res['scenario']['phases'] ?? [] as $phase) {
+                foreach ($phase['pairings'] ?? [] as $q) {
+                    $mk = $q['male_key'] ?? null; $fk = $q['female_key'] ?? null;
+                    if (!is_string($mk) || !is_string($fk) || !isset($byColour[$mk], $byColour[$fk])) {
+                        // 色のキーでない親（スプリットなど）は羽色で入れられないので、注意の対象にもならない
+                        if (!empty($q['cautions'])) { foreach ($q['cautions'] as $c) if (!in_array($c['params']['bird'] ?? '', [$mk, $fk], true)) { $allOk = false; $allBad[] = "$ck: caution names a bird outside the pairing"; } }
+                        continue;
+                    }
+                    $pk = $mk . '|' . $fk;
+                    if (!isset($pairDiffers[$pk])) {
+                        $geno = [];
+                        foreach (['f' => [$mk, 'male'], 'm' => [$fk, 'female']] as $side => [$colour, $sx]) {
+                            foreach ($byColour[$colour][$sx] as $l => $v) $geno[$side . '_' . GeneticsCalculator::LOCUS_FIELDS[$l]] = $v;
+                        }
+                        $a = $dist(['f_mode' => 'genotype', 'm_mode' => 'genotype'] + $geno);
+                        $b = $dist(['f_mode' => 'phenotype', 'f_baseColor' => $mk, 'm_mode' => 'phenotype', 'm_baseColor' => $fk]);
+                        $diff = array_keys($a) !== array_keys($b);
+                        if (!$diff) foreach ($a as $k => $v) if (abs($v - $b[$k]) > 1e-9) { $diff = true; break; }
+                        $pairDiffers[$pk] = $diff;
+                    }
+                    $has = !empty($q['cautions']);
+                    if ($pairDiffers[$pk] !== $has) { $allOk = false; $allBad[] = "$ck: $pk differs=" . json_encode($pairDiffers[$pk]) . ' caution=' . json_encode($has); }
+                    if ($has) { $nAllCaution++; if ($multi) $nMulti++; } else $nAllPlain++;
+                }
+            }
+        }
         $cautionLangs = count($GLOBALS['translations'] ?? []) >= 11;
         foreach (array_keys($GLOBALS['translations'] ?? []) as $lg) if (empty($GLOBALS['translations'][$lg]['pf_caution_lookalike'])) $cautionLangs = false;
         // 5. 家族推定: 性別不明の対象・親が空欄の兄弟・家系の途中の空欄でも、記録を使う。優性の座位の試し交配は野生型と組む
@@ -3401,6 +3443,8 @@ if ($runTests) {
             'planner: the look-alike test used by plans agrees with the calculator\'s for every colour' => $lookAgree && $nLook > 0,
             'planner: a pairing whose parent cannot be told by look (dark green: one dark factor or one violet factor) carries a caution, in every language' =>
                 $cautionOk && $nCaution >= 1 && $nPlain >= 1 && $cautionLangs,
+            'planner: in every plan and every generation, a pairing has a caution exactly when entering its parents by look changes the offspring (' . implode('; ', array_slice($allBad, 0, 3)) . ')' =>
+                $allOk && $nAllCaution >= 50 && $nAllPlain >= 50 && $nMulti >= 50 && count($pairDiffers) >= 30,
             'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
             'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
                 && abs($planHits['seagreen'][1] - 1) < 1e-9 && $planHits['seagreen'][2] === 1,
