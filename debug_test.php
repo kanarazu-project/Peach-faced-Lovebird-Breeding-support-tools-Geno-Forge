@@ -3416,6 +3416,33 @@ if ($runTests) {
         $euEst = (new GenotypeEstimator())->estimate('female', 'pied_dom_cinnamon_green', '', 'none');
         $euIno = array_values(array_filter($euEst['loci'] ?? [], fn($l) => $l['locusKey'] === 'ino'))[0] ?? [];
         $euFam = $fam(['dam' => $colRec('female', 'pied_dom_cinnamon_green')], 'dam', 'ino');
+        // 相の推定（phasePosterior）の3件:
+        // (a) この個体の「不明」の座位は照合に使わない: シナモンとオパーリンのスプリットで ino が不明のオスに、グリーンのメスとのルチノーの娘。
+        //     娘の Z はシナモン・オパーリンとも野生型なので、同じ Z に乗る並べ方（組換えなしで 0.335）が、別の Z に乗る並べ方（0.165）の約2倍 → 0.67 / 0.33
+        // (b) 性別不明の子は息子・娘の両方で読む: ino とシナモンのスプリットのオスに、グリーンのメスとの性別不明のルチノーの子（娘でしかありえない）→ 0.03 / 0.97
+        // (c) 親の記録にある「推定した並べ方の確率」は使わない（この個体から推定された確率かもしれず、同じ証拠を二重に数える）
+        $cinSplit = $gd['cinnamon']['byAlleles'][$w0 . '|' . $cin];
+        $phProbs = function (array $post, string $group) { $p = array_column($post[$group]['arrangements'] ?? [], 'probability'); rsort($p); return $p; };
+        $phBirdA = ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => ['cinnamon' => $cinSplit, 'opaline' => $opSplit, $key => ['ino']]];
+        $lutDau = ['sex' => 'female', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => [$key => array_keys(AgapornisLoci::LOCI)]];
+        $phA = $phProbs($calc->phasePosterior($phBirdA, null, null, [['bird' => $lutDau, 'mate' => $greenRec('female')]]), 'Z_linked');
+        // (a') 親の側も同じ: 父が ino のホモで、シナモンとオパーリンが別々の Z にあり（相は確定）、母がグリーン。この個体の母由来の Z は野生型だけなので、
+        //      シナモンとオパーリンは父由来の同じ Z に乗っている（もう一方の並べ方はありえない）→ 1 / 0。この個体の ino（不明）は照合しない
+        $phSireA = ['sex' => 'male', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => ['Z_linked' => ['Z1' => $zh($cin, $inoA, $w2), 'Z2' => $zh($w0, $inoA, $op)], 'phase_known' => true, $key => []]];
+        $phA2 = $phProbs($calc->phasePosterior($phBirdA, $phSireA, $greenRec('female')), 'Z_linked');
+        $phBirdB = ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => ['cinnamon' => $cinSplit, 'ino' => $inoSplit, 'opaline' => AgapornisLoci::wildGenotype('opaline'), $key => []]];
+        $lutUnk = ['sex' => 'unknown', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => [$key => array_keys(AgapornisLoci::LOCI)]];
+        $phB = $phProbs($calc->phasePosterior($phBirdB, null, null, [['bird' => $lutUnk, 'mate' => $greenRec('female')]]), 'Z_linked');
+        $phBf = $phProbs($calc->phasePosterior($phBirdB, null, null, [['bird' => ['sex' => 'female'] + $lutUnk, 'mate' => $greenRec('female')]]), 'Z_linked');
+        $dAl = $mutOf('dark', $dSF); $dW = $wa('dark'); $pW = $wa('parblue');
+        $a1 = fn(string $d, string $p) => ['dark' => $d, 'parblue' => $p];
+        $phX = ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen'], 'genotype' => ['dark' => $dSF, 'parblue' => $pbSplit, 'violet' => $wV, $key => []]];
+        $phS = ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen'], 'genotype' => ['dark' => $dSF, 'parblue' => $pbSplit, 'violet' => $wV, $key => []]];
+        $phSw = $phS; $phSw['genotype'][AgapornisLoci::RECORD_PHASE_WEIGHTS] = ['autosomal_1' => [[$a1($dAl, $aq), $a1($dW, $pW), 0.95], [$a1($dAl, $pW), $a1($dW, $aq), 0.05]]];
+        $phM = ['sex' => 'female', 'phenotype' => ['baseColor' => 'darkgreen'], 'genotype' => ['autosomal_1' => ['chr1' => $a1($dAl, $aq), 'chr2' => $a1($dW, $pW)],
+            'phase_known_autosomal_1' => true, 'violet' => $wV, $key => []]];
+        $phC0 = $phProbs($calc->phasePosterior($phX, $phS, $phM), 'autosomal_1');
+        $phC1 = $phProbs($calc->phasePosterior($phX, $phSw, $phM), 'autosomal_1');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3494,6 +3521,14 @@ if ($runTests) {
                 && in_array('parblue', $r13['confidence']['undeterminedLoci'] ?? [], true),
             'family: in a eumelanin-combination colour a eumelanin locus the colour name does not show is read as not expressed (agrees with the estimator: a pied cinnamon hen is not INO)' =>
                 ($euIno['confidence'] ?? 0) === 100 && $euFam == [AgapornisLoci::wildGenotype('ino', 'female') => 100],
+            'phase: the bird\'s own unknown loci are not matched against relatives (split cin/op cock, ino unknown, lutino daughter: 0.67 / 0.33)' =>
+                count($phA) === 2 && abs($phA[0] - 0.67) < 1e-9 && abs($phA[1] - 0.33) < 1e-9,
+            'phase: nor against the parents (sire homozygous ino with cin and op on different Z, green dam: cin and op are on the same Z for certain)' =>
+                count($phA2) === 2 && abs($phA2[0] - 1) < 1e-9 && abs($phA2[1]) < 1e-9,
+            'phase: a chick of unknown sex is read as a son and as a daughter (lutino chick of a split cock and a green hen: 0.97 / 0.03, same as a daughter)' =>
+                count($phB) === 2 && abs($phB[0] - 0.97) < 1e-9 && $phB == $phBf,
+            'phase: a relative\'s estimated phase probabilities are not used as evidence (no double counting)' =>
+                count($phC0) === 2 && $phC0[0] > 0.5 && $phC0[0] < 1 && $phC0 == $phC1,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

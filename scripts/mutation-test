@@ -77,6 +77,10 @@ MUTANTS = [
     ('性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）', "        return $t > 0 ? ['male' => $w['male'] / $t, 'female' => $w['female'] / $t] : ['male' => 0.5, 'female' => 0.5];", "        return ['male' => 0.5, 'female' => 0.5];", ['C5']),
     ('家族推定で、丸めた確率をそのまま出す（99.95% を 100% にし、残る候補を消す）', "                if (count($live) > 1) $pct = min(99.9, max(0.1, $pct));\n", "", ['C9']),
     ('家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない', "        if (in_array($locusKey, AgapornisLoci::eumelaninCombination($def), true)) return null;", "        if (in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true) && AgapornisLoci::eumelaninCombination($def)) return null;", ['C9']),
+    ('相の推定で、この個体の「不明」の座位を親の記録と照合する', "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l] && $self['known'][$l]));", "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));", ['C6']),
+    ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l] && $self['known'][$l]));", "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));", ['C6']),
+    ('相の推定で、性別不明の子を息子として読む', "            $sexes = in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'];", "            $sexes = [($cb['sex'] ?? '') === 'female' ? 'female' : 'male'];", ['C6']),
+    ('相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う', "            if (is_array($rec['genotype'] ?? null)) unset($rec['genotype'][AgapornisLoci::RECORD_PHASE_WEIGHTS]);\n", '', ['C6']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 ALL_MUTANTS = list(MUTANTS)   # 組に分ける前の全部（表の照合に使う）

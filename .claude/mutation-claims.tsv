@@ -94,3 +94,7 @@ C9	ref-check: 9. 矛盾した家系図は	家族推定で、ダークとバイ�
 C5	php-test: Full review of genetics.php: fixed defects stay fixed	性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、丸めた確率をそのまま出す（99.95% を 100% にし、残る候補を消す）
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を親の記録と照合する
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を子の記録と照合する
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、性別不明の子を息子として読む
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う

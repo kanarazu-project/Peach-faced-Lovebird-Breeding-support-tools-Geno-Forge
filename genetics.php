@@ -4119,17 +4119,29 @@ class GeneticsCalculator
         foreach (self::LINKED_INPUT as $cfg) $g[$cfg['flag']] = false;   // 記録の相は使わず、並べ方をすべて出す
         $self = $this->readRecord(['genotype' => $g] + $bird, $sex);
         if ($self === null) return [];
-        $sireR = $sire ? $this->readRecord($sire, 'male') : null;
-        $damR = $dam ? $this->readRecord($dam, 'female') : null;
+        // 親・子の相手の記録にある「推定した並べ方の確率」は使わない: その確率は、この個体の記録から推定されたものかもしれない
+        // （親を保存し直してから子を保存し直すと、同じ証拠を二重に数えて 0.86 が 0.93 になっていた）。確定した相（phase_known）は観察として使う
+        $noWeights = function (array $rec): array {
+            if (is_array($rec['genotype'] ?? null)) unset($rec['genotype'][AgapornisLoci::RECORD_PHASE_WEIGHTS]);
+            return $rec;
+        };
+        $sireR = $sire ? $this->readRecord($noWeights($sire), 'male') : null;
+        $damR = $dam ? $this->readRecord($noWeights($dam), 'female') : null;
         $kids = [];
         foreach ($children as $c) {
             $cb = $c['bird'] ?? null;
             if (!is_array($cb)) continue;
-            $cs = ($cb['sex'] ?? '') === 'female' ? 'female' : 'male';
-            $cr = $this->readRecord($cb, $cs);
-            if ($cr === null) continue;
-            $mate = is_array($c['mate'] ?? null) ? $this->readRecord($c['mate'], $sex === 'male' ? 'female' : 'male') : null;
-            $kids[] = [$cr, $cs, $mate];
+            // 性別が不明の子は、息子として・娘としての両方で読み、尤度を半々で平均する（以前は息子として読み、娘でしかありえない子
+            // （スプリットの父と野生型の母のルチノー）で「記録と合わない」と出していた）
+            $sexes = in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'];
+            $readings = [];
+            foreach ($sexes as $cs) {
+                $cr = $this->readRecord($cb, $cs);
+                if ($cr !== null) $readings[] = [$cr, $cs];
+            }
+            if (!$readings) continue;
+            $mate = is_array($c['mate'] ?? null) ? $this->readRecord($noWeights($c['mate']), $sex === 'male' ? 'female' : 'male') : null;
+            $kids[] = [$readings, $mate];
         }
 
         $out = [];
@@ -4144,9 +4156,11 @@ class GeneticsCalculator
                 fn($x) => json_encode(array_map(fn($o) => [$o[0][$l], $o[1][$l] ?? null], $x[1][$group])), $self['readings']))) > 1)) continue;
             $gam = fn(array $h1, array $h2) => $isZ ? GametesGenerator::generateZLinkedMale($h1, $h2) : GametesGenerator::generateAutosomal1($h1, $h2);
             // 親が渡す染色体が h と（親の既知の座位で）一致する確率
-            $fromParent = function (?array $r, string $psex, array $h) use ($group, $isZ, $loci) {
+            $fromParent = function (?array $r, string $psex, array $h) use ($group, $isZ, $loci, $self) {
                 if ($r === null) return 1.0;
-                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));
+                // 照合するのは、親でもこの個体でも既知の座位だけ。この個体の「不明」の座位に入っている値（羽色どおりの埋め合わせ）は照合に使わない
+                // （以前は使っていて、ino が不明のオスにルチノーの娘がいると「合わない」になり、相の証拠を捨てていた）
+                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l] && $self['known'][$l]));
                 if ($isZ && $psex === 'female') return $this->hapAgree($r['options'][$group][0][0], $h, $known) ? 1.0 : 0.0;
                 $p = 0.0;
                 foreach ($this->recordGameteMix($r, $group) as $key => $w) {
@@ -4161,15 +4175,18 @@ class GeneticsCalculator
                 $score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)
                        + $fromParent($sireR, 'male', $b) * $fromParent($damR, 'female', $a);
                 $gametes = $gam($a, $b);
-                foreach ($kids as [$cr, $cs, $mate]) {
-                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));
-                    if (!$known) continue;
-                    if ($i === 0) $usedKids++;
+                foreach ($kids as [$kidReadings, $mate]) {
+                    $used = false;
                     $like = 0.0;
+                    foreach ($kidReadings as [$cr, $cs]) {
+                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l] && $self['known'][$l]));
+                    if (!$known) { $like += 1.0 / count($kidReadings); continue; }
+                    $used = true;
+                    $weight = 1.0 / count($kidReadings);
                     if ($isZ && $cs === 'female') {
                         // 娘は父の Z をそのまま受け取る
                         $dz = $cr['options'][$group][0][0];
-                        foreach ($gametes as $key => $w) if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $dz, $known)) $like += $w;
+                        foreach ($gametes as $key => $w) if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $dz, $known)) $like += $weight * $w;
                     } else {
                         $pairs = [];
                         foreach ($known as $l) $pairs[$l] = $cr['alleles'][$l];
@@ -4185,7 +4202,7 @@ class GeneticsCalculator
                             if ($mateGametes === null) {
                                 $ok = true;
                                 foreach ($pairs as $l => $pair) if (!in_array($h[$l], $pair, true)) $ok = false;
-                                if ($ok) $like += $w;
+                                if ($ok) $like += $weight * $w;
                                 continue;
                             }
                             foreach ($mateGametes as $mkey => $mw) {
@@ -4199,10 +4216,13 @@ class GeneticsCalculator
                                         $ok = false;
                                     }
                                 }
-                                if ($ok) $like += $w * $mw;
+                                if ($ok) $like += $weight * $w * $mw;
                             }
                         }
                     }
+                    }
+                    if (!$used) continue;
+                    if ($i === 0) $usedKids++;
                     $score *= $like;
                 }
                 $scores[$i] = $score;
