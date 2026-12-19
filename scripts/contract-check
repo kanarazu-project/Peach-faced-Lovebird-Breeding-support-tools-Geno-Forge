@@ -30,9 +30,17 @@ effect = {}      # 約束 id → 効き目の数（mut・self）
 ng = []; rows = 0; refs = 0
 for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
     m = re.match(r'^\| ([CH]\d+) \| (.+?) \| (.*) \|\s*$', line)
-    if not m: continue
+    if not m:
+        # 約束の行らしいのに形が崩れている行（検査の欄が空・末尾の縦棒が無いなど）は、読み飛ばさずに NG（見えない約束を作らない）
+        if re.match(r'^\|\s*[CH]\d+\s*\|', line):
+            ng.append(f'NG   {doc}:{ln}: 約束の行の形が崩れている（| id | 約束 | 検査 | の3列で、検査の欄が空でないこと）: {line.strip()[:60]}')
+        continue
     rows += 1
     cid, _, col = m.groups()
+    # 種類つきの名指しらしいのに読めない印（php_test:・ref-check:名前・Php-test: など）も NG（黙って数から落とさない）
+    for tok in re.findall(r'`([^`]*)`', col):
+        if re.match(r'^\s*[A-Za-z_-]+\s*:', tok) and not re.match(r'^[a-z-]+: \S', tok):
+            ng.append(f'NG   {doc}:{ln}: {cid} の名指し「{tok}」が読めない（`種類: 名前` の形で書く）')
     found = re.findall(r'`([a-z-]+): ([^`]+)`', col)
     effect[cid] = sum(1 for k, _ in found if k in ('mut', 'self'))
     named_mut[cid] = [n for k, n in found if k == 'mut']

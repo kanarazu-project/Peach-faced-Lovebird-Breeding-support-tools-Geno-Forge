@@ -36,7 +36,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H1 | 規則表の規則は、対象の全ファイルの全箇所で検査され、当たるファイルの無い規則は不合格になる。 | `script: rule-lint` `mut: hm-rule-nofile` |
 | H2 | 検証入口（agent-check）は、一覧に書いた検査をすべて呼び、どれか1つを外すと不合格になる。 | `rule-lint: agent-wired-contract-check` `script: doc-check` `mut: hm-agent-unwired` `mut: hm-agent-list-mismatch` |
 | H3 | 実在する Skill と docs は、どれも CLAUDE.md から名指しされ、Skill は経路表で本文が届く。 | `script: route-check` `mut: hm-skill-unrouted` `mut: hm-doc-unnamed` |
-| H4 | 核契約に名指しした検査は実在し、名前を変えれば不合格になる。 | `script: contract-check` `mut: hm-contract-missing` |
+| H4 | 核契約に名指しした検査は実在し、名前を変えれば不合格になる。 | `script: contract-check` `mut: hm-contract-missing` `mut: hm-contract-malformed` |
 | H5 | 訂正の記録の各行は、昇格先まで書かれている。 | `script: doc-check` `mut: hm-corrections-empty` |
 | H6 | CI は検証入口を全量で走らせ、ブラウザ検査の SKIP を許さず、正本・検査を変えたら mutation の全量を2つのジョブで走らせる。 | `rule-lint: ci-browser-required` `rule-lint: ci-mutation-shards` `rule-lint: ci-mutation-on-genetics` `mut: hm-ci-skip-allowed` `mut: hm-ci-shards` `mut: hm-ci-mutation-trigger` |
 | H7 | 生成物（docs/compendium-errata.en.md）は、ソースから作り直した結果と一致する。 | `script: doc-check` `mut: hm-errata-edited` |
