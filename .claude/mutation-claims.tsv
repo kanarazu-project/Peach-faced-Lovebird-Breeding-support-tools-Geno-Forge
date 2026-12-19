@@ -83,3 +83,6 @@ C12	php-test: Round trip: genotype -> colour -> estimate	ペールヘッドを�
 C12	php-test: ALBS classes	優性・劣性の判定の反転
 C12	php-test: ALBS classes	定義に無い色の ALBS 名に、組み立てた英語名を入れる
 C14	php-test: UI text: the genetic numbers in the dictionary match the calculator	組換え率 cin–ino 3% → 5%
+C4	php-test: Full review of genetics.php: fixed defects stay fixed	読めない遺伝子型（無効な表記）に色を付ける（グリーンとして引く）
+C5	ref-check: 5. 性別と Z の本数が合う	子の遺伝子型の行に、反対の性別を表示する
+C11	ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる	計画の最終交配の親が生まれる割合を、半分に申告する

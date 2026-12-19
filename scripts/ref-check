@@ -109,6 +109,18 @@ fails, counts = [], defaultdict(int)
 # 不一致の数を照合の名前ごとに数える（上限なし）。詳しい行は 40 件までだが、名前ごとの要約は全部出す
 # （mutation-test は出力の行で「名指しした照合が NG を出したか」を判定するので、上限で名前が消えると誤って見逃し扱いになる）
 failed = defaultdict(int)
+# 照合の途中で参照計算が例外で止まっても、それまでに集めた不一致を出す。以前は最後にまとめて出力していたので、途中で止まると
+# 「どの照合が落ちたか」が1行も出ず、mutation-test が名指しの検査の効き目を判定できなかった（性別の表示を取り違える誤りで、
+# 多世代の参照計算が先に例外になり、「5. 性別と Z の本数が合う」の不一致が消えていた）
+import atexit
+REPORTED = [False]
+def report_collected():
+    if REPORTED[0]: return
+    REPORTED[0] = True
+    for f in fails: print('NG   ref-check: ' + f)
+    for name, k in failed.items(): print(f'NG   ref-check: {name}: 不一致 {k} 件（照合の名前ごとの要約）')
+    print('NG   ref-check: 照合の途中で止まった（上は、止まるまでに集めた不一致。止まった理由は標準エラー）', flush=True)
+atexit.register(report_collected)
 
 def check(name, ok, detail=''):
     counts[name] += 1
@@ -1335,6 +1347,7 @@ print(f'       Z の連鎖群 {len(zmales)} × {len(zh)} = {len(zmales) * len(zh
 if not quick: print(f'     （計画の確率: 下限＝上限で一点に決まったもの {tight} 件、幅が残ったもの {loose} 件）')
 print(f'     推定（見た目から遺伝子型）: {len(EST_CASES)} 件。本番が「決められない」とし、参照では1つに決まる座位（本番が慎重すぎる。NG にしない）: ' + ('、'.join(f'{l} {n}' for l, n in sorted(too_careful.items())) or 'なし'))
 print(f'     交配 {len(cexp) + gens} 組の最大差 {maxdiff:.2e}（本番の計算 {T1-T0:.0f} 秒・照合 {T2-T1:.0f} 秒・計画の再現 {time.time()-T2:.0f} 秒）')
+REPORTED[0] = True
 for f in fails: print('NG   ref-check: ' + f)
 for name, k in failed.items(): print(f'NG   ref-check: {name}: 不一致 {k} 件（照合の名前ごとの要約）')
 print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else ''))

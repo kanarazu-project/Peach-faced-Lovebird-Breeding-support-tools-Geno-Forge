@@ -26,14 +26,14 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | C1 | 確率は保存される。子の遺伝子型の確率の和は 1、オスとメスは半々で、表現型にまとめても和は変わらない。 | `ref-check: 2. 子の遺伝子型の確率の和が1` `ref-check: 3. 表現型へ集計しても確率が保たれる` `php-test: Cross table: every locus pair` `ref-check: 2・6. 子の遺伝子型の分布が参照計算と一致` |
 | C2 | 確率を黙って捨てない。一覧に載せた分と省いた分の和は 1 で、省くときは基準と省いた確率を申告する。 | `ref-check: 2・3. 既定の経路: 一覧の和 + 省いた分 = 1` `ref-check: 2・3. 既定の経路: 省くときは省いた確率を申告する` `php-test: Default calculation never drops probability silently` `ref-check: 2・3. 既定の経路: 一覧に載る遺伝子型は、正確な確率が基準以上のものちょうど` |
 | C3 | 分からないことを野生型で埋めない（Unknown ≠ Wild Type）。羽色が無い・未知の親はエラー、記録で「不明」の座位は羽色から読み、そうしたことを前提として載せる。 | `php-test: Unknown is not wild type` `php-test: Missing information is not confirmed wild type` `php-test: Bird records: loci marked unknown are unknown` `ref-check: 5・8. 成り立たない入力・分からない入力は` `php-test: Full review of genetics.php: fixed defects stay fixed` |
-| C4 | 読めない入力は計算しない。無効な表記・文字列でない値・ハプロタイプと座位ごとの値の食い違いはエラーにし、別の値に置き換えない。 | `php-test: Genotype grammar` `ref-check: 11. 表記の読み方が文法どおり` |
-| C5 | 性染色体の数が合う。メスの伴性座位はヘミ接合（Z と W）、オスに W の表記は無い。娘は父の Z をそのまま受け取る。 | `php-test: Sex-linked input` `php-test: FamilyEstimator: son of lutino dam always carries ino` `ref-check: 1・7. 配偶子の分布が参照計算と一致` `php-test: Family inference: exact posterior` `php-test: Full review of genetics.php: fixed defects stay fixed` |
+| C4 | 読めない入力は計算しない。無効な表記・文字列でない値・ハプロタイプと座位ごとの値の食い違いはエラーにし、別の値に置き換えない。 | `php-test: Genotype grammar` `ref-check: 11. 表記の読み方が文法どおり` `php-test: Full review of genetics.php: fixed defects stay fixed` |
+| C5 | 性染色体の数が合う。メスの伴性座位はヘミ接合（Z と W）、オスに W の表記は無い。娘は父の Z をそのまま受け取る。 | `php-test: Sex-linked input` `php-test: FamilyEstimator: son of lutino dam always carries ino` `ref-check: 1・7. 配偶子の分布が参照計算と一致` `php-test: Family inference: exact posterior` `php-test: Full review of genetics.php: fixed defects stay fixed` `ref-check: 5. 性別と Z の本数が合う` |
 | C6 | 連鎖は出典の組換え率で計算する。相が分からないときは並べ方を平均し、そうしたことを前提として載せる。 | `php-test: Recombination: the published rates` `php-test: Recombination: dark-blue 14%` `php-test: Phase input` `ref-check: 前提: 隣り合う座位の組換え率` `ref-check: 8. 相が分からない入力は平均で計算し` `ref-check: 12. 相の推定: 並べ方ごとの事後確率が参照計算と一致` `ref-check: 13. 相の確率を記録した親` `php-test: Linkage phase: posterior from parents and offspring` `php-test: Full review of genetics.php: fixed defects stay fixed` `ref-check: 13. 連鎖する組の不明の座位をホモで埋めても、記録の相の確率を使う` |
 | C7 | 見た目で決まらない遺伝子型を確定にしない。推定の確信度は、見た目から決まる度合いだけを表す。 | `php-test: GenotypeEstimator: confidence reflects what phenotype can determine` `php-test: Dark vs violet in the green series` `ref-check: 15. 推定の確信度 100` `php-test: Prior sensitivity` |
 | C8 | INO に隠される座位（ダーク・パイド2種・ダイリュート・ファロー2種・エッジド）は、INO の個体の見た目からは読まない。見える座位は読む。 | `php-test: INO birds:` `ref-check: 14. INO の個体のダークを不明にしたとき` `ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致` `php-test: Colour key by phenotype` |
 | C9 | 家系推定は、家系図の全員の遺伝子型の割り当てを数え上げた確率と一致する。成り立たない家系図には確率を作らず、矛盾として返す。 | `ref-check: 9. 家系推定の事後確率が総当たりと一致` `ref-check: 9. 矛盾した家系図は` `ref-check: E. 成り立たない候補が残らない` `php-test: Family inference: exact posterior` `php-test: Full review of genetics.php: fixed defects stay fixed` `ref-check: E. 決まらない遺伝子型を確定にしない` |
 | C10 | 仮定を置いて計算したときは、その前提を結果に載せる（隠れたスプリットなし・相が不明・羽色の読み方が2通り など）。 | `ref-check: 13. 記録の「不明」の座位: 前提に` `ref-check: 14. 「不明」の座位を記録の羽色から読む: 前提に載る` `php-test: Unknown is not wild type` `ref-check: 14. INO の個体のダークを不明にしたとき` `ref-check: 14. ダーク1因子のグリーンで、ダークもバイオレットも記録から決まらないとき` |
-| C11 | 計画が勧める交配は、交配計算で実際に再現でき、目標が出る。 | `ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある` `php-test: PathFinder: plans are reproduced with the calculator` `php-test: Full review of genetics.php: fixed defects stay fixed` |
+| C11 | 計画が勧める交配は、交配計算で実際に再現でき、目標が出る。 | `ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある` `php-test: PathFinder: plans are reproduced with the calculator` `php-test: Full review of genetics.php: fixed defects stay fixed` `ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる` |
 | C12 | 色の署名・色名・国際名は、見た目と1対1に対応する。 | `php-test: Signature, colour name and international name agree` `php-test: Round trip: genotype -> colour -> estimate` `php-test: ALBS classes` |
 | C13 | 遺伝の事実と判定は genetics.php にだけあり、JS は注入された表から引く。 | `script: ssot-literal-check` `script: js-check` `script: pedigree-check` `rule-lint: inject-genotype-data` `mut: hm-ssot-literal` `mut: hm-js-check` `mut: hm-pedigree-check` `mut: hm-inject` |
 | C14 | 文書と画面の文言に書いた遺伝の数字は、計算と一致する。 | `php-test: UI text: the genetic numbers in the dictionary match the calculator` `script: doc-check` `mut: hm-readme-number` `script: browser-test` `mut: hm-js-count` |
@@ -55,15 +55,12 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H15 | 検査の中で PHP の警告が出たら、その検査は不合格になる（未定義の変数などで照合が空振りしても合格にしない）。 | `script: doc-check` `mut: hm-doc-check-warning` |
 | H16 | 規則を書いた文書（CLAUDE.md・Skill・docs/ssot.md）の節は、1つ残らず台帳にあって守り方を宣言している。節を足す・本文を変えると、台帳を見直すまで不合格になる。名指しした検査は実在する。 | `script: rule-ledger` `mut: hm-ledger-edit` `mut: hm-ledger-new-section` `mut: hm-ledger-bad-check` |
 
-## 名指しから外した検査（効き目を示せていない）
+## 名指しから外している検査
 
-次の検査は scripts/ref-check に残っているが、落とす誤りを作れていないので、約束の「守る検査」には数えない（2026-12-19 の実測）。
-
-| 検査 | 外した理由 |
-|---|---|
-| `ref-check: 5. 性別と Z の本数が合う`（C5 から） | 雌雄を取り違える誤りを2通り入れても、ほかの照合か参照計算が先に止まり、この照合まで届かなかった |
-| `ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる`（C11 から） | いまある計画の誤り2個では落ちなかった。途中の世代だけを壊す誤りを作れていない |
-| `php-test: Full review of genetics.php`（C4 から） | C4 を破る誤りでは落ちない（このテストは C3・C5・C6・C9・C11 の誤りで落ちる） |
+いまは無い。落とす誤りを示せない検査は「守る検査」に名指ししない（名指しするなら、それを落とす誤りを scripts/mutation-test に足して
+.claude/mutation-claims.tsv に結ぶ）。2026-12-19 に3つを外したが、同じ日に誤りを作って戻した:
+「5. 性別と Z の本数が合う」（子の行に反対の性別を表示する誤り）・「10. 計画の各世代の親が…」（最終交配の親の割合を半分に申告する誤り）・
+C4 の「Full review of genetics.php」（読めない遺伝子型に色を付ける誤り）。
 
 ## 保証する範囲・しない範囲
 
