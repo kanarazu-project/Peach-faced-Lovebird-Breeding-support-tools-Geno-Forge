@@ -3268,6 +3268,19 @@ class GeneticsCalculator
         $hidden = array_values(array_diff(AgapornisLoci::lociHiddenByIno($geno), ['dark']));
         if ($hidden) $assumptions[] = ['code' => 'ino_hidden', 'parent' => $side, 'loci' => $hidden];
         if (AgapornisLoci::eumelaninCombination($geno)) $assumptions[] = ['code' => 'eumelanin_combination', 'parent' => $side];
+        // 見た目が同じで因子の数が違う遺伝子型がある座位（ドミナントパイドの Pi+ と PiPi）: 羽色からは色名どおりの1因子として計算する。そう申告する
+        // （PiPi の親なら子はみなパイドで、結果が変わる。以前は申告せず、申告は「隠れたスプリットなし」（劣性の話）だけだった）
+        $loci = AgapornisLoci::genotypeData()['loci'];
+        $sameLook = [];
+        foreach ($geno as $l => $v) {
+            $form = $loci[$l]['genotypes'][$v]['phenoForm'] ?? null;
+            if ($form === null || isset($lookalike[$l]) || in_array($l, $hidden, true)) continue;
+            $n = count(array_filter(AgapornisLoci::canonicalGenotypes($l)[$sex], fn($g) => ($loci[$l]['genotypes'][$g]['phenoForm'] ?? null) === $form));
+            if ($n > 1) $sameLook[] = $l;
+        }
+        if ($sameLook) $assumptions[] = ['code' => 'dominant_single_factor', 'parent' => $side, 'loci' => $sameLook];
+        // INO の色のバイオレット: INO の個体でバイオレットが見えるかは確かめられていない（docs/evidence.md 2d）。羽色からは「無し」として計算する。そう申告する
+        if (AgapornisLoci::lociHiddenByIno($geno) && !isset($byColor['violet'])) $assumptions[] = ['code' => 'ino_violet_unknown', 'parent' => $side];
         $assumptions[] = ['code' => 'no_hidden_splits', 'parent' => $side];
         return $geno;
     }

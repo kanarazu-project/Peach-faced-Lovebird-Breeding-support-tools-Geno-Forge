@@ -100,3 +100,5 @@ C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定�
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う
 C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さ欄を、交配計算で利用者の申告として読む
 C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む
+C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない
+C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力の INO の色のバイオレットを「無し」として計算したことを、前提に載せない

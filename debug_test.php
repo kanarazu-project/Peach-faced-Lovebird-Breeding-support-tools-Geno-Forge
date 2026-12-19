@@ -2332,7 +2332,7 @@ if ($runTests) {
             'unknown colour -> error colour_unknown, no results' => ($unknown['errors'][0]['code'] ?? '') === 'colour_unknown' && !$unknown['phenotype'],
             'missing colour -> error colour_missing' => ($missing['errors'][0]['code'] ?? '') === 'colour_missing' && !$missing['phenotype'],
             'fromdb without record -> error record_missing' => ($noRecord['errors'][0]['code'] ?? '') === 'record_missing',
-            'valid colours -> results + assumptions' => count($ok['phenotype']) > 0 && $asm === ['f:no_hidden_splits', 'm:ino_dark_unknown', 'm:ino_hidden', 'm:no_hidden_splits'],
+            'valid colours -> results + assumptions' => count($ok['phenotype']) > 0 && $asm === ['f:no_hidden_splits', 'm:ino_dark_unknown', 'm:ino_hidden', 'm:ino_violet_unknown', 'm:no_hidden_splits'],
             'family: bird without colour keeps every parblue genotype possible' => count($famParblue) === 6 && abs(array_sum($famParblue) - 100) < 0.5,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
@@ -3450,6 +3450,14 @@ if ($runTests) {
         $sfCodes = array_column($rSf['assumptions'] ?? [], 'code');
         $fSf = $fam(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'genotype' => $allUnknown, 'fromDB' => true]], 'sire', 'dark');
         $fSfStated = $fam(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'genotype' => [$key => []], 'fromDB' => true]], 'sire', 'dark');
+        // 羽色入力の前提の申告: ドミナントパイド（1因子と2因子が同じ見た目）は1因子として計算し、そう申告する。INO の色のバイオレットは「無し」として計算し、そう申告する。
+        // どちらでもない色（アクア）には、どちらの申告も付かない
+        $asmOf = fn(string $colour) => array_column($calc->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => $colour, 'm_mode' => 'genotype'])['assumptions'] ?? [], null, 'code');
+        $asmPied = $asmOf('pied_dom_green'); $asmCream = $asmOf('creamino'); $asmAqua = $asmOf('aqua');
+        $asmTexts = true;
+        foreach (array_keys($GLOBALS['translations'] ?? []) as $lg) {
+            foreach (['calc_dominant_single_factor', 'calc_ino_violet_unknown'] as $tk) if (empty($GLOBALS['translations'][$lg][$tk])) $asmTexts = false;
+        }
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3538,6 +3546,9 @@ if ($runTests) {
                 count($phC0) === 2 && $phC0[0] > 0.5 && $phC0[0] < 1 && $phC0 == $phC1,
             'record: a darkness field on a bird whose dark locus is recorded as unknown is not the breeder\'s statement (look-alike still averaged and declared; a stated one is kept)' =>
                 in_array('dark_or_violet', $sfCodes, true) && $fSf == [$wD => 50, $dSF => 50] && $fSfStated == [$dSF => 100],
+            'calculator: colour input declares what the look cannot tell (dominant pied computed as one factor; violet of an INO bird computed as absent), in every language' =>
+                ($asmPied['dominant_single_factor']['loci'] ?? null) === ['pied_dom'] && isset($asmCream['ino_violet_unknown'])
+                && !isset($asmAqua['dominant_single_factor']) && !isset($asmAqua['ino_violet_unknown']) && !isset($asmPied['ino_violet_unknown']) && $asmTexts,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

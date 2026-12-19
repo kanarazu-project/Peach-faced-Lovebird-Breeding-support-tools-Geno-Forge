@@ -77,6 +77,8 @@ Z染色体連鎖:
   結果の前提は assumptions に載り、画面に出る:
     no_hidden_splits  羽色からの入力は、隠れたスプリットなしと仮定
     ino_dark_unknown  INO のダークは見えないので dd と仮定
+    dominant_single_factor 羽色入力のドミナントパイドは Pi+（1因子）として計算（PiPi と同じ見た目）
+    ino_violet_unknown INO の色のバイオレットは「無し」として計算（見えるかが確かめられていない）
     ino_hidden        INO に隠されるパイド・ダイリュートなどは見えないので「持っていない」と仮定
     phase_unknown     連鎖する座位が2つ以上ヘテロで相が不明 → 並べ方を等しい重みで平均
       例: cin・ino スプリットのオス × グリーンのメス、cin-ino の娘: cis 48.5% / trans 1.5% / 不明 25%
