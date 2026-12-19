@@ -664,6 +664,41 @@ for i in range(60 if not quick else 20):
     cexp[cid] = offspring(father, read_bird(dam_in, 'female'))
     PW[cid] = bool(unknown) or absent
 
+# 同じ形の記録で、連鎖する組の中の1座位が「不明」のとき: 交配計算はその座位を羽色どおりのホモで埋める（グリーンなら野生型、
+# ルチノーなら ino）。記録の並べ方の確率は、埋めた座位の向きだけが違う並べ方どうしを足して、残りの座位の並べ方の確率として使う
+# （捨てて同じ重みに戻さない）。参照: 記録の並べ方ごとに、その座位を両方の染色体で埋めたアレルに置き換え、同じ並べ方の確率を足す
+PWH = []
+for i in range(30 if not quick else 12):
+    group = 'Z_linked'
+    loci = REF_GROUPS[group][0]
+    pairs = []
+    for l in loci:
+        a, b = rng.sample(LOCI[l]['alleles'], 2)   # 3座位ともヘテロ（記録の並べ方は 4 通り）
+        pairs.append((a, b))
+    arr = arrangements(pairs)
+    raw = [rng.random() + 0.05 for _ in arr]
+    ws = [x / sum(raw) for x in raw]
+    f1, f2 = HAP_FIELDS[group]
+    hidden = loci[i % 3]
+    colour, fill = ('lutino', 'ino') if hidden == 'ino' and i % 2 == 0 else ('green', LOCI[hidden]['wild'])
+    rec = {group: {f1: dict(zip(loci, [p[0] for p in pairs])), f2: dict(zip(loci, [p[1] for p in pairs]))},
+           PHASE_FLAG[group]: False, 'unknown_loci': [hidden],
+           'phase_weights': {group: [[dict(zip(loci, h1)), dict(zip(loci, h2)), w] for (_, h1, h2), w in zip(arr, ws)]}}
+    for l in LOCI:
+        if l not in loci: rec[l] = LOCI[l]['wild'] * 2
+    k = loci.index(hidden)
+    merged = defaultdict(float)
+    for (_, h1, h2), w in zip(arr, ws):
+        a = h1[:k] + (fill,) + h1[k + 1:]; b = h2[:k] + (fill,) + h2[k + 1:]
+        merged[tuple(sorted([a, b]))] += w
+    father = read_bird({}, 'male')
+    father[group] = [(w, a, b) for (a, b), w in merged.items()]
+    dam_in = hap_input(group, tuple(rng.choice(LOCI[l]['alleles']) for l in loci), None)
+    cid = f'pw_hom{i}'
+    creq[cid] = {'f_mode': 'fromdb', 'f_db_genotype': json.dumps(rec), 'f_db_baseColor': colour, 'm_mode': 'genotype', **{f'm_{k2}': v for k2, v in dam_in.items()}}
+    cexp[cid] = offspring(father, read_bird(dam_in, 'female'))
+    PWH.append((cid, colour, len(merged), max(merged.values())))
+
 # ================= 交配: 「不明」の座位を、記録の羽色から読む（グリーン以外の羽色を含む） =================
 # 参照: 羽色から読む遺伝子型は「その見た目になる遺伝子型のうち、変異アレルが最も少ないもの」（隠れたスプリットなし）。
 # 見た目は出典から書いた様式（REF_MODES・ref_look）だけで決め、本番の色の表は読まない。
@@ -1121,6 +1156,12 @@ for cid, has_unknown in PW.items():
     asm = R['crosses'][cid]['assumptions']
     check('13. 相の確率を記録した親: 前提に「推定した確率で平均した」と載る', 'phase_estimated' in asm and 'phase_unknown' not in asm, f'{cid} {asm}')
     check('13. 記録の「不明」の座位: 前提に「羽色どおりに埋めた」と載る', ('record_unknown_loci' in asm) == has_unknown, f'{cid} {asm}')
+for cid, colour, n, top in PWH:
+    asm = R['crosses'][cid]['assumptions']
+    check('13. 連鎖する組の不明の座位をホモで埋めても、記録の相の確率を使う: 前提に「推定した確率で平均した」と載る',
+          'phase_estimated' in asm and 'phase_unknown' not in asm and 'record_unknown_loci' in asm, f'{cid} {colour} {asm}')
+check('13. ホモで埋める例: 並べ方が2通り残り、確率が半々でない例と、ルチノー（変異のホモで埋める）の例を含む',
+      sum(1 for _, _, n, top in PWH if n == 2 and abs(top - 0.5) > 0.05) >= 5 and sum(1 for _, c, _, _ in PWH if c == 'lutino') >= 2, f'{PWH}')
 check('13. 値の書かれていない座位を不明として扱う例と、すべて書いた例の両方を含む', len(set(PW.values())) == 2, f'{PW}')
 
 # ---- 家系推定の照合 ----
