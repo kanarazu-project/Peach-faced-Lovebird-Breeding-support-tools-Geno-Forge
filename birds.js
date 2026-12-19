@@ -1159,8 +1159,8 @@ const BirdDB = {
             const eyeColor = colorDef.eye || 'black';
             // 濃さ欄は色の定義のダークから（GENOTYPE_DATA.darknessByDark）。以前は名前の文字列から推し量り、
             // バイオレットの色（ダークなし）をダーク1因子にしていた
-            const defDark = (GenoData.colorGenotype(colorKey, sex) || {}).dark;
-            const darkness = defDark ? (((GenoData.data() || {}).darknessByDark || {})[defDark] || 'none') : 'none';
+            // 全座位が不明の個体なので、濃さ欄は申告なし（'none'）。以前は色の定義のダークから sf / df を書き、申告として読まれていた
+            const darkness = 'none';
             // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの旧い記録」
             // として全座位を野生型で計算していた: ルチノーがグリーンになる）
             const unknownAll = { [(GenoData.data() || {}).recordUnknownLoci]: Object.keys((GenoData.data() || {}).loci || {}) };
@@ -1508,6 +1508,11 @@ const BirdDB = {
         if (!bird.observed) {
             bird.observed = this.inferObservedFromPhenotype(bird.phenotype, bird.genotype);
         }
+        // 保存済みの記録の修復: ダークが「不明」なのに濃さ欄が sf / df の個体は、以前の登録画面が色名から書き込んだもの。申告なしに戻す
+        const unknownList = bird.genotype && bird.genotype[(GenoData.data() || {}).recordUnknownLoci];
+        if (Array.isArray(unknownList) && unknownList.includes('dark') && bird.observed && ['sf', 'df'].includes(bird.observed.darkness)) {
+            bird.observed.darkness = 'none';
+        }
 
         if (!bird.pedigree) {
             bird.pedigree = this.createEmptyPedigree();
@@ -1644,7 +1649,10 @@ const BirdDB = {
         }
         return {
             genotype,
-            observed: { baseColor: colour, eyeColor: def.eye || 'black', darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }
+            // 濃さ欄（sf / df）は「利用者がダークの因子数を申告した」印。ダークを遺伝子型で入力したときだけ書く。ダークが不明なら 'none'
+            // （以前は色名から書き込み、ダークグリーンで登録した個体の「ダーク1因子かバイオレット1因子か」の紛れの扱いが外れていた）
+            observed: { baseColor: colour, eyeColor: def.eye || 'black',
+                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }
         };
     },
 

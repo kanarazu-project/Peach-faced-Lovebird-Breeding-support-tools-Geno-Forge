@@ -120,7 +120,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
         if (Array.isArray(unk) && unk.length === Object.keys(D.loci).length) {
           const def = GenoData.colorGenotype(k, bird.sex);
           if (!def) out.push(`デモ ${bird.name}（全座位不明）の羽色 ${k} から遺伝子型を読めない`);
-          else if ((D.darknessByDark[def.dark || GenoData.wildGenotype('dark')] || 'none') !== bird.observed.darkness) out.push(`デモ ${bird.name} の濃さ ${bird.observed.darkness} が羽色と合わない`);
+          else if (bird.observed.darkness !== 'none') out.push(`デモ ${bird.name}（ダーク不明）の濃さ欄が ${bird.observed.darkness}（申告なしの none のはず。sf / df は利用者の申告として読まれる）`);
           continue;
         }
         if (!Object.keys(D.loci).some(l => g[l] !== undefined) && !g.Z_linked) out.push(`デモ ${bird.name} の遺伝子型が空で、不明の一覧も無い（交配計算で全座位が野生型になる）`);

@@ -3443,6 +3443,13 @@ if ($runTests) {
             'phase_known_autosomal_1' => true, 'violet' => $wV, $key => []]];
         $phC0 = $phProbs($calc->phasePosterior($phX, $phS, $phM), 'autosomal_1');
         $phC1 = $phProbs($calc->phasePosterior($phX, $phSw, $phM), 'autosomal_1');
+        // 記録がダークを「不明」としている個体の濃さ欄（sf）は、利用者の申告として読まない（以前の登録画面が色名から書き込んでいた値）:
+        // 交配計算は紛れの2通りを平均して申告し、家族推定は Dd で確定にしない
+        $allUnknown = [$key => array_keys(AgapornisLoci::LOCI)];
+        $rSf = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($allUnknown), 'f_db_baseColor' => 'darkgreen', 'f_db_darkness' => 'sf', 'm_mode' => 'genotype', 'no_filter' => 1]);
+        $sfCodes = array_column($rSf['assumptions'] ?? [], 'code');
+        $fSf = $fam(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'genotype' => $allUnknown, 'fromDB' => true]], 'sire', 'dark');
+        $fSfStated = $fam(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'genotype' => [$key => []], 'fromDB' => true]], 'sire', 'dark');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3529,6 +3536,8 @@ if ($runTests) {
                 count($phB) === 2 && abs($phB[0] - 0.97) < 1e-9 && $phB == $phBf,
             'phase: a relative\'s estimated phase probabilities are not used as evidence (no double counting)' =>
                 count($phC0) === 2 && $phC0[0] > 0.5 && $phC0[0] < 1 && $phC0 == $phC1,
+            'record: a darkness field on a bird whose dark locus is recorded as unknown is not the breeder\'s statement (look-alike still averaged and declared; a stated one is kept)' =>
+                in_array('dark_or_violet', $sfCodes, true) && $fSf == [$wD => 50, $dSF => 50] && $fSfStated == [$dSF => 100],
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

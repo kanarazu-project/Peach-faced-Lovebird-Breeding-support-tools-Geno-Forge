@@ -81,6 +81,8 @@ MUTANTS = [
     ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l] && $self['known'][$l]));", "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));", ['C6']),
     ('相の推定で、性別不明の子を息子として読む', "            $sexes = in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'];", "            $sexes = [($cb['sex'] ?? '') === 'female' ? 'female' : 'male'];", ['C6']),
     ('相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う', "            if (is_array($rec['genotype'] ?? null)) unset($rec['genotype'][AgapornisLoci::RECORD_PHASE_WEIGHTS]);\n", '', ['C6']),
+    ('記録がダークを不明としている個体の濃さ欄を、交配計算で利用者の申告として読む', "            in_array('dark', $unknown, true) ? '' : (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);", "            (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);", ['C7']),
+    ('記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む', "        if (is_array($unknown) && in_array('dark', $unknown, true)) unset($pheno['darkness']);\n", '', ['C7']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 ALL_MUTANTS = list(MUTANTS)   # 組に分ける前の全部（表の照合に使う）

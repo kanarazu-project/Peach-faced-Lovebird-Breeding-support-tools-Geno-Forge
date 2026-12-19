@@ -2524,16 +2524,29 @@ class FamilyEstimatorV3
     {
         $birds = array_filter($this->familyMap, fn($b, $k) => $k !== 'offspring' && is_array($b), ARRAY_FILTER_USE_BOTH);
         foreach (array_merge(array_values($birds), array_values($this->familyMap['offspring'] ?? [])) as $b) {
-            if (is_array($b) && is_array($b['phenotype'] ?? null) && AgapornisLoci::violetLookalike($b['phenotype']) !== null) return true;
+            if (is_array($b) && AgapornisLoci::violetLookalike($this->phenotypeOf($b)) !== null) return true;
         }
         return false;
+    }
+
+    /**
+     * 個体の見た目（羽色・濃さ欄）。記録が「ダークは不明」と言っている個体の濃さ欄（sf / df）は、利用者の申告として使わない:
+     * 登録画面は以前、ダークが不明の個体にも色名から濃さを書き込んでいた（ダークグリーン → sf）。それを申告として読むと、
+     * 「ダーク1因子かバイオレット1因子か」の紛れの扱いが外れ、Dd で確定になっていた
+     */
+    private function phenotypeOf(array $bird): array
+    {
+        $pheno = is_array($bird['phenotype'] ?? null) ? $bird['phenotype'] : [];
+        $unknown = $bird['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        if (is_array($unknown) && in_array('dark', $unknown, true)) unset($pheno['darkness']);
+        return $pheno;
     }
 
     /** その位置の個体の羽色が紛れる見た目なら、ありうる（ダーク, バイオレット）の組の一覧（色名どおりと、もう一方）。でなければ null */
     private function jointReadings(string $pos): ?array
     {
-        $pheno = ($this->getBirdAt($pos) ?? [])['phenotype'] ?? null;
-        if (!is_array($pheno)) return null;
+        $pheno = $this->phenotypeOf($this->getBirdAt($pos) ?? []);
+        if (!$pheno) return null;
         $other = AgapornisLoci::violetLookalike($pheno);
         if ($other === null) return null;
         $def = AgapornisLoci::COLOR_DEFINITIONS[strtolower((string)($pheno['baseColor'] ?? ''))]['genotype'] ?? [];
@@ -2687,7 +2700,7 @@ class FamilyEstimatorV3
             $this->inputIssues[] = ['position' => $pos, 'locus' => $locusKey, 'value' => $known];
         }
 
-        $pheno = $bird['phenotype'] ?? [];
+        $pheno = $this->phenotypeOf($bird);
         if ($locusKey === 'dark') {
             $darks = AgapornisLoci::darkGenotypesOfPhenotype($pheno);
             if ($darks === null) return null;
@@ -3925,7 +3938,9 @@ class GeneticsCalculator
         $colourAssumptions = [];
         $readings = null;
         $colour = $this->phenotypeToGenotype(
-            (string)($input[$side . '_db_baseColor'] ?? ''), (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);
+            (string)($input[$side . '_db_baseColor'] ?? ''),
+            // 記録がダークを「不明」としているなら、濃さ欄は利用者の申告ではない（登録画面が色名から書き込んでいた値）ので使わない
+            in_array('dark', $unknown, true) ? '' : (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);
         if ($colour === null) return null;
         // 記録で分かっている座位と食い違う読み方を除く（どれも合わなければ色名どおりの読み方で埋める）
         $differ = array_keys(array_filter($colour, fn($v, $l) => count(array_unique(array_map(fn($x) => $x[1][$l], $readings))) > 1, ARRAY_FILTER_USE_BOTH));

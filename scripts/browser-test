@@ -138,6 +138,9 @@ const base = process.env.BASE, ng = [];
       const rec = (known, colour) => BirdDB.recordFromForm(known, unk.filter(l => !(l in known)), 'female', colour);
       out.lookalike = [
         !rec({}, 'darkgreen').error,
+        // 濃さ欄（sf / df）は、ダークを遺伝子型で入力したときだけ書く。ダークが不明の登録では 'none'（色名から書き込むと、利用者の申告として読まれる）
+        rec({}, 'darkgreen').observed.darkness === 'none' && rec({}, 'olive').observed.darkness === 'none',
+        rec({ dark: 'Dd' }, 'darkgreen').observed.darkness === 'sf',
         !rec({ dark: 'dd' }, 'darkgreen').error && rec({ dark: 'dd' }, 'darkgreen').observed.darkness === 'none',
         !rec({ violet: 'Vv' }, 'darkgreen').error,
         rec({ dark: 'Dd', violet: 'Vv' }, 'darkgreen').error === 'reg_color_conflict',

@@ -39,3 +39,4 @@ hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; bash scripts
 hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	本文が、台帳に載せたときから変わっている
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
+hm-darkness-from-colour	C13	bash scripts/browser-test	birds.js	                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }	                darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }	ダークグリーンの羽色の照合
