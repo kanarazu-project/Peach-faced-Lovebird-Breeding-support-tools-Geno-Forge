@@ -3559,7 +3559,11 @@ class GeneticsCalculator
                     // 「不明」を持たない旧い記録。入力しなかった座位は野生型として保存されている
                     $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
                 } else {
-                    $unknown = array_values(array_intersect(array_keys(self::LOCUS_FIELDS), $unknown));
+                    // 「不明」の一覧を持つ記録で、値がどこにも書かれていない座位は、一覧に無くても不明として扱う（野生型で埋めない）。
+                    // 以前は野生型で埋めていたため、羽色が2通りに読める記録（ダーク1因子かバイオレット1因子か）で violet の欄が無いと、
+                    // バイオレットの読み方が「グリーン」になり、バイオレットの子が結果から消えていた
+                    $unknown = array_values(array_filter(array_keys(self::LOCUS_FIELDS),
+                        fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));
                     if ($unknown) {
                         $alternatives = $this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions);
                         if ($alternatives === null) return null;
@@ -3835,6 +3839,19 @@ class GeneticsCalculator
         if (!is_array($r[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null)) $r[AgapornisLoci::RECORD_PHASE_WEIGHTS] = [];
         $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
         return $r;
+    }
+
+    /** 記録（入力元の表）に、その座位の値が何か書かれているか（座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプ）。無効な値も「書かれている」 */
+    private function recordHasLocus(array $raw, string $locus): bool
+    {
+        $keys = [$locus, self::LOCUS_FIELDS[$locus] ?? $locus];
+        foreach (AgapornisLoci::genotypeData()['uiKeys'] as $key => $l) if ($l === $locus) $keys[] = $key;
+        foreach ($keys as $k) if (isset($raw[$k]) && $raw[$k] !== '') return true;
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) {
+            if (!in_array($locus, $cfg['loci'], true) || !isset($raw[$g]) || !is_array($raw[$g])) continue;
+            foreach (self::LINKED_INPUT[$g]['fields'] as $f) if (isset($raw[$g][$f][$locus])) return true;
+        }
+        return false;
     }
 
     /** 記録（入力元の表）に書かれた座位の遺伝子型（正規の表記）。座位名・欄名・登録画面の欄のキー・連鎖する組のハプロタイプの順に探す。無ければ null */

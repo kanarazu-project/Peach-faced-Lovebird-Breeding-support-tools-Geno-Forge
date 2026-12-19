@@ -600,13 +600,20 @@ for i in range(60 if not quick else 20):
            PHASE_FLAG[group]: False, 'unknown_loci': unknown,
            'phase_weights': {group: [[dict(zip(loci, h1)), dict(zip(loci, h2)), w] for (_, h1, h2), w in zip(arr, ws)]}}
     for l in unknown: rec[l] = rng.choice(LOCI[l]['alleles']) * 2   # 「不明」の座位に入っている値は使わない（羽色で埋める）
+    # 「不明」の一覧を持つ記録では、値の書かれていない座位も不明として扱う取り決め（野生型で埋めない）。
+    # 一覧に無い座位は、半分の例では野生型を書き（確かめた野生型）、半分の例では書かない（不明 → 羽色のグリーンから読み、前提に載る）
+    absent = False
+    for l in LOCI:
+        if l in loci or l in unknown: continue
+        if rng.random() < 0.5 or i % 2 == 0: rec[l] = LOCI[l]['wild'] * 2
+        else: absent = True
     father = read_bird({}, 'male')
     father[group] = [(w, h1, h2) for (_, h1, h2), w in zip(arr, ws)]
     dam_in = hap_input(group, tuple(rng.choice(LOCI[l]['alleles']) for l in loci), None if group == 'Z_linked' else tuple(rng.choice(LOCI[l]['alleles']) for l in loci))
     cid = f'pw_rec{i}'
     creq[cid] = {'f_mode': 'fromdb', 'f_db_genotype': json.dumps(rec), 'f_db_baseColor': 'green', 'm_mode': 'genotype', **{f'm_{k}': v for k, v in dam_in.items()}}
     cexp[cid] = offspring(father, read_bird(dam_in, 'female'))
-    PW[cid] = bool(unknown)
+    PW[cid] = bool(unknown) or absent
 
 # ================= 交配: 「不明」の座位を、記録の羽色から読む（グリーン以外の羽色を含む） =================
 # 参照: 羽色から読む遺伝子型は「その見た目になる遺伝子型のうち、変異アレルが最も少ないもの」（隠れたスプリットなし）。
@@ -1065,6 +1072,7 @@ for cid, has_unknown in PW.items():
     asm = R['crosses'][cid]['assumptions']
     check('13. 相の確率を記録した親: 前提に「推定した確率で平均した」と載る', 'phase_estimated' in asm and 'phase_unknown' not in asm, f'{cid} {asm}')
     check('13. 記録の「不明」の座位: 前提に「羽色どおりに埋めた」と載る', ('record_unknown_loci' in asm) == has_unknown, f'{cid} {asm}')
+check('13. 値の書かれていない座位を不明として扱う例と、すべて書いた例の両方を含む', len(set(PW.values())) == 2, f'{PW}')
 
 # ---- 家系推定の照合 ----
 for name, (locus, alleles, sl, people, target, _) in FAM.items():
