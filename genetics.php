@@ -3783,6 +3783,7 @@ class GeneticsCalculator
                 [$f1, $f2] = self::LINKED_INPUT[$group]['fields'];
                 $al = $data['loci'][$locus]['genotypes'][$reading[$locus]]['alleles'];
                 if (count($al) === 2 && $al[0] !== $al[1]) { $r = $this->placeHetInStore($r, $group, $locus, $al); continue; }
+                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);
                 if (isset($r[$group][$f1]) && is_array($r[$group][$f1])) $r[$group][$f1][$locus] = $al[0];
                 if (isset($r[$group][$f2]) && is_array($r[$group][$f2])) $r[$group][$f2][$locus] = $al[0];
             }
@@ -3837,6 +3838,41 @@ class GeneticsCalculator
         $r[$cfg['flag']] = false;
         unset($r[$cfg['phase']]);
         if (!is_array($r[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null)) $r[AgapornisLoci::RECORD_PHASE_WEIGHTS] = [];
+        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
+        return $r;
+    }
+
+    /**
+     * 記録のハプロタイプの1座位をホモ（両方の染色体に同じアレル）で埋めるとき（fillUnknownFromColour）、記録にある並べ方の確率を、
+     * 残りの座位の並べ方の確率へまとめ直す（その座位の向きだけが違う並べ方の確率を足す）。以前は並べ方の数が合わなくなって確率を捨て、
+     * 残りの座位の相を「不明・同じ重み」に戻していた（例: シナモンとオパーリンが同じ Z にある確率 90% の記録が 50% になった）。
+     * 記録の確率が、埋める前の並べ方と1対1に対応しなければ何もしない（parentFromRaw が確率を使わない）。
+     */
+    private function collapsePhaseWeights(array $r, string $group, string $locus, string $allele): array
+    {
+        $cfg = self::LINKED_INPUT[$group];
+        [$f1, $f2] = $cfg['fields'];
+        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
+        $stored = $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null;
+        $store = $r[$group] ?? null;
+        if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || !is_array($store[$f2])) return $r;
+        foreach ($loci as $l) if (!isset($store[$f1][$l], $store[$f2][$l])) return $r;
+        $hap = fn(array $h) => array_combine($loci, array_map(fn($l) => (string)($h[$l] ?? ''), $loci));
+        $h1 = $hap($store[$f1]); $h2 = $hap($store[$f2]);
+        $old = $this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci));
+        $w = $this->recordedPhaseWeights($stored, $old);
+        if ($w === null) return $r;
+        $key = function ($a, $b) { $k = [json_encode($this->sortedHap($a)), json_encode($this->sortedHap($b))]; sort($k); return implode('/', $k); };
+        $byKey = [];
+        foreach ($old as $i => [$a, $b]) {
+            $a[$locus] = $allele; $b[$locus] = $allele;
+            $byKey[$key($a, $b)] = ($byKey[$key($a, $b)] ?? 0) + $w[$i];
+        }
+        $h1[$locus] = $allele; $h2[$locus] = $allele;
+        $rows = [];
+        foreach ($this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci)) as [$a, $b]) {
+            $rows[] = [$a, $b, $byKey[$key($a, $b)] ?? 0.0];
+        }
         $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
         return $r;
     }
