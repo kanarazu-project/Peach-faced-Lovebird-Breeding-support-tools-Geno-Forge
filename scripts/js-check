@@ -11,6 +11,9 @@
 #  10. planner.js  目標は見た目の完全一致: 色の定義どおりの親（連鎖する組に二重ヘテロを持たない）のランダムな組で、
 #                 目標の色の確率が PHP の calculateOffspring（色キー）と一致する。ルチノー × ルチノー → グリーンは 0
 #   6. birds.js  composeColorName: 定義に無い組み合わせの色名が PHP の generateColorName と一致する（日本語・英語）
+#  11. planner.js  多世代の計画（planMultiGeneration）: 「1世代で作出可能」は、目標の色の確率が 0 より大きいペアが実在するときだけ。
+#                 出ないときは 2 世代以上とし、最終世代の確率を出さない（作り物の数字を出さない）。「未保有」のアレルは手持ちのどの個体にも無く、
+#                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -180,6 +183,80 @@ else {
   const vC = G.colorGenotype('violet_' + 'aqua', 'male') || {};
   const keyed = B.migrateBird({ sex: 'male', observed: { baseColor: 'green' }, pedigree: {}, genotype: { Z_linked: { Z1: {}, Z2: {} }, violet: G.wildGenotype('violet'), vio: vC.violet || G.carrier('violet', 'VV') } });
   check(keyed.genotype.vio === undefined && !G.isWild('violet', keyed.genotype.violet), `migrateBird: form key vio moved to violet (${JSON.stringify(keyed.genotype.violet)})`);
+}
+// 11. 多世代の計画: 言い切ること（1世代で出る・未保有・手持ちにある）が、交配表の実計算と手持ちの記録に合う
+{
+  const G = ctx.$G, B = ctx.$B, P = ctx.$P;
+  const keep = [B.getAllBirds, B.getBird];
+  const read = (b, locus) => B.locusGenotype(b.genotype, locus, b.sex);
+  const holds = (stock, locus, allele) => stock.some(b => (G.alleles(locus, read(b, locus)) || []).includes(allele));
+  const verify = (title, stock, targetKey) => {
+    B.getAllBirds = () => stock; B.getBird = id => stock.find(b => b.id === id) || null;
+    const target = D.targets[targetKey], plan = P.planMultiGeneration(targetKey);
+    const males = stock.filter(b => b.sex === 'male'), females = stock.filter(b => b.sex === 'female');
+    const best = Math.max(0, ...males.flatMap(m => females.map(f => P.calculateTargetProbability(m, f, target))));
+    if (plan.error) { check(plan.generations === undefined, `${title}: 誤りの返り値に計画が載っている`); return null; }
+    const a = plan.analysis, final = plan.generations.find(g => g.genNumber === 1);
+    check(a.canProduceInOneGen === (best > 0), `${title}: 1世代で出る=${a.canProduceInOneGen}、実際のペアの最大の確率 ${best}`);
+    check(!!final && final.pairings.length > 0, `${title}: 最終世代が無い`);
+    if (best > 0) {
+      check(plan.totalGenerations === 1 && a.missing.length === 0, `${title}: 1世代で出るのに 不足 ${JSON.stringify(a.missing.map(m => m.locus))}・世代数 ${plan.totalGenerations}`);
+      for (const p of (final || {}).pairings || []) check(!p.male.isPlanned && p.probability > 0 && Math.abs(p.probability - P.calculateTargetProbability(p.male, p.female, target)) < 1e-9,
+        `${title}: 最終世代のペア ${p.male.name} × ${p.female.name} の確率 ${p.probability} が実計算と違う`);
+    } else {
+      check(plan.totalGenerations >= 2, `${title}: 出ないのに世代数 ${plan.totalGenerations}`);
+      for (const g of plan.generations) for (const p of g.pairings || []) {
+        if (p.male && p.male.isPlanned) check(p.probability === null, `${title}: まだ居ない個体どうしの組に確率 ${p.probability} を出している`);
+      }
+      check(a.missing.length > 0 || a.combinationOnly === true, `${title}: 出ない理由（不足の座位・組み合わせ）が1つも無い`);
+      for (const m of a.missing) {
+        check((m.alleles || []).length > 0, `${title}: ${m.locus} の不足に、要るアレルが載っていない`);
+        for (const al of m.alleles || []) check(holds(stock, m.locus, al) === (m.status !== 'absent'), `${title}: ${m.locus} の ${al} は「${m.status}」だが、手持ちに${holds(stock, m.locus, al) ? 'ある' : '無い'}`);
+      }
+    }
+    return plan;
+  };
+  // デモの個体（伴性の座位は Z の中にだけ書かれている）の組で総当たり
+  const demo = B.generateDemoBirds();
+  const males = demo.filter(b => b.sex === 'male'), females = demo.filter(b => b.sex === 'female');
+  const colorOf = b => B.colorKeyOf(Object.fromEntries(Object.keys(D.loci).map(l => [l, read(b, l)])));
+  const basics = Object.keys(D.targets).filter(k => D.targets[k].tier === 1);
+  let stocks = 0, oneGen = 0, absent = 0, inStock = 0;
+  males.forEach((m, i) => {
+    const f = females[(i * 7 + 3) % females.length], m2 = males[(i * 5 + 1) % males.length], f2 = females[(i * 11 + 2) % females.length];
+    for (const stock of [[m, f], [m, m2, f, f2]]) for (const t of new Set([colorOf(m), colorOf(f), colorOf(f2), basics[(i * 13) % basics.length], basics[(i * 29 + 7) % basics.length]])) {
+      if (!D.targets[t]) continue;
+      const plan = verify(`planner 計画 [${stock.map(b => b.name).join(', ')}] → ${t}`, stock, t);
+      if (!plan) continue;
+      stocks++; if (plan.analysis.canProduceInOneGen) oneGen++;
+      for (const x of plan.analysis.missing) x.status === 'absent' ? absent++ : inStock++;
+    }
+  });
+  check(stocks > 200 && oneGen > 20 && absent > 20 && inStock > 20, `planner 計画: 照合の対象が足りない（${stocks} 件、1世代 ${oneGen}、未保有 ${absent}、手持ちにある ${inStock}）`);
+  // 決まった例（色の定義の遺伝子型から作る）
+  const bird = (id, sex, color) => ({ id, name: id, sex, genotype: G.colorGenotype(color, sex), observed: { baseColor: color }, pedigree: {} });
+  const one = (title, stock, t, expect) => {
+    const plan = verify('planner 計画 ' + title, stock, t);
+    const got = plan ? [plan.analysis.canProduceInOneGen, plan.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',')] : ['error'];
+    check(JSON.stringify(got) === JSON.stringify(expect), `planner 計画 ${title}: ${JSON.stringify(got)}（期待 ${JSON.stringify(expect)}）`);
+  };
+  one('ルチノーのメス × グリーンのオス → ルチノー', [bird('m', 'male', 'green'), bird('f', 'female', 'lutino')], 'lutino', [false, 'ino:needs_generation']);
+  one('ルチノーのオス × グリーンのメス → ルチノー', [bird('m', 'male', 'lutino'), bird('f', 'female', 'green')], 'lutino', [true, '']);
+  one('アクアのオス × グリーンのメス → ターコイズ', [bird('m', 'male', 'aqua'), bird('f', 'female', 'green')], 'turquoise', [false, 'parblue:absent']);
+  one('アクア × アクア → アクア', [bird('m', 'male', 'aqua'), bird('f', 'female', 'aqua')], 'aqua', [true, '']);
+  one('オリーブ × オリーブ → ダークグリーン', [bird('m', 'male', 'olive'), bird('f', 'female', 'olive')], 'darkgreen', [false, 'dark:absent']);
+  one('オパーリンのオス × シナモンのメス → オパーリンシナモン', [bird('m', 'male', 'opaline_green'), bird('f', 'female', 'cinnamon_green')], 'opaline_cinnamon_green', [false, 'cinnamon:needs_generation']);
+  // 座位ごとには出るのに、全部そろった子を出すペアが無い手持ち（アクアどうし・ルチノーどうし → クリーミノ）
+  {
+    const stock = [bird('m1', 'male', 'aqua'), bird('f1', 'female', 'aqua'), bird('m2', 'male', 'lutino'), bird('f2', 'female', 'lutino')];
+    const plan = verify('planner 計画 アクアの組とルチノーの組 → クリーミノ', stock, 'creamino');
+    const mid = plan && plan.generations.find(g => g.genNumber === 2);
+    check(!!plan && plan.analysis.canProduceInOneGen === false && plan.analysis.combinationOnly === true && plan.analysis.missing.length === 0,
+      `planner 計画 組み合わせだけが足りない手持ち: ${plan && JSON.stringify([plan.analysis.canProduceInOneGen, plan.analysis.combinationOnly, plan.analysis.missing.length])}`);
+    check(!!mid && mid.pairings.some(p => p.male && p.female) && mid.pairings.every(p => p.probability === null),
+      `planner 計画 組み合わせの世代: 実在のペアを挙げ、2座位をまたぐ確率は出さない（${mid && JSON.stringify(mid.pairings.map(p => p.probability))}）`);
+  }
+  [B.getAllBirds, B.getBird] = keep;
 }
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);

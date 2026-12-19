@@ -343,8 +343,9 @@ const BreedingPlanner = {
 
         // 常染色体遺伝子
         for (const [locus, vals] of Object.entries(target.required)) {
-            if (vals.includes(GenoData.canonical(locus, geno[locus]))) score += 100;
-            else if (geno[locus] && !GenoData.isWild(locus, geno[locus])) score += 50;
+            const v = this._locusGenotype(geno, locus, bird.sex);
+            if (vals.includes(v)) score += 100;
+            else if (!GenoData.isWild(locus, v)) score += 50;
         }
 
         // v7.3.19: 伴性遺伝子 - Z_linked形式対応 + アレル互換性チェック
@@ -372,11 +373,7 @@ const BreedingPlanner = {
         const mGeno = male.genotype || {}, fGeno = female.genotype || {};
         // 目標の色は見た目の完全一致（target.allowed: 座位ごとに目標と同じ見た目の遺伝子型。genetics.php が作る）。
         // allowed が無い目標（旧い形）だけ、必要な座位（required / slr）で判定する
-        let want = target.allowed;
-        if (!want) {
-            want = { ...target.required };
-            for (const [slrKey, vals] of Object.entries(target.slr)) want[this._slrLocus(slrKey)] = vals;
-        }
+        const want = this._want(target);
 
         const groups = (typeof LINKED_CROSS_TABLE !== 'undefined') ? Object.keys(LINKED_CROSS_TABLE) : [];
         const linked = new Set(groups.flatMap(g => GenoData.linkedGroup(g).loci));
@@ -409,6 +406,17 @@ const BreedingPlanner = {
             max: Math.max(...values.map(x => x.v)),
             phaseUnknown: values.length > 1
         };
+    },
+
+    /**
+     * 目標の色の、座位ごとの「見た目が目標と同じ遺伝子型」（target.allowed。genetics.php が作る）。
+     * allowed が無い目標（旧い形）だけ、必要な座位（required / slr）で代える
+     */
+    _want(target) {
+        if (target.allowed) return target.allowed;
+        const want = { ...target.required };
+        for (const [slrKey, vals] of Object.entries(target.slr || {})) want[this._slrLocus(slrKey)] = vals;
+        return want;
     },
 
     /** 個体の座位の遺伝子型（記録の読み方は BirdDB.locusGenotype） */
@@ -634,10 +642,14 @@ const BreedingPlanner = {
     // ========================================
 
     /**
-     * v7.1: 目標に必要な遺伝子と現在のストック差分を分析
-     * @param {string} targetKey - 目標色キー
-     * @param {Array} birds - 登録鳥リスト
-     * @returns {Object} { required, available, missing, canProduceInOneGen }
+     * 目標の色と、いまの手持ちの個体との差。数え方はすべて交配表（CROSS_TABLE・LINKED_CROSS_TABLE）の実計算で、
+     * 記録は BirdDB.locusGenotype で読む（座位ごとの形・ハプロタイプの形のどちらでも同じ）。
+     *   canProduceInOneGen  どれかのオス × メスで、子が目標の色になる確率が 0 より大きい
+     *   missing             どのペアでも、その座位だけを見ても目標の遺伝子型の子が出ない座位
+     *     status 'absent'           目標の遺伝子型に要るアレルが、手持ちのどの個体にも無い（導入が要る）
+     *     status 'needs_generation' アレルは手持ちにあるが、いまのペアからは出ない（間に1世代以上が要る）
+     *   maxGenerationsNeeded 1（1世代で出る）か 2（2世代以上。下限であって、見積もりではない）
+     * @returns {Object} { target, want, missing, canProduceInOneGen, maxGenerationsNeeded, ... }
      */
     analyzeGeneGap(targetKey, birds) {
         let target = this.TARGET_REQUIREMENTS[targetKey];
@@ -645,132 +657,51 @@ const BreedingPlanner = {
             target = this.generateRequirementsFromMaster(targetKey);
         }
         if (!target) {
-            // v7.3.12: より詳細なエラーメッセージ
             if (typeof COLOR_MASTER === 'undefined') {
                 console.error('[Planner] COLOR_MASTER is undefined');
                 return { error: this._t('bp_color_master_undefined', 'System error: COLOR_MASTER not loaded') };
             }
-            if (!COLOR_MASTER[targetKey]) {
-                console.error('[Planner] Unknown target key:', targetKey, '- Available keys sample:', Object.keys(COLOR_MASTER).slice(0, 5));
-                return { error: this._t('bp_unknown_target', 'Unknown target') + ': ' + targetKey };
-            }
-            return { error: this._t('bp_unknown_target', 'Unknown target') };
+            return { error: this._t('bp_unknown_target', 'Unknown target') + (COLOR_MASTER[targetKey] ? '' : ': ' + targetKey) };
         }
 
-        const required = { ...target.required };
-        const slr = { ...target.slr };
-
-        // 現在のストックで利用可能な遺伝子を収集
-        const available = { autosomal: {}, slr: {} };
+        const want = this._want(target);
         const males = birds.filter(b => b.sex === 'male');
         const females = birds.filter(b => b.sex === 'female');
+        const read = (b, locus) => this._locusGenotype(b.genotype || {}, locus, b.sex === 'female' ? 'female' : 'male');
+        const allelesOf = (locus, g) => (GenoData.alleles(locus, g) || []).filter(a => a !== 'W');
 
-        // 常染色体遺伝子
-        for (const [locus, vals] of Object.entries(required)) {
-            available.autosomal[locus] = { homozygous: [], heterozygous: [], absent: [] };
-
-            birds.forEach(b => {
-                const geno = b.genotype || {};
-                const val = GenoData.canonical(locus, geno[locus]);
-
-                if (vals.includes(val)) {
-                    available.autosomal[locus].homozygous.push(b);
-                } else if (!GenoData.isWild(locus, val)) {
-                    // ヘテロまたはスプリット
-                    available.autosomal[locus].heterozygous.push(b);
-                } else {
-                    available.autosomal[locus].absent.push(b);
-                }
-            });
-        }
-
-        // v7.3.19: 伴性遺伝子 - Z_linked形式対応 + アレル互換性チェック
-        for (const [locus, vals] of Object.entries(slr)) {
-            available.slr[locus] = { expressed: [], split: [], absent: [] };
-
-            birds.forEach(b => {
-                const geno = b.genotype || {};
-                const val = this.getSLRGenotypeFromZLinked(geno, locus, b.sex);
-
-                if (vals.includes(val)) {
-                    available.slr[locus].expressed.push(b);
-                } else if (this.isCompatibleSplit(val, vals, locus)) {
-                    // v7.3.19: スプリットが目標アレルと互換性がある場合のみカウント
-                    // (例: pld目標に対してino保有は不可、pld保有のみ可)
-                    available.slr[locus].split.push(b);
-                } else {
-                    available.slr[locus].absent.push(b);
-                }
-            });
-        }
-
-        // 不足している遺伝子を特定
         const missing = [];
-
-        for (const [locus, vals] of Object.entries(required)) {
-            const avail = available.autosomal[locus];
-            if (avail.homozygous.length === 0) {
-                const hasHetero = avail.heterozygous.length > 0;
-                missing.push({
-                    type: 'autosomal',
-                    locus,
-                    required: vals,
-                    status: hasHetero ? 'heterozygous_only' : 'absent',
-                    heteroCount: avail.heterozygous.length,
-                    // Dd × Dd で 25% DD が出る → 2世代で可能
-                    generationsNeeded: hasHetero ? 1 : 2
-                });
-            }
+        for (const [locus, vals] of Object.entries(want)) {
+            const ready = males.some(m => females.some(f => ['male', 'female'].some(sex =>
+                GenoData.crossProbability(locus, read(m, locus), read(f, locus), vals, sex) > 0)));
+            if (ready) continue;
+            const pool = new Set(birds.flatMap(b => allelesOf(locus, read(b, locus))));
+            const reachable = vals.filter(v => allelesOf(locus, v).every(a => pool.has(a)));
+            // 要るアレル: 手持ちで組める目標の遺伝子型があればそのアレル、無ければ目標の遺伝子型のうち手持ちに無いアレル
+            const needed = [...new Set((reachable.length ? reachable : vals).flatMap(v => allelesOf(locus, v)))]
+                .filter(a => reachable.length ? true : !pool.has(a));
+            missing.push({
+                locus,
+                required: vals,
+                status: reachable.length ? 'needs_generation' : 'absent',
+                alleles: needed
+            });
         }
 
-        for (const [locus, vals] of Object.entries(slr)) {
-            const avail = available.slr[locus];
-            if (avail.expressed.length === 0) {
-                const hasSplit = avail.split.length > 0;
-                missing.push({
-                    type: 'slr',
-                    locus,
-                    required: vals,
-                    status: hasSplit ? 'split_only' : 'absent',
-                    splitCount: avail.split.length,
-                    // スプリット♂ × 野生型♀ → 50%発現♀ (1世代)
-                    generationsNeeded: hasSplit ? 1 : 2
-                });
-            }
-        }
-
-        // 1世代で作出可能か判定
-        const canProduceInOneGen = missing.length === 0;
-
-        // v7.1.1: 正確な世代数計算
-        // 遺伝子が別々の個体に散在している場合、組み合わせに追加世代が必要
-        let maxGenerationsNeeded = 1;
-        if (missing.length > 0) {
-            // 各遺伝子の固定に必要な世代
-            const fixGenerations = Math.max(...missing.map(m => m.generationsNeeded));
-
-            // 遺伝子が既に同一個体に存在するか確認
-            const combinationNeeded = this.checkCombinationNeeded(birds, required, slr, available);
-
-            // 基本世代 + 固定世代 + 組み合わせ世代
-            maxGenerationsNeeded = fixGenerations + 1;
-
-            // 組み合わせが必要な場合、追加世代
-            if (combinationNeeded.needsCombination) {
-                maxGenerationsNeeded += combinationNeeded.additionalGenerations;
-            }
-        }
+        // 1世代で出るか: 実際のペアの確率（連鎖・相まで含む）で決める
+        const canProduceInOneGen = males.some(m => females.some(f => this.calculateTargetProbability(m, f, target) > 0));
 
         return {
             target,
-            required,
-            slr,
-            available,
+            want,
+            required: { ...target.required },
+            slr: { ...target.slr },
             missing,
             canProduceInOneGen,
-            maxGenerationsNeeded: Math.min(maxGenerationsNeeded, 4),
-            combinationAnalysis: missing.length > 0 ?
-                this.checkCombinationNeeded(birds, required, slr, available) : null,
+            // 座位ごとには出るのに、全部そろった子を出すペアが無い（別々の個体・別々の染色体に分かれている）
+            combinationOnly: !canProduceInOneGen && missing.length === 0,
+            maxGenerationsNeeded: canProduceInOneGen ? 1 : 2,
+            generationsAtLeast: !canProduceInOneGen,
             totalBirds: birds.length,
             males: males.length,
             females: females.length
@@ -778,69 +709,8 @@ const BreedingPlanner = {
     },
 
     /**
-     * v7.1.1: 遺伝子の組み合わせが必要かチェック
-     * 必要な遺伝子が別々の個体に散在している場合、組み合わせ世代が必要
-     */
-    checkCombinationNeeded(birds, required, slr, available) {
-        const requiredGenes = [
-            ...Object.keys(required),
-            ...Object.keys(slr)
-        ];
-
-        if (requiredGenes.length <= 1) {
-            return { needsCombination: false, additionalGenerations: 0 };
-        }
-
-        // 全ての必要遺伝子を持つ（または持てる）個体を探す
-        let bestBird = null;
-        let maxGenesInOneBird = 0;
-
-        birds.forEach(bird => {
-            const geno = bird.genotype || {};
-            let genesPresent = 0;
-
-            // 常染色体遺伝子
-            for (const [locus, vals] of Object.entries(required)) {
-                const val = GenoData.canonical(locus, geno[locus]);
-                // ホモでもヘテロでも「持っている」とカウント
-                if (vals.includes(val) || !GenoData.isWild(locus, val)) {
-                    genesPresent++;
-                }
-            }
-
-            // v7.3.19: 伴性遺伝子 - Z_linked形式対応 + アレル互換性チェック
-            for (const [locus, vals] of Object.entries(slr)) {
-                const val = this.getSLRGenotypeFromZLinked(geno, locus, bird.sex);
-                if (vals.includes(val) || this.isCompatibleSplit(val, vals, locus)) {
-                    genesPresent++;
-                }
-            }
-
-            if (genesPresent > maxGenesInOneBird) {
-                maxGenesInOneBird = genesPresent;
-                bestBird = bird;
-            }
-        });
-
-        const totalRequired = requiredGenes.length;
-        const genesScattered = totalRequired - maxGenesInOneBird;
-
-        // 散在している遺伝子を組み合わせるのに必要な追加世代
-        // 各組み合わせステップで1世代必要
-        const additionalGenerations = genesScattered > 0 ? Math.ceil(genesScattered / 2) : 0;
-
-        return {
-            needsCombination: genesScattered > 0,
-            additionalGenerations,
-            totalRequired,
-            maxGenesInOneBird,
-            genesScattered,
-            bestBird: bestBird ? bestBird.name : null
-        };
-    },
-
-    /**
-     * v7.1: 多世代計画を生成
+     * 繁殖計画。1世代で出るなら実際のペアを確率の順に、出ないなら「間の世代で何を残すか」を返す。
+     * 2世代以上の計画の最終世代は、どの子を残すかで確率が変わるので、確率を出さない（probability: null）。
      * @param {string} targetKey - 目標色キー
      * @returns {Object} 多世代計画（FamilyMap互換形式を含む）
      */
@@ -868,171 +738,85 @@ const BreedingPlanner = {
             totalGenerations: gap.maxGenerationsNeeded
         };
 
-        // 1世代で可能な場合は従来のplanを使用
-        if (gap.canProduceInOneGen) {
-            const singleGenPlan = this.plan(targetKey);
-            if (!singleGenPlan.error && singleGenPlan.topPairings.length > 0) {
-                plan.generations.push({
-                    genNumber: 1,
-                    goal: this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`),
-                    pairings: singleGenPlan.topPairings,
-                    probability: singleGenPlan.topPairings[0].probability
-                });
-                plan.familyMapData = this.convertToFamilyMapFormat(plan, birds);
-                return plan;
-            }
+        // 1世代の計画（実際のペア）。雌雄がそろわない・倫理基準で全部外れた、は理由をそのまま返す
+        const singleGenPlan = this.plan(targetKey);
+        if (singleGenPlan.error && (!singleGenPlan.noViable || gap.canProduceInOneGen)) {
+            return singleGenPlan.noViable
+                ? { error: this._t('bp_no_ethical_pairs', 'No pairs meet ethical standards'),
+                    suggestion: this._t('bp_introduce_new_blood', 'No pairs with inbreeding coefficient below 12.5%. Introduce unrelated bloodlines.') }
+                : { error: singleGenPlan.error, suggestion: singleGenPlan.suggestion };
+        }
+        if (!singleGenPlan.error) {
+            plan.generations.push({
+                genNumber: 1,
+                goal: this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`),
+                pairings: singleGenPlan.topPairings,
+                probability: singleGenPlan.topPairings[0].probability
+            });
+            plan.familyMapData = this.convertToFamilyMapFormat(plan, birds);
+            return plan;
         }
 
-        // 多世代計画を構築
-        const intermediateGoals = this.generateIntermediateGoals(gap, targetKey);
-
-        let currentGen = gap.maxGenerationsNeeded;
-
-        for (const intGoal of intermediateGoals) {
-            const genPlan = {
-                genNumber: currentGen,
-                goal: intGoal.description,
-                targetGene: intGoal.locus,
-                targetValue: intGoal.targetValue,
-                strategy: intGoal.strategy,
-                pairings: this.findBestPairingsForGene(intGoal, birds),
-                probability: intGoal.probability
-            };
-            plan.generations.push(genPlan);
-            currentGen--;
-        }
-
-        // 最終世代（目標作出）- より具体的な説明を追加
-        const finalGenPairings = [];
-
-        // 中間世代で作出する遺伝子型の説明を生成
-        const requiredFromPrevious = intermediateGoals.map(g => g.locus.toUpperCase()).join(' + ');
-
-        // 最終世代で必要な親の説明
-        const sireDesc = requiredFromPrevious
-            ? this._tp('bp_offspring_with_gene', { gene: requiredFromPrevious }, `${requiredFromPrevious} offspring`)
-            : this._t('bp_intermediate_bird', 'Intermediate bird');
-        const damDesc = requiredFromPrevious
-            ? this._tp('bp_offspring_with_gene', { gene: requiredFromPrevious }, `${requiredFromPrevious} offspring`)
-            : this._t('bp_intermediate_bird', 'Intermediate bird');
-
-        // v7.3.13: 最終世代の近交係数を推定
-        const estimatedIC = this.estimateFinalInbreeding(plan.generations);
-
-        // プレースホルダーペアリングを追加
-        finalGenPairings.push({
-            male: { name: `Gen${currentGen + 1} ${sireDesc} ♂`, isPlanned: true, geneLabel: requiredFromPrevious },
-            female: { name: `Gen${currentGen + 1} ${damDesc} ♀`, isPlanned: true, geneLabel: requiredFromPrevious },
-            probability: this.calculateFinalProbability(intermediateGoals),
-            inbreedingCoef: estimatedIC,
-            isEstimatedIC: true,
-            recommendation: this._tp('bp_select_offspring',
-                { gene: requiredFromPrevious, gen: currentGen + 1 },
-                `Select ${requiredFromPrevious} offspring from Generation ${currentGen + 1}`)
+        // 2世代以上: 間の世代（第2世代）で残す子と、そのためのペア
+        const goals = this.generateIntermediateGoals(gap, targetKey);
+        const pairings = this.findBestPairingsForGene(gap, birds);
+        goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({
+            recommendation: '🔴 ' + g.description + ' — ' + this._t('bp_need_new_bird', 'Need to acquire bird with this gene'),
+            probability: 0
+        }));
+        const label = goals.map(g => g.label).join(' + ');
+        plan.generations.push({
+            genNumber: 2,
+            goal: goals.map(g => g.description).join(' / '),
+            targetGene: label,
+            pairings,
+            probability: null
         });
 
+        const offspring = this._tp('bp_offspring_with_gene', { gene: label }, `${label} offspring`);
         plan.generations.push({
             genNumber: 1,
             goal: this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`),
-            note: this._tp('bp_final_breeding_note',
-                { gene: requiredFromPrevious, gen: currentGen + 1 },
-                `Breed ${requiredFromPrevious} individuals from Gen ${currentGen + 1} together`),
-            pairings: finalGenPairings,
-            probability: 'Variable'
+            note: this._tp('bp_final_breeding_note', { gene: label, gen: 2 }, `Breed ${label} individuals from Gen 2 together`),
+            pairings: [{
+                male: { name: `Gen2 ${offspring} ♂`, isPlanned: true, geneLabel: label },
+                female: { name: `Gen2 ${offspring} ♀`, isPlanned: true, geneLabel: label },
+                // どの子を残すかで変わるので、確率は出さない
+                probability: null,
+                inbreedingCoef: this.estimateFinalInbreeding(plan.generations),
+                isEstimatedIC: true,
+                recommendation: this._tp('bp_select_offspring', { gene: label, gen: 2 }, `Select ${label} offspring from Generation 2`)
+            }],
+            probability: null
         });
 
-        // FamilyMap形式に変換
         plan.familyMapData = this.convertToFamilyMapFormat(plan, birds);
-
         return plan;
     },
 
-    /**
-     * v7.1: 中間目標を生成
-     */
-    generateIntermediateGoals(gap, targetKey) {
-        const goals = [];
-
-        for (const m of gap.missing) {
-            if (m.type === 'autosomal') {
-                if (m.status === 'heterozygous_only') {
-                    // 保因 × 保因 → 目標の遺伝子型（確率は CROSS_TABLE）
-                    const carrier = GenoData.carrier(m.locus, m.required[0]);
-                    goals.push({
-                        locus: m.locus,
-                        targetValue: m.required[0],
-                        required: m.required,
-                        description: this._tp('bp_fix_gene', { gene: m.locus.toUpperCase() },
-                            `Fix ${m.locus.toUpperCase()} (homozygous)`),
-                        strategy: 'hetero_x_hetero',
-                        probability: GenoData.crossProbability(m.locus, carrier, carrier, m.required),
-                        generationOffset: 1
-                    });
-                } else if (m.status === 'absent') {
-                    // 遺伝子そのものがない → 導入が必要
-                    goals.push({
-                        locus: m.locus,
-                        targetValue: m.required[0],
-                        description: this._tp('bp_introduce_gene', { gene: m.locus.toUpperCase() },
-                            `Introduce ${m.locus.toUpperCase()} gene`),
-                        strategy: 'need_introduction',
-                        probability: 0,
-                        generationOffset: 2,
-                        needsNewBlood: true
-                    });
-                }
-            } else if (m.type === 'slr') {
-                if (m.status === 'split_only') {
-                    // スプリット♂ × 野生型♀ → 発現♀（確率は CROSS_TABLE）
-                    const slrLocus = this._slrLocus(m.locus);
-                    goals.push({
-                        locus: m.locus,
-                        targetValue: m.required[0],
-                        required: m.required,
-                        description: this._tp('bp_express_slr', { gene: m.locus.toUpperCase() },
-                            `Express ${m.locus.toUpperCase()} in female`),
-                        strategy: 'split_male_x_wild_female',
-                        probability: GenoData.crossProbability(slrLocus,
-                            GenoData.carrier(slrLocus, m.required[0]), GenoData.wildGenotype(slrLocus, 'female'),
-                            m.required, 'female'),
-                        generationOffset: 1
-                    });
-                } else if (m.status === 'absent') {
-                    goals.push({
-                        locus: m.locus,
-                        targetValue: m.required[0],
-                        description: this._tp('bp_introduce_slr_gene', { gene: m.locus.toUpperCase() },
-                            `Introduce ${m.locus.toUpperCase()} (SLR)`),
-                        strategy: 'need_introduction',
-                        probability: 0,
-                        generationOffset: 2,
-                        needsNewBlood: true
-                    });
-                }
-            }
-        }
-
-        // 優先度でソート（導入が必要なものを先に）
-        goals.sort((a, b) => b.generationOffset - a.generationOffset);
-
-        return goals;
+    /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
+    _geneLabel(m) {
+        return m.locus.toUpperCase() + (m.alleles && m.alleles.length ? ` (${m.alleles.join(', ')})` : '');
     },
 
     /**
-     * v7.3.2: 最終世代の確率を計算
-     * 各中間目標の確率を掛け合わせる
+     * 間の世代の目標。手持ちに無いアレルは導入、手持ちにあるアレルは「そのアレルを持つ子を残す」。
+     * 座位ごとには出るのに1ペアでそろわないときは、組み合わせを1つの目標にする
      */
-    calculateFinalProbability(intermediateGoals) {
-        if (!intermediateGoals || intermediateGoals.length === 0) return 1.0;
-
-        // 各段階の確率を掛け合わせる
-        let prob = 1.0;
-        for (const goal of intermediateGoals) {
-            if (goal.probability > 0) {
-                prob *= goal.probability;
-            }
+    generateIntermediateGoals(gap, targetKey) {
+        const goals = gap.missing.map(m => {
+            const label = this._geneLabel(m);
+            return m.status === 'absent'
+                ? { locus: m.locus, label, alleles: m.alleles, strategy: 'need_introduction', needsNewBlood: true,
+                    description: this._tp('bp_introduce_gene', { gene: label }, `Introduce ${label} gene`) }
+                : { locus: m.locus, label, alleles: m.alleles, strategy: 'raise_carriers', needsNewBlood: false,
+                    description: this._tp('bp_raise_carriers', { gene: label }, `Keep offspring that carry ${label}`) };
+        });
+        if (gap.combinationOnly) {
+            goals.push({ locus: null, label: this._t('bp_combination_needed', 'Gene combination needed'), strategy: 'combine',
+                needsNewBlood: false, description: this._t('bp_combination_needed', 'Gene combination needed') });
         }
-        return prob;
+        return goals;
     },
 
     /**
@@ -1082,87 +866,50 @@ const BreedingPlanner = {
     /**
      * v7.1: 特定遺伝子を得るための最適ペアリングを探す
      */
-    findBestPairingsForGene(goal, birds) {
-        if (goal.needsNewBlood) {
-            return [{
-                recommendation: '🔴 ' + this._t('bp_need_new_bird', 'Need to acquire bird with this gene'),
-                probability: 0
-            }];
-        }
-
+    findBestPairingsForGene(gap, birds) {
         const males = birds.filter(b => b.sex === 'male');
         const females = birds.filter(b => b.sex === 'female');
+        const read = (b, locus, sex) => this._locusGenotype(b.genotype || {}, locus, sex);
+        // 手持ちにアレルがあるのに、いまのペアからは出ない座位
+        const loci = gap.missing.filter(m => m.status === 'needs_generation');
         const pairings = [];
+        // 導入が要る座位しか無いときは、いまの個体どうしで進められる世代が無い
+        if (!loci.length && !gap.combinationOnly) return pairings;
 
-        if (goal.strategy === 'hetero_x_hetero') {
-            // Dd × Dd を探す
-            const isHetero = (b) => {
-                const val = (b.genotype || {})[goal.locus];
-                return !GenoData.isWild(goal.locus, val) && !goal.targetValue.includes(GenoData.canonical(goal.locus, val));
+        males.forEach(m => females.forEach(f => {
+            let ic = 0;
+            if (typeof BreedingValidator !== 'undefined') {
+                ic = BreedingValidator.calcInbreedingCoefficient(m, f);
+            }
+            if (ic >= this.INBREEDING_THRESHOLD) return;
+            // 子がその座位の要るアレルを1つ以上持つ確率（1座位の交配表の実計算。雌雄の平均）
+            const carry = mis => {
+                const c = GenoData.cross(mis.locus, read(m, mis.locus, 'male'), read(f, mis.locus, 'female'));
+                if (!c) return 0;
+                const p = sex => Object.entries(c[sex] || {}).reduce((a, [g, q]) =>
+                    a + ((GenoData.alleles(mis.locus, g) || []).some(x => mis.alleles.includes(x)) ? q : 0), 0);
+                return (p('male') + p('female')) / 2;
             };
-            const heteroMales = males.filter(isHetero);
-            const heteroFemales = females.filter(isHetero);
+            if (loci.length === 1) {
+                const prob = carry(loci[0]);
+                if (prob > 0) pairings.push({ male: m, female: f, probability: prob, inbreedingCoef: ic,
+                    recommendation: `${m.name} × ${f.name} → ${(prob * 100).toFixed(1)}% ${this._geneLabel(loci[0])}` });
+                return;
+            }
+            // 2座位以上・組み合わせだけが足りないとき: 連鎖があるので座位ごとの確率を掛けず、確率は出さない。
+            // 子が持ち得る座位の数で並べる（組み合わせだけのときは、目標の色に野生型でない遺伝子型が要る座位）
+            const targets = loci.length ? loci : Object.entries(gap.want)
+                .filter(([locus, vals]) => !vals.includes(GenoData.wildGenotype(locus, 'male')))
+                .map(([locus, vals]) => ({ locus, alleles: [...new Set(vals.flatMap(v => GenoData.mutantAlleles(locus, v)))] }));
+            const covered = targets.filter(t => carry(t) > 0);
+            if (covered.length) pairings.push({ male: m, female: f, probability: null, coverage: covered.length, inbreedingCoef: ic,
+                recommendation: `${m.name} × ${f.name} → ${covered.map(t => this._geneLabel(t)).join(' + ')}` });
+        }));
 
-            heteroMales.forEach(m => {
-                heteroFemales.forEach(f => {
-                    // 近交係数チェック
-                    let ic = 0;
-                    if (typeof BreedingValidator !== 'undefined') {
-                        ic = BreedingValidator.calcInbreedingCoefficient(m, f);
-                    }
-                    if (ic < this.INBREEDING_THRESHOLD) {
-                        const prob = GenoData.crossProbability(goal.locus, this._locusGenotype(m.genotype || {}, goal.locus, 'male'),
-                            this._locusGenotype(f.genotype || {}, goal.locus, 'female'), goal.required || [goal.targetValue]);
-                        pairings.push({
-                            male: m,
-                            female: f,
-                            probability: prob,
-                            inbreedingCoef: ic,
-                            recommendation: `${m.name} × ${f.name} → ${(prob * 100).toFixed(1)}% ${goal.locus.toUpperCase()}`
-                        });
-                    }
-                });
-            });
-        }
-
-        if (goal.strategy === 'split_male_x_wild_female') {
-            // v7.3.19: スプリット♂を探す - Z_linked形式対応 + アレル互換性チェック
-            const requiredVals = [goal.targetValue];  // 例: ['pldpld']
-            const splitMales = males.filter(b => {
-                const val = this.getSLRGenotypeFromZLinked(b.genotype || {}, goal.locus, 'male');
-                return this.isCompatibleSplit(val, requiredVals, goal.locus);
-            });
-
-            splitMales.forEach(m => {
-                females.forEach(f => {
-                    let ic = 0;
-                    if (typeof BreedingValidator !== 'undefined') {
-                        ic = BreedingValidator.calcInbreedingCoefficient(m, f);
-                    }
-                    if (ic < this.INBREEDING_THRESHOLD) {
-                        const prob = GenoData.crossProbability(this._slrLocus(goal.locus),
-                            this.getSLRGenotypeFromZLinked(m.genotype || {}, goal.locus, 'male'),
-                            this.getSLRGenotypeFromZLinked(f.genotype || {}, goal.locus, 'female'),
-                            goal.required || requiredVals, 'female');
-                        pairings.push({
-                            male: m,
-                            female: f,
-                            probability: prob,
-                            inbreedingCoef: ic,
-                            recommendation: `${m.name} (split) × ${f.name} → ${(prob * 100).toFixed(1)}% ${goal.locus.toUpperCase()} ♀`
-                        });
-                    }
-                });
-            });
-        }
-
-        // スコア順でソート
-        pairings.sort((a, b) => b.probability - a.probability || a.inbreedingCoef - b.inbreedingCoef);
+        pairings.sort((a, b) => (b.coverage || 0) - (a.coverage || 0) || (b.probability || 0) - (a.probability || 0) || a.inbreedingCoef - b.inbreedingCoef);
 
         // v7.3.13: 最終世代の半兄弟婚を避けるため、異なるオス/メスを優先選択
-        const selectedPairings = this.selectDiversifiedPairings(pairings, 3);
-
-        return selectedPairings;
+        return this.selectDiversifiedPairings(pairings, 3);
     },
 
     /**
@@ -1598,45 +1345,28 @@ function runPlanner() {
 
     let html = `<div class="output-header"><span class="output-title" style="color: #4fc3f7 !important;">🎯 ${targetName} ${_t('bp_production_plan', 'Production Plan')}</span></div>`;
 
-    // v7.1: 遺伝子ギャップ分析を表示
-    if (analysis && analysis.missing && analysis.missing.length > 0) {
-        html += `<div class="gene-gap-analysis" style="background: #fff3cd !important; border: 1px solid #ffc107 !important; padding: 12px; border-radius: 8px; margin-bottom: 15px; color: #333 !important;">`;
-        html += `<h4 style="margin-top:0; color: #856404 !important;">📊 ${_t('bp_gene_analysis', 'Gene Analysis')}</h4>`;
-        html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_generations_needed', 'Generations needed')}:</strong> ${multiGenPlan.totalGenerations}</p>`;
-        html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #333 !important;">`;
-
-        analysis.missing.forEach(m => {
-            const locusName = m.locus.toUpperCase();
-            const statusText = m.status === 'heterozygous_only'
-                ? _t('bp_hetero_only', 'heterozygous only (can fix in 1 gen)')
-                : m.status === 'split_only'
-                    ? _t('bp_split_only', 'split males only (can express in 1 gen)')
-                    : _t('bp_gene_absent', 'absent (need to introduce)');
-            html += `<li style="color: #333 !important;"><strong style="color: #333 !important;">${locusName}</strong>: ${statusText}</li>`;
-        });
-        html += `</ul>`;
-
-        // v7.1.1: 組み合わせ分析を表示
-        if (analysis.combinationAnalysis && analysis.combinationAnalysis.needsCombination) {
-            const combo = analysis.combinationAnalysis;
-            html += `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ffc107 !important;">`;
-            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">🔗 ${_t('bp_combination_needed', 'Gene combination needed')}:</strong></p>`;
-            html += `<p style="font-size: 0.9em; color: #856404 !important;">`;
-            html += _t('bp_genes_scattered', '{scattered} genes are on different birds. Need {gens} extra generation(s) to combine.')
-                .replace('{scattered}', combo.genesScattered)
-                .replace('{gens}', combo.additionalGenerations);
-            html += `</p>`;
-            if (combo.bestBird) {
-                html += `<p style="font-size: 0.9em; color: #333 !important;">`;
-                html += `${_t('bp_best_foundation', 'Best foundation bird')}: <strong style="color: #333 !important;">${combo.bestBird}</strong> (${combo.maxGenesInOneBird}/${combo.totalRequired} ${_t('bp_genes', 'genes')})`;
-                html += `</p>`;
-            }
-            html += `</div>`;
-        }
-        html += `</div>`;
-    } else if (analysis && analysis.canProduceInOneGen) {
+    // 目標との差（実計算）。1世代で出るときだけ「1世代で作出可能」を出す
+    if (analysis && analysis.canProduceInOneGen) {
         html += `<div style="background: #d4edda !important; border: 1px solid #28a745 !important; padding: 10px; border-radius: 8px; margin-bottom: 15px;">`;
         html += `<p style="margin:0; color: #155724 !important;">✅ ${_t('bp_one_gen_possible', 'Can be produced in 1 generation!')}</p>`;
+        html += `</div>`;
+    } else if (analysis) {
+        html += `<div class="gene-gap-analysis" style="background: #fff3cd !important; border: 1px solid #ffc107 !important; padding: 12px; border-radius: 8px; margin-bottom: 15px; color: #333 !important;">`;
+        html += `<h4 style="margin-top:0; color: #856404 !important;">📊 ${_t('bp_gene_analysis', 'Gene Analysis')}</h4>`;
+        html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_generations_needed', 'Generations needed')}:</strong> ${multiGenPlan.totalGenerations}+</p>`;
+        if (analysis.missing.length > 0) {
+            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #333 !important;">`;
+            analysis.missing.forEach(m => {
+                const statusText = m.status === 'absent'
+                    ? _t('bp_gene_absent', 'absent (need to introduce)')
+                    : _t('bp_in_stock_needs_gen', 'in stock, but no current pair can produce it (needs a generation in between)');
+                html += `<li style="color: #333 !important;"><strong style="color: #333 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
+            });
+            html += `</ul>`;
+        }
+        if (analysis.combinationOnly) {
+            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">🔗 ${_t('bp_combination_needed', 'Gene combination needed')}</strong></p>`;
+        }
         html += `</div>`;
     }
 
@@ -1671,7 +1401,7 @@ function runPlanner() {
                         html += `<div class="pairing-card" style="background: #f8f9fa !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
                         html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${p.male.name} × ♀${p.female.name}</div>`;
                         const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent}% (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}%`;
-                        html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${((p.probability || 0)*100).toFixed(1)}%${p.probabilityRange ? ` (? ${(p.probabilityRange.min*100).toFixed(1)}–${(p.probabilityRange.max*100).toFixed(1)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
+                        html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : ((p.probability || 0)*100).toFixed(1) + '%'}${p.probabilityRange ? ` (? ${(p.probabilityRange.min*100).toFixed(1)}–${(p.probabilityRange.max*100).toFixed(1)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: #495057 !important;">${p.recommendation}</div>`;
                         }
