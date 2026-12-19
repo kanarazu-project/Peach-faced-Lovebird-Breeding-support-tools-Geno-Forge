@@ -87,3 +87,4 @@ C4	php-test: Full review of genetics.php: fixed defects stay fixed	読めない�
 C5	ref-check: 5. 性別と Z の本数が合う	子の遺伝子型の行に、反対の性別を表示する
 C11	ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる	計画の最終交配の親が生まれる割合を、半分に申告する
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ハプロタイプにだけ書かれたアレルを読まない
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、バイオレットの因子の数（1因子・2因子）を見た目から読まない

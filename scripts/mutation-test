@@ -72,6 +72,7 @@ MUTANTS = [
     ('子の遺伝子型の行に、反対の性別を表示する', "                    'genotype' => $geno,\n                    'sex' => $sex,", "                    'genotype' => $geno,\n                    'sex' => $sex === 'male' ? 'female' : 'male',", ['C5']),
     ('計画の最終交配の親が生まれる割合を、半分に申告する', "'parentShare' => ['male' => round($m['share'], 6), 'female' => round($f['share'], 6)], 'pair' => $finalPair];", "'parentShare' => ['male' => round($m['share'] * 0.5, 6), 'female' => round($f['share'], 6)], 'pair' => $finalPair];", ['C11']),
     ('家族推定で、ハプロタイプにだけ書かれたアレルを読まない', "            $known = GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locusKey) ?? $known;\n", "", ['C9']),
+    ('家族推定で、バイオレットの因子の数（1因子・2因子）を見た目から読まない', "                return ['type' => 'form', 'value' => $defForm];\n            }\n", "                return ['type' => 'expressed'];\n            }\n", ['C9']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 ALL_MUTANTS = list(MUTANTS)   # 組に分ける前の全部（表の照合に使う）

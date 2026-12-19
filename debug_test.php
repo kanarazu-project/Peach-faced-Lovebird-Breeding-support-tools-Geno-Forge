@@ -3380,6 +3380,14 @@ if ($runTests) {
         $fStoreSon = $fam(['sire' => $storeSire, 'dam' => $greenRec('female'), 'offspring' => [$greenRec('male')]], 'offspring_0', 'ino');
         $fStoreHen = $fam(['dam' => $storeHen], 'dam', 'ino');
         $inoSplit = $gd['ino']['byAlleles'][$w1 . '|' . $inoA];
+        // 家族推定はバイオレットの因子の数を見た目で読む: 1因子の色は Vv、2因子（DF）の色は VV。DF バイオレットアクア × アクアからアクアの子は矛盾。
+        // グリーン系のバイオレット1因子のダークグリーンだけは、2因子のグリーンと紛れるので Vv か VV
+        $colRec = fn(string $sx, string $c) => ['sex' => $sx, 'phenotype' => ['baseColor' => $c], 'genotype' => []];
+        $vSF = $byColour['violet_aqua']['male']['violet']; $vDF = $byColour['df_violet_aqua']['male']['violet'];
+        $fVioSF = $fam(['sire' => $colRec('male', 'violet_aqua')], 'sire', 'violet');
+        $fVioDF = $fam(['sire' => $colRec('male', 'df_violet_aqua')], 'sire', 'violet');
+        $vioBad = $famRow(['sire' => $colRec('male', 'df_violet_aqua'), 'dam' => $colRec('female', 'aqua'), 'offspring' => [$colRec('male', 'aqua')]], 'sire', 'violet');
+        $fVioLook = $fam(['sire' => $colRec('male', 'violet_darkgreen')], 'sire', 'violet');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3445,6 +3453,9 @@ if ($runTests) {
                 count($pwAsm) === 1 && $pwAsm[0]['code'] === 'phase_estimated' && abs($pwAsm[0]['value'] - 90) < 1e-9,
             'family: alleles written only in the haplotype store are read (split-ino sire: son is wild or split ino, never split pallid; a one-Z hen is hemizygous)' =>
                 $fStoreSon == [AgapornisLoci::wildGenotype('ino') => 50, $inoSplit => 50] && $fStoreHen == [$luHen => 100],
+            'family: the number of violet factors is read from the colour (SF = one, DF = two; a DF sire with a non-violet chick is a contradiction; the look-alike keeps both)' =>
+                $fVioSF == [$vSF => 100] && $fVioDF == [$vDF => 100] && !empty($vioBad['inconsistent'])
+                && count($fVioLook) === 2 && isset($fVioLook[$vSF], $fVioLook[$vDF]),
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

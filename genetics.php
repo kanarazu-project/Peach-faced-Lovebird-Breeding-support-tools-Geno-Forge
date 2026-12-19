@@ -2566,7 +2566,15 @@ class FamilyEstimatorV3
         // その色名の個体については、ユーメラニン変異の座位を観察として使わない
         if (in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true) && AgapornisLoci::eumelaninCombination($def)) return null;
         if ($locusKey === 'violet') {
-            if ($defForm !== null) return ['type' => 'expressed'];
+            if ($defForm !== null) {
+                // 因子の数（1因子 Vv・2因子 VV）は見た目で分かる（Compendium p.551・p.558。docs/evidence.md 2c）ので、色名どおりの見た目を観察にする。
+                // 以前は「出ている」とだけ読み、DF バイオレットアクアを Vv 66.7% / VV 33.3% とし、DF バイオレット × アクアからアクアの子、
+                // アクア × 1因子から2因子の子、というありえない家系を矛盾にしなかった。
+                // 例外: グリーン系のバイオレット1因子のダークグリーンは、バイオレット2因子のグリーンと紛れる（VIOLET_LOOKALIKES）ので、どちらの因子数もありうる
+                $look = AgapornisLoci::violetLookalike($pheno);
+                if ($look !== null && isset($look['violet'])) return ['type' => 'set', 'values' => array_values(array_unique([$def['violet'], $look['violet']]))];
+                return ['type' => 'form', 'value' => $defForm];
+            }
             // 出ていないと言えるのはパーブルー系だけ（バイオレットアクアなどが別の色として定義されている）。
             // グリーン系で見分けられるかは一次資料で確かめていないので、制約にしない（GenotypeEstimator::phenotypeConfidence と同じ扱い）
             if ($form('parblue') === null) return null;
