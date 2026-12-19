@@ -2520,11 +2520,14 @@ class FamilyEstimatorV3
                 if ($info !== null && $loci['sexLinked'] && $sx === 'male' && count($info['alleles']) === 1) $canonical = null;
                 return $canonical;
             };
+            // 性別が不明の個体を、計算のあいだだけ片方の性別として扱っているとき: 伴性座位の記録は、アレルの数が性別を示す
+            // （1つ = Z が1本のメス: inoW・+W、2つ = Z が2本のオス: +ino・inoino・++）。合わない側の性別では、入力の誤りではなく
+            // 「この性別ではありえない」という観察（重み 0）。メスと分かっている個体のホモ表記（inoino → inoW）の読み替えは、ここでは使わない
+            // （以前は、合わない側で記録を捨てて絞り込まず、誤りとして警告していた。ホモ表記はオス・メスの両方に読んでいた）
+            if (isset($this->sexOverride[$pos]) && $info !== null && $loci['sexLinked']
+                && $sex !== (count($info['alleles']) === 1 ? 'female' : 'male')) return ['type' => 'impossible'];
             $canonical = $read($sex);
             if ($canonical !== null) return ['type' => 'genotype', 'value' => $canonical];
-            // 性別が不明の個体を、計算のあいだだけ片方の性別として扱っているとき: もう片方の性別でなら読める記録（inoW・+ino など）は、
-            // 入力の誤りではなく「この性別ではありえない」という観察（重み 0）。以前は記録を捨てて絞り込まず、誤りとして警告していた
-            if (isset($this->sexOverride[$pos]) && $read($sex === 'male' ? 'female' : 'male') !== null) return ['type' => 'impossible'];
             $this->inputIssues[] = ['position' => $pos, 'locus' => $locusKey, 'value' => $known];
         }
 
