@@ -16,6 +16,7 @@ on:
       - scripts/php-test
       - .github/workflows/mutation.yml
       - docs/core-contract.md
+      - .claude/mutation-claims.tsv
   workflow_dispatch:
 
 permissions:

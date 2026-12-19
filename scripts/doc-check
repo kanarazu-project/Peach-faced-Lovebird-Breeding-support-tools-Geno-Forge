@@ -44,7 +44,13 @@ s = re.sub(r'File List \(\d+ files, [\d,]+ lines\)', f'File List ({len(rows)} fi
 total = sum(count(f) for f in subprocess.run(['git', 'ls-files', '*.php', '*.js', '*.css'], capture_output=True, text=True).stdout.split())
 s = re.sub(r'Codebase Size \| ~[\d,]+ lines', f'Codebase Size | ~{fmt(int(total / 1000 + 0.5) * 1000)} lines', s)
 p = int(os.environ['PHP_TESTS'])
-s = re.sub(r'Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)', lambda m: f'Total Tests | {p + int(m.group(1))} (PHP {p} + JS {m.group(1)})', s)
+# テストの数は、増えたときだけ自動で書き直す。減ったときは書き直さない（テストが消えたことを自己修復が隠さない。
+# このあとの検査が「README のテスト数」の食い違いで NG を出すので、意図して減らしたなら README を手で直す）
+old = re.search(r'Total Tests \| \d+ \(PHP (\d+) \+ JS \d+\)', s)
+if old and p < int(old.group(1)):
+    print(f'NG   doc-check --fix: PHP テストが {old.group(1)} 件から {p} 件に減っている。自動では書き直さない')
+else:
+    s = re.sub(r'Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)', lambda m: f'Total Tests | {p + int(m.group(1))} (PHP {p} + JS {m.group(1)})', s)
 if s != orig:
     open('README.md', 'w', encoding='utf-8').write(s)
     print('FIX  doc-check: README の機械的な数字（行数・ファイル数・コード規模・テスト数）を書き直した')
@@ -58,6 +64,8 @@ exec env ERRATA_CHECK="$errata_check" TOTAL_LINES="$total_lines" REPO_NAME="$rep
 $_GET["run_tests"] = 1;
 ob_start(); include "debug_test.php"; ob_end_clean();
 $readme = file_get_contents("README.md");
+// この検査の中で PHP の警告・注意が出たら不合格（未定義の変数などで照合が空振りしても「一致」と出ていた）
+set_error_handler(function ($no, $msg, $file, $line) { echo "NG   doc-check: 検査の中で PHP の警告: {$msg}（{$line} 行目）\n"; exit(1); });
 $ng = []; $n = 0;
 $check = function ($ok, $msg) use (&$ng, &$n) { $n++; if (!$ok) $ng[] = $msg; };
 $num = fn($s) => (int)str_replace(",", "", $s);
@@ -215,6 +223,20 @@ if ($tracked) $check($listed === $tracked, "readme.php のファイル一覧と�
 preg_match_all("/^(?:bash|run) scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)/m", file_get_contents("scripts/agent-check"), $am);
 $runs = array_values(array_unique($am[1])); sort($runs);
 $check(count($runs) > 0, "scripts/agent-check から検査を読めない");
+// 配線の固定の漏れ: agent-check が実際に呼ぶ検査の1行ずつに、その行を必須にする規則（.claude/rule-lint.tsv の require）がある。
+// 規則を足すのを忘れた検査は、入口から外しても何も落ちない（実在する呼び出しを起点に照合する）
+$wired = [];
+foreach (file(".claude/rule-lint.tsv", FILE_IGNORE_NEW_LINES) as $rl) {
+    $rf = explode("\t", $rl);
+    if (count($rf) >= 4 && $rf[1] === "require" && $rf[2] === "scripts/agent-check") $wired[] = $rf[3];
+}
+preg_match_all("/^run scripts\/.*$/m", (string)file_get_contents("scripts/agent-check"), $runLines);
+$check(count($runLines[0]) > 0, "agent-check から検査を呼ぶ行を読めない（配線の固定の照合が空振りしている）");
+foreach ($runLines[0] as $runLine) {
+    $fixed = false;
+    foreach ($wired as $rx) if (@preg_match("/" . str_replace("/", "\\/", $rx) . "/m", $runLine) === 1) $fixed = true;
+    $check($fixed, "agent-check の「{$runLine}」を必須にする規則が .claude/rule-lint.tsv に無い（agent-wired-… の行を足す）");
+}
 $claude = file_get_contents("CLAUDE.md");
 if (preg_match("/検証入口は `bash scripts\/agent-check`（(.*?)）。/u", $claude, $cm)) {
     preg_match_all("/（([a-z][a-z0-9-]*(?: --[a-z-]+)*)）/u", $cm[1], $cn);

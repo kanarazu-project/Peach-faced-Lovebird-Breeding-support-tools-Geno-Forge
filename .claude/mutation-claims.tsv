@@ -1,0 +1,85 @@
+# 遺伝の計算の誤り（scripts/mutation-test の MUTANTS）が、核契約（docs/core-contract.md）に名指しした検査のどれを落とすか。
+# 列: 約束 id<TAB>検査（核契約の書き方: php-test: … / ref-check: …）<TAB>誤りの名前。
+# 効き目を検査ごとに持つための表: scripts/contract-check が「名指しした php-test・ref-check の検査の1つずつに、行が1つ以上ある」ことを照合し、
+# scripts/mutation-test（全量。CI）が「誤りを入れると、その行の検査が実際に NG を出す」ことを確かめる。
+# 検査を核契約に足したら、それを落とす誤りをここに1行足す（無ければ誤りを作る）。落とせない検査は、核契約に名指ししない。
+C1	ref-check: 2. 子の遺伝子型の確率の和が1	相の並べ方の重みを正規化しない
+C1	ref-check: 3. 表現型へ集計しても確率が保たれる	相の並べ方の重みを正規化しない
+C1	php-test: Cross table: every locus pair	座位ごとの交配表を、性別ごとに正規化しない（和が 1 にならない）
+C1	ref-check: 2・6. 子の遺伝子型の分布が参照計算と一致	相の並べ方の重みを正規化しない
+C1	ref-check: 2・6. 子の遺伝子型の分布が参照計算と一致	性染色体: メスの配偶子の Z と W の比を 7:3 にする
+C2	ref-check: 2・3. 既定の経路: 一覧の和 + 省いた分 = 1	一覧から省いた確率を 0 と申告する
+C2	ref-check: 2・3. 既定の経路: 省くときは省いた確率を申告する	一覧から省いた確率を 0 と申告する
+C2	php-test: Default calculation never drops probability silently	組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く
+C2	ref-check: 2・3. 既定の経路: 一覧に載る遺伝子型は、正確な確率が基準以上のものちょうど	既定の経路で、読み方の組ごとに基準で省く（合わせる前に判定する）
+C3	php-test: Unknown is not wild type	未知の羽色を野生型で補う
+C3	php-test: Missing information is not confirmed wild type	登録データの野生型を確定扱いに戻す
+C3	php-test: Bird records: loci marked unknown are unknown	登録データの野生型を確定扱いに戻す
+C3	php-test: Bird records: loci marked unknown are unknown	記録の「不明」の一覧を無視する
+C3	ref-check: 5・8. 成り立たない入力・分からない入力は	未知の羽色を野生型で補う
+C3	php-test: Full review of genetics.php: fixed defects stay fixed	記録の「不明」の座位を、羽色ではなく野生型で埋める
+C3	php-test: Full review of genetics.php: fixed defects stay fixed	「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める
+C4	php-test: Genotype grammar	常染色体の W 表記を受け入れる
+C4	php-test: Genotype grammar	大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない
+C4	ref-check: 11. 表記の読み方が文法どおり	常染色体の W 表記を受け入れる
+C5	php-test: Sex-linked input	メスの伴性ヘテロを受け入れる
+C5	php-test: FamilyEstimator: son of lutino dam always carries ino	性染色体: 家系推定で娘が母の Z も受け取る
+C5	ref-check: 1・7. 配偶子の分布が参照計算と一致	性染色体: メスの配偶子の Z と W の比を 7:3 にする
+C5	php-test: Family inference: exact posterior	性染色体: 家系推定で娘が母の Z も受け取る
+C5	php-test: Full review of genetics.php: fixed defects stay fixed	性染色体: メスの配偶子の Z と W の比を 7:3 にする
+C5	php-test: Full review of genetics.php: fixed defects stay fixed	性染色体: 家系推定で娘が母の Z も受け取る
+C6	php-test: Recombination: the published rates	組換え率 cin–ino 3% → 5%
+C6	php-test: Recombination: the published rates	組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）
+C6	php-test: Recombination: dark-blue 14%	組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）
+C6	php-test: Phase input	組換え率 cin–ino 3% → 5%
+C6	php-test: Phase input	cis / trans の反転
+C6	ref-check: 前提: 隣り合う座位の組換え率	組換え率 cin–ino 3% → 5%
+C6	ref-check: 前提: 隣り合う座位の組換え率	組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）
+C6	ref-check: 8. 相が分からない入力は平均で計算し	相が分からないまま平均したことを、前提に載せない
+C6	ref-check: 12. 相の推定: 並べ方ごとの事後確率が参照計算と一致	組換え率 cin–ino 3% → 5%
+C6	ref-check: 12. 相の推定: 並べ方ごとの事後確率が参照計算と一致	組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）
+C6	ref-check: 13. 相の確率を記録した親	相の推定: 記録に残した並べ方の確率を交配計算で使わない
+C6	php-test: Linkage phase: posterior from parents and offspring	組換え率 cin–ino 3% → 5%
+C6	php-test: Linkage phase: posterior from parents and offspring	相が不明のとき cis に決める（平均しない）
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相が不明のとき cis に決める（平均しない）
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定: 記録に残した並べ方の確率を交配計算で使わない
+C6	ref-check: 13. 連鎖する組の不明の座位をホモで埋めても、記録の相の確率を使う	相の推定: 記録に残した並べ方の確率を交配計算で使わない
+C6	ref-check: 13. 連鎖する組の不明の座位をホモで埋めても、記録の相の確率を使う	不明の座位をホモで埋めるとき、記録の相の確率を捨てる
+C7	php-test: GenotypeEstimator: confidence reflects what phenotype can determine	見た目からの推定で、優性の Pi+ / PiPi を確定とする
+C7	php-test: GenotypeEstimator: confidence reflects what phenotype can determine	見た目からの推定で、劣性が出ていないオスを野生型で確定とする
+C7	php-test: Dark vs violet in the green series	羽色からバイオレットを読まない（いつも野生型）
+C7	php-test: Dark vs violet in the green series	ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）
+C7	ref-check: 15. 推定の確信度 100	見た目からの推定で、INO のブルー系のバイオレットを「無い」と言い切る
+C7	ref-check: 15. 推定の確信度 100	バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす
+C7	php-test: Prior sensitivity	家系推定の事前分布の印を、0.5 ポイントの動きで付ける（以前の値）
+C8	php-test: INO birds:	INO がドミナントパイドを隠さない（p.620）
+C8	php-test: INO birds:	INO が隠す座位を、ダークだけに戻す
+C8	ref-check: 14. INO の個体のダークを不明にしたとき	羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす
+C8	ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致	エピスタシスの無効化（INO がダークを隠さない）
+C8	ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致	INO がドミナントパイドを隠さない（p.620）
+C8	php-test: Colour key by phenotype	エピスタシスの無効化（INO がダークを隠さない）
+C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家系推定で、INO の色の個体の座位を（パーブルー以外）観察に使わない
+C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家系推定の正規化を落とす
+C9	ref-check: 9. 矛盾した家系図は	家系推定で、対象のいない側の記録の矛盾を見ない
+C9	ref-check: E. 成り立たない候補が残らない	家系推定の正規化を落とす
+C9	php-test: Family inference: exact posterior	性染色体: 家系推定で娘が母の Z も受け取る
+C9	php-test: Family inference: exact posterior	家系推定の正規化を落とす
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	性染色体: 家系推定で娘が母の Z も受け取る
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	家系推定の正規化を落とす
+C9	ref-check: E. 決まらない遺伝子型を確定にしない	家系推定の正規化を落とす
+C10	ref-check: 13. 記録の「不明」の座位: 前提に	記録の「不明」の座位を羽色から読んだことを、前提に載せない
+C10	ref-check: 14. 「不明」の座位を記録の羽色から読む: 前提に載る	記録の「不明」の座位を羽色から読んだことを、前提に載せない
+C10	php-test: Unknown is not wild type	INO の個体で隠される座位の前提（ino_hidden）を出さない
+C10	ref-check: 14. INO の個体のダークを不明にしたとき	羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす
+C10	ref-check: 14. ダーク1因子のグリーンで、ダークもバイオレットも記録から決まらないとき	羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす
+C11	ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある	繁殖計画で、1因子のペールヘッドの目標をグリーンの親から始める
+C11	php-test: PathFinder: plans are reproduced with the calculator	優性・劣性の判定の反転
+C11	php-test: Full review of genetics.php: fixed defects stay fixed	優性・劣性の判定の反転
+C11	php-test: Full review of genetics.php: fixed defects stay fixed	計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない
+C12	php-test: Signature, colour name and international name agree	優性・劣性の判定の反転
+C12	php-test: Signature, colour name and international name agree	ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）
+C12	php-test: Round trip: genotype -> colour -> estimate	優性・劣性の判定の反転
+C12	php-test: Round trip: genotype -> colour -> estimate	ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）
+C12	php-test: ALBS classes	優性・劣性の判定の反転
+C12	php-test: ALBS classes	定義に無い色の ALBS 名に、組み立てた英語名を入れる
+C14	php-test: UI text: the genetic numbers in the dictionary match the calculator	組換え率 cin–ino 3% → 5%

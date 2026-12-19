@@ -18,7 +18,7 @@ MUTANTS = [
     ('cis / trans の反転', "if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;", "if (($onFirst !== 1) === ($phase === 'trans')) $pick = $a;", ['C6']),
     ('相が不明のとき cis に決める（平均しない）', "$options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);", "$options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];", ['C6']),
     ('相の並べ方の重みを正規化しない', "1.0 / count($arrangements)], $arrangements);", "1.0], $arrangements);", ['C6', 'C1']),
-    ('優性・劣性の判定の反転', "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) > 0;", "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) === count($alleles);", ['C12']),
+    ('優性・劣性の判定の反転', "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) > 0;", "        if ($type === 'AD' || $type === 'AID') {\n            return count($mutant) === count($alleles);", ['C12', 'C11']),
     ('性染色体: メスの配偶子の Z と W の比を 7:3 にする', "self::haplotypeKey($Z1) => 0.5,\n            'W' => 0.5,", "self::haplotypeKey($Z1) => 0.7,\n            'W' => 0.3,", ['C5', 'C1']),
     ('性染色体: 家系推定で娘が母の Z も受け取る', "if ($loci['sexLinked'] && $childSex === 'female') {\n                $g = $loci['byAlleles'][$a . '|W'];", "if (false) {\n                $g = $loci['byAlleles'][$a . '|W'];", ['C5', 'C9']),
     ('エピスタシスの無効化（INO がダークを隠さない）', "private const COLOR_LOCI_HIDDEN_BY_INO = ['dark', 'pied_dom',", "private const COLOR_LOCI_HIDDEN_BY_INO = ['pied_dom',", ['C8']),
@@ -45,7 +45,7 @@ MUTANTS = [
     ('相の推定: 相手の既知の座位を照合に使わない', "if (in_array($l, $mateKnown, true)) {", "if (false) {", ['C6']),
     ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', "} elseif ($weights !== null) {", "} elseif (false) {", ['C6']),
     ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "                $r[$locus] = $reading[$locus];", "                $r[$locus] = AgapornisLoci::wildGenotype($locus, $sex);", ['C3']),
-    ('羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'ino_hidden' && ($l = array_values(array_intersect($a['loci'], $unknown)))) $assumptions[] = ['loci' => $l] + $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", "", ['C10']),
+    ('羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす', "            if ($a['code'] === 'ino_dark_unknown' && in_array('dark', $unknown, true)) $assumptions[] = $a;\n            if ($a['code'] === 'ino_hidden' && ($l = array_values(array_intersect($a['loci'], $unknown)))) $assumptions[] = ['loci' => $l] + $a;\n            if ($a['code'] === 'dark_or_violet' && count($out) > 1) $assumptions[] = $a;\n", "", ['C10', 'C8']),
     ('INO の羽色のダークを、野生型ではなく1因子として読む', "            $dark = AgapornisLoci::wildGenotype('dark');\n            $assumptions[] = ['code' => 'ino_dark_unknown'", "            $dark = 'Dd';\n            $assumptions[] = ['code' => 'ino_dark_unknown'", ['C8']),
     ('羽色からバイオレットを読まない（いつも野生型）', "            $geno[$locus] = $byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex);", "            $geno[$locus] = $locus === 'violet' ? AgapornisLoci::wildGenotype($locus, $sex) : ($byColor[$locus] ?? AgapornisLoci::wildGenotype($locus, $sex));", ['C7']),
     ('ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）', "$alternatives = [[0.5, $geno], [0.5, array_merge($geno, $lookalike)]];", "$alternatives = [[1.0, $geno]];", ['C7']),
@@ -64,8 +64,13 @@ MUTANTS = [
     ('「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める', "fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));", "fn($l) => in_array($l, $unknown, true)));", ['C3']),
     ('不明の座位をホモで埋めるとき、記録の相の確率を捨てる', "                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);\n", "", ['C6']),
     ('計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない', "        $scenario = $this->addLookalikeCautions($scenario);\n", "", ['C11']),
+    ('座位ごとの交配表を、性別ごとに正規化しない（和が 1 にならない）', "foreach ($dist as $v => $p) $out[$sex][$v] = round($p / $total, 10);", "foreach ($dist as $v => $p) $out[$sex][$v] = round($p, 10);", ['C1']),
+    ('一覧から省いた確率を 0 と申告する', "'probability' => 1 - $listed,", "'probability' => 0.0,", ['C2']),
+    ('相が分からないまま平均したことを、前提に載せない', "'code' => 'phase_unknown', 'parent' => $side, 'group' => $group,", "'code' => 'phase_xx', 'parent' => $side, 'group' => $group,", ['C6']),
+    ('記録の「不明」の座位を羽色から読んだことを、前提に載せない', "$assumptions[] = ['code' => 'record_unknown_loci', 'parent' => $side, 'loci' => $unknown];", "", ['C10']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
+ALL_MUTANTS = list(MUTANTS)   # 組に分ける前の全部（表の照合に使う）
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 # 誤りの名前は重ねない（名前で印を付け、結果を名前で報告するので、重なると片方の結果が読めなくなる）
 _seen = set(); DUP = [n for n, _, _, _ in MUTANTS if n in _seen or _seen.add(n)]
@@ -114,6 +119,23 @@ def contract_hit(cid, ng_lines):
         prefix = 'NG   php-test: ' if kind == 'php-test' else 'NG   ref-check: '
         if any(l.startswith(prefix) and name in l for l in ng_lines): return True
     return False
+# 検査ごとの効き目（.claude/mutation-claims.tsv）: 誤りの名前 → その誤りが落とすはずの検査（約束 id, 種類, 名前）。
+# 約束に検査をいくつ並べても、誤りが1つも当たっていない検査は効いているか分からないので、検査の1つずつに誤りを結び、ここで実際に落ちることを確かめる
+CLAIMS = {}
+claims_path = os.path.join(root, '.claude/mutation-claims.tsv')
+for ln, line in enumerate(open(claims_path, encoding='utf-8'), 1):
+    if not line.strip() or line.startswith('#'): continue
+    f = line.rstrip('\n').split('\t')
+    if len(f) != 3 or ': ' not in f[1]:
+        print(f'NG   mutation-test: {claims_path} {ln} 行目の形が違う（約束 id<TAB>種類: 名前<TAB>誤りの名前）'); sys.exit(1)
+    kind, cname = f[1].split(': ', 1)
+    CLAIMS.setdefault(f[2], []).append((f[0], kind, cname))
+unknown_claims = sorted(set(CLAIMS) - {m[0] for m in ALL_MUTANTS})
+if unknown_claims:
+    print('NG   mutation-test: mutation-claims.tsv に、一覧に無い誤りの名前がある: ' + ' / '.join(unknown_claims)); sys.exit(1)
+def claim_hit(kind, cname, ng_lines):
+    prefix = 'NG   php-test: ' if kind == 'php-test' else 'NG   ref-check: '
+    return any(l.startswith(prefix) and cname in l for l in ng_lines)
 def run_one(mutant):
     name, old, new, tags = mutant
     tmp = tempfile.mkdtemp(prefix='mut-')
@@ -131,11 +153,13 @@ def run_one(mutant):
         t = subprocess.run(['bash', 'scripts/php-test'], cwd=tmp, capture_output=True, text=True)
         if t.returncode != 0: by.append('php-test')
         ng_lines = [l for l in (r.stdout + t.stdout).split('\n') if l.startswith('NG')]
-        if not by or not all(contract_hit(c, ng_lines) for c in tags):
+        mine = CLAIMS.get(name, [])
+        if not by or not all(contract_hit(c, ng_lines) for c in tags) or not all(claim_hit(k, n, ng_lines) for _, k, n in mine):
             r = subprocess.run(['bash', 'scripts/ref-check'], cwd=tmp, capture_output=True, text=True)
             if r.returncode != 0 and 'ref-check' not in by: by.append('ref-check（全量）')
             ng_lines += [l for l in r.stdout.split('\n') if l.startswith('NG')]
         missed = [c for c in tags if not contract_hit(c, ng_lines)]
+        missed += [f'{c}「{k}: {n}」' for c, k, n in mine if not claim_hit(k, n, ng_lines)]
         first = next((l for l in ng_lines if ': ' in l), '')
         return name, by, first[:150], missed
     finally:
@@ -162,6 +186,7 @@ print(('NG' if survived else 'OK') + f'   mutation-test{shard}: 誤り {len(MUTA
 for name, missed in contract_missed:
     print(f'NG   mutation-test: 約束 {",".join(missed)}（docs/core-contract.md）に名指しした検査が、その約束を破る誤りを捕まえていない: {name}')
 ntag = sum(len(t) for _, _, _, t in MUTANTS)
-print(('NG' if contract_missed else 'OK') + f'   mutation-test{shard}: 約束の印 {ntag} 個のうち、約束に名指しした検査が捕まえたもの {ntag - sum(len(m) for _, m in contract_missed)} 個')
+nclaim = sum(len(CLAIMS.get(name, [])) for name, _, _, _ in MUTANTS)
+print(('NG' if contract_missed else 'OK') + f'   mutation-test{shard}: 約束の印 {ntag} 個と、検査ごとの効き目 {nclaim} 行のうち、名指しした検査が捕まえなかったもの {sum(len(m) for _, m in contract_missed)} 個')
 sys.exit(1 if survived or contract_missed else 0)
 PY

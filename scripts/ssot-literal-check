@@ -26,6 +26,11 @@ exec python3 -I - "$vocab" "$@" <<'PY'
 import json, os, re, sys, glob
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 only = {os.path.normpath(a) for a in sys.argv[2:]}
+# 指定したファイルが無ければ不合格（名前の打ち間違いで「ファイル 0 本」の合格になるのを防ぐ）
+missing = sorted(a for a in only if not os.path.isfile(a))
+if missing:
+    for a in missing: print(f'NG   ssot-literal-check: 指定したファイルが無い: {a}')
+    sys.exit(1)
 allowed = {}
 if os.path.isfile('.claude/ssot-literal.tsv'):
     for row in open('.claude/ssot-literal.tsv', encoding='utf-8'):

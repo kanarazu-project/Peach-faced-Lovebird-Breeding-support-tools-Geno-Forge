@@ -5,12 +5,24 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   php-test: php が無い"; exit 1; }
 exec php -r '
 $_GET["run_tests"] = 1;
+// テストの実行中に出た PHP の警告・注意は不合格にする（本番の計算が警告を出していても、テストの合否だけでは見えない）。@ で抑えたものは数えない
+$phpWarnings = [];
+set_error_handler(function ($no, $msg, $file, $line) use (&$phpWarnings) {
+    if (!(error_reporting() & $no)) return false;
+    $phpWarnings[] = basename($file) . ":{$line}: {$msg}";
+    return true;
+});
 ob_start(); include "debug_test.php"; ob_end_clean();
-foreach ($testCategories as $cat => $d) {
+restore_error_handler();
+foreach (($testCategories ?? []) as $cat => $d) {
     foreach ($d["tests"] as $t) {
         if (!$t["passed"]) echo "NG   php-test: [$cat] {$t["name"]}: {$t["message"]}\n";
     }
 }
-echo ($failedTests ? "NG" : "OK") . "   php-test: {$passedTests}/{$totalTests} passed\n";
-exit($failedTests ? 1 : 0);
+// テストが1件も走らなければ不合格（debug_test.php が壊れてテストを作らなくなっても「0/0 passed」で通っていた）
+if (empty($totalTests)) { echo "NG   php-test: テストが1件も走らなかった（debug_test.php がテストを作っていない）\n"; exit(1); }
+foreach (array_slice(array_unique($phpWarnings), 0, 10) as $w) echo "NG   php-test: PHP の警告: {$w}\n";
+$bad = $failedTests || $phpWarnings;
+echo ($bad ? "NG" : "OK") . "   php-test: {$passedTests}/{$totalTests} passed" . ($phpWarnings ? "、PHP の警告 " . count($phpWarnings) . " 件" : "") . "\n";
+exit($bad ? 1 : 0);
 '

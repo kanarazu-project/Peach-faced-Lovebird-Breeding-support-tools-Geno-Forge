@@ -50,7 +50,7 @@ See docs/llm-software-design-constitution.md.
 - JS では、index.php が注入した定数（GENOTYPE_DATA・PEDIGREE_DATA・LOCI_MASTER・COLOR_MASTER・RECOMBINATION_RATES など）から遺伝の事実を引け。遺伝子型の中身は genodata.js の GenoData で座位名・アレル名を指定して引け。他の PHP では AgapornisLoci を呼べ。
 - JS に遺伝の結果が要るときは、PHP で計算した表を index.php から注入せよ（例: AgapornisLoci::genotypeData()、GenotypeEstimator::pedigreeData()）。
 - 個体の記録（デモ・サンプル）は ssot-data:begin 〜 ssot-data:end で囲み、正本の表記で書け。
-- 検証入口は `bash scripts/agent-check`（Skill の登録の照合（route-check）・規則表（rule-lint）・PHP テスト（php-test）・血統書の一致検査（pedigree-check）・独立検算（ref-check）・SSOT リテラル検査（ssot-literal-check）・JS の一致検査（js-check）・README の数字の検査（doc-check）・核契約の照合（contract-check）・ハーネスの検査の効き目（harness-mutation）・ブラウザ検査（browser-test）・画面の操作の乱数検査（ui-fuzz）・判定の要所の変異検査（mutation-test --targets））。完了の報告には、その出力と終了コードを添えよ。CI（.github/workflows/verify.yml）が同じ入口を全量で走らせる。クローンしたら `bash scripts/install-hooks` で pre-commit を有効にせよ。
+- 検証入口は `bash scripts/agent-check`（Skill の登録の照合（route-check）・規則表（rule-lint）・PHP テスト（php-test）・血統書の一致検査（pedigree-check）・独立検算（ref-check）・SSOT リテラル検査（ssot-literal-check）・JS の一致検査（js-check）・README の数字の検査（doc-check）・核契約の照合（contract-check）・規則の台帳（rule-ledger）・ハーネスの検査の効き目（harness-mutation）・ブラウザ検査（browser-test）・画面の操作の乱数検査（ui-fuzz）・判定の要所の変異検査（mutation-test --targets））。完了の報告には、その出力と終了コードを添えよ。CI（.github/workflows/verify.yml）が同じ入口を全量で走らせる。クローンしたら `bash scripts/install-hooks` で pre-commit を有効にせよ。
 
 ## 文書（docs）
 - 遺伝のデータ・判定・注入に触れる作業では、先に docs/ssot.md を読み、そこに書かれた正本の地図と規則に従え。
@@ -77,5 +77,6 @@ See docs/llm-software-design-constitution.md.
 - 「手順（Skill）」の各行の括弧内の語は、.claude/skill-routes.tsv の正規表現でも同じ Skill に一致するように保て。セッションの開始時に `scripts/route-check` が、実在する全 Skill について名指し・登録・一致を照合する。
 - 照合が `NG` を出したら、ほかのどの作業よりも先に、食い違っている箇所と修正案を報告し、直せ。登録か条件が食い違ったままの Skill は、読まれないものとして扱え。
 - Skill や docs に「すべての〜に…を付けよ」「〜を使うな」のように機械で判定できる規則を書いたら、同じ変更の中で .claude/rule-lint.tsv に1行足せ。規則表に載っていない規則は、守られている保証がないものとして扱え。
+- このファイル・Skill の本文・docs/ssot.md の節を足した・本文を変えたら、足した文の守り方（検査の名指しか、機械で確かめない理由）を決めて .claude/rule-ledger.tsv を直し、`bash scripts/rule-ledger --accept` で指紋を書き直せ。台帳に無い節・本文の変わった節は、見直されていない規則として扱え。
 - 規則の意図した例外は、該当行かその直前の1行に `lint-allow:<id>` と理由を書け。
 - 手順の本文はここに書かず、Skill か docs に置け。ここに置くのは、核と、名指しの1行だけにせよ。

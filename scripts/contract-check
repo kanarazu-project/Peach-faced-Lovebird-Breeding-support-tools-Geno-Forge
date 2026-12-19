@@ -20,14 +20,16 @@ checks = re.findall(r"check\('((?:[^'\\]|\\.)*)'", open('scripts/ref-check', enc
 rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')}
 hm_path = '.claude/harness-mutations.tsv'
 hmut = {}   # 変異 id → 約束 id
+hinfo = {}
 if os.path.isfile(hm_path):
     for l in open(hm_path, encoding='utf-8'):
         if l.strip() and not l.startswith('#'):
             f = l.rstrip('\n').split('\t')
             if len(f) >= 2: hmut[f[0]] = f[1]
+            if len(f) >= 7: hinfo[f[0]] = (f[2], f[6])   # 変異 id → (検査のコマンド, 目印)
 named_mut = {}   # 約束 id → 名指しした変異 id の一覧
 effect = {}      # 約束 id → 効き目の数（mut・self）
-ng = []; rows = 0; refs = 0
+ng = []; rows = 0; refs = 0; per_check = 0
 for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
     m = re.match(r'^\| ([CH]\d+) \| (.+?) \| (.*) \|\s*$', line)
     if not m:
@@ -57,11 +59,23 @@ for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
         ok = {'php-test': lambda n: any(t.startswith(n) for t in tests),
               'ref-check': lambda n: any(c.startswith(n) for c in checks),
               'script': lambda n: os.path.isfile(os.path.join('scripts', n)),
+              'hook': lambda n: os.path.isfile(n) and (n.startswith('.claude/hooks/') or n.startswith('.githooks/')),
               'rule-lint': lambda n: n in rules}.get(kind)
         if ok is None:
-            ng.append(f'NG   {doc}:{ln}: {cid} の検査の種類「{kind}」が分からない（php-test / ref-check / script / rule-lint）')
+            ng.append(f'NG   {doc}:{ln}: {cid} の検査の種類「{kind}」が分からない（php-test / ref-check / script / rule-lint / hook）')
         elif not ok(name):
             ng.append(f'NG   {doc}:{ln}: {cid} が名指しした {kind}「{name}」が見つからない')
+        elif kind in ('script', 'rule-lint', 'hook'):
+            # 効き目は検査ごとに持つ: 名指しした検査1つずつに、その約束の変異が1つ以上当たっていること。
+            # script・hook は変異のコマンドがその検査を呼ぶこと、規則表の規則は変異の目印がその規則の id（[id]）であること。
+            # 検査を並べても、変異の当たっていない検査は効いているか分からない（C13 の js-check・pedigree-check・注入の規則がそうだった）
+            mine = [hinfo[m] for m in named_mut[cid] if m in hinfo]
+            if kind == 'script': hit = any(re.search(r'scripts/' + re.escape(name) + r'(\s|$|;)', c) for c, _ in mine)
+            elif kind == 'hook': hit = any(name in c for c, _ in mine)
+            else: hit = any('\\[' + name + '\\]' == e or ('\\[' + name + '\\]') in e for _, e in mine)
+            per_check += 1
+            if not hit:
+                ng.append(f'NG   {doc}:{ln}: {cid} が名指しした {kind}「{name}」に、変異が1つも当たっていない（.claude/harness-mutations.tsv に、この検査を落とす変異を足す）')
 # 約束を破る誤り（scripts/mutation-test の4つ目の欄）: php-test・ref-check を名指しした約束には、それを破る誤りが1つ以上要る
 # （誤りを入れたとき、名指しした検査が実際に NG を出すかは mutation-test の全量が確かめる）。印は実在する約束だけ
 mt = open('scripts/mutation-test', encoding='utf-8').read()
@@ -79,6 +93,39 @@ for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
     # 三点一致: どの約束にも効き目（mutation-test の印・mut:・self:）が1つ以上
     if not tagged.get(cid) and not effect.get(cid):
         ng.append(f'NG   {doc}:{ln}: {cid} に効き目が無い（mutation-test の印・`mut: 変異 id`・`self: 理由` のどれか）')
+# 検査ごとの効き目（遺伝の計算）: 名指しした php-test・ref-check の検査の1つずつに、それを落とす誤りが .claude/mutation-claims.tsv に1行以上ある。
+# 行の誤りは実在して、その約束の印を持ち、行の検査はその約束が名指ししている（誤りを入れて実際に落ちるかは mutation-test の全量が確かめる）
+claims_path = '.claude/mutation-claims.tsv'
+mnames = {}
+for mm in re.finditer(r"^    \('((?:[^'\\\\]|\\\\.)*)', .*\[((?:'C\d+'(?:, )?)+)\]\),\s*$", mt, re.M):
+    mnames[mm.group(1)] = re.findall(r'C\d+', mm.group(2))
+claimed = {}
+nclaims = 0
+if not os.path.isfile(claims_path):
+    ng.append(f'NG   {claims_path} が無い')
+else:
+    for cl, line in enumerate(open(claims_path, encoding='utf-8'), 1):
+        if not line.strip() or line.startswith('#'): continue
+        f = line.rstrip('\n').split('\t')
+        if len(f) != 3:
+            ng.append(f'NG   {claims_path} {cl} 行目: 列が 3 個でない'); continue
+        nclaims += 1
+        if f[2] not in mnames: ng.append(f'NG   {claims_path} {cl} 行目: 誤り「{f[2]}」が scripts/mutation-test に無い')
+        elif f[0] not in mnames[f[2]]: ng.append(f'NG   {claims_path} {cl} 行目: 誤り「{f[2]}」に約束 {f[0]} の印が無い')
+        claimed.setdefault((f[0], f[1]), []).append(f[2])
+unclaimed = 0
+for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
+    m = re.match(r'^\| (C\d+) \| (.+?) \| (.*) \|\s*$', line)
+    if not m: continue
+    refs_here = [f'{k}: {n}' for k, n in re.findall(r'`(php-test|ref-check): ([^`]+)`', m.group(3))]
+    for r in refs_here:
+        if (m.group(1), r) not in claimed:
+            unclaimed += 1
+            ng.append(f'NG   {doc}:{ln}: {m.group(1)} が名指しした「{r}」を落とす誤りが {claims_path} に無い（効いているか分からない検査は名指ししない。誤りを足すか、名指しを外す）')
+    for (c, r) in claimed:
+        if c == m.group(1) and r not in refs_here:
+            ng.append(f'NG   {claims_path}: 約束 {c} は「{r}」を名指ししていない（核契約の書き方と1字ずつ同じにする）')
+if len(mnames) < 10: ng.append('NG   contract-check: scripts/mutation-test から誤りの名前を読めない（照合が空振りしている）')
 # 変異の表の側から: 変異はどれも、実在する約束の行で名指しされている（表だけに足して忘れるのを防ぐ）
 for mid, cid in sorted(hmut.items()):
     if cid not in ids:
@@ -92,5 +139,5 @@ if rows == 0:
 if ng:
     print('\n'.join(ng)); print(f'NG   contract-check: {len(ng)} 件 / 約束 {rows} 行'); sys.exit(1)
 nself = sum(1 for c in ids if not tagged.get(c) and not named_mut.get(c))
-print(f'OK   contract-check: 約束 {rows} 行すべてに検査と効き目があり、名指しした検査 {refs} 件が実在する。効き目: 計算の誤りの印 {sum(tagged.values())} 個・ハーネスの変異 {len(hmut)} 個（表と両方向で一致）・self だけの約束 {nself} 行')
+print(f'OK   contract-check: 約束 {rows} 行すべてに検査と効き目があり、名指しした検査 {refs} 件が実在する。ハーネスの検査 {per_check} 件は1つずつ変異が当たっている。計算の検査は1つずつ、落とす誤りが結ばれている（{nclaims} 行）。効き目: 計算の誤りの印 {sum(tagged.values())} 個・ハーネスの変異 {len(hmut)} 個（表と両方向で一致）・self だけの約束 {nself} 行')
 PY

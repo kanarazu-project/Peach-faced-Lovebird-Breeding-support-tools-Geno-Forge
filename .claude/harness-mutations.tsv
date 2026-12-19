@@ -1,21 +1,41 @@
 # ハーネス・ミューテーション（scripts/harness-mutation が読む）。1行 = ハーネスの約束（docs/core-contract.md）を1つ破る変異。
 # 列: id<TAB>約束 id<TAB>検査のコマンド（写しの中で走る。終了コードが 0 でなければ「捕まえた」）<TAB>ファイル<TAB>書き換える前（ちょうど1つ）<TAB>書き換えた後
 # \n と \t は改行・タブ。約束の表の `mut: id` と、この表の行は両方向で一致させる（contract-check が照合する）。
-hm-ssot-literal	C13	bash scripts/ssot-literal-check	genodata.js	 * Agapornis Gene-Forge — genodata.js\n	 * Agapornis Gene-Forge — genodata.js\n */\nconst ZZ_PLANTED = 'inoino';\n/*\n
-hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total Tests | 9
-hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\njs-rate-fallback\tforbid
-hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n	
-hm-agent-list-mismatch	H2	bash scripts/doc-check	scripts/agent-check	run scripts/ui-fuzz\n	
-hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	\t.claude/skills/reflection/SKILL.md\n	\t.claude/skills/nonexistent/SKILL.md\n
-hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.md を読み	先に その文書 を読み
-hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`
-hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n
-hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"
-hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2]	shard: [1]
-hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	      - genetics.php\n	
-hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limits	## Limits (edited by hand)
-hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };
-hm-hookspath-repair	H9	git config --unset core.hooksPath; echo '{}' | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-check.sh >/dev/null; test "$(git config --get core.hooksPath)" = .githooks	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks &&	true &&
-hm-readme-fix	H9	sed -i 's/^| genetics.php | [0-9,]* |/| genetics.php | 1 |/' README.md && bash scripts/doc-check --fix >/dev/null && bash scripts/doc-check >/dev/null	scripts/doc-check	if [ "${1:-}" = "--fix" ]; then	if false; then
-hm-precommit-index	H11	cp app.js app.js.orig; echo 'var r = RECOMBINATION_RATES[key] || .3;' >> app.js; git add app.js; cp app.js.orig app.js; rm app.js.orig; ! bash .githooks/pre-commit	.githooks/pre-commit	  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	  bash scripts/rule-lint "${files[@]}" || rc=1
-hm-contract-malformed	H4	bash scripts/contract-check	docs/core-contract.md	| H4 | 	| H12 | 検査の欄を書き忘れた約束 | |\n| H4 | 
+hm-ssot-literal	C13	bash scripts/ssot-literal-check	genodata.js	 * Agapornis Gene-Forge — genodata.js\n	 * Agapornis Gene-Forge — genodata.js\n */\nconst ZZ_PLANTED = 'inoino';\n/*\n	\[ssot-literal\] 遺伝子型
+hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total Tests | 9	README の Total Tests
+hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\njs-rate-fallback\tforbid	\[zz-nofile\] 当たるファイルが無い
+hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n		\[agent-wired-contract-check\]
+hm-agent-list-mismatch	H2	bash scripts/doc-check	scripts/agent-check	run scripts/ui-fuzz\n		検証入口の一覧が agent-check と違う
+hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	\t.claude/skills/reflection/SKILL.md\n	\t.claude/skills/nonexistent/SKILL.md\n	未登録: \.claude/skills/reflection/SKILL\.md
+hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.md を読み	先に その文書 を読み	未名指しの doc: docs/harness-method\.md
+hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`	名指しした php-test「Phase inputs renamed」が見つからない
+hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n	昇格先が空
+hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"	\[ci-browser-required\]
+hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2]	shard: [1]	\[ci-mutation-shards\]
+hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	      - genetics.php\n		\[ci-mutation-on-genetics\]
+hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limits	## Limits (edited by hand)	compendium-errata\.en\.md が作り直した結果と違う
+hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };	\[php74-no-match\]
+hm-hookspath-repair	H9	git config --unset core.hooksPath; echo '{}' | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-check.sh >/dev/null; test "$(git config --get core.hooksPath)" = .githooks	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks &&	true &&	-
+hm-readme-fix	H9	sed -i 's/^| genetics.php | [0-9,]* |/| genetics.php | 1 |/' README.md && bash scripts/doc-check --fix >/dev/null && bash scripts/doc-check >/dev/null	scripts/doc-check	if [ "${1:-}" = "--fix" ]; then	if false; then	-
+hm-precommit-index	H11	cp app.js app.js.orig; echo 'var r = RECOMBINATION_RATES[key] || .3;' >> app.js; git add app.js; cp app.js.orig app.js; rm app.js.orig; ! bash .githooks/pre-commit	.githooks/pre-commit	  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	  bash scripts/rule-lint "${files[@]}" || rc=1	-
+hm-contract-malformed	H4	bash scripts/contract-check	docs/core-contract.md	| H4 | 	| H12 | 検査の欄を書き忘れた約束 | |\n| H4 | 	約束の行の形が崩れている
+hm-js-check	C13	bash scripts/js-check	genodata.js	        return i ? i.canonical : genotype;	        return genotype;	GenoData\.canonical
+hm-pedigree-check	C13	bash scripts/pedigree-check	pedigree.js	        return (idx >= 0 && list) ? list[idx] : 0;	        return (idx >= 0 && list) ? 100 : 0;	pedigree-check: \d+ 件不一致
+hm-inject	C13	bash scripts/rule-lint	index.php	const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;	const GENOTYPE_DATA = {};	\[inject-genotype-data\]
+hm-mutation-targets	C15	bash scripts/mutation-test --targets	genetics.php	'cinnamon-ino' => 0.03,	'cinnamon-ino' =>  0.03,	書き換える箇所が 0 個
+hm-skip-gate	H10	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "SKIP stub"\\n' > scripts/ui-fuzz; bash scripts/agent-check >/dev/null 2>&1; test $? -ne 0 || { echo 'GATE-OPEN: SKIP した検査があるのに agent-check が合格した'; exit 1; }	scripts/agent-check	if [ "$skipped" -eq 1 ]; then	if false; then	GATE-OPEN
+hm-skip-gate-rule	H10	bash scripts/rule-lint	scripts/agent-check	if [ "$skipped" -eq 1 ]; then	if false; then	\[agent-skip-gate\]
+hm-marker-guard	H12	printf 'zz\tH1\tgrep -q "Compact Core" CLAUDE.md\tCLAUDE.md\tCompact Core\tCompact\tNEVER-PRINTED\n' > .claude/harness-mutations.tsv; bash scripts/harness-mutation >/dev/null 2>&1; test $? -ne 0 || { echo 'GUARD-OPEN: 目印の出ない変異を「捕まえた」と数えた'; exit 1; }	scripts/harness-mutation	        elif expect != '-' and not re.search(expect, out):	        elif False:	GUARD-OPEN
+hm-zero-tests	H13	bash scripts/php-test	debug_test.php	$runTests = isset($_POST['run_tests']) || isset($_GET['run_tests']);	$runTests = false;	テストが1件も走らなかった
+hm-typo-file	H13	bash scripts/rule-lint no_such_file.js >/dev/null 2>&1; test $? -ne 0 || { echo 'ZERO-OPEN: 無いファイルの指定が合格した'; exit 1; }	scripts/rule-lint	if missing:	if False:	ZERO-OPEN
+hm-path-missing	H3	bash scripts/route-check	CLAUDE.md	docs/evidence.md を読み	docs/evidense.md を読み	実在しないパス
+hm-wiring-unfixed	H2	bash scripts/doc-check	.claude/rule-lint.tsv	agent-wired-ui-fuzz\trequire\tscripts/agent-check	zz-unwired\trequire\tscripts/route-check	必須にする規則が \.claude/rule-lint\.tsv に無い
+hm-agent-quick	H14	bash scripts/rule-lint	scripts/agent-check	run scripts/ref-check\n	run scripts/ref-check --quick\n	\[agent-no-weakening\]
+hm-ci-shallow	H14	bash scripts/rule-lint	.github/workflows/verify.yml	          BROWSER_TEST_REQUIRED: "1"	          BROWSER_TEST_REQUIRED: "1"\n          UI_FUZZ_STEPS: "5"	\[ci-no-weakening\]
+hm-ui-fuzz-shallow	H14	UI_FUZZ_STEPS=60 UI_FUZZ_SEEDS=1 bash scripts/ui-fuzz 2>&1 | grep -q '既定（種 4 つ・操作 60 回）より浅い' || { echo 'SHALLOW-OPEN: 浅くする指定が通った'; exit 1; }	scripts/ui-fuzz	|| [ "$steps" -lt 60 ] || [ "$nseeds" -lt 4 ]; then	; then	SHALLOW-OPEN
+hm-doc-check-warning	H15	bash scripts/doc-check	scripts/doc-check	(string)file_get_contents("scripts/agent-check"), $runLines);	$agentZZ, $runLines);	検査の中で PHP の警告
+hm-test-count-drop	H9	sed -i 's/(PHP \([0-9]*\) + JS/(PHP 9\1 + JS/' README.md; bash scripts/doc-check --fix >/dev/null 2>&1; bash scripts/doc-check >/dev/null 2>&1; test $? -ne 0 || { echo 'DROP-HIDDEN: テストの減少を自己修復が書き直した'; exit 1; }	scripts/doc-check	if old and p < int(old.group(1)):	if False:	DROP-HIDDEN
+hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; bash scripts/browser-test >/dev/null 2>&1; test $? -ne 0 || { echo 'JS-COUNT-OPEN: README の JS テストの数の違いが合格した'; exit 1; }	scripts/browser-test	if (!readme || Number(readme[1]) !== total)	if (false)	JS-COUNT-OPEN
+hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	本文が、台帳に載せたときから変わっている
+hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
+hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が

@@ -5,6 +5,12 @@
  * 検算の式は scripts/ref-check（Python）にだけあり、genetics.php の関数を使わない。
  */
 require_once __DIR__ . '/../genetics.php';
+// 本番の計算が PHP の警告・注意を出したら、結果を返さずに失敗する（ref-check が NG にする）。警告つきの結果を「一致」と数えない
+set_error_handler(function (int $no, string $msg, string $file, int $line) {
+    if (!(error_reporting() & $no)) return false;
+    fwrite(STDERR, "PHP warning in " . basename($file) . ":{$line}: {$msg}\n");
+    exit(1);
+});
 $req = json_decode(stream_get_contents(STDIN), true);
 $out = [];
 

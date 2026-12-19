@@ -311,6 +311,10 @@ const base = process.env.BASE, ng = [];
   if (reg.sireSet !== true) ng.push('index.php: 子の登録で DB の父が登録画面に入らない');
   for (const e of cx.errors) ng.push('index.php（計算結果） ' + e);
   await browser.close();
+  // README の「Total Tests … JS N」は、ここで実際に走った JS テストの数と同じ（数えられるのはブラウザで走らせたこの検査だけ。
+  // doc-check は PHP の数しか確かめられず、JS の数は手で書いたままだった）
+  const readme = require('fs').readFileSync('README.md', 'utf8').match(/Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)/);
+  if (!readme || Number(readme[1]) !== total) ng.push(`README の JS テストの数 ${readme ? readme[1] : 'なし'}（実際に走ったのは ${total} 件）`);
   if (ng.length) { console.log(ng.slice(0, 30).map(m => 'NG   browser-test: ' + m).join('\n')); console.log(`NG   browser-test: ${ng.length} 件`); process.exit(1); }
   console.log(`OK   browser-test: JS テスト ${total} 件すべて合格、debug_test.php・index.php にページのエラーなし`);
 })().catch(e => { console.log('NG   browser-test: ' + e.message.split('\n')[0]); process.exit(1); });

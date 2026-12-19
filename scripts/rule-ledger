@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# 規則の台帳: 規則を書いた文書（CLAUDE.md・Skill の本文・docs/ssot.md）の節を1つ残らず台帳 .claude/rule-ledger.tsv に載せ、
+# 節ごとに「守り方」を宣言させる。どの文が規則かは機械で判定できないので、判定できる単位（節）で結ぶ。
+#   守り方は2種類だけ:  check:<検査>[,<検査>…]  … その節の規則を確かめる検査（scripts/ の名前か、規則表の規則の id。実在を照合する）
+#                       judgment:<理由>          … 機械では確かめない（レビューと人の判断が受け持つ）。件数と節の名前を毎回表示する
+# 節の本文の指紋（sha256 の先頭 12 桁）を台帳に持ち、本文を変えたら台帳を見直すまで通さない。
+#   起点は実在する節: 台帳に無い節・節の無い台帳の行・指紋の食い違いは NG・終了コード 1。
+#   指紋は止めるための仕掛け。書き直す前に、足した文の守り方（検査を足すか、判断に任せるか）を決めよ。
+#   見直したら  bash scripts/rule-ledger --accept  で、食い違った節の指紋だけを書き直す（守り方の欄は自分で直す）。
+# 列: ファイル<TAB>節の見出し（最初の見出しより前は (冒頭)）<TAB>守り方<TAB>指紋
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 -I - "$root" "$@" <<'PY'
+import glob, hashlib, os, re, subprocess, sys
+root = sys.argv[1]; os.chdir(root)
+accept = '--accept' in sys.argv[2:]
+table = '.claude/rule-ledger.tsv'
+files = ['CLAUDE.md'] + sorted(glob.glob('.claude/skills/*/SKILL.md')) + ['docs/ssot.md']
+RULE_WORDS = re.compile(r'せよ|するな|してはならない|使うな|書くな|置け|従え|足せ|必ず|\b(must|never|always|do not|keep)\b', re.I)
+
+def sections(path):
+    """[(見出し, 本文)]。見出しは ## の行。最初の ## より前は (冒頭)"""
+    out, head, body = [], '(冒頭)', []
+    for line in open(path, encoding='utf-8').read().split('\n'):
+        if line.startswith('## '):
+            out.append((head, body)); head, body = line[3:].strip(), []
+        else: body.append(line.rstrip())
+    out.append((head, body))
+    return [(h, '\n'.join(b).strip()) for h, b in out if '\n'.join(b).strip()]
+fingerprint = lambda text: hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
+
+real = {}
+for f in files:
+    if not os.path.isfile(f):
+        print(f'NG   rule-ledger: 対象の文書 {f} が無い'); sys.exit(1)
+    for h, text in sections(f):
+        real[(f, h)] = text
+if not real:
+    print('NG   rule-ledger: 節を1つも読めない（照合が空振りしている）'); sys.exit(1)
+
+rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')}
+ng, rows, lines = [], {}, []
+if os.path.isfile(table): lines = open(table, encoding='utf-8').read().split('\n')
+for i, line in enumerate(lines, 1):
+    if not line.strip() or line.startswith('#'): continue
+    f = line.split('\t')
+    if len(f) != 4:
+        ng.append(f'NG   {table} {i} 行目: 列が 4 個でない（{len(f)} 個）'); continue
+    key = (f[0], f[1])
+    if key in rows: ng.append(f'NG   {table} {i} 行目: {f[0]}「{f[1]}」が重複している')
+    rows[key] = (i, f[2], f[3])
+    m = re.match(r'^(check|judgment):(.+)$', f[2])
+    if not m or not m.group(2).strip():
+        ng.append(f'NG   {table} {i} 行目: 守り方は check:<検査> か judgment:<理由> で書く（{f[2]}）'); continue
+    if m.group(1) == 'check':
+        for name in m.group(2).split(','):
+            name = name.strip()
+            if not (os.path.isfile(os.path.join('scripts', name)) or name in rules):
+                ng.append(f'NG   {table} {i} 行目: 名指しした検査「{name}」が scripts/ にも規則表にも無い')
+
+changed = []
+for key, text in real.items():
+    if key not in rows:
+        ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」が台帳に無い（守り方を決めて {table} に1行足す。指紋 {fingerprint(text)}）'); continue
+    i, guard, fp = rows[key]
+    if fp != fingerprint(text): changed.append((key, i))
+for key in rows:
+    if key not in real: ng.append(f'NG   {table} {rows[key][0]} 行目: {key[0]} に節「{key[1]}」が無い（節を消した・名前を変えたなら台帳も直す）')
+
+if changed and accept and not ng:
+    for key, i in changed:
+        f = lines[i - 1].split('\t'); f[3] = fingerprint(real[key]); lines[i - 1] = '\t'.join(f)
+        print(f'FIX  rule-ledger: {key[0]}「{key[1]}」の指紋を書き直した（守り方: {f[2]}）')
+    open(table, 'w', encoding='utf-8').write('\n'.join(lines))
+    changed = []
+for key, i in changed:
+    ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」の本文が、台帳に載せたときから変わっている（{table} {i} 行目）。'
+              f'足した文の守り方を決めてから bash scripts/rule-ledger --accept')
+    # 足された行を示す（どの文が足されたかを見落とさない）。規則らしい文には印を付ける。決めるのは人
+    diff = subprocess.run(['git', 'diff', '-U0', 'HEAD', '--', key[0]], capture_output=True, text=True).stdout
+    body = set(real[key].split('\n'))
+    for l in diff.split('\n'):
+        if l.startswith('+') and not l.startswith('+++') and l[1:].rstrip() in body and l[1:].strip():
+            ng.append(('       + [規則らしい文] ' if RULE_WORDS.search(l) else '       + ') + l[1:].strip()[:160])
+if ng:
+    print('\n'.join(ng)); print(f'NG   rule-ledger: {sum(1 for x in ng if x.startswith("NG"))} 件 / 節 {len(real)} 個'); sys.exit(1)
+judged = [k for k in real if rows[k][1].startswith('judgment:')]
+print(f'OK   rule-ledger: 規則を書いた文書 {len(files)} 本の節 {len(real)} 個がすべて台帳にあり、本文は台帳のときから変わっていない'
+      f'（検査で守る節 {len(real) - len(judged)} 個・機械では確かめない節 {len(judged)} 個）')
+print('     機械では確かめない節: ' + ' / '.join(f'{os.path.basename(os.path.dirname(f)) or f}:{h}' if f.endswith('SKILL.md') else f'{f}:{h}' for f, h in judged))
+PY

@@ -172,5 +172,6 @@ for (const [locus, l] of Object.entries(D.loci)) {
   }
 }
 if (ng.length) { console.log(ng.slice(0, 20).map(m => 'NG   js-check: ' + m).join('\n')); console.log(`NG   js-check: ${ng.length} 件不一致 / ${n} 件`); process.exit(1); }
+if (n === 0) { console.log('NG   js-check: 照合が1件も走らなかった'); process.exit(1); }
 console.log(`OK   js-check: ${n} 件すべて正本どおり`);
 JS

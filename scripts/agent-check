@@ -21,6 +21,7 @@ run scripts/ssot-literal-check
 run scripts/js-check
 run scripts/doc-check
 run scripts/contract-check
+run scripts/rule-ledger
 run scripts/harness-mutation
 run scripts/browser-test
 run scripts/ui-fuzz

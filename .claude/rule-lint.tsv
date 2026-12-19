@@ -28,7 +28,11 @@ ci-mutation-path-ref-check	require	.github/workflows/mutation.yml	^\s+paths:\n(\
 ci-mutation-path-ref-dump	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/ref-dump\.php\s*$
 ci-mutation-path-mutation-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/mutation-test\s*$
 ci-mutation-path-contract	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- docs/core-contract\.md\s*$
+ci-mutation-path-claims	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.claude/mutation-claims\.tsv\s*$
 ci-mutation-path-self	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.github/workflows/mutation\.yml\s*$
+# 検証入口と CI では、検査を浅くする指定（ref-check --quick・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
+agent-no-weakening	forbid	scripts/agent-check	^(run .*--quick|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
+ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
 # CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
 ci-no-disabled-step	forbid	.github/workflows/*.yml	^\s*-?\s*(if:\s*(false|\$\{\{\s*false\s*\}\})|continue-on-error:\s*true)\s*$
 # 配線: scripts/agent-check が各検査を呼ぶ（呼び出しを消すと、一覧ごと消しても規則表が NG を出す）。検査を足したら1行足す
@@ -41,11 +45,12 @@ agent-wired-ssot-literal-check	require	scripts/agent-check	^run scripts/ssot-lit
 agent-wired-js-check	require	scripts/agent-check	^run scripts/js-check(\s|$)
 agent-wired-doc-check	require	scripts/agent-check	^run scripts/doc-check(\s|$)
 agent-wired-contract-check	require	scripts/agent-check	^run scripts/contract-check(\s|$)
+agent-wired-rule-ledger	require	scripts/agent-check	^run scripts/rule-ledger(\s|$)
 agent-wired-harness-mutation	require	scripts/agent-check	^run scripts/harness-mutation(\s|$)
 agent-wired-browser-test	require	scripts/agent-check	^run scripts/browser-test(\s|$)
 agent-wired-ui-fuzz	require	scripts/agent-check	^run scripts/ui-fuzz(\s|$)
 agent-wired-mutation-targets	require	scripts/agent-check	^run scripts/mutation-test --targets$
 # fail-closed の門: SKIP を不合格にし、明示の逃げ道（AGENT_CHECK_ALLOW_SKIP）を読む行が在る
-agent-skip-gate	require	scripts/agent-check	AGENT_CHECK_ALLOW_SKIP
+agent-skip-gate	require	scripts/agent-check	^if \[ "\$skipped" -eq 1 \]; then$
 # 検証入口が検査を呼ぶ書き方は、行頭の run scripts/〈名前〉 だけ（字下げ・条件つき・./scripts は doc-check 13 の一覧照合から漏れる）
 agent-call-form	forbid	scripts/agent-check	^(?!run scripts/[a-z-]+(\s|$)|\s*#).*\bscripts/

@@ -15,6 +15,11 @@ exec python3 -I - "$root" "$@" <<'PY'
 import sys, os, re, glob
 root = sys.argv[1]
 only = {os.path.normpath(os.path.relpath(os.path.abspath(a), root)) for a in sys.argv[2:]}
+# 指定したファイルが無ければ不合格（名前の打ち間違いで「ファイル 0 本、違反なし」になるのを防ぐ）
+missing = sorted(a for a in only if not os.path.isfile(os.path.join(root, a)))
+if missing:
+    for a in missing: print(f'NG   rule-lint: 指定したファイルが無い: {a}')
+    sys.exit(1)
 os.chdir(root)
 table = '.claude/rule-lint.tsv'
 if not os.path.isfile(table):
