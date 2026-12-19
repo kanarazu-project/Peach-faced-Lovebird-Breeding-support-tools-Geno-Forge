@@ -235,10 +235,12 @@ $hc = is_file("docs/harness-corrections.md") ? file("docs/harness-corrections.md
 $check(count($hc) > 0, "docs/harness-corrections.md が無い");
 $hcRows = 0;
 foreach ($hc as $i => $line) {
-    if (!preg_match("/^\\| \\d/", $line)) continue;
+    // 記録の行は「| 数字」で始まる行（縦棒の後の空白の有無を問わない。空白なしの行を黙って飛ばしていた）。
+    // セルは、エスケープした縦棒（\\|。Markdown の表の中の文字）では切らない
+    if (!preg_match("/^\\|\\s*\\d/", $line)) continue;
     $hcRows++;
     $t = preg_replace("/`[^`]*`/", "X", rtrim($line));
-    $cells = explode("|", trim(trim($t), "|"));
+    $cells = preg_split("/(?<!\\\\)\\|/", trim(trim($t), "|"));
     $no = $i + 1;
     $check(count($cells) === 5, "docs/harness-corrections.md {$no} 行目: 列が " . count($cells) . " 個（5 列: 日付・起きたこと・根本原因・教訓・昇格先）");
     $check(preg_match("/^\\d{4}-\\d{2}-\\d{2}$/", trim($cells[0])) === 1, "docs/harness-corrections.md {$no} 行目: 日付が YYYY-MM-DD でない");
