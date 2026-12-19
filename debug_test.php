@@ -3259,6 +3259,45 @@ if ($runTests) {
         $fUnkChick = $fam($unkHenMap, 'offspring_0', 'ino');
         $fUnkSire = $fam($unkHenMap, 'sire', 'ino');
         $unkIssues = (new FamilyEstimatorV3())->estimate($unkHenMap, 'sire')['inputIssues'] ?? null;
+        // 性別不明の子のホモ表記（オパーリンのオスの表記）はオスだけ。メスのホモ表記の読み替えは、メスと分かっている個体にだけ使う
+        $opCock = $byColour['opaline_green']['male']['opaline']; $opHen = $byColour['opaline_green']['female']['opaline'];
+        $fUnkCock = $fam(['sire' => ['sex' => 'male', 'phenotype' => [], 'genotype' => ['opaline' => $opCock]],
+            'dam' => ['sex' => 'female', 'phenotype' => [], 'genotype' => ['opaline' => $opHen]],
+            'offspring' => [['sex' => 'unknown', 'phenotype' => [], 'genotype' => ['opaline' => $opCock]]]], 'offspring_0', 'opaline');
+        // 子がいない家系図で、対象のいない側の記録が矛盾している（野生型の父 × パイドの母 → パイドの子）: その座位は「矛盾」
+        $gd = AgapornisLoci::genotypeData()['loci'];
+        $mutOf = fn(string $l, string $g) => array_values(array_filter($gd[$l]['genotypes'][$g]['alleles'], fn($x) => $x !== AgapornisLoci::wildAllele($l)))[0];
+        $pied = $byColour['pied_rec_green']['male']['pied_rec'];
+        $piedSplit = $gd['pied_rec']['byAlleles'][AgapornisLoci::wildAllele('pied_rec') . '|' . $mutOf('pied_rec', $pied)];
+        $gRec = fn(string $sx, string $g) => ['sex' => $sx, 'phenotype' => [], 'genotype' => ['pied_rec' => $g]];
+        $farMap = ['sire_sire_sire' => $gRec('male', AgapornisLoci::wildGenotype('pied_rec')), 'sire_sire_dam' => $gRec('female', $pied),
+            'sire_sire' => $gRec('male', $pied), 'dam_sire' => $gRec('male', $piedSplit)];
+        $famRow = function (array $fm, string $target, string $locus) {
+            foreach ((new FamilyEstimatorV3())->estimate($fm, $target)['loci'] ?? [] as $l) if ($l['locusKey'] === $locus) return $l;
+            return [];
+        };
+        $farBad = $famRow($farMap, 'dam_sire', 'pied_rec');
+        $farOk = $famRow(array_diff_key($farMap, ['sire_sire_sire' => 1]), 'dam_sire', 'pied_rec');
+        // 「不明」の一覧を持つ記録で、値の書かれていない座位（violet）は不明として羽色から読む: ダーク1因子かバイオレット1因子かの
+        // 2通りのうち、バイオレットの読み方が野生型（グリーン）にならない
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $dgRec = ['autosomal_1' => ['chr1' => ['dark' => $wa('dark'), 'parblue' => $wa('parblue')], 'chr2' => ['dark' => $wa('dark'), 'parblue' => $wa('parblue')]],
+            'parblue' => AgapornisLoci::wildGenotype('parblue'), AgapornisLoci::RECORD_UNKNOWN_LOCI => ['dark']];
+        $rAbsent = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($dgRec), 'f_db_baseColor' => 'darkgreen', 'm_mode' => 'genotype', 'no_filter' => 1]);
+        $absentViolet = 0.0;
+        foreach ($rAbsent['genotype'] ?? [] as $row) {
+            $g = $calc->convertToGenotypeArrayV7($row['genotype'], $row['sex']);
+            if (empty($gd['violet']['genotypes'][$g['violet']]['wild'])) $absentViolet += $row['probability'];
+        }
+        // 伴性の「不明」の座位をホモで埋めても（ルチノー）、記録にあった残りの座位の相の確率（シナモンとオパーリンが同じ Z: 0.5 + 0.4）を保つ
+        $cin = $mutOf('cinnamon', $byColour['cinnamon_green']['male']['cinnamon']); $inoA = $mutOf('ino', $byColour['lutino']['male']['ino']); $op = $mutOf('opaline', $opCock);
+        $zh = fn(string $c, string $i, string $o) => ['cinnamon' => $c, 'ino' => $i, 'opaline' => $o];
+        $w0 = $wa('cinnamon'); $w1 = $wa('ino'); $w2 = $wa('opaline');
+        $pwRec = ['Z_linked' => ['Z1' => $zh($cin, $w1, $op), 'Z2' => $zh($w0, $inoA, $w2)], 'phase_known' => false, AgapornisLoci::RECORD_UNKNOWN_LOCI => ['ino'],
+            AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [[$zh($cin, $w1, $op), $zh($w0, $inoA, $w2), 0.5], [$zh($cin, $inoA, $op), $zh($w0, $w1, $w2), 0.4],
+                [$zh($cin, $w1, $w2), $zh($w0, $inoA, $op), 0.04], [$zh($cin, $inoA, $w2), $zh($w0, $w1, $op), 0.06]]]];
+        $rPw = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($pwRec), 'f_db_baseColor' => 'lutino', 'm_mode' => 'genotype']);
+        $pwAsm = array_values(array_filter($rPw['assumptions'] ?? [], fn($x) => in_array($x['code'], ['phase_estimated', 'phase_unknown'], true)));
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3315,6 +3354,13 @@ if ($runTests) {
                 $fUnkChick == [$luHen => 100] && $unkIssues === []
                 && count($fUnkSire) === 3 && abs(array_sum($fUnkSire) - 100) < 0.2
                 && !array_filter(array_keys($fUnkSire), fn($g) => !in_array('ino', AgapornisLoci::genotypeData()['loci']['ino']['genotypes'][$g]['alleles'], true)),
+            'family: an unknown-sex chick recorded in two-allele notation is a cock (not also read as a hen)' => $fUnkCock == [$opCock => 100],
+            'family: a contradiction on the side of the pedigree away from the target is reported (no offspring)' =>
+                !empty($farBad['inconsistent']) && empty($farOk['inconsistent']) && ($farOk['topGenotype'] ?? null) === $piedSplit,
+            'record: a locus missing from a record with an unknown list is unknown, not wild (violet reading keeps violet chicks: 25%)' =>
+                abs($absentViolet - 0.25) < 1e-9 && in_array('dark_or_violet', array_column($rAbsent['assumptions'] ?? [], 'code'), true),
+            'record: filling an unknown Z locus as homozygous keeps the recorded phase probability of the other loci (90%)' =>
+                count($pwAsm) === 1 && $pwAsm[0]['code'] === 'phase_estimated' && abs($pwAsm[0]['value'] - 90) < 1e-9,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,

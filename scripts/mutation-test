@@ -59,6 +59,10 @@ MUTANTS = [
     ('見た目からの推定で、劣性が出ていないオスを野生型で確定とする', "        return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない", "        return [100, true, []];", ['C7']),
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", "", ['C3']),
     ('性別不明の子のメスだけの記録（inoW）を、オスとして読む側で捨てる（絞り込まない）', "if ($o['type'] === 'impossible') return 0.0;", "if ($o['type'] === 'impossible') return 1.0;", ['C5']),
+    ('性別不明の子のホモ表記（オスの表記）を、メスとしても読む', "&& $sex !== (count($info['alleles']) === 1 ? 'female' : 'male')) return ['type' => 'impossible'];", "&& $sex === 'male' && count($info['alleles']) === 1) return ['type' => 'impossible'];", ['C5']),
+    ('家系推定で、対象のいない側の記録の矛盾を見ない', "if ($total > 0 && $this->evidenceElsewhere($locusKey) <= 0) $total = 0.0;", "", ['C9']),
+    ('「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める', "fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));", "fn($l) => in_array($l, $unknown, true)));", ['C3']),
+    ('不明の座位をホモで埋めるとき、記録の相の確率を捨てる', "                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);\n", "", ['C6']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
