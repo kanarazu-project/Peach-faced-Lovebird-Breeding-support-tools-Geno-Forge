@@ -43,6 +43,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H8 | 編集した直後に、そのファイルへ規則表と SSOT の検査が当たり、違反は次へ進ませない。 | `script: rule-lint` `mut: hm-edit-hook` |
 | H9 | 機械で決まるものはハーネスが自分で直す（README の機械的な数字、無効になった pre-commit）。 | `script: doc-check` `mut: hm-readme-fix` `mut: hm-hookspath-repair` |
 | H10 | 確かめられなかった検査（SKIP）があれば、検証入口は不合格になる（明示の AGENT_CHECK_ALLOW_SKIP=1 のときだけ通す）。 | `rule-lint: agent-skip-gate` `self: agent-check の末尾の門が SKIP の行を数えて終了コードを 1 にする。門を読む行の存在は規則表が固定する` |
+| H11 | コミット前の検査（pre-commit）は、コミットされる中身（ステージした内容）を検査する。作業ツリーだけを直しても、ステージした違反は通らない。 | `script: rule-lint` `script: ssot-literal-check` `mut: hm-precommit-index` |
 
 ## 保証する範囲・しない範囲
 

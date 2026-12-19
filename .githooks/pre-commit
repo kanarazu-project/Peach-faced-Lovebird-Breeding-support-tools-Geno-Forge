@@ -1,24 +1,40 @@
 #!/usr/bin/env bash
 # pre-commit: 変更したファイルだけを軽く検査する（全体の検査は CI の scripts/agent-check が受け持つ）。
+# 検査するのは「コミットされる中身」（ステージした内容）。作業ツリーを読むと、ステージした違反を見逃し（作業ツリーだけ直した場合）、
+# ステージしていない編集で誤って落とす（2026-12-19 のレビューで再現）。そこでステージした内容を一時ディレクトリへ書き出して検査する。
 #   1. route-check  … Skill の名指し・経路の登録・語の一致
 #   2. rule-lint    … ステージした変更ファイルだけ（規則表 .claude/rule-lint.tsv）
 #   3. ssot-literal-check … ステージした変更ファイルだけ（遺伝子型を genetics.php 以外に書かない）
-#   0. doc-check --fix … コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
+#   4. doc-check --fix … 1–3 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
 cd "$root" || exit 1
+gitdir="$(cd "$(git rev-parse --git-dir)" && pwd)"
+# git はフックに相対パスの GIT_INDEX_FILE（.git/index）を渡す。一時ディレクトリへ移ったあとも同じ索引を読むよう、絶対パスにする
+case "${GIT_INDEX_FILE:-}" in ''|/*) ;; *) export GIT_INDEX_FILE="$root/$GIT_INDEX_FILE" ;; esac
+staged="$(mktemp -d)"; trap 'rm -rf "$staged"' EXIT
+# ステージした内容（GIT_INDEX_FILE があればその索引: commit -a・commit <パス> のとき）を書き出す
+git checkout-index -a --prefix="$staged/" || exit 1
 rc=0
-bash scripts/route-check >/dev/null || { bash scripts/route-check | grep '^NG'; rc=1; }
+bash "$staged/scripts/route-check" >/dev/null || { bash "$staged/scripts/route-check" | grep '^NG'; rc=1; }
 files=()
-while IFS= read -r -d '' f; do [ -f "$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z)
-# 自己修復: ステージしたファイルに *.php / *.js / *.css があれば、README の機械的な数字（行数・テスト数など）を書き直して
-# README.md を一緒にステージする。README.md にステージしていない変更があるときは、その変更を混ぜないよう何もしない（検査だけ CI が受ける）
-if printf '%s\n' "${files[@]}" | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
-  bash scripts/doc-check --fix | grep '^FIX' && git add README.md
-fi
+while IFS= read -r -d '' f; do [ -f "$staged/$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 if [ "${#files[@]}" -gt 0 ]; then
-  bash scripts/rule-lint "${files[@]}" || rc=1
-  bash scripts/ssot-literal-check "${files[@]}" || rc=1
+  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1
+  (cd "$staged" && bash scripts/ssot-literal-check "${files[@]}") || rc=1
 fi
-[ "$rc" -eq 0 ] || echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"
-exit "$rc"
+if [ "$rc" -ne 0 ]; then
+  echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"
+  exit "$rc"
+fi
+# 自己修復: ステージしたファイルに *.php / *.js / *.css があれば、ステージした内容で README の機械的な数字（行数・テスト数など）を
+# 書き直し、README.md を一緒にステージする。README.md にステージしていない変更があるときは、その変更を混ぜないよう何もしない
+# （検査だけ CI が受ける）。直したあとも合わない数字（NG）は隠さずに出す
+if printf '%s\n' "${files[@]}" | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
+  out="$(cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash scripts/doc-check --fix 2>&1)"
+  printf '%s\n' "$out" | grep -E '^(FIX|NG)'
+  if printf '%s\n' "$out" | grep -q '^FIX'; then
+    cp "$staged/README.md" README.md && git add README.md
+  fi
+fi
+exit 0
