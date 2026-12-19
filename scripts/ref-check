@@ -437,10 +437,6 @@ FAM = {
         'offspring_0': ('male', 'sire', 'dam', only('D', 'd'))}, 'sire',
         {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [{'sex': 'male', 'phenotype': {'baseColor': 'darkgreen', 'darkness': 'sf'}}]}),
     # 子が「ダークグリーンに見える」だけのとき: グリーン系ではバイオレット1因子のグリーン（ダークなし）と紛れる（Compendium pp.554–555）ので、Dd か dd
-    'dark of a lutino sire, dam green, child only looks dark green': ('dark', DK, False, {
-        'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')),
-        'offspring_0': ('male', 'sire', 'dam', lambda g: g in (('D', 'd'), ('d', 'd')))}, 'sire',
-        {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
     'grandsire aqua, sire green, dam green, chick green': ('parblue', PB, False, {
         'sire_sire': ('male', None, None, only('aq', 'aq')), 'sire_dam': ('female', None, None, has('+')),
         'sire': ('male', 'sire_sire', 'sire_dam', has('+')), 'dam': ('female', None, None, has('+')),
@@ -517,6 +513,51 @@ FAM = {
         {'sire': col('male', 'aqua'), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'green')]}),
 }
 freq = {name: {'map': f[5], 'target': f[4], 'locus': f[0]} for name, f in FAM.items()}
+
+# ---- ダークとバイオレットが紛れる見た目（REF_LOOKALIKES、pp.554–555）の個体がいる家系: 2座位を1組で数え上げる ----
+# 紛れる見た目の個体は（ダーク, バイオレット）が読み方のどれか1つ。2座位は独立に伝わるので、読み方ごとに
+# 「ダークの家系図の重み」×「バイオレットの家系図の重み」を掛け、読み方について足す（座位ごとに独立に読むと、この条件が消える）。
+# JFAM: 名前 → (ダークの家系図（紛れる個体の観察を受け取る関数）, バイオレットの家系図（同）, 読み方の一覧, 対象, 本番へ渡す家系図)
+VIO = ['v', 'V']
+LOOK_DG = [(only('D', 'd'), only('v', 'v')), (only('d', 'd'), only('V', 'v'))]      # ダークグリーンに見える: Dd・vv か dd・Vv
+def joint_posterior(dark_people, violet_people, readings, target, locus):
+    post = defaultdict(float)
+    for obs_d, obs_v in readings:
+        rd = _family_posterior(DK, False, dark_people(obs_d), target, True)
+        rv = _family_posterior(VIO, False, violet_people(obs_v), target, True)
+        mine, other = (rd, rv) if locus == 'dark' else (rv, rd)
+        for k, v in mine.items(): post[k] += v * sum(other.values())
+    tot = sum(post.values())
+    return {k: v / tot for k, v in post.items()} if tot else {}
+grec = lambda sex, **g: {'sex': sex, 'phenotype': {}, 'genotype': g}
+JFAM = {
+    'dark green cock alone': (
+        lambda o: {'sire': ('male', None, None, o)}, lambda o: {'sire': ('male', None, None, o)}, LOOK_DG, 'sire',
+        {'sire': col('male', 'darkgreen')}),
+    'lutino sire, green dam, child only looks dark green': (
+        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
+        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, None), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'sire',
+        {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
+    'parents recorded dd vv x dd vv, dark green son: contradiction': (
+        lambda o: {'sire': ('male', None, None, only('d', 'd')), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
+        lambda o: {'sire': ('male', None, None, only('v', 'v')), 'dam': ('female', None, None, only('v', 'v')), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'offspring_0',
+        {'sire': grec('male', dark='dd', violet='vv'), 'dam': grec('female', dark='dd', violet='vv'), 'offspring': [col('male', 'darkgreen')]}),
+    'parents recorded violet vv x vv, dark green son (one dark factor)': (
+        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, None), 'offspring_0': ('male', 'sire', 'dam', o)},
+        lambda o: {'sire': ('male', None, None, only('v', 'v')), 'dam': ('female', None, None, only('v', 'v')), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'offspring_0',
+        {'sire': grec('male', violet='vv'), 'dam': grec('female', violet='vv'), 'offspring': [col('male', 'darkgreen')]}),
+    'parents recorded dark dd x dd, dark green son (one violet factor)': (
+        lambda o: {'sire': ('male', None, None, only('d', 'd')), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
+        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, None), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'offspring_0',
+        {'sire': grec('male', dark='dd'), 'dam': grec('female', dark='dd'), 'offspring': [col('male', 'darkgreen')]}),
+    # 子の「グリーン」はダーク無し（dd）と読み、バイオレットは読まない（グリーン系でバイオレットが見えるかは、紛れる2色のほかは確かめていない）
+    'dark green sire, green dam, three green sons': (
+        lambda o: dict({'sire': ('male', None, None, o), 'dam': ('female', None, None, only('d', 'd'))}, **{f'offspring_{i}': ('male', 'sire', 'dam', only('d', 'd')) for i in range(3)}),
+        lambda o: dict({'sire': ('male', None, None, o), 'dam': ('female', None, None, None)}, **{f'offspring_{i}': ('male', 'sire', 'dam', None) for i in range(3)}), LOOK_DG, 'sire',
+        {'sire': col('male', 'darkgreen'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green')] * 3}),
+}
+for name, f in JFAM.items():
+    for locus in ('dark', 'violet'): freq[f'J:{locus}:{name}'] = {'map': f[4], 'target': f[3], 'locus': locus}
 
 # ================= 全数: 連鎖群ごと・座位ごとの全ての組（遺伝子型空間の体系的な検証） =================
 def haps_of(group):
@@ -1177,8 +1218,11 @@ check('13. ホモで埋める例: 並べ方が2通り残り、確率が半々で
 check('13. 値の書かれていない座位を不明として扱う例と、すべて書いた例の両方を含む', len(set(PW.values())) == 2, f'{PW}')
 
 # ---- 家系推定の照合 ----
-for name, (locus, alleles, sl, people, target, _) in FAM.items():
-    exp = family_posterior(alleles, sl, people, target)
+JCASES = [(f'J:{locus}:{name}', locus, joint_posterior(f[0], f[1], f[2], f[3], locus)) for name, f in JFAM.items() for locus in ('dark', 'violet')]
+check('9. 紛れる見た目の家系の例: 矛盾の例と、半々の例と、一方に決まる例を含む',
+      any(not e for _, _, e in JCASES) and any(e and abs(max(e.values()) - 0.5) < 1e-9 for _, _, e in JCASES) and any(e and max(e.values()) > 0.999 for _, _, e in JCASES), '')
+for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l, None, False, e, None, None)) for n, l, e in JCASES]:
+    exp = people if alleles is None else family_posterior(alleles, sl, people, target)
     got = R['families'][name]
     if not exp:
         check('9. 矛盾した家系図は、確率を作らず矛盾として返す', got['inconsistent'] and not got['candidates'], f'{name}: {got}'); continue

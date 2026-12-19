@@ -88,3 +88,6 @@ C5	ref-check: 5. 性別と Z の本数が合う	子の遺伝子型の行に、�
 C11	ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる	計画の最終交配の親が生まれる割合を、半分に申告する
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ハプロタイプにだけ書かれたアレルを読まない
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、バイオレットの因子の数（1因子・2因子）を見た目から読まない
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
+C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
+C9	ref-check: 9. 矛盾した家系図は	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）

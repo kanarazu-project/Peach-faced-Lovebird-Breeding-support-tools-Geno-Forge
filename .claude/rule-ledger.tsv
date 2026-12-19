@@ -34,5 +34,5 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 docs/ssot.md	(冒頭)	judgment:この文書の位置づけの説明で、規則は各節にある	0b788314fc9f
 docs/ssot.md	1. 正本と注入の経路	check:ssot-literal-check,rule-lint,js-check,pedigree-check	6c9b3fc0a54a
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	414dbd385c75
-docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation	e67639bb0313
+docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation	28a2a390e937
 docs/ssot.md	4. 残っている課題	judgment:課題の一覧で、規則ではない	3a31b974d5bc

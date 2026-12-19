@@ -2262,11 +2262,26 @@ class FamilyEstimatorV3
      */
     private function inferLocus(string $locusKey, array $config): array
     {
-        $post = $this->locusPosterior($locusKey);
+        // ダークとバイオレット: 家系図のどれかの個体の羽色が、ダーク1因子とバイオレット1因子で紛れる見た目（VIOLET_LOOKALIKES）のときは、
+        // 2座位を1組として同時に推定してから、それぞれの座位へまとめる。紛れる見た目は「ダークかバイオレットのどちらか一方」という2座位にまたがる
+        // 観察で、座位ごとに独立に読むと失われる（以前は、ダークグリーンの父をグリーンの子 8 羽で「ダーク無しで確定」とし、両親が dd・vv の
+        // ダークグリーンの子も矛盾にしなかった）
+        $evidenceKey = $locusKey;
+        if (in_array($locusKey, self::JOINT_LOCI, true) && $this->hasLookalikeBird()) {
+            $evidenceKey = self::JOINT_KEY;
+            $post = [];
+            $index = array_search($locusKey, self::JOINT_LOCI, true);
+            foreach ($this->locusPosterior(self::JOINT_KEY) as $pair => $p) {
+                $g = explode(self::JOINT_SEP, $pair)[$index];
+                $post[$g] = ($post[$g] ?? 0) + $p;
+            }
+        } else {
+            $post = $this->locusPosterior($locusKey);
+        }
         $total = array_sum($post);
         // 子がいない家系図では、父側と母側はつながっていない。対象のいない側の記録どうしが矛盾していても（例: ++ の父から pipi の子）、
         // 対象の重みには現れないので、家系図全体で確かめる。どの記録が誤りかは分からないので、矛盾があればこの座位の推定は出さない
-        if ($total > 0 && $this->evidenceElsewhere($locusKey) <= 0) $total = 0.0;
+        if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;
         $candidates = [];
         if ($total > 0) {
             foreach ($post as $g => $p) $candidates[$g] = ['genotype' => $g, 'probability' => round($p / $total * 100, 1)];
@@ -2367,7 +2382,7 @@ class FamilyEstimatorV3
         if ($this->positionSex($t) === null) {
             // 性別が不明の対象（子）: 常染色体の座位はオスとして（遺伝子型の候補と伝わり方は同じ）、伴性の座位はオス・メスを半々として
             // 両方の遺伝子型を候補に並べる。以前は創始個体の事前分布を返し、両親の記録を使っていなかった
-            $sexes = AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked'] ? ['male' => 0.5, 'female' => 0.5] : ['male' => 1.0];
+            $sexes = $this->isSexLinked($locusKey) ? ['male' => 0.5, 'female' => 0.5] : ['male' => 1.0];
             $out = [];
             foreach ($sexes as $sx => $w) {
                 $this->sexOverride[$t] = $sx;
@@ -2435,14 +2450,57 @@ class FamilyEstimatorV3
     }
 
     /** その座位の遺伝子型の候補（正規の表記。伴性のメスはヘミ接合） */
+    /** ダークとバイオレットを1組として同時に推定するときの鍵（遺伝子型は「ダーク&バイオレット」）。どちらも常染色体で、互いに独立に伝わる */
+    private const JOINT_KEY = 'dark&violet';
+    private const JOINT_LOCI = ['dark', 'violet'];
+    private const JOINT_SEP = '&';
+
+    private function isSexLinked(string $locusKey): bool
+    {
+        return $locusKey !== self::JOINT_KEY && !empty(AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked']);
+    }
+
+    /** 家系図に、ダークとバイオレットが紛れる見た目の個体がいるか（いれば2座位を同時に推定する） */
+    private function hasLookalikeBird(): bool
+    {
+        $birds = array_filter($this->familyMap, fn($b, $k) => $k !== 'offspring' && is_array($b), ARRAY_FILTER_USE_BOTH);
+        foreach (array_merge(array_values($birds), array_values($this->familyMap['offspring'] ?? [])) as $b) {
+            if (is_array($b) && is_array($b['phenotype'] ?? null) && AgapornisLoci::violetLookalike($b['phenotype']) !== null) return true;
+        }
+        return false;
+    }
+
+    /** その位置の個体の羽色が紛れる見た目なら、ありうる（ダーク, バイオレット）の組の一覧（色名どおりと、もう一方）。でなければ null */
+    private function jointReadings(string $pos): ?array
+    {
+        $pheno = ($this->getBirdAt($pos) ?? [])['phenotype'] ?? null;
+        if (!is_array($pheno)) return null;
+        $other = AgapornisLoci::violetLookalike($pheno);
+        if ($other === null) return null;
+        $def = AgapornisLoci::COLOR_DEFINITIONS[strtolower((string)($pheno['baseColor'] ?? ''))]['genotype'] ?? [];
+        $mine = [];
+        foreach (self::JOINT_LOCI as $l) $mine[] = AgapornisLoci::canonicalGenotype($l, (string)($def[$l] ?? AgapornisLoci::wildGenotype($l)));
+        return [implode(self::JOINT_SEP, $mine), implode(self::JOINT_SEP, array_map(fn($l) => AgapornisLoci::canonicalGenotype($l, (string)$other[$l]), self::JOINT_LOCI))];
+    }
+
     private function locusGenotypes(string $locusKey, ?string $sex): array
     {
+        if ($locusKey === self::JOINT_KEY) {
+            $out = [];
+            foreach ($this->locusGenotypes(self::JOINT_LOCI[0], $sex) as $a) foreach ($this->locusGenotypes(self::JOINT_LOCI[1], $sex) as $b) $out[] = $a . self::JOINT_SEP . $b;
+            return $out;
+        }
         return AgapornisLoci::canonicalGenotypes($locusKey)[$sex === 'female' ? 'female' : 'male'];
     }
 
     /** 創始個体の事前分布（アレル頻度が等しいハーディー・ワインベルグ比） */
     private function founderPrior(string $locusKey, ?string $sex): array
     {
+        if ($locusKey === self::JOINT_KEY) {
+            $out = [];
+            foreach ($this->founderPrior(self::JOINT_LOCI[0], $sex) as $a => $pa) foreach ($this->founderPrior(self::JOINT_LOCI[1], $sex) as $b => $pb) $out[$a . self::JOINT_SEP . $b] = $pa * $pb;
+            return $out;
+        }
         $loci = AgapornisLoci::genotypeData()['loci'][$locusKey];
         $names = array_map('strval', array_keys(AgapornisLoci::LOCI[$locusKey]['alleles']));
         $n = count($names);
@@ -2464,6 +2522,14 @@ class FamilyEstimatorV3
     {
         $key = "T|$locusKey|$gf|$gm|$childSex";
         if (isset($this->locusCache[$key])) return $this->locusCache[$key];
+        if ($locusKey === self::JOINT_KEY) {
+            [$fa0, $fb0] = explode(self::JOINT_SEP, $gf); [$ma0, $mb0] = explode(self::JOINT_SEP, $gm);
+            $out = [];
+            foreach ($this->transmission(self::JOINT_LOCI[0], $fa0, $ma0, $childSex) as $a => $pa) {
+                foreach ($this->transmission(self::JOINT_LOCI[1], $fb0, $mb0, $childSex) as $b => $pb) $out[$a . self::JOINT_SEP . $b] = $pa * $pb;
+            }
+            return $this->locusCache[$key] = $out;
+        }
         $loci = AgapornisLoci::genotypeData()['loci'][$locusKey];
         $fa = $loci['genotypes'][$gf]['alleles'];
         $ma = $loci['genotypes'][$gm]['alleles'];
@@ -2494,6 +2560,16 @@ class FamilyEstimatorV3
      */
     private function obsWeight(string $locusKey, string $pos, string $g): float
     {
+        if ($locusKey === self::JOINT_KEY) {
+            // 座位ごとの観察（記録・濃さ欄・色名）の積に、紛れる見た目の「どちらかの組」という2座位にまたがる条件を掛ける
+            [$a, $b] = explode(self::JOINT_SEP, $g);
+            $w = $this->obsWeight(self::JOINT_LOCI[0], $pos, $a) * $this->obsWeight(self::JOINT_LOCI[1], $pos, $b);
+            if ($w <= 0) return 0.0;
+            $jk = "J|$pos";
+            if (!array_key_exists($jk, $this->locusCache)) $this->locusCache[$jk] = $this->jointReadings($pos);
+            $readings = $this->locusCache[$jk];
+            return ($readings === null || in_array($g, $readings, true)) ? $w : 0.0;
+        }
         $key = "O|$locusKey|$pos|" . $this->positionSex($pos);
         if (!isset($this->locusCache[$key])) {
             $this->locusCache[$key] = $this->observation($locusKey, $pos);
@@ -2611,7 +2687,7 @@ class FamilyEstimatorV3
     {
         $sex = $this->positionSex($child);
         if ($sex === null) {
-            if (!AgapornisLoci::genotypeData()['loci'][$locusKey]['sexLinked']) {
+            if (!$this->isSexLinked($locusKey)) {
                 $this->sexOverride[$child] = 'male';
                 $v = $this->childLikelihood($locusKey, $child, $gf, $gm);
             } else {

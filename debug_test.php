@@ -2116,8 +2116,11 @@ if ($runTests) {
             // 父（ダーク不明）の事前分布 dd 1/4・Dd 1/2・DD 1/4、母 dd、子 Dd の尤度は dd 0・Dd 1/2・DD 1 → 事後は Dd 1/4 : DD 1/4 = 50 : 50
             // （以前の 66.7 / 33.3 は、DD の父が Dd の子を2倍出しやすいことを数えていなかった）
             'sire lutino?, dam green, child entered as single dark factor' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'sire'), ['DD' => 50.0, 'Dd' => 50.0]],
-            // 子が「ダークグリーンに見える」だけ（濃さ欄なし）なら、子は Dd か dd（バイオレット1因子のグリーン）で、父のダークは絞れない（事前分布のまま）
-            'sire lutino?, dam green, child looks darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 25.0, 'Dd' => 50.0, 'dd' => 25.0]],
+            // 子が「ダークグリーンに見える」だけ（濃さ欄なし）なら、子は（Dd・vv）か（dd・Vv）のどちらか。2座位を1組で数える:
+            // 父のダークの事前 dd 1/4・Dd 1/2・DD 1/4。子が Dd・vv の尤度は（ダーク 0・1/2・1）×（両親から v: 1/4）、子が dd・Vv の尤度は（ダーク 1・1/2・0）×（Vv: 1/2）。
+            // 重みは dd 1/4·1/2 = 2/16、Dd 1/2·(1/8 + 1/4) = 3/16、DD 1/4·1/4 = 1/16 → 33.3 / 50 / 16.7
+            // （以前の 25 / 50 / 25 は、ダークとバイオレットを独立に読み、子のバイオレットの条件を数えていなかった）
+            'sire lutino?, dam green, child looks darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 16.7, 'Dd' => 50.0, 'dd' => 33.3]],
         ];
         $failed = [];
         foreach ($cases as $name => [$got, $want]) {
@@ -3388,6 +3391,16 @@ if ($runTests) {
         $fVioDF = $fam(['sire' => $colRec('male', 'df_violet_aqua')], 'sire', 'violet');
         $vioBad = $famRow(['sire' => $colRec('male', 'df_violet_aqua'), 'dam' => $colRec('female', 'aqua'), 'offspring' => [$colRec('male', 'aqua')]], 'sire', 'violet');
         $fVioLook = $fam(['sire' => $colRec('male', 'violet_darkgreen')], 'sire', 'violet');
+        // ダークグリーンに見える個体は「ダーク1因子・バイオレット無し」か「ダーク無し・バイオレット1因子」のどちらか（2座位にまたがる観察）。
+        // 家族推定は2座位を1組で推定する: 単独なら半々、両親が dd・vv なら矛盾、両親がバイオレット無しならダーク1因子、両親がダーク無しならバイオレット1因子
+        $wD = AgapornisLoci::wildGenotype('dark'); $wV = AgapornisLoci::wildGenotype('violet');
+        $dSF = $byColour['darkgreen']['male']['dark'];
+        $dvRec = fn(string $sx, array $g) => ['sex' => $sx, 'phenotype' => [], 'genotype' => $g];
+        $dgSon = $colRec('male', 'darkgreen');
+        $jAloneD = $fam(['sire' => $dgSon], 'sire', 'dark'); $jAloneV = $fam(['sire' => $dgSon], 'sire', 'violet');
+        $jBad = $famRow(['sire' => $dvRec('male', ['dark' => $wD, 'violet' => $wV]), 'dam' => $dvRec('female', ['dark' => $wD, 'violet' => $wV]), 'offspring' => [$dgSon]], 'offspring_0', 'dark');
+        $jNoViolet = $fam(['sire' => $dvRec('male', ['violet' => $wV]), 'dam' => $dvRec('female', ['violet' => $wV]), 'offspring' => [$dgSon]], 'offspring_0', 'dark');
+        $jNoDark = $fam(['sire' => $dvRec('male', ['dark' => $wD]), 'dam' => $dvRec('female', ['dark' => $wD]), 'offspring' => [$dgSon]], 'offspring_0', 'violet');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3456,6 +3469,9 @@ if ($runTests) {
             'family: the number of violet factors is read from the colour (SF = one, DF = two; a DF sire with a non-violet chick is a contradiction; the look-alike keeps both)' =>
                 $fVioSF == [$vSF => 100] && $fVioDF == [$vDF => 100] && !empty($vioBad['inconsistent'])
                 && count($fVioLook) === 2 && isset($fVioLook[$vSF], $fVioLook[$vDF]),
+            'family: a dark-green look is one dark factor OR one violet factor, inferred jointly (alone 50/50; dd vv parents contradict; vv parents give Dd; dd parents give Vv)' =>
+                $jAloneD == [$wD => 50, $dSF => 50] && $jAloneV == [$wV => 50, $vSF => 50] && !empty($jBad['inconsistent'])
+                && $jNoViolet == [$dSF => 100] && $jNoDark == [$vSF => 100],
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
