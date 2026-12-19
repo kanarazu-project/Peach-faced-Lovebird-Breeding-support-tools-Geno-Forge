@@ -1,5 +1,5 @@
 # ミューテーションテストの全量（scripts/mutation-test）。わざと入れた誤りを検査が捕まえるか、核契約（docs/core-contract.md）の約束ごとに
-# 名指しした検査が効いているかを確かめる。約 25 分かかるので agent-check には入れず、判定・検査を変えたコミットで自動に走らせる
+# 名指しした検査が効いているかを確かめる。1つのジョブだと約 50 分かかるので agent-check には入れず、判定・検査を変えたコミットで自動に走らせる
 # （「推定の仕組みを変えたら全量を走らせる」を人の記憶に頼らない。2026-12-09 に走らせ忘れて誤りを1つ見逃した）。
 name: mutation
 
@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
     paths:
+      # 起動する対象の一覧はここだけに書く（README・scripts/mutation-test はここを指す）。欠かせないものは規則表 ci-mutation-path-* が縛る
       - genetics.php
       - debug_test.php
       - scripts/ref-check
@@ -20,7 +21,7 @@ on:
 permissions:
   contents: read
 
-# 全量（約 50 分）を2つのジョブに分けて並行に走らせる。誤りは並びの順に交互に振り分ける（--shard i/2）。
+# 全量（1つのジョブだと約 50 分）を2つのジョブに分けて並行に走らせる。誤りは並びの順に交互に振り分ける（--shard i/2）。
 # 片方が NG でも、もう片方は最後まで走らせて結果を出す（fail-fast: false）
 jobs:
   mutation-test:

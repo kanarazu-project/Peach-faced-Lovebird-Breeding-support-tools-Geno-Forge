@@ -14,14 +14,23 @@ inject-linked-cross-table	require	index.php	const LINKED_CROSS_TABLE = <\?= json
 php74-no-match	forbid	*.php	\bmatch\s*\([^;{]*\)\s*\{
 # CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
 # （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
-ci-runs-agent-check	require	.github/workflows/verify.yml	run: bash scripts/agent-check\s*$
-ci-browser-required	require	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"
-ci-on-push-main	require	.github/workflows/verify.yml	push:\n\s+branches: \[main\]
+ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+run: bash scripts/agent-check\s*$
+ci-browser-required	require	.github/workflows/verify.yml	^\s+BROWSER_TEST_REQUIRED: "1"\s*$
+ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main\]
 # 判定・検査を変えたコミットでは、CI が mutation-test の全量を自動で走らせる（.github/workflows/mutation.yml）
-ci-mutation-full	require	.github/workflows/mutation.yml	run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/2\s*$
+ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/2\s*$
 # 組の数（--shard の /2）と matrix の組の一覧（1, 2）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
-ci-mutation-shards	require	.github/workflows/mutation.yml	shard: \[1, 2\]
-ci-mutation-on-genetics	require	.github/workflows/mutation.yml	paths:\n(\s+- .+\n)*\s+- genetics\.php
+ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2\]\s*$
+ci-mutation-on-genetics	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- genetics\.php\s*$
+ci-mutation-path-debug-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- debug_test\.php\s*$
+ci-mutation-path-php-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/php-test\s*$
+ci-mutation-path-ref-check	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/ref-check\s*$
+ci-mutation-path-ref-dump	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/ref-dump\.php\s*$
+ci-mutation-path-mutation-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/mutation-test\s*$
+ci-mutation-path-contract	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- docs/core-contract\.md\s*$
+ci-mutation-path-self	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.github/workflows/mutation\.yml\s*$
+# CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
+ci-no-disabled-step	forbid	.github/workflows/*.yml	^\s*-?\s*(if:\s*(false|\$\{\{\s*false\s*\}\})|continue-on-error:\s*true)\s*$
 # 配線: scripts/agent-check が各検査を呼ぶ（呼び出しを消すと、一覧ごと消しても規則表が NG を出す）。検査を足したら1行足す
 agent-wired-route-check	require	scripts/agent-check	^run scripts/route-check(\s|$)
 agent-wired-rule-lint	require	scripts/agent-check	^run scripts/rule-lint(\s|$)
