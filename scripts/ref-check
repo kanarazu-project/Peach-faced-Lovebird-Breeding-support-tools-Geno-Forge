@@ -106,10 +106,15 @@ LOCUS_OF = {f: l for l, f in FIELDS.items()}
 LINKED = {l for g in REF_GROUPS.values() for l in g[0]}
 INDEP = [l for l in LOCI if l not in LINKED]
 fails, counts = [], defaultdict(int)
+# 不一致の数を照合の名前ごとに数える（上限なし）。詳しい行は 40 件までだが、名前ごとの要約は全部出す
+# （mutation-test は出力の行で「名指しした照合が NG を出したか」を判定するので、上限で名前が消えると誤って見逃し扱いになる）
+failed = defaultdict(int)
 
 def check(name, ok, detail=''):
     counts[name] += 1
-    if not ok and len(fails) < 40: fails.append(f'{name}: {detail}')
+    if not ok:
+        failed[name] += 1
+        if len(fails) < 40: fails.append(f'{name}: {detail}')
 
 # ---- 減数分裂 ----
 def crossover_classes(rates, outer=None):
@@ -1231,6 +1236,7 @@ if not quick: print(f'     （計画の確率: 下限＝上限で一点に決ま
 print(f'     推定（見た目から遺伝子型）: {len(EST_CASES)} 件。本番が「決められない」とし、参照では1つに決まる座位（本番が慎重すぎる。NG にしない）: ' + ('、'.join(f'{l} {n}' for l, n in sorted(too_careful.items())) or 'なし'))
 print(f'     交配 {len(cexp) + gens} 組の最大差 {maxdiff:.2e}（本番の計算 {T1-T0:.0f} 秒・照合 {T2-T1:.0f} 秒・計画の再現 {time.time()-T2:.0f} 秒）')
 for f in fails: print('NG   ref-check: ' + f)
+for name, k in failed.items(): print(f'NG   ref-check: {name}: 不一致 {k} 件（照合の名前ごとの要約）')
 print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else ''))
 sys.exit(1 if fails else 0)
 PY
