@@ -47,3 +47,4 @@ hm-planner-absent	C17	bash scripts/js-check	planner.js	                status: r
 hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));	                v = 0.5;	近交係数
 hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;	        const lookup = id => null;	近交係数
 hm-migrate-locus-keys	C16	bash scripts/js-check	birds.js	            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];	            if (false) return oldGenotype[locusKey];	migrateBird: 旧い記録の
+hm-linkage-advice-phase	C17	bash scripts/js-check	planner.js	        if (!known) {	        if (false) {	planner 連鎖の助言

@@ -18,6 +18,8 @@
 #                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
 #  13. birds.js  記録の移行（migrateBird）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた旧い記録も、
 #                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
+#  14. planner.js  連鎖の助言（generateLinkageRecommendation）は、確率の計算と同じ相を言う: 相が確定した cis のオスには「Cis」、
+#                 trans のオスには「Trans」（確率は cis より低い）、相が未確定のオスには「相不明」（確率に幅が付く）。相が結果を変えない個体には何も言わない
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -331,6 +333,40 @@ else {
     check(Object.keys(all[sex]).length >= 3 && lost.length === 0, `migrateBird: 全座位に変異を持つ旧い記録（${sex}）で、移行のあと変わった座位 ${JSON.stringify(lost)}`);
   }
   check(moved > 70 && mutant > 45, `migrateBird: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
+}
+// 14. 連鎖の助言は、確率の計算と同じ相を言う
+{
+  const G = ctx.$G, B = ctx.$B, P = ctx.$P, zLoci = G.linkageLoci('Z_linked');
+  const mark = { cis: '✓', trans: '⚠', unknown: '?' };
+  let targets = 0, cases = 0;
+  for (const [t, target] of Object.entries(D.targets)) {
+    const need = zLoci.filter(l => target.allowed[l] && !target.allowed[l].includes(G.wildGenotype(l, 'male')));
+    if (need.length < 2 || targets >= 12) continue;
+    targets++;
+    const homo = l => target.allowed[l].find(v => (G.alleles(l, v) || []).length === 2);
+    for (let i = 0; i < need.length; i++) for (let j = i + 1; j < need.length; j++) {
+      // ほかの座位は目標の色の定義どおり（確率が 0 にならないように）
+      const base = { ...G.colorGenotype(t, 'male') };
+      for (const l of need) base[l] = (l === need[i] || l === need[j]) ? G.carrier(l, homo(l)) : homo(l);
+      const hen = { id: 'hen', sex: 'female', genotype: { ...G.colorGenotype(t, 'female') } };
+      const arr = G.phaseArrangements('Z_linked', B.linkedPairs(base, 'Z_linked', 'male').pairs);
+      const wild = l => (G.alleles(l, G.wildGenotype(l, 'male')) || [])[0];
+      const isCis = a => [0, 1].some(k => [need[i], need[j]].every(l => a.haps[k][l] !== wild(l)));
+      const got = {};
+      for (const [name, choice] of [['cis', arr.findIndex(isCis)], ['trans', arr.findIndex(a => !isCis(a))], ['unknown', null]]) {
+        const male = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base }, 'male', { Z_linked: choice }) };
+        const d = P.calculateTargetProbabilityDetail(male, hen, target), rec = P.generateLinkageRecommendation(male, hen, t);
+        got[name] = d.mean; cases++;
+        check(typeof rec === 'string' && rec.startsWith(mark[name]) && d.phaseUnknown === (name === 'unknown'),
+          `planner 連鎖の助言 ${t}（${need[i]}・${need[j]} が ${name}）: 「${rec}」、確率に幅 ${d.phaseUnknown}`);
+      }
+      check(arr.length === 2 && got.cis > got.trans && got.unknown > got.trans && got.unknown < got.cis, `planner 連鎖の助言 ${t}: cis ${got.cis}・不明 ${got.unknown}・trans ${got.trans} の順でない`);
+      // 相が結果を変えない個体（ヘテロが1座位だけ）には何も言わない
+      const one = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base, [need[j]]: homo(need[j]) }, 'male', {}) };
+      check(P.generateLinkageRecommendation(one, hen, t) === null, `planner 連鎖の助言 ${t}: ヘテロが1座位のオスに相の助言「${P.generateLinkageRecommendation(one, hen, t)}」`);
+    }
+  }
+  check(targets >= 3 && cases >= 9, `planner 連鎖の助言: 照合の対象が足りない（目標 ${targets}、場面 ${cases}）`);
 }
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);

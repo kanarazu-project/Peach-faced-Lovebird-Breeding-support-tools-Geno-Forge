@@ -461,154 +461,53 @@ const BreedingPlanner = {
     // ========================================
 
     /**
-     * v7.0: 個体の連鎖座位の相を評価
-     * @param {Object} bird - 個体データ
-     * @param {string} targetKey - 目標色キー
-     * @returns {Object} 連鎖情報 { phase, advantage, loci }
+     * 個体の連鎖する組の相（目標の色に要る変異アレルの並び）。
+     * 記録の読み方は確率の計算（_haplotypeOptions）と同じ BirdDB.linkedPairs: 相が未確定の記録は、
+     * ハプロタイプの欄に仮の並べ方が入っていても 'unknown' とする（確率は並べ方の平均で出しているため）。
+     * @returns {Object} { available, Z_linked: {phase, ...}, autosomal_1: {phase, ...} }
      */
     evaluateLinkagePhase(bird, targetKey) {
-        // LINKAGE_GROUPS/RECOMBINATION_RATES が未定義なら空を返す
-        if (typeof LINKAGE_GROUPS === 'undefined' || typeof RECOMBINATION_RATES === 'undefined') {
-            return { available: false };
-        }
-
         const target = this.TARGET_REQUIREMENTS[targetKey];
-        if (!target) return { available: false };
-
-        const geno = bird.genotype || {};
-        const result = {
+        if (!target || typeof BirdDB === 'undefined' || !GenoData.linkageLoci('Z_linked')) return { available: false };
+        const want = this._want(target);
+        return {
             available: true,
-            Z_linked: this.evaluateZLinkedPhase(bird, geno, target),
-            autosomal_1: this.evaluateAutosomal1Phase(bird, geno, target)
+            Z_linked: this._groupPhase(bird, 'Z_linked', want),
+            autosomal_1: this._groupPhase(bird, 'autosomal_1', want)
         };
-
-        return result;
     },
 
     /**
-     * v7.0: Z染色体連鎖座位の相評価
+     * 連鎖する組の相。目標の色に野生型でない遺伝子型が要る座位のうち、この個体がヘテロで、
+     * 要る変異アレルを片方の染色体にだけ持つ座位を数える。
+     *   2座位未満 → 'not_applicable'（相は結果を変えない）／メスの Z → 'hemizygous'
+     *   相が未確定 → 'unknown'／要るアレルが同じ染色体にそろう → 'cis'／分かれる → 'trans'
      */
-    evaluateZLinkedPhase(bird, geno, target) {
-        const sex = bird.sex;
-
-        // メスはヘミ接合（相の概念なし）
-        if (sex === 'female') {
+    _groupPhase(bird, group, want) {
+        const loci = GenoData.linkageLoci(group) || [];
+        const { pairs, known } = BirdDB.linkedPairs(bird.genotype || {}, group, bird.sex);
+        if (pairs[0] && pairs[0].length === 1) {
             return { phase: 'hemizygous', note: this._t('bp_female_hemizygous', 'メスは相の概念なし') };
         }
-
-        // 必要な伴性座位を特定
-        const slr = target.slr || {};
-        const neededLoci = [];
-        if (slr.ino) neededLoci.push('ino');
-        if (slr.cin) neededLoci.push('cinnamon');
-        if (slr.op) neededLoci.push('opaline');
-
-        if (neededLoci.length < 2) {
+        const sides = [];
+        loci.forEach((locus, i) => {
+            const vals = want[locus];
+            if (!vals || vals.includes(GenoData.wildGenotype(locus, 'male'))) return;
+            const needed = new Set(vals.flatMap(v => GenoData.mutantAlleles(locus, v)));
+            const [a, b] = pairs[i];
+            if (a === b || needed.has(a) === needed.has(b)) return;
+            sides.push(needed.has(a) ? 0 : 1);
+        });
+        if (sides.length < 2) {
             return { phase: 'not_applicable', note: this._t('bp_linkage_not_needed', '連鎖考慮不要') };
         }
-
-        // v7形式のZ_linkedハプロタイプがあれば使用
-        if (geno.Z_linked && geno.Z_linked.Z1) {
-            return this.detectPhaseFromV7Format(geno.Z_linked, neededLoci);
+        if (!known) {
+            return { phase: 'unknown', note: this._t('bp_phase_unknown', '相不明') };
         }
-
-        // 旧形式から推論
-        return this.inferPhaseFromOldFormat(geno, neededLoci, sex);
-    },
-
-    /**
-     * v7.0: v7形式からCis/Trans検出
-     */
-    detectPhaseFromV7Format(zLinked, neededLoci) {
-        const z1 = zLinked.Z1 || {};
-        const z2 = zLinked.Z2 || {};
-
-        // Z1とZ2の両方に変異があるか確認
-        let z1Mutations = 0, z2Mutations = 0;
-        neededLoci.forEach(loc => {
-            if (z1[loc] && z1[loc] !== '+') z1Mutations++;
-            if (z2[loc] && z2[loc] !== '+') z2Mutations++;
-        });
-
-        if (z1Mutations >= 2 && z2Mutations === 0) {
-            return {
-                phase: 'cis',
-                Z1: z1,
-                Z2: z2,
-                advantage: true,
-                note: this._t('bp_phase_cis', 'Cis配置（効率的）')
-            };
-        }
-
-        if (z1Mutations === 1 && z2Mutations === 1) {
-            return {
-                phase: 'trans',
-                Z1: z1,
-                Z2: z2,
-                advantage: false,
-                note: this._t('bp_phase_trans', 'Trans配置（非効率）')
-            };
-        }
-
-        return { phase: 'unknown', note: this._t('bp_phase_unknown', '相不明') };
-    },
-
-    /**
-     * v7.0: 旧形式から相を推論
-     */
-    inferPhaseFromOldFormat(geno, neededLoci, sex) {
-        // 複数伴性形質が同時発現していればCis
-        // (表現型からの推論は限定的)
-        let expressedCount = 0;
-        neededLoci.forEach(loc => {
-            if (GenoData.isExpressed(loc, geno[loc])) {
-                expressedCount++;
-            }
-        });
-
-        if (expressedCount >= 2) {
-            return {
-                phase: 'cis_inferred',
-                advantage: true,
-                note: this._t('bp_phase_cis_inferred', '複数発現 → Cis推定')
-            };
-        }
-
-        return { phase: 'unknown', note: this._t('bp_phase_no_info', '相情報なし') };
-    },
-
-    /**
-     * v7.0: 常染色体連鎖座位の相評価
-     */
-    evaluateAutosomal1Phase(bird, geno, target) {
-        const req = target.required || {};
-
-        // dark + parblue の両方が必要か
-        const needsDark = req.dark && req.dark.some(g => !GenoData.isWild('dark', g));
-        const needsParblue = req.parblue && req.parblue.some(g => !GenoData.isWild('parblue', g));
-
-        if (!needsDark || !needsParblue) {
-            return { phase: 'not_applicable', note: this._t('bp_linkage_not_needed', '連鎖考慮不要') };
-        }
-
-        // v7形式確認
-        if (geno.autosomal_1 && geno.autosomal_1.chr1) {
-            const chr1 = geno.autosomal_1.chr1;
-            const chr2 = geno.autosomal_1.chr2;
-
-            const chr1HasBoth = chr1.dark === 'D' && chr1.parblue !== '+';
-            const chr2Wild = chr2.dark === 'd' && chr2.parblue === '+';
-
-            if (chr1HasBoth && chr2Wild) {
-                return {
-                    phase: 'cis',
-                    advantage: true,
-                    note: this._t('bp_autosomal_cis', 'Dark+Parblue Cis配置')
-                };
-            }
-        }
-
-        return { phase: 'unknown', note: this._t('bp_phase_no_info', '相情報なし') };
+        const cis = sides.every(x => x === sides[0]);
+        return cis
+            ? { phase: 'cis', advantage: true, note: this._t('bp_phase_cis', 'Cis配置（効率的）') }
+            : { phase: 'trans', advantage: false, note: this._t('bp_phase_trans', 'Trans配置（非効率）') };
     },
 
     /**
@@ -621,7 +520,7 @@ const BreedingPlanner = {
             return null;
         }
 
-        if (mPhase.Z_linked.phase === 'cis' || mPhase.Z_linked.phase === 'cis_inferred') {
+        if (mPhase.Z_linked.phase === 'cis') {
             return '✓ ' + this._t('bp_male_cis_efficient', 'オスがCis配置 → 効率的');
         }
 
