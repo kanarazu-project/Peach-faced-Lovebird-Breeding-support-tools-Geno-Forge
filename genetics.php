@@ -2699,7 +2699,10 @@ class FamilyEstimatorV3
         $defForm = $form($locusKey);
         // ユーメラニン変異どうしの組み合わせの色は、どの変異が入っているかを見た目から決められない（Compendium p.266）。
         // その色名の個体については、ユーメラニン変異の座位を観察として使わない
-        if (in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true) && AgapornisLoci::eumelaninCombination($def)) return null;
+        // 観察に使わないのは、その色名に出ている変異の座位だけ。出ていないユーメラニン変異の座位は色名どおり（出ていない）と読む
+        // （以前は8座位すべてを読まず、パイド＋シナモンのメスの ino を +W・pldW・inoW の均等としていた。INO のメスは全身が黄色で、この色には見えない。
+        // 見た目からの推定と独立検算の参照は、この座位を野生型と読む）
+        if (in_array($locusKey, AgapornisLoci::eumelaninCombination($def), true)) return null;
         if ($locusKey === 'violet') {
             if ($defForm !== null) {
                 // 因子の数（1因子 Vv・2因子 VV）は見た目で分かる（Compendium p.551・p.558。docs/evidence.md 2c）ので、色名どおりの見た目を観察にする。
@@ -5634,10 +5637,9 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             if ($lookalike !== null && isset($lookalike[$locusKey])) {
                 [$confidence, $isConfirmed, $alternatives] = [50, false, [$genoValue, $lookalike[$locusKey]]];
             }
-            // ユーメラニン変異どうしの組み合わせの色: どの変異が入っているかを見た目から決められない（Compendium pp.266–267）ので、
-            // ユーメラニン変異の座位はどれも色名どおりとは言い切らない。色名に出ていない座位（パイド＋シナモンのメスの ino など）も同じ。
-            // 以前は色名に出ている座位だけを 0 にしていて、出ていない座位は「野生型で確定」としていた（家族推定は同じ個体のその座位を読まない）
-            $caveat = ($eumelanin && in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true)) ? 'eumelanin_combination' : null;
+            // ユーメラニン変異どうしの組み合わせの色: 色名に出ている変異の座位は、見た目から決められない（色名どおりとは言い切らない）。
+            // 色名に出ていないユーメラニン変異の座位は、ほかの座位と同じに読む（独立検算の参照と同じ取り決め。家族推定も同じ: observation）
+            $caveat = in_array($locusKey, $eumelanin, true) ? 'eumelanin_combination' : null;
             if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];
 
             $results[] = [

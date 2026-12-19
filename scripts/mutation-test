@@ -35,7 +35,7 @@ MUTANTS = [
     ('未知の羽色を野生型で補う', "$errors[] = ['code' => 'colour_unknown', 'parent' => $side, 'value' => $baseColor];\n            return null;", "$byColor = [];", ['C3']),
     ('メスの伴性ヘテロを受け入れる', "$err('female_heterozygous', ['locus' => $locus, 'value' => $value]);\n                    continue;", "", ['C5']),
     ('常染色体の W 表記を受け入れる', "if (empty(self::LOCI[$locusKey]['sex_linked'])) return null;", "", ['C4']),
-    ('家系推定の正規化を落とす', "'probability' => round($p / $total * 100, 1)", "'probability' => round($p * 100, 1)", ['C9']),
+    ('家系推定の正規化を落とす', "                $pct = round($p / $total * 100, 1);", "                $pct = round($p * 100, 1);", ['C9']),
     ('家系推定の事前分布を偏らせる（ヘテロの係数 2 を落とす）', "($al[0] === $al[1] ? 1 : 2) * $freq[$al[0]] * $freq[$al[1]]", "$freq[$al[0]] * $freq[$al[1]]", ['C9']),
     ('組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く', "$noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;", "$noFilter = !empty($input['no_filter']); $combos = 0;", ['C2']),
     ('ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）', "'en'=>'Pale Headed'],'type'=>'AID',", "'en'=>'Pale Headed'],'type'=>'AR',", ['C12']),
@@ -60,7 +60,7 @@ MUTANTS = [
     ('記録で分かっているダーク・バイオレットで、紛れる羽色の読み方を絞らない', "if ($recorded !== null && $recorded !== ($data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v)) return false;", "", ['C3']),
     ('性別不明の子のメスだけの記録（inoW）を、オスとして読む側で捨てる（絞り込まない）', "if ($o['type'] === 'impossible') return 0.0;", "if ($o['type'] === 'impossible') return 1.0;", ['C5']),
     ('性別不明の子のホモ表記（オスの表記）を、メスとしても読む', "&& $sex !== (count($info['alleles']) === 1 ? 'female' : 'male')) return ['type' => 'impossible'];", "&& $sex === 'male' && count($info['alleles']) === 1) return ['type' => 'impossible'];", ['C5']),
-    ('家系推定で、対象のいない側の記録の矛盾を見ない', "if ($total > 0 && $this->evidenceElsewhere($locusKey) <= 0) $total = 0.0;", "", ['C9']),
+    ('家系推定で、対象のいない側の記録の矛盾を見ない', "if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;", "", ['C9']),
     ('「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める', "fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));", "fn($l) => in_array($l, $unknown, true)));", ['C3']),
     ('不明の座位をホモで埋めるとき、記録の相の確率を捨てる', "                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);\n", "", ['C6']),
     ('計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない', "        $scenario = $this->addLookalikeCautions($scenario);\n", "", ['C11']),
@@ -76,7 +76,7 @@ MUTANTS = [
     ('家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）', "            return ($readings === null || in_array($g, $readings, true)) ? $w : 0.0;", "            return $w;", ['C9']),
     ('性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）', "        return $t > 0 ? ['male' => $w['male'] / $t, 'female' => $w['female'] / $t] : ['male' => 0.5, 'female' => 0.5];", "        return ['male' => 0.5, 'female' => 0.5];", ['C5']),
     ('家族推定で、丸めた確率をそのまま出す（99.95% を 100% にし、残る候補を消す）', "                if (count($live) > 1) $pct = min(99.9, max(0.1, $pct));\n", "", ['C9']),
-    ('見た目からの推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位を確定とする', "            $caveat = ($eumelanin && in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true)) ? 'eumelanin_combination' : null;", "            $caveat = in_array($locusKey, $eumelanin, true) ? 'eumelanin_combination' : null;", ['C7']),
+    ('家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない', "        if (in_array($locusKey, AgapornisLoci::eumelaninCombination($def), true)) return null;", "        if (in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true) && AgapornisLoci::eumelaninCombination($def)) return null;", ['C9']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 ALL_MUTANTS = list(MUTANTS)   # 組に分ける前の全部（表の照合に使う）
