@@ -77,7 +77,11 @@ for name, old, new, _ in MUTANTS:
         print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
 # 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
 args = sys.argv[2:]
-jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+try:
+    jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+    assert jobs >= 1
+except Exception:
+    print('NG   mutation-test: -j は 1 以上の整数で指定する'); sys.exit(1)
 # --shard i/n: 誤りを並びの順に n 組へ順番に振り分け（0 番目は組 1、1 番目は組 2、…）、i 組目だけを走らせる。
 # CI はこれで全量を n 個のジョブに分けて並行に走らせる（.github/workflows/mutation.yml の matrix）。どの誤りもちょうど1つの組に入る
 shard = ''
@@ -88,6 +92,9 @@ if '--shard' in args:
     except Exception:
         print('NG   mutation-test: --shard は i/n（1 ≤ i ≤ n）で指定する'); sys.exit(1)
     MUTANTS = [m for i, m in enumerate(MUTANTS) if i % n == k - 1]
+    # 空の組は「誤り 0 個をすべて検出」で通ってしまう（組の数が誤りの数より多いとき）。確かめられなかった組は不合格
+    if not MUTANTS:
+        print(f'NG   mutation-test: 組 {k}/{n} に誤りが1つも無い（組の数が誤りの数より多い）'); sys.exit(1)
     shard = f'（組 {k}/{n}）'
 # 核契約（docs/core-contract.md）: 約束ごとに名指しした検査（php-test のテスト名・ref-check の照合名の先頭）。
 # 誤りには、それが破る約束の印を付ける。誤りを入れたとき、印の約束ごとに、名指しした検査のどれかが NG を出さなければ
