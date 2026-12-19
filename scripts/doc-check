@@ -42,7 +42,7 @@ for f in rows:
     s = re.sub(r'^(\| ' + re.escape(f) + r' \| )[\d,]+( \|)', lambda m: m.group(1) + fmt(count(f)) + m.group(2), s, flags=re.M)
 s = re.sub(r'File List \(\d+ files, [\d,]+ lines\)', f'File List ({len(rows)} files, {fmt(sum(count(f) for f in rows))} lines)', s)
 total = sum(count(f) for f in subprocess.run(['git', 'ls-files', '*.php', '*.js', '*.css'], capture_output=True, text=True).stdout.split())
-s = re.sub(r'Codebase Size \| ~[\d,]+ lines', f'Codebase Size | ~{fmt(round(total / 1000) * 1000)} lines', s)
+s = re.sub(r'Codebase Size \| ~[\d,]+ lines', f'Codebase Size | ~{fmt(int(total / 1000 + 0.5) * 1000)} lines', s)
 p = int(os.environ['PHP_TESTS'])
 s = re.sub(r'Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)', lambda m: f'Total Tests | {p + int(m.group(1))} (PHP {p} + JS {m.group(1)})', s)
 if s != orig:
