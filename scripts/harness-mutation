@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# ハーネス・ミューテーション: ハーネスの検査（規則表・SSOT・文書・登録・核契約など）が、わざと約束を破ると本当に落ちるかを毎回確かめる。
+# 変異の一覧は .claude/harness-mutations.tsv（1行 = 1つの約束破り）。各変異について、追跡中のファイルを作業用の写しへ写し、
+# 写しの中だけで1か所を書き換え、名指しの検査を走らせて「終了コードが 0 でない」ことを確かめる。本番のファイルは変えない。
+# 変異を捕まえられなかった検査は、効いていない検査として NG（終了コード 1）。数十秒で終わるので agent-check が毎回走らせる。
+# 遺伝の計算の変異は scripts/mutation-test（遅い。CI が全量を走らせる）が受け持つ。
+# 列: id<TAB>約束 id（docs/core-contract.md）<TAB>検査のコマンド<TAB>ファイル<TAB>書き換える前<TAB>書き換えた後
+#     書き換える前は、そのファイルにちょうど1つ在ること。\n と \t は改行・タブとして読む。
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 -I - "$root" "$@" <<'PY'
+import os, sys, shutil, subprocess, tempfile, concurrent.futures
+root = sys.argv[1]; os.chdir(root)
+table = '.claude/harness-mutations.tsv'
+if not os.path.isfile(table):
+    print(f'NG   harness-mutation: {table} が無い'); sys.exit(1)
+rows, ng = [], []
+for i, raw in enumerate(open(table, encoding='utf-8'), 1):
+    line = raw.rstrip('\n')
+    if not line.strip() or line.startswith('#'): continue
+    f = line.split('\t')
+    if len(f) != 6:
+        ng.append(f'NG   {table} {i} 行目: 列が 6 個でない（{len(f)} 個）'); continue
+    unesc = lambda s: s.replace('\\n', '\n').replace('\\t', '\t')
+    mid, cid, cmd, path, old, new = f[0], f[1], f[2], f[3], unesc(f[4]), unesc(f[5])
+    if not os.path.isfile(path):
+        ng.append(f'NG   {table} {i} 行目: [{mid}] 書き換えるファイル {path} が無い'); continue
+    n = open(path, encoding='utf-8').read().count(old)
+    if n != 1:
+        ng.append(f'NG   {table} {i} 行目: [{mid}] 書き換える前の文字列が {path} に {n} 個（1 個のはず）'); continue
+    rows.append((mid, cid, cmd, path, old, new))
+ids = [r[0] for r in rows]
+for d in sorted({x for x in ids if ids.count(x) > 1}):
+    ng.append(f'NG   {table}: 変異の id「{d}」が重複している')
+if not rows and not ng:
+    ng.append(f'NG   {table}: 変異が1つも無い')
+# 作業ツリーのとおりに写す: 追跡しているファイルと、まだ追跡していない（無視もしていない）ファイル。追跡しているものだけを写すと、
+# 新しく足してまだコミットしていないファイル（変異の表そのものなど）が写しに無く、壊していない写しでも検査が落ちる（2026-12-19）
+tracked = [p for p in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if p and os.path.isfile(p)]
+def run(row):
+    # 書き換える前の文字列が空のときは、書き換えずに走らせる（対照: 壊していない写しで検査が通ることの確かめ）
+    mid, cid, cmd, path, old, new = row
+    tmp = tempfile.mkdtemp(prefix='hmut-')
+    try:
+        for p in tracked:
+            if os.path.isfile(p):
+                os.makedirs(os.path.join(tmp, os.path.dirname(p)), exist_ok=True)
+                shutil.copy2(p, os.path.join(tmp, p))
+        subprocess.run(['git', 'init', '-q'], cwd=tmp)
+        subprocess.run(['git', 'add', '-A'], cwd=tmp)
+        if old:
+            s = open(os.path.join(tmp, path), encoding='utf-8').read()
+            open(os.path.join(tmp, path), 'w', encoding='utf-8').write(s.replace(old, new))
+        r = subprocess.run(['bash', '-c', cmd], cwd=tmp, capture_output=True, text=True, timeout=600,
+                           env=dict(os.environ, GIT_DIR=os.path.join(tmp, '.git')))
+        return mid, cid, cmd, r.returncode
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+caught = 0
+# 対照: 検査のコマンドごとに、壊していない写しで合格することを先に確かめる。写しの中で元から落ちる検査は、
+# 変異を「捕まえた」ように見えるだけなので、捕まえたことにしない（fail-closed）
+cmds = sorted({r[2] for r in rows})
+with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
+    for mid, cid, cmd, rc in ex.map(run, [('対照', '-', c, rows[0][3], '', '') for c in cmds]):
+        if rc != 0:
+            ng.append(f'NG   harness-mutation: 壊していない写しでも「{cmd}」が落ちる（変異の判定ができない）')
+if ng:
+    print('\n'.join(ng)); sys.exit(1)
+with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
+    for mid, cid, cmd, rc in ex.map(run, rows):
+        if rc == 0:
+            ng.append(f'NG   harness-mutation: [{mid}]（約束 {cid}）を破っても「{cmd}」が合格した（検査が効いていない）')
+        else:
+            caught += 1
+if ng:
+    print('\n'.join(ng)); print(f'NG   harness-mutation: 変異 {len(rows)} 個のうち捕まえたもの {caught} 個'); sys.exit(1)
+print(f'OK   harness-mutation: 壊していない写しで検査 {len(cmds)} 種が合格し、変異 {len(rows)} 個すべてを名指しの検査が捕まえた（ハーネスの検査は効いている）')
+PY

@@ -22,6 +22,7 @@
 #  13. 検証入口の一覧: CLAUDE.md の「検証入口は `bash scripts/agent-check`（…）」の括弧内の検査名と、README の「It runs …」の段落の
 #      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
 #  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
+#  15. 生成物 docs/compendium-errata.en.md が、scripts/errata-en でソースから作り直した結果と一致する
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
@@ -51,7 +52,8 @@ fi
 top_files=$(git ls-files '*.php' '*.js' '*.css' | grep -v / | tr '\n' ' ')
 repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
 total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
-exec env TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
+errata_check="$(python3 scripts/errata-en --check 2>&1)"
+exec env ERRATA_CHECK="$errata_check" TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
 $_GET["run_tests"] = 1;
 ob_start(); include "debug_test.php"; ob_end_clean();
 $readme = file_get_contents("README.md");
@@ -209,7 +211,7 @@ $listed = $lm[1]; sort($listed);
 $tracked = array_values(array_filter(explode(" ", (string)getenv("TOP_FILES")))); sort($tracked);
 if ($tracked) $check($listed === $tracked, "readme.php のファイル一覧と追跡中のファイルが違う: 一覧に無い " . implode(",", array_diff($tracked, $listed)) . " / 実在しない " . implode(",", array_diff($listed, $tracked)));
 // 13. 検証入口の一覧
-preg_match_all("/^bash scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)/m", file_get_contents("scripts/agent-check"), $am);
+preg_match_all("/^(?:bash|run) scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)/m", file_get_contents("scripts/agent-check"), $am);
 $runs = array_values(array_unique($am[1])); sort($runs);
 $check(count($runs) > 0, "scripts/agent-check から検査を読めない");
 $claude = file_get_contents("CLAUDE.md");
@@ -223,6 +225,8 @@ if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test 
     $named = array_values(array_diff(array_unique($rn[1]), ["agent-check"])); sort($named);
     $check($named === $runs, "README の agent-check の説明が agent-check と違う: 書かれていない " . implode(",", array_diff($runs, $named)) . " / 走らない " . implode(",", array_diff($named, $runs)));
 } else $check(false, "README に agent-check の説明（It runs …）が無い");
+// 15. 生成物とソース: docs/compendium-errata.en.md は scripts/errata-en が appendix-eye.json から作る。作り直した結果と一致する
+$check(strncmp((string)getenv("ERRATA_CHECK"), "OK", 2) === 0, "docs/compendium-errata.en.md が作り直した結果と違う（python3 scripts/errata-en で作り直せ）: " . getenv("ERRATA_CHECK"));
 // 14. 訂正の記録（docs/harness-corrections.md）: 記録の行はみな 5 列（日付・起きたこと・根本原因・教訓・昇格先）で、日付の形が正しく、
 //     昇格先が空でない（教訓をどこへ昇格したか・しなかったかを必ず書く）。バッククォートの中の縦棒は列の区切りに数えない
 $hc = is_file("docs/harness-corrections.md") ? file("docs/harness-corrections.md") : [];

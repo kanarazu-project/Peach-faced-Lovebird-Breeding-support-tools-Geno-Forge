@@ -5,6 +5,7 @@
 #   (3) 名指しの行の括弧内の語が、経路表でも同じ Skill に一致するか（本文が届くか）
 #   (4) 経路表の各行が、タブ区切り・妥当な拡張正規表現・実在する Skill のパスか
 #   (5) 中身のない依頼文に一致する正規表現が無いか（常時発火の検出）
+#   (6) 実在する docs/*.md が、どれも CLAUDE.md から名指しされているか
 # 検査の起点は「宣言された行」ではなく「実在するファイル」に置く。宣言から始めると、どこにも登録していない Skill が見えない。
 # scripts/agent-check と、セッション開始時の hook（session-check.sh）から呼ばれる。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -66,5 +67,14 @@ while IFS= read -r row || [ -n "$row" ]; do
   done
 done < "$routes"
 
-[ "$fail" -eq 0 ] && ok "Skill ${#skills[@]} 本: 名指し・経路の登録・語 ${cnt} 個の一致・正規表現の妥当性、すべて整合"
+# (6) docs の名指し: 実在する docs/*.md はどれも CLAUDE.md から名指しされている（名指しされていない doc は読まれない）。
+#     起点は宣言ではなく実在するファイル
+ndocs=0
+for d in docs/*.md; do
+  [ -f "$d" ] || continue
+  ndocs=$((ndocs+1))
+  grep -qF -- "$d" CLAUDE.md || ng "未名指しの doc: $d が CLAUDE.md に無い。「〈条件〉では、先に $d を読み、従え。」の1行を足せ"
+done
+
+[ "$fail" -eq 0 ] && ok "Skill ${#skills[@]} 本: 名指し・経路の登録・語 ${cnt} 個の一致・正規表現の妥当性、すべて整合。docs ${ndocs} 本もすべて名指し"
 exit "$fail"

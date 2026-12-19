@@ -18,15 +18,32 @@ tests = re.findall(r"\$reg\('((?:[^'\\]|\\.)*)'", open('debug_test.php', encodin
 tests = [t.replace("\\'", "'") for t in tests]
 checks = re.findall(r"check\('((?:[^'\\]|\\.)*)'", open('scripts/ref-check', encoding='utf-8').read())
 rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')}
+hm_path = '.claude/harness-mutations.tsv'
+hmut = {}   # 変異 id → 約束 id
+if os.path.isfile(hm_path):
+    for l in open(hm_path, encoding='utf-8'):
+        if l.strip() and not l.startswith('#'):
+            f = l.rstrip('\n').split('\t')
+            if len(f) >= 2: hmut[f[0]] = f[1]
+named_mut = {}   # 約束 id → 名指しした変異 id の一覧
+effect = {}      # 約束 id → 効き目の数（mut・self）
 ng = []; rows = 0; refs = 0
 for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
-    m = re.match(r'^\| (C\d+) \| (.+?) \| (.*) \|\s*$', line)
+    m = re.match(r'^\| ([CH]\d+) \| (.+?) \| (.*) \|\s*$', line)
     if not m: continue
     rows += 1
     cid, _, col = m.groups()
     found = re.findall(r'`([a-z-]+): ([^`]+)`', col)
+    effect[cid] = sum(1 for k, _ in found if k in ('mut', 'self'))
+    named_mut[cid] = [n for k, n in found if k == 'mut']
+    found = [(k, n) for k, n in found if k not in ('mut', 'self')]
     if not found:
         ng.append(f'NG   {doc}:{ln}: {cid} に守る検査が名指しされていない'); continue
+    for mid in named_mut[cid]:
+        if mid not in hmut:
+            ng.append(f'NG   {doc}:{ln}: {cid} が名指しした変異「{mid}」が {hm_path} に無い')
+        elif hmut[mid] != cid:
+            ng.append(f'NG   {doc}:{ln}: {cid} が名指しした変異「{mid}」は、変異の表では約束 {hmut[mid]} の変異になっている')
     for kind, name in found:
         refs += 1
         ok = {'php-test': lambda n: any(t.startswith(n) for t in tests),
@@ -46,16 +63,26 @@ for t in tags:
     for cid in re.findall(r"C\d+", t): tagged[cid] = tagged.get(cid, 0) + 1
 ids = set()
 for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
-    m = re.match(r'^\| (C\d+) \| (.+?) \| (.*) \|\s*$', line)
+    m = re.match(r'^\| ([CH]\d+) \| (.+?) \| (.*) \|\s*$', line)
     if not m: continue
     cid = m.group(1); ids.add(cid)
     if re.search(r'`(php-test|ref-check): ', m.group(3)) and not tagged.get(cid):
         ng.append(f'NG   {doc}:{ln}: {cid} を破る誤りが scripts/mutation-test に無い（名指しした検査が効いているかを確かめられない）')
+    # 三点一致: どの約束にも効き目（mutation-test の印・mut:・self:）が1つ以上
+    if not tagged.get(cid) and not effect.get(cid):
+        ng.append(f'NG   {doc}:{ln}: {cid} に効き目が無い（mutation-test の印・`mut: 変異 id`・`self: 理由` のどれか）')
+# 変異の表の側から: 変異はどれも、実在する約束の行で名指しされている（表だけに足して忘れるのを防ぐ）
+for mid, cid in sorted(hmut.items()):
+    if cid not in ids:
+        ng.append(f'NG   {hm_path}: 変異 {mid} の約束 {cid} は {doc} に無い')
+    elif mid not in named_mut.get(cid, []):
+        ng.append(f'NG   {hm_path}: 変異 {mid} が、約束 {cid} の行で名指しされていない')
 for cid in sorted(set(tagged) - ids):
     ng.append(f'NG   scripts/mutation-test: 誤りの印 {cid} は docs/core-contract.md に無い約束')
 if rows == 0:
     ng.append(f'NG   {doc}: 約束の行（| C1 | … |）が無い')
 if ng:
     print('\n'.join(ng)); print(f'NG   contract-check: {len(ng)} 件 / 約束 {rows} 行'); sys.exit(1)
-print(f'OK   contract-check: 約束 {rows} 行すべてに検査があり、名指しした検査 {refs} 件がすべて実在する。約束を破る誤りの印 {sum(tagged.values())} 個（約束 {len(tagged)} 個）')
+nself = sum(1 for c in ids if not tagged.get(c) and not named_mut.get(c))
+print(f'OK   contract-check: 約束 {rows} 行すべてに検査と効き目があり、名指しした検査 {refs} 件が実在する。効き目: 計算の誤りの印 {sum(tagged.values())} 個・ハーネスの変異 {len(hmut)} 個（表と両方向で一致）・self だけの約束 {nself} 行')
 PY

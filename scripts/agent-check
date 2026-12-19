@@ -1,18 +1,36 @@
 #!/usr/bin/env bash
-# ハーネス自身の検証入口。登録と発動条件（route-check）、機械検査できる規則（rule-lint）をまとめて走らせる。
-# プロジェクトのテスト・lint・型検査があれば、この下に1行ずつ足せ。CI と pre-commit は、この1本を呼ぶ。
+# ハーネス自身の検証入口。CI（.github/workflows/verify.yml）と人は、この1本を呼ぶ。
+# 検査を足したら、ここに1行、CLAUDE.md と README の一覧（doc-check 13）、規則表の配線の行（agent-wired-*）を同じ変更で足せ。
+# fail-closed: 検査が SKIP（Playwright が無いなど、確かめられなかった）を出したら、全体を不合格にする。
+# 確かめられないことを承知で通すときだけ、AGENT_CHECK_ALLOW_SKIP=1 を明示する（CI では使わない）。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
-rc=0
-bash scripts/route-check || rc=1
-bash scripts/rule-lint "$@" || rc=1
-bash scripts/php-test || rc=1
-bash scripts/pedigree-check || rc=1
-bash scripts/ref-check || rc=1
-bash scripts/ssot-literal-check || rc=1
-bash scripts/js-check || rc=1
-bash scripts/doc-check || rc=1
-bash scripts/contract-check || rc=1
-bash scripts/browser-test || rc=1
-bash scripts/ui-fuzz || rc=1
-bash scripts/mutation-test --targets || rc=1
+rc=0; skipped=0
+run() {
+  local out
+  out="$(bash "$@" 2>&1)" || rc=1
+  printf '%s\n' "$out"
+  printf '%s\n' "$out" | grep -q '^SKIP' && skipped=1
+  return 0
+}
+run scripts/route-check
+run scripts/rule-lint "$@"
+run scripts/php-test
+run scripts/pedigree-check
+run scripts/ref-check
+run scripts/ssot-literal-check
+run scripts/js-check
+run scripts/doc-check
+run scripts/contract-check
+run scripts/harness-mutation
+run scripts/browser-test
+run scripts/ui-fuzz
+run scripts/mutation-test --targets
+if [ "$skipped" -eq 1 ]; then
+  if [ "${AGENT_CHECK_ALLOW_SKIP:-}" = "1" ]; then
+    echo "SKIP agent-check: SKIP した検査がある（AGENT_CHECK_ALLOW_SKIP=1 で通した。確かめていない検査があることを報告に書け）"
+  else
+    echo "NG   agent-check: SKIP した検査がある（確かめられなかったものは合格にしない）。環境を整えるか、承知のうえで AGENT_CHECK_ALLOW_SKIP=1 を付けよ"
+    rc=1
+  fi
+fi
 exit "$rc"

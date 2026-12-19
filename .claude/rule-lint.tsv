@@ -22,3 +22,19 @@ ci-mutation-full	require	.github/workflows/mutation.yml	run: bash scripts/mutati
 # 組の数（--shard の /2）と matrix の組の一覧（1, 2）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
 ci-mutation-shards	require	.github/workflows/mutation.yml	shard: \[1, 2\]
 ci-mutation-on-genetics	require	.github/workflows/mutation.yml	paths:\n(\s+- .+\n)*\s+- genetics\.php
+# 配線: scripts/agent-check が各検査を呼ぶ（呼び出しを消すと、一覧ごと消しても規則表が NG を出す）。検査を足したら1行足す
+agent-wired-route-check	require	scripts/agent-check	^run scripts/route-check(\s|$)
+agent-wired-rule-lint	require	scripts/agent-check	^run scripts/rule-lint(\s|$)
+agent-wired-php-test	require	scripts/agent-check	^run scripts/php-test(\s|$)
+agent-wired-pedigree-check	require	scripts/agent-check	^run scripts/pedigree-check(\s|$)
+agent-wired-ref-check	require	scripts/agent-check	^run scripts/ref-check(\s|$)
+agent-wired-ssot-literal-check	require	scripts/agent-check	^run scripts/ssot-literal-check(\s|$)
+agent-wired-js-check	require	scripts/agent-check	^run scripts/js-check(\s|$)
+agent-wired-doc-check	require	scripts/agent-check	^run scripts/doc-check(\s|$)
+agent-wired-contract-check	require	scripts/agent-check	^run scripts/contract-check(\s|$)
+agent-wired-harness-mutation	require	scripts/agent-check	^run scripts/harness-mutation(\s|$)
+agent-wired-browser-test	require	scripts/agent-check	^run scripts/browser-test(\s|$)
+agent-wired-ui-fuzz	require	scripts/agent-check	^run scripts/ui-fuzz(\s|$)
+agent-wired-mutation-targets	require	scripts/agent-check	^run scripts/mutation-test --targets$
+# fail-closed の門: SKIP を不合格にし、明示の逃げ道（AGENT_CHECK_ALLOW_SKIP）を読む行が在る
+agent-skip-gate	require	scripts/agent-check	AGENT_CHECK_ALLOW_SKIP

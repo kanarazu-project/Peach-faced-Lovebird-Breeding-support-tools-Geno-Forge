@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # docs/compendium-errata.en.md（出典の誤植の英語の一覧）を、scripts/appendix-eye.json から作る。
-# 行の誤植の表は機械で作る（手で書き写さない）。使い方: python3 scripts/errata-en
+# 行の誤植の表は機械で作る（手で書き写さない）。使い方: python3 scripts/errata-en（--check: 作り直した結果と一致するかだけを確かめる。doc-check が使う）
 import json, re, os
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 d=json.load(open(os.path.join(root,'scripts','appendix-eye.json'),encoding='utf-8'))
@@ -117,5 +117,12 @@ Each correction was verified: with it, every row of the table agrees with the ca
 - One copy was examined (2016, English). Other printings and the French and Spanish editions may differ.
 - If an item here is wrong, please open an issue in this repository.
 '''
-open(os.path.join(root,'docs','compendium-errata.en.md'),'w',encoding='utf-8').write(md)
+import sys
+out=os.path.join(root,'docs','compendium-errata.en.md')
+if '--check' in sys.argv[1:]:
+    # 生成物がソース（appendix-eye.json）から作り直した結果と同じか（手で直した・作り直し忘れを見つける）
+    same=os.path.isfile(out) and open(out,encoding='utf-8').read()==md
+    print(('OK' if same else 'NG')+'   errata-en --check: docs/compendium-errata.en.md が scripts/appendix-eye.json から作った結果と'+('一致' if same else '違う（python3 scripts/errata-en で作り直せ）'))
+    sys.exit(0 if same else 1)
+open(out,'w',encoding='utf-8').write(md)
 print('OK   errata-en: docs/compendium-errata.en.md', len(fixes), '表')

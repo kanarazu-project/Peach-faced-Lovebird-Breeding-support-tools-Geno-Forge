@@ -1,0 +1,19 @@
+# ハーネス・ミューテーション（scripts/harness-mutation が読む）。1行 = ハーネスの約束（docs/core-contract.md）を1つ破る変異。
+# 列: id<TAB>約束 id<TAB>検査のコマンド（写しの中で走る。終了コードが 0 でなければ「捕まえた」）<TAB>ファイル<TAB>書き換える前（ちょうど1つ）<TAB>書き換えた後
+# \n と \t は改行・タブ。約束の表の `mut: id` と、この表の行は両方向で一致させる（contract-check が照合する）。
+hm-ssot-literal	C13	bash scripts/ssot-literal-check	genodata.js	 * Agapornis Gene-Forge — genodata.js\n	 * Agapornis Gene-Forge — genodata.js\n */\nconst ZZ_PLANTED = 'inoino';\n/*\n
+hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total Tests | 9
+hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\njs-rate-fallback\tforbid
+hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n	
+hm-agent-list-mismatch	H2	bash scripts/doc-check	scripts/agent-check	run scripts/ui-fuzz\n	
+hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	retro|reflect\t.claude/skills/reflection/SKILL.md\n	retro|reflect\t.claude/skills/nonexistent/SKILL.md\n
+hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.md を読み	先に その文書 を読み
+hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`
+hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n
+hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"
+hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2]	shard: [1]
+hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	      - genetics.php\n	
+hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limits	## Limits (edited by hand)
+hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };
+hm-hookspath-repair	H9	git config --unset core.hooksPath; echo '{}' | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-check.sh >/dev/null; test "$(git config --get core.hooksPath)" = .githooks	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks &&	true &&
+hm-readme-fix	H9	sed -i 's/^| genetics.php | [0-9,]* |/| genetics.php | 1 |/' README.md && bash scripts/doc-check --fix >/dev/null && bash scripts/doc-check >/dev/null	scripts/doc-check	if [ "${1:-}" = "--fix" ]; then	if false; then

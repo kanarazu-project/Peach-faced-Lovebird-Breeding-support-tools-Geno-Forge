@@ -7,8 +7,13 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
   - `ref-check: 〈scripts/ref-check の照合名の先頭〉`
   - `script: 〈scripts/ の検査の名前〉`
   - `rule-lint: 〈.claude/rule-lint.tsv の規則 id〉`
-- `scripts/contract-check` が、すべての行に検査が名指しされていること、名指しされた検査が実在することを照合する（agent-check が走らせる）。
-  検査の名前を変えたら、この表も直す。検査の無い約束は、守られている保証が無いものとして扱う。
+- 同じ欄に、その検査が**効いている根拠（効き目）**を1つ以上書く（三点一致: 約束 → 検査 → 効き目）。
+  - `mut: 〈.claude/harness-mutations.tsv の変異 id〉` … わざと約束を破る変異。`scripts/harness-mutation` が毎回、壊した写しで名指しの検査が落ちることを確かめる。
+  - 遺伝の計算の約束（C1〜C12）は、`scripts/mutation-test` の誤りの行に付けた約束の印（`['C6']` など）が効き目になる（CI が全量で確かめる）。
+  - `self: 〈理由〉` … 検査の作りそのものが効き目を持つとき（変異で確かめられないときだけ。理由を1行で）。
+- `scripts/contract-check`（agent-check が走らせる）が照合する: すべての約束に検査と効き目があること、名指しした検査が実在すること、
+  `mut:` と変異の表が両方向で一致すること（片方だけ足して忘れるのを防ぐ）。
+  検査の名前を変えたら、この表も直す。検査か効き目の無い約束は、守られている保証が無いものとして扱う。
 - 約束を変える・足すのは、遺伝の判定を変えることと同じ。docs/ssot.md と genetics-change Skill に従う。
 
 | ID | 約束 | 守る検査 |
@@ -25,6 +30,26 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | C10 | 仮定を置いて計算したときは、その前提を結果に載せる（隠れたスプリットなし・相が不明・羽色の読み方が2通り など）。 | `ref-check: 13. 記録の「不明」の座位: 前提に` `ref-check: 14. 「不明」の座位を記録の羽色から読む: 前提に載る` `php-test: Unknown is not wild type` `ref-check: 14. INO の個体のダークを不明にしたとき` `ref-check: 14. ダーク1因子のグリーンで、ダークもバイオレットも記録から決まらないとき` |
 | C11 | 計画が勧める交配は、交配計算で実際に再現でき、目標が出る。 | `ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる` `ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある` `php-test: PathFinder: plans are reproduced with the calculator` |
 | C12 | 色の署名・色名・国際名は、見た目と1対1に対応する。 | `php-test: Signature, colour name and international name agree` `php-test: Round trip: genotype -> colour -> estimate` `php-test: ALBS classes` |
-| C13 | 遺伝の事実と判定は genetics.php にだけあり、JS は注入された表から引く。 | `script: ssot-literal-check` `script: js-check` `script: pedigree-check` `rule-lint: inject-genotype-data` |
-| C14 | 文書と画面の文言に書いた遺伝の数字は、計算と一致する。 | `php-test: UI text: the genetic numbers in the dictionary match the calculator` `script: doc-check` |
-| C15 | 検査は誤りを捕まえる。わざと入れた誤りは、どれも少なくとも1つの検査で NG になる。 | `script: mutation-test` |
+| C13 | 遺伝の事実と判定は genetics.php にだけあり、JS は注入された表から引く。 | `script: ssot-literal-check` `script: js-check` `script: pedigree-check` `rule-lint: inject-genotype-data` `mut: hm-ssot-literal` |
+| C14 | 文書と画面の文言に書いた遺伝の数字は、計算と一致する。 | `php-test: UI text: the genetic numbers in the dictionary match the calculator` `script: doc-check` `mut: hm-readme-number` |
+| C15 | 検査は誤りを捕まえる。わざと入れた誤りは、どれも少なくとも1つの検査で NG になる。 | `script: mutation-test` `self: 誤りの一つひとつについて、入れた写しで検査が NG を出したかを数え、1つでも見逃せば NG（全量は CI の mutation.yml）` |
+| H1 | 規則表の規則は、対象の全ファイルの全箇所で検査され、当たるファイルの無い規則は不合格になる。 | `script: rule-lint` `mut: hm-rule-nofile` |
+| H2 | 検証入口（agent-check）は、一覧に書いた検査をすべて呼び、どれか1つを外すと不合格になる。 | `rule-lint: agent-wired-contract-check` `script: doc-check` `mut: hm-agent-unwired` `mut: hm-agent-list-mismatch` |
+| H3 | 実在する Skill と docs は、どれも CLAUDE.md から名指しされ、Skill は経路表で本文が届く。 | `script: route-check` `mut: hm-skill-unrouted` `mut: hm-doc-unnamed` |
+| H4 | 核契約に名指しした検査は実在し、名前を変えれば不合格になる。 | `script: contract-check` `mut: hm-contract-missing` |
+| H5 | 訂正の記録の各行は、昇格先まで書かれている。 | `script: doc-check` `mut: hm-corrections-empty` |
+| H6 | CI は検証入口を全量で走らせ、ブラウザ検査の SKIP を許さず、正本・検査を変えたら mutation の全量を2つのジョブで走らせる。 | `rule-lint: ci-browser-required` `rule-lint: ci-mutation-shards` `rule-lint: ci-mutation-on-genetics` `mut: hm-ci-skip-allowed` `mut: hm-ci-shards` `mut: hm-ci-mutation-trigger` |
+| H7 | 生成物（docs/compendium-errata.en.md）は、ソースから作り直した結果と一致する。 | `script: doc-check` `mut: hm-errata-edited` |
+| H8 | 編集した直後に、そのファイルへ規則表と SSOT の検査が当たり、違反は次へ進ませない。 | `script: rule-lint` `mut: hm-edit-hook` |
+| H9 | 機械で決まるものはハーネスが自分で直す（README の機械的な数字、無効になった pre-commit）。 | `script: doc-check` `mut: hm-readme-fix` `mut: hm-hookspath-repair` |
+| H10 | 確かめられなかった検査（SKIP）があれば、検証入口は不合格になる（明示の AGENT_CHECK_ALLOW_SKIP=1 のときだけ通す）。 | `rule-lint: agent-skip-gate` `self: agent-check の末尾の門が SKIP の行を数えて終了コードを 1 にする。門を読む行の存在は規則表が固定する` |
+
+## 保証する範囲・しない範囲
+
+| 層 | 保証すること | 保証しないこと |
+|---|---|---|
+| L1 発動（skill-router・経路表） | 経路表の正規表現に一致した依頼では、Skill の本文が文脈に入る | 正規表現に一致しない言い回し（拾えなかった言い回しは経路表へ足すしかない） |
+| L2 整合（route-check） | 実在する Skill・docs がすべて名指しされ、名指しの語で本文が届く | 名指しされた文書の中身が正しいこと・読まれた手順が守られること |
+| L3 遵守（rule-lint・ssot-literal-check） | 規則表の規則が、対象の全ファイルの全箇所で守られている | 規則表に載っていない規則。文章だけの規則（Skill の観点など） |
+| L4 契約（contract-check・harness-mutation・mutation-test） | どの約束にも検査と効き目があり、変異を入れると名指しの検査が落ちる | 変異として用意していない形の誤り。独立検算と本番が同じ出典の読み違いをしていること |
+| L5 被覆（規則表の配線・CI の起動条件） | 検証入口から検査を外す・CI の起動条件や SKIP の禁止を外すと規則表が落ちる | 検査が試す入力の形の網羅（新しい形は人が足す）。CI の時間の上限 |
