@@ -2261,6 +2261,9 @@ class FamilyEstimatorV3
      * - 観察（obs）は 0 か 1。遺伝子型の記録があればその遺伝子型、無ければ羽色の見た目と両立する遺伝子型だけを残す。
      *   羽色が未入力・未定義の個体は、何も絞り込まない（不明は不明のまま）。
      */
+    /** この割合より小さい候補は、数値の誤差として候補に数えない（60 羽の子で 1e-18 になる候補など） */
+    private const NEGLIGIBLE_SHARE = 1e-9;
+
     private function inferLocus(string $locusKey, array $config): array
     {
         // ダークとバイオレット: 家系図のどれかの個体の羽色が、ダーク1因子とバイオレット1因子で紛れる見た目（VIOLET_LOOKALIKES）のときは、
@@ -2285,7 +2288,15 @@ class FamilyEstimatorV3
         if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;
         $candidates = [];
         if ($total > 0) {
-            foreach ($post as $g => $p) $candidates[$g] = ['genotype' => $g, 'probability' => round($p / $total * 100, 1)];
+            // 丸めで「ありえない」「確実」に見せない: ありうる候補（重みが数値の誤差より大きい）は、0.0 に丸まっても 0.1 として残し、
+            // ほかの候補が残っているあいだは一番の候補を 100 にしない（99.9 まで）。以前は 99.951% が「候補1つ・100%」になり、
+            // 未確定の座位の一覧からも外れていた
+            $live = array_filter($post, fn($p) => $p / $total > self::NEGLIGIBLE_SHARE);
+            foreach ($live as $g => $p) {
+                $pct = round($p / $total * 100, 1);
+                if (count($live) > 1) $pct = min(99.9, max(0.1, $pct));
+                $candidates[$g] = ['genotype' => $g, 'probability' => $pct];
+            }
             uasort($candidates, fn($a, $b) => $b['probability'] <=> $a['probability']);
         }
         $result = $this->formatLocusResult($locusKey, $config, $candidates);

@@ -3407,6 +3407,10 @@ if ($runTests) {
         $sexMap = ['sire' => ['sex' => 'male', 'phenotype' => [], 'genotype' => ['ino' => $inoSplit, 'opaline' => $opSplit]], 'dam' => $greenRec('female'),
             'offspring' => [['sex' => 'unknown', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => []]]];
         $fSexOp = $fam($sexMap, 'offspring_0', 'opaline');
+        // 丸めで「確実」に見せない: グリーンのオス × アクアのメスにグリーンの子 13 羽。父が ++ の確率は 99.951% で、+aq・+tq も残る。
+        // 候補は3つとも載り、一番の候補は 100 にならず、未確定の座位の一覧に残る
+        $r13 = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male'), 'dam' => $aqRec('female'), 'offspring' => array_fill(0, 13, $greenRec('male'))], 'sire');
+        $r13pb = array_values(array_filter($r13['loci'] ?? [], fn($l) => $l['locusKey'] === 'parblue'))[0] ?? [];
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3480,6 +3484,9 @@ if ($runTests) {
                 && $jNoViolet == [$dSF => 100] && $jNoDark == [$vSF => 100],
             'family: the sex of an unknown-sex chick is one across loci (a lutino chick of a split sire and a green dam is a hen at the opaline locus too)' =>
                 $fSexOp == [AgapornisLoci::wildGenotype('opaline', 'female') => 100],
+            'family: rounding never shows a possible genotype as impossible or a likely one as certain (13 green chicks: three candidates, top below 100, still undetermined)' =>
+                count($r13pb['candidates'] ?? []) === 3 && ($r13pb['topProbability'] ?? 100) < 100 && min(array_column($r13pb['candidates'] ?? [], 'probability')) > 0
+                && in_array('parblue', $r13['confidence']['undeterminedLoci'] ?? [], true),
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
