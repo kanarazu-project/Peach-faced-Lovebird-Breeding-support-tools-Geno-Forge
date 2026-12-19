@@ -386,6 +386,23 @@ final class AgapornisLoci
         return self::VIOLET_LOOKALIKES[$key];
     }
 
+    /**
+     * 色のキーが VIOLET_LOOKALIKES の見た目にあたるとき、[色名どおりのダーク・バイオレット, もう一方の読み方] を返す（でなければ null）。
+     * violetLookalike（濃さ欄なし）と同じ判定を、genotypeData() を使わずに行う: 繁殖計画（PathFinder）は genotypeData() を作る途中でも
+     * 呼ばれるので、そこから使えるのは LOCI と COLOR_DEFINITIONS だけ。2つの判定が全色で一致することは debug_test.php が確かめる。
+     */
+    public static function colourLookalike(string $colourKey): ?array
+    {
+        $def = self::COLOR_DEFINITIONS[strtolower($colourKey)]['genotype'] ?? null;
+        if ($def === null) return null;
+        // グリーン系: パーブルーが出ていない（野生型アレルを持つ）。INO が出ていない（lociHiddenByIno と同じ判定）
+        if (isset($def['parblue']) && !in_array(self::wildAllele('parblue'), self::splitGenotype('parblue', $def['parblue']) ?? [], true)) return null;
+        if (isset($def['ino']) && array_unique(self::splitGenotype('ino', $def['ino']) ?? []) === [self::COLOR_NAME_INO_ALLELE]) return null;
+        $homWild = fn(string $l) => str_repeat(self::wildAllele($l), 2);
+        $mine = ['dark' => $def['dark'] ?? $homWild('dark'), 'violet' => $def['violet'] ?? $homWild('violet')];
+        $other = self::VIOLET_LOOKALIKES[$mine['dark'] . '|' . $mine['violet']] ?? null;
+        return $other === null ? null : [$mine, $other];
+    }
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
     public const DARKNESS_TO_DARK = ['sf' => 'Dd', 'df' => 'DD'];
 
@@ -4223,6 +4240,7 @@ class PathFinder
             }
         }
         $scenario = $this->generateBreedingScenario($genotype, $steps, $targetKey, $plan);
+        $scenario = $this->addLookalikeCautions($scenario);
 
         return [
             // 実際の交配計算による計画の検算と、順番・雌雄の割り当ての比較（$evaluate のときだけ）
@@ -4604,6 +4622,30 @@ class PathFinder
                 'summary_params' => ['target' => $targetKey],
             ];
         }
+    }
+
+    /**
+     * 計画の組に、見た目だけでは決まらない親の注意を付ける。グリーン系のダーク1因子の色（ダークグリーンなど）は、バイオレット1因子の色と
+     * ほとんど同じに見える（Compendium pp.554–555。AgapornisLoci::VIOLET_LOOKALIKES）。計画の確率は「色名どおりの遺伝子型の親」での値で、
+     * 見た目で選んだ親がもう一方の遺伝子型なら目標は出ない（ダークグリーン × グリーンは、親が Dd なら目標 50%、dd・Vv なら 0%。
+     * 交配計算に羽色だけで入れると2通りの平均の 25% になり、計画の 50% と食い違って見えていた）。
+     * 組ごとに cautions = [[key, params(bird: 色のキー, value: 色名どおり, to: もう一方)], ...] を足す。親の色が紛れなければ何も足さない。
+     */
+    private function addLookalikeCautions(array $scenario): array
+    {
+        foreach ($scenario['phases'] ?? [] as $pi => $phase) {
+            foreach ($phase['pairings'] ?? [] as $qi => $pairing) {
+                $cautions = [];
+                foreach (array_unique(array_filter([$pairing['male_key'] ?? null, $pairing['female_key'] ?? null], 'is_string')) as $colour) {
+                    $look = AgapornisLoci::colourLookalike($colour);
+                    if ($look === null) continue;
+                    $cautions[] = ['key' => 'pf_caution_lookalike', 'params' => ['bird' => $colour,
+                        'value' => implode(' ', $look[0]), 'to' => implode(' ', $look[1])]];
+                }
+                if ($cautions) $scenario['phases'][$pi]['pairings'][$qi]['cautions'] = $cautions;
+            }
+        }
+        return $scenario;
     }
 
     /**

@@ -63,6 +63,7 @@ MUTANTS = [
     ('家系推定で、対象のいない側の記録の矛盾を見ない', "if ($total > 0 && $this->evidenceElsewhere($locusKey) <= 0) $total = 0.0;", "", ['C9']),
     ('「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める', "fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));", "fn($l) => in_array($l, $unknown, true)));", ['C3']),
     ('不明の座位をホモで埋めるとき、記録の相の確率を捨てる', "                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);\n", "", ['C6']),
+    ('計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない', "        $scenario = $this->addLookalikeCautions($scenario);\n", "", ['C11']),
     ('大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない', "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 3)", "PREG_OFFSET_CAPTURE) && count($caps[0]) <= 0)", ['C4']),
 ]
 src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()

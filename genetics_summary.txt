@@ -179,6 +179,10 @@ Z染色体連鎖:
   OGVZW の FAQ（2023）は opaline–cinnamon を「+/- 40%」と書く（オウム類一般、種もデータも無し）。種を特定した Compendium の 33% を使う。
   オパーリンシナモンの子（全体比）: 33% → cis 16.75 / trans 8.25、40% → 15.0 / 10.0
 
+【計画の注意 PathFinder::addLookalikeCautions】
+  計画の確率は「色名どおりの遺伝子型の親」での値。親の色が見た目で紛れる（グリーン系のダーク1因子とバイオレット1因子。VIOLET_LOOKALIKES）組には
+  cautions（pf_caution_lookalike）を付ける。例: ダークグリーン × グリーンは、親が Dd なら目標 50%、dd・Vv なら 0%（羽色だけで計算すると平均の 25%）。
+
 【計画の検算 PathFinder::findPath(target, true)['evaluation']】
   PathFinder は探索ではなく型（固定の順番・固定の雌雄）。「最短」はこの型の中での最短。
   変異が2つ以上の目標では、足す順番（全順列）× 雌雄の割り当て（最大 192 本）を実際の交配計算で再現し、

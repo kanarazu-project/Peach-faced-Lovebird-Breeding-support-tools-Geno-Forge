@@ -3240,6 +3240,38 @@ if ($runTests) {
             }
             $planHits[$target] = [$hit, (float)($pair['result_params']['prob'] ?? 25) / 100, $sc['totalGenerations']];
         }
+        // 4b. 計画の確率は「色名どおりの遺伝子型の親」での値。親の色が見た目で紛れる（ダーク1因子とバイオレット1因子）組には注意を付ける:
+        // 変異が1つ以下の目標の計画すべてで、親を羽色だけで交配計算に入れた確率が計画の確率と違う組には、注意がある。紛れない組には無い
+        $lookAgree = true; $nLook = 0;
+        foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $ck) {
+            $a = AgapornisLoci::violetLookalike(['baseColor' => $ck]); $b = AgapornisLoci::colourLookalike((string)$ck);
+            if (($a === null) !== ($b === null) || ($a !== null && $a != $b[1])) $lookAgree = false;
+            if ($b !== null) $nLook++;
+        }
+        $cautionOk = true; $nCaution = 0; $nPlain = 0;
+        foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $ck) {
+            $res = $pf->findPath((string)$ck, false);
+            if (($res['evaluation'] ?? null) !== null || empty($res['scenarioChecked'])) continue;
+            $phases = $res['scenario']['phases'] ?? []; $lastPair = end($phases)['pairings'][0] ?? null;
+            if ($lastPair === null || !isset(AgapornisLoci::COLOR_DEFINITIONS[$lastPair['male_key'] ?? ''], AgapornisLoci::COLOR_DEFINITIONS[$lastPair['female_key'] ?? ''])
+                || !isset($lastPair['result_params']['prob'])) continue;
+            $byLook = $calc->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => $lastPair['male_key'], 'm_mode' => 'phenotype', 'm_baseColor' => $lastPair['female_key'], 'no_filter' => 1]);
+            $hit = 0.0;
+            foreach ($byLook['genotype'] ?? [] as $row) {
+                if (AgapornisLoci::findColorKey($calc->convertToGenotypeArrayV7($row['genotype'], $row['sex'])) === $ck) $hit += $row['probability'];
+            }
+            $differs = abs($hit * 100 - (float)$lastPair['result_params']['prob']) > 0.5;
+            $has = !empty($lastPair['cautions']);
+            if ($differs && !$has) $cautionOk = false;
+            if ($has) {
+                $nCaution++;
+                foreach ($lastPair['cautions'] as $c) {
+                    if (($c['key'] ?? '') !== 'pf_caution_lookalike' || AgapornisLoci::colourLookalike((string)($c['params']['bird'] ?? '')) === null) $cautionOk = false;
+                }
+            } else $nPlain++;
+        }
+        $cautionLangs = count($GLOBALS['translations'] ?? []) >= 11;
+        foreach (array_keys($GLOBALS['translations'] ?? []) as $lg) if (empty($GLOBALS['translations'][$lg]['pf_caution_lookalike'])) $cautionLangs = false;
         // 5. 家族推定: 性別不明の対象・親が空欄の兄弟・家系の途中の空欄でも、記録を使う。優性の座位の試し交配は野生型と組む
         $fam = function (array $fm, string $target, string $locus) {
             $r = (new FamilyEstimatorV3())->estimate($fm, $target);
@@ -3366,6 +3398,9 @@ if ($runTests) {
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
             'family: test breeding for a dominant locus is with a non-expressing bird' => $tbViolet === 'tb_dominant_violet',
             'family: test breeding text is a dictionary key in every language (not Japanese text)' => $tbKeysOk,
+            'planner: the look-alike test used by plans agrees with the calculator\'s for every colour' => $lookAgree && $nLook > 0,
+            'planner: a pairing whose parent cannot be told by look (dark green: one dark factor or one violet factor) carries a caution, in every language' =>
+                $cautionOk && $nCaution >= 1 && $nPlain >= 1 && $cautionLangs,
             'planner: the DF violet green pairing produces DF violet green (25%)' => abs($planHits['df_violet_green'][0] - 0.25) < 1e-9,
             'planner: seagreen from turquoise x aqua in one generation (100%, as stated)' => abs($planHits['seagreen'][0] - 1) < 1e-9
                 && abs($planHits['seagreen'][1] - 1) < 1e-9 && $planHits['seagreen'][2] === 1,

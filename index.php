@@ -1259,6 +1259,12 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     → <?= htmlspecialchars(t_pf_fix(t_pf($pairing['result_key'], $pairing['result_params'] ?? []), $pairing['result_params'] ?? [])) ?>
                                 </div>
                                 <?php endif; ?>
+                                <?php // 見た目だけでは決まらない親の注意（ダーク1因子とバイオレット1因子の紛れ。genetics.php PathFinder::addLookalikeCautions） ?>
+                                <?php foreach(($pairing['cautions'] ?? []) as $caution): ?>
+                                <div style="margin-top:.35rem;color:#ffd27a;font-size:.85em;">
+                                    ⚠️ <?= htmlspecialchars(t_pf($caution['key'], ['bird' => $getColorName($caution['params']['bird'])] + $caution['params'])) ?>
+                                </div>
+                                <?php endforeach; ?>
 
                             </div>
                             <?php endforeach; ?>
