@@ -16,6 +16,8 @@
 #                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）
 #  12. guardian.js 近交係数（calcInbreedingCoefficient）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
 #                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
+#  13. birds.js  記録の移行（migrateBird）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた旧い記録も、
+#                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -305,6 +307,30 @@ else {
   }
   check(pairs > 3000 && positive > 1000 && inbredAncestor > 20, `近交係数: 照合の対象が足りない（組 ${pairs}、血縁あり ${positive}、近交の個体 ${inbredAncestor}）`);
   B.getBird = keep;
+}
+// 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）
+{
+  const G = ctx.$G, B = ctx.$B;
+  const formKey = locus => Object.keys(D.uiKeys).find(k => D.uiKeys[k] === locus) || locus;
+  const legacy = (sex, genotype) => B.migrateBird({ sex, observed: { baseColor: 'green', source: 'test' }, pedigree: {}, genotype });
+  let moved = 0, mutant = 0;
+  const all = { male: {}, female: {} };
+  for (const [locus, l] of Object.entries(D.loci)) for (const [g, info] of Object.entries(l.genotypes)) {
+    if (g !== info.canonical) continue;
+    const sex = (l.sexLinked && info.alleles.length === 1) ? 'female' : 'male';
+    for (const key of new Set([locus, formKey(locus)])) {
+      const got = B.locusGenotype(legacy(sex, { [key]: g }).genotype, locus, sex);
+      moved++; if (!info.wild) mutant++;
+      check(got === g, `migrateBird: 旧い記録の ${key}=${g}（${sex}）が、移行のあと ${locus}=${got} と読まれる`);
+    }
+    if (!info.wild && !all[sex][locus]) all[sex][locus] = g;
+  }
+  for (const sex of ['male', 'female']) {
+    const bird = legacy(sex, { ...all[sex] });
+    const lost = Object.keys(all[sex]).filter(l => B.locusGenotype(bird.genotype, l, sex) !== all[sex][l]);
+    check(Object.keys(all[sex]).length >= 3 && lost.length === 0, `migrateBird: 全座位に変異を持つ旧い記録（${sex}）で、移行のあと変わった座位 ${JSON.stringify(lost)}`);
+  }
+  check(moved > 70 && mutant > 45, `migrateBird: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
 }
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);

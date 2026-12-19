@@ -1769,14 +1769,23 @@ const BirdDB = {
             return { a1: ordered[0], a2: ordered.length === 2 ? ordered[1] : null };
         };
 
+        // 旧い記録の値は、座位キー（opaline・pied_rec など）でも、登録画面の欄のキー（op・pi など。GENOTYPE_DATA.uiKeys）でも読む。
+        // （以前は欄のキーだけを読み、座位キーで書かれた記録の変異を野生型に落としていた）
+        const uiKeys = (GenoData.data() || {}).uiKeys || {};
+        const oldValue = (locusKey) => {
+            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];
+            const key = Object.keys(uiKeys).find(k => uiKeys[k] === locusKey && oldGenotype[k]);
+            return key ? oldGenotype[key] : undefined;
+        };
+
         // Z連鎖座位
-        const cin = toPair('cinnamon', oldGenotype.cin);
-        const ino = toPair('ino', oldGenotype.ino);
-        const op = toPair('opaline', oldGenotype.op);
+        const cin = toPair('cinnamon', oldValue('cinnamon'));
+        const ino = toPair('ino', oldValue('ino'));
+        const op = toPair('opaline', oldValue('opaline'));
 
         // 常染色体連鎖座位
-        const dark = toPair('dark', oldGenotype.dark);
-        const parblue = toPair('parblue', oldGenotype.parblue);
+        const dark = toPair('dark', oldValue('dark'));
+        const parblue = toPair('parblue', oldValue('parblue'));
 
         // 相の推論（表現型から）
         // Lacewing (cinnamon + ino) → cin-ino は Cis
@@ -1816,17 +1825,17 @@ const BirdDB = {
 
         // 新形式の遺伝型を構築
         // 独立座位は旧形式を維持（キー名を正規化）
+        // 独立座位（連鎖する組に入らない座位すべて。値が無い座位だけ野生型）
+        const linkedLoci = new Set(Object.keys(this.HAPLOTYPE_FIELDS).flatMap(group => GenoData.linkageLoci(group) || []));
+        const independent = {};
+        for (const locusKey of Object.keys((GenoData.data() || {}).loci || {})) {
+            if (linkedLoci.has(locusKey)) continue;
+            const v = oldValue(locusKey);
+            independent[locusKey] = v ? (GenoData.canonical(locusKey, v) || v) : GenoData.wildGenotype(locusKey);
+        }
+
         return {
-            // 独立座位（LOCI準拠キー名）
-            violet: oldGenotype.vio || GenoData.wildGenotype('violet'),
-            fallow_pale: oldGenotype.fl || GenoData.wildGenotype('fallow_pale'),
-            fallow_bronze: GenoData.wildGenotype('fallow_bronze'),
-            pied_dom: GenoData.wildGenotype('pied_dom'),
-            pied_rec: oldGenotype.pi || GenoData.wildGenotype('pied_rec'),
-            dilute: oldGenotype.dil || GenoData.wildGenotype('dilute'),
-            edged: GenoData.wildGenotype('edged'),
-            orangeface: GenoData.wildGenotype('orangeface'),
-            pale_headed: GenoData.wildGenotype('pale_headed'),
+            ...independent,
 
             // Z染色体連鎖グループ（v7新形式）
             Z_linked: Z_linked,

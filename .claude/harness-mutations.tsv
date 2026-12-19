@@ -46,3 +46,4 @@ hm-planner-final-prob	C17	bash scripts/js-check	planner.js	                proba
 hm-planner-absent	C17	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : 'absent',	                status: 'needs_generation',	は「needs_generation」だが、手持ちに無い
 hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));	                v = 0.5;	近交係数
 hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;	        const lookup = id => null;	近交係数
+hm-migrate-locus-keys	C16	bash scripts/js-check	birds.js	            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];	            if (false) return oldGenotype[locusKey];	migrateBird: 旧い記録の
