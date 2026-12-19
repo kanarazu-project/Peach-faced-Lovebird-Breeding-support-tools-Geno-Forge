@@ -5634,8 +5634,10 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             if ($lookalike !== null && isset($lookalike[$locusKey])) {
                 [$confidence, $isConfirmed, $alternatives] = [50, false, [$genoValue, $lookalike[$locusKey]]];
             }
-            // ユーメラニン変異どうしの組み合わせの色: その座位は見た目から決められない（色名どおりとは言い切らない）
-            $caveat = in_array($locusKey, $eumelanin, true) ? 'eumelanin_combination' : null;
+            // ユーメラニン変異どうしの組み合わせの色: どの変異が入っているかを見た目から決められない（Compendium pp.266–267）ので、
+            // ユーメラニン変異の座位はどれも色名どおりとは言い切らない。色名に出ていない座位（パイド＋シナモンのメスの ino など）も同じ。
+            // 以前は色名に出ている座位だけを 0 にしていて、出ていない座位は「野生型で確定」としていた（家族推定は同じ個体のその座位を読まない）
+            $caveat = ($eumelanin && in_array($locusKey, AgapornisLoci::EUMELANIN_LOCI, true)) ? 'eumelanin_combination' : null;
             if ($caveat !== null) [$confidence, $isConfirmed, $alternatives] = [0, false, []];
 
             $results[] = [

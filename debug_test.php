@@ -3411,6 +3411,11 @@ if ($runTests) {
         // 候補は3つとも載り、一番の候補は 100 にならず、未確定の座位の一覧に残る
         $r13 = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male'), 'dam' => $aqRec('female'), 'offspring' => array_fill(0, 13, $greenRec('male'))], 'sire');
         $r13pb = array_values(array_filter($r13['loci'] ?? [], fn($l) => $l['locusKey'] === 'parblue'))[0] ?? [];
+        // ユーメラニン変異の組み合わせの色（ドミナントパイド＋シナモン）: 見た目からの推定は、色名に出ていないユーメラニン変異の座位（ino）も確定にしない。
+        // 家族推定も同じ個体のその座位を読まない（2つの推定が同じ個体で食い違わない）
+        $euEst = (new GenotypeEstimator())->estimate('female', 'pied_dom_cinnamon_green', '', 'none');
+        $euIno = array_values(array_filter($euEst['loci'] ?? [], fn($l) => $l['locusKey'] === 'ino'))[0] ?? [];
+        $euFam = $fam(['dam' => $colRec('female', 'pied_dom_cinnamon_green')], 'dam', 'ino');
         $f2 = $fam(['offspring' => [$greenRec('male'), $aqRec('male')]], 'offspring_0', 'parblue');
         $f2b = $fam(['offspring' => [$greenRec('male')]], 'offspring_0', 'parblue');
         $f3 = $fam(['sire' => $greenRec('male'), 'sire_sire_sire' => $aqRec('male'), 'sire_sire_dam' => $aqRec('female')], 'sire', 'parblue');
@@ -3487,6 +3492,8 @@ if ($runTests) {
             'family: rounding never shows a possible genotype as impossible or a likely one as certain (13 green chicks: three candidates, top below 100, still undetermined)' =>
                 count($r13pb['candidates'] ?? []) === 3 && ($r13pb['topProbability'] ?? 100) < 100 && min(array_column($r13pb['candidates'] ?? [], 'probability')) > 0
                 && in_array('parblue', $r13['confidence']['undeterminedLoci'] ?? [], true),
+            'estimator: in a eumelanin-combination colour no eumelanin locus is confirmed, also one the colour name does not show (agrees with family inference)' =>
+                ($euIno['confidence'] ?? 100) === 0 && empty($euIno['isConfirmed']) && count($euFam) > 1,
             'family: a full sibling counts even when both parents are blank' => $f2 != $f2b,
             'family: great-grandparents count across a blank grandparent (sire split aqua for certain)' => count($f3) === 1 && abs((array_values($f3)[0] ?? 0) - 100) < 1e-9,
             'family: a founder (great-grandparent) alone gets the Hardy-Weinberg prior (green: 20 / 40 / 40)' => count($f4) === 3 && min($f4) == 20 && max($f4) == 40,
