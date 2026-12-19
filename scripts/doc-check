@@ -23,6 +23,7 @@
 #      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
 #  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
 #  15. 生成物 docs/compendium-errata.en.md が、scripts/errata-en でソースから作り直した結果と一致する
+#  16. docs/ssot.md に書いた mutation-test の誤りの数が、本番と同じ（README の数は 2 で確かめる）
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
@@ -227,6 +228,7 @@ if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test 
 } else $check(false, "README に agent-check の説明（It runs …）が無い");
 // 15. 生成物とソース: docs/compendium-errata.en.md は scripts/errata-en が appendix-eye.json から作る。作り直した結果と一致する
 $check(strncmp((string)getenv("ERRATA_CHECK"), "OK", 2) === 0, "docs/compendium-errata.en.md が作り直した結果と違う（python3 scripts/errata-en で作り直せ）: " . getenv("ERRATA_CHECK"));
+$check(preg_match("/誤りを(\\d+)種入れ/", (string)file_get_contents("docs/ssot.md"), $ms) && (int)$ms[1] === $mutants && $mutants > 0, "docs/ssot.md のミューテーションテストの誤りの数 " . ($ms[1] ?? "なし") . "（実際は {$mutants}）");
 // 14. 訂正の記録（docs/harness-corrections.md）: 記録の行はみな 5 列（日付・起きたこと・根本原因・教訓・昇格先）で、日付の形が正しく、
 //     昇格先が空でない（教訓をどこへ昇格したか・しなかったかを必ず書く）。バッククォートの中の縦棒は列の区切りに数えない
 $hc = is_file("docs/harness-corrections.md") ? file("docs/harness-corrections.md") : [];
