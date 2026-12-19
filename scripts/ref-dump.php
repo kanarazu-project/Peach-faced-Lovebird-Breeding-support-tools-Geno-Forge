@@ -52,11 +52,13 @@ foreach ($req['defaults'] ?? [] as $id => $input) {
     ];
 }
 foreach ($req['gametes'] ?? [] as $id => $g) {
-    $out['gametes'][$id] = match ($g['kind']) {
-        'Zmale' => GametesGenerator::generateZLinkedMale($g['h1'], $g['h2']),
-        'Zfemale' => GametesGenerator::generateZLinkedFemale($g['h1']),
-        'A1' => GametesGenerator::generateAutosomal1($g['h1'], $g['h2']),
-    };
+    // PHP 7.4 でも読めるよう match 式を使わない（README の要件。規則表 php74-no-match）。知らない種類は例外（match と同じ）
+    switch ($g['kind']) {
+        case 'Zmale': $out['gametes'][$id] = GametesGenerator::generateZLinkedMale($g['h1'], $g['h2']); break;
+        case 'Zfemale': $out['gametes'][$id] = GametesGenerator::generateZLinkedFemale($g['h1']); break;
+        case 'A1': $out['gametes'][$id] = GametesGenerator::generateAutosomal1($g['h1'], $g['h2']); break;
+        default: throw new InvalidArgumentException('unknown gamete kind: ' . $g['kind']);
+    }
 }
 // 表記の読み方: 座位と文字列 → 本番が読んだアレルの並び（読めなければ null）
 foreach ($req['parse'] ?? [] as $id => [$locus, $text]) $out['parse'][$id] = AgapornisLoci::splitGenotype($locus, $text);

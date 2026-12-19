@@ -4,14 +4,14 @@
 # 意図した例外は、該当行かその直前の1行に lint-allow:<id> と理由を書く。
 # SSOT（docs/ssot.md・genetics-change Skill）: 遺伝の規則は genetics.php にだけ置き、JS は注入された定数を引く。
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
-js-rate-fallback	forbid	*.js	RECOMBINATION_RATES\[[^\]]+\]\s*\|\|\s*[0-9.]+
+js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]
 inject-recombination	require	index.php	const RECOMBINATION_RATES = <\?= json_encode\(AgapornisLoci::RECOMBINATION_RATES\) \?>
 inject-pedigree-data	require	index.php	const PEDIGREE_DATA = <\?= json_encode\(GenotypeEstimator::pedigreeData\(\)\) \?>
 inject-genotype-data	require	index.php	const GENOTYPE_DATA = <\?= json_encode\(AgapornisLoci::genotypeData\(\)\) \?>
 inject-cross-table	require	index.php	const CROSS_TABLE = <\?= json_encode\(GeneticsCalculator::crossTable\(\)\) \?>
 inject-linked-cross-table	require	index.php	const LINKED_CROSS_TABLE = <\?= json_encode\(GeneticsCalculator::linkedCrossTable\(\)\) \?>
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
-php74-no-match	forbid	*.php	\bmatch\s*\([^;{]*\)\s*\{
+php74-no-match	forbid	**/*.php	\bmatch\s*\([^;{]*\)\s*\{
 # CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
 # （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
 ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+run: bash scripts/agent-check\s*$
