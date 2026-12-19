@@ -13,7 +13,8 @@
 #   6. birds.js  composeColorName: 定義に無い組み合わせの色名が PHP の generateColorName と一致する（日本語・英語）
 #  11. planner.js  多世代の計画（planMultiGeneration）: 「1世代で作出可能」は、目標の色の確率が 0 より大きいペアが実在するときだけ。
 #                 出ないときは 2 世代以上とし、最終世代の確率を出さない（作り物の数字を出さない）。「未保有」のアレルは手持ちのどの個体にも無く、
-#                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）
+#                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）。
+#                 「不明」の座位は野生型と数えない: 仮定した確率には注意を添え、不足は「未保有」でなく「分からない」とする
 #  12. guardian.js 近交係数（calcInbreedingCoefficient）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
 #                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
 #  13. birds.js  記録の移行（migrateBird）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた旧い記録も、
@@ -206,7 +207,10 @@ else {
   const G = ctx.$G, B = ctx.$B, P = ctx.$P;
   const keep = [B.getAllBirds, B.getBird];
   const read = (b, locus) => B.locusGenotype(b.genotype, locus, b.sex);
-  const holds = (stock, locus, allele) => stock.some(b => (G.alleles(locus, read(b, locus)) || []).includes(allele));
+  // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
+  const unknownAt = (b, locus) => (B.unknownLoci(b) || []).includes(locus);
+  const holds = (stock, locus, allele) => stock.some(b => !unknownAt(b, locus) && (G.alleles(locus, read(b, locus)) || []).includes(allele));
+  const tally = { cautioned: 0, unknownStatus: 0 };
   const verify = (title, stock, targetKey) => {
     B.getAllBirds = () => stock; B.getBird = id => stock.find(b => b.id === id) || null;
     const target = D.targets[targetKey], plan = P.planMultiGeneration(targetKey);
@@ -220,6 +224,13 @@ else {
       check(plan.totalGenerations === 1 && a.missing.length === 0, `${title}: 1世代で出るのに 不足 ${JSON.stringify(a.missing.map(m => m.locus))}・世代数 ${plan.totalGenerations}`);
       for (const p of (final || {}).pairings || []) check(!p.male.isPlanned && p.probability > 0 && Math.abs(p.probability - P.calculateTargetProbability(p.male, p.female, target)) < 1e-9,
         `${title}: 最終世代のペア ${p.male.name} × ${p.female.name} の確率 ${p.probability} が実計算と違う`);
+      // 「不明」の座位を野生型と仮定した確率には、そのことが添えてある（Unknown ≠ Wild Type）
+      for (const p of (final || {}).pairings || []) {
+        const expect = Object.keys(target.allowed).filter(l => unknownAt(p.male, l) || unknownAt(p.female, l));
+        if (expect.length) tally.cautioned++;
+        check(JSON.stringify(p.assumesUnknown) === JSON.stringify(expect) && (expect.length === 0) === !/⚠.*(unknown|不明)/i.test(p.recommendation),
+          `${title}: ペア ${p.male.name} × ${p.female.name} の「不明」の座位 ${JSON.stringify(expect)} に対し、注意 ${JSON.stringify(p.assumesUnknown)}・文言「${p.recommendation}」`);
+      }
     } else {
       check(plan.totalGenerations >= 2, `${title}: 出ないのに世代数 ${plan.totalGenerations}`);
       for (const g of plan.generations) for (const p of g.pairings || []) {
@@ -228,7 +239,10 @@ else {
       check(a.missing.length > 0 || a.combinationOnly === true, `${title}: 出ない理由（不足の座位・組み合わせ）が1つも無い`);
       for (const m of a.missing) {
         check((m.alleles || []).length > 0, `${title}: ${m.locus} の不足に、要るアレルが載っていない`);
-        for (const al of m.alleles || []) check(holds(stock, m.locus, al) === (m.status !== 'absent'), `${title}: ${m.locus} の ${al} は「${m.status}」だが、手持ちに${holds(stock, m.locus, al) ? 'ある' : '無い'}`);
+        const someUnknown = stock.some(b => unknownAt(b, m.locus));
+        if (m.status === 'unknown') tally.unknownStatus++;
+        for (const al of m.alleles || []) check(holds(stock, m.locus, al) === (m.status === 'needs_generation') && (m.status !== 'needs_generation' ? someUnknown === (m.status === 'unknown') : true),
+          `${title}: ${m.locus} の ${al} は「${m.status}」だが、遺伝子型の分かっている個体に${holds(stock, m.locus, al) ? 'ある' : '無い'}・この座位が不明の個体が${someUnknown ? '居る' : '居ない'}`);
       }
     }
     return plan;
@@ -263,6 +277,20 @@ else {
   one('アクア × アクア → アクア', [bird('m', 'male', 'aqua'), bird('f', 'female', 'aqua')], 'aqua', [true, '']);
   one('オリーブ × オリーブ → ダークグリーン', [bird('m', 'male', 'olive'), bird('f', 'female', 'olive')], 'darkgreen', [false, 'dark:absent']);
   one('オパーリンのオス × シナモンのメス → オパーリンシナモン', [bird('m', 'male', 'opaline_green'), bird('f', 'female', 'cinnamon_green')], 'opaline_cinnamon_green', [false, 'cinnamon:needs_generation']);
+  // 「不明」の座位: 野生型と仮定した確率には注意を添え、無いとは言わない
+  {
+    const key = D.recordUnknownLoci, hide = ['parblue', 'ino', 'dark'];
+    const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...b.genotype, [key]: hide }; return b; };
+    const stock = [u('m', 'male'), u('f', 'female')];
+    const green = verify('planner 計画 不明の座位を持つグリーンどうし → グリーン', stock, 'green');
+    const top = green && green.generations[0].pairings[0];
+    check(!!top && hide.every(l => (top.assumesUnknown || []).includes(l)) && !/🌟/.test(top.recommendation),
+      `planner 計画 不明の座位: グリーンどうしの確率 ${top && top.probability} に、注意 ${top && JSON.stringify(top.assumesUnknown)}・文言「${top && top.recommendation}」`);
+    const aqua = verify('planner 計画 不明の座位を持つグリーンどうし → アクア', stock, 'aqua');
+    const st = aqua && aqua.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',');
+    check(st === 'parblue:unknown', `planner 計画 不明の座位: アクアの不足は ${st}（期待 parblue:unknown。「未保有」と言い切らない）`);
+  }
+  check(tally.cautioned > 5 && tally.unknownStatus > 5, `planner 計画: 「不明」の座位の照合の対象が足りない（注意つきのペア ${tally.cautioned}、不明の不足 ${tally.unknownStatus}）`);
   // 座位ごとには出るのに、全部そろった子を出すペアが無い手持ち（アクアどうし・ルチノーどうし → クリーミノ）
   {
     const stock = [bird('m1', 'male', 'aqua'), bird('f1', 'female', 'aqua'), bird('m2', 'male', 'lutino'), bird('f2', 'female', 'lutino')];

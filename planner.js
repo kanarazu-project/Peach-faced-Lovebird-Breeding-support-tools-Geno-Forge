@@ -269,6 +269,15 @@ const BreedingPlanner = {
             recommendation = '✗ ' + this._t('bp_low_contribution', 'Low contribution to target');
         }
 
+        // 遺伝子型が「不明」の座位（記録では野生型を仮に入れてある）を読んだ確率は、そのことを添える（Unknown ≠ Wild Type）
+        const assumesUnknown = this._unknownWantLoci([male, female], this._want(target));
+        if (assumesUnknown.length) {
+            const note = '⚠ ' + this._tp('bp_unknown_assumed_wild', { loci: assumesUnknown.map(l => l.toUpperCase()).join(', ') },
+                `${assumesUnknown.map(l => l.toUpperCase()).join(', ')}: genotype unknown — this probability assumes wild type`);
+            warnings.push(note);
+            if (canBreed) recommendation = (prob > 0 ? '✓ ' + this._t('bp_possible', 'Possible') : recommendation) + ' / ' + note;
+        }
+
         // v7.0: 連鎖遺伝に関する推奨
         const linkageRec = this.generateLinkageRecommendation(male, female, targetKey);
         if (linkageRec) {
@@ -288,6 +297,7 @@ const BreedingPlanner = {
             recommendation,
             targetKey,  // v6.7.5: targetKeyを保持
             probabilityRange: detail.phaseUnknown ? { min: detail.min, max: detail.max } : null,
+            assumesUnknown,
             maleGenes: { hasRequired: [], carrierOf: [], missing: [] },
             femaleGenes: { hasRequired: [], carrierOf: [], missing: [] }
         };
@@ -419,6 +429,12 @@ const BreedingPlanner = {
         return want;
     },
 
+    /** 目標の色に関わる座位のうち、個体のどれかで遺伝子型が「不明」と記録されている座位（正本の座位の順） */
+    _unknownWantLoci(birds, want) {
+        const unknown = new Set(birds.flatMap(b => BirdDB.unknownLoci(b) || []));
+        return Object.keys(want).filter(l => unknown.has(l));
+    },
+
     /** 個体の座位の遺伝子型（記録の読み方は BirdDB.locusGenotype） */
     _locusGenotype(geno, locus, sex) {
         return BirdDB.locusGenotype(geno, locus, sex);
@@ -547,6 +563,7 @@ const BreedingPlanner = {
      *   missing             どのペアでも、その座位だけを見ても目標の遺伝子型の子が出ない座位
      *     status 'absent'           目標の遺伝子型に要るアレルが、手持ちのどの個体にも無い（導入が要る）
      *     status 'needs_generation' アレルは手持ちにあるが、いまのペアからは出ない（間に1世代以上が要る）
+     *     status 'unknown'          分かっている個体には要るアレルが無く、その座位が「不明」の個体が居る（無いとは言えない）
      *   maxGenerationsNeeded 1（1世代で出る）か 2（2世代以上。下限であって、見積もりではない）
      * @returns {Object} { target, want, missing, canProduceInOneGen, maxGenerationsNeeded, ... }
      */
@@ -574,7 +591,9 @@ const BreedingPlanner = {
             const ready = males.some(m => females.some(f => ['male', 'female'].some(sex =>
                 GenoData.crossProbability(locus, read(m, locus), read(f, locus), vals, sex) > 0)));
             if (ready) continue;
-            const pool = new Set(birds.flatMap(b => allelesOf(locus, read(b, locus))));
+            // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
+            const isUnknown = b => (BirdDB.unknownLoci(b) || []).includes(locus);
+            const pool = new Set(birds.filter(b => !isUnknown(b)).flatMap(b => allelesOf(locus, read(b, locus))));
             const reachable = vals.filter(v => allelesOf(locus, v).every(a => pool.has(a)));
             // 要るアレル: 手持ちで組める目標の遺伝子型があればそのアレル、無ければ目標の遺伝子型のうち手持ちに無いアレル
             const needed = [...new Set((reachable.length ? reachable : vals).flatMap(v => allelesOf(locus, v)))]
@@ -582,7 +601,7 @@ const BreedingPlanner = {
             missing.push({
                 locus,
                 required: vals,
-                status: reachable.length ? 'needs_generation' : 'absent',
+                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),
                 alleles: needed
             });
         }
@@ -663,6 +682,7 @@ const BreedingPlanner = {
             recommendation: '🔴 ' + g.description + ' — ' + this._t('bp_need_new_bird', 'Need to acquire bird with this gene'),
             probability: 0
         }));
+        goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
         const label = goals.map(g => g.label).join(' + ');
         plan.generations.push({
             genNumber: 2,
@@ -705,6 +725,10 @@ const BreedingPlanner = {
     generateIntermediateGoals(gap, targetKey) {
         const goals = gap.missing.map(m => {
             const label = this._geneLabel(m);
+            if (m.status === 'unknown') {
+                return { locus: m.locus, label, alleles: m.alleles, strategy: 'resolve_unknown', needsNewBlood: false, needsRecord: true,
+                    description: label + ': ' + this._t('bp_gene_unknown', 'not known — some birds have this locus recorded as unknown (check by test mating or records)') };
+            }
             return m.status === 'absent'
                 ? { locus: m.locus, label, alleles: m.alleles, strategy: 'need_introduction', needsNewBlood: true,
                     description: this._tp('bp_introduce_gene', { gene: label }, `Introduce ${label} gene`) }
@@ -1256,7 +1280,9 @@ function runPlanner() {
         if (analysis.missing.length > 0) {
             html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #333 !important;">`;
             analysis.missing.forEach(m => {
-                const statusText = m.status === 'absent'
+                const statusText = m.status === 'unknown'
+                    ? _t('bp_gene_unknown', 'not known — some birds have this locus recorded as unknown (check by test mating or records)')
+                    : m.status === 'absent'
                     ? _t('bp_gene_absent', 'absent (need to introduce)')
                     : _t('bp_in_stock_needs_gen', 'in stock, but no current pair can produce it (needs a generation in between)');
                 html += `<li style="color: #333 !important;"><strong style="color: #333 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
