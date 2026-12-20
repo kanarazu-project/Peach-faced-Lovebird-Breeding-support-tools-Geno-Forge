@@ -744,7 +744,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                         $tbVars['{n}'] = (string)($tb['minOffspring'] ?? '');
                     ?>
                     <div class="test-item">
-                        <div class="test-locus"><?= htmlspecialchars($tbLocusName((string)$tb['locus'])) ?></div>
+                        <div class="test-locus"><?= htmlspecialchars(implode(' / ', array_map(fn($l) => $tbLocusName((string)$l), $tb['loci'] ?? [$tb['locus']]))) ?></div>
                         <div style="margin:.5rem 0;">
                             <strong style="color:#4ecdc4;"><?= t('recommendation') ?>:</strong>
                             <span style="color:#ddd;"><?= htmlspecialchars(strtr(t($tb['recommendationKey'] ?? ''), $tbVars)) ?></span>

@@ -2931,15 +2931,36 @@ class FamilyEstimatorV3
     {
         $proposals = [];
         $sex = $this->targetBird['sex'];
+        $open = fn(array $r) => !$r['isConfirmed'] && $r['topProbability'] < 90 && count($r['candidates']) >= 2;
+
+        // 対象がダークグリーンに見える個体（ダーク1因子かバイオレット1因子か。VIOLET_LOOKALIKES）で、ダークもバイオレットも決まっていないとき:
+        // 2座位を別々に試す助言（発現しない個体と交配）は役に立たない。相手がグリーン系なら、どちらの読み方でも子の半分がグリーン・半分が
+        // ダークグリーンの見た目になる。決まるのはパーブルー系の子だけ（ダークとバイオレットが別の色として見える）なので、1つの助言にまとめる。
+        // 対象がパーブルーを持たなければ子は全部グリーン系になり、ダークグリーンに見える子（パーブルーのスプリット）をもう一度
+        // パーブルー系と交配する2世代目が要る。そのことも文言に入れる（以前は言わなかった）
+        $joint = [];
+        if (AgapornisLoci::violetLookalike($this->phenotypeOf($this->targetBird)) !== null) {
+            $openLoci = array_column(array_filter($results, $open), 'locusKey');
+            if (!array_diff(self::JOINT_LOCI, $openLoci)) {
+                $joint = self::JOINT_LOCI;
+                $proposals[] = [
+                    'locus' => self::JOINT_LOCI[0],
+                    'loci' => self::JOINT_LOCI,
+                    'recommendationKey' => 'tb_dark_or_violet',
+                    'expectedResultKey' => 'tb_dark_or_violet_result',
+                    'params' => [],
+                    // パーブルーのスプリット × パーブルーのホモ: 子の 1/2 がパーブルー系、その 1/2 がダークかバイオレットを見せる → 1羽ごとに 1/4。8 羽で 90%
+                    'minOffspring' => 8,
+                ];
+            }
+        }
 
         foreach ($results as $result) {
-            if ($result['isConfirmed']) continue;
-            if ($result['topProbability'] >= 90) continue;
+            if (!$open($result)) continue;
 
             $locusKey = $result['locusKey'];
             $candidates = $result['candidates'];
-
-            if (count($candidates) < 2) continue;
+            if (in_array($locusKey, $joint, true)) continue;
 
             // スプリット確認用のテスト交配
             $proposal = $this->proposeTestBreeding($locusKey, $candidates, $sex);

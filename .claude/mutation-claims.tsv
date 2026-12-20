@@ -107,3 +107,4 @@ C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家族推�
 C7	php-test: Family inference: a plain green bird carries no violet	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
 C7	php-test: Family inference: a plain green bird carries no violet	濃さ欄でダークを申告したグリーンも「ただのグリーン」と読む（バイオレットなしと言い切る）
 C7	php-test: Round trip: genotype -> colour -> estimate never contradicts the genotype	見た目からの推定で、「ただのグリーン」の個体のバイオレットを決められないとする
+C19	php-test: Test breeding: a dark-green-looking bird gets one joint advice that its chicks can actually decide	試し交配の助言で、ダークグリーンに見える個体にも座位ごとの助言を出す（グリーン系の子では決まらないこと・2世代目を言わない）

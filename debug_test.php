@@ -2165,6 +2165,47 @@ if ($runTests) {
         return [$got === $want, $got === $want ? count($got) . ' cases OK' : json_encode($got) . ' (expected ' . json_encode($want) . ')'];
     });
 
+    // Test 22-11c: 試し交配の助言は、その交配の子で実際に決まる方法を言う。ダークグリーンに見える個体（ダーク1因子かバイオレット1因子か）には、
+    // 2座位を1つの助言にまとめ、「パーブルー系と交配。グリーン系の子では決まらない。パーブルー系の子が出なければ2世代目」と言う。
+    // 以前はダークに「発現しない個体と交配」、バイオレットに「パーブルー系の非バイオレットと交配」を別々に出し、
+    // 相手がグリーン系なら何羽でも決まらないこと・対象がパーブルーを持たなければ2世代かかることを言わなかった。
+    $reg('Test breeding: a dark-green-looking bird gets one joint advice that its chicks can actually decide', function () use ($locusOf) {
+        $bird = fn($sex, $color, $darkness = null) => ['sex' => $sex, 'phenotype' => ['baseColor' => $color] + ($darkness ? ['darkness' => $darkness] : []), 'genotype' => []];
+        $advice = function (array $b) {
+            $tb = (new FamilyEstimatorV3())->estimate(['sire' => $b], 'sire')['testBreedings'] ?? [];
+            $out = [];
+            foreach ($tb as $t) foreach ($t['loci'] ?? [$t['locus']] as $l) if (in_array($l, ['dark', 'violet'], true)) $out[$l] = $t['recommendationKey'];
+            ksort($out);
+            return $out;
+        };
+        $top = function (array $map, string $target) use ($locusOf) {
+            $r = (new FamilyEstimatorV3())->estimate($map, $target)['loci'] ?? [];
+            return [(float)$locusOf($r, 'dark')['topProbability'], (float)$locusOf($r, 'violet')['topProbability']];
+        };
+        $pair = fn(array $chicks) => ['sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'aqua'), 'offspring' => $chicks];
+        $gen2 = fn(string $chick) => ['sire_sire' => $bird('male', 'darkgreen'), 'sire_dam' => $bird('female', 'aqua'), 'sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'aqua'), 'offspring' => [$bird('male', $chick)]];
+        $dict = (string)file_get_contents(__DIR__ . '/lang.php');
+        preg_match_all("/^'[a-z]{2}' => \\[.*$/m", $dict, $rows);
+        $inAll = fn(string $key) => count($rows[0]) >= 11 && !array_filter($rows[0], fn($row) => strpos($row, "'" . $key . "'=>") === false);
+        $checks = [
+            'dark-green-looking bird: one joint advice for dark and violet' => $advice($bird('male', 'darkgreen')) === ['dark' => 'tb_dark_or_violet', 'violet' => 'tb_dark_or_violet'],
+            'the same look with the darkness stated: dark is settled, no joint advice' => !in_array('tb_dark_or_violet', $advice($bird('male', 'darkgreen', 'sf')), true),
+            'lutino (dark hidden for another reason): the per-locus advice stays' => $advice($bird('male', 'lutino')) === ['dark' => 'tb_dominant', 'violet' => 'tb_dominant_violet'],
+            'plain green: nothing to test for dark or violet' => $advice($bird('male', 'green')) === [],
+            'the advice texts exist in all 11 languages' => $inAll('tb_dark_or_violet') && $inAll('tb_dark_or_violet_result'),
+            // 助言の中身が本番の計算で成り立つ
+            'x aqua, green-series chicks only (2 green, 2 dark-green-looking): not decided' =>
+                $top($pair([$bird('male', 'green'), $bird('female', 'green'), $bird('male', 'darkgreen'), $bird('female', 'darkgreen')]), 'sire') === [50.0, 50.0],
+            'x aqua, one aqua-dark chick: one dark factor for certain' => $top($pair([$bird('male', 'aqua_dark')]), 'sire') === [100.0, 100.0],
+            'x aqua, one violet-aqua chick: one violet factor for certain' => $top($pair([$bird('male', 'violet_aqua')]), 'sire') === [100.0, 100.0],
+            'x aqua, a plain aqua chick: not decided' => $top($pair([$bird('male', 'aqua')]), 'sire') === [50.0, 50.0],
+            'second generation (dark-green-looking son x aqua): an aqua-dark grandchick decides the grandsire' => $top($gen2('aqua_dark'), 'sire_sire') === [100.0, 100.0],
+            'second generation: a violet-aqua grandchick decides the grandsire' => $top($gen2('violet_aqua'), 'sire_sire') === [100.0, 100.0],
+        ];
+        $bad = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
