@@ -2601,9 +2601,12 @@ if ($runTests) {
         //     グリーンのオス × ダイリュートのメス、グリーンの子 n 羽: 父が ++ の確率は、等頻度なら 1/(1 + 2/2^n)、まれなら 1/(1 + (2/9)/2^n)。
         //     n=3: 80.0 → 97.3（17.3 動く: 印あり）。n=4: 88.9 → 98.6（9.7: 印なし）
         $sens = fn(int $n) => $row($est(['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'dilute_green'), 'offspring' => $kids($n)], 'sire'), 'dilute');
-        //     ちょうど 10.0 ポイント: 父（羽色なし）の父はグリーン（創始個体）・父の母と母は +dil と確かめた記録、グリーンの子 2 羽。
-        //     父の父が dil を渡す確率 q は等頻度 1/3・まれ 1/11。父は ++ (1-q)/2・+dil 1/2・dildil q/2、子の尤度は 1・9/16・1/4 → ++ は 50.8 と 60.8
+        //     判定は丸める前の確率で行う: 父（羽色なし）の父はグリーン（創始個体）・父の母と母は +dil と確かめた記録、グリーンの子 2 羽。
+        //     父の父が dil を渡す確率 q は等頻度 1/3・まれ 1/11。父は ++ (1-q)/2・+dil 1/2・dildil q/2、子の尤度は 1・9/16・1/4
+        //     → ++ は 50.79% と 60.84%。表示は 50.8 と 60.8（差 10.0）だが、動きは 10.05 ポイントなので印が付く（以前は表示の差で判定し、付かなかった）
         $ten = $row($est(['sire' => $rec('male', null), 'sire_sire' => $rec('male', 'green'), 'sire_dam' => $conf('female', $dil), 'dam' => $conf('female', $dil), 'offspring' => $kids(2)], 'sire'), 'dilute');
+        //     同率: 父 +dil・母 ++（どちらも確かめた記録）の息子は、どちらの事前分布でも ++ と +dil が半々（創始個体の事前分布が入らない）
+        $tie = $est(['sire' => $conf('male', $dil), 'dam' => $conf('female', $dw), 'offspring' => [$rec('male', 'green')]], 'offspring_0');
         // (3) 性別が不明の子の性別は、ほかの伴性座位から決まる。グリーンの両親にオパーリンの子（メスに決まる）:
         //     父のシナモンは ++ 1/4 × 1 と +cin 1/2 × 1/2 で半々、ino は ++ 1/9・+pld 2/9 × 1/2・+ino 2/9 × 1/2 で 1/3 ずつ
         $green = ['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'green')];
@@ -2647,7 +2650,10 @@ if ($runTests) {
             'a non-bird entry after the offspring entry is ignored' => isset($withJunk['loci']) && $withJunk['loci'] === $without['loci'],
             'prior-sensitive: same top candidate moving 17.3 points is marked, 9.7 points is not' =>
                 [(float)$sens(3)['topProbability'], $sens(3)['priorSensitive'], (float)$sens(4)['topProbability'], $sens(4)['priorSensitive']] === [80.0, true, 88.9, false],
-            'prior-sensitive: exactly 10.0 points (50.8 -> 60.8) is not more than 10' => (float)$ten['topProbability'] === 50.8 && $ten['priorSensitive'] === false,
+            'prior-sensitive: judged on the unrounded shares (shown 50.8 -> 60.8, moved 10.05 points: marked)' => (float)$ten['topProbability'] === 50.8 && $ten['priorSensitive'] === true,
+            'prior-sensitive: tied top candidates. No founder involved (50 / 50 either way): not marked. Three tied at a third each, the rare prior lifts one to 90%: marked' =>
+                $cands($tie, 'dilute') === [$dw => 50.0, $dil => 50.0] && $row($tie, 'dilute')['priorSensitive'] === false
+                && array_values($cands($e1, 'ino')) === [33.3, 33.3, 33.3] && $row($e1, 'ino')['priorSensitive'] === true,
             'unknown-sex chick fixed as a hen by opaline: sire cinnamon 50 / 50, ino a third each' =>
                 $cands($e1, 'cinnamon') === [AgapornisLoci::wildGenotype('cinnamon', 'male') => 50.0, $split('cinnamon', 'cinnamon_green') => 50.0] && array_values($cands($e1, 'ino')) === [33.3, 33.3, 33.3],
             'sex evidence skips a contradictory locus and still uses the next one' =>
@@ -2791,6 +2797,90 @@ if ($runTests) {
         ];
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$final($ad), $final($cr), $final($pa), $pairKeys($pa, 1), $traceOk, $traceTotal, $nLinkZ, $nLinkA, $nAvail]) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-11l: 台帳（.claude/auto-mutants.tsv）で「いまの表では同じ意味」とした誤りの前提。色の表・座位の表・市場の表・ALBS の区分表に
+    //   行を足して前提が崩れると、その誤りは「同じ意味」でなくなり、試験の穴になる。前提が崩れたらここが落ちるので、落ちた項目の id を
+    //   scripts/auto-mutation --only <id> で当て直し、台帳を直す（項目名の末尾が台帳の id）
+    $reg('Premises of the generated-mutant ledger: the table facts that make its data-dependent entries equivalent still hold', function () {
+        $d = AgapornisLoci::genotypeData();
+        $const = fn(string $name) => (new ReflectionClassConstant('AgapornisLoci', $name))->getValue();
+        $defs = AgapornisLoci::COLOR_DEFINITIONS;
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        // 色の定義: 座位も値も表にある。野生型の値を書くのはパーブルーとダークだけ。パーブルーの無い定義は、INO・基本色の定義より後ろ
+        $unknown = []; $wildElsewhere = []; $firstNoParblue = null; $lastBase = 0; $n = 0;
+        foreach ($defs as $c => $def) {
+            $n++; $g = $def['genotype'] ?? []; $keys = array_keys($g); sort($keys);
+            foreach ($g as $l => $v) {
+                if (!isset(AgapornisLoci::LOCI[$l]) || !isset($d['loci'][$l]['genotypes'][$v])) { $unknown[] = "$c.$l"; continue; }
+                if ($d['loci'][$l]['genotypes'][$v]['wild'] && !in_array($l, ['parblue', 'dark'], true)) $wildElsewhere[] = "$c.$l";
+            }
+            if (!isset($g['parblue'])) $firstNoParblue = $firstNoParblue ?? $n;
+            if (in_array($keys, [['ino', 'parblue'], ['cinnamon', 'ino', 'parblue'], ['dark', 'parblue']], true)) $lastBase = $n;
+        }
+        // 見た目が同じで因子の数が違う遺伝子型を、羽色の読み方が2通りある座位・INO に隠される座位に持つ色
+        $sameLook = []; $hetOnZ = [];
+        foreach ($d['byColor'] as $c => $bySex) {
+            foreach ($bySex as $sex => $g) {
+                $full = $g; foreach (array_keys(AgapornisLoci::LOCI) as $l) $full[$l] = $full[$l] ?? AgapornisLoci::wildGenotype($l, $sex);
+                $special = array_merge(array_keys(AgapornisLoci::violetLookalike(['baseColor' => $c]) ?? []), AgapornisLoci::lociHiddenByIno($full));
+                foreach ($special as $l) {
+                    $form = $d['loci'][$l]['genotypes'][$full[$l]]['phenoForm'];
+                    if ($form === null) continue;
+                    if (count(array_filter(AgapornisLoci::canonicalGenotypes($l)[$sex], fn($x) => $d['loci'][$l]['genotypes'][$x]['phenoForm'] === $form)) > 1) $sameLook[] = "$c.$l";
+                }
+                foreach ($g as $l => $v) if (!empty($d['loci'][$l]['sexLinked']) && count(array_unique($d['loci'][$l]['genotypes'][$v]['alleles'])) > 1) $hetOnZ[] = "$c.$l";
+            }
+        }
+        // 表記: 大文字で始まる綴りの数、アレルの組がみな byAlleles にあること
+        $maxCaps = 0; $missingPair = [];
+        foreach ($d['loci'] as $l => $info) {
+            foreach (array_keys($info['genotypes']) as $g) $maxCaps = max($maxCaps, preg_match_all('/[A-Z][a-z]*/', (string)$g));
+            $names = array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles']));
+            foreach ($names as $a) {
+                foreach ($names as $b) { $k = [$a, $b]; sort($k); if (!isset($info['byAlleles'][implode('|', $k)])) $missingPair[] = "$l.$a$b"; }
+                if ($info['sexLinked'] && !isset($info['byAlleles']["$a|W"])) $missingPair[] = "$l.{$a}W";
+            }
+        }
+        // mode が any の名前の部品は、優性（AD）の座位だけ
+        $anyParts = [];
+        foreach (array_merge($const('COLOR_NAME_PARTS'), $const('INTL_NAME_PARTS')) as $p) if (($p['mode'] ?? '') === 'any' && AgapornisLoci::LOCI[$p['locus']]['type'] !== 'AD') $anyParts[] = $p['locus'];
+        // 連鎖する組どうしの積の最小（一覧を省く基準の 1/100 = 1e-6 を下回らない）
+        $A = AgapornisLoci::LINKAGE_GROUPS['autosomal_1']['loci']; $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'];
+        $mutOf = fn(string $l) => array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles'])), [$wa($l)]))[0];
+        $h1 = array_combine($A, array_map($mutOf, $A)); $h2 = array_combine($A, array_map($wa, $A));
+        $a1 = GametesGenerator::generateAutosomal1($h1, $h2);
+        $minZ = 1.0;
+        foreach ([[0, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 1]] as $flip) {
+            $z1 = []; $z2 = [];
+            foreach ($Z as $i => $l) { $z1[$l] = $flip[$i] ? $wa($l) : $mutOf($l); $z2[$l] = $flip[$i] ? $mutOf($l) : $wa($l); }
+            $minZ = min($minZ, min(GametesGenerator::generateZLinkedMale($z1, $z2)));
+        }
+        $minLinked = min(GametesGenerator::combineGametes($a1, $a1)) * $minZ;
+        $albs = [];
+        foreach ($defs as $c => $_) $albs[$c] = AgapornisLoci::albsClass((string)$c);
+        $market = AgapornisLoci::MARKET_AVAILABILITY;
+        $checks = [
+            'colour definitions use only loci and genotypes of the locus table (55bfb7b47f 6399097be7 3784fe98af): ' . implode(',', array_slice($unknown, 0, 3)) => !$unknown,
+            'colour definitions write a wild value only at parblue and dark (2d9702d29a): ' . implode(',', array_slice($wildElsewhere, 0, 3)) => !$wildElsewhere,
+            'definitions without parblue come after the INO and base-colour definitions (d1fa60fff4)' => $firstNoParblue === null || $firstNoParblue > $lastBase,
+            'no colour has a same-looking genotype of another factor count at a look-alike or INO-hidden locus (23f7be64d6): ' . implode(',', array_slice($sameLook, 0, 3)) => !$sameLook,
+            'no colour is heterozygous at a sex-linked locus, and dark-parblue is a group of two loci (ff0c79cc39): ' . implode(',', array_slice($hetOnZ, 0, 3)) => !$hetOnZ && count($A) === 2,
+            'no genotype notation has three capitalised allele names (1d36b63f95 d2c109c407 d8159a5794)' => $maxCaps <= 2,
+            'every allele pair of every locus has a canonical genotype (73044539f1): ' . implode(',', array_slice($missingPair, 0, 3)) => !$missingPair,
+            'no allele dominates another within a locus (ecff61f18a 772af0b1b8)' => $const('ALLELE_DOMINANCE') === [],
+            'name parts with mode any exist only for dominant (AD) loci (2568d3135a 2de87c2b04)' => !$anyParts,
+            'no name part is limited to the parblue series (14b2eb77bf)' => !array_filter($d['colorName']['parts'], fn($p) => !empty($p['parblueOnly'])),
+            'every look-alike reading names both dark and violet (584a8773e6)' => !array_filter($const('VIOLET_LOOKALIKES'), fn($x) => array_keys($x) !== ['dark', 'violet']),
+            'the smallest product of the two linked groups stays above 1e-6 (358d4a04f4)' => $minLinked > 1e-6,
+            'loci per group: 9 unlinked two-allele loci, 3 on Z, 2 on the autosome (2ad97e1f36 7fb9c5e931 1126c15113)' =>
+                count(AgapornisLoci::INDEPENDENT_LOCI) === 9 && count($Z) === 3 && count($A) === 2
+                && !array_filter(AgapornisLoci::INDEPENDENT_LOCI, fn($l) => count(AgapornisLoci::LOCI[$l]['alleles']) !== 2),
+            'market classes: turquoise as aqua, one dark factor as the default (22dc29a2e2 8baea81863)' => $market['parblue_tq'] === $market['parblue_aq'] && $market['dark_sf'] === 'easy',
+            'the ALBS class of every colour is unchanged since the ledger was written (e456280f68 7d7cfc5873 fa3d9b5f45)' => md5(json_encode($albs)) === '9df26d988da21b96f077c6c961ee9b49',
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$maxCaps, $minLinked, $firstNoParblue, $lastBase, md5(json_encode($albs))]) : count($checks) . ' checks OK'];
     });
 
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない

@@ -94,6 +94,8 @@ MUTANTS = [
     ('一覧から省いた分の確率を、載せた分に足す（1 + 載せた分）', "            $result['omitted'] = ['probability' => 1 - $listed,", "            $result['omitted'] = ['probability' => 1 + $listed,", ['C21']),
     ('性別の証拠が打ち消し合うときの半々を、メス 1/4 にする', ": ['male' => 0.5, 'female' => 0.5];", ": ['male' => 0.5, 'female' => 0.25];", ['C21']),
     ('繁殖計画で、シーグリーン（tq/aq）でない色にも tq/aq が要ると読む', "        } elseif ($pbVal === 'tqaq') {", "        } elseif ($pbVal !== 'tqaq') {", ['C21']),
+    ('事前分布への依存の印を、10.1 ポイントより大きく動くときだけ付ける', "|| $moved > self::PRIOR_SENSITIVE_POINTS);", "|| $moved > self::PRIOR_SENSITIVE_POINTS + 0.1);", ['C21']),
+    ('市場の表で、ターコイズをアクアと別の区分にする（台帳の「同じ意味」の前提が崩れる）', "        'parblue_tq' => 'easy',", "        'parblue_tq' => 'normal',", ['C21']),
     ('相の推定で、この個体の「不明」の座位を親の記録と照合する', "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l] && $self['known'][$l]));", "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));", ['C6']),
     ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l] && $self['known'][$l]));", "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));", ['C6']),
     ('相の推定で、性別不明の子を息子として読む', "            $sexes = in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'];", "            $sexes = [($cb['sex'] ?? '') === 'female' ? 'female' : 'male'];", ['C6']),

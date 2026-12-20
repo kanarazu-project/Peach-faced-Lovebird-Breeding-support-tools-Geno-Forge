@@ -2215,21 +2215,22 @@ class FamilyEstimatorV3
         foreach (AgapornisLoci::LOCI as $locusKey => $config) {
             $this->priorMode = 'equal';
             $inference = $this->inferLocus($locusKey, $config);
+            $equal = $this->lastShares;
             // 事前分布への依存: 創始個体の変異アレルをまれ（野生型 90%）とした事前分布でも計算し、結果が変わる座位に印を付ける
             $this->priorMode = 'rare';
-            $alt = $this->inferLocus($locusKey, $config);
+            $this->inferLocus($locusKey, $config);
+            $rare = $this->lastShares;
             $this->priorMode = 'equal';
             // 結論が変わる: 一番の候補が入れ替わるか、その確率が PRIOR_SENSITIVE_POINTS ポイントより大きく動く（README の取り決め）。
-            // 以前は、どれかの候補が 0.5 ポイント動けば印を付けていて、ほとんどの座位に付いていた
-            $top = function (array $cands): ?array {
-                $best = null;
-                foreach ($cands as $c) if ($best === null || $c['probability'] > $best['probability']) $best = $c;
-                return $best;
-            };
-            $altProb = array_column($alt['candidates'], 'probability', 'genotype');
-            $t1 = $top($inference['candidates']); $t2 = $top($alt['candidates']);
-            $inference['priorSensitive'] = $t1 !== null && $t2 !== null
-                && ($t1['genotype'] !== $t2['genotype'] || abs($t1['probability'] - ($altProb[$t1['genotype']] ?? 0)) > self::PRIOR_SENSITIVE_POINTS);
+            // 判定は丸める前の確率で行う（以前は表示用に小数1桁へ丸めた値の差で判定していて、10.05 ポイント動く座位に印が付かなかった）。
+            // 一番の候補が同率で複数あるときは、そのどれかがまれな事前分布でも一番なら「入れ替わっていない」とし、動きは同率の候補のうち最大のものを見る
+            // （以前は同率のうち先に並んだ1つだけを見ていて、並び順で印が変わりえた）。
+            // さらに以前は、どれかの候補が 0.5 ポイント動けば印を付けていて、ほとんどの座位に付いていた
+            $tops = fn(array $shares): array => $shares ? array_keys(array_filter($shares, fn($p) => $p >= max($shares) - self::SHARE_TIE)) : [];
+            $topEqual = $tops($equal); $topRare = $tops($rare);
+            $moved = 0.0;
+            foreach ($topEqual as $g) $moved = max($moved, abs($equal[$g] - ($rare[$g] ?? 0.0)));
+            $inference['priorSensitive'] = $topEqual && $topRare && (!array_intersect($topEqual, $topRare) || $moved > self::PRIOR_SENSITIVE_POINTS);
             $results[] = $inference;
 
             if (!empty($inference['note'])) {
@@ -2317,12 +2318,14 @@ class FamilyEstimatorV3
         // 対象の重みには現れないので、家系図全体で確かめる。どの記録が誤りかは分からないので、矛盾があればこの座位の推定は出さない
         if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;
         $candidates = [];
+        $this->lastShares = [];
         if ($total > 0) {
             // 丸めで「ありえない」「確実」に見せない: ありうる候補（重みが数値の誤差より大きい）は、0.0 に丸まっても 0.1 として残し、
             // ほかの候補が残っているあいだは一番の候補を 100 にしない（99.9 まで）。以前は 99.951% が「候補1つ・100%」になり、
             // 未確定の座位の一覧からも外れていた
             $live = array_filter($post, fn($p) => $p / $total > self::NEGLIGIBLE_SHARE);
             foreach ($live as $g => $p) {
+                $this->lastShares[$g] = $p / $total * 100;
                 $pct = round($p / $total * 100, 1);
                 if (count($live) > 1) $pct = min(99.9, max(0.1, $pct));
                 $candidates[$g] = ['genotype' => $g, 'probability' => $pct];
@@ -2408,6 +2411,10 @@ class FamilyEstimatorV3
     private string $priorMode = 'equal';
     /** 事前分布を変えたとき、一番の候補の確率がこのポイントより大きく動けば「家系図だけでは決まらない」と印を付ける */
     private const PRIOR_SENSITIVE_POINTS = 10.0;
+    /** 丸める前の確率（ポイント）がこの幅の中にある候補は同率とみなす（浮動小数の誤差の幅） */
+    private const SHARE_TIE = 1e-9;
+    /** 直前の inferLocus が求めた、候補ごとの丸める前の確率（ポイント。遺伝子型 → 0〜100）。矛盾した座位では空 */
+    private array $lastShares = [];
 
     /** 家系の構造: 子の位置 → [父の位置, 母の位置]（子の offspring_N は sire・dam の子） */
     private const PEDIGREE_PARENTS = [

@@ -10,7 +10,7 @@ ref-check.total.full	1076031	独立検算の照合の件数（全量）
 ref-check.total.quick	305262	独立検算の照合の件数（--quick）
 ref-check.too-careful.full	violet=64	見た目からの推定で、本番が「決められない」とし参照では1つに決まる座位（許している例外）の件数（全量）
 ref-check.too-careful.quick	violet=21	同（--quick）
-auto-mutation.candidates	853	機械的に作れる誤りの総数（誤りの型を減らすと減る）
-auto-mutation.equivalent	78	台帳: 意味が変わらない書き換え
+auto-mutation.candidates	850	機械的に作れる誤りの総数（誤りの型を減らすと減る）
+auto-mutation.equivalent	80	台帳: 意味が変わらない書き換え
 auto-mutation.unused	25	台帳: 使っていないコード
-auto-mutation.gap	1	台帳: 試験の穴（まだ塞いでいない）
+auto-mutation.gap	0	台帳: 試験の穴（まだ塞いでいない）
