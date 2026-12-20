@@ -111,3 +111,5 @@ C19	php-test: Test breeding: a dark-green-looking bird gets one joint advice tha
 C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
 C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
 C9	ref-check: E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
+C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、0 より大きい確率を 0.0 に丸めて書く
+C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、100 に届かない確率を 100.0 に丸めて書く

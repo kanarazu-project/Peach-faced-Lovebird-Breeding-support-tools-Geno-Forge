@@ -2206,6 +2206,26 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11d: 確率の表示は、丸めで「ありえない」「確実」に見せない。0 より大きい確率を「0.0%」と書かず、100 に届かない確率を「100.0%」と書かない。
+    // 以前は交配計算の結果の札が number_format(…, 1) をそのまま使い、0.0488% の子を「0.0%」と表示していた。
+    $reg('Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%', function () {
+        $d = fn(float $p) => GeneticsCalculator::displayPercent($p);
+        $got = [$d(0), $d(1e-11), $d(0.0488), $d(0.0499), $d(0.05), $d(11.94), $d(99.94), $d(99.95), $d(99.9999), $d(100 - 1e-11), $d(100)];
+        $want = ['0.0', '0.0', '<0.1', '<0.1', '0.1', '11.9', '99.9', '>99.9', '>99.9', '100.0', '100.0'];
+        // 実際の交配: シナモン・オパーリンを cis に持つオス × グリーンのメスの子には、0 より大きく 0.05% 未満の組が…無くてもよいが、
+        // どの子の表示も「確率が 0 より大きいなら 0.0 でない・1 未満なら 100.0 でない」を満たす
+        $r = (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'opaline_cinnamon_green', 'm_mode' => 'phenotype', 'm_baseColor' => 'lutino', 'no_filter' => 1]);
+        $bad = [];
+        foreach (array_merge($r['phenotype'] ?? [], $r['genotype'] ?? []) as $row) {
+            $p = (float)$row['probability']; $text = $d($p * 100);
+            if (($p > 1e-11 && $text === '0.0') || ($p < 1 - 1e-11 && $text === '100.0')) $bad[] = "$p => $text";
+        }
+        $page = (string)file_get_contents(__DIR__ . '/index.php');
+        $wired = strpos($page, 'GeneticsCalculator::displayPercent((float)$probValue)') !== false && strpos($page, 'number_format($probValue') === false;
+        $ok = $got === $want && !$bad && !empty($r['phenotype']) && $wired;
+        return [$ok, $ok ? count($got) . ' values; the result cards use displayPercent' : json_encode([$got, $bad, $wired])];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();

@@ -23,6 +23,7 @@
 #                 trans のオスには「Trans」（確率は cis より低い）、相が未確定のオスには「相不明」（確率に幅が付く）。相が結果を変えない個体には何も言わない
 #   0. 検査の文脈は画面と同じ定数を持つ: index.php が注入する定数のうち、読み込む JS（genodata・guardian・birds・planner）が
 #                 参照するものは、すべてこの検査の文脈にも入っている（定数が無いために眠る分岐を、検査が見逃さないように）
+#  15. planner.js  確率の表示（_pct）が PHP の GeneticsCalculator::displayPercent と同じ文字列を返す（0 より大きい値を 0.0 と書かない）
 #   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
@@ -31,6 +32,7 @@ tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r 'require "genetics.php"; echo json_encode(["COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),
+  "PCT_CASES" => array_map(fn($p) => [$p, GeneticsCalculator::displayPercent($p * 100)], [0, 1e-13, 0.000488, 0.0004999, 0.0005, 0.00051, 0.1194, 0.5, 0.9994, 0.9995, 0.99999, 1 - 1e-13, 1]),
   "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
   "LINK_CASES" => array_map(function ($c) {
     [$name, $target, $male, $female] = $c; $in = ["no_filter" => 1];
@@ -407,6 +409,10 @@ else {
   }
   check(targets >= 3 && cases >= 9, `planner 連鎖の助言: 照合の対象が足りない（目標 ${targets}、場面 ${cases}）`);
 }
+// 15. 確率の表示: 丸めで「ありえない」「確実」に見せない（PHP の displayPercent と同じ文字列）
+for (const [p, expected] of consts.PCT_CASES) check(ctx.$P._pct(p) === expected, `planner._pct(${p}): ${ctx.$P._pct(p)}（PHP ${expected}）`);
+check(consts.PCT_CASES.length >= 10 && consts.PCT_CASES.some(c => c[1] === '<0.1') && consts.PCT_CASES.some(c => c[1] === '>99.9') && consts.PCT_CASES.some(c => c[1] === '0.0') && consts.PCT_CASES.some(c => c[1] === '100.0'),
+  `確率の表示: 照合の対象が足りない（${JSON.stringify(consts.PCT_CASES.map(c => c[1]))}）`);
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);
   check(got === expected, `birds.colorKeyOf ${JSON.stringify(geno)}: ${got} (PHP ${expected})`);

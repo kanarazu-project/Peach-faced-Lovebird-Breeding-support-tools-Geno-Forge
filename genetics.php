@@ -3157,6 +3157,19 @@ class GeneticsCalculator
     }
 
     /**
+     * 確率（%）の表示用の文字列（小数1桁）。丸めで「ありえない」「確実」に見せない:
+     * 0 より大きいのに 0.0 に丸まる値は「<0.1」、100 に届かないのに 100.0 に丸まる値は「>99.9」と書く
+     * （以前は 0.0488% の子を「0.0%」と表示していた。家族推定の候補は inferLocus が同じ考え方で 0.1 / 99.9 に寄せる）。
+     * 浮動小数の誤差（1e-9 % 未満）は 0・100 として扱う。
+     */
+    public static function displayPercent(float $percent): string
+    {
+        if ($percent > 1e-9 && $percent < 0.05) return '<0.1';
+        if ($percent < 100 - 1e-9 && $percent >= 99.95) return '>99.9';
+        return number_format($percent, 1);
+    }
+
+    /**
      * 全座位・全組み合わせの交配表（index.php が CROSS_TABLE として注入。JS は GenoData.cross で引く）
      * @return array [座位][父の遺伝子型][母の遺伝子型] => ['male' => [...], 'female' => [...]]
      */

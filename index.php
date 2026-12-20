@@ -1815,7 +1815,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     $langKey = ($lang === 'ja') ? 'ja' : 'en';
                     $phenoDisplay = $o['phenotype_' . $langKey] ?? $o['phenotype'] ?? $o['displayName'] ?? '';
                     ?>
-                    <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= number_format($probValue, 1) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><?php
+                    <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><?php
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
                         $rec = $o['record'] ?? null;
                         $colourKey = isset(AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey'] ?? '']) ? $o['colorKey'] : '';

@@ -51,3 +51,4 @@ hm-linkage-advice-phase	C17	bash scripts/js-check	planner.js	        if (!known)
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に
 hm-planner-unknown-status	C3	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: reachable.length ? 'needs_generation' : 'absent',	「absent」だが
 hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (assumesUnknown.length) {	        if (false) {	の「不明」の座位
+hm-planner-pct	C20	bash scripts/js-check	planner.js	        if (percent > 1e-9 && percent < 0.05) return '<0.1';	        if (false) return '<0.1';	planner\._pct

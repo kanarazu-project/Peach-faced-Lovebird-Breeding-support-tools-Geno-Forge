@@ -435,6 +435,17 @@ const BreedingPlanner = {
         return Object.keys(want).filter(l => unknown.has(l));
     },
 
+    /**
+     * 確率（0〜1）の表示用の文字列（%、小数1桁）。丸めで「ありえない」「確実」に見せない: 0 より大きいのに 0.0 に丸まる値は「<0.1」、
+     * 1 に届かないのに 100.0 に丸まる値は「>99.9」（PHP の GeneticsCalculator::displayPercent と同じ規則。js-check が照合する）
+     */
+    _pct(fraction) {
+        const percent = (fraction || 0) * 100;
+        if (percent > 1e-9 && percent < 0.05) return '<0.1';
+        if (percent < 100 - 1e-9 && percent >= 99.95) return '>99.9';
+        return percent.toFixed(1);
+    },
+
     /** 個体の座位の遺伝子型（記録の読み方は BirdDB.locusGenotype） */
     _locusGenotype(geno, locus, sex) {
         return BirdDB.locusGenotype(geno, locus, sex);
@@ -469,7 +480,7 @@ const BreedingPlanner = {
         // v6.7.5: COLOR_LABELSから色名取得
         const targetName = this.getColorName(targetKey);
         const goalText = this._tp('bp_goal_produce', { name: targetName }, 'Produce ' + targetName);
-        return [{ generation: 1, action: `${topPairing.male.name} × ${topPairing.female.name}`, goal: goalText, probability: `${(topPairing.probability * 100).toFixed(1)}%` }];
+        return [{ generation: 1, action: `${topPairing.male.name} × ${topPairing.female.name}`, goal: goalText, probability: `${this._pct(topPairing.probability)}%` }];
     },
 
     // ========================================
@@ -816,7 +827,7 @@ const BreedingPlanner = {
             if (loci.length === 1) {
                 const prob = carry(loci[0]);
                 if (prob > 0) pairings.push({ male: m, female: f, probability: prob, inbreedingCoef: ic,
-                    recommendation: `${m.name} × ${f.name} → ${(prob * 100).toFixed(1)}% ${this._geneLabel(loci[0])}` });
+                    recommendation: `${m.name} × ${f.name} → ${this._pct(prob)}% ${this._geneLabel(loci[0])}` });
                 return;
             }
             // 2座位以上・組み合わせだけが足りないとき: 連鎖があるので座位ごとの確率を掛けず、確率は出さない。
@@ -1326,7 +1337,7 @@ function runPlanner() {
                         html += `<div class="pairing-card" style="background: #f8f9fa !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
                         html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${p.male.name} × ♀${p.female.name}</div>`;
                         const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent}% (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}%`;
-                        html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : ((p.probability || 0)*100).toFixed(1) + '%'}${p.probabilityRange ? ` (? ${(p.probabilityRange.min*100).toFixed(1)}–${(p.probabilityRange.max*100).toFixed(1)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
+                        html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : BreedingPlanner._pct(p.probability) + '%'}${p.probabilityRange ? ` (? ${BreedingPlanner._pct(p.probabilityRange.min)}–${BreedingPlanner._pct(p.probabilityRange.max)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: #495057 !important;">${p.recommendation}</div>`;
                         }
