@@ -2129,6 +2129,27 @@ if ($runTests) {
         return [!$failed, $failed ? implode(' / ', $failed) : count($cases) . ' pedigrees OK'];
     });
 
+    // Test 22-11b: 取り決めの固定（2026-12-20 に変えないと決めた）。グリーン系の子の色名にバイオレットが無くても、バイオレットを「持たない」とは読まない。
+    // そのため、ダークグリーンに見える父（Dd・vv か dd・Vv）× グリーンの母にグリーンの子が続くと、父は dd・Vv 寄りになる:
+    // Dd・vv なら子が dd になる確率は 1/2、dd・Vv なら子はいつも dd（子の Vv は読まない）→ 子 n 羽で 1 : 2^n。4 羽で 16/17 = 94.1%。
+    // 子のバイオレットを遺伝子型（野生型）で記録すれば、dd・Vv の側にも 1/2 が掛かり、50 : 50 のまま。
+    $reg('Family inference: a green chick says nothing about violet (stated convention)', function () use ($locusOf) {
+        $run = function (int $n, array $chickGenotype) use ($locusOf) {
+            $bird = fn($sex, $color, $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $color], 'genotype' => $g];
+            $map = ['sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'green'), 'offspring' => []];
+            for ($i = 0; $i < $n; $i++) $map['offspring'][] = $bird($i % 2 ? 'male' : 'female', 'green', $chickGenotype);
+            $r = (new FamilyEstimatorV3())->estimate($map, 'sire');
+            $dark = $locusOf($r['loci'] ?? [], 'dark');
+            $noDark = AgapornisLoci::wildGenotype('dark');
+            foreach ($dark['candidates'] ?? [] as $c) if ($c['genotype'] === $noDark) return (float)$c['probability'];
+            return null;
+        };
+        $vv = ['violet' => AgapornisLoci::wildGenotype('violet')];
+        $got = ['no chick' => $run(0, []), '2 green' => $run(2, []), '4 green' => $run(4, []), '8 green' => $run(8, []), '4 green, violet recorded as wild' => $run(4, $vv)];
+        $want = ['no chick' => 50.0, '2 green' => 80.0, '4 green' => 94.1, '8 green' => 99.6, '4 green, violet recorded as wild' => 50.0];
+        return [$got === $want, $got === $want ? 'P(sire has no dark factor): ' . json_encode($got) : json_encode($got) . ' (expected ' . json_encode($want) . ')'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();

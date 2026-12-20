@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 29,840 lines)
+### File List (17 files, 29,861 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 5,789 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 4,303 | Debug test suite |
+| debug_test.php | 4,324 | Debug test suite |
 | index.php | 2,397 | Main UI + JS constant injection |
 | birds.js | 2,505 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,419 | PathFinder i18n (11 languages) |
@@ -335,6 +335,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 **Dark green that may be violet.** In the green series, a bird with one violet factor and no dark factor looks practically the same as a bird with one dark factor (Van den Abeele 2016, *Lovebirds Compendium*, pp.554–555; `docs/evidence.md` 2c). So for a green-series colour whose name means one dark factor and no violet (dark green, opaline dark green, …; `AgapornisLoci::darkLooksLikeViolet()`), reading the genotype back from the look gives **`Dd` or `dd`**, not `Dd` for certain (`darkGenotypesOfPhenotype()`):
 - `GenotypeEstimator`: dark confidence 50 with the two candidates (it was 100).
 - `FamilyEstimatorV3`: the observation allows both. Green × green with a dark-green-looking chick is no longer a contradiction (the chick is `dd` and carries violet).
+- **Stated convention: a green chick says nothing about violet.** A green-series chick whose colour name has no violet is read as "dark: none; violet: not judged", not as `vv` (whether single-factor violet can always be told apart in the green series is not confirmed from a primary source). Consequence: when a dark-green-looking sire (`Dd`·`vv` or `dd`·`Vv`) × a green hen has plain green chicks, each chick halves the weight of `Dd`·`vv` (it must pass `d`) and leaves `dd`·`Vv` untouched, so the estimate moves toward "no dark factor, one violet factor": 50% with no chick, 80% after 2 green chicks, 94.1% after 4, 99.6% after 8. This is a consequence of the convention, not evidence that the sire carries violet. If you know that a chick has no violet, enter its violet locus as a genotype (`vv`): the same 4 chicks then leave the sire at 50% / 50%. The convention was reviewed in December 2026 and kept; the regression test `Family inference: a green chick says nothing about violet (stated convention)` fixes these numbers.
 - Offspring calculation with colour input: both readings — one dark factor without violet (`Dd`, `vv`) and no dark factor with one violet factor (`dd`, `Vv`; `AgapornisLoci::violetLookalike()`) — are calculated and averaged with equal weight, and the assumption `dark_or_violet` is shown. Example: dark green × aqua gives ¼ of the chicks with a dark factor and ¼ with violet (before December 2026 it was calculated as `Dd` only: ½ dark, no violet). The equal weight is a convention: the source gives no figure for which is more common.
 - Breeding plan (`PathFinder`): a plan names its parents by colour and gives the probability for the genotype of that colour name. When a parent's colour is one of the look-alikes (in the current plans: dark green, `Dd` `vv` or `dd` `Vv`), the pairing carries a caution (`cautions`, text `pf_caution_lookalike` in all 11 languages) saying that the percentage holds for a bird known to be `Dd` `vv` and that a `dd` `Vv` bird gives a different result. (Before 19 December 2026 the plan said "dark green × green: 50% dark green" without the caution, while the calculator, given the same two colours, said 25%: the average of 50% for a `Dd` parent and 0% for a `dd` `Vv` parent.)
 - A stored bird with the colour "dark green": if the record states dark (`dd` or `Dd`) or violet (`Vv` or `vv`), only the reading that agrees is used and nothing is averaged. Only when both dark and violet are marked unknown are both readings averaged. The registration form accepts such a record (for example "dark green" with dark `dd`) and refuses one that fits neither reading (dark `Dd` with violet `Vv`).
@@ -499,7 +500,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 157 (PHP 127 + JS 30) |
+| Total Tests | 158 (PHP 128 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
