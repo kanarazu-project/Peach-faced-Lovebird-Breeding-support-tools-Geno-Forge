@@ -117,3 +117,6 @@ C9	php-test: Family inference: the offspring limit is enforced on the server, an
 C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	相の推定で、証拠に使った親の数を数え違える（父が無いときに 1 と数える）
 C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	試し交配の助言を、90% 以上の座位にも出す（候補が2つ以上あれば出す）
 C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	繁殖計画の目標の required から、パーブルー・ダーク以外の座位の変異を落とす
+C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	2座位の同時推定で、創始個体の事前分布を座位ごとの積にしない（割る）
+C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	子のいない家系図で、対象と反対側の矛盾を確かめない
+C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	配偶子の組み合わせの確率を引く（符号が反転する）

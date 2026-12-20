@@ -11,7 +11,7 @@
 # 使い方:  scripts/auto-mutation --sample 40 --seed <整数>    無作為に 40 個（CI は種をコミットから作る）
 #          scripts/auto-mutation --all [--shard i/n]          全部（数時間。分割して走らせる）
 #          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒。検証入口が呼ぶ）
-#          scripts/auto-mutation --only <id>                  その誤り 1 個だけを当てる
+#          scripts/auto-mutation --only <id>[,<id>...]        名指しした誤りだけを当てる（台帳の当て直しに使う）
 #          [-j 並列数] [--stage php] （php-test までで止める。すり抜けの候補を速く数えるとき） [--out 結果.json]
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
@@ -74,8 +74,9 @@ if '--list' in args:
     sys.exit(0)
 pick = list(cands)
 if opt('--only'):
-    pick = [c for c in cands if c['id'] == opt('--only')]
-    if not pick: print(f'NG   auto-mutation: 誤り {opt("--only")} が、いまの genetics.php から作れない'); sys.exit(1)
+    want = opt('--only').split(','); pick = [c for c in cands if c['id'] in want]
+    lost = [w for w in want if w not in {c['id'] for c in pick}]
+    if lost: print(f'NG   auto-mutation: 誤り {", ".join(lost)} が、いまの genetics.php から作れない'); sys.exit(1)
 elif '--all' not in args:
     n = int(opt('--sample', '40')); rng = random.Random(int(opt('--seed', '1')))
     pick = rng.sample(cands, min(n, len(cands)))

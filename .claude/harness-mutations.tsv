@@ -77,3 +77,5 @@ hm-auto-ci-no-push	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.ym
 hm-auto-ci-fixed-seed	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	--seed "$((16#${GITHUB_SHA:0:7}))"	--seed 1	\[ci-auto-mutation-sample\]
 hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	bash scripts/auto-mutation --all -j 4	bash scripts/auto-mutation --sample 1 -j 4	\[ci-auto-mutation-all\]
 hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates
+hm-auto-ledger-stale	H20	bash scripts/auto-mutation --list	.claude/auto-mutants.tsv	69c68682fb	0000000000	いまの genetics\.php から作れない
+hm-auto-unlisted-survivor	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	.claude/auto-mutants.tsv	69c68682fb	0000000000	どの検査も落ちない

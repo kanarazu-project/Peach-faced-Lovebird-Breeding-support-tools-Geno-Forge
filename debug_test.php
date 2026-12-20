@@ -2316,6 +2316,55 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) . ' ' . json_encode([$evidence, [$top1, $n1, $advised1], [$top6, $n6, $advised6], array_slice($missing, 0, 5)]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11g: 機械的に作った誤りの全数（853 個、2026-12-20）がすり抜けた箇所のうち、数値と判定に効くもの。
+    //   (1) 紛れる見た目（ダークグリーン）の曾祖父母: 2座位を同時に推定するときの創始個体の事前分布（座位ごとの積）
+    //   (2) 対象が父のとき、母側だけにある矛盾を見つける（以前の試験は、対象より前の側の矛盾しか通っていなかった）
+    //   (3) 配偶子の組み合わせの確率は正で、合計 1  (4) 表示の丸めの境界（浮動小数の誤差の幅ちょうど）
+    //   (5) 登録画面へ渡す「もう一方の読み方」の表  (6) アレルが無いときは発現していない  (7) 読めない座位の一覧と、色の引き当て
+    //   (8) 繁殖計画の目標の「近親交配の世代制限」は、INO・ファローが発現している色だけ
+    $reg('Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables', function () {
+        $d = AgapornisLoci::genotypeData();
+        $rec = fn(string $sex, ?string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => $colour ? ['baseColor' => $colour] : [], 'genotype' => $g];
+        $locus = fn(array $r, string $l) => array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === $l))[0];
+        // (1) 父方の曾祖父がダークグリーン（ダーク1因子かバイオレット1因子か、半々）。父の父・父は記録なし。
+        //     曾祖父が変異アレルを渡す確率は 1/4、ほかの祖先は等頻度（1/2）なので、父の父方のアレルは (1/4 + 1/2) / 2 = 3/8、母方は 1/2。
+        //     父: 野生型ホモ 5/8 × 1/2 = 31.25%、ヘテロ 50%、変異ホモ 3/8 × 1/2 = 18.75%（ダークもバイオレットも同じ）
+        $r1 = (new FamilyEstimatorV3())->estimate(['sire' => $rec('male', null), 'sire_sire' => $rec('male', null), 'sire_sire_sire' => $rec('male', 'darkgreen')], 'sire');
+        $probs = function (string $l) use ($r1, $locus) { $p = array_map('floatval', array_column($locus($r1, $l)['candidates'], 'probability')); rsort($p); return $p; };
+        // (2) 母はアクア、母の両親は「パーブルーは野生型」と確かめた記録 → 母側が矛盾。対象は父
+        $w = ['parblue' => AgapornisLoci::wildGenotype('parblue'), AgapornisLoci::RECORD_UNKNOWN_LOCI => []];
+        $r2 = (new FamilyEstimatorV3())->estimate(['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'aqua'),
+            'dam_sire' => $rec('male', 'green', $w), 'dam_dam' => $rec('female', 'green', $w)], 'sire');
+        // (3)
+        $half = ['a' => 0.5, 'b' => 0.5];
+        $kids = GametesGenerator::combineGametes($half, $half);
+        ksort($kids);
+        // (7) 読めない値は、LOCI にある座位だけを挙げる。LOCI に無い名前・null・空文字は「書いていない」
+        $aqua = $d['byColor']['aqua']['male'];
+        $limit = fn(string $c) => $d['targets'][$c]['inbreedingLimit'] ?? null;
+        $checks = [
+            'joint founder prior: a look-alike great-grandparent gives the sire 50 / 31.3 / 18.8 at dark and at violet' =>
+                $probs('dark') === [50.0, 31.3, 18.8] && $probs('violet') === [50.0, 31.3, 18.8],
+            'contradiction on the dam side is reported when the target is the sire' => !empty($locus($r2, 'parblue')['inconsistent']),
+            'gamete products are positive and sum to 1' => array_values($kids) === [0.25, 0.5, 0.25] && count($kids) === 3,
+            'display: exactly the floating-point tolerance is 0.0 / 100.0, inside it is <0.1 / >99.9' =>
+                [GeneticsCalculator::displayPercent(1e-9), GeneticsCalculator::displayPercent(100 - 1e-9), GeneticsCalculator::displayPercent(0.04), GeneticsCalculator::displayPercent(99.96)]
+                    === ['0.0', '100.0', '<0.1', '>99.9'],
+            'colourLookalikes: dark green lists its other reading, green has none' =>
+                ($d['colourLookalikes']['darkgreen'] ?? null) === AgapornisLoci::violetLookalike(['baseColor' => 'darkgreen'])
+                && $d['colourLookalikes']['darkgreen'] !== null && !array_key_exists('green', $d['colourLookalikes']),
+            'no alleles: not expressed' => AgapornisLoci::isExpressedAlleles('dark', []) === false,
+            'invalidLoci: only loci of LOCI with an unreadable value' =>
+                AgapornisLoci::invalidLoci(['bogus' => 'zz', 'dark' => null, 'violet' => '', 'parblue' => 'zz']) === ['parblue'],
+            'findColorKey: unknown keys and empty values are ignored' =>
+                AgapornisLoci::findColorKey(['bogus' => 'zz'] + $aqua) === 'aqua' && AgapornisLoci::findColorKey($aqua + ['dark' => '']) === 'aqua',
+            'planner targets: inbreeding limit (2 generations) only where INO, pallid or fallow is expressed' =>
+                [$limit('lutino'), $limit('fallow_pale_darkgreen'), $limit('green'), $limit('opaline_darkgreen'), $limit('aqua')] === [2, 2, null, null, null],
+        ];
+        $bad = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) . ' ' . json_encode([$probs('dark'), $probs('violet'), $kids]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
