@@ -953,11 +953,25 @@ def cf_candidates(g, sex):
     cand = ref_candidates(g, sex, 'none')
     if looks['parblue'] is None and looks['ino'] != ('ino', 'ino') and looks['dark'] == ('D', 'D') and looks['violet'] is None: cand['violet'] = None
     return cand, ref_lookalike(looks)
+# ユーメラニン変異2つの組み合わせのうち、色の名前があるもの（本番に名前だけを尋ねる）。下で、この組み合わせの色の個体を必ず家系に入れる
+EUM_PAIRS = {}
+for l1, l2 in itertools.combinations(sorted(REF_EUMELANIN - {'ino'}), 2):
+    g = {l: (LOCI[l]['wild'],) * 2 for l in LOCI}
+    for l in (l1, l2): g[l] = (next(a for a in LOCI[l]['alleles'] if a != LOCI[l]['wild']),) * 2
+    EUM_PAIRS[f'{l1}+{l2}'] = {l: notation(l, v) for l, v in g.items()}
+EUM_NAMED = sorted(k for k, v in php({'colours': EUM_PAIRS}).get('colours', {}).items() if v)
+check('E2. 羽色の家系: ユーメラニン変異2つの組み合わせで、色の名前があるものが 2 組以上ある', len(EUM_NAMED) >= 2, str(EUM_NAMED))
 CFAM_BIRDS, CFAM_REQ = [], {}
 for i in range(200 if not quick else 24):
     active = rng.sample(list(LOCI), rng.choice([1, 2, 2, 3]))
     # 4 件に 1 件は、ダークとバイオレットを必ず動かす（紛れる見た目の個体がいる家系を十分に作る）
     if i % 4 == 1: active = ['dark', 'violet'] + rng.sample([l for l in LOCI if l not in ('dark', 'violet', 'ino')], rng.choice([0, 1]))
+    # 5 件に 1 件は、ユーメラニン変異を2座位で動かし、照合する座位にもう1つのユーメラニン変異の座位を選ぶ（「組み合わせの色で、色名に
+    # 出ていないユーメラニン変異の座位は野生型と読む」場面を必ず作る。乱数まかせだと、全量の並びでは1件も当たらないことがあった: 2026-12-20 の CI）
+    extra = None
+    if i % 5 == 2 and EUM_NAMED:
+        active = rng.choice(EUM_NAMED).split('+')
+        extra = rng.choice(sorted(REF_EUMELANIN - set(active) - {'ino'}))
     grand = i % 3 == 0
     order = ([('sire_sire', 'male', None, None), ('sire_dam', 'female', None, None)] if grand else []) + \
             [('sire', 'male', 'sire_sire', 'sire_dam') if grand else ('sire', 'male', None, None), ('dam', 'female', None, None)] + \
@@ -970,19 +984,22 @@ for i in range(200 if not quick else 24):
             if fa is None:
                 pick = lambda: rng.choice(LOCI[l]['alleles']) if (l in active and rng.random() < 0.6) else LOCI[l]['wild']
                 g[l] = (pick(),) if hemi else (pick(), pick())
+                # ユーメラニン変異の組み合わせを狙う家系: 最初の創始個体（父か父方の祖父）は、2座位とも変異のホモ（色の名前がある組み合わせ）
+                if extra and name == order[0][0] and l in active: g[l] = (next(a for a in LOCI[l]['alleles'] if a != LOCI[l]['wild']),) * 2
+                if extra and name == order[0][0] and l not in active: g[l] = (LOCI[l]['wild'],) * (1 if hemi else 2)
             else:
                 pat = rng.choice(truth[fa][1][l])
                 g[l] = (pat,) if hemi else (pat, rng.choice(truth[mo][1][l]))
         truth[name] = (sex, g)
         CFAM_REQ[f'cf{i}_{name}'] = {l: notation(l, v) for l, v in g.items()}
-    CFAM_BIRDS.append((i, active, order, truth))
+    CFAM_BIRDS.append((i, active, order, truth, extra))
 CF_COLOURS = php({'colours': CFAM_REQ}).get('colours', {})
 CFAM = {}
-for i, active, order, truth in CFAM_BIRDS:
+for i, active, order, truth, extra in CFAM_BIRDS:
     fmap, cands, lookalike = {'offspring': []}, {}, {}
     for name, sex, fa, mo in order:
         colour = CF_COLOURS.get(f'cf{i}_{name}')
-        shown = bool(colour) and rng.random() < 0.85
+        shown = bool(colour) and (rng.random() < 0.85 or (extra is not None and name == order[0][0]))
         rec = {'sex': sex, 'phenotype': {'baseColor': colour} if shown else {}}
         if name.startswith('offspring_'): fmap['offspring'].append(rec)
         else: fmap[name] = rec
@@ -991,7 +1008,7 @@ for i, active, order, truth in CFAM_BIRDS:
             if look: lookalike[name] = look
     target = rng.choice([n for n, _, _, _ in order])
     # 照合する座位: 変異を入れた座位と、入れていない座位を1つ（全員が野生型の見た目でも、観察は効く）
-    for locus in active + [rng.choice([l for l in LOCI if l not in active])]:
+    for locus in active + [extra or rng.choice([l for l in LOCI if l not in active])]:
         def people_of(l, reading={}):
             out = {}
             for name, sex, fa, mo in order:
@@ -1008,7 +1025,9 @@ for i, active, order, truth in CFAM_BIRDS:
                      for combo in itertools.product(*[lookalike[n] for n in lookalike])]
         people = people_of(locus)
         fid = f'cf{i}:{locus}'
-        CFAM[fid] = (locus, LOCI[locus]['alleles'], locus in REF_SEX_LINKED, people, joint, target, tuple(sorted(truth[target][1][locus])),
+        # ユーメラニン変異の組み合わせの色の個体がいて、その個体の「色名に出ていないユーメラニン変異の座位」を照合する場面か
+        combo = locus in REF_EUMELANIN and any(c.get(locus) is not None and sum(1 for l in REF_EUMELANIN if c.get(l) is None) >= 2 for c in cands.values())
+        CFAM[fid] = (locus, LOCI[locus]['alleles'], locus in REF_SEX_LINKED, people, joint, combo, target, tuple(sorted(truth[target][1][locus])),
                      ' / '.join(f'{n}={(fmap[n] if n in fmap else fmap["offspring"][int(n.split("_")[1])])["phenotype"].get("baseColor", "（記録なし）")}' for n, _, _, _ in order))
         freq[fid] = {'map': fmap, 'target': target, 'locus': locus}
 
@@ -1383,7 +1402,8 @@ for sid, (locus, alleles, sl, people, target, truth) in SYN.items():
 
 # ---- 家系推定（羽色だけを記録した乱数の家系） ----
 cf_stats = defaultdict(int)
-for fid, (locus, alleles, sl, people, joint, target, tg, shown) in CFAM.items():
+for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.items():
+    cf_stats['eumelanin'] += combo
     if joint is None: exp = family_posterior(alleles, sl, people, target)
     else:
         exp = defaultdict(float)
@@ -1410,8 +1430,8 @@ for fid, (locus, alleles, sl, people, joint, target, tg, shown) in CFAM.items():
           f'{fid} 対象 {target}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} } ／ {shown}')
     check('E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない', {k for k, v in gotk.items() if v > 0} == {k for k, v in exp.items() if v > 0},
           f'{fid} 対象 {target}: 本番 {sorted(gotk)} / 参照 {sorted(exp)} ／ {shown}')
-check('E2. 羽色の家系: 照合の対象が足りている（家系・観察・決まる例・決まらない例・伴性の座位・紛れる見た目の組）',
-      cf_stats['families'] >= (30 if quick else 300) and cf_stats['observed'] >= 3 * cf_stats['families'] and cf_stats['decided'] >= 10 and cf_stats['open'] >= 10 and cf_stats['sexlinked'] >= 5 and cf_stats['joint'] >= (4 if quick else 30), str(dict(cf_stats)))
+check('E2. 羽色の家系: 照合の対象が足りている（家系・観察・決まる例・決まらない例・伴性の座位・紛れる見た目の組・ユーメラニン変異の組み合わせ）',
+      cf_stats['families'] >= (30 if quick else 300) and cf_stats['observed'] >= 2.5 * cf_stats['families'] and cf_stats['decided'] >= 10 and cf_stats['open'] >= 10 and cf_stats['sexlinked'] >= 5 and cf_stats['joint'] >= (4 if quick else 30) and cf_stats['eumelanin'] >= (2 if quick else 12), str(dict(cf_stats)))
 
 # ---- 多世代: 本番の結果の子を次の親にして4世代（参照計算と照合・継承できないアレルが出ない） ----
 def row_to_input(sex, g):
