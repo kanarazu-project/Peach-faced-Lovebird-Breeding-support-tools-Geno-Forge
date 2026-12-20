@@ -2678,6 +2678,121 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$e3err, $e4err, $e4 ? $cands($e4, 'cinnamon') : null, $tb($blank), $blank['notes'], $cands($r90, 'ino'), $ten['topProbability'], $ten['priorSensitive']]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11k: 機械的に作った誤りの台帳の穴（繁殖計画と、座位の表）。計画の手順・注意・連鎖の要否・入手しやすさを、全色について
+    //   色の定義と LOCI から導いた期待値と照合する（以前の試験は世代数と数色の文言しか見ていなかった）。検算つきの計画は手計算の値と照合する
+    $reg('Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation', function () {
+        $d = AgapornisLoci::genotypeData(); $pf = new PathFinder();
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $mutantAlleles = fn(string $l, string $g) => array_values(array_unique($d['loci'][$l]['genotypes'][$g]['mutant']));
+        $inoA = $mutantAlleles('ino', $d['byColor']['lutino']['male']['ino'])[0];   // ルチノーのアレル
+        $order = ['parblue', 'dark', 'violet', 'pied_dom', 'pied_rec', 'dilute', 'edged', 'orangeface', 'pale_headed', 'fallow_pale', 'fallow_bronze', 'opaline', 'cinnamon', 'ino'];
+        $rates = AgapornisLoci::RECOMBINATION_RATES; $market = AgapornisLoci::MARKET_AVAILABILITY;
+        $bad = ['steps' => [], 'linkage Z' => [], 'linkage autosomal' => [], 'availability' => []]; $nAvail = 0; $nLinkZ = 0; $nLinkA = 0;
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $c => $def) {
+            $c = (string)$c; $g = $def['genotype'] ?? [];
+            $r = $pf->findPath($c);
+            $mutated = array_values(array_filter($order, fn($l) => isset($g[$l]) && !$d['loci'][$l]['genotypes'][$g[$l]]['wild']));
+            // 手順: 変異のある座位ごとに1つ。伴性は発現メスから、優性・不完全優性は発現個体から、劣性は2世代
+            $want = array_map(fn($l) => [!empty(AgapornisLoci::LOCI[$l]['sex_linked']) ? 'pf_introduce_slr'
+                : (in_array(AgapornisLoci::LOCI[$l]['type'], ['AD', 'AID'], true) ? 'pf_introduce_dominant' : 'pf_introduce_ar'), $l], $mutated);
+            if (!$want) $want = [['pf_wild_type', null]];
+            if (array_map(fn($s) => [$s['title_key'], $s['title_params']['locus'] ?? null], $r['steps']) !== $want) $bad['steps'][] = $c;
+            // Z の連鎖: 変異のある伴性座位が2つ以上のときだけ要り、その座位の対ごとに組換え率を載せる
+            $z = array_values(array_filter($mutated, fn($l) => !empty(AgapornisLoci::LOCI[$l]['sex_linked'])));
+            $wantPairs = [];
+            foreach ($rates as $pair => $rate) { [$a, $b] = explode('-', $pair); if (in_array($a, $z, true) && in_array($b, $z, true)) $wantPairs[$pair] = [$rate, 1 - $rate]; }
+            $gotPairs = array_map(fn($x) => [$x['rate'], $x['parentalProb']], $r['linkage']['Z_linked']['recombination'] ?? []);
+            ksort($wantPairs); ksort($gotPairs);
+            if ($gotPairs !== $wantPairs || $r['linkage']['Z_linked']['needsLinkage'] !== (count($z) >= 2)) $bad['linkage Z'][] = $c;
+            if ($wantPairs) $nLinkZ++;
+            // 常染色体の連鎖: ダークとパーブルーの両方に変異があるときだけ要る
+            $wantA = [];
+            if (in_array('dark', $mutated, true)) $wantA['dark'] = $mutantAlleles('dark', $g['dark'])[0];
+            if (in_array('parblue', $mutated, true)) $wantA['parblue'] = implode('/', $mutantAlleles('parblue', $g['parblue']));
+            $a1 = $r['linkage']['autosomal_1'];
+            if ($a1['requiredLoci'] !== $wantA || $a1['needsLinkage'] !== (count($wantA) === 2)
+                || (count($wantA) === 2 && ($a1['recombinationRate'] !== $rates['dark-parblue'] || abs($a1['parentalProb'] - (1 - $rates['dark-parblue'])) > 1e-12))) $bad['linkage autosomal'][] = $c;
+            if (count($wantA) === 2) $nLinkA++;
+            // 入手しやすさ: 変異ごとに、市場の表（MARKET_AVAILABILITY）の区分
+            if (isset($r['scenario']['availability'])) {
+                $wantAv = ['difficult' => [], 'normal' => []];
+                foreach ($mutated as $l) {
+                    $m = $mutantAlleles($l, $g[$l]);
+                    $key = $l === 'parblue' ? (count($m) === 2 ? 'parblue_sg' : 'parblue_' . $m[0])
+                        : ($l === 'dark' ? ($d['loci'][$l]['genotypes'][$g[$l]]['dose'] === 2 ? 'dark_df' : 'dark_sf')
+                        : ($l === 'ino' ? (in_array($inoA, $m, true) ? 'ino' : 'pallid') : $l));
+                    $level = $market[$key] ?? 'easy';
+                    if (isset($wantAv[$level])) $wantAv[$level][] = strtoupper($l);
+                }
+                $gotAv = array_map(function ($list) { $x = array_column($list, 'gene'); sort($x); return $x; }, $r['scenario']['availability']);
+                sort($wantAv['difficult']); sort($wantAv['normal']);
+                if ($gotAv !== $wantAv) $bad['availability'][] = $c;
+                $nAvail++;
+            }
+        }
+        $step = fn(string $c) => $pf->findPath($c)['steps'][0];
+        $warn = fn(string $c) => array_map(fn($w) => $w['key'] . (isset($w['params']['tier']) ? ':' . $w['params']['tier'] : ''), $pf->findPath($c)['warnings']);
+        // 検算つきの計画（手計算）
+        //   アクアダーク: アクア × ダークグリーン → 子の半分が D+ / d aq（trans）。その兄妹どうしで aqaq・Dd は 2 × 0.07 × 0.43 = 0.0602
+        //   クリーミノ: ルチノーのオス × アクアのメスなら 息子 +ino・娘 inoW → 孫は雌雄とも 1/2 × 1/4 = 0.125。
+        //               アクアのオス × ルチノーのメスなら 娘は ino を持たず、孫は娘だけ 0.125（全体 0.0625）
+        //   パリッドアクアダーク: 2回目の交配は「前の世代の保因メス × パリッドのオス」。最終交配は D aq / d +（7%）と d aq / d +（43%）の組で
+        //               0.43 × 0.5 × 1/2 = 0.1075。同じ確率の組が2つあるときは、順位が上のオス（目標のアレルを多く持つ 7% の個体）の組を残す
+        $ev = fn(string $c) => $pf->findPath($c, true);
+        $ad = $ev('aqua_dark'); $cr = $ev('creamino'); $ci = $ev('cinnamon_ino_aqua'); $pa = $ev('pallid_aqua_dark');
+        $final = fn(array $r) => $r['evaluation']['best']['final'];
+        $pairKeys = fn(array $r, int $phase) => [$r['scenario']['phases'][$phase]['pairings'][0]['male_key'], $r['scenario']['phases'][$phase]['pairings'][0]['female_key']];
+        // 鎖の交配を、交配計算でもう一度計算する: どの交配も入力として成り立ち、最後の交配で目標が出る確率は検算の値と同じ
+        $calc = new GeneticsCalculator();
+        $traceOk = true; $traceTotal = null;
+        foreach ($pa['evaluation']['best']['trace'] as $pair) {
+            $in = ['no_filter' => 1];
+            foreach (['f' => $pair['male'], 'm' => $pair['female']] as $side => $bird) foreach ($bird as $k => $v) $in[$side . '_' . $k] = $v;
+            $res = $calc->calculateOffspring($in);
+            if (!empty($res['errors'])) { $traceOk = false; break; }
+            $traceTotal = 0.0;
+            foreach ($res['phenotype'] as $row) if ($row['colorKey'] === 'pallid_aqua_dark') $traceTotal += $row['probability'];
+        }
+        // 座位の表: ヘミ接合の形（hemi）を持つのは、変異アレルのホモだけ
+        $ino = $d['loci']['ino']; $pld = array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI['ino']['alleles'])), [$wa('ino'), $inoA]))[0];
+        $aqua = $d['byColor']['aqua']['male'];
+        $checks = [
+            'steps: one per mutated locus, by the kind of inheritance, for every colour (' . implode(',', array_slice($bad['steps'], 0, 3)) . ')' => !$bad['steps'],
+            'steps: aqua starts from an aqua cock and a green hen; lutino from a green cock and a lutino hen; violet from a violet aqua cock' =>
+                [$step('aqua')['male_key'], $step('aqua')['female_key'], $step('lutino')['male_key'], $step('lutino')['female_key'], $step('violet_aqua')['title_params']['locus']] === ['aqua', 'green', 'green', 'lutino', 'parblue']
+                && $pf->findPath('violet_aqua')['steps'][1]['male_key'] === 'violet_aqua',
+            'warnings: INO, either fallow, two dark factors, and combinations of tier 2' =>
+                [$warn('green'), $warn('lutino'), $warn('fallow_pale_green'), $warn('fallow_bronze_green'), $warn('olive'), $warn('cinnamon_ino_aqua')]
+                    === [[], ['pf_warning_ino'], ['pf_warning_fallow'], ['pf_warning_fallow'], ['pf_warning_dd_pairing'], ['pf_warning_ino', 'pf_warning_complex:2']],
+            'linkage on Z: needed for two or more mutated sex-linked loci, with the rate of each pair, for every colour (' . implode(',', array_slice($bad['linkage Z'], 0, 3)) . ')' => !$bad['linkage Z'] && $nLinkZ >= 20,
+            'linkage of dark and parblue: needed when both are mutated; the alleles named, for every colour (' . implode(',', array_slice($bad['linkage autosomal'], 0, 3)) . ')' => !$bad['linkage autosomal'] && $nLinkA >= 50,
+            'availability: each mutation is listed under its market class, for every colour (' . implode(',', array_slice($bad['availability'], 0, 3)) . ')' => !$bad['availability'] && $nAvail >= 100,
+            'evaluated chain: aqua dark gives 0.0602 in each sex from half of the chicks; 2 orders x 2 sex assignments searched' =>
+                $final($ad) === ['male' => 0.0602, 'female' => 0.0602, 'total' => 0.0602, 'parentShare' => ['male' => 0.5, 'female' => 0.5]]
+                && $ad['evaluation']['searched'] === 4 && count($ad['evaluation']['best']['sexPlan']) === 1 && $ad['evaluation']['improved'] === false,
+            'evaluated chain: creamino is best from a lutino cock (0.125); the other outcome (0.0625) is the second alternative' =>
+                $final($cr)['total'] === 0.125 && array_map(fn($a) => $a['final']['total'], $cr['evaluation']['alternatives']) === [0.125, 0.0625],
+            'evaluated chain: three mutations search 6 orders x 4 sex assignments and list three alternatives' =>
+                $ci['evaluation']['searched'] === 24 && count($ci['evaluation']['alternatives']) === 3 && count($ci['evaluation']['best']['sexPlan']) === 2,
+            'evaluated chain: pallid aqua dark, 0.1075 from the 7% cock and the 43% hen (ties keep the higher-ranked cock)' =>
+                $pa['evaluation']['best']['sexPlan'] === ['male', 'female'] && $final($pa)['total'] === 0.1075 && $final($pa)['parentShare'] === ['male' => 0.07, 'female' => 0.43],
+            'plan text follows the chosen sexes: the carrier of the second pairing is the hen, the pallid bird the cock' =>
+                $pairKeys($pa, 0) === ['aqua', 'darkgreen'] && $pairKeys($pa, 1) === ['pallid_green', 'prev_gen_carrier'] && $pairKeys($ci, 1)[0] === 'prev_gen_carrier',
+            'plan for two dark factors: single-factor birds (dark green x dark green), marked as single-factor' =>
+                (function (array $p) { return [$p['male_key'], $p['male_note_key'], $p['female_key'], $p['female_note_key']]; })($pf->findPath('olive')['scenario']['phases'][0]['pairings'][0])
+                    === ['darkgreen', 'pf_sf_individual', 'darkgreen', 'pf_sf_individual'],
+            'trace of the chain: every pairing is a valid input, and the last one gives the stated probability' => $traceOk && $traceTotal !== null && abs($traceTotal - 0.1075) < 1e-9,
+            'locus table: only a homozygous mutant has a hemizygous form' =>
+                $ino['genotypes'][AgapornisLoci::wildGenotype('ino', 'male')]['hemi'] === null && $ino['genotypes'][AgapornisLoci::canonicalGenotype('ino', $pld . $inoA)]['hemi'] === null
+                && $ino['genotypes'][AgapornisLoci::canonicalGenotype('ino', $wa('ino') . $inoA)]['hemi'] === null
+                && $ino['genotypes'][AgapornisLoci::canonicalGenotype('ino', $inoA . $inoA)]['hemi'] === $d['byColor']['lutino']['female']['ino'],
+            'findColorKey: a value of an unknown key and a null value are ignored whatever their type' =>
+                AgapornisLoci::findColorKey(['bogus' => 7] + $aqua) === 'aqua' && AgapornisLoci::findColorKey(['pied_dom' => null] + $aqua) === 'aqua',
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$final($ad), $final($cr), $final($pa), $pairKeys($pa, 1), $traceOk, $traceTotal, $nLinkZ, $nLinkA, $nAvail]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
