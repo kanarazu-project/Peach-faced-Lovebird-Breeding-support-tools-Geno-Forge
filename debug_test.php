@@ -2365,6 +2365,218 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) . ' ' . json_encode([$probs('dark'), $probs('violet'), $kids]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11h: 機械的に作った誤りの台帳の穴（記録の読み取りと相の推定）。壊れた記録は、壊れた箇所の数だけエラーを返す。
+    //   記録の相の確率は、形が合うものだけを使う。相の推定は、読めない子・何も分からない子を飛ばして残りの子を使う
+    $reg('Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped', function () {
+        $d = AgapornisLoci::genotypeData(); $calc = new GeneticsCalculator();
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $mut = fn(string $l, string $colour) => array_values(array_filter($d['loci'][$l]['genotypes'][$d['byColor'][$colour]['male'][$l]]['alleles'], fn($a) => $a !== $wa($l)))[0];
+        $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']; $A = AgapornisLoci::LINKAGE_GROUPS['autosomal_1']['loci'];
+        $zw = array_combine($Z, array_map($wa, $Z)); $aw = array_combine($A, array_map($wa, $A));
+        $U = AgapornisLoci::RECORD_UNKNOWN_LOCI; $PW = AgapornisLoci::RECORD_PHASE_WEIGHTS;
+        $run = fn(array $g, string $colour = 'green') => $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($g), 'f_db_baseColor' => $colour, 'm_mode' => 'genotype', 'no_filter' => 1]);
+        $errs = fn(array $r) => array_map(fn($e) => $e['code'] . ':' . ($e['locus'] ?? $e['value'] ?? ''), $r['errors'] ?? []);
+        $phase = fn(array $r) => array_map(fn($e) => $e['code'] . ':' . ($e['value'] ?? ''), array_values(array_filter($r['assumptions'] ?? [], fn($x) => strpos($x['code'], 'phase_') === 0)));
+        $homZ = []; foreach ($Z as $l) $homZ[$l] = AgapornisLoci::wildGenotype($l, 'male');
+        // (1) 壊れた記録
+        $broken = [
+            'two non-string values' => $errs($run(['dark' => ['x'], 'violet' => 5])),
+            'two unreadable values' => $errs($run(['dark' => 'zz', 'violet' => 'zz'])),
+            'Z1 is not a haplotype (loci written homozygous)' => $errs($run(['Z_linked' => ['Z1' => 'junk', 'Z2' => $zw]] + $homZ)),
+            'Z2 is not a haplotype (loci written homozygous)' => $errs($run(['Z_linked' => ['Z1' => $zw, 'Z2' => 'junk']] + $homZ)),
+            'unknown allele on Z1 only' => $errs($run(['Z_linked' => ['Z1' => ['cinnamon' => 'zz'] + $zw, 'Z2' => $zw]])),
+            'unknown allele on Z2 only' => $errs($run(['Z_linked' => ['Z1' => $zw, 'Z2' => ['cinnamon' => 'zz'] + $zw]])),
+            'both groups broken' => $errs($run(['Z_linked' => ['Z1' => 'junk', 'Z2' => $zw], 'autosomal_1' => ['chr1' => 'junk', 'chr2' => $aw]])),
+            'unreadable Z locus and broken autosomal haplotypes' => $errs($run(['cinnamon' => 'zz', 'autosomal_1' => ['chr1' => 'junk', 'chr2' => $aw]])),
+        ];
+        $wantBroken = [
+            'two non-string values' => ['invalid_genotype:dark', 'invalid_genotype:violet'], 'two unreadable values' => ['invalid_genotype:dark', 'invalid_genotype:violet'],
+            'Z1 is not a haplotype (loci written homozygous)' => ['invalid_haplotype:Z_linked'], 'Z2 is not a haplotype (loci written homozygous)' => ['invalid_haplotype:Z_linked'],
+            'unknown allele on Z1 only' => ['invalid_haplotype:Z_linked'], 'unknown allele on Z2 only' => ['invalid_haplotype:Z_linked'],
+            'both groups broken' => ['invalid_haplotype:Z_linked', 'invalid_haplotype:autosomal_1'],
+            'unreadable Z locus and broken autosomal haplotypes' => ['invalid_genotype:cinnamon', 'invalid_haplotype:autosomal_1'],
+        ];
+        // (2) 記録の相の確率の形。シナモンと INO のスプリットのオス（相は不明）× グリーンのメス: レースウイングの娘は
+        //     cis なら 0.485 / 2、trans なら 0.015 / 2。確率を使えなければ半々（0.125）
+        $cin = $mut('cinnamon', 'cinnamon_green'); $ino = $mut('ino', 'lutino');
+        $h = fn(string $c, string $i) => ['cinnamon' => $c, 'ino' => $i] + $zw;
+        $cisA = [$h($cin, $ino), $h($wa('cinnamon'), $wa('ino'))]; $trA = [$h($cin, $wa('ino')), $h($wa('cinnamon'), $ino)];
+        $base = ['Z_linked' => ['Z1' => $cisA[0], 'Z2' => $cisA[1]], 'phase_known' => false, $U => []];
+        $lace = function (array $rows) use ($run, $base, $PW, $phase) {
+            $r = $run($base + [$PW => ['Z_linked' => $rows]]); $p = 0.0;
+            foreach ($r['phenotype'] ?? [] as $row) if ($row['colorKey'] === 'cinnamon_ino_green') $p += $row['probability'];
+            return [round($p, 6), $phase($r)];
+        };
+        $weights = [];
+        foreach ([
+            'four-element rows' => [[$cisA[0], $cisA[1], 0.9, 'x'], [$trA[0], $trA[1], 0.1, 'x']],
+            'first chromosome is not a haplotype' => [['x', $cisA[1], 0.9], [$trA[0], $trA[1], 0.1]],
+            'second chromosome is not a haplotype' => [[$cisA[0], 'x', 0.9], [$trA[0], $trA[1], 0.1]],
+            'a weight that is not a number' => [[$cisA[0], $cisA[1], 'abc'], [$trA[0], $trA[1], 1.0]],
+            'a negative weight' => [[$cisA[0], $cisA[1], -0.5], [$trA[0], $trA[1], 1.5]],
+            'a row that is not a list' => ['x', [$trA[0], $trA[1], 1.0]],
+        ] as $name => $rows) $weights[$name] = $lace($rows);
+        $ignored = array_keys(array_filter($weights, fn($x) => $x !== [0.125, ['phase_unknown:']]));
+        $zero = $lace([[$cisA[0], $cisA[1], 1.0], [$trA[0], $trA[1], 0.0]]);
+        // (3) 「不明」の座位を、羽色のヘテロ（シーグリーンの tq/aq）で連鎖する組へ置く: 相は半々の推定として残る。ハプロタイプが欠けていればエラー
+        $D = $mut('dark', 'darkgreen');
+        $st = ['autosomal_1' => ['chr1' => ['dark' => $D, 'parblue' => $wa('parblue')], 'chr2' => $aw], $U => ['parblue']];
+        $sea = fn(array $x) => (function (array $r) use ($phase, $errs) { return [$phase($r), $errs($r)]; })($run($x + $st, 'seagreen_dark'));
+        $placed = [
+            'phase known' => $sea([]), 'phase unknown' => $sea(['phase_known_autosomal_1' => false]),
+            'the unknown locus is absent from the haplotypes' => $sea(['autosomal_1' => ['chr1' => ['dark' => $D], 'chr2' => ['dark' => $wa('dark')]]]),
+            'second chromosome missing' => $sea(['autosomal_1' => ['chr1' => ['dark' => $D, 'parblue' => $wa('parblue')]]]),
+        ];
+        $est = [['phase_estimated:50'], []];
+        $wantPlaced = ['phase known' => $est, 'phase unknown' => $est, 'the unknown locus is absent from the haplotypes' => $est, 'second chromosome missing' => [[], ['invalid_haplotype:autosomal_1']]];
+        // (4) 相の推定
+        $split = fn(string $l, string $colour) => AgapornisLoci::canonicalGenotype($l, $wa($l) . $mut($l, $colour));
+        $rec = fn(string $sex, ?string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => $colour ? ['baseColor' => $colour] : [], 'genotype' => $g];
+        $son = $rec('male', 'green', ['cinnamon' => $split('cinnamon', 'cinnamon_green'), 'ino' => $split('ino', 'lutino'), $U => []]);
+        $cis = function (array $post) use ($wa) {
+            foreach ($post['Z_linked']['arrangements'] ?? [] as $a) {
+                if (count(array_filter(['cinnamon', 'ino'], fn($l) => $a['haps'][0][$l] !== $wa($l))) !== 1) return $a['probability'];
+            }
+            return null;
+        };
+        $dau = fn(string $c) => ['bird' => $rec('female', $c), 'mate' => $rec('female', 'green')];
+        $two = [$dau('cinnamon_green'), $dau('lutino')];
+        $post = fn(array $kids, ?array $sire = null, ?array $dam = null) => $calc->phasePosterior($son, $sire, $dam, $kids);
+        $p0 = $post($two);
+        $e4 = 0.015 ** 2 / (0.015 ** 2 + 0.485 ** 2);
+        $same = fn(array $p) => abs($cis($p) - $e4) < 1e-9 && $p['Z_linked']['evidence'] === ['parents' => 0, 'children' => 2];
+        // 性別が不明のグリーンの子: 息子なら何も言えず（尤度 1）、娘なら父の Z が野生型（cis 0.485、trans 0.015）。半々で平均する
+        $pu = $post([['bird' => $rec('', 'green'), 'mate' => $rec('female', 'green')]]);
+        $eu = (0.5 + 0.5 * 0.485) / ((0.5 + 0.5 * 0.485) + (0.5 + 0.5 * 0.015));
+        // 3座位がヘテロのオス（並べ方 4 通り）でも、使った子は 1 羽と数える
+        $son3 = $rec('male', 'green', ['cinnamon' => $split('cinnamon', 'cinnamon_green'), 'ino' => $split('ino', 'lutino'), 'opaline' => $split('opaline', 'opaline_green'), $U => []]);
+        $p3 = $calc->phasePosterior($son3, null, null, [$dau('lutino')]);
+        // 記録どうしが成り立たない: 父も母も Z は野生型と確かめた記録
+        $wildZ = fn(string $sex) => array_combine($Z, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $Z)) + [$U => []];
+        $bad = $post([], $rec('male', 'green', $wildZ('male')), $rec('female', 'green', $wildZ('female')));
+        // 並べ方の 0 番は cis（変異アレルが同じ染色体）: ダーク1因子でアクアのスプリットのオス
+        $aq = $mut('parblue', 'aqua');
+        $first = $calc->phasePosterior($rec('male', 'darkgreen', ['dark' => AgapornisLoci::canonicalGenotype('dark', $wa('dark') . $D),
+            'parblue' => AgapornisLoci::canonicalGenotype('parblue', $wa('parblue') . $aq), $U => []]), null, null)['autosomal_1']['arrangements'][0]['haps'] ?? null;
+        $checks = [
+            'broken records: one error per broken part' => $broken === $wantBroken,
+            'recorded phase weights: malformed rows are ignored (equal weights)' => !$ignored,
+            'recorded phase weights: a zero weight is a valid weight (cis for certain)' => $zero === [0.2425, ['phase_estimated:100']],
+            'unknown locus filled as a heterozygote into the haplotypes: estimated half and half; missing chromosome is an error' => $placed === $wantPlaced,
+            'phase: two daughters decide (baseline)' => $same($p0),
+            'phase: an entry without a bird is skipped, the others are used' => $same($post(array_merge([['bird' => null]], $two))),
+            'phase: an unreadable chick is skipped, the others are used' => $same($post(array_merge([['bird' => $rec('female', null)]], $two))),
+            'phase: a chick that tells nothing (green son) is skipped, the others are used' => $same($post(array_merge([['bird' => $rec('male', 'green'), 'mate' => null]], $two))),
+            'phase: a green chick of unknown sex counts half as a daughter' => abs($cis($pu) - $eu) < 1e-9 && $pu['Z_linked']['evidence']['children'] === 1,
+            'phase: with four arrangements a used chick is counted once' => count($p3['Z_linked']['arrangements']) === 4 && $p3['Z_linked']['evidence'] === ['parents' => 0, 'children' => 1],
+            'phase: the first arrangement listed is cis (both mutant alleles on one chromosome)' =>
+                $first !== null && in_array(['dark' => $D, 'parblue' => $aq], [$first[0], $first[1]], false),
+            'phase: records that cannot hold together are not informative and not consistent' =>
+                $bad['Z_linked']['consistent'] === false && $bad['Z_linked']['informative'] === false && $cis($bad) === null,
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([array_diff_key($broken, array_filter($broken, fn($v, $k) => $v === $wantBroken[$k], ARRAY_FILTER_USE_BOTH)), $ignored, $zero, $placed, $cis($pu), $p3['Z_linked']['evidence'] ?? null]) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-11i: 機械的に作った誤りの台帳の穴（交配計算の一覧と、記録の読み方）。
+    //   (1) 一覧を省く交配で、載る遺伝子型は「確率が基準以上のもの」ちょうど（以前の試験は、全部が省かれる交配しか見ていなかった）
+    //   (2) 子の登録の下書き: 相が決まらない組だけを外す  (3) スプリットは、発現している座位の後ろの座位も数える
+    //   (4) 空の記録は記録なし  (5) 「不明」の座位を羽色で埋める: メスの Z・相が確定の記録・後ろの座位  (6) 記録の座位の読み方
+    $reg('Coverage gaps of generated mutants (calculator lists and records): the cut list holds exactly the genotypes at or above the threshold, record drafts, splits, unknown loci filled from the colour', function () {
+        $d = AgapornisLoci::genotypeData(); $c = new GeneticsCalculator();
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $mut = fn(string $l, string $colour) => array_values(array_filter($d['loci'][$l]['genotypes'][$d['byColor'][$colour]['male'][$l]]['alleles'], fn($a) => $a !== $wa($l)))[0];
+        $split = fn(string $l, string $colour) => AgapornisLoci::canonicalGenotype($l, $wa($l) . $mut($l, $colour));
+        $F = GeneticsCalculator::LOCUS_FIELDS; $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']; $A = AgapornisLoci::LINKAGE_GROUPS['autosomal_1']['loci'];
+        $zw = array_combine($Z, array_map($wa, $Z)); $aw = array_combine($A, array_map($wa, $A));
+        // (1) 連鎖する組が 240 通り（どれも 1/256 か 1/128）× 連鎖しない座位 k 個が両親ともヘテロ（座位ごとに 1/4・1/2・1/4）
+        $het = function (int $k) use ($split, $F) {
+            $in = ['f_' . $F['ino'] => $split('ino', 'lutino'), 'f_' . $F['cinnamon'] => $split('cinnamon', 'cinnamon_green'), 'f_' . $F['opaline'] => $split('opaline', 'opaline_green'),
+                'f_' . $F['dark'] => $split('dark', 'darkgreen'), 'f_' . $F['parblue'] => $split('parblue', 'aqua'),
+                'm_' . $F['dark'] => $split('dark', 'darkgreen'), 'm_' . $F['parblue'] => $split('parblue', 'turquoise')];
+            foreach (array_slice(AgapornisLoci::INDEPENDENT_LOCI, 0, $k) as $l) {
+                $a = array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles']));
+                foreach (['f', 'm'] as $side) $in[$side . '_' . $F[$l]] = AgapornisLoci::canonicalGenotype($l, $a[0] . $a[1]);
+            }
+            return $in;
+        };
+        $linked = array_column($c->calculateOffspring($het(0) + ['no_filter' => 1])['genotype'], 'probability');
+        $k = 5; $wantN = 0; $wantSum = 0.0;
+        foreach ($linked as $p) {
+            for ($j = 0; $j <= $k; $j++) {   // ヘテロの座位が j 個: 確率 p × (1/2)^j × (1/4)^(k-j)、その数は C(k, j) × 2^(k-j)
+                $q = $p * 0.5 ** $j * 0.25 ** ($k - $j);
+                if ($q < 0.0001) continue;
+                $m = 2 ** ($k - $j);
+                for ($i = 0; $i < $j; $i++) $m = $m * ($k - $i) / ($i + 1);
+                $wantN += $m; $wantSum += $m * $q;
+            }
+        }
+        $cut = $c->calculateOffspring($het($k));
+        $rows = array_column($cut['genotype'], 'probability');
+        // (2)(3) ダークグリーン（ダーク1因子）のオス × シナモンのメス。息子はみなシナモンのスプリット。
+        //        グリーンのオス（シナモンのスプリット）× グリーンのメス: グリーンの息子は Z の対が2通り（相は書けない）、常染色体の組は1通り
+        $byKey = function (array $r, string $key, string $sex) { foreach ($r['phenotype'] ?? [] as $row) if ($row['colorKey'] === $key && $row['sex'] === $sex) return $row; return null; };
+        $r2 = $c->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'darkgreen', 'f_darkness' => 'sf', 'm_mode' => 'phenotype', 'm_baseColor' => 'cinnamon_green']);
+        $r3 = $c->calculateOffspring(['f_' . $F['cinnamon'] => $split('cinnamon', 'cinnamon_green'), 'offspring_records' => 1]);
+        $draft = $byKey($r3, 'green', 'male')['record'] ?? null;
+        // (4)
+        $fromdb = fn(string $side, string $json, string $colour, array $more = []) => $c->calculateOffspring([$side . '_mode' => 'fromdb', $side . '_db_genotype' => $json, $side . '_db_baseColor' => $colour,
+            ($side === 'f' ? 'm' : 'f') . '_mode' => 'genotype', 'no_filter' => 1] + $more);
+        $codes = fn(array $r, string $k) => array_column($r[$k] ?? [], 'code');
+        $share = function (array $r, callable $f) { $p = 0.0; foreach ($r['phenotype'] ?? [] as $row) if ($f($row)) $p += $row['probability']; return $p; };
+        $empty = $fromdb('f', '[]', 'lutino');
+        // (5) メスの記録（Z は1本）で ino が不明・羽色はルチノー: 息子はみな ino のスプリット
+        $inoA = $mut('ino', 'lutino'); $cin = $mut('cinnamon', 'cinnamon_green'); $op = $mut('opaline', 'opaline_green');
+        $hen = $fromdb('m', json_encode(['Z_linked' => ['Z1' => $zw, 'Z2' => null], $U => ['ino']]), 'lutino');
+        //     オスの記録: シナモンとオパーリンが同じ Z（相は確定）、ino は不明・羽色はルチノー → 相の前提は出ない
+        $cock = ['Z_linked' => ['Z1' => ['cinnamon' => $cin, 'opaline' => $op] + $zw, 'Z2' => $zw], $U => ['ino']];
+        $known = $fromdb('f', json_encode($cock), 'lutino');
+        $phaseCodes = array_values(array_filter($codes($known, 'assumptions'), fn($x) => strpos($x, 'phase_') === 0));
+        //     ハプロタイプの片方が壊れている記録: 例外でなくエラー
+        $brokenFill = [];
+        foreach (['Z1' => 'junk', 'Z2' => 'junk'] as $f => $v) {
+            try { $brokenFill[$f] = $codes($fromdb('f', json_encode(['Z_linked' => [$f => $v] + $cock['Z_linked'], $U => ['ino']]), 'lutino'), 'errors'); }
+            catch (\Throwable $e) { $brokenFill[$f] = ['exception: ' . $e->getMessage()]; }
+        }
+        //     「不明」が2座位（パーブルーはヘテロで埋まる・シナモンはその後ろ）: シナモンも羽色どおりに埋まる（娘はみなシナモン）
+        $D = $mut('dark', 'darkgreen');
+        $late = $fromdb('f', json_encode(['autosomal_1' => ['chr1' => ['dark' => $D, 'parblue' => $wa('parblue')], 'chr2' => $aw], $U => ['parblue', 'cinnamon']]), 'cinnamon_seagreen_dark');
+        // (6)
+        $read = fn(array $raw, string $l) => GeneticsCalculator::recordLocusGenotype($raw, $l);
+        $uiOf = array_flip($d['uiKeys']);
+        $checks = [
+            'cut list: exactly the genotypes at or above the threshold are listed (count and sum by hand)' =>
+                $wantN > 0 && count($rows) === (int)$wantN && abs(array_sum($rows) - $wantSum) < 1e-12 && min($rows) >= 0.0001,
+            'cut list: the omitted probability is the rest, with the threshold and the number of combinations' =>
+                abs(($cut['omitted']['probability'] ?? -1) - (1 - $wantSum)) < 1e-12 && $wantSum < 1 && ($cut['omitted']['threshold'] ?? null) === 0.0001
+                && ($cut['omitted']['combinations'] ?? null) === count($linked) * 3 ** $k
+                && abs(array_sum(array_column($cut['phenotype'], 'probability')) + $cut['omitted']['probability'] - 1) < 1e-9,
+            'splits: a hidden allele at a locus after an expressed one is listed (dark green son split cinnamon)' => ($byKey($r2, 'darkgreen', 'male')['splits'] ?? null) === [$cin],
+            'record draft: the group whose phase is open is left out, the other group is kept' =>
+                $draft !== null && array_keys($draft['haplotypes']) === ['autosomal_1'] && $draft['unknown'] === ['cinnamon'],
+            'an empty record is no record: read by colour, or record_missing' =>
+                !in_array('record_as_entered', $codes($empty, 'assumptions'), true) && abs($share($empty, fn($x) => $x['sex'] === 'female' && $x['colorKey'] === 'lutino') - 0.5) < 1e-12
+                && $codes($fromdb('f', '[]', ''), 'errors') === ['record_missing'],
+            'unknown ino of a hen recorded with one Z, lutino: every son is split ino' =>
+                !$codes($hen, 'errors') && abs($share($hen, fn($x) => $x['sex'] === 'male' && $x['splits'] === [$inoA]) - 0.5) < 1e-12,
+            'unknown ino filled homozygous into a phase-known record: the phase stays known' => !$codes($known, 'errors') && !$phaseCodes,
+            'unknown ino filled into broken haplotypes: an error, not an exception' => $brokenFill === ['Z1' => ['invalid_haplotype'], 'Z2' => ['invalid_haplotype']],
+            'two unknown loci, the first filled heterozygous: the second is filled too (all daughters cinnamon)' =>
+                !$codes($late, 'errors') && abs($share($late, fn($x) => $x['sex'] === 'female' && strpos($x['colorKey'], 'cinnamon') !== false) - 0.5) < 1e-12,
+            'record reading: the entry-form key of the locus itself is read, the key of another locus is not' =>
+                $read([$uiOf['cinnamon'] => $split('cinnamon', 'cinnamon_green')], 'cinnamon') === $split('cinnamon', 'cinnamon_green')
+                && $read([$uiOf['opaline'] => AgapornisLoci::wildGenotype('opaline', 'male')], 'cinnamon') === null,
+            'record reading: an autosomal locus written only in the haplotypes' =>
+                $read(['autosomal_1' => ['chr1' => ['dark' => $D] + $aw, 'chr2' => $aw]], 'dark') === $split('dark', 'darkgreen'),
+            'record reading: one Z of a cock lacks the locus: unreadable; a hen with one Z: hemizygous' =>
+                $read(['Z_linked' => ['Z1' => ['ino' => $inoA] + $zw, 'Z2' => array_diff_key($zw, ['ino' => 1])]], 'ino') === null
+                && $read(['Z_linked' => ['Z1' => ['ino' => $inoA] + $zw, 'Z2' => null]], 'ino') === $d['byColor']['lutino']['female']['ino'],
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([count($rows), $wantN, array_sum($rows), $wantSum, $cut['omitted'] ?? null, $draft, $phaseCodes, $brokenFill]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
