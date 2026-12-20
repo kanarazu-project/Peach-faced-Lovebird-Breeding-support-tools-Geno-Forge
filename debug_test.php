@@ -2118,9 +2118,11 @@ if ($runTests) {
             'sire lutino?, dam green, child entered as single dark factor' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen', 'darkness' => 'sf'], 'sire'), ['DD' => 50.0, 'Dd' => 50.0]],
             // 子が「ダークグリーンに見える」だけ（濃さ欄なし）なら、子は（Dd・vv）か（dd・Vv）のどちらか。2座位を1組で数える:
             // 父のダークの事前 dd 1/4・Dd 1/2・DD 1/4。子が Dd・vv の尤度は（ダーク 0・1/2・1）×（両親から v: 1/4）、子が dd・Vv の尤度は（ダーク 1・1/2・0）×（Vv: 1/2）。
-            // 重みは dd 1/4·1/2 = 2/16、Dd 1/2·(1/8 + 1/4) = 3/16、DD 1/4·1/4 = 1/16 → 33.3 / 50 / 16.7
-            // （以前の 25 / 50 / 25 は、ダークとバイオレットを独立に読み、子のバイオレットの条件を数えていなかった）
-            'sire lutino?, dam green, child looks darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 16.7, 'Dd' => 50.0, 'dd' => 33.3]],
+            // 母は「ただのグリーン」なので vv（AgapornisLoci::looksPlainGreen）。子のバイオレットは父からだけ来る（父のバイオレットは不明: v を渡す 1/2・V を渡す 1/2）。
+            // 子が Dd・vv の尤度は（ダーク 0・1/2・1）× 1/2、子が dd・Vv の尤度は（ダーク 1・1/2・0）× 1/2。
+            // 重みは dd 1/4·1/2 = 1/8、Dd 1/2·(1/4 + 1/4) = 1/4、DD 1/4·1/2 = 1/8 → 25 / 50 / 25
+            // （母のバイオレットを読まなかったときは 33.3 / 50 / 16.7: 母が V を渡せる分だけ、子が dd・Vv の読み方が重かった）
+            'sire lutino?, dam green, child looks darkgreen' => [$dark(['baseColor' => 'lutino'], ['baseColor' => 'green'], ['baseColor' => 'darkgreen'], 'sire'), ['DD' => 25.0, 'Dd' => 50.0, 'dd' => 25.0]],
         ];
         $failed = [];
         foreach ($cases as $name => [$got, $want]) {
@@ -2129,25 +2131,38 @@ if ($runTests) {
         return [!$failed, $failed ? implode(' / ', $failed) : count($cases) . ' pedigrees OK'];
     });
 
-    // Test 22-11b: 取り決めの固定（2026-12-20 に変えないと決めた）。グリーン系の子の色名にバイオレットが無くても、バイオレットを「持たない」とは読まない。
-    // そのため、ダークグリーンに見える父（Dd・vv か dd・Vv）× グリーンの母にグリーンの子が続くと、父は dd・Vv 寄りになる:
-    // Dd・vv なら子が dd になる確率は 1/2、dd・Vv なら子はいつも dd（子の Vv は読まない）→ 子 n 羽で 1 : 2^n。4 羽で 16/17 = 94.1%。
-    // 子のバイオレットを遺伝子型（野生型）で記録すれば、dd・Vv の側にも 1/2 が掛かり、50 : 50 のまま。
-    $reg('Family inference: a green chick says nothing about violet (stated convention)', function () use ($locusOf) {
-        $run = function (int $n, array $chickGenotype) use ($locusOf) {
-            $bird = fn($sex, $color, $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $color], 'genotype' => $g];
-            $map = ['sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'green'), 'offspring' => []];
-            for ($i = 0; $i < $n; $i++) $map['offspring'][] = $bird($i % 2 ? 'male' : 'female', 'green', $chickGenotype);
-            $r = (new FamilyEstimatorV3())->estimate($map, 'sire');
-            $dark = $locusOf($r['loci'] ?? [], 'dark');
-            $noDark = AgapornisLoci::wildGenotype('dark');
-            foreach ($dark['candidates'] ?? [] as $c) if ($c['genotype'] === $noDark) return (float)$c['probability'];
-            return null;
+    // Test 22-11b: 「ただのグリーン」に見える個体はバイオレットを持たない（vv）と読む（AgapornisLoci::looksPlainGreen。2026-12-20 に変更）。
+    // 出典: バイオレットを持つグリーンは野生型とはっきり違い（p.551）、ダーク1因子のグリーンとほぼ同じに見える（pp.554–555）。docs/evidence.md 2c 節。
+    // ダークグリーンに見える父（Dd・vv か dd・Vv）× グリーンの母（dd・vv）では、どちらの読み方でも子の半分がグリーン・半分がダークグリーンの見た目
+    // になるので、グリーン系の子は何羽いても父の読み方を分けない（50 : 50 のまま）。
+    // 以前はグリーンの子のバイオレットを読まず、子 2 羽で 80%、4 羽で 94.1%、8 羽で 99.6%（「確定」と表示）と、父を dd・Vv に寄せていた。
+    $reg('Family inference: a plain green bird carries no violet, so green-series chicks do not decide a dark-green-looking sire', function () use ($locusOf) {
+        $bird = fn($sex, $color, $g = [], $darkness = null) => ['sex' => $sex, 'phenotype' => ['baseColor' => $color] + ($darkness ? ['darkness' => $darkness] : []), 'genotype' => $g];
+        $noDark = AgapornisLoci::wildGenotype('dark'); $noViolet = AgapornisLoci::wildGenotype('violet');
+        $share = function (array $map, string $target, string $locus, string $genotype) use ($locusOf) {
+            $row = $locusOf((new FamilyEstimatorV3())->estimate($map, $target)['loci'] ?? [], $locus);
+            foreach ($row['candidates'] ?? [] as $c) if ($c['genotype'] === $genotype) return (float)$c['probability'];
+            return 0.0;
         };
-        $vv = ['violet' => AgapornisLoci::wildGenotype('violet')];
-        $got = ['no chick' => $run(0, []), '2 green' => $run(2, []), '4 green' => $run(4, []), '8 green' => $run(8, []), '4 green, violet recorded as wild' => $run(4, $vv)];
-        $want = ['no chick' => 50.0, '2 green' => 80.0, '4 green' => 94.1, '8 green' => 99.6, '4 green, violet recorded as wild' => 50.0];
-        return [$got === $want, $got === $want ? 'P(sire has no dark factor): ' . json_encode($got) : json_encode($got) . ' (expected ' . json_encode($want) . ')'];
+        $sire = function (array $chicks) use ($bird, $share, $noDark) {
+            return $share(['sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'green'), 'offspring' => $chicks], 'sire', 'dark', $noDark);
+        };
+        $greens = fn(int $n) => array_map(fn($i) => $bird($i % 2 ? 'male' : 'female', 'green'), range(1, $n));
+        $got = [
+            'no chick' => $sire([]), '2 green' => $sire($greens(2)), '4 green' => $sire($greens(4)), '8 green' => $sire($greens(8)),
+            '2 green + 2 dark-green-looking' => $sire(array_merge($greens(2), [$bird('male', 'darkgreen'), $bird('female', 'darkgreen')])),
+            // 「ただのグリーン」の個体そのもの: vv で確定。ダークグリーンに見える個体・オリーブ・濃さ欄でダークを申告したグリーンは、言い切らない
+            'green alone: vv' => $share(['sire' => $bird('male', 'green')], 'sire', 'violet', $noViolet),
+            'opaline green hen alone: vv' => $share(['dam' => $bird('female', 'opaline_green')], 'dam', 'violet', $noViolet),
+            'dark green alone: vv' => $share(['sire' => $bird('male', 'darkgreen')], 'sire', 'violet', $noViolet),
+            'olive alone: vv is not certain' => $share(['sire' => $bird('male', 'olive')], 'sire', 'violet', $noViolet) < 100,
+            'green with the darkness field set: vv is not certain' => $share(['sire' => $bird('male', 'green', [], 'sf')], 'sire', 'violet', $noViolet) < 100,
+            'lutino alone: vv is not certain' => $share(['sire' => $bird('male', 'lutino')], 'sire', 'violet', $noViolet) < 100,
+        ];
+        $want = ['no chick' => 50.0, '2 green' => 50.0, '4 green' => 50.0, '8 green' => 50.0, '2 green + 2 dark-green-looking' => 50.0,
+            'green alone: vv' => 100.0, 'opaline green hen alone: vv' => 100.0, 'dark green alone: vv' => 50.0,
+            'olive alone: vv is not certain' => true, 'green with the darkness field set: vv is not certain' => true, 'lutino alone: vv is not certain' => true];
+        return [$got === $want, $got === $want ? count($got) . ' cases OK' : json_encode($got) . ' (expected ' . json_encode($want) . ')'];
     });
 
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
@@ -2634,14 +2649,15 @@ if ($runTests) {
                 }
             }
         }
-        // バイオレット: パーブルー系で名前に出ていなければ vv と言える。グリーン系では言い切らない（2つの推定が同じ扱い）
+        // バイオレット: パーブルー系で名前に出ていないとき・「ただのグリーン」の見た目のときは vv と言える。
+        // グリーン系のほかの色（オリーブなど）では言い切らない（2つの推定が同じ扱い）
         $vio = fn(string $colour) => array_values(array_filter($est->estimate('male', $colour, 'black', 'none', false)['loci'], fn($x) => $x['locusKey'] === 'violet'))[0]['confidence'];
         $famVio = function (string $colour) {
             $r = (new FamilyEstimatorV3())->estimate(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => $colour]]], 'sire');
             return array_column(array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === 'violet'))[0]['candidates'], 'probability', 'genotype');
         };
-        if ($vio('aqua') !== 100 || $vio('green') !== 0) $bad[] = 'violet confidence: aqua ' . $vio('aqua') . ', green ' . $vio('green');
-        if ($famVio('aqua') !== ['vv' => 100.0] || count($famVio('green')) !== 3) $bad[] = 'family violet: ' . json_encode([$famVio('aqua'), $famVio('green')]);
+        if ($vio('aqua') !== 100 || $vio('green') !== 100 || $vio('olive') !== 0) $bad[] = 'violet confidence: aqua ' . $vio('aqua') . ', green ' . $vio('green') . ', olive ' . $vio('olive');
+        if ($famVio('aqua') !== ['vv' => 100.0] || $famVio('green') !== ['vv' => 100.0] || count($famVio('olive')) !== 3) $bad[] = 'family violet: ' . json_encode([$famVio('aqua'), $famVio('green'), $famVio('olive')]);
         return [!$bad, $bad ? 'NG (' . count($bad) . '): ' . implode(' / ', array_slice($bad, 0, 5)) : "$n genotypes; $certain locus claims all true, $open loci left open"];
     });
 
@@ -2747,7 +2763,10 @@ if ($runTests) {
             'dark green: Dd or dd, confidence 50' => $dark('darkgreen')['confidence'] === 50 && $dark('darkgreen')['alternatives'] === ['Dd', 'dd'],
             'dark green with the darkness field set: Dd for certain' => $dark('darkgreen', 'sf')['confidence'] === 100,
             'olive and aqua dark stay certain' => $dark('olive')['confidence'] === 100 && $dark('aqua_dark')['confidence'] === 100,
-            'family: green x green -> dark-green-looking chick is possible (dd, carrying violet)' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark') === [['dd' => 100.0], false],
+            // 「ただのグリーン」の両親はダークもバイオレットも持たない（dd・vv）ので、ダークグリーンに見える子は出ない（矛盾）。
+            // （以前は親のグリーンのバイオレットを読まず、子を「dd でバイオレットを持つ」として通していた）
+            'family: green x green -> a dark-green-looking chick is a contradiction (plain green parents carry neither dark nor violet)' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark')[1] === true,
+            'family: lutino x green -> a dark-green-looking chick is possible (the lutino may carry dark or violet)' => $fam(['sire' => $b('male', 'lutino'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark')[1] === false,
             'family: the same chick entered as single dark factor is a contradiction' => $fam(['sire' => $b('male', 'green'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen', 'sf')]], 'offspring_0', 'dark')[1] === true,
             'family: olive x green -> dark green chick is Dd' => $fam(['sire' => $b('male', 'olive'), 'dam' => $b('female', 'green'), 'offspring' => [$b('male', 'darkgreen')]], 'offspring_0', 'dark')[0] === ['Dd' => 100.0],
             'calculator: colour input "dark green" reports the assumption' => in_array('dark_or_violet', $calc('darkgreen'), true),
@@ -3485,7 +3504,8 @@ if ($runTests) {
         // 創始個体（曾祖父母）そのものの推定には事前分布（ハーディー・ワインベルグ比、ヘテロは 2 倍）が直接出る:
         // 緑のオスだけなら ++ 1/9 : +tq 2/9 : +aq 2/9 → 20 / 40 / 40。空欄を遡る下の世代では、等しい頻度の事前分布の誤りは配偶子で消えて見えない
         $f4 = $fam(['sire_sire_sire' => $greenRec('male')], 'sire_sire_sire', 'parblue');
-        $tb = (new FamilyEstimatorV3())->estimate(['sire' => $greenRec('male')], 'sire')['testBreedings'] ?? [];
+        // バイオレットが決まらない個体（オリーブ: ただのグリーンと違い、バイオレットが無いとは言い切らない）
+        $tb = (new FamilyEstimatorV3())->estimate(['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'olive'], 'genotype' => []]], 'sire')['testBreedings'] ?? [];
         $tbViolet = array_values(array_filter($tb, fn($t) => $t['locus'] === 'violet'))[0]['recommendationKey'] ?? '';
         // 文言は辞書の項目名で返り、11 言語の辞書にある（以前は日本語の文をそのまま返し、どの言語でも日本語で表示されていた）
         $tbKeysOk = $tb !== [] && !array_filter($tb, function ($t) {

@@ -533,6 +533,10 @@ freq = {name: {'map': f[5], 'target': f[4], 'locus': f[0]} for name, f in FAM.it
 # JFAM: 名前 → (ダークの家系図（紛れる個体の観察を受け取る関数）, バイオレットの家系図（同）, 読み方の一覧, 対象, 本番へ渡す家系図)
 VIO = ['v', 'V']
 LOOK_DG = [(only('D', 'd'), only('v', 'v')), (only('d', 'd'), only('V', 'v'))]      # ダークグリーンに見える: Dd・vv か dd・Vv
+# 「ただのグリーン」に見える個体（グリーン系・ダークなし・色名にバイオレットなし）はバイオレットを持たない。出典 Lovebirds Compendium
+# （docs/evidence.md 2c 節）: p.551 バイオレットを持つグリーンは "a clearly different green colour than the wild type"、
+# pp.554–555 "SF violet green looks practically the same as a D green bird" → バイオレットを持てばダークグリーンの見た目になる
+PLAIN_GREEN_VIOLET = only('v', 'v')
 def joint_posterior(dark_people, violet_people, readings, target, locus):
     post = defaultdict(float)
     for obs_d, obs_v in readings:
@@ -549,7 +553,7 @@ JFAM = {
         {'sire': col('male', 'darkgreen')}),
     'lutino sire, green dam, child only looks dark green': (
         lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
-        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, None), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'sire',
+        lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, PLAIN_GREEN_VIOLET), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'sire',
         {'sire': col('male', 'lutino'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
     'parents recorded dd vv x dd vv, dark green son: contradiction': (
         lambda o: {'sire': ('male', None, None, only('d', 'd')), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
@@ -563,11 +567,26 @@ JFAM = {
         lambda o: {'sire': ('male', None, None, only('d', 'd')), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
         lambda o: {'sire': ('male', None, None, None), 'dam': ('female', None, None, None), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'offspring_0',
         {'sire': grec('male', dark='dd'), 'dam': grec('female', dark='dd'), 'offspring': [col('male', 'darkgreen')]}),
-    # 子の「グリーン」はダーク無し（dd）と読み、バイオレットは読まない（グリーン系でバイオレットが見えるかは、紛れる2色のほかは確かめていない）
+    # 「ただのグリーン」はダーク無し（dd）・バイオレット無し（vv）と読む（PLAIN_GREEN_VIOLET）。ダークグリーンに見える父の2通りの読み方は、
+    # どちらもグリーンの子を 1/2 で出すので、グリーンの子は父の読み方を分けない
     'dark green sire, green dam, three green sons': (
         lambda o: dict({'sire': ('male', None, None, o), 'dam': ('female', None, None, only('d', 'd'))}, **{f'offspring_{i}': ('male', 'sire', 'dam', only('d', 'd')) for i in range(3)}),
-        lambda o: dict({'sire': ('male', None, None, o), 'dam': ('female', None, None, None)}, **{f'offspring_{i}': ('male', 'sire', 'dam', None) for i in range(3)}), LOOK_DG, 'sire',
+        lambda o: dict({'sire': ('male', None, None, o), 'dam': ('female', None, None, PLAIN_GREEN_VIOLET)}, **{f'offspring_{i}': ('male', 'sire', 'dam', PLAIN_GREEN_VIOLET) for i in range(3)}), LOOK_DG, 'sire',
         {'sire': col('male', 'darkgreen'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green')] * 3}),
+    # グリーンの子とダークグリーンに見える子が混ざっても同じ（子ごとに、読み方の重みは父の読み方によらず 1/2）
+    # 紛れる見た目の個体が3羽（父と子2羽）: 読み方は個体ごとに2通りなので 2^3 通りを数え上げる（o は3羽ぶんの観察の組）
+    'dark green sire, green dam, two green and two dark-green-looking chicks': (
+        lambda o: dict({'sire': ('male', None, None, o[0]), 'dam': ('female', None, None, only('d', 'd'))},
+                       **{f'offspring_{i}': ('male' if i % 2 == 0 else 'female', 'sire', 'dam', only('d', 'd') if i < 2 else o[i - 1]) for i in range(4)}),
+        lambda o: dict({'sire': ('male', None, None, o[0]), 'dam': ('female', None, None, PLAIN_GREEN_VIOLET)},
+                       **{f'offspring_{i}': ('male' if i % 2 == 0 else 'female', 'sire', 'dam', PLAIN_GREEN_VIOLET if i < 2 else o[i - 1]) for i in range(4)}),
+        [(tuple(r[0] for r in combo), tuple(r[1] for r in combo)) for combo in itertools.product(LOOK_DG, repeat=3)], 'sire',
+        {'sire': col('male', 'darkgreen'), 'dam': col('female', 'green'), 'offspring': [col('male', 'green'), col('female', 'green'), col('male', 'darkgreen'), col('female', 'darkgreen')]}),
+    # 「ただのグリーン」の両親（dd・vv）から、ダークグリーンに見える子は出ない（どちらの読み方でも重み 0 = 矛盾）
+    'green sire, green dam, dark-green-looking son: contradiction': (
+        lambda o: {'sire': ('male', None, None, only('d', 'd')), 'dam': ('female', None, None, only('d', 'd')), 'offspring_0': ('male', 'sire', 'dam', o)},
+        lambda o: {'sire': ('male', None, None, PLAIN_GREEN_VIOLET), 'dam': ('female', None, None, PLAIN_GREEN_VIOLET), 'offspring_0': ('male', 'sire', 'dam', o)}, LOOK_DG, 'offspring_0',
+        {'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('male', 'darkgreen')]}),
 }
 for name, f in JFAM.items():
     for locus in ('dark', 'violet'): freq[f'J:{locus}:{name}'] = {'map': f[4], 'target': f[3], 'locus': locus}

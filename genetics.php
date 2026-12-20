@@ -325,13 +325,33 @@ final class AgapornisLoci
     /** darkLooksLikeViolet にあたる色名なら、VIOLET_LOOKALIKES の鍵（色名のダーク|バイオレット）。でなければ null */
     private static function lookalikeKey(array $phenotype): ?string
     {
+        $key = self::greenSeriesDarkVioletKey($phenotype);
+        return $key !== null && isset(self::VIOLET_LOOKALIKES[$key]) ? $key : null;
+    }
+
+    /** グリーン系（パーブルーも INO も出ていない）の色名なら、色名のダーク|バイオレット。グリーン系でない・色名が未定義なら null */
+    private static function greenSeriesDarkVioletKey(array $phenotype): ?string
+    {
         $def = self::COLOR_DEFINITIONS[strtolower((string)($phenotype['baseColor'] ?? ''))]['genotype'] ?? null;
         if ($def === null) return null;
         $loci = self::genotypeData()['loci'];
         $form = fn(string $l) => isset($def[$l]) ? ($loci[$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null;
         if ($form('parblue') !== null || in_array($form('ino'), self::genotypeData()['colorName']['inoGenotypes'], true)) return null;
-        $key = ($def['dark'] ?? self::wildGenotype('dark')) . '|' . ($def['violet'] ?? self::wildGenotype('violet'));
-        return isset(self::VIOLET_LOOKALIKES[$key]) ? $key : null;
+        return ($def['dark'] ?? self::wildGenotype('dark')) . '|' . ($def['violet'] ?? self::wildGenotype('violet'));
+    }
+
+    /**
+     * 「ただのグリーン」の見た目か: グリーン系（パーブルーも INO も出ていない）で、色名がダークなし・バイオレットなし、濃さ欄の申告も無い。
+     * この見た目の個体はバイオレットを持たない（vv）と読む。出典 Lovebirds Compendium（docs/evidence.md 2c 節）:
+     *   p.551 バイオレットを持つグリーンは "a clearly different green colour than the wild type"
+     *   pp.554–555 "SF violet green looks practically the same as a D green bird"（バイオレット1因子はダークグリーンの見た目になる）
+     * つまりバイオレットを持つ個体は「ただのグリーン」には見えない。ダークグリーンに見える色（VIOLET_LOOKALIKES）・オリーブ・濃さ欄で
+     * ダークを申告した個体は、ここに入らない（バイオレットが無いとは言い切らない）。
+     */
+    public static function looksPlainGreen(array $phenotype): bool
+    {
+        if (isset(self::DARKNESS_TO_DARK[strtolower((string)($phenotype['darkness'] ?? ''))])) return false;
+        return self::greenSeriesDarkVioletKey($phenotype) === self::wildGenotype('dark') . '|' . self::wildGenotype('violet');
     }
 
     /**
@@ -2726,9 +2746,12 @@ class FamilyEstimatorV3
                 if ($look !== null && isset($look['violet'])) return ['type' => 'set', 'values' => array_values(array_unique([$def['violet'], $look['violet']]))];
                 return ['type' => 'form', 'value' => $defForm];
             }
-            // 出ていないと言えるのはパーブルー系だけ（バイオレットアクアなどが別の色として定義されている）。
-            // グリーン系で見分けられるかは一次資料で確かめていないので、制約にしない（GenotypeEstimator::phenotypeConfidence と同じ扱い）
-            if ($form('parblue') === null) return null;
+            // 出ていないと言えるのは、パーブルー系（バイオレットアクアなどが別の色として定義されている）と、
+            // 「ただのグリーン」の見た目（AgapornisLoci::looksPlainGreen。バイオレットを持つグリーンはダークグリーンの見た目になる。p.551・pp.554–555）。
+            // グリーン系のほかの色（ダークグリーンに見える色・オリーブ・濃さ欄でダークを申告した個体）では、無いとは言い切らない
+            // （以前は「ただのグリーン」も読まず、ダークグリーンに見える親にグリーンの子が続くと、親を「ダークなし・バイオレット1因子」に寄せていた:
+            // 親には「バイオレット1因子はダークグリーンに見える」を使い、子には「グリーンの子がバイオレット1因子でもよい」を使う食い違い）
+            if ($form('parblue') === null && !AgapornisLoci::looksPlainGreen($pheno)) return null;
             // INO の個体では、出ていないとは言い切らない（見えるかが確かめられていない。GenotypeEstimator と同じ扱い）
             if (AgapornisLoci::lociHiddenByIno($def)) return null;
         }
@@ -5679,6 +5702,10 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
                 $genoValue = ($isSexLinked && $isFemale) ? $wild . 'W' : $wild . $wild;
             }
             [$confidence, $isConfirmed, $alternatives] = $this->phenotypeConfidence($locusKey, $config, $genoValue, $isSexLinked, $isFemale, $genotype);
+            // 「ただのグリーン」の見た目の個体は、バイオレットを持たない（AgapornisLoci::looksPlainGreen。家族推定の observation と同じ規則）
+            if ($locusKey === 'violet' && AgapornisLoci::looksPlainGreen(['baseColor' => $baseColor, 'darkness' => $darkFactor])) {
+                [$confidence, $isConfirmed, $alternatives] = [100, true, []];
+            }
             // グリーン系のダーク1因子の色は、ダークを1つ減らしバイオレットを1つ増やした個体と紛れる（濃さ欄で明示したときを除く）
             // → ダークもバイオレットも2通りのどちらか（violetLookalike）
             $lookalike = AgapornisLoci::violetLookalike(['baseColor' => $baseColor, 'darkness' => $darkFactor]);
@@ -5744,8 +5771,8 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
         // パーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモンは INO でも見える（Compendium pp.388–391・428・441。docs/evidence.md 2d 節）
         if ($locusKey !== 'dark' && in_array($locusKey, AgapornisLoci::lociHiddenByIno($genotype), true)) return [0, false, []];
 
-        // バイオレットはグリーン系で見分けられるかを一次資料で確かめていない。家系推定（observation）と同じく、
-        // パーブルー系でないときは「出ていない」とは言い切らない
+        // グリーン系のバイオレット: 「ただのグリーン」の見た目なら無い（呼び出し側が AgapornisLoci::looksPlainGreen で 100 にする）。
+        // それ以外（ダークグリーンに見える色・オリーブ・濃さ欄の申告あり）は、家系推定（observation）と同じく「出ていない」とは言い切らない
         if ($locusKey === 'violet') {
             $pb = AgapornisLoci::genotypeData()['loci']['parblue']['genotypes'][AgapornisLoci::canonicalGenotype('parblue', (string)($genotype['parblue'] ?? ''))] ?? null;
             if ($pb === null || $pb['phenoForm'] === null) return [0, false, []];
