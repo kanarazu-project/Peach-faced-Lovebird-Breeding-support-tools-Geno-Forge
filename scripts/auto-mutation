@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# 機械的に作った誤り（演算子・定数を 1 か所書き換える）を genetics.php の写しに 1 個ずつ入れ、検査が落とすかを見る。
+# 手書きの誤り（scripts/mutation-test）は、書いた人が思いついた箇所にしか置かれない。全部検出されても、試験が広いことの証拠にならない
+# （2026-12-20: 手書き 82 個は全部検出、機械的な 60 個の標本は 18 個がすり抜けた）。
+#   検査の順: 構文 → php-test → ref-check --quick → js-check → pedigree-check（どれかが落とせば「検出」。時間切れも検出）。
+#   すり抜けた誤りは、台帳 .claude/auto-mutants.tsv に分類つきで載っていなければ NG:
+#     equivalent:<理由>  … 意味が変わらない書き換え      unused:<理由> … 結果が画面でも検査でも使われていないコード
+#     gap:<理由>         … 試験の穴と分かっていて、まだ塞いでいないもの（件数は .claude/pins.tsv が固定する）
+#   台帳にあるのに、今回は検出された誤り（塞がった・同じ意味でなくなった）も NG（台帳から消す）。
+#   誤りの id は「関数名・行の文字列・行の中の何番目の一致か・書き換え後」から作る（行番号がずれても変わらない）。
+# 使い方:  scripts/auto-mutation --sample 40 --seed <整数>    無作為に 40 個（CI は種をコミットから作る）
+#          scripts/auto-mutation --all [--shard i/n]          全部（数時間。分割して走らせる）
+#          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒）
+#          [-j 並列数] [--stage php] （php-test までで止める。すり抜けの候補を速く数えるとき） [--out 結果.json]
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 -I - "$root" "$@" <<'PY'
+import concurrent.futures, hashlib, json, os, random, re, shutil, subprocess, sys, tempfile
+root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]
+def opt(name, default=None):
+    return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+src = open('genetics.php', encoding='utf-8').read(); lines = src.split('\n')
+# 書き換えの型。?? → ?: は、値が空でない限り同じ意味になるので入れない（標本では 10 個中 10 個が同じ意味だった）
+OPS = [(r' === ', ' !== '), (r' !== ', ' === '), (r' && ', ' || '), (r' \|\| ', ' && '), (r' < ', ' <= '), (r' <= ', ' < '), (r' > ', ' >= '), (r' >= ', ' > '),
+       (r' \+ ', ' - '), (r' - ', ' + '), (r' \* ', ' / '), (r' / 2\b', ' / 3'), (r'\b0\.5\b', '0.25'), (r'return true;', 'return false;'), (r'return false;', 'return true;'),
+       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]
+def in_code(i):
+    l = lines[i].strip()
+    return bool(l) and not l.startswith(('//', '*', '/*', '#')) and '=> [' not in l and not re.match(r"^'[^']*' =>", l)
+def where(i):
+    cls = fn = '?'
+    for j in range(i, -1, -1):
+        m = re.search(r'function (\w+)\(', lines[j])
+        if m and lines[j].startswith('    ') and fn == '?': fn = m.group(1)
+        m = re.match(r'^(?:final |abstract )?class (\w+)', lines[j])
+        if m: cls = m.group(1); break
+    return f'{cls}::{fn}'
+cands = []
+for i in range(len(lines)):
+    if not in_code(i): continue
+    code = lines[i].split(' // ')[0]
+    for pat, rep in OPS:
+        for n, m in enumerate(re.finditer(pat, code)):
+            if code[:m.start()].count("'") % 2 or code[:m.start()].count('"') % 2: continue   # 文字列の中は避ける
+            w = where(i)
+            mid = hashlib.sha1(f'{w}|{lines[i].strip()}|{pat}|{n}|{rep}'.encode()).hexdigest()[:10]
+            cands.append({'id': mid, 'line': i, 'a': m.start(), 'b': m.end(), 'rep': rep, 'where': w})
+ids = [c['id'] for c in cands]
+dup = sorted({x for x in ids if ids.count(x) > 1})
+cands = [c for c in cands if c['id'] not in dup]   # 同じ行が同じ関数に2回ある箇所は、id が決まらないので外す（数は下に出す）
+table = '.claude/auto-mutants.tsv'; ledger, ng = {}, []
+if os.path.isfile(table):
+    for n, l in enumerate(open(table, encoding='utf-8').read().split('\n'), 1):
+        if not l.strip() or l.startswith('#'): continue
+        c = l.split('\t')
+        if len(c) < 3 or not re.match(r'^(equivalent|unused|gap):.+', c[1]):
+            ng.append(f'NG   {table} {n} 行目: 列は id<TAB>分類（equivalent: / unused: / gap: と理由）<TAB>場所と書き換え'); continue
+        ledger[c[0]] = c[1]
+known = {c['id'] for c in cands}
+for mid in ledger:
+    if mid not in known: ng.append(f'NG   {table}: 台帳の誤り {mid} が、いまの genetics.php から作れない（その行が変わった。台帳から消すか、新しい id で分類し直す）')
+if '--list' in args:
+    if ng: print('\n'.join(ng)); sys.exit(1)
+    print(f'OK   auto-mutation --list: 機械的に作れる誤り {len(cands)} 個（同じ行が重なって外したもの {len(dup)} 個）。台帳 {len(ledger)} 個はすべて実在する'
+          f'（同じ意味 {sum(v.startswith("equivalent:") for v in ledger.values())}・使っていない {sum(v.startswith("unused:") for v in ledger.values())}・穴 {sum(v.startswith("gap:") for v in ledger.values())}）')
+    sys.exit(0)
+pick = list(cands)
+if '--all' not in args:
+    n = int(opt('--sample', '40')); rng = random.Random(int(opt('--seed', '1')))
+    pick = rng.sample(cands, min(n, len(cands)))
+if opt('--shard'):
+    i, n = (int(x) for x in opt('--shard').split('/'))
+    pick = [c for k, c in enumerate(pick) if k % n == i - 1]
+stage = opt('--stage', 'full')
+files = [f for f in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if f and os.path.isfile(f)]
+REAL = lambda out: [l for l in out.split('\n') if l.startswith('NG') and '件数の固定' not in l and not re.search(r'件不一致 / |件の照合', l)]
+def run(c):
+    i = c['line']; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:]
+    tmp = tempfile.mkdtemp(prefix='amut-')
+    try:
+        for f in files:
+            os.makedirs(os.path.join(tmp, os.path.dirname(f)), exist_ok=True); shutil.copy2(f, os.path.join(tmp, f))
+        open(os.path.join(tmp, 'genetics.php'), 'w', encoding='utf-8').write('\n'.join(lines[:i] + [new] + lines[i + 1:]))
+        res = 'survived'
+        if subprocess.run(['php', '-l', 'genetics.php'], cwd=tmp, capture_output=True).returncode != 0: res = 'killed:syntax'
+        else:
+            for chk in (['php-test'] if stage == 'php' else ['php-test', 'ref-check --quick', 'js-check', 'pedigree-check']):
+                try:
+                    r = subprocess.run(['bash', 'scripts/' + chk.split()[0]] + chk.split()[1:], cwd=tmp, capture_output=True, text=True, timeout=600)
+                    if REAL(r.stdout) or (r.returncode != 0 and '件数の固定' not in r.stdout): res = 'killed:' + chk.split()[0]; break
+                except subprocess.TimeoutExpired: res = 'killed:timeout'; break
+        return dict(id=c['id'], where=c['where'], line=i + 1, old=lines[i].strip(), new=new.strip(), res=res)
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+out = []
+with concurrent.futures.ThreadPoolExecutor(int(opt('-j', str(os.cpu_count() or 2)))) as ex:
+    for r in ex.map(run, pick):
+        out.append(r)
+        if opt('--out'): json.dump(out, open(opt('--out'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+surv = [r for r in out if r['res'] == 'survived']
+for r in surv:
+    if r['id'] not in ledger:
+        ng.append(f'NG   auto-mutation: 誤り {r["id"]}（{r["where"]}、{r["line"]} 行目）を入れても、どの検査も落ちない。試験を足すか、{table} に分類して載せる')
+        ng.append(f'       - {r["old"][:170]}'); ng.append(f'       + {r["new"][:170]}')
+if stage == 'full':
+    for r in out:
+        if r['res'] != 'survived' and r['id'] in ledger:
+            ng.append(f'NG   auto-mutation: 台帳の誤り {r["id"]}（{ledger[r["id"]][:40]}）は、いまは検出される（{r["res"]}）。{table} から消す')
+killed = len(out) - len(surv)
+if ng:
+    print('\n'.join(ng)); print(f'NG   auto-mutation: 誤り {len(out)} 個のうち検出 {killed} 個・すり抜け {len(surv)} 個（台帳に無いもの {sum(1 for r in surv if r["id"] not in ledger)} 個）'); sys.exit(1)
+print(f'OK   auto-mutation: 機械的に作った誤り {len(out)} 個（全 {len(cands)} 個のうち）: 検出 {killed} 個・すり抜け {len(surv)} 個はすべて台帳に分類済み' + ('（--stage php: php-test までで止めた）' if stage == 'php' else ''))
+PY
