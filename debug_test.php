@@ -2632,6 +2632,11 @@ if ($runTests) {
         //     90.0%: グリーンの両親、グリーンの娘 4 羽と息子（対象）。父が ino 座位のヘテロである確率は 4/16 ÷ (1 + 4/16) = 0.2、息子は ++ が 1 - 0.2/2 = 90.0%。
         //     90% 以上なので、ino の試し交配は勧めない（候補は 3 つ残っている）
         $r90 = $est($green + ['offspring' => array_merge([$rec('male', 'green')], array_fill(0, 4, $rec('female', 'green')))], 'offspring_0');
+        //     オリーブ（ダーク2因子）のオスのバイオレット: 相手がアクアなら子はみなグリーン系（Dd）だが、ダークが Dd と決まっているので、
+        //     ダークグリーンの見た目の子は vv、バイオレットダークグリーンの子は Vv と読める。事前は vv 1/4・Vv 1/2・VV 1/4、
+        //     ダークグリーンの子 8 羽で vv = 0.25 / (0.25 + 0.5 / 256) = 99.2%。バイオレットの子が 1 羽いれば Vv で確定
+        $olive = fn(array $kids) => $est(['sire' => $rec('male', 'olive'), 'dam' => $rec('female', 'aqua'), 'offspring' => $kids], 'sire');
+        $oliveNone = $olive($kids(8, 'darkgreen')); $oliveOne = $olive(array_merge($kids(7, 'darkgreen'), [$rec('female', 'violet_darkgreen')]));
         // (6) 試し交配の文言と注釈。羽色の無いオス: 全座位が開いている
         $blank = $est(['sire' => $rec('male', null)], 'sire');
         $wantTb = [];
@@ -2667,6 +2672,10 @@ if ($runTests) {
                 array_column($o3['inputIssues'], 'locus') === ['ino'] && count($cands($o3, 'ino')) === 3 && empty($row($o3, 'ino')['inconsistent']),
             'record: hemizygous notation of a cock is reported and not used' =>
                 array_column($o4['inputIssues'], 'locus') === ['ino'] && count($cands($o4, 'ino')) === 6 && empty($row($o4, 'ino')['inconsistent']),
+            'violet of an olive cock is decided by green-series chicks (8 dark green chicks: no violet 99.2%; one violet chick: one factor for certain)' =>
+                (float)$row($oliveNone, 'violet')['topProbability'] === 99.2 && $row($oliveNone, 'violet')['topGenotype'] === AgapornisLoci::wildGenotype('violet')
+                && count($cands($oliveOne, 'violet')) === 1 && $row($oliveOne, 'violet')['topGenotype'] === $d['byColor']['violet_darkgreen']['male']['violet']
+                && in_array('violet', array_column($olive([])['testBreedings'], 'locus'), true) && !in_array('violet', array_column($oliveNone['testBreedings'], 'locus'), true),
             'boundary: 99.0% is confirmed' => (float)$g99['topProbability'] === 99.0 && $g99['isConfirmed'] === true,
             'boundary: at 90.0% no test breeding is proposed' =>
                 (float)$row($r90, 'ino')['topProbability'] === 90.0 && count($row($r90, 'ino')['candidates']) === 3 && !in_array('ino', array_column($r90['testBreedings'], 'locus'), true),
