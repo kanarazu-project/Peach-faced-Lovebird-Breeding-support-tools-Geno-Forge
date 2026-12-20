@@ -939,6 +939,79 @@ for cid, pb_look, dk_look, vi_look in VIOLET_IDS:
           f'パーブルー {pb_look} ダーク {dk_look} バイオレット {vi_look}')
 check('14. バイオレットの組み合わせ: グリーン系・ブルー系 × ダーク 3 × 1因子・2因子を含む',
       len({(p is None, d, v) for _, p, d, v in VIOLET_IDS}) == 12, str(len(VIOLET_IDS)))
+# ================= 家系推定: 羽色だけを記録した家系（乱数。真の遺伝子型から作り、本番へは羽色の名前だけを渡す） =================
+# 上の SYN は記録に遺伝子型を書いた家系で、「羽色から観察を読む」経路（見た目の様式・INO が隠す座位・ユーメラニン変異の組み合わせ・
+# バイオレットの読み方）を通らない。ここでは真の遺伝子型を減数分裂どおりに作り、その色の名前だけを記録して、座位ごとの事後確率を総当たりと照合する。
+# 参照の観察: 個体の真の遺伝子型と同じ見た目になる遺伝子型の集合（ref_candidates。出典から書いた様式だけで決める）。決められない座位は観察なし。
+# 本番の取り決めに合わせる点は1つだけ: グリーン系でダーク2因子の見た目（オリーブ）の個体のバイオレットは観察にしない（紛れる相手が出典に無く、
+# 本番は言い切らない。docs/evidence.md 2c 節）。色の名前が無い個体・記録の無い個体は、どの座位でも観察なし。
+# ダークグリーンに見える個体（REF_LOOKALIKES の1つ目の見た目）がいる家系のダークとバイオレットは、座位ごとには数えられない: その個体は
+# （ダーク, バイオレット）が2通りの読み方のどちらかなので、紛れる個体ごとの読み方の組み合わせ（2^k 通り）について、ダークの家系図の重み ×
+# バイオレットの家系図の重みを足す（上の JFAM と同じ数え方を、乱数の家系に当てる）。
+def cf_candidates(g, sex):
+    looks = {l: ref_look(l, v) for l, v in g.items()}
+    cand = ref_candidates(g, sex, 'none')
+    if looks['parblue'] is None and looks['ino'] != ('ino', 'ino') and looks['dark'] == ('D', 'D') and looks['violet'] is None: cand['violet'] = None
+    return cand, ref_lookalike(looks)
+CFAM_BIRDS, CFAM_REQ = [], {}
+for i in range(70 if not quick else 24):
+    active = rng.sample(list(LOCI), rng.choice([1, 2, 2, 3]))
+    # 4 件に 1 件は、ダークとバイオレットを必ず動かす（紛れる見た目の個体がいる家系を十分に作る）
+    if i % 4 == 1: active = ['dark', 'violet'] + rng.sample([l for l in LOCI if l not in ('dark', 'violet', 'ino')], rng.choice([0, 1]))
+    grand = i % 3 == 0
+    order = ([('sire_sire', 'male', None, None), ('sire_dam', 'female', None, None)] if grand else []) + \
+            [('sire', 'male', 'sire_sire', 'sire_dam') if grand else ('sire', 'male', None, None), ('dam', 'female', None, None)] + \
+            [(f'offspring_{k}', rng.choice(['male', 'female']), 'sire', 'dam') for k in range(rng.choice([1, 2]) if grand else rng.choice([1, 2, 3]))]
+    truth = {}
+    for name, sex, fa, mo in order:
+        g = {}
+        for l in LOCI:
+            hemi = sex == 'female' and l in REF_SEX_LINKED
+            if fa is None:
+                pick = lambda: rng.choice(LOCI[l]['alleles']) if (l in active and rng.random() < 0.6) else LOCI[l]['wild']
+                g[l] = (pick(),) if hemi else (pick(), pick())
+            else:
+                pat = rng.choice(truth[fa][1][l])
+                g[l] = (pat,) if hemi else (pat, rng.choice(truth[mo][1][l]))
+        truth[name] = (sex, g)
+        CFAM_REQ[f'cf{i}_{name}'] = {l: notation(l, v) for l, v in g.items()}
+    CFAM_BIRDS.append((i, active, order, truth))
+CF_COLOURS = php({'colours': CFAM_REQ}).get('colours', {})
+CFAM = {}
+for i, active, order, truth in CFAM_BIRDS:
+    fmap, cands, lookalike = {'offspring': []}, {}, {}
+    for name, sex, fa, mo in order:
+        colour = CF_COLOURS.get(f'cf{i}_{name}')
+        shown = bool(colour) and rng.random() < 0.85
+        rec = {'sex': sex, 'phenotype': {'baseColor': colour} if shown else {}}
+        if name.startswith('offspring_'): fmap['offspring'].append(rec)
+        else: fmap[name] = rec
+        if shown:
+            cands[name], look = cf_candidates(truth[name][1], sex)
+            if look: lookalike[name] = look
+    target = rng.choice([n for n, _, _, _ in order])
+    # 照合する座位: 変異を入れた座位と、入れていない座位を1つ（全員が野生型の見た目でも、観察は効く）
+    for locus in active + [rng.choice([l for l in LOCI if l not in active])]:
+        def people_of(l, reading={}):
+            out = {}
+            for name, sex, fa, mo in order:
+                if name in reading: out[name] = (sex, fa, mo, (lambda x, want=reading[name][l], l=l: ref_look(l, x) == want))
+                else:
+                    c = cands.get(name, {}).get(l)
+                    out[name] = (sex, fa, mo, (lambda x, c=c: x in c) if c is not None else None)
+            return out
+        # 紛れる個体がいる家系のダーク・バイオレット: 読み方の組み合わせごとの（この座位の家系図, もう一方の座位の家系図）
+        joint = None
+        if lookalike and locus in ('dark', 'violet'):
+            other = 'violet' if locus == 'dark' else 'dark'
+            joint = [(people_of(locus, dict(zip(lookalike, combo))), people_of(other, dict(zip(lookalike, combo))), LOCI[other]['alleles'])
+                     for combo in itertools.product(*[lookalike[n] for n in lookalike])]
+        people = people_of(locus)
+        fid = f'cf{i}:{locus}'
+        CFAM[fid] = (locus, LOCI[locus]['alleles'], locus in REF_SEX_LINKED, people, joint, target, tuple(sorted(truth[target][1][locus])),
+                     ' / '.join(f'{n}={(fmap[n] if n in fmap else fmap["offspring"][int(n.split("_")[1])])["phenotype"].get("baseColor", "（記録なし）")}' for n, _, _, _ in order))
+        freq[fid] = {'map': fmap, 'target': target, 'locus': locus}
+
 UNK_COLOURED = {}
 for cid0, sex, g in COLOUR_CASES:
     colour = COLOURS.get(cid0)
@@ -1307,6 +1380,38 @@ for sid, (locus, alleles, sl, people, target, truth) in SYN.items():
     check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0006 for k in set(gotk) | set(exp)),
           f'{sid} {locus}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
     check('E. 決まらない遺伝子型を確定にしない', (max(gotk.values()) > 0.9995) == (max(exp.values()) > 0.9995), f'{sid}')
+
+# ---- 家系推定（羽色だけを記録した乱数の家系） ----
+cf_stats = defaultdict(int)
+for fid, (locus, alleles, sl, people, joint, target, tg, shown) in CFAM.items():
+    if joint is None: exp = family_posterior(alleles, sl, people, target)
+    else:
+        exp = defaultdict(float)
+        for mine, theirs, other_alleles in joint:
+            w_other = sum(_family_posterior(other_alleles, False, theirs, target, True).values())
+            for k, v in _family_posterior(alleles, False, mine, target, True).items(): exp[k] += v * w_other
+        tot = sum(exp.values())
+        exp = {k: v / tot for k, v in exp.items()} if tot else {}
+        cf_stats['joint'] += 1
+    if not exp:
+        check('E2. 羽色の家系: 真の遺伝子型から作った家系は、参照でも成り立つ', False, f'{fid} ／ {shown}')
+        continue
+    got = R['families'].get(fid) or {'candidates': {}, 'inconsistent': True}
+    gotk = defaultdict(float)
+    for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    cf_stats['families'] += 1
+    cf_stats['observed'] += sum(1 for p in people.values() if p[3] is not None)
+    cf_stats['decided'] += max(exp.values()) > 0.9995
+    cf_stats['open'] += 0.02 < max(exp.values()) < 0.98
+    cf_stats['sexlinked'] += sl
+    check('E2. 羽色の家系: 真の遺伝子型が候補から外れない', gotk.get(tg, 0) > 0 and not got['inconsistent'], f'{fid} 対象 {target} 真 {tg} 本番 {dict(gotk)} ／ {shown}')
+    # 本番の表示は 0.1% 刻みで、残る候補は 0.1% 以上・99.9% 以下に丸める（消さない）ので、許す差は 0.11%
+    check('E2. 羽色の家系: 事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0011 for k in set(gotk) | set(exp)),
+          f'{fid} 対象 {target}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} } ／ {shown}')
+    check('E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない', {k for k, v in gotk.items() if v > 0} == {k for k, v in exp.items() if v > 0},
+          f'{fid} 対象 {target}: 本番 {sorted(gotk)} / 参照 {sorted(exp)} ／ {shown}')
+check('E2. 羽色の家系: 照合の対象が足りている（家系・観察・決まる例・決まらない例・伴性の座位・紛れる見た目の組）',
+      cf_stats['families'] >= (30 if quick else 100) and cf_stats['observed'] >= 3 * cf_stats['families'] and cf_stats['decided'] >= 10 and cf_stats['open'] >= 10 and cf_stats['sexlinked'] >= 5 and cf_stats['joint'] >= (4 if quick else 12), str(dict(cf_stats)))
 
 # ---- 多世代: 本番の結果の子を次の親にして4世代（参照計算と照合・継承できないアレルが出ない） ----
 def row_to_input(sex, g):
