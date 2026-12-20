@@ -114,3 +114,6 @@ C9	ref-check: E2. 羽色の家系: 成り立たない候補が残らない・成
 C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、0 より大きい確率を 0.0 に丸めて書く
 C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、100 に届かない確率を 100.0 に丸めて書く
 C9	php-test: Family inference: the offspring limit is enforced on the server, and a full-size family is computed without underflow	家族推定で、子の数の上限を確かめない（子が数百羽あると桁落ちで「矛盾」と返す）
+C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	相の推定で、証拠に使った親の数を数え違える（父が無いときに 1 と数える）
+C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	試し交配の助言を、90% 以上の座位にも出す（候補が2つ以上あれば出す）
+C21	php-test: Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements	繁殖計画の目標の required から、パーブルー・ダーク以外の座位の変異を落とす

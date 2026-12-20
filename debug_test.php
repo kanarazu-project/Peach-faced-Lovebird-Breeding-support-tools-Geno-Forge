@@ -2254,6 +2254,68 @@ if ($runTests) {
         return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11f: 機械的に作った誤り（演算子・定数の書き換え 60 個の標本、2026-12-20）がすり抜けた箇所。手書きの誤りは「思いついた箇所」に
+    // 寄っていて、次の3つは、壊してもどの検査も落ちなかった:
+    //   (1) 相の推定が返す「証拠に使った親の数・子の数」、(2) 試し交配の助言を出す条件（確定していない・90% 未満・候補が2つ以上）、
+    //   (3) 繁殖計画の目標の required（パーブルー・ダークと、伴性でない座位の変異）と難易度
+    $reg('Coverage gaps found by generated mutants: phase evidence counts, when a test breeding is proposed, planner target requirements', function () use ($locusOf) {
+        $d = AgapornisLoci::genotypeData();
+        $wild = fn(string $l) => AgapornisLoci::wildAllele($l);
+        // 色の定義の変異アレルと野生型アレルの組（スプリット）。表記は正本から組み立てる
+        $split = fn(string $l, string $colour) => AgapornisLoci::canonicalGenotype($l, $wild($l) . $d['loci'][$l]['genotypes'][$d['byColor'][$colour]['male'][$l]]['alleles'][0]);
+        $rec = fn(string $sex, string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $g];
+        // (1) 相の推定の証拠の数: シナモンと INO のスプリットのオス
+        $son = $rec('male', 'green', ['cinnamon' => $split('cinnamon', 'cinnamon_green'), 'ino' => $split('ino', 'lutino'), AgapornisLoci::RECORD_UNKNOWN_LOCI => []]);
+        $calc = new GeneticsCalculator();
+        $ev = fn(...$args) => $calc->phasePosterior($son, ...$args)['Z_linked']['evidence'] ?? null;
+        $dau = fn(string $c) => ['bird' => $rec('female', $c), 'mate' => $rec('female', 'green')];
+        $evidence = [
+            'both parents' => $ev($rec('male', 'cinnamon_green'), $rec('female', 'lutino')),
+            'sire only' => $ev($rec('male', 'cinnamon_green'), null),
+            'dam only' => $ev(null, $rec('female', 'lutino')),
+            'two daughters' => $ev(null, null, [$dau('cinnamon_green'), $dau('lutino')]),
+            'sire and one daughter' => $ev($rec('male', 'cinnamon_green'), null, [$dau('lutino')]),
+        ];
+        $wantEvidence = [
+            'both parents' => ['parents' => 2, 'children' => 0], 'sire only' => ['parents' => 1, 'children' => 0], 'dam only' => ['parents' => 1, 'children' => 0],
+            'two daughters' => ['parents' => 0, 'children' => 2], 'sire and one daughter' => ['parents' => 1, 'children' => 1],
+        ];
+        // (2) 試し交配の助言: グリーンのオス × アクアのメス。グリーンの子 1 羽では父のパーブルーは決まらない（助言あり）。
+        //     グリーンの子 6 羽では ++ が 94.1%（確定ではないが 90% 以上）→ 助言を出さない
+        $tb = function (int $n) use ($rec) {
+            $m = ['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'aqua'), 'offspring' => array_map(fn($i) => $rec($i % 2 ? 'male' : 'female', 'green'), range(1, $n))];
+            $r = (new FamilyEstimatorV3())->estimate($m, 'sire');
+            $pb = array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === 'parblue'))[0];
+            return [(float)$pb['topProbability'], count($pb['candidates']), in_array('parblue', array_column($r['testBreedings'] ?? [], 'locus'), true)];
+        };
+        [$top1, $n1, $advised1] = $tb(1); [$top6, $n6, $advised6] = $tb(6);
+        // (3) 繁殖計画の目標
+        // required・slr は JSON で {} になるようオブジェクトで持っているので、配列にして読む
+        $t = array_map(fn($x) => ['required' => (array)$x['required'], 'slr' => (array)$x['slr'], 'difficulty' => $x['difficulty']], $d['targets']);
+        $missing = [];
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $colour => $def) {
+            foreach ($def['genotype'] ?? [] as $l => $g) {
+                $info = $d['loci'][$l]['genotypes'][$g] ?? null;
+                if ($info === null || $info['wild'] || !empty($d['loci'][$l]['sexLinked'])) continue;
+                // 伴性でない座位の変異は、必ず required に（その遺伝子型で）載る
+                if (($t[$colour]['required'][$l] ?? null) !== [$info['canonical']]) $missing[] = "$colour.$l";
+            }
+        }
+        $checks = [
+            'phase: evidence counts the parents and children that were used' => $evidence === $wantEvidence,
+            'test breeding: proposed while the locus is open (1 green chick)' => $top1 < 90 && $n1 >= 2 && $advised1 === true,
+            'test breeding: not proposed at 90% or more, even with several candidates left (6 green chicks: 94.1%)' => $top6 === 94.1 && $n6 >= 2 && $advised6 === false,
+            'planner targets: every non-sex-linked mutant locus of a colour is required' => !$missing,
+            'planner targets: green requires only parblue and dark; dilute green adds dilute; lutino keeps ino as sex-linked' =>
+                array_keys($t['green']['required']) === ['parblue', 'dark'] && array_keys($t['dilute_green']['required']) === ['parblue', 'dark', 'dilute']
+                && array_keys($t['lutino']['required']) === ['parblue'] && array_keys($t['lutino']['slr']) === ['ino'],
+            'planner targets: difficulty counts the mutant loci (green none, dilute green low, dilute aqua mid)' =>
+                [$t['green']['difficulty'], $t['dilute_green']['difficulty'], $t['dilute_aqua']['difficulty']] === ['none', 'low', 'mid'],
+        ];
+        $bad = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) . ' ' . json_encode([$evidence, [$top1, $n1, $advised1], [$top6, $n6, $advised6], array_slice($missing, 0, 5)]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
