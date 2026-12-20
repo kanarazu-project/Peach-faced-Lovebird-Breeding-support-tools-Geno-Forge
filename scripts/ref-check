@@ -1520,6 +1520,24 @@ sp = {
     'オスの遺伝子型（相を区別する）': len(zmales) * len(apairs) * indep_n,
     'メスの遺伝子型（相を区別する）': len(zh) * len(apairs) * indep_n,
 }
+
+# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 検査の件数・例外の件数は、縮んでも増えても検査は合格のまま通る。
+# 固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
+def pinned(key):
+    rows = {}
+    for line in open(os.path.join(root, '.claude/pins.tsv'), encoding='utf-8'):
+        c = line.rstrip('\n').split('\t')
+        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
+    return rows.get(key)
+def pin_message(key, actual):
+    want = pinned(key)
+    if want == str(actual): return None
+    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
+mode = 'quick' if quick else 'full'
+for key, actual in [(f'ref-check.too-careful.{mode}', ' '.join(f'{k}={v}' for k, v in sorted(too_careful.items())) or 'none'),
+                    (f'ref-check.total.{mode}', sum(counts.values()) + 2)]:
+    msg = pin_message(key, actual)
+    check('件数の固定: 照合の件数・「慎重すぎてよい」例外の件数が .claude/pins.tsv と一致', msg is None, msg or '')
 total = sum(counts.values())
 for name in sorted(counts): print(f'     {name}: {counts[name]}')
 print('     遺伝子型空間: ' + '、'.join(f'{k} {v:,}' for k, v in sp.items()))

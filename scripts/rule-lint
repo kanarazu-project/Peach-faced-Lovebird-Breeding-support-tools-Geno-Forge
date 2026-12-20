@@ -90,6 +90,23 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
         else:
             if not rx.search(s):
                 ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い')
+
+# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 検査の件数・例外の件数は、縮んでも増えても検査は合格のまま通る。
+# 固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
+def pinned(key):
+    rows = {}
+    for line in open(os.path.join(root, '.claude/pins.tsv'), encoding='utf-8'):
+        c = line.rstrip('\n').split('\t')
+        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
+    return rows.get(key)
+def pin_message(key, actual):
+    want = pinned(key)
+    if want == str(actual): return None
+    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
+if not only:
+    for key, actual in [('rule-lint.rules', nrule), ('rule-lint.lint-allow', nallow)]:
+        msg = pin_message(key, actual)
+        if msg: ng.append('NG   rule-lint: ' + msg)
 if ng:
     print('\n'.join(ng)); sys.exit(1)
 print(f'OK   rule-lint: 規則 {nrule} 本 × ファイル {len(seen)} 本、違反なし（例外の印 lint-allow で通した箇所 {nallow} 件）')

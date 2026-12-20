@@ -93,6 +93,20 @@ for path in files:
             nlit += 1
             if not allow:
                 ng.append(f"NG   {path}:{ln}: [ssot-literal] 遺伝子型 {m.group(0)} は genetics.php にだけ書く（JS は GENOTYPE_DATA / genodata.js、PHP は AgapornisLoci から引く）")
+
+# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 例外の件数は、増えても検査は合格のまま通る。固定の値と照合し、
+# 変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
+def pin_message(key, actual):
+    rows = {}
+    for line in open('.claude/pins.tsv', encoding='utf-8'):
+        c = line.rstrip('\n').split('\t')
+        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
+    want = rows.get(key)
+    if want == str(actual): return None
+    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
+if not only:
+    msg = pin_message('ssot-literal-check.allowed', nlit)
+    if msg: ng.append('NG   ssot-literal-check: ' + msg)
 if ng:
     print('\n'.join(ng)); sys.exit(1)
 print(f"OK   ssot-literal-check: ファイル {len(files)} 本、遺伝子型リテラル 0 件（例外の印つき {nlit} 件）、データの表記 {ndata} 件すべて正本どおり")

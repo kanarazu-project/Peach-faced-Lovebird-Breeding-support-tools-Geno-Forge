@@ -37,6 +37,14 @@ for (const [color, sex, darkness, locus, want] of d.expect) {
   }
 }
 if (d.expect.length === 0) { console.log('NG   pedigree-check: 照合が1件も走らなかった（PHP 側の期待値が空）'); process.exit(1); }
+// 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 照合の節が1つ消えても、残りが合格なら全体は合格のまま通る。
+// 件数を固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる
+const pinMessage = (key, actual) => {
+  const rows = Object.fromEntries(fs.readFileSync(`.claude/pins.tsv`, 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('\t')));
+  return rows[key] === String(actual) ? null
+    : `件数の固定 ${key}: 固定 ${rows[key] === undefined ? '（表に無い）' : rows[key]}、実際 ${actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、照合の対象が黙って変わっている）`;
+};
+{ const msg = pinMessage('pedigree-check.total', d.expect.length); if (msg) { console.log('NG   pedigree-check: ' + msg); bad++; } }
 console.log(bad ? `NG   pedigree-check: ${bad} 件不一致 / ${d.expect.length} 件` : `OK   pedigree-check: ${d.expect.length} 件すべて一致`);
 process.exit(bad ? 1 : 0);
 JS
