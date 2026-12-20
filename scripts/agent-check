@@ -26,6 +26,7 @@ run scripts/harness-mutation
 run scripts/browser-test
 run scripts/ui-fuzz
 run scripts/mutation-test --targets
+run scripts/auto-mutation --list
 if [ "$skipped" -eq 1 ]; then
   if [ "${AGENT_CHECK_ALLOW_SKIP:-}" = "1" ]; then
     echo "SKIP agent-check: SKIP した検査がある（AGENT_CHECK_ALLOW_SKIP=1 で通した。確かめていない検査があることを報告に書け）"

@@ -1,6 +1,7 @@
 # 機械的に作った誤り（scripts/auto-mutation）。演算子・定数を 1 か所書き換えた誤りを genetics.php に入れ、検査が落とすかを見る。
 # 手書きの誤り（mutation.yml）は、書いた人が思いついた箇所にしか置かれない。こちらは全箇所から作る。
 # すり抜けた誤りが台帳（.claude/auto-mutants.tsv）に分類されていなければ NG。
+#   標本: main への push のたびに 40 個（種はコミットから作るので、毎回違う箇所を見る。約 10 分）
 #   全数（約 850 個）: 手動で起動する（workflow_dispatch）か、コミット文に [auto-mutation all] と書いて push する。
 #   6 つのジョブに分けて並行に走らせる
 name: auto-mutation
@@ -14,6 +15,19 @@ permissions:
   contents: read
 
 jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    name: auto-mutation sample
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tool versions
+        run: |
+          php -v
+          node -v
+          python3 --version
+      - name: scripts/auto-mutation --sample
+        run: bash scripts/auto-mutation --sample 40 --seed "$((16#${GITHUB_SHA:0:7}))" -j 4
   all:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[auto-mutation all]')
     runs-on: ubuntu-24.04

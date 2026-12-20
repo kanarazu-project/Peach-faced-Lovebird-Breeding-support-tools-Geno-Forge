@@ -72,3 +72,8 @@ hm-pin-pedigree-cases	H19	bash scripts/pedigree-check	scripts/pedigree-check	for
 hm-pin-lint-allow	H19	bash scripts/rule-lint	app.js	function checkPairingHealth() {	var _r = RECOMBINATION_RATES.x || .3; /* lint-allow:js-rate-fallback */ function checkPairingHealth() {	件数の固定 rule-lint\.lint-allow
 hm-pin-ref-cases	H19	bash scripts/ref-check --quick	scripts/ref-check	for i in range(70 if not quick else 20):	for i in range(7 if not quick else 2):	件数の固定 ref-check\.total
 hm-ledger-norule-rule	H16	bash scripts/rule-ledger	docs/ssot.md	| 箇所 | 中身 | 見立て |	| 箇所 | 中身（必ず全量を走らせよ） | 見立て |	「規則なし」と宣言しているが、規則らしい文がある
+hm-auto-unwired	H20	bash scripts/rule-lint	scripts/agent-check	run scripts/auto-mutation --list	# run scripts/auto-mutation --list	\[agent-wired-auto-mutation\]
+hm-auto-ci-no-push	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	  push:	  schedule:	\[ci-auto-mutation-on-push\]
+hm-auto-ci-fixed-seed	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	--seed "$((16#${GITHUB_SHA:0:7}))"	--seed 1	\[ci-auto-mutation-sample\]
+hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	bash scripts/auto-mutation --all -j 4	bash scripts/auto-mutation --sample 1 -j 4	\[ci-auto-mutation-all\]
+hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates

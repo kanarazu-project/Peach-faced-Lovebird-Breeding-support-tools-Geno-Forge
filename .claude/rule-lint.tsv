@@ -72,3 +72,8 @@ agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$
 ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$
 ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: (9\d|[1-9]\d\d)\s*$
+# 機械的に作った誤り（scripts/auto-mutation。核契約 H20）: 検証入口は台帳の照合を呼び、CI は push のたびに標本を当て、全数を分割で走らせる
+agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$
+ci-auto-mutation-on-push	require	.github/workflows/auto-mutation.yml	^\s+push:\n\s+branches: \[main\]
+ci-auto-mutation-sample	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --sample 40 --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)" -j 4\s*$
+ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/6\s*$

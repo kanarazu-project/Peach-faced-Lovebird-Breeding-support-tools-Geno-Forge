@@ -10,7 +10,8 @@
 #   誤りの id は「関数名・行の文字列・行の中の何番目の一致か・書き換え後」から作る（行番号がずれても変わらない）。
 # 使い方:  scripts/auto-mutation --sample 40 --seed <整数>    無作為に 40 個（CI は種をコミットから作る）
 #          scripts/auto-mutation --all [--shard i/n]          全部（数時間。分割して走らせる）
-#          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒）
+#          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒。検証入口が呼ぶ）
+#          scripts/auto-mutation --only <id>                  その誤り 1 個だけを当てる
 #          [-j 並列数] [--stage php] （php-test までで止める。すり抜けの候補を速く数えるとき） [--out 結果.json]
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
@@ -59,12 +60,23 @@ known = {c['id'] for c in cands}
 for mid in ledger:
     if mid not in known: ng.append(f'NG   {table}: 台帳の誤り {mid} が、いまの genetics.php から作れない（その行が変わった。台帳から消すか、新しい id で分類し直す）')
 if '--list' in args:
+    # 件数の固定（.claude/pins.tsv）: 誤りの総数と、台帳の分類ごとの件数。穴（gap）が黙って増えない・誤りの型を黙って減らせない
+    pins = {}
+    for line in open('.claude/pins.tsv', encoding='utf-8'):
+        c = line.rstrip('\n').split('\t')
+        if len(c) >= 2 and not line.startswith('#'): pins[c[0]] = c[1]
+    for key, actual in [('auto-mutation.candidates', len(cands))] + [(f'auto-mutation.{k}', sum(v.startswith(k + ':') for v in ledger.values())) for k in ('equivalent', 'unused', 'gap')]:
+        if pins.get(key) != str(actual):
+            ng.append(f'NG   auto-mutation: 件数の固定 {key}: 固定 {pins.get(key, "（表に無い）")}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す）')
     if ng: print('\n'.join(ng)); sys.exit(1)
     print(f'OK   auto-mutation --list: 機械的に作れる誤り {len(cands)} 個（同じ行が重なって外したもの {len(dup)} 個）。台帳 {len(ledger)} 個はすべて実在する'
           f'（同じ意味 {sum(v.startswith("equivalent:") for v in ledger.values())}・使っていない {sum(v.startswith("unused:") for v in ledger.values())}・穴 {sum(v.startswith("gap:") for v in ledger.values())}）')
     sys.exit(0)
 pick = list(cands)
-if '--all' not in args:
+if opt('--only'):
+    pick = [c for c in cands if c['id'] == opt('--only')]
+    if not pick: print(f'NG   auto-mutation: 誤り {opt("--only")} が、いまの genetics.php から作れない'); sys.exit(1)
+elif '--all' not in args:
     n = int(opt('--sample', '40')); rng = random.Random(int(opt('--seed', '1')))
     pick = rng.sample(cands, min(n, len(cands)))
 if opt('--shard'):

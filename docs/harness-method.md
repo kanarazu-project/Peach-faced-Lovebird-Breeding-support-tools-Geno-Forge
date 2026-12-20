@@ -92,6 +92,8 @@
   証拠にならない。演算子・定数を機械的に 1 か所書き換えた誤りを無作為に 60 個当てたところ、18 個がすり抜けた。読んで3つに分ける：
   意味が変わらない書き換え（11 個）・使っていないコード（2 個）・試験の穴（3 個。回帰テストで固定し、その誤りを登録する）。
   道具（PHP なら Infection、JS なら Stryker、Python なら mutmut）は同じことを全箇所でやる。入れていない（依存を足さない方針のため）。
+  代わりに `scripts/auto-mutation` を常設した：全数を1度当ててすり抜けを台帳に分類し、以後は push のたびに、コミットから作った種で標本を当てる。
+  台帳に無いすり抜けは不合格。「全部検出」ではなく「すり抜けは全部、理由つきで名前が付いている」を保つ。
 
 ### A-5. 多観点・範囲分割の敵対レビュー
 
@@ -242,6 +244,7 @@
 | 件数と例外の固定 | `.claude/pins.tsv`（各検査が自分の件数を照合する） |
 | 規則の台帳 | `.claude/rule-ledger.tsv` ＋ `scripts/rule-ledger`（check・judgment・norule） |
 | ハーネスの変異 | `.claude/harness-mutations.tsv` ＋ `scripts/harness-mutation` |
+| 機械的に作った誤り | `scripts/auto-mutation` ＋ `.claude/auto-mutants.tsv`（すり抜けた誤りの台帳）＋ `.github/workflows/auto-mutation.yml` |
 | 単一入口 | `scripts/agent-check` |
 | 文書の数字・一覧の照合と自己修復 | `scripts/doc-check`（431 件）・`--fix` |
 | 関門 | `.claude/hooks/post-edit-check.sh`（編集直後）・`.githooks/pre-commit`・`.claude/hooks/session-check.sh`（開始時の自己修復） |
