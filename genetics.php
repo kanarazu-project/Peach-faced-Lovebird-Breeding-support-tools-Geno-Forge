@@ -423,6 +423,9 @@ final class AgapornisLoci
         $other = self::VIOLET_LOOKALIKES[$mine['dark'] . '|' . $mine['violet']] ?? null;
         return $other === null ? null : [$mine, $other];
     }
+    /** 家系図の子の数の上限（家族推定が受け付ける数。画面の家系図は GENOTYPE_DATA.maxOffspring として同じ値を使う） */
+    public const MAX_OFFSPRING = 30;
+
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
     public const DARKNESS_TO_DARK = ['sf' => 'Dd', 'df' => 'DD'];
 
@@ -912,6 +915,7 @@ final class AgapornisLoci
             'uiKeys' => array_column(self::UI_GENOTYPE_LOCI, 'source', 'key'),
             'darknessByDark' => $darknessByDark,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
+            'maxOffspring' => self::MAX_OFFSPRING,
             'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
         ];
         // 羽色名 → もう一方の読み方のダーク・バイオレット（violetLookalike。登録画面の羽色の照合が、両方の読み方を受け付けるため）。
@@ -2184,6 +2188,12 @@ class FamilyEstimatorV3
             $familyMap['offspring'] = is_array($familyMap['offspring']) ? array_filter($familyMap['offspring'], 'is_array') : [];
         }
         if (empty($familyMap)) return ['error' => '家系図データが空です'];
+        // 子の数の上限（画面の家系図と同じ。AgapornisLoci::MAX_OFFSPRING）。座位ごとの重みは子1羽ごとに 1/2〜1/32 倍になるので、
+        // 子が数百羽あると倍精度の下限を割って 0 になり、成り立つ家系図を「矛盾」と返していた（緑 × アクアに子 1,100 羽）。
+        // 上限を超える入力は計算せず、上限を伝える（誤った結論を返さない）
+        if (count($familyMap['offspring'] ?? []) > AgapornisLoci::MAX_OFFSPRING) {
+            return ['error' => '子は ' . AgapornisLoci::MAX_OFFSPRING . ' 羽までです（Too many offspring: the limit is ' . AgapornisLoci::MAX_OFFSPRING . '）'];
+        }
         $this->familyMap = $familyMap;
         $this->targetPosition = $targetPosition;
         $this->targetBird = $this->getBirdAt($targetPosition);

@@ -940,7 +940,9 @@ const FamilyMap = {
     addOffspring() {
         if (!this.data.offspring) this.data.offspring = [];
         const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        if (this.data.offspring.length >= 30) { alert(isJa ? '子供は最大30羽までです' : 'Maximum 30 offspring'); return; }
+        // 上限は正本（genetics.php の AgapornisLoci::MAX_OFFSPRING。GENOTYPE_DATA.maxOffspring）。家族推定も同じ上限で受け付ける
+        const maxOffspring = (GenoData.data() || {}).maxOffspring;
+        if (this.data.offspring.length >= maxOffspring) { alert(isJa ? `子供は最大${maxOffspring}羽までです` : `Maximum ${maxOffspring} offspring`); return; }
         this.data.offspring.push({ sex: 'male', name: '', phenotype: {}, tentativeGeno: {} });
         this.renderUI();
         const idx = this.data.offspring.length - 1;

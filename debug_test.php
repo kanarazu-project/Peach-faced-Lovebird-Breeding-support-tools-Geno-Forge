@@ -2226,6 +2226,34 @@ if ($runTests) {
         return [$ok, $ok ? count($got) . ' values; the result cards use displayPercent' : json_encode([$got, $bad, $wired])];
     });
 
+    // Test 22-11e: 子の数の上限。上限までは正しく計算し、超える入力は計算せずに上限を伝える（桁落ちで「矛盾」と言わない）。
+    // 以前は上限が画面にしか無く、家族推定は緑 × アクアに緑とアクアの子 1,100 羽を入れると、成り立つ家系図を矛盾として返していた。
+    $reg('Family inference: the offspring limit is enforced on the server, and a full-size family is computed without underflow', function () use ($locusOf) {
+        $bird = fn($sex, $color) => ['sex' => $sex, 'phenotype' => ['baseColor' => $color], 'genotype' => []];
+        $family = function (int $n) use ($bird) {
+            $m = ['sire' => $bird('male', 'green'), 'dam' => $bird('female', 'aqua'), 'offspring' => []];
+            for ($i = 0; $i < $n; $i++) $m['offspring'][] = $bird($i % 2 ? 'male' : 'female', $i % 3 ? 'green' : 'aqua');
+            return (new FamilyEstimatorV3())->estimate($m, 'sire');
+        };
+        $max = AgapornisLoci::MAX_OFFSPRING;
+        $full = $family($max); $over = $family($max + 1); $huge = $family(1100);
+        $pb = $locusOf($full['loci'] ?? [], 'parblue');
+        // アクアのスプリット（野生型アレル + アクアのアレル）。表記は正本から組み立てる
+        $data = AgapornisLoci::genotypeData();
+        $aqua = $data['byColor']['aqua']['male']['parblue'];
+        $carrier = AgapornisLoci::canonicalGenotype('parblue', AgapornisLoci::wildAllele('parblue') . $data['loci']['parblue']['genotypes'][$aqua]['alleles'][0]);
+        $checks = [
+            'the limit is exposed to the page' => (AgapornisLoci::genotypeData()['maxOffspring'] ?? null) === $max && $max >= 30,
+            'the page reads the limit from the injected data (no number of its own)' => strpos((string)file_get_contents(__DIR__ . '/family.js'), 'offspring.length >= 30') === false
+                && strpos((string)file_get_contents(__DIR__ . '/family.js'), '(GenoData.data() || {}).maxOffspring') !== false,
+            'a family at the limit is computed: sire is split aqua for certain, no contradiction' => empty($pb['inconsistent']) && ($pb['topGenotype'] ?? null) === $carrier && (float)($pb['topProbability'] ?? 0) === 100.0,
+            'one more than the limit: an error, no result' => isset($over['error']) && !isset($over['loci']),
+            '1,100 offspring: an error, not a false contradiction' => isset($huge['error']) && !isset($huge['loci']),
+        ];
+        $bad = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
