@@ -4249,8 +4249,6 @@ if ($runTests) {
         $albsOk = AgapornisLoci::albsClass('violet_green') === 'Violet Green - All' && AgapornisLoci::albsClass('violet_pied_dom_darkgreen') === 'Pied Violet Green - All'
             && AgapornisLoci::albsClass('opaline_violet_olive') === 'Opaline Violet Green - All'
             && AgapornisLoci::albsClass('violet_edged_green') === null && AgapornisLoci::albsClass('df_violet_green') === null;
-        // 9. ラッシングの cis/trans の割合は娘あたりと明示し、全ヒナあたりはその半分
-        $cisInfo = (new PathFinder())->findPath('cinnamon_ino_green')['linkage']['Z_linked']['cisAdvantage'] ?? [];
         // 10. 色名: 定義の名前と generateColorName の名前が、全色で同じ語順（ALBS の出陳名の語順。Violet Edged・Dominant Pied Cinnamon など）
         $nameDiff = [];
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $ck => $def) {
@@ -4260,8 +4258,6 @@ if ($runTests) {
         $checks = [
             'colour names: every definition has the same word order as the generated name' => $nameDiff === [],
             'ALBS: single-factor violet green colours have the ALBS classes the list has' => $albsOk,
-            'lacewing cis/trans shares say they are per daughter; per chick is half' => ($cisInfo['basis'] ?? '') === 'daughters'
-                && abs(($cisInfo['cisExpectedRatioAllChicks'] ?? 0) * 2 - ($cisInfo['cisExpectedRatio'] ?? -1)) < 1e-9,
             'offspring splits: dominant pied is not a split, a parblue split is listed' => $pidomSplits === [] && $aqSplits === [$aq],
             'split possibilities: none at a locus the bird shows as homozygous (lutino, aqua, edged)' =>
                 !array_intersect($poss('lutino'), AgapornisLoci::splitGenotype('ino', $byColour['pallid_green']['male']['ino']))

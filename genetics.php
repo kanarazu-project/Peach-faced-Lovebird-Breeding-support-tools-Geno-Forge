@@ -5451,7 +5451,6 @@ class PathFinder
             'requiredLoci' => $required,
             'needsLinkage' => true,
             'recombination' => $recombInfo,
-            'cisAdvantage' => $this->calculateCisAdvantage($required),
             'note' => 'Cis配置個体を優先使用すると効率的',
         ];
     }
@@ -5492,61 +5491,6 @@ class PathFinder
         }
 
         return $info;
-    }
-
-    /**
-     * Cis配置の効率優位性を計算
-     *
-     * @return array Cis vs Trans の期待羽数比較
-     */
-    private function calculateCisAdvantage(array $required): array
-    {
-        $loci = array_keys($required);
-
-        // Lacewing (cin + ino) の場合
-        if (in_array('cinnamon', $loci) && in_array('ino', $loci) && !in_array('opaline', $loci)) {
-            $rate = AgapornisLoci::RECOMBINATION_RATES['cinnamon-ino'] ?? 0.03;
-            $cisProb = (1 - $rate) / 2 * 100;  // 片方のメス子 48.5%
-            $transProb = $rate / 2 * 100;       // 組み換え必要 1.5%
-
-            // 割合と羽数は「娘」あたり（娘は父の Z をそのまま受け取る。息子には出ない）。全ヒナあたりはその半分
-            return [
-                'basis' => 'daughters',
-                'cisExpectedRatio' => $cisProb,
-                'transExpectedRatio' => $transProb,
-                'cisExpectedRatioAllChicks' => $cisProb / 2,
-                'transExpectedRatioAllChicks' => $transProb / 2,
-                'cisExpectedOffspring' => round(100 / $cisProb, 1),
-                'transExpectedOffspring' => round(100 / $transProb, 1),
-                'efficiencyRatio' => round((100 / $transProb) / (100 / $cisProb), 1),
-                'note' => sprintf(
-                    'Cis: 娘の %.1f%%（全ヒナの %.2f%%、娘 %.1f 羽に1羽）, Trans: 娘の %.1f%%（全ヒナの %.2f%%、娘 %.0f 羽に1羽）',
-                    $cisProb, $cisProb / 2, 100 / $cisProb, $transProb, $transProb / 2, 100 / $transProb
-                ),
-            ];
-        }
-
-        // その他の組み合わせ（汎用計算）
-        // 最も強い連鎖ペアを使用
-        if (in_array('cinnamon', $loci) && in_array('ino', $loci)) {
-            $rate = AgapornisLoci::RECOMBINATION_RATES['cinnamon-ino'];
-        } elseif (in_array('ino', $loci) && in_array('opaline', $loci)) {
-            $rate = AgapornisLoci::RECOMBINATION_RATES['ino-opaline'];
-        } elseif (in_array('cinnamon', $loci) && in_array('opaline', $loci)) {
-            $rate = AgapornisLoci::RECOMBINATION_RATES['cinnamon-opaline'];
-        } else {
-            $rate = 0.50; // 独立分離
-        }
-
-        $cisProb = (1 - $rate) * 50;
-        $transProb = $rate * 50;
-
-        return [
-            'basis' => 'daughters',
-            'cisExpectedRatio' => $cisProb,
-            'transExpectedRatio' => $transProb,
-            'note' => 'Cis配置が効率的',
-        ];
     }
 
     /**
