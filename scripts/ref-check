@@ -954,7 +954,7 @@ def cf_candidates(g, sex):
     if looks['parblue'] is None and looks['ino'] != ('ino', 'ino') and looks['dark'] == ('D', 'D') and looks['violet'] is None: cand['violet'] = None
     return cand, ref_lookalike(looks)
 CFAM_BIRDS, CFAM_REQ = [], {}
-for i in range(70 if not quick else 24):
+for i in range(200 if not quick else 24):
     active = rng.sample(list(LOCI), rng.choice([1, 2, 2, 3]))
     # 4 件に 1 件は、ダークとバイオレットを必ず動かす（紛れる見た目の個体がいる家系を十分に作る）
     if i % 4 == 1: active = ['dark', 'violet'] + rng.sample([l for l in LOCI if l not in ('dark', 'violet', 'ino')], rng.choice([0, 1]))
@@ -1411,7 +1411,7 @@ for fid, (locus, alleles, sl, people, joint, target, tg, shown) in CFAM.items():
     check('E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない', {k for k, v in gotk.items() if v > 0} == {k for k, v in exp.items() if v > 0},
           f'{fid} 対象 {target}: 本番 {sorted(gotk)} / 参照 {sorted(exp)} ／ {shown}')
 check('E2. 羽色の家系: 照合の対象が足りている（家系・観察・決まる例・決まらない例・伴性の座位・紛れる見た目の組）',
-      cf_stats['families'] >= (30 if quick else 100) and cf_stats['observed'] >= 3 * cf_stats['families'] and cf_stats['decided'] >= 10 and cf_stats['open'] >= 10 and cf_stats['sexlinked'] >= 5 and cf_stats['joint'] >= (4 if quick else 12), str(dict(cf_stats)))
+      cf_stats['families'] >= (30 if quick else 300) and cf_stats['observed'] >= 3 * cf_stats['families'] and cf_stats['decided'] >= 10 and cf_stats['open'] >= 10 and cf_stats['sexlinked'] >= 5 and cf_stats['joint'] >= (4 if quick else 30), str(dict(cf_stats)))
 
 # ---- 多世代: 本番の結果の子を次の親にして4世代（参照計算と照合・継承できないアレルが出ない） ----
 def row_to_input(sex, g):
