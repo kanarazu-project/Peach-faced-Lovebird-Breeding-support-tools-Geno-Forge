@@ -17,7 +17,7 @@ hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limit
 hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };	\[php74-no-match\]
 hm-hookspath-repair	H9	git config --unset core.hooksPath; echo '{}' | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-check.sh >/dev/null; test "$(git config --get core.hooksPath)" = .githooks	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks &&	true &&	-
 hm-readme-fix	H9	sed -i 's/^| genetics.php | [0-9,]* |/| genetics.php | 1 |/' README.md && bash scripts/doc-check --fix >/dev/null && bash scripts/doc-check >/dev/null	scripts/doc-check	if [ "${1:-}" = "--fix" ]; then	if false; then	-
-hm-precommit-index	H11	cp app.js app.js.orig; echo 'var r = RECOMBINATION_RATES[key] || .3;' >> app.js; git add app.js; cp app.js.orig app.js; rm app.js.orig; ! bash .githooks/pre-commit	.githooks/pre-commit	  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	  bash scripts/rule-lint "${files[@]}" || rc=1	-
+hm-precommit-index	H11	cp app.js app.js.orig; echo 'var r = RECOMBINATION_RATES[key] || .3;' >> app.js; git add app.js; cp app.js.orig app.js; rm app.js.orig; ! bash .githooks/pre-commit	.githooks/pre-commit	git checkout-index -a --prefix="$staged/" || exit 1	cp -R . "$staged/" || exit 1	-
 hm-contract-malformed	H4	bash scripts/contract-check	docs/core-contract.md	| H4 | 	| H12 | 検査の欄を書き忘れた約束 | |\n| H4 | 	約束の行の形が崩れている
 hm-js-check	C13	bash scripts/js-check	genodata.js	        return i ? i.canonical : genotype;	        return genotype;	GenoData\.canonical
 hm-pedigree-check	C13	bash scripts/pedigree-check	pedigree.js	        return (idx >= 0 && list) ? list[idx] : 0;	        return (idx >= 0 && list) ? 100 : 0;	pedigree-check: \d+ 件不一致
@@ -52,3 +52,18 @@ hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS
 hm-planner-unknown-status	C3	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: reachable.length ? 'needs_generation' : 'absent',	「absent」だが
 hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (assumesUnknown.length) {	        if (false) {	の「不明」の座位
 hm-planner-pct	C20	bash scripts/js-check	planner.js	        if (percent > 1e-9 && percent < 0.05) return '<0.1';	        if (false) return '<0.1';	planner\._pct
+hm-hook-reg-session	H18	bash scripts/rule-lint	.claude/settings.json	"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-check.sh\""	"command": "true"	\[hook-registered-session\]
+hm-hook-reg-router	H18	bash scripts/rule-lint	.claude/settings.json	"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh\""	"command": "true"	\[hook-registered-router\]
+hm-hook-reg-post-edit	H18	bash scripts/rule-lint	.claude/settings.json	"matcher": "Edit|Write|MultiEdit",	"matcher": "Nothing",	\[hook-registered-post-edit\]
+hm-session-no-route-check	H18	bash scripts/rule-lint	.claude/hooks/session-check.sh	if ! out="$(bash "$root/scripts/route-check" 2>&1)"; then	if ! out="$(true)"; then	\[session-calls-route-check\]
+hm-session-no-repair	H18	bash scripts/rule-lint	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks && echo	true && echo	\[session-repairs-hookspath\]
+hm-install-hooks-empty	H18	bash scripts/rule-lint	scripts/install-hooks	git config core.hooksPath .githooks && echo	true && echo	\[install-hooks-sets-path\]
+hm-precommit-no-route	H18	bash scripts/rule-lint	.githooks/pre-commit	bash "$staged/scripts/route-check" >/dev/null || {	true || {	\[precommit-route-check\]
+hm-precommit-lint-commented	H18	bash scripts/rule-lint	.githooks/pre-commit	  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	  # (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	\[precommit-rule-lint\]
+hm-precommit-ssot-swallowed	H18	bash scripts/rule-lint	.githooks/pre-commit	bash scripts/ssot-literal-check "${files[@]}") || rc=1	bash scripts/ssot-literal-check "${files[@]}") || true	\[precommit-ssot-literal\]
+hm-precommit-exit-zero	H18	bash scripts/rule-lint	.githooks/pre-commit	  exit "$rc"	  exit 0	\[precommit-exits-rc\]
+hm-agent-swallow-rule	H18	bash scripts/rule-lint	scripts/agent-check	out="$(bash "$@" 2>&1)" || rc=1	out="$(bash "$@" 2>&1)" || true	\[agent-propagates-failure\]
+hm-agent-exit-zero	H18	bash scripts/rule-lint	scripts/agent-check	exit "$rc"	exit 0	\[agent-exits-rc\]
+hm-ci-no-pull-request	H18	bash scripts/rule-lint	.github/workflows/verify.yml	  pull_request:	  workflow_dispatch:	\[ci-on-pull-request\]
+hm-ci-mutation-short-timeout	H18	bash scripts/rule-lint	.github/workflows/mutation.yml	timeout-minutes: 90	timeout-minutes: 5	\[ci-mutation-timeout\]
+hm-agent-fail-swallowed	H18	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "NG   stub"; exit 1\\n' > scripts/js-check; bash scripts/agent-check >/dev/null 2>&1; test $? -ne 0 || { echo 'FAIL-SWALLOWED: 検査が落ちたのに agent-check が合格した'; exit 1; }	scripts/agent-check	out="$(bash "$@" 2>&1)" || rc=1	out="$(bash "$@" 2>&1)" || true	FAIL-SWALLOWED

@@ -56,3 +56,19 @@ agent-skip-gate	require	scripts/agent-check	^if \[ "\$skipped" -eq 1 \]; then$
 agent-call-form	forbid	scripts/agent-check	^(?!run scripts/[a-z-]+(\s|$)|\s*#).*\bscripts/
 # 確率の表示は GeneticsCalculator::displayPercent / BreedingPlanner._pct を通す（0 より大きい確率を 0.0% と書かない。核契約 C20）
 calc-percent-display	forbid	index.php	number_format\(\$probValue
+# 土台そのもの（メソッド v1.7 §6・#33）: hook の登録・自己監査の呼び出し・pre-commit の検査・検証入口の終了コード・CI の起動条件は、消しても
+# ほかの検査が何も言わなかった（2026-12-20 に写しの上で壊して確かめた）。注釈でない行で固定する（核契約 H18）
+hook-registered-session	require	.claude/settings.json	"SessionStart":\s*\[[^\]]*hooks/session-check\.sh
+hook-registered-router	require	.claude/settings.json	"UserPromptSubmit":\s*\[[^\]]*hooks/skill-router\.sh
+hook-registered-post-edit	require	.claude/settings.json	"PostToolUse":\s*\[[^\]]*"matcher":\s*"Edit\|Write\|MultiEdit"[^\]]*hooks/post-edit-check\.sh
+session-calls-route-check	require	.claude/hooks/session-check.sh	^if ! out="\$\(bash "\$root/scripts/route-check" 2>&1\)"; then$
+session-repairs-hookspath	require	.claude/hooks/session-check.sh	^\s+git -C "\$root" config core\.hooksPath \.githooks && echo
+install-hooks-sets-path	require	scripts/install-hooks	^git config core\.hooksPath \.githooks && echo
+precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route-check" >/dev/null \|\| \{ .*rc=1; \}$
+precommit-rule-lint	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/rule-lint "\$\{files\[@\]\}"\) \|\| rc=1$
+precommit-ssot-literal	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/ssot-literal-check "\$\{files\[@\]\}"\) \|\| rc=1$
+precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$
+agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$
+agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$
+ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$
+ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: (9\d|[1-9]\d\d)\s*$
