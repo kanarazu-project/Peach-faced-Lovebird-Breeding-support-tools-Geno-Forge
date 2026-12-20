@@ -1,5 +1,6 @@
 <?php
 require_once 'readme_lang.php';
+require_once 'genetics.php';   // 子の数の上限（AgapornisLoci::MAX_OFFSPRING）を正本から引く
 $lang = getReadmeLang();
 ?>
 <!DOCTYPE html>
@@ -258,7 +259,11 @@ php -S localhost:8000</code></pre>
 <li><?= rt('logic_family_3') ?></li>
 <li><?= rt('logic_family_4') ?></li>
 <li><?= rt('logic_family_5') ?></li>
+<li><?= str_replace('{n}', (string)AgapornisLoci::MAX_OFFSPRING, rt('logic_family_6')) ?></li>
 </ul>
+
+<h3><?= rt('logic_display_h') ?></h3>
+<p><?= rt('logic_display') ?></p>
 
 <h3><?= rt('logic_mingen_h') ?></h3>
 <p><?= rt('logic_mingen') ?></p>
