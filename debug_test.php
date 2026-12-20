@@ -2577,6 +2577,107 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([count($rows), $wantN, array_sum($rows), $wantSum, $cut['omitted'] ?? null, $draft, $phaseCodes, $brokenFill]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11j: 機械的に作った誤りの台帳の穴（家族推定）。事前分布への依存の印・性別が不明の子・記録の読み方・確定と助言の境界・
+    //   試し交配の文言の選び方・注釈。期待値は手計算（各項目の注釈）
+    $reg('Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed', function () {
+        $d = AgapornisLoci::genotypeData();
+        $wa = fn(string $l) => AgapornisLoci::wildAllele($l);
+        $mut = fn(string $l, string $colour) => array_values(array_filter($d['loci'][$l]['genotypes'][$d['byColor'][$colour]['male'][$l]]['alleles'], fn($a) => $a !== $wa($l)))[0];
+        $split = fn(string $l, string $colour) => AgapornisLoci::canonicalGenotype($l, $wa($l) . $mut($l, $colour));
+        $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']; $zw = array_combine($Z, array_map($wa, $Z));
+        $rec = fn(?string $sex, ?string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => $colour ? ['baseColor' => $colour] : [], 'genotype' => $g];
+        $kids = fn(int $n, string $c = 'green') => array_map(fn($i) => $rec($i % 2 ? 'male' : 'female', $c), range(1, $n));
+        $est = fn(array $m, string $t) => (new FamilyEstimatorV3())->estimate($m, $t);
+        $row = fn(array $r, string $l) => array_values(array_filter($r['loci'], fn($x) => $x['locusKey'] === $l))[0];
+        $cands = fn(array $r, string $l) => array_map('floatval', array_column($row($r, $l)['candidates'], 'probability', 'genotype'));
+        $tb = fn(array $r) => array_map(fn($t) => [$t['locus'], $t['recommendationKey'], $t['params']['genotype'] ?? null], $r['testBreedings']);
+        $dw = AgapornisLoci::wildGenotype('dilute'); $dil = $split('dilute', 'dilute_green');
+        $conf = fn(string $sex, string $g) => $rec($sex, 'green', ['dilute' => $g, $U => []]);   // ダイリュートの遺伝子型を確かめた記録
+        // (1) 個体でない欄（文字列）は、子の欄の後ろにあっても「いない」として読む
+        $withJunk = $est(['offspring' => [$rec('male', 'green')], 'sire' => $rec('male', 'green'), 'dam' => 'junk'], 'sire');
+        $without = $est(['offspring' => [$rec('male', 'green')], 'sire' => $rec('male', 'green')], 'sire');
+        // (2) 事前分布への依存の印（一番の候補が入れ替わるか、その確率が 10 ポイントより大きく動く）。
+        //     グリーンのオス × ダイリュートのメス、グリーンの子 n 羽: 父が ++ の確率は、等頻度なら 1/(1 + 2/2^n)、まれなら 1/(1 + (2/9)/2^n)。
+        //     n=3: 80.0 → 97.3（17.3 動く: 印あり）。n=4: 88.9 → 98.6（9.7: 印なし）
+        $sens = fn(int $n) => $row($est(['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'dilute_green'), 'offspring' => $kids($n)], 'sire'), 'dilute');
+        //     ちょうど 10.0 ポイント: 父（羽色なし）の父はグリーン（創始個体）・父の母と母は +dil と確かめた記録、グリーンの子 2 羽。
+        //     父の父が dil を渡す確率 q は等頻度 1/3・まれ 1/11。父は ++ (1-q)/2・+dil 1/2・dildil q/2、子の尤度は 1・9/16・1/4 → ++ は 50.8 と 60.8
+        $ten = $row($est(['sire' => $rec('male', null), 'sire_sire' => $rec('male', 'green'), 'sire_dam' => $conf('female', $dil), 'dam' => $conf('female', $dil), 'offspring' => $kids(2)], 'sire'), 'dilute');
+        // (3) 性別が不明の子の性別は、ほかの伴性座位から決まる。グリーンの両親にオパーリンの子（メスに決まる）:
+        //     父のシナモンは ++ 1/4 × 1 と +cin 1/2 × 1/2 で半々、ino は ++ 1/9・+pld 2/9 × 1/2・+ino 2/9 × 1/2 で 1/3 ずつ
+        $green = ['sire' => $rec('male', 'green'), 'dam' => $rec('female', 'green')];
+        $e1 = $est($green + ['offspring' => [$rec(null, 'opaline_green')]], 'sire');
+        //     ino が矛盾している家系図（グリーンのメスからルチノーの息子）でも、オパーリンの証拠で性別を決める（シナモンは上と同じ半々）
+        $e2 = $est($green + ['offspring' => [$rec('male', 'lutino'), $rec(null, 'opaline_green')]], 'sire');
+        //     どちらの性別でも成り立たない座位（父の ino は野生型と確かめた記録、子はルチノー）があっても、ほかの座位は計算できる
+        $inoWild = ['ino' => AgapornisLoci::wildGenotype('ino', 'male'), $U => []];
+        $e3 = null; $e3err = '';
+        try { $e3 = $est(['sire' => $rec('male', 'green', $inoWild), 'dam' => $rec('female', 'green'), 'offspring' => [$rec(null, 'lutino')]], 'dam'); } catch (\Throwable $e) { $e3err = $e->getMessage(); }
+        //     ino はメス・オパーリンの記録（アレル2つ）はオス、と食い違う子: 性別の証拠が無いのと同じ半々で読む。
+        //     父のシナモン: ++ 1/4 × 1、+cin 1/2 × (1/2 × 1 + 1/2 × 1/2) → 40 : 60
+        $e4 = null; $e4err = '';
+        try { $e4 = $est($green + ['offspring' => [$rec(null, 'lutino', ['opaline' => $split('opaline', 'opaline_green')])]], 'sire'); } catch (\Throwable $e) { $e4err = $e->getMessage(); }
+        // (4) 記録の読み方
+        $inoA = $mut('ino', 'lutino'); $henIno = $d['byColor']['lutino']['female']['ino'];
+        $o1 = $est(['sire' => $rec('male', 'green', ['ino' => '', 'Z_linked' => ['Z1' => ['ino' => $inoA] + $zw, 'Z2' => $zw]])], 'sire');   // 欄は空文字、ハプロタイプに ino
+        $o2 = $est(['dam' => $rec('female', null, ['ino' => $d['byColor']['lutino']['male']['ino'], $U => []])], 'dam');   // メスのホモ表記 → ヘミ接合
+        $o3 = $est(['dam' => $rec('female', null, ['ino' => $split('ino', 'lutino'), $U => []])], 'dam');                  // メスにヘテロの表記 → 無効
+        $o4 = $est(['sire' => $rec('male', null, ['ino' => $henIno, $U => []])], 'sire');                                    // オスにヘミ接合の表記 → 無効
+        // (5) 境界。99.0%: 父の両親は ++ と +dil（確かめた記録）→ 父は半々。母は +dil、グリーンの子 16 羽 → ++ = 1 / (1 + (3/4)^16) = 99.0%（確定）
+        $g99 = $row($est(['sire' => $rec('male', 'green'), 'sire_sire' => $conf('male', $dw), 'sire_dam' => $conf('female', $dil), 'dam' => $conf('female', $dil), 'offspring' => $kids(16)], 'sire'), 'dilute');
+        //     90.0%: グリーンの両親、グリーンの娘 4 羽と息子（対象）。父が ino 座位のヘテロである確率は 4/16 ÷ (1 + 4/16) = 0.2、息子は ++ が 1 - 0.2/2 = 90.0%。
+        //     90% 以上なので、ino の試し交配は勧めない（候補は 3 つ残っている）
+        $r90 = $est($green + ['offspring' => array_merge([$rec('male', 'green')], array_fill(0, 4, $rec('female', 'green')))], 'offspring_0');
+        // (6) 試し交配の文言と注釈。羽色の無いオス: 全座位が開いている
+        $blank = $est(['sire' => $rec('male', null)], 'sire');
+        $wantTb = [];
+        foreach (AgapornisLoci::LOCI as $l => $cfg) {
+            $m = array_values(array_filter(array_map('strval', array_keys($cfg['alleles'])), fn($a) => $a !== $wa($l)));
+            if (!empty($cfg['sex_linked'])) $wantTb[] = [$l, 'tb_sl_male', null];
+            elseif (in_array($cfg['type'], ['AD', 'AID'], true)) $wantTb[] = [$l, $l === 'violet' ? 'tb_dominant_violet' : 'tb_dominant', null];
+            else $wantTb[] = [$l, 'tb_recessive', $d['loci'][$l]['byAlleles'][$m[count($m) - 1] . '|' . $m[count($m) - 1]]];   // 劣性: 変異アレルのホモと交配（パーブルーは一番の候補のアレル）
+        }
+        $hen = $est(['dam' => $rec('female', null)], 'dam');
+        $dg = $est(['sire' => $rec('male', 'darkgreen')], 'sire');
+        $sexLinked = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => !empty($c['sex_linked'])));
+        $note = fn(string $l) => "$l: 複数の可能性あり（テスト交配推奨）";
+        $est2 = (new GenotypeEstimator())->estimate('male', 'aqua', 'black', 'none');
+        $checks = [
+            'a non-bird entry after the offspring entry is ignored' => isset($withJunk['loci']) && $withJunk['loci'] === $without['loci'],
+            'prior-sensitive: same top candidate moving 17.3 points is marked, 9.7 points is not' =>
+                [(float)$sens(3)['topProbability'], $sens(3)['priorSensitive'], (float)$sens(4)['topProbability'], $sens(4)['priorSensitive']] === [80.0, true, 88.9, false],
+            'prior-sensitive: exactly 10.0 points (50.8 -> 60.8) is not more than 10' => (float)$ten['topProbability'] === 50.8 && $ten['priorSensitive'] === false,
+            'unknown-sex chick fixed as a hen by opaline: sire cinnamon 50 / 50, ino a third each' =>
+                $cands($e1, 'cinnamon') === [AgapornisLoci::wildGenotype('cinnamon', 'male') => 50.0, $split('cinnamon', 'cinnamon_green') => 50.0] && array_values($cands($e1, 'ino')) === [33.3, 33.3, 33.3],
+            'sex evidence skips a contradictory locus and still uses the next one' =>
+                !empty($row($e2, 'ino')['inconsistent']) && array_values($cands($e2, 'cinnamon')) === [50.0, 50.0],
+            'a locus impossible for both sexes does not stop the other loci' => $e3 !== null && !empty($row($e3, 'ino')['inconsistent']) && (float)$row($e3, 'cinnamon')['topProbability'] === 100.0,
+            'sex evidence that cancels out (hen by ino, cock by the opaline record) falls back to half and half: sire cinnamon 60 / 40' =>
+                $e4 !== null && $cands($e4, 'cinnamon') === [$split('cinnamon', 'cinnamon_green') => 60.0, AgapornisLoci::wildGenotype('cinnamon', 'male') => 40.0],
+            'record: an empty locus field falls back to the haplotypes' => $cands($o1, 'ino') === [$split('ino', 'lutino') => 100.0],
+            'record: homozygous notation of a hen is read as hemizygous' => $cands($o2, 'ino') === [$henIno => 100.0] && !$o2['inputIssues'],
+            'record: heterozygous notation of a hen is reported and not used' =>
+                array_column($o3['inputIssues'], 'locus') === ['ino'] && count($cands($o3, 'ino')) === 3 && empty($row($o3, 'ino')['inconsistent']),
+            'record: hemizygous notation of a cock is reported and not used' =>
+                array_column($o4['inputIssues'], 'locus') === ['ino'] && count($cands($o4, 'ino')) === 6 && empty($row($o4, 'ino')['inconsistent']),
+            'boundary: 99.0% is confirmed' => (float)$g99['topProbability'] === 99.0 && $g99['isConfirmed'] === true,
+            'boundary: at 90.0% no test breeding is proposed' =>
+                (float)$row($r90, 'ino')['topProbability'] === 90.0 && count($row($r90, 'ino')['candidates']) === 3 && !in_array('ino', array_column($r90['testBreedings'], 'locus'), true),
+            'test breeding: sex-linked for a cock, non-expressing mate for dominant loci, the homozygous mutant for recessive loci' => $tb($blank) === $wantTb,
+            'test breeding: none for the sex-linked loci of a hen' => $tb($hen) === array_values(array_filter($wantTb, fn($t) => !in_array($t[0], $sexLinked, true))),
+            'test breeding: after the joint dark-or-violet advice, the other open loci still get theirs' =>
+                array_column($tb($dg), 0) === array_merge(['dark'], array_values(array_diff(array_column($tb($est(['sire' => $rec('male', 'green')], 'sire')), 0), ['dark', 'violet']))) && count($tb($dg)) === 11,
+            'notes: only loci whose top candidate is below 50% (parblue and ino of a bird without colour; 50% exactly is not below)' => $blank['notes'] === [$note('parblue'), $note('ino')],
+            'confidence: a linkage group with two open loci is reported as ignored' => $blank['confidence']['linkedGroupsIgnored'] === ['Z_linked', 'autosomal_1'],
+            'appearance estimate: an expressed locus does not stop the list of possible splits (aqua cock: 10 alleles, none of parblue)' =>
+                count($est2['splitPossibilities']) === 10 && !array_intersect(array_column($est2['splitPossibilities'], 'allele'), array_map('strval', array_keys(AgapornisLoci::LOCI['parblue']['alleles'])))
+                && in_array($mut('cinnamon', 'cinnamon_green'), array_column($est2['splitPossibilities'], 'allele'), true),
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$e3err, $e4err, $e4 ? $cands($e4, 'cinnamon') : null, $tb($blank), $blank['notes'], $cands($r90, 'ino'), $ten['topProbability'], $ten['priorSensitive']]) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
