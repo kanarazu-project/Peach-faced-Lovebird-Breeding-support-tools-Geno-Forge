@@ -6,6 +6,9 @@ JS は `index.php` が注入した定数を表として引くだけにし、PHP 
 
 ## 1. 正本と注入の経路
 
+`genetics.php` に 6 つのクラスをまとめて置くのは、SSOT の厳格な仕様である（利用者の決定、2026-12-22）。行数やクラスの数を理由に、ファイルを分ける提案・分割をするな。
+同じファイルの中でも、同じ対応表を2つ書くな（例: 座位名と入力欄名の対応は `GeneticsCalculator::LOCUS_FIELDS` だけ）。
+
 ```
 genetics.php（正本）
   AgapornisLoci        LOCI / COLOR_DEFINITIONS / ALBS_PEACHFACED_CLASSES（albsClass・internationalName）/ GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI /

@@ -87,3 +87,7 @@ ci-auto-changed-diff	require	.github/workflows/auto-mutation.yml	^\s+if git diff
 test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)
 # 画面・URL から届いた入力は、入力元の欠落を明示する fromRequest を通してから計算に渡す（核契約 C4。2026-12-22）
 calc-from-request	forbid	*.php	calculateOffspring\((?![^;\n]*fromRequest\()[^;\n]*\$_(REQUEST|GET|POST)
+# 座位名と入力欄名の対応は GeneticsCalculator::LOCUS_FIELDS だけに書く（欄名 → 座位名の逆向きの表を別に書かない。2026-12-22 に写しを1つ消した）
+locus-field-copy	forbid	*.php	'(vio|flp|flb|pidom|pirec|dil|ed|of|ph)'\s*=>\s*'(violet|fallow_pale|fallow_bronze|pied_dom|pied_rec|dilute|edged|orangeface|pale_headed)'
+# genetics.php に 6 つのクラスをまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
+ssot-six-classes	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b

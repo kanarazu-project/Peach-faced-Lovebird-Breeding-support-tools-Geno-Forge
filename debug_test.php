@@ -2911,6 +2911,10 @@ if ($runTests) {
         preg_match_all('/(?:name="|renderGenotypeSelect\(\'|FormField\w*\(\')([fm]_\w+)/', $form, $m);
         $fields = array_values(array_unique($m[1]));
         $bad = array_filter($fields, fn($k) => in_array('unknown_field:' . $k[0] . ':' . $k, $codes([$k => 'x']), true));
+        // 入力欄の名前と座位の組は、正本（LOCUS_FIELDS）と同じ
+        preg_match_all('/(?:renderGenotypeSelect|genotypeInput)\(\'[fm]_(\w+)\', \'(\w+)\'/', $form, $m2, PREG_SET_ORDER);
+        $wrong = array_filter($m2, fn($x) => (GeneticsCalculator::LOCUS_FIELDS[$x[2]] ?? null) !== $x[1]);
+        $checks['page form: field and locus pairs match LOCUS_FIELDS (' . count($m2) . '): ' . implode(',', array_column($wrong, 0))] = count($m2) === 4 * count(AgapornisLoci::LOCI) && !$wrong;
         $checks['every field of the page form is known (' . count($fields) . '): ' . implode(',', $bad)] = count($fields) >= 30 && !$bad;
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];

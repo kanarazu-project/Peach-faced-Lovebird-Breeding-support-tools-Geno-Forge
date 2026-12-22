@@ -3849,23 +3849,10 @@ class GeneticsCalculator
             }
         }
 
-        // 独立座位
-        foreach (['vio', 'flp', 'flb', 'pidom', 'pirec', 'dil', 'ed', 'of', 'ph'] as $key) {
-            if (isset($geno[$key])) {
-                $keyMap = [
-                    'vio' => 'violet',
-                    'flp' => 'fallow_pale',
-                    'flb' => 'fallow_bronze',
-                    'pidom' => 'pied_dom',
-                    'pirec' => 'pied_rec',
-                    'dil' => 'dilute',
-                    'ed' => 'edged',
-                    'of' => 'orangeface',
-                    'ph' => 'pale_headed',
-                ];
-                $mapKey = $keyMap[$key] ?? $key;
-                $result[$mapKey] = str_replace('/', '', $geno[$key]);
-            }
+        // 独立座位（欄名と座位の対応は LOCUS_FIELDS だけに書く）
+        foreach (AgapornisLoci::INDEPENDENT_LOCI as $locus) {
+            $field = self::LOCUS_FIELDS[$locus];
+            if (isset($geno[$field])) $result[$locus] = str_replace('/', '', $geno[$field]);
         }
 
         return $result;
