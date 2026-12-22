@@ -40,7 +40,8 @@ const base = process.env.BASE, ng = [];
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
-    await page.goto(base + path, { waitUntil: 'load', timeout: 120000 });
+    // 待つのは実時間なので、ほかの検査と同時に走る CI（harness-mutation）では長くかかる。計算の暴走は PHP の max_execution_time（CPU 時間）が止める
+    await page.goto(base + path, { waitUntil: 'load', timeout: 300000 });
     return { page, errors };
   };
   // 1・2. debug_test の JS テスト

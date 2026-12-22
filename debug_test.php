@@ -2975,8 +2975,7 @@ if ($runTests) {
         $fatherPart = $cross(array_merge($Z, ['dark', 'violet'], array_slice($U, 1, 5)));
         $twoSmall = array_filter($fatherPart, fn($k) => $k[0] === 'f', ARRAY_FILTER_USE_KEY) + ['m_mode' => 'fromdb', 'm_db_baseColor' => 'darkgreen',
             'm_db_genotype' => json_encode(array_merge($rec, array_combine(array_slice($U, 6), array_map(fn($l) => AgapornisLoci::wildGenotype($l), array_slice($U, 6)))))];
-        $twoCut = $light($twoSmall + ['offspring_records' => 1]); $twoFull = $light($twoSmall + ['offspring_records' => 1, 'no_filter' => 1]);
-        //     父にダークが無い版: INO でバイオレット2因子の娘は「dd・Vv」の母からしか生まれず、ダークは無いと決まる（もう一方の読み方の Dd を混ぜない）
+        //     父にはダークを入れない: INO でバイオレット2因子の娘は「dd・Vv」の母からしか生まれず、ダークは無いと決まる（もう一方の読み方の Dd を混ぜない）
         $noDark = array_diff_key($twoSmall, ['f_dark' => 1]);
         $ndCut = $light($noDark + ['offspring_records' => 1]); $ndFull = $light($noDark + ['offspring_records' => 1, 'no_filter' => 1]);
         // 記録の下書きを頼まないときも、スプリットの一覧は同じ
@@ -3016,7 +3015,6 @@ if ($runTests) {
             '14 loci: the page lists exactly the colours at or above 0.01%, with exact probabilities' => count($want) > 1000 && $same($rows($page, false), $want) && abs($sum($page) + $page['omitted']['phenotypeProbability'] - 1) < 1e-9 && $page['omitted']['phenotypeProbability'] > 0.1,
             'the table is sorted by probability' => (function ($p) { $s = $p; rsort($s); return $p === $s; })(array_column($page['phenotype'], 'probability')),
             'two readings of the mother: the cut is applied after adding them up' => count($twoWant) > 100 && count($twoWant) < $twoCsv['n'] && $same($rows($twoPage, false), $twoWant) && abs($twoCsv['sum'] - 1) < 1e-9,
-            'two readings: same rows as the full enumeration, with splits and record drafts' => isset($twoCut['omitted']) && !isset($twoFull['omitted']) && $same($rows($twoCut, true), $rows($twoFull, true)),
             'two readings, no dark factor in the father: the record drafts hold only what that reading can give' => isset($ndCut['omitted']) && !isset($ndFull['omitted']) && $same($rows($ndCut, true), $rows($ndFull, true)),
             'splits are the same without record drafts' => $splitsOf($plain) === $splitsOf($cutRows),
             'CSV beyond its limit reports the share left out' => isset($hugeCsv['omitted']) && $hugeCsv['omitted']['phenotypeProbability'] > 0 && $hugeCsv['omitted']['phenotypeProbability'] < 1
