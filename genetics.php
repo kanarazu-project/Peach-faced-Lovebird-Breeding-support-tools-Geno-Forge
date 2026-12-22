@@ -981,6 +981,8 @@ final class AgapornisLoci
      * - 'easy': 容易に入手可能（一般的なブリーダーで常時入手可）
      * - 'normal': 普通（専門ブリーダーで入手可、やや待ち時間あり）
      * - 'difficult': 困難（希少、高価、入手に時間を要する）
+     * 表に無い変異（ドミナントパイド・レセッシブパイド・オレンジフェイス・ペールヘッド）は「不明」として画面に出す。資料なしに区分を足さない。
+     * この表の区分そのものにも、出典・地域・調査時点の記録が無い（目安。遺伝の計算には使わない）
      *
      * キー: 座位または変異を特定するキー
      *   - 基本: 座位名（例: 'ino', 'opaline'）
@@ -5080,7 +5082,7 @@ class PathFinder
      *
      * @param string $locus 座位名
      * @param string $colorKey カラーキー
-     * @return string 'easy', 'normal', 'difficult' のいずれか
+     * @return string 'easy', 'normal', 'difficult'。市場の表に無い変異は 'unknown'（以前は 'easy' とし、資料が無いことが画面に出なかった）
      */
     private function getGeneAvailability(string $locus, string $colorKey): string
     {
@@ -5091,11 +5093,11 @@ class PathFinder
             case 'parblue':
                 // アクア、ターコイズ、シーグリーンを区別
                 if (strpos($colorKey, 'seagreen') !== false) {
-                    return $avail['parblue_sg'] ?? 'normal';
+                    return $avail['parblue_sg'] ?? 'unknown';
                 } elseif (strpos($colorKey, 'turquoise') !== false) {
-                    return $avail['parblue_tq'] ?? 'easy';
+                    return $avail['parblue_tq'] ?? 'unknown';
                 } else {
-                    return $avail['parblue_aq'] ?? 'easy';
+                    return $avail['parblue_aq'] ?? 'unknown';
                 }
 
             case 'dark':
@@ -5103,24 +5105,24 @@ class PathFinder
                 $genotype = AgapornisLoci::COLOR_DEFINITIONS[$colorKey]['genotype'] ?? [];
                 $darkVal = $genotype['dark'] ?? 'dd';
                 if ($darkVal === 'DD') {
-                    return $avail['dark_df'] ?? 'normal';
+                    return $avail['dark_df'] ?? 'unknown';
                 } elseif ($darkVal === 'Dd') {
-                    return $avail['dark_sf'] ?? 'easy';
+                    return $avail['dark_sf'] ?? 'unknown';
                 }
-                return 'easy';
+                return 'unknown';
 
             case 'ino':
                 // INO座位: pallid(pld)と lutino(ino)を区別
                 $genotype = AgapornisLoci::COLOR_DEFINITIONS[$colorKey]['genotype'] ?? [];
                 $inoVal = $genotype['ino'] ?? '++';
                 if (strpos($inoVal, 'pld') !== false) {
-                    return $avail['pallid'] ?? 'normal';
+                    return $avail['pallid'] ?? 'unknown';
                 }
-                return $avail['ino'] ?? 'easy';
+                return $avail['ino'] ?? 'unknown';
 
             default:
                 // 直接マッピング
-                return $avail[$locus] ?? 'easy';
+                return $avail[$locus] ?? 'unknown';
         }
     }
 
@@ -5242,11 +5244,14 @@ class PathFinder
         // Collect warnings for difficult-to-obtain foundation birds
         $difficultBirds = [];
         $normalBirds = [];
+        $unknownBirds = [];
         for ($i = 0; $i < count($colorKeys); $i++) {
             if ($availabilities[$i] === 'difficult') {
                 $difficultBirds[] = ['colorKey' => $colorKeys[$i], 'gene' => $geneList[$i]];
             } elseif ($availabilities[$i] === 'normal') {
                 $normalBirds[] = ['colorKey' => $colorKeys[$i], 'gene' => $geneList[$i]];
+            } elseif ($availabilities[$i] === 'unknown') {
+                $unknownBirds[] = ['colorKey' => $colorKeys[$i], 'gene' => $geneList[$i]];
             }
         }
 
@@ -5257,6 +5262,7 @@ class PathFinder
             'availability' => [
                 'difficult' => $difficultBirds,
                 'normal' => $normalBirds,
+                'unknown' => $unknownBirds,
             ],
             'summary_key' => 'pf_scenario_multi_summary',
             'summary_params' => [

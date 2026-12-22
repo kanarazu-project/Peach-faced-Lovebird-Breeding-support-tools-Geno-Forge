@@ -1169,6 +1169,15 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                         </div>
                         <?php endif; ?>
 
+                        <?php // 入手しやすさの資料が無い祖（「容易」とは言わない） ?>
+                        <?php if(!empty($avail['unknown'])): ?>
+                        <div id="pf-avail-unknown" style="margin-bottom:1rem;padding:.5rem .75rem;background:#1f252d;border-radius:4px;border-left:4px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);">
+                            <strong style="color:#fff;"><?= t_pf('pf_avail_warning_unknown') ?></strong>
+                            <span style="font-size:.85em;color:rgba(255,255,255,0.6);margin-left:.5rem;"><?= htmlspecialchars(implode(', ', array_map(fn($bird) => $getColorName($bird['colorKey']), $avail['unknown']))) ?></span>
+                            <div style="font-size:.85em;color:rgba(255,255,255,0.6);"><?= t_pf('pf_avail_note_unknown') ?></div>
+                        </div>
+                        <?php endif; ?>
+
                         <?php endif; ?>
 
                         <?php // フェーズごとの表示 ?>
@@ -1220,6 +1229,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     <span style="background:rgba(255,255,255,0.2);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_difficult') ?></span>
                                     <?php elseif($maleAvail === 'normal'): ?>
                                     <span style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_normal') ?></span>
+                                    <?php elseif($maleAvail === 'unknown'): ?>
+                                    <span class="pf-avail-unknown" style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_unknown') ?></span>
                                     <?php endif; ?>
                                     <?php if($maleNote): ?>
                                     <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($maleNote) ?></span>
@@ -1247,6 +1258,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     <span style="background:rgba(255,255,255,0.2);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_difficult') ?></span>
                                     <?php elseif($femaleAvail === 'normal'): ?>
                                     <span style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_normal') ?></span>
+                                    <?php elseif($femaleAvail === 'unknown'): ?>
+                                    <span class="pf-avail-unknown" style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_unknown') ?></span>
                                     <?php endif; ?>
                                     <?php if($femaleNote): ?>
                                     <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($femaleNote) ?></span>

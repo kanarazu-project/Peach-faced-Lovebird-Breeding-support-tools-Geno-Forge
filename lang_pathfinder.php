@@ -222,6 +222,9 @@ $pf_ja = [
     'pf_avail_note_normal' => '以下の羽色は専門ブリーダーで入手可能ですが、多少の待ち時間があるかもしれません',
     'pf_avail_badge_difficult' => '入手困難',
     'pf_avail_badge_normal' => 'やや希少',
+    'pf_avail_warning_unknown' => '入手しやすさ不明',
+    'pf_avail_note_unknown' => '次の羽色は、入手しやすさの資料がありません（入手しやすいという意味ではありません）',
+    'pf_avail_badge_unknown' => '入手性不明',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => '連鎖遺伝の相（Phase）推論',
@@ -456,6 +459,9 @@ $pf_en = [
     'pf_avail_note_normal' => 'The following colors are available from specialist breeders but may require some waiting time',
     'pf_avail_badge_difficult' => 'Hard to get',
     'pf_avail_badge_normal' => 'Uncommon',
+    'pf_avail_warning_unknown' => 'Availability unknown',
+    'pf_avail_note_unknown' => 'There is no information on how easy the following colors are to obtain (this does not mean that they are easy to get)',
+    'pf_avail_badge_unknown' => 'Availability unknown',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => 'Linkage Phase Inference',
@@ -645,6 +651,9 @@ $pf_de = [
     'pf_avail_note_normal' => 'Die folgenden Farben sind bei spezialisierten Züchtern erhältlich, können aber Wartezeit erfordern',
     'pf_avail_badge_difficult' => 'Schwer erhältlich',
     'pf_avail_badge_normal' => 'Eher selten',
+    'pf_avail_warning_unknown' => 'Verfügbarkeit unbekannt',
+    'pf_avail_note_unknown' => 'Für diese Farben liegen keine Angaben zur Verfügbarkeit vor (das heißt nicht, dass sie leicht erhältlich sind)',
+    'pf_avail_badge_unknown' => 'Verfügbarkeit unbekannt',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => 'Kopplungsphase-Inferenz',
@@ -859,6 +868,9 @@ $pf_fr = [
     'pf_avail_note_normal' => 'Les couleurs suivantes sont disponibles chez les éleveurs spécialisés mais peuvent nécessiter un délai d\'attente',
     'pf_avail_badge_difficult' => 'Difficile à obtenir',
     'pf_avail_badge_normal' => 'Peu courant',
+    'pf_avail_warning_unknown' => 'Disponibilité inconnue',
+    'pf_avail_note_unknown' => 'Aucune information sur la disponibilité de ces couleurs (cela ne signifie pas qu’elles sont faciles à obtenir)',
+    'pf_avail_badge_unknown' => 'Disponibilité inconnue',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => 'Inférence de Phase de Liaison',
@@ -1073,6 +1085,9 @@ $pf_it = [
     'pf_avail_note_normal' => 'I seguenti colori sono disponibili presso allevatori specializzati ma potrebbero richiedere tempi di attesa',
     'pf_avail_badge_difficult' => 'Difficile da reperire',
     'pf_avail_badge_normal' => 'Non comune',
+    'pf_avail_warning_unknown' => 'Disponibilità sconosciuta',
+    'pf_avail_note_unknown' => 'Non ci sono informazioni sulla disponibilità di questi colori (non significa che siano facili da trovare)',
+    'pf_avail_badge_unknown' => 'Disponibilità sconosciuta',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => 'Inferenza della Fase di Linkage',
@@ -1287,6 +1302,9 @@ $pf_es = [
     'pf_avail_note_normal' => 'Los siguientes colores están disponibles en criadores especializados pero pueden requerir tiempo de espera',
     'pf_avail_badge_difficult' => 'Difícil de conseguir',
     'pf_avail_badge_normal' => 'Poco común',
+    'pf_avail_warning_unknown' => 'Disponibilidad desconocida',
+    'pf_avail_note_unknown' => 'No hay información sobre la disponibilidad de estos colores (no significa que sean fáciles de conseguir)',
+    'pf_avail_badge_unknown' => 'Disponibilidad desconocida',
 
     // v7.3.14: Phase Inference Display (i18n compliant)
     'phase_inference_title' => 'Inferencia de Fase de Ligamiento',
@@ -1525,6 +1543,9 @@ $pf_id = [
     'pf_avail_note_normal' => 'Warna berikut tersedia dari peternak spesialis tetapi mungkin memerlukan waktu tunggu',
     'pf_avail_badge_difficult' => 'Langka',
     'pf_avail_badge_normal' => 'Tidak umum',
+    'pf_avail_warning_unknown' => 'Ketersediaan tidak diketahui',
+    'pf_avail_note_unknown' => 'Tidak ada informasi tentang ketersediaan warna berikut (bukan berarti mudah didapat)',
+    'pf_avail_badge_unknown' => 'Ketersediaan tidak diketahui',
 
     // v7.3.14: Tampilan Inferensi Fase
     'phase_inference_title' => 'Inferensi Fase Linkage',
@@ -1738,6 +1759,9 @@ $pf_th = [
     'pf_avail_note_normal' => 'สีต่อไปนี้มีจากผู้เพาะพันธุ์เฉพาะทางแต่อาจต้องรอ',
     'pf_avail_badge_difficult' => 'หายาก',
     'pf_avail_badge_normal' => 'ค่อนข้างหายาก',
+    'pf_avail_warning_unknown' => 'ไม่ทราบความยากง่ายในการหา',
+    'pf_avail_note_unknown' => 'ไม่มีข้อมูลความยากง่ายในการหาสีเหล่านี้ (ไม่ได้หมายความว่าหาได้ง่าย)',
+    'pf_avail_badge_unknown' => 'ไม่ทราบความยากง่าย',
 
     // v7.3.14: การแสดงการอนุมานเฟส
     'phase_inference_title' => 'การอนุมานเฟสการเชื่อมโยง',
@@ -1811,6 +1835,9 @@ $pf_pt = [
     'pf_avail_note_normal' => 'As seguintes cores estão disponíveis de criadores especializados, mas podem ter tempo de espera.',
     'pf_avail_badge_difficult' => 'Raro',
     'pf_avail_badge_normal' => 'Incomum',
+    'pf_avail_warning_unknown' => 'Disponibilidade desconhecida',
+    'pf_avail_note_unknown' => 'Não há informação sobre a disponibilidade destas cores (não significa que sejam fáceis de encontrar)',
+    'pf_avail_badge_unknown' => 'Disponibilidade desconhecida',
 
     // v7.3.14: フェーズ推論表示
     'phase_inference_title' => 'Inferência de Fase de Ligação',
@@ -2016,6 +2043,9 @@ $pf_nl = [
     // v7.3.13: プランナー候補
     'pf_avail_badge_difficult' => 'Moeilijk verkrijgbaar',
     'pf_avail_badge_normal' => 'Vrij zeldzaam',
+    'pf_avail_warning_unknown' => 'Verkrijgbaarheid onbekend',
+    'pf_avail_note_unknown' => 'Er zijn geen gegevens over de verkrijgbaarheid van deze kleuren (dat betekent niet dat ze makkelijk verkrijgbaar zijn)',
+    'pf_avail_badge_unknown' => 'Verkrijgbaarheid onbekend',
 
     // v7.3.14: フェーズ推論表示
     'phase_inference_title' => 'Afleiding van de koppelingsfase',
@@ -2235,6 +2265,9 @@ $pf_tl = [
     // v7.3.13: プランナー候補
     'pf_avail_badge_difficult' => 'Mahirap makuha',
     'pf_avail_badge_normal' => 'Hindi karaniwan',
+    'pf_avail_warning_unknown' => 'Hindi alam kung gaano kadaling makuha',
+    'pf_avail_note_unknown' => 'Walang impormasyon kung gaano kadaling makuha ang mga sumusunod na kulay (hindi ibig sabihin na madali silang makuha)',
+    'pf_avail_badge_unknown' => 'Hindi alam ang pagkakaroon',
 
     // v7.3.14: フェーズ推論表示
     'phase_inference_title' => 'Hinuha ng Naka-link na Phase',

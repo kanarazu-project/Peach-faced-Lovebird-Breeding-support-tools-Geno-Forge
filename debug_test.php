@@ -2654,7 +2654,7 @@ if ($runTests) {
         $inoA = $mutantAlleles('ino', $d['byColor']['lutino']['male']['ino'])[0];   // ルチノーのアレル
         $order = ['parblue', 'dark', 'violet', 'pied_dom', 'pied_rec', 'dilute', 'edged', 'orangeface', 'pale_headed', 'fallow_pale', 'fallow_bronze', 'opaline', 'cinnamon', 'ino'];
         $rates = AgapornisLoci::RECOMBINATION_RATES; $market = AgapornisLoci::MARKET_AVAILABILITY;
-        $bad = ['steps' => [], 'linkage Z' => [], 'linkage autosomal' => [], 'availability' => []]; $nAvail = 0; $nLinkZ = 0; $nLinkA = 0;
+        $bad = ['steps' => [], 'linkage Z' => [], 'linkage autosomal' => [], 'availability' => []]; $nAvail = 0; $unknownLoci = []; $nLinkZ = 0; $nLinkA = 0;
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $c => $def) {
             $c = (string)$c; $g = $def['genotype'] ?? [];
             $r = $pf->findPath($c);
@@ -2682,17 +2682,18 @@ if ($runTests) {
             if (count($wantA) === 2) $nLinkA++;
             // 入手しやすさ: 変異ごとに、市場の表（MARKET_AVAILABILITY）の区分
             if (isset($r['scenario']['availability'])) {
-                $wantAv = ['difficult' => [], 'normal' => []];
+                $wantAv = ['difficult' => [], 'normal' => [], 'unknown' => []];
                 foreach ($mutated as $l) {
                     $m = $mutantAlleles($l, $g[$l]);
                     $key = $l === 'parblue' ? (count($m) === 2 ? 'parblue_sg' : 'parblue_' . $m[0])
                         : ($l === 'dark' ? ($d['loci'][$l]['genotypes'][$g[$l]]['dose'] === 2 ? 'dark_df' : 'dark_sf')
                         : ($l === 'ino' ? (in_array($inoA, $m, true) ? 'ino' : 'pallid') : $l));
-                    $level = $market[$key] ?? 'easy';
+                    $level = $market[$key] ?? 'unknown';   // 表に無い変異は「容易」ではなく「不明」（以前はこの期待値も 'easy' としていた）
                     if (isset($wantAv[$level])) $wantAv[$level][] = strtoupper($l);
                 }
                 $gotAv = array_map(function ($list) { $x = array_column($list, 'gene'); sort($x); return $x; }, $r['scenario']['availability']);
-                sort($wantAv['difficult']); sort($wantAv['normal']);
+                sort($wantAv['difficult']); sort($wantAv['normal']); sort($wantAv['unknown']);
+                foreach ($wantAv['unknown'] as $x) $unknownLoci[$x] = true;
                 if ($gotAv !== $wantAv) $bad['availability'][] = $c;
                 $nAvail++;
             }
@@ -2734,6 +2735,8 @@ if ($runTests) {
             'linkage on Z: needed for two or more mutated sex-linked loci, with the rate of each pair, for every colour (' . implode(',', array_slice($bad['linkage Z'], 0, 3)) . ')' => !$bad['linkage Z'] && $nLinkZ >= 20,
             'linkage of dark and parblue: needed when both are mutated; the alleles named, for every colour (' . implode(',', array_slice($bad['linkage autosomal'], 0, 3)) . ')' => !$bad['linkage autosomal'] && $nLinkA >= 50,
             'availability: each mutation is listed under its market class, for every colour (' . implode(',', array_slice($bad['availability'], 0, 3)) . ')' => !$bad['availability'] && $nAvail >= 100,
+            'availability: the mutations without market information are named (both pieds, orange face, pale headed)' => (function () use ($unknownLoci) { $x = array_keys($unknownLoci); sort($x); return $x === ['ORANGEFACE', 'PALE_HEADED', 'PIED_DOM', 'PIED_REC']; })(),
+            'availability: the parent birds of a plan carry it (dominant pied aqua: aqua easy, pied unknown)' => (function () { $p = (new PathFinder())->findPath('pied_dom_aqua')['scenario']['phases'][0]['pairings'][0]; $o = [$p['male_key'] => $p['male_availability'], $p['female_key'] => $p['female_availability']]; ksort($o); return $o === ['aqua' => 'easy', 'pied_dom_green' => 'unknown']; })(),
             'evaluated chain: aqua dark gives 0.0602 in each sex from half of the chicks; 2 orders x 2 sex assignments searched' =>
                 $final($ad) === ['male' => 0.0602, 'female' => 0.0602, 'total' => 0.0602, 'parentShare' => ['male' => 0.5, 'female' => 0.5]]
                 && $ad['evaluation']['searched'] === 4 && count($ad['evaluation']['best']['sexPlan']) === 1 && $ad['evaluation']['improved'] === false,
@@ -2837,7 +2840,7 @@ if ($runTests) {
             'loci per group: 9 unlinked two-allele loci, 3 on Z, 2 on the autosome (2ad97e1f36 7fb9c5e931 1126c15113)' =>
                 count(AgapornisLoci::INDEPENDENT_LOCI) === 9 && count($Z) === 3 && count($A) === 2
                 && !array_filter(AgapornisLoci::INDEPENDENT_LOCI, fn($l) => count(AgapornisLoci::LOCI[$l]['alleles']) !== 2),
-            'market classes: turquoise as aqua, one dark factor as the default (22dc29a2e2 8baea81863)' => $market['parblue_tq'] === $market['parblue_aq'] && $market['dark_sf'] === 'easy',
+            'market classes: turquoise as aqua (22dc29a2e2)' => $market['parblue_tq'] === $market['parblue_aq'],
             'the ALBS class of every colour is unchanged since the ledger was written (e456280f68 7d7cfc5873 fa3d9b5f45)' => md5(json_encode($albs)) === '9df26d988da21b96f077c6c961ee9b49',
         ];
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
