@@ -44,6 +44,10 @@ foreach ($req['cuts'] ?? [] as $id => $input) {
     $out['cuts'][$id] = [
         'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
         'threshold' => $r['omitted']['threshold'] ?? null,
+        // 羽色の表: 画面と同じもの（記録の下書きつき）と、CSV と同じ全部のもの
+        'colours' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
+        'coloursOmitted' => $r['omitted']['phenotypeProbability'] ?? null,
+        'coloursAll' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $calc->calculateOffspring($input + ['phenotype_only' => 1])['phenotype'] ?? []),
         'omitted' => $r['omitted']['probability'] ?? null,
     ];
 }
@@ -54,6 +58,7 @@ foreach ($req['defaults'] ?? [] as $id => $input) {
         'genotypeSum' => array_sum(array_column($r['genotype'] ?? [], 'probability')),
         'phenotypeSum' => array_sum(array_column($r['phenotype'] ?? [], 'probability')),
         'omitted' => $r['omitted']['probability'] ?? null,
+        'coloursOmitted' => $r['omitted']['phenotypeProbability'] ?? null,
         'rows' => count($r['genotype'] ?? []),
     ];
 }

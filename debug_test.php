@@ -1881,6 +1881,7 @@ if ($runTests) {
             $ok = false;
             $msg = 'Exception: ' . $e->getMessage();
         }
+        gc_collect_cycles(); gc_mem_caches();   // 大きな表を作る試験が使ったメモリを、次の試験の前に返す（このページは PHP の標準の 128MB で動く）
         addTestResult($cat, $name, $ok, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     };
     $locusOf = function (array $loci, string $key): ?array {
@@ -2503,7 +2504,7 @@ if ($runTests) {
             'cut list: the omitted probability is the rest, with the threshold and the number of combinations' =>
                 abs(($cut['omitted']['probability'] ?? -1) - (1 - $wantSum)) < 1e-12 && $wantSum < 1 && ($cut['omitted']['threshold'] ?? null) === 0.0001
                 && ($cut['omitted']['combinations'] ?? null) === count($linked) * 3 ** $k
-                && abs(array_sum(array_column($cut['phenotype'], 'probability')) + $cut['omitted']['probability'] - 1) < 1e-9,
+                && abs(array_sum(array_column($cut['phenotype'], 'probability')) - 1) < 1e-9 && $cut['omitted']['phenotypeProbability'] === 0.0,
             'splits: a hidden allele at a locus after an expressed one is listed (dark green son split cinnamon)' => ($byKey($r2, 'darkgreen', 'male')['splits'] ?? null) === [$cin],
             'record draft: the group whose phase is open is left out, the other group is kept' =>
                 $draft !== null && array_keys($draft['haplotypes']) === ['autosomal_1'] && $draft['unknown'] === ['cinnamon'],
@@ -2809,18 +2810,7 @@ if ($runTests) {
         // mode が any の名前の部品は、優性（AD）の座位だけ
         $anyParts = [];
         foreach (array_merge($const('COLOR_NAME_PARTS'), $const('INTL_NAME_PARTS')) as $p) if (($p['mode'] ?? '') === 'any' && AgapornisLoci::LOCI[$p['locus']]['type'] !== 'AD') $anyParts[] = $p['locus'];
-        // 連鎖する組どうしの積の最小（一覧を省く基準の 1/100 = 1e-6 を下回らない）
         $A = AgapornisLoci::LINKAGE_GROUPS['autosomal_1']['loci']; $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'];
-        $mutOf = fn(string $l) => array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles'])), [$wa($l)]))[0];
-        $h1 = array_combine($A, array_map($mutOf, $A)); $h2 = array_combine($A, array_map($wa, $A));
-        $a1 = GametesGenerator::generateAutosomal1($h1, $h2);
-        $minZ = 1.0;
-        foreach ([[0, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 1]] as $flip) {
-            $z1 = []; $z2 = [];
-            foreach ($Z as $i => $l) { $z1[$l] = $flip[$i] ? $wa($l) : $mutOf($l); $z2[$l] = $flip[$i] ? $mutOf($l) : $wa($l); }
-            $minZ = min($minZ, min(GametesGenerator::generateZLinkedMale($z1, $z2)));
-        }
-        $minLinked = min(GametesGenerator::combineGametes($a1, $a1)) * $minZ;
         $albs = [];
         foreach ($defs as $c => $_) $albs[$c] = AgapornisLoci::albsClass((string)$c);
         $market = AgapornisLoci::MARKET_AVAILABILITY;
@@ -2836,7 +2826,6 @@ if ($runTests) {
             'name parts with mode any exist only for dominant (AD) loci (2568d3135a 2de87c2b04)' => !$anyParts,
             'no name part is limited to the parblue series (14b2eb77bf)' => !array_filter($d['colorName']['parts'], fn($p) => !empty($p['parblueOnly'])),
             'every look-alike reading names both dark and violet (584a8773e6)' => !array_filter($const('VIOLET_LOOKALIKES'), fn($x) => array_keys($x) !== ['dark', 'violet']),
-            'the smallest product of the two linked groups stays above 1e-6 (358d4a04f4)' => $minLinked > 1e-6,
             'loci per group: 9 unlinked two-allele loci, 3 on Z, 2 on the autosome (2ad97e1f36 7fb9c5e931 1126c15113)' =>
                 count(AgapornisLoci::INDEPENDENT_LOCI) === 9 && count($Z) === 3 && count($A) === 2
                 && !array_filter(AgapornisLoci::INDEPENDENT_LOCI, fn($l) => count(AgapornisLoci::LOCI[$l]['alleles']) !== 2),
@@ -2844,7 +2833,7 @@ if ($runTests) {
             'the ALBS class of every colour is unchanged since the ledger was written (e456280f68 7d7cfc5873 fa3d9b5f45)' => md5(json_encode($albs)) === '9df26d988da21b96f077c6c961ee9b49',
         ];
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
-        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$maxCaps, $minLinked, $firstNoParblue, $lastBase, md5(json_encode($albs))]) : count($checks) . ' checks OK'];
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$maxCaps, $firstNoParblue, $lastBase, md5(json_encode($albs))]) : count($checks) . ' checks OK'];
     });
 
     // Test 22-11m: ダークとバイオレットを1組として推定したときの、最有力の組と「全座位が同時に正しい確率」
@@ -2921,6 +2910,123 @@ if ($runTests) {
         $checks['every field of the page form is known (' . count($fields) . '): ' . implode(',', $bad)] = count($fields) >= 30 && !$bad;
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-11o: 遺伝子型の一覧を省く交配の羽色の表（以前は残った遺伝子型だけを羽色ごとに足していて、9 座位のヘテロで確率の 7 割が消え、
+    // 12 座位では 1 色も出なかった。CSV は 11 座位以上でメモリ不足で止まった。2026-12-22）
+    $reg('Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)', function () {
+        $c = new GeneticsCalculator();
+        $het = function (string $l, string $sex) {
+            // INO 座位は、ほかの座位を隠す ino（ルチノーのアレル）を使う（pld は隠さない）
+            $m = $l === 'ino' ? AgapornisLoci::splitGenotype('ino', AgapornisLoci::COLOR_DEFINITIONS['lutino']['genotype']['ino'])[0]
+                : (string)array_values(array_filter(array_keys(AgapornisLoci::LOCI[$l]['alleles']), fn($a) => (string)$a !== AgapornisLoci::wildAllele($l)))[0];
+            return AgapornisLoci::genotypeData()['loci'][$l]['byAlleles'][(function ($p) { sort($p); return implode('|', $p); })([AgapornisLoci::wildAllele($l), $m])];
+        };
+        $Z = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci']; $U = AgapornisLoci::INDEPENDENT_LOCI; $A = AgapornisLoci::LINKAGE_GROUPS['autosomal_1']['loci'];
+        // 両親とも $loci がヘテロ（伴性の座位は父だけ）
+        $cross = function (array $loci) use ($het, $Z) {
+            $in = ['f_mode' => 'genotype', 'm_mode' => 'genotype'];
+            foreach ($loci as $l) {
+                $f = GeneticsCalculator::LOCUS_FIELDS[$l];
+                $in['f_' . $f] = $het($l, 'male');
+                if (!in_array($l, $Z, true)) $in['m_' . $f] = $het($l, 'female');
+            }
+            return $in;
+        };
+        $sum = fn(array $r) => array_sum(array_column($r['phenotype'], 'probability'));
+        $rows = function (array $r, bool $details) {
+            $o = [];
+            foreach ($r['phenotype'] as $p) {
+                $splits = $p['splits']; sort($splits);
+                $o[$p['sex'] . '|' . $p['phenotype'] . '|' . $p['colorKey']] = [$p['probability'], $details ? [$splits, $p['record'] ?? null, $p['eyeColor'], $p['phenotype_en']] : null];
+            }
+            ksort($o); return $o;
+        };
+        $same = fn(array $a, array $b) => array_keys($a) === array_keys($b) && !array_filter(array_keys($a), fn($k) => abs($a[$k][0] - $b[$k][0]) > 1e-12 || $a[$k][1] !== $b[$k][1]);
+
+        // (1) 独立な 9 座位: 色は 3 × 3（因子の数が見える座位）× 2^7 × 雌雄 = 2,304 通りで、全部が載る。
+        //     グリーンのオス = 1/2 × (1/4)^3（優性・不完全優性の3座位が無い）× (3/4)^6（劣性の6座位が出ない）
+        $nine = $c->calculateOffspring($cross($U));
+        $dominant = count(array_filter($U, fn($l) => in_array(AgapornisLoci::LOCI[$l]['type'], ['AD', 'AID'], true)));
+        $green = array_values(array_filter($nine['phenotype'], fn($p) => $p['colorKey'] === 'green' && $p['sex'] === 'male'))[0]['probability'] ?? null;
+        // (2) 全列挙と同じ行（確率・スプリット・記録の下書き・目の色）: 伴性の3座位と独立な7座位（26,244 通り）。INO の子（隠れる座位をまとめる）を含む
+        $big = $cross(array_merge($Z, array_slice($U, 0, 7)));
+        // メモリ: このページは PHP の標準の上限 128MB で開くので、結果は羽色の表だけにして、遺伝子型の一覧を持ち続けない
+        $light = function (array $in) use ($c) { $r = $c->calculateOffspring($in); unset($r['genotype'], $r['results']); return $r; };
+        $cutRows = $light($big + ['offspring_records' => 1]); $fullRows = $light($big + ['offspring_records' => 1, 'no_filter' => 1]);
+        // (3) 14 座位すべて: 画面は 0.01% 以上の羽色だけ（確率は正確）、CSV は全部
+        $all = $cross(array_merge($Z, $A, $U));
+        $page = $light($all); 
+        // CSV の表は数万行あるので、件数・合計・0.01% 以上の行だけを取り出す
+        $digest = function (array $in) use ($c, $rows, $sum) {
+            $r = $c->calculateOffspring($in + ['phenotype_only' => 1]);
+            $o = ['n' => count($r['phenotype']), 'sum' => $sum($r), 'omitted' => $r['omitted'] ?? null, 'genotype' => $r['genotype'], 'assumptions' => array_column($r['assumptions'] ?? [], 'code')];
+            $r['phenotype'] = array_filter($r['phenotype'], fn($p) => $p['probability'] >= 0.0001);
+            return $o + ['want' => $rows($r, false)];
+        };
+        $csv = $digest($all); $want = $csv['want'];
+        // (4) 母の羽色が2通りに読める（ダークグリーン。ダークとバイオレットは不明、ほかはヘテロの記録）: 2つの読み方を合わせてから 0.01% で省く
+        $rec = [AgapornisLoci::RECORD_UNKNOWN_LOCI => ['dark', 'violet'], 'parblue' => AgapornisLoci::wildGenotype('parblue')];
+        foreach ($Z as $l) $rec[$l] = AgapornisLoci::wildGenotype($l, 'female');
+        foreach (array_diff($U, ['violet']) as $l) $rec[$l] = $het($l, 'female');
+        $two = ['m_mode' => 'fromdb', 'm_db_genotype' => json_encode($rec), 'm_db_baseColor' => 'darkgreen'] + array_filter($all, fn($k) => $k[0] === 'f', ARRAY_FILTER_USE_KEY);
+        $twoPage = $light($two); $twoCsv = $digest($two); $twoWant = $twoCsv['want'];
+        // (5) 同じ母（2通りの読み方）で全列挙と比べる: スプリットと記録の下書きは、その読み方で生まれうる子の分だけ
+        $fatherPart = $cross(array_merge($Z, ['dark', 'violet'], array_slice($U, 1, 5)));
+        $twoSmall = array_filter($fatherPart, fn($k) => $k[0] === 'f', ARRAY_FILTER_USE_KEY) + ['m_mode' => 'fromdb', 'm_db_baseColor' => 'darkgreen',
+            'm_db_genotype' => json_encode(array_merge($rec, array_combine(array_slice($U, 6), array_map(fn($l) => AgapornisLoci::wildGenotype($l), array_slice($U, 6)))))];
+        $twoCut = $light($twoSmall + ['offspring_records' => 1]); $twoFull = $light($twoSmall + ['offspring_records' => 1, 'no_filter' => 1]);
+        //     父にダークが無い版: INO でバイオレット2因子の娘は「dd・Vv」の母からしか生まれず、ダークは無いと決まる（もう一方の読み方の Dd を混ぜない）
+        $noDark = array_diff_key($twoSmall, ['f_dark' => 1]);
+        $ndCut = $light($noDark + ['offspring_records' => 1]); $ndFull = $light($noDark + ['offspring_records' => 1, 'no_filter' => 1]);
+        // 記録の下書きを頼まないときも、スプリットの一覧は同じ
+        $splitsOf = function (array $r) { $o = []; foreach ($r['phenotype'] as $p) { $s = $p['splits']; sort($s); $o[$p['sex'] . '|' . $p['phenotype']] = $s; } ksort($o); return $o; };
+        $plain = $light($big);
+        // (7) CSV でも出しきれない交配（パーブルー・INO に変異が2種類。約 12 万 4 千通り）: 省いた割合を申告する
+        $byA = fn(string $l, array $al) => AgapornisLoci::genotypeData()['loci'][$l]['byAlleles'][(function ($p) { sort($p); return implode('|', $p); })($al)];
+        $pb = array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI['parblue']['alleles'])), [AgapornisLoci::wildAllele('parblue')]));
+        $pallid = AgapornisLoci::COLOR_DEFINITIONS['pallid_green']['genotype']['ino'];
+        $huge = ['f_parblue' => $byA('parblue', $pb), 'm_ino' => AgapornisLoci::genotypeData()['loci']['ino']['byAlleles'][AgapornisLoci::splitGenotype('ino', $pallid)[0] . '|W']];
+        foreach (['opaline' => 'opaline_green', 'cinnamon' => 'cinnamon_green'] as $l => $colour) {
+            $huge['m_' . GeneticsCalculator::LOCUS_FIELDS[$l]] = AgapornisLoci::genotypeData()['loci'][$l]['byAlleles'][AgapornisLoci::splitGenotype($l, AgapornisLoci::COLOR_DEFINITIONS[$colour]['genotype'][$l])[0] . '|W'];
+        }
+        $hugeCsv = $c->calculateOffspring($huge + $all + ['phenotype_only' => 1]);
+        // (8) 上限ちょうど: 羽色 × 性別が上限と同じ数なら全部、1つでも超えれば 0.01% 以上だけ（バイオレットの子が 0.005% の分布を直接渡す）
+        $wz = array_combine($Z, array_map(fn($l) => AgapornisLoci::wildAllele($l), $Z)); $wa1 = array_combine($A, array_map(fn($l) => AgapornisLoci::wildAllele($l), $A));
+        $zd = ['male' => [], 'female' => []];
+        foreach (GametesGenerator::combineGametes(GametesGenerator::generateZLinkedMale($wz, $wz), GametesGenerator::generateZLinkedFemale($wz)) as $k => $p) $zd[strpos($k, '/W') !== false ? 'female' : 'male'][$k] = $p;
+        $ad = GametesGenerator::combineGametes(GametesGenerator::generateAutosomal1($wa1, $wa1), GametesGenerator::generateAutosomal1($wa1, $wa1));
+        $vw = AgapornisLoci::wildAllele('violet'); $vm = array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI['violet']['alleles'])), [$vw]))[0];
+        $table = new ReflectionMethod(GeneticsCalculator::class, 'phenotypeTable'); $table->setAccessible(true);
+        $limitRows = fn(int $limit) => count($table->invoke($c, [[1.0, $zd, $ad, ['vio' => ["$vw/$vw" => 0.9999, "$vm/$vw" => 0.0001]]]], $limit, false)[0]);
+        // (6) 遺伝子型の一覧も合計で判定する: 父 Dd・ino と opaline が cis、独立な8座位は両親ともヘテロ、母はダークグリーン。
+        //     ダーク1因子・バイオレットなしの子は、母の読み方ごとに 1/2 と 1/2 × 1/2 → 平均 3/8。相どおりの Z（35%）、8座位のうち1つがホモ（1/4）で残りがヘテロ（1/2）
+        //     → 1/2（性別）× 3/8 × 0.35 × (1/2)^9 = 0.0128% で基準以上。8 座位 × ホモ2通り × 雌雄 × Z 2通り = 64 通り（以前は1つも載らなかった）
+        $eight = array_values(array_diff($U, ['violet']));
+        $cis = array_filter($cross(array_merge(['dark', 'ino', 'opaline'], $eight)), fn($k) => $k[0] === 'f', ARRAY_FILTER_USE_KEY) + ['f_z_phase' => 'cis', 'm_mode' => 'fromdb', 'm_db_baseColor' => 'darkgreen', 'm_db_genotype' => json_encode($rec)];
+        $listed = count(array_filter($c->calculateOffspring($cis)['genotype'], fn($x) => abs($x['probability'] - 0.5 * 0.375 * 0.35 / 2 ** 9) < 1e-12));
+        $checks = [
+            '9 unlinked loci: every colour is listed, sum 1, no colour omitted' => count($nine['phenotype']) === 2 * 3 * 3 * 2 ** 7 && abs($sum($nine) - 1) < 1e-9 && $nine['omitted']['phenotypeProbability'] === 0.0,
+            'green cock by hand' => $dominant === 3 && $green !== null && abs($green - 0.5 * 0.25 ** 3 * 0.75 ** 6) < 1e-15,
+            'the genotype list of that cross is still cut and says so' => $nine['omitted']['probability'] > 0.5 && abs(array_sum(array_column($nine['genotype'], 'probability')) + $nine['omitted']['probability'] - 1) < 1e-9,
+            'same rows as the full enumeration, with splits, record drafts and eye colour' => isset($cutRows['omitted']) && !isset($fullRows['omitted']) && $same($rows($cutRows, true), $rows($fullRows, true)),
+            // 息子は Z の見た目が1通り（母が野生型）: 6 × 1,152 = 6,912（パーブルー 2 × ダーク 3、独立な座位 3 × 3 × 2^7）。
+            // INO でない娘は Z の見た目が 4 通り: 27,648。INO の娘は 4 × パーブルー 2 × 見える座位（バイオレット 3・オレンジフェイス 2・ペールヘッド 3）= 144
+            '14 loci: the CSV table is complete (34,704 colours x sex by hand, sum 1)' => $csv['n'] === 6912 + 27648 + 144 && abs($csv['sum'] - 1) < 1e-9 && $csv['omitted'] === null && $csv['genotype'] === [],
+            '14 loci: the page lists exactly the colours at or above 0.01%, with exact probabilities' => count($want) > 1000 && $same($rows($page, false), $want) && abs($sum($page) + $page['omitted']['phenotypeProbability'] - 1) < 1e-9 && $page['omitted']['phenotypeProbability'] > 0.1,
+            'the table is sorted by probability' => (function ($p) { $s = $p; rsort($s); return $p === $s; })(array_column($page['phenotype'], 'probability')),
+            'two readings of the mother: the cut is applied after adding them up' => count($twoWant) > 100 && count($twoWant) < $twoCsv['n'] && $same($rows($twoPage, false), $twoWant) && abs($twoCsv['sum'] - 1) < 1e-9,
+            'two readings: same rows as the full enumeration, with splits and record drafts' => isset($twoCut['omitted']) && !isset($twoFull['omitted']) && $same($rows($twoCut, true), $rows($twoFull, true)),
+            'two readings, no dark factor in the father: the record drafts hold only what that reading can give' => isset($ndCut['omitted']) && !isset($ndFull['omitted']) && $same($rows($ndCut, true), $rows($ndFull, true)),
+            'splits are the same without record drafts' => $splitsOf($plain) === $splitsOf($cutRows),
+            'CSV beyond its limit reports the share left out' => isset($hugeCsv['omitted']) && $hugeCsv['omitted']['phenotypeProbability'] > 0 && $hugeCsv['omitted']['phenotypeProbability'] < 1
+                && abs($sum($hugeCsv) + $hugeCsv['omitted']['phenotypeProbability'] - 1) < 1e-9 && $hugeCsv['omitted']['threshold'] === 0.0001,
+            'limit: 4 colours x sex with a limit of 4 are all listed, with a limit of 3 only those at or above 0.01%' => [$limitRows(4), $limitRows(3)] === [4, 2],
+            'genotype list: judged on the sum of the two readings (64 genotypes of 0.0128% by hand)' => $listed === 64,
+            'assumptions are kept in the CSV result' => $twoCsv['assumptions'] === array_column($twoPage['assumptions'] ?? [], 'code') && !empty($twoCsv['assumptions']),
+        ];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([count($nine['phenotype']), $green, $csv['n'], count($want), count($page['phenotype']), count($twoWant), count($twoPage['phenotype']), $twoCsv['n']]) : count($checks) . ' checks OK'];
     });
 
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
@@ -3438,7 +3544,7 @@ if ($runTests) {
             '3 unlinked loci heterozygous in both parents (6,480 combinations): everything is listed, sum = 1' => abs($sum($mid) - 1) < 1e-9 && !isset($mid['omitted']) && count($mid['genotype']) === count($midFull['genotype']),
             'rows below 0.01% are kept when the list is complete' => min(array_column($mid['genotype'], 'probability')) < 0.0001,
             '9 unlinked loci: the list is cut, and the omitted probability is reported' => isset($big['omitted']) && $big['omitted']['probability'] > 0.5,
-            'listed + omitted = 1' => abs($sum($big) + $big['omitted']['probability'] - 1) < 1e-9
+            'listed + omitted = 1' => abs($sum($big) + $big['omitted']['phenotypeProbability'] - 1) < 1e-9
                 && abs(array_sum(array_column($big['genotype'], 'probability')) + $big['omitted']['probability'] - 1) < 1e-9,
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));

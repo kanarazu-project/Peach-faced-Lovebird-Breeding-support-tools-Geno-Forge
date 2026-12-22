@@ -181,8 +181,7 @@ if ($action === 'calculate') {
 } elseif ($action === 'calculate_csv') {
     // v7.3.15: 全件CSV出力（フィルタリングなし）
     $calculator = new GeneticsCalculator();
-    $_REQUEST['no_filter'] = true;
-    $result = $calculator->calculateOffspring(GeneticsCalculator::fromRequest($_REQUEST));
+    $result = $calculator->calculateOffspring(['phenotype_only' => 1] + GeneticsCalculator::fromRequest($_REQUEST));
 
     // CSVヘッダー出力
     header('Content-Type: text/csv; charset=utf-8');
@@ -203,10 +202,15 @@ if ($action === 'calculate') {
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
             $o['phenotype_en'] ?? '',
-            number_format($prob, 4),
+            // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
+            $prob > 0 && $prob < 0.01 ? sprintf('%.4g', $prob) : number_format($prob, 4),
             $o['eyeColor'] ?? '',
             $o['colorKey'] ?? ''
         ]);
+    }
+    // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
+    if (!empty($result['omitted'])) {
+        fputcsv($output, ['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '']);
     }
     fclose($output);
     exit;
@@ -1801,9 +1805,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     </ul>
                 </div>
                 <?php endif; ?>
-                <?php if (empty($calcErrors) && !empty($result['omitted'])): $om = $result['omitted']; ?>
+                <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
                 <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;font-size:.9rem;">
-                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => rtrim(rtrim(number_format((1 - $om['probability']) * 100, 2), '0'), '.'), '{omitted}' => rtrim(rtrim(number_format($om['probability'] * 100, 2), '0'), '.'), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
+                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => rtrim(rtrim(number_format((1 - $om['phenotypeProbability']) * 100, 2), '0'), '.'), '{omitted}' => rtrim(rtrim(number_format($om['phenotypeProbability'] * 100, 2), '0'), '.'), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
                 </div>
                 <?php endif; ?>
                 <?php if (empty($calcErrors) && !empty($calcNotes)): ?>
@@ -1840,7 +1844,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
                     <span style="font-size:.85rem;color:var(--text-muted);">
-                        <?= $lang === 'ja' ? '表示: ' . count($offspring) . '件（確率0.01%以上）' : 'Showing: ' . count($offspring) . ' results (≥0.01%)' ?>
+                        <?php $cutColours = ($result['omitted']['phenotypeProbability'] ?? 0) > 0; ?>
+                        <?= $lang === 'ja' ? '表示: ' . count($offspring) . '件' . ($cutColours ? '（確率0.01%以上）' : '（全件）') : 'Showing: ' . count($offspring) . ' results ' . ($cutColours ? '(≥0.01%)' : '(all)') ?>
                     </span>
                     <button type="button" class="btn btn-small btn-outline" onclick="downloadFullCSV()" title="<?= $lang === 'ja' ? '確率0.01%未満も含む全件をCSV出力' : 'Export all results including <0.01% probability' ?>">
                         📊 <?= $lang === 'ja' ? '全件CSV出力' : 'Full CSV Export' ?>

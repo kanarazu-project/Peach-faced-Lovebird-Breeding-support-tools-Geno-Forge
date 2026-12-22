@@ -3122,6 +3122,10 @@ class GeneticsCalculator
     /** 子の遺伝子型の組み合わせがこの数以下なら全部を列挙する。超えるときは LIST_THRESHOLD 未満を一覧から省き、省いた確率を結果に載せる */
     private const LIST_LIMIT = 20000;   // 1行あたり約 2KB。20,000 行で約 45MB（PHP の標準のメモリ上限 128MB に収まる大きさ）
     private const LIST_THRESHOLD = 0.0001;
+    /** 羽色 × 性別の数がこれ以下なら、画面の表に全部を載せる。超えるときは LIST_THRESHOLD 未満を省き、省いた確率を載せる（1行が画面の1枚の札になる） */
+    private const COLOUR_LIMIT = 3000;
+    /** CSV（phenotype_only）で全部を返す羽色 × 性別の数の上限。9 万行で約 100MB（PHP の標準のメモリ上限は 128MB） */
+    private const COLOUR_LIMIT_ALL = 90000;
 
     /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
     public const LOCUS_FIELDS = [
@@ -3480,6 +3484,16 @@ class GeneticsCalculator
             $parts[] = [$w, $zLinkedResults, $autosomal1Results, $independentLoci];
         }
 
+        // 羽色ごとの表だけが要るとき（CSV）: 遺伝子型を並べずに正確に求める（以前は全部を並べていて、11 座位以上のヘテロでメモリ不足で止まった）
+        if (!empty($input['phenotype_only'])) {
+            [$colours, $colourCut] = $this->phenotypeTable($parts, self::COLOUR_LIMIT_ALL, false, false);
+            $result = ['phenotype' => $colours, 'genotype' => [], 'results' => [], 'linkage_mode' => true];
+            if ($colourCut > 0) $result['omitted'] = ['phenotypeProbability' => 1 - array_sum(array_column($colours, 'probability')), 'threshold' => $colourCut];
+            if ($notices) $result['notices'] = $notices;
+            if ($assumptions) $result['assumptions'] = $assumptions;
+            return $result;
+        }
+
         // 結果を組み合わせる
         // v7.3.15: no_filterオプションで確率フィルタリングを無効化可能
         // 組み合わせの数が LIST_LIMIT 以下なら全部を列挙する（確率の和は1）。それを超えるときだけ、確率が LIST_THRESHOLD 未満の
@@ -3491,27 +3505,22 @@ class GeneticsCalculator
         }
         $noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;
         $PROB_THRESHOLD = $noFilter ? 0 : self::LIST_THRESHOLD;
-        // 省く基準は、読み方の組を合わせたあとの確率に当てる。同じ遺伝子型が k 組から来るとき、合計が threshold 以上なら、
-        // どれか1組の重みつきの確率は threshold / k 以上。だから各組では threshold / k 未満だけを先に省き、合わせてから threshold で省く
-        $k = count($parts);
-        $merged = [];
-        foreach ($parts as [$w, $zLinkedResults, $autosomal1Results, $independentLoci]) {
-            foreach (['male', 'female'] as $childSex) {
-                foreach ($this->enumerateCombinationsV7($autosomal1Results, $zLinkedResults[$childSex], $independentLoci, $childSex, $PROB_THRESHOLD / ($w * $k)) as $r) {
-                    $key = $childSex . '|' . json_encode($r['geno']);
-                    if (isset($merged[$key])) $merged[$key]['prob'] += $r['prob'] * $w;
-                    else $merged[$key] = ['prob' => $r['prob'] * $w] + $r;
-                }
-            }
+        // 省く基準は、読み方の組を合わせたあとの確率に当てる: 組ごとの確率を並べて持ったまま掛け合わせ、その合計で判定する
+        // （以前は組ごとに threshold / 組の数 で先に省いていて、一方の組の分がそれより小さいと合計が小さく出た。0.0128% の遺伝子型が一覧から落ちていた）
+        $allResults = [];
+        $weights = array_column($parts, 0);
+        foreach (['male', 'female'] as $childSex) {
+            $this->enumerateGenotypes($this->jointUnits($parts, $childSex), 0, [], $weights, $PROB_THRESHOLD, $childSex, $allResults);
         }
-        $allResults = array_values(array_filter($merged, fn($r) => $r['prob'] >= $PROB_THRESHOLD));
 
         // 結果を集約
         $withRecords = !empty($input['offspring_records']);
         $phenotypeAggregated = [];
         $genotypeAggregated = [];
 
-        foreach ($allResults as $r) {
+        for ($n = 0, $total = count($allResults); $n < $total; $n++) {
+            $r = $allResults[$n];
+            $allResults[$n] = null;   // 集計した行は手放す（同じ行を二重に持つと、組み合わせの多い交配でメモリが倍になる）
             $prob = $r['prob'];
             $sex = $r['sex'];
             $geno = $r['geno'];
@@ -3521,24 +3530,10 @@ class GeneticsCalculator
             // v7.3.14: 両言語を保存し、表示層で選択できるようにする
             $colorNameJa = $colorInfo['ja'] ?? 'Unknown';
             $colorNameEn = $colorInfo['en'] ?? 'Unknown';
-            $colorName = $colorNameJa; // 内部集約用キーは日本語維持
 
             $splits = $this->extractSplitsV7($geno, $sex);
 
-            // 色キーがあれば色キーで、無ければ名前でまとめる（同じ名前でも色キーが違うものを混ぜない）
-            $phenoKey = (($colorInfo['key'] ?? null) !== null ? 'key:' . $colorInfo['key'] : 'name:' . $colorName) . '|' . $sex;
-            if (!isset($phenotypeAggregated[$phenoKey])) {
-                $phenotypeAggregated[$phenoKey] = [
-                    'phenotype' => $colorNameJa,
-                    'phenotype_ja' => $colorNameJa,
-                    'phenotype_en' => $colorNameEn,
-                    'sex' => $sex,
-                    'probability' => 0,
-                    'splits' => [],
-                    'colorKey' => $colorInfo['key'] ?? 'unknown',
-                    'eyeColor' => $colorInfo['eye'] ?? 'black',
-                ];
-            }
+            $phenoKey = $this->phenotypeRow($phenotypeAggregated, $colorInfo, $sex);
             $phenotypeAggregated[$phenoKey]['probability'] += $prob;
             if ($withRecords) $this->collectRecordValues($phenotypeAggregated[$phenoKey], $genotype, $geno, $sex);
             if (!empty($splits)) {
@@ -3584,10 +3579,15 @@ class GeneticsCalculator
             'results' => $genotypeResults,
             'linkage_mode' => true,
         ];
-        // 一覧から省いた分（組み合わせが多すぎるときだけ）。表現型・遺伝子型の一覧の和 + omitted.probability = 1
+        // 一覧から省いた分（組み合わせが多すぎるときだけ）。遺伝子型の一覧の和 + omitted.probability = 1、
+        // 羽色の表の和 + omitted.phenotypeProbability = 1（羽色の表は遺伝子型の一覧から作らず、別に正確に求める。
+        // 以前は省いた残りの遺伝子型だけを羽色ごとに足していて、9 座位のヘテロで羽色の確率の 7 割が消え、12 座位では 1 色も出なかった）
         $listed = array_sum(array_column($genotypeResults, 'probability'));
         if (!$noFilter && $listed < 1 - 1e-9) {
-            $result['omitted'] = ['probability' => 1 - $listed, 'threshold' => self::LIST_THRESHOLD, 'combinations' => $combos];
+            [$colours, $colourCut] = $this->phenotypeTable($parts, self::COLOUR_LIMIT, $withRecords);
+            $result['phenotype'] = $colours;
+            $result['omitted'] = ['probability' => 1 - $listed, 'threshold' => self::LIST_THRESHOLD, 'combinations' => $combos,
+                'phenotypeProbability' => $colourCut > 0 ? 1 - array_sum(array_column($colours, 'probability')) : 0.0];
         }
         // 入力の読み替え（表記のそろえ）と、結果が依存する仮定（不明な情報の扱い）
         if ($notices) $result['notices'] = $notices;
@@ -3607,11 +3607,18 @@ class GeneticsCalculator
             $agg['_values'][$locus][$data['loci'][$locus]['genotypes'][$v]['canonical'] ?? $v] = true;
         }
         foreach (array_keys(AgapornisLoci::LINKAGE_GROUPS) as $group) {
-            $h = array_map(fn($k) => $k === 'W' ? null : GametesGenerator::keyToHaplotype($k), explode('/', (string)($raw[$group] ?? '')));
-            $keys = array_map(fn($x) => $x === null ? 'W' : json_encode($x), $h);
-            sort($keys);
-            $agg['_haps'][$group][implode('/', $keys)] = $h;
+            [$pair, $h] = $this->haplotypePair((string)($raw[$group] ?? ''));
+            $agg['_haps'][$group][$pair] = $h;
         }
+    }
+
+    /** 連鎖する組の子の表記（染色体1/染色体2。メスの Z は 〈Z〉/W）→ [並びによらない鍵, ハプロタイプの対] */
+    private function haplotypePair(string $raw): array
+    {
+        $h = array_map(fn($k) => $k === 'W' ? null : GametesGenerator::keyToHaplotype($k), explode('/', $raw));
+        $keys = array_map(fn($x) => $x === null ? 'W' : json_encode($x), $h);
+        sort($keys);
+        return [implode('/', $keys), $h];
     }
 
     /**
@@ -3624,7 +3631,8 @@ class GeneticsCalculator
     private function offspringRecordTemplate(array $agg): array
     {
         $genotype = []; $unknown = []; $haplotypes = [];
-        foreach ($agg['_values'] ?? [] as $locus => $values) {
+        foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
+            $values = $agg['_values'][$locus];
             if (count($values) === 1) $genotype[$locus] = (string)array_key_first($values);
             else $unknown[] = $locus;
         }
@@ -3637,84 +3645,158 @@ class GeneticsCalculator
     }
 
     /**
-     * v7.0: 連鎖座位を含む組み合わせ列挙
+     * 羽色 × 性別ごとの確率を、遺伝子型を並べずに正確に求める（遺伝子型の組み合わせが LIST_LIMIT を超える交配と CSV が使う）。
+     * 独立に決まる単位（Z の連鎖群・常染色体の連鎖群・独立な座位）ごとに、同じ見た目になる遺伝子型を先に1つの類にまとめてから掛け合わせる。
+     * INO が出ている子では、INO に隠される座位（AgapornisLoci::lociHiddenByIno）は見た目を分けないので、その座位の違いもまとめる。
+     * 類の組と羽色の名前は1対1（色の署名と名前が1対1）なので、確率が $threshold 未満の枝は、ほかの羽色の確率を変えずに刈れる。
+     * @param array $parts 親の読み方の組ごとの [重み, Z, 常染色体の連鎖群, 独立な座位]
+     * @param bool $withSplits スプリットの一覧も作るか（CSV は使わないので作らない。メモリを半分にする）
+     * @param int $limit 羽色 × 性別の数がこれ以下なら全部を返し、超えるときだけ LIST_THRESHOLD 未満を省く
+     * @return array [羽色 × 性別の行（calculateOffspring の phenotype と同じ形。確率の高い順）, 省く基準（省いていなければ 0）]
      */
-    private function enumerateCombinationsV7(
-        array $autosomal1Results,
-        array $zLinkedResults,
-        array $independentLoci,
-        string $sex,
-        float $threshold
-    ): array {
-        $results = [];
-
-        // autosomal_1 と Z_linked の組み合わせを先に計算
-        $linkedCombinations = [];
-        foreach ($autosomal1Results as $autoKey => $autoProb) {
-            foreach ($zLinkedResults as $zKey => $zProb) {
-                $prob = $autoProb * $zProb;
-                if ($prob < $threshold * 0.01) continue;
-                $linkedCombinations[] = [
-                    'autosomal_1' => $autoKey,
-                    'Z_linked' => $zKey,
-                    'prob' => $prob,
-                ];
+    private function phenotypeTable(array $parts, int $limit, bool $withRecords, bool $withSplits = true): array
+    {
+        // 性別・Z の類ごとに、掛け合わせる単位の並びを作る
+        $jobs = []; $count = 0;
+        foreach (['male', 'female'] as $sex) {
+            $units = $this->jointUnits($parts, $sex);
+            $z = $this->looksOf('Z_linked', $units['Z_linked'], $sex, []);
+            unset($units['Z_linked']);
+            $rest = [];
+            foreach ($z as $zClass) {
+                $hidden = AgapornisLoci::lociHiddenByIno($zClass['genotype']);
+                $h = $hidden ? 1 : 0;
+                if (!isset($rest[$h])) {
+                    $rest[$h] = [];
+                    foreach ($units as $field => $dist) $rest[$h][] = $this->looksOf($field, $dist, $sex, $hidden);
+                }
+                $jobs[] = [$sex, $zClass, $rest[$h]];
+                $count += array_product(array_map('count', $rest[$h]));
             }
         }
-
-        // 独立座位との組み合わせ
-        $allIndependent = [];
-        foreach ($independentLoci as $key => $data) {
-            $allIndependent[] = ['key' => $key, 'data' => $data];
+        $threshold = $count <= $limit ? 0.0 : self::LIST_THRESHOLD;
+        $weights = array_column($parts, 0);
+        $rows = [];
+        foreach ($jobs as [$sex, $zClass, $units]) {
+            $this->addLooks($rows, $units, 0, array_map(fn($a, $b) => $a * $b, $weights, $zClass['prob']), [$zClass], $sex, $threshold, $withRecords, $withSplits);
         }
-
-        foreach ($linkedCombinations as $linked) {
-            $this->enumerateIndependentRecursive(
-                $allIndependent,
-                0,
-                [
-                    'autosomal_1' => $linked['autosomal_1'],
-                    'Z_linked' => $linked['Z_linked'],
-                ],
-                $linked['prob'],
-                $threshold,
-                $sex,
-                $results
-            );
+        if ($withRecords) {
+            foreach ($rows as &$row) {
+                $row['record'] = $this->offspringRecordTemplate($row);
+                unset($row['_values'], $row['_haps']);
+            }
+            unset($row);
         }
-
-        return $results;
+        uasort($rows, fn($a, $b) => $b['probability'] <=> $a['probability']);
+        return [array_values($rows), $threshold];
     }
 
     /**
-     * v7.0: 独立座位の再帰的列挙
+     * 1つの単位の遺伝子型の分布（jointUnits の値）を、見た目（$hidden の座位を除く表現型の形）が同じものどうしでまとめる。
+     * スプリット・座位の値・ハプロタイプは、読み方の組ごとに、その組で生まれうる遺伝子型の分だけを持つ
      */
-    private function enumerateIndependentRecursive(
-        array $loci,
-        int $index,
-        array $currentGeno,
-        float $currentProb,
-        float $threshold,
-        string $sex,
-        array &$results
-    ): void {
-        if ($index >= count($loci)) {
-            if ($currentProb >= $threshold) {
-                $results[] = ['sex' => $sex, 'prob' => $currentProb, 'geno' => $currentGeno];
+    private function looksOf(string $field, array $dist, string $sex, array $hidden): array
+    {
+        $data = AgapornisLoci::genotypeData()['loci'];
+        $classes = [];
+        foreach ($dist as $key => $probs) {
+            $raw = [$field => $key];
+            $genotype = $this->convertToGenotypeArrayV7($raw, $sex);
+            $look = [];
+            foreach ($genotype as $locus => $g) $look[] = in_array($locus, $hidden, true) ? '' : (string)$data[$locus]['genotypes'][$g]['phenoForm'];
+            $look = implode('|', $look);
+            if (!isset($classes[$look])) $classes[$look] = ['prob' => array_fill(0, count($probs), 0.0), 'genotype' => $genotype, 'splits' => [], 'values' => [], 'haps' => []];
+            $c = &$classes[$look];
+            $splits = array_fill_keys($this->extractSplitsV7($raw, $sex), true);
+            $pair = isset(AgapornisLoci::LINKAGE_GROUPS[$field]) ? $this->haplotypePair((string)$key) : null;
+            foreach ($probs as $i => $p) {
+                if ($p <= 0) continue;
+                $c['prob'][$i] += $p;
+                $c['splits'][$i] = ($c['splits'][$i] ?? []) + $splits;
+                foreach ($genotype as $locus => $g) $c['values'][$i][$locus][$data[$locus]['genotypes'][$g]['canonical']] = true;
+                if ($pair !== null) $c['haps'][$i][$field][$pair[0]] = $pair[1];
+            }
+            unset($c);
+        }
+        return array_values($classes);
+    }
+
+    /** phenotypeTable の掛け合わせ: 単位を1つずつ決め、全部決まったら羽色の行に確率・スプリット・記録の値を足す。$probs と刈り方は enumerateGenotypes と同じ */
+    private function addLooks(array &$rows, array $units, int $i, array $probs, array $chosen, string $sex, float $threshold, bool $withRecords, bool $withSplits): void
+    {
+        $prob = array_sum($probs);
+        if ($prob < $threshold || $prob <= 0) return;
+        if ($i < count($units)) {
+            foreach ($units[$i] as $class) {
+                $this->addLooks($rows, $units, $i + 1, array_map(fn($a, $b) => $a * $b, $probs, $class['prob']), array_merge($chosen, [$class]), $sex, $threshold, $withRecords, $withSplits);
             }
             return;
         }
+        $key = $this->phenotypeRow($rows, AgapornisLoci::resolveColor(array_merge(...array_column($chosen, 'genotype'))), $sex);
+        $row = &$rows[$key];
+        $row['probability'] += $prob;
+        if (!$withSplits) return;
+        foreach ($probs as $part => $p) {
+            if ($p <= 0) continue;
+            foreach ($chosen as $class) {
+                foreach (array_keys($class['splits'][$part]) as $al) if (!in_array($al, $row['splits'], true)) $row['splits'][] = $al;
+                if (!$withRecords) continue;
+                foreach ($class['values'][$part] as $locus => $values) $row['_values'][$locus] = ($row['_values'][$locus] ?? []) + $values;
+                foreach ($class['haps'][$part] ?? [] as $group => $haps) $row['_haps'][$group] = ($row['_haps'][$group] ?? []) + $haps;
+            }
+        }
+    }
 
-        $locus = $loci[$index];
-        $key = $locus['key'];
-        $data = $locus['data'];
+    /** 羽色 × 性別の行の鍵を返す。行が無ければ作る。色キーがあれば色キーで、無ければ名前でまとめる（同じ名前でも色キーが違うものを混ぜない） */
+    private function phenotypeRow(array &$rows, array $colorInfo, string $sex): string
+    {
+        $ja = $colorInfo['ja'] ?? 'Unknown';
+        $key = (($colorInfo['key'] ?? null) !== null ? 'key:' . $colorInfo['key'] : 'name:' . $ja) . '|' . $sex;
+        if (!isset($rows[$key])) {
+            $rows[$key] = [
+                'phenotype' => $ja,
+                'phenotype_ja' => $ja,
+                'phenotype_en' => $colorInfo['en'] ?? 'Unknown',
+                'sex' => $sex,
+                'probability' => 0,
+                'splits' => [],
+                'colorKey' => $colorInfo['key'] ?? 'unknown',
+                'eyeColor' => $colorInfo['eye'] ?? 'black',
+            ];
+        }
+        return $key;
+    }
 
-        foreach ($data as $geno => $prob) {
-            $newProb = $currentProb * $prob;
-            if ($newProb < $threshold * 0.01) continue;
-            $newGeno = $currentGeno;
-            $newGeno[$key] = $geno;
-            $this->enumerateIndependentRecursive($loci, $index + 1, $newGeno, $newProb, $threshold, $sex, $results);
+    /**
+     * 独立に決まる単位（常染色体の連鎖群・Z の連鎖群・独立な座位）ごとの、子の遺伝子型の分布。親の読み方の組が複数あるときは、組ごとの確率を並べて持つ。
+     * @return array 欄名 → [遺伝子型の表記 → [読み方の組の番号 → 確率]]
+     */
+    private function jointUnits(array $parts, string $sex): array
+    {
+        $units = [];
+        foreach ($parts as $i => [, $z, $autosomal1, $independent]) {
+            foreach (['autosomal_1' => $autosomal1, 'Z_linked' => $z[$sex]] + $independent as $field => $dist) {
+                foreach ($dist as $key => $p) {
+                    if (!isset($units[$field][$key])) $units[$field][$key] = array_fill(0, count($parts), 0.0);
+                    $units[$field][$key][$i] = $p;
+                }
+            }
+        }
+        return $units;
+    }
+
+    /** 単位を1つずつ決めて遺伝子型を並べる。$probs は読み方の組ごとの確率（重みつき）で、その合計が $threshold 未満の枝は刈る（掛けると小さくなるだけ） */
+    private function enumerateGenotypes(array $units, int $i, array $geno, array $probs, float $threshold, string $sex, array &$results): void
+    {
+        $prob = array_sum($probs);
+        if ($prob < $threshold || $prob <= 0) return;
+        if ($i === count($units)) {
+            $results[] = ['geno' => $geno, 'sex' => $sex, 'prob' => $prob];
+            return;
+        }
+        $field = array_keys($units)[$i];
+        foreach ($units[$field] as $key => $p) {
+            $this->enumerateGenotypes($units, $i + 1, $geno + [$field => $key], array_map(fn($a, $b) => $a * $b, $probs, $p), $threshold, $sex, $results);
         }
     }
 

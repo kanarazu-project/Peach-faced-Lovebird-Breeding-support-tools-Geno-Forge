@@ -99,7 +99,8 @@ def ref_appearance(key):
     return (sex,) + tuple(sorted(looks.items()))
 
 def php(request):
-    p = subprocess.run(['php', 'scripts/ref-dump.php'], input=json.dumps(request), capture_output=True, text=True, cwd=root)
+    # メモリの上限: CLI の PHP には既定で上限が無く、計算が暴走すると機械ごと止まる（ふだんの最大は約 1.1GB）
+    p = subprocess.run(['php', '-d', 'memory_limit=2G', 'scripts/ref-dump.php'], input=json.dumps(request), capture_output=True, text=True, cwd=root)
     if p.returncode != 0 or not p.stdout.startswith('{'):
         print('NG   ref-check: ref-dump.php が失敗: ' + (p.stderr or p.stdout)[:400]); sys.exit(1)
     return json.loads(p.stdout)
@@ -1368,7 +1369,7 @@ T2 = time.time()
 # ---- 既定の経路 ----
 for did, d in R['defaults'].items():
     om = d['omitted'] or 0.0
-    check('2・3. 既定の経路: 一覧の和 + 省いた分 = 1（黙って捨てない）', abs(d['genotypeSum'] + om - 1) < EPS and abs(d['phenotypeSum'] + om - 1) < EPS, f'{did}: 一覧 {d["genotypeSum"]} 省略 {d["omitted"]}')
+    check('2・3. 既定の経路: 一覧の和 + 省いた分 = 1（黙って捨てない）', abs(d['genotypeSum'] + om - 1) < EPS and abs(d['phenotypeSum'] + (d['coloursOmitted'] or 0.0) - 1) < EPS, f'{did}: 一覧 {d["genotypeSum"]} 省略 {d["omitted"]}')
 check('2・3. 既定の経路: 組み合わせの少ない交配は全部が一覧に載る', all(R['defaults'][f'het{k}']['omitted'] is None for k in (2, 3, 4)), str({k: R['defaults'][f'het{k}'] for k in (2, 3, 4)}))
 # 既定の経路で省く判定: 一覧に載るのは、正確な確率（参照計算）が基準以上の遺伝子型ちょうど。読み方が2通りある親（ダークグリーンの母。
 # REF_LOOKALIKES）では、同じ遺伝子型が2通りから来る。合わせた確率で判定しなければならない（各通りだけでは基準未満になりうる）
@@ -1381,6 +1382,14 @@ for cid, (finp, exact) in CUTS.items():
     want = {k for k, p in exact.items() if p >= T - 1e-15}
     check('2・3. 既定の経路: 一覧に載る遺伝子型は、正確な確率が基準以上のものちょうど（読み方を合わせたあとで判定）', got == want and len(want) > 0,
           f'{cid}: 基準以上 {len(want)} 通り、一覧 {len(got)} 通り、載っていない {len(want - got)}、余分 {len(got - want)}')
+    # 羽色の表: 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確（参照は全部の遺伝子型を見た目でまとめる）。CSV は全部、画面は多すぎるときだけ基準以上
+    looks = defaultdict(float)
+    for k, p in exact.items(): looks[ref_appearance(k)] += p
+    for name, rows, cut in (('CSV', r['coloursAll'], 0.0), ('画面', r['colours'], T if (r['coloursOmitted'] or 0) > 0 else 0.0)):
+        for sex in ('male', 'female'):
+            want_p = sorted(p for k, p in looks.items() if k[0] == sex and p > 0 and p >= cut - 1e-15); have_p = sorted(p for s2, _, p in rows if s2 == sex)
+            check('2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない', len(want_p) == len(have_p) > 0 and all(abs(x - y) < 1e-9 for x, y in zip(want_p, have_p)),
+                  f'{cid} {name} {sex}: 参照 {len(want_p)} 色 {sum(want_p):.6f}、本番 {len(have_p)} 色 {sum(have_p):.6f}')
 check('2・3. 既定の経路: 省くときは省いた確率を申告する', R['defaults']['het9']['omitted'] is not None and R['defaults']['het9']['omitted'] > 0, str(R['defaults']['het9']))
 
 # ---- メタモルフィック ----

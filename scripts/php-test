@@ -3,7 +3,8 @@
 # debug_test.php はブラウザ用のページなので、テスト結果の変数だけを読み、HTML は捨てる。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   php-test: php が無い"; exit 1; }
-exec php -r '
+# メモリの上限: CLI の PHP には既定で上限が無く、計算が暴走すると（刈り込みを壊した変異など）機械ごと止まる。ふだんの最大は約 90MB。ブラウザで開く debug_test.php は PHP の標準の 128MB で動く必要があり、browser-test が確かめる
+exec php -d memory_limit=512M -r '
 $_GET["run_tests"] = 1;
 // テストの実行中に出た PHP の警告・注意は不合格にする（本番の計算が警告を出していても、テストの合否だけでは見えない）。@ で抑えたものは数えない
 $phpWarnings = [];
