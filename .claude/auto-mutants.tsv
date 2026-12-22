@@ -92,3 +92,5 @@ bf232c56fa	equivalent:確率の差が厳密に 1e-12 に等しい組があると
 d21e7cf6f6	equivalent:順位が同じとき、並べ替えは安定（PHP 8.0 以降）なので、先頭は従来の鎖（chains[0]）そのもの。どちらを選んでも同じ鎖になる。全 380 色の検算つきの計画が同じ	PathFinder::evaluateChains: $best = $rank($sorted[0]) > $rank($legacy) ? $sorted[0] : $legacy; → $best = $rank($sorted[0]) >= $rank($legacy) ? $sorted[0] : $legacy;
 11238d0f30	equivalent:同率とみなす幅の境界ちょうど（一番の確率との差が厳密に 1e-9）でしか結果が変わらない。そういう候補は作れない	FamilyEstimatorV3::estimate: $p >= max($shares) - self::SHARE_TIE → $p > max($shares) - self::SHARE_TIE
 96274ef029	equivalent:丸める前の動きが厳密に 10 ポイントに等しいときだけ結果が変わる。事後確率の差がその値に厳密に一致する家系図は作れない	FamilyEstimatorV3::estimate: $moved > self::PRIOR_SENSITIVE_POINTS → $moved >= self::PRIOR_SENSITIVE_POINTS
+aa44076dd5	equivalent:候補の割合が、数値の誤差とみなす幅（1e-9）に厳密に等しいときだけ結果が変わる。事後確率は 1/2 の累乗の比で、その値に厳密に一致しない	FamilyEstimatorV3::alignJointTop: $p / $total > self::NEGLIGIBLE_SHARE → $p / $total >= self::NEGLIGIBLE_SHARE
+d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合計の 1e-9 倍）に厳密に等しいときだけ結果が変わる。そういう組は作れない	FamilyEstimatorV3::alignJointTop: $p > $live[$best] + self::SHARE_TIE * $total → $p >= $live[$best] + self::SHARE_TIE * $total

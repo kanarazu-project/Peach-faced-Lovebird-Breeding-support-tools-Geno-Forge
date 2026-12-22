@@ -96,6 +96,8 @@ MUTANTS = [
     ('繁殖計画で、シーグリーン（tq/aq）でない色にも tq/aq が要ると読む', "        } elseif ($pbVal === 'tqaq') {", "        } elseif ($pbVal !== 'tqaq') {", ['C21']),
     ('事前分布への依存の印を、10.1 ポイントより大きく動くときだけ付ける', "|| $moved > self::PRIOR_SENSITIVE_POINTS);", "|| $moved > self::PRIOR_SENSITIVE_POINTS + 0.1);", ['C21']),
     ('市場の表で、ターコイズをアクアと別の区分にする（台帳の「同じ意味」の前提が崩れる）', "        'parblue_tq' => 'easy',", "        'parblue_tq' => 'normal',", ['C21']),
+    ('全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける', "if ($jointTop === null || !in_array($r['locusKey'], $jointTop['loci'], true)) $joint *=", 'if (true) $joint *=', ['C22']),
+    ('組で推定したダークとバイオレットの最有力を、組にそろえない（ありえない組が残る）', "                $r['topGenotype'] = $c['genotype']; $r['topProbability'] = $c['probability'];\n", '', ['C22']),
     ('相の推定で、この個体の「不明」の座位を親の記録と照合する', "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l] && $self['known'][$l]));", "                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l]));", ['C6']),
     ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l] && $self['known'][$l]));", "                    $known = array_values(array_filter($loci, fn($l) => $cr['known'][$l]));", ['C6']),
     ('相の推定で、性別不明の子を息子として読む', "            $sexes = in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'];", "            $sexes = [($cb['sex'] ?? '') === 'female' ? 'female' : 'male'];", ['C6']),

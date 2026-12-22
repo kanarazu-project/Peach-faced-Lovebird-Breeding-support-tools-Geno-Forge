@@ -2843,6 +2843,50 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([$maxCaps, $minLinked, $firstNoParblue, $lastBase, md5(json_encode($albs))]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11m: ダークとバイオレットを1組として推定したときの、最有力の組と「全座位が同時に正しい確率」
+    // （以前は座位ごとに最有力を選んで掛け、ダークグリーンに「dd・vv ＝ ただのグリーン」を 25%・「正確」と付けていた。2026-12-22）
+    $reg('Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product', function () {
+        $def = fn(string $colour, string $l) => AgapornisLoci::COLOR_DEFINITIONS[$colour]['genotype'][$l] ?? AgapornisLoci::wildGenotype($l);
+        $wild = fn(string $sex) => array_combine(array_keys(AgapornisLoci::LOCI), array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), array_keys(AgapornisLoci::LOCI)));
+        $rest = fn(string $sex) => array_diff_key($wild($sex), ['dark' => 1, 'violet' => 1]);   // ダークとバイオレットだけ記録しない
+        $bird = fn(string $sex, string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $g];
+        $run = fn(array $map, string $t) => (new FamilyEstimatorV3())->estimate($map, $t);
+        $tops = fn(array $r) => array_intersect_key(array_column($r['loci'], 'topGenotype', 'locusKey'), ['dark' => 1, 'violet' => 1]);
+        $firsts = function (array $r) { $o = []; foreach ($r['loci'] as $l) $o[$l['locusKey']] = $l['candidates'][0]['genotype'] ?? null; return array_intersect_key($o, ['dark' => 1, 'violet' => 1]); };
+        $readings = fn(string $colour) => [['dark' => $def($colour, 'dark'), 'violet' => $def($colour, 'violet')], AgapornisLoci::violetLookalike(['baseColor' => $colour])];
+        $checks = [];
+        foreach (['male', 'female'] as $sex) {
+            // ダーク1因子・バイオレットなし 1/2 × 1/4 と、ダークなし・バイオレット1因子 1/4 × 1/2 → 50% ずつ
+            $r = $run(['offspring' => [$bird($sex, 'darkgreen', $rest($sex))]], 'offspring_0'); $c = $r['confidence'];
+            $checks["dark green ($sex): 50% for all loci, exact"] = $c['allLoci'] === 50.0 && $c['allLociExact'] === true && $c['jointTop']['probability'] === 50.0;
+            $checks["dark green ($sex): the top pair is one of the two readings, in the list order too"] = in_array($tops($r), $readings('darkgreen'), true) && $firsts($r) === $tops($r);
+            // バイオレットダークグリーン: 1/2 × 1/2 と 1/4 × 1/4（DF バイオレットグリーン）→ 80% と 20%。座位ごとの積なら 64%
+            $r = $run(['offspring' => [$bird($sex, 'violet_darkgreen', $rest($sex))]], 'offspring_0');
+            $checks["violet dark green ($sex): 80%, the reading of the name"] = $r['confidence']['allLoci'] === 80.0 && $tops($r) === $readings('violet_darkgreen')[0];
+        }
+        // 色で分からない子（ルチノー）: 父がダークグリーン・母がグリーンなら、どちらの読み方でも 1/2 はダークもバイオレットも無い。座位ごとには 75% と 75%（積は 56.3%）
+        $r = $run(['sire' => $bird('male', 'darkgreen'), 'dam' => $bird('female', 'green'), 'offspring' => [$bird('female', 'lutino')]], 'offspring_0');
+        $p = array_column($r['loci'], 'topProbability', 'locusKey');
+        $checks['lutino chick of a dark green cock x green hen: pair 50%, loci 75% and 75%'] = $r['confidence']['jointTop']['probability'] === 50.0 && $p['dark'] === 75.0 && $p['violet'] === 75.0
+            && $tops($r) === ['dark' => $def('green', 'dark'), 'violet' => $def('green', 'violet')];
+        // 同率の組は、先に並ぶ組（ダークなし・バイオレット1因子）に決まっている（並べ替えの実装で変わらない）
+        $checks['a tie is broken by the order of the pairs'] = $tops($run(['offspring' => [$bird('male', 'darkgreen')]], 'offspring_0')) === $readings('darkgreen')[1];
+        // 兄弟が多く、重みが 1e-17 より小さい家系図でも、一番の組を選ぶ: バイオレットオリーブ × バイオレットダークグリーンにバイオレットオリーブの子が
+        // いれば母は名前どおりに決まり、色で分からない子はバイオレット1因子が 1/2・ダークは半々 → 一番の組は 25%（先に並ぶ組は 12.5%）
+        $r = $run(['sire' => $bird('male', 'violet_olive'), 'dam' => $bird('female', 'violet_darkgreen'),
+            'offspring' => array_merge([$bird('female', 'lutino')], array_fill(0, 29, $bird('male', 'violet_olive')))], 'offspring_0');
+        $checks['29 siblings: the top pair is 25%, with one violet factor'] = $r['confidence']['jointTop']['probability'] === 25.0 && $tops($r)['violet'] === $def('violet_olive', 'violet');
+        // 一方の記録があれば、組は1つに決まる
+        $r = $run(['offspring' => [$bird('male', 'darkgreen', $rest('male') + ['violet' => $def('green', 'violet')])]], 'offspring_0');
+        $checks['dark green with violet recorded as absent: 100%'] = $r['confidence']['allLoci'] === 100.0 && $tops($r) === $readings('darkgreen')[0];
+        // 紛れる個体がいない家系図・矛盾した家系図では、組の確率を持たない
+        $checks['no look-alike bird: no pair'] = $run(['sire' => $bird('male', 'aqua')], 'sire')['confidence']['jointTop'] === null;
+        $r = $run(['sire' => $bird('male', 'green'), 'dam' => $bird('female', 'green'), 'offspring' => [$bird('male', 'darkgreen')]], 'offspring_0');
+        $checks['contradictory pedigree: no pair, no probability'] = $r['confidence']['jointTop'] === null && $r['confidence']['allLoci'] === null && $r['confidence']['inconsistentLoci'] === ['dark', 'violet'];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();

@@ -9,7 +9,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   ref-check: php が無い"; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "NG   ref-check: python3 が無い"; exit 1; }
 exec python3 -I - "$root" "$@" <<'PY'
-import itertools, json, os, random, subprocess, sys, time
+import itertools, json, math, os, random, subprocess, sys, time
 from collections import defaultdict
 
 root, quick = sys.argv[1], '--quick' in sys.argv[2:]
@@ -1423,6 +1423,21 @@ for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.i
     got = R['families'].get(fid) or {'candidates': {}, 'inconsistent': True}
     gotk = defaultdict(float)
     for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    if joint is not None and locus == 'dark' and not got['inconsistent']:
+        # ダークとバイオレットの組の事後確率（読み方の組み合わせごとには独立なので、積を足し合わせる）
+        pairs = defaultdict(float)
+        for mine, theirs, other_alleles in joint:
+            va = _family_posterior(other_alleles, False, theirs, target, True)
+            for k, v in _family_posterior(alleles, False, mine, target, True).items():
+                for k2, v2 in va.items(): pairs[(k, k2)] += v * v2
+        ptot = sum(pairs.values()); jt = got.get('jointTop')
+        mine_pair = tuple(tuple(sorted(tokens(l, x))) for l, x in zip(('dark', 'violet'), jt['genotypes'])) if jt else None
+        check('E2. 羽色の家系: ダークとバイオレットの最有力の組が、同時にありうる組のうち一番で、確率も総当たりと一致',
+              jt is not None and abs(pairs.get(mine_pair, 0) - max(pairs.values())) < 1e-9 * ptot and abs(jt['probability'] / 100 - max(pairs.values()) / ptot) < 0.0011,
+              f'{fid} 対象 {target}: 本番 {jt} / 参照 { {k: round(v / ptot, 4) for k, v in pairs.items() if v > 0} } ／ {shown}')
+        rest = max(pairs.values()) / ptot * math.prod(p / 100 for l, p in got['tops'].items() if l not in ('dark', 'violet'))
+        check('E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積', abs(got['allLoci'] / 100 - rest) < 0.0016, f'{fid}: 本番 {got["allLoci"]} / 参照 {rest * 100:.2f} ／ {shown}')
+        cf_stats['pairs_open'] += max(pairs.values()) / ptot < 0.98
     cf_stats['families'] += 1
     cf_stats['observed'] += sum(1 for p in people.values() if p[3] is not None)
     cf_stats['decided'] += max(exp.values()) > 0.9995
@@ -1533,7 +1548,6 @@ for key, pth in (R.get('paths') or {}).items():
             else: loose += 1
 
 # ---- 遺伝子型空間（語彙の表から数える） ----
-import math
 def n_geno(l, sex):
     n = len(LOCI[l]['alleles'])
     return n if (sex == 'female' and l in REF_GROUPS['Z_linked'][0]) else n * (n + 1) // 2

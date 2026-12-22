@@ -2238,6 +2238,7 @@ class FamilyEstimatorV3
             }
         }
         $this->inputIssues = array_values(array_unique($this->inputIssues, SORT_REGULAR));
+        $jointTop = $this->alignJointTop($results);
 
         // テスト交配提案を生成
         $testBreedings = $this->generateTestBreedingProposals($results);
@@ -2255,12 +2256,48 @@ class FamilyEstimatorV3
             'loci' => $results,
             'notes' => $notes,
             'testBreedings' => $testBreedings,
-            'confidence' => $this->confidenceSummary($results),
+            'confidence' => $this->confidenceSummary($results, $jointTop),
             'assumptions' => ['loci_independent', 'founder_prior_equal_allele_frequency'],
             'inputIssues' => $this->inputIssues,
             // v7.0: 連鎖遺伝情報
             'linkage' => $linkagePhase,
         ];
+    }
+
+    /**
+     * ダークとバイオレットを1組として推定したとき、2座位の最有力を「最も確率の高い組」にそろえ、その組の確率を返す（組で推定していなければ null）。
+     * 座位ごとに最有力を選ぶと、同時にはありえない組になりうる: ダークグリーンに見える個体は「Dd・vv」か「dd・Vv」で 50% ずつなのに、
+     * 以前は dd と vv（ただのグリーン）を選び、50% × 50% = 25% を「正確」と書いていた。
+     * @return array|null ['loci' => [座位, 座位], 'genotypes' => [遺伝子型, 遺伝子型], 'probability' => その組の確率（%）]
+     */
+    private function alignJointTop(array &$results): ?array
+    {
+        if (!$this->hasLookalikeBird()) return null;
+        $at = array_flip(array_column($results, 'locusKey'));
+        foreach (self::JOINT_LOCI as $l) if (!empty($results[$at[$l]]['inconsistent'])) return null;
+        $post = $this->locusPosterior(self::JOINT_KEY);
+        $total = array_sum($post);
+        $live = array_filter($post, fn($p) => $p / $total > self::NEGLIGIBLE_SHARE);
+        // 同率の組は、先に並んだほう（並べ替えの実装に頼らない）
+        $best = null;
+        foreach ($live as $pair => $p) if ($best === null || $p > $live[$best] + self::SHARE_TIE * $total) $best = $pair;
+        $genotypes = explode(self::JOINT_SEP, $best);
+        foreach (self::JOINT_LOCI as $i => $l) {
+            $r = &$results[$at[$l]];
+            foreach ($r['candidates'] as $k => $c) {
+                if ($c['genotype'] !== $genotypes[$i]) continue;
+                $r['topGenotype'] = $c['genotype']; $r['topProbability'] = $c['probability'];
+                // 一番の候補と同率なら、一覧でも先に置く
+                if ($c['probability'] === $r['candidates'][0]['probability']) {
+                    unset($r['candidates'][$k]);
+                    $r['candidates'] = array_merge([$c], array_values($r['candidates']));
+                }
+                break;
+            }
+            unset($r);
+        }
+        $pct = round($live[$best] / $total * 100, 1);
+        return ['loci' => self::JOINT_LOCI, 'genotypes' => $genotypes, 'probability' => count($live) > 1 ? min(99.9, max(0.1, $pct)) : $pct];
     }
 
     /**
@@ -2372,12 +2409,13 @@ class FamilyEstimatorV3
      * 確信度のまとめ。2つの数は意味が違うので、別々に返す。
      * - meanLocus: 座位ごとの「最有力の遺伝子型の確率」の算術平均。座位1つあたりの当たりやすさの目安で、
      *   全座位の遺伝子型が同時に正しい確率ではない（14座位が全部 90% なら平均は 90% だが、同時に正しいのは約 22.9%）。
-     * - allLoci: 全座位で最有力の遺伝子型が同時に正しい確率。座位ごとの確率の積。
+     * - allLoci: 全座位で最有力の遺伝子型が同時に正しい確率。座位ごとの確率の積。ダークとバイオレットを1組として推定したときは、
+     *   2座位の確率を掛けずに、最有力の組の確率（jointTop）を1つ掛ける（2座位は独立ではない）。
      *   このモデルは座位を独立に推定するので、未確定の座位が連鎖する組（LINKAGE_GROUPS）に2つ以上あるときは近似
      *   （連鎖する座位は一緒に遺伝するので、積は厳密ではない）。そのとき allLociExact は false。
      * 矛盾した座位（inconsistent）があれば、どちらも計算せず null を返す。
      */
-    private function confidenceSummary(array $results): array
+    private function confidenceSummary(array $results, ?array $jointTop): array
     {
         $inconsistent = array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => !empty($r['inconsistent']))));
         $undetermined = array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => $r['topProbability'] < 100)));
@@ -2389,14 +2427,18 @@ class FamilyEstimatorV3
         $mean = null; $joint = null;
         if (!$inconsistent && $results) {
             $mean = round(array_sum(array_column($results, 'topProbability')) / count($results), 1);
-            $joint = 1.0;
-            foreach ($results as $r) $joint *= $r['topProbability'] / 100;
+            $joint = $jointTop === null ? 1.0 : $jointTop['probability'] / 100;
+            foreach ($results as $r) {
+                if ($jointTop === null || !in_array($r['locusKey'], $jointTop['loci'], true)) $joint *= $r['topProbability'] / 100;
+            }
             $joint = round($joint * 100, 1);
         }
         return [
             'meanLocus' => $mean,
             'allLoci' => $joint,
             'allLociExact' => $joint !== null && !$linkedUndetermined,
+            // 1組として推定した座位（ダークとバイオレット）と、その最有力の組・確率。組で推定していなければ null
+            'jointTop' => $jointTop,
             'linkedGroupsIgnored' => $linkedUndetermined,
             'lociCount' => count($results),
             'undeterminedLoci' => $undetermined,

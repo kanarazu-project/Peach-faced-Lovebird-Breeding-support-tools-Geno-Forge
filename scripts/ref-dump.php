@@ -72,7 +72,8 @@ foreach ($req['families'] ?? [] as $id => $f) {
     $r = (new FamilyEstimatorV3())->estimate($f['map'], $f['target']);
     foreach ($r['loci'] as $l) {
         if ($l['locusKey'] === $f['locus']) {
-            $out['families'][$id] = ['candidates' => array_column($l['candidates'], 'probability', 'genotype'), 'inconsistent' => !empty($l['inconsistent'])];
+            $out['families'][$id] = ['candidates' => array_column($l['candidates'], 'probability', 'genotype'), 'inconsistent' => !empty($l['inconsistent']),
+                'jointTop' => $r['confidence']['jointTop'] ?? null, 'allLoci' => $r['confidence']['allLoci'] ?? null, 'tops' => array_column($r['loci'], 'topProbability', 'locusKey')];
         }
     }
 }

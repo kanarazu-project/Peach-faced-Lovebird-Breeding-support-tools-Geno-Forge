@@ -126,3 +126,6 @@ C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensi
 C21	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	繁殖計画で、シーグリーン（tq/aq）でない色にも tq/aq が要ると読む
 C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	事前分布への依存の印を、10.1 ポイントより大きく動くときだけ付ける
 C21	php-test: Premises of the generated-mutant ledger: the table facts that make its data-dependent entries equivalent still hold	市場の表で、ターコイズをアクアと別の区分にする（台帳の「同じ意味」の前提が崩れる）
+C22	php-test: Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product	全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける
+C22	php-test: Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product	組で推定したダークとバイオレットの最有力を、組にそろえない（ありえない組が残る）
+C22	ref-check: E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積	全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける
