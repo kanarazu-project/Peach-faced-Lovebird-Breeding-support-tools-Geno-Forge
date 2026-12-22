@@ -20,7 +20,7 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/genetics-change/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/genetics-change/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	090114c06f60
 .claude/skills/genetics-change/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	15106b3fe81e
-.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	faeabdadeaad
+.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	3f17524d84a0
 .claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	8d7f3699b307
 .claude/skills/reflection/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/reflection/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	5daea1624697
