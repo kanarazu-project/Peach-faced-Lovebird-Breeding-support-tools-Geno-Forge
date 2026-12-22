@@ -73,7 +73,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as e
     for mid, cid, cmd, rc, out, _ in ex.map(run, [('対照', '-', c, rows[0][3], '', '', '-') for c in cmds]):
         if rc != 0:
             ng.append(f'NG   harness-mutation: 壊していない写しでも「{cmd}」が落ちる（変異の判定ができない）')
-            ng += ['       ' + l[:300] for l in ([l for l in out.split('\n') if l.startswith('NG')] or out.strip().split('\n'))[:5]]   # 落ちた理由（CI では写しが残らない）
+            ng += ['       ' + l[:300] for l in ([l for l in out.split('\n') if 'Fatal' in l] + [l for l in out.split('\n') if l.startswith('NG')] or out.strip().split('\n'))[:5]]   # 落ちた理由（CI では写しが残らない）
 if ng:
     print('\n'.join(ng)); sys.exit(1)
 with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:

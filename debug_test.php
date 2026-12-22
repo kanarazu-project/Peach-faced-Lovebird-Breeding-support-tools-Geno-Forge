@@ -14,6 +14,8 @@ require_once 'genetics.php';
 
 // テスト実行フラグ
 $runTests = isset($_POST['run_tests']) || isset($_GET['run_tests']);
+// 全テストは速い機械で約 15 秒、遅い機械で 70 秒以上の計算になる。PHP の標準（30 秒）では途中で 500 になるので、試験を走らせるときだけ延ばす
+if ($runTests) set_time_limit(300);
 $testResults = [];
 $totalTests = 0;
 $passedTests = 0;
@@ -3427,14 +3429,14 @@ if ($runTests) {
         $ref->setAccessible(true);
         // 署名 → 番号、名前 → 署名の番号（1つの名前に2つ目の署名が来たら衝突として数える。入れ子の配列を持たず、メモリを抑える）
         $bySig = []; $byName = []; $byIntl = []; $n = 0; $keyMismatch = 0; $nameClash = 0; $intlClash = 0;
-        $defName = array_map(fn($d) => $d['en'], AgapornisLoci::COLOR_DEFINITIONS);
-        $walk = function (int $i, array $g) use (&$walk, $loci, $forms, $ref, $data, &$bySig, &$byName, &$byIntl, &$n, &$keyMismatch, &$nameClash, &$intlClash, $defName) {
+        $defName = array_map(fn($d) => $d['en'], AgapornisLoci::COLOR_DEFINITIONS); $isDefName = array_flip($defName);
+        $walk = function (int $i, array $g) use (&$walk, $loci, $forms, $ref, $data, &$bySig, &$byName, &$byIntl, &$n, &$keyMismatch, &$nameClash, &$intlClash, $defName, $isDefName) {
             if ($i === count($loci)) {
                 $n++;
                 $sig = $ref->invoke(null, $g, $data['loci']);
                 $key = AgapornisLoci::findColorKey($g);
                 $name = $key !== null ? $defName[$key] : AgapornisLoci::generateColorName($g, false)['en'];
-                if ($key === null && in_array($name, $defName, true)) $keyMismatch++;   // 定義色と同じ名前なのに、定義色ではない
+                if ($key === null && isset($isDefName[$name])) $keyMismatch++;   // 定義色と同じ名前なのに、定義色ではない
                 $intl = AgapornisLoci::internationalName($g);
                 // 鍵は文字列そのものではなく 8 バイトのハッシュ（22万通りを 128MB の上限内で数えるため）
                 $h = fn(string $x) => substr(md5($x, true), 0, 8);
