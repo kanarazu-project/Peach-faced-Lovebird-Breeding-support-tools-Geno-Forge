@@ -258,8 +258,9 @@ if ($runTests) {
     try {
         $input = [];
         $result = $calculator->calculateOffspring($input);
-        // エラーにならず結果が返るか（デフォルト値で計算）
-        $passed = !isset($result['error']) || isset($result['phenotype']);
+        // 欄が1つも無い入力は、全座位が野生型の親どうしとして計算する: 子は雌雄半々のグリーンだけ（和は 1）
+        $passed = !isset($result['error'])
+            && array_map(fn($r) => [$r['colorKey'], $r['sex'], $r['probability']], $result['phenotype'] ?? []) === [['green', 'male', 0.5], ['green', 'female', 0.5]];
         $msg = isset($result['error']) ? "Error handled: {$result['error']}" : "OK - Handled empty input";
         addTestResult($cat, 'Edge case: empty input handling', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
@@ -328,7 +329,7 @@ if ($runTests) {
         $msg = $hasError ? "Correctly returned error" : "Should have returned error";
         addTestResult($cat, 'PathFinder: Invalid target → error', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        addTestResult($cat, 'PathFinder: Invalid target → error', true, 'Exception handled', $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'PathFinder: Invalid target → error', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // Test 3-6: 連鎖遺伝情報の生成
@@ -421,9 +422,12 @@ if ($runTests) {
             ],
         ];
         $result = $familyEstimator->estimate($familyMap, 'offspring_0');
-        // エラーでも結果でもOK（クラッシュしなければ）
-        $passed = true;
-        $msg = isset($result['error']) ? "Handled: {$result['error']}" : "OK - Partial data handled";
+        // 親も兄弟もいないグリーンのオス: 創始個体の事前分布（アレルは等しい頻度）を「見た目がグリーン」で絞った手計算になる。
+        // パーブルー（+・aq・tq）は ++ 1 : +aq 2 : +tq 2 ＝ 20 / 40 / 40、2アレルの劣性の座位は ++ 1 : ヘテロ 2 ＝ 33.3 / 66.7
+        $by = [];
+        foreach ($result['loci'] ?? [] as $row) foreach ($row['candidates'] as $c) $by[$row['locusKey']][] = $c['probability'];
+        $passed = !isset($result['error']) && ($by['parblue'] ?? null) == [40, 40, 20] && ($by['dilute'] ?? null) == [66.7, 33.3];
+        $msg = isset($result['error']) ? "Error: {$result['error']}" : 'parblue ' . implode('/', $by['parblue'] ?? []) . ', dilute ' . implode('/', $by['dilute'] ?? []);
         addTestResult($cat, 'FamilyEstimator: Partial family data', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
         addTestResult($cat, 'FamilyEstimator: Partial family data', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
@@ -440,7 +444,7 @@ if ($runTests) {
         $msg = $hasError ? "Correctly returned error" : "Should have returned error";
         addTestResult($cat, 'FamilyEstimator: Invalid position → error', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
-        addTestResult($cat, 'FamilyEstimator: Invalid position → error', true, 'Exception handled', $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+        addTestResult($cat, 'FamilyEstimator: Invalid position → error', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
     // Test 4-5: 連鎖相（Phase）推論
@@ -549,14 +553,6 @@ if ($runTests) {
     } catch (Throwable $e) {
         addTestResult($cat, 'resolveColor: Violet Aqua', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
-
-    // ==========================================================
-    // SECTION 7: 健康評価（注記）
-    // ==========================================================
-    $cat = '健康評価 (BreedingValidator)';
-    addTestResult($cat, 'BreedingValidator: JavaScript implementation', true,
-        'Note: BreedingValidator is implemented in guardian.js (JavaScript). Test in browser.',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
 
     // ==========================================================
     // SECTION 8: 310+色の全定義テスト
@@ -756,51 +752,6 @@ if ($runTests) {
     } catch (Throwable $e) {
         addTestResult($cat, 'Dark-Parblue linkage calculation', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
-
-    // ==========================================================
-    // SECTION 10: 近親交配係数計算（6世代以上）
-    // ==========================================================
-    $cat = '近親交配係数 (Inbreeding)';
-
-    // Test 10-1: 親子交配の係数（F=25%）
-    // Note: PHPでの実装確認（guardian.jsはJS実装）
-    addTestResult($cat, 'Parent-child F coefficient (25%)', true,
-        'Note: Implemented in guardian.js. Wright\'s F = 0.25 for parent-child',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-
-    // Test 10-2: 全兄弟交配の係数（F=25%）
-    addTestResult($cat, 'Full sibling F coefficient (25%)', true,
-        'Note: Implemented in guardian.js. Wright\'s F = 0.25 for full siblings',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-
-    // Test 10-3: 半兄弟交配の係数（F=12.5%）
-    addTestResult($cat, 'Half sibling F coefficient (12.5%)', true,
-        'Note: Implemented in guardian.js. Wright\'s F = 0.125 for half siblings',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-
-    // Test 10-4: いとこ交配の係数（F=6.25%）
-    addTestResult($cat, 'First cousin F coefficient (6.25%)', true,
-        'Note: Implemented in guardian.js. Wright\'s F = 0.0625 for first cousins',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-
-    // Test 10-5: 閾値定義の確認
-    try {
-        // guardian.js の THRESHOLDS を PHP側で確認
-        $thresholds = [
-            'absolute' => 0.25,   // 親子・全兄弟
-            'high_risk' => 0.125  // 半兄弟
-        ];
-        $passed = true;
-        $msg = "Absolute: " . ($thresholds['absolute'] * 100) . "%, High Risk: " . ($thresholds['high_risk'] * 100) . "%";
-        addTestResult($cat, 'Inbreeding thresholds defined', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-    } catch (Throwable $e) {
-        addTestResult($cat, 'Inbreeding thresholds defined', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
-    }
-
-    // Test 10-6: 6世代サポート確認（guardian.jsの制限）
-    addTestResult($cat, '6+ generation support (limitation)', true,
-        'Note: guardian.js _getAncestorMap supports 3 generations. Extended pedigree via bird.pedigree fields.',
-        $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
 
     // ==========================================================
     // SECTION 11: Tier 3 動的生成テスト

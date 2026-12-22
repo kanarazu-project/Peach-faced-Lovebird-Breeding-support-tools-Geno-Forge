@@ -83,3 +83,5 @@ ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scrip
 ci-fresh-ui-fuzz	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ui-fuzz --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
 ci-auto-all-on-genetics	require	.github/workflows/auto-mutation.yml	^\s+if: needs\.changed\.outputs\.genetics == 'true' \|\| 
 ci-auto-changed-diff	require	.github/workflows/auto-mutation.yml	^\s+if git diff --quiet "\$BEFORE" "\$GITHUB_SHA" -- genetics\.php; then r=false; else r=true; fi$
+# 計算せずに「合格」と書いた試験を置かない（核契約 H22。2026-12-22 に7件見つかった）。別の実装が確かめることは、試験の件数に数えず注釈に書く
+test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)

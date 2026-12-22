@@ -87,3 +87,5 @@ hm-fresh-ui-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.
 hm-agent-seed	H21	bash scripts/rule-lint	scripts/agent-check	run scripts/ref-check\n	run scripts/ref-check --seed 5\n	\[agent-no-weakening\]
 hm-ref-seed-ignored	H21	bash scripts/ref-check --quick --seed 5	scripts/ref-check	rng = random.Random(seed)	rng = random.Random(DEFAULT_SEED)	種が場面に効いていない
 hm-ui-seed-ignored	H21	UI_FUZZ_N=1 UI_FUZZ_SEEDS=1 bash scripts/ui-fuzz --seed 5 2>&1 | grep -q '1 件（種 5）' || { echo 'SEED-IGNORED: 渡した種が使われていない'; exit 1; }	scripts/ui-fuzz	srvseed="$2"; 	srvseed=7; 	SEED-IGNORED
+hm-hollow-test	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+色の全定義テスト\n	    // SECTION 8: 310+色の全定義テスト\n    addTestResult($cat, 'Parent-child F (25%)', true,\n        'Note', $testResults, $totalTests, $passedTests, $failedTests, $testCategories);\n	\[test-no-hollow-pass\]
+hm-hollow-passed	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+色の全定義テスト\n	    // SECTION 8: 310+色の全定義テスト\n        $passed = true;\n	\[test-no-hollow-pass\]
