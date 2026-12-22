@@ -4638,8 +4638,9 @@ class GeneticsCalculator
 }
 
 /**
- * FamilyEstimatorV3 - 一族マップからの遺伝子型推論エンジン
- * @version 6.8
+ * PathFinder - 目標の羽色までの繁殖計画（手順・注意・連鎖の要件・世代数・入手しやすさ）
+ *
+ * 計画は探索ではなく定型の手順。確率は GeneticsCalculator の交配計算で再現して出す（findPath の $evaluate）。
  */
 class PathFinder
 {
