@@ -3835,11 +3835,40 @@ class GeneticsCalculator
         'autosomal_1' => ['fields' => ['chr1', 'chr2'], 'flag' => 'phase_known_autosomal_1', 'phase' => 'a1_phase'],
     ];
 
+    /** 親の入力元: 羽色から・遺伝子型を直接・登録した個体から。知らない入力元は計算しない */
+    public const PARENT_MODES = ['phenotype', 'genotype', 'fromdb'];
+    /** 親の欄のうち、座位の欄（parentFromRaw が読む鍵）と連鎖の欄のほかに受け付けるもの */
+    private const PARENT_FIELDS = ['mode', 'baseColor', 'eyeColor', 'darkness', 'db_id', 'db_genotype', 'db_baseColor', 'db_eyeColor', 'db_darkness',
+        AgapornisLoci::RECORD_UNKNOWN_LOCI, AgapornisLoci::RECORD_PHASE_WEIGHTS];
+
+    /**
+     * 画面・URL から届いた入力を calculateOffspring へ渡す形にする。入力元（f_mode・m_mode）が届いていなければ、空と明示する（mode_missing のエラーになる）。
+     * PHP の中から呼ぶときの「入力元を省けば遺伝子型の直接入力、座位を省けば野生型」という取り決めを、外から届いた入力には使わない
+     */
+    public static function fromRequest(array $request): array
+    {
+        return $request + ['f_mode' => '', 'm_mode' => ''];
+    }
+
+    /** 親の欄（f_… / m_…）に知らない名前があれば $errors に積む。つづりを誤った欄を黙って無視すると、その座位が野生型として計算される */
+    private function checkParentFields(array $input, string $side, array &$errors): void
+    {
+        $known = array_merge(self::PARENT_FIELDS, array_keys(self::LOCUS_FIELDS), array_values(self::LOCUS_FIELDS),
+            array_map('strval', array_keys(AgapornisLoci::genotypeData()['uiKeys'])));
+        foreach (self::LINKED_INPUT as $group => $cfg) array_push($known, $group, $cfg['flag'], $cfg['phase']);
+        foreach (array_keys($input) as $k) {
+            $k = (string)$k;
+            if (strncmp($k, $side . '_', 2) === 0 && !in_array(substr($k, 2), $known, true)) $errors[] = ['code' => 'unknown_field', 'parent' => $side, 'value' => $k];
+        }
+    }
+
     /**
      * 親1羽の入力を検証し、計算に使う形にする。
      *
      * 方針（Unknown ≠ Wild Type）:
      * - 未知の羽色、無効な遺伝子型、性別と両立しない伴性遺伝子型は、別の値に置き換えず $errors に積む（呼び出し側は計算しない）。
+     *   知らない入力元（mode）・空の入力元・知らない欄名も同じ。入力元を省けるのは遺伝子型の直接入力だけで、羽色や登録個体の欄があるのに
+     *   省かれていればエラー（以前はどれも遺伝子型の直接入力と読み、羽色の指定を捨てて野生型で計算していた）。
      *     メス（ZW）の伴性座位のヘテロ（+ino など）は存在しない。オス（ZZ）のヘミ接合（inoW など）も存在しない。
      * - メスの伴性座位のホモ表記（++・inoino）は、色の定義と同じ「見た目の表記」なので、ヘミ接合（+W・inoW）と読み、$notices に残す。
      * - 遺伝子型モードで座位を省いたときは野生型（入力の取り決め）。値を書いたのに無効なら、エラー。
@@ -3850,8 +3879,12 @@ class GeneticsCalculator
     private function resolveParent(array $input, string $side, string $sex, array &$errors, array &$notices, array &$assumptions): ?array
     {
         $data = AgapornisLoci::genotypeData();
-        $mode = (string)($input[$side . '_mode'] ?? 'genotype');
         $err = function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
+        $this->checkParentFields($input, $side, $errors);
+        $other = array_filter(['baseColor', 'darkness', 'db_id', 'db_genotype', 'db_baseColor', 'db_darkness'], fn($k) => ($input[$side . '_' . $k] ?? '') !== '');
+        $mode = $input[$side . '_mode'] ?? ($other ? '' : 'genotype');
+        if ($mode === '') { $err('mode_missing'); return null; }
+        if (!in_array($mode, self::PARENT_MODES, true)) { $err('unknown_mode', ['value' => is_string($mode) ? $mode : json_encode($mode)]); return null; }
 
         // 1. 入力元ごとに、鍵（接頭辞なし）→ 値 の表にする。羽色が2通りに読めるときは、読み方ごとの表を重みつきで持つ
         $raw = [];

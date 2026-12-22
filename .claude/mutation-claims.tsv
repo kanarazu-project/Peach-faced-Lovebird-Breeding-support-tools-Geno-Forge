@@ -129,3 +129,6 @@ C21	php-test: Premises of the generated-mutant ledger: the table facts that make
 C22	php-test: Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product	全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける
 C22	php-test: Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product	組で推定したダークとバイオレットの最有力を、組にそろえない（ありえない組が残る）
 C22	ref-check: E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積	全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける
+C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない入力元（mode）を、遺伝子型の直接入力として読む
+C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	入力元の無い羽色の指定を、遺伝子型の直接入力として読む
+C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない欄名を黙って無視する

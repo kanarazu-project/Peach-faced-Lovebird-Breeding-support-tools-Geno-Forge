@@ -85,3 +85,5 @@ ci-auto-all-on-genetics	require	.github/workflows/auto-mutation.yml	^\s+if: need
 ci-auto-changed-diff	require	.github/workflows/auto-mutation.yml	^\s+if git diff --quiet "\$BEFORE" "\$GITHUB_SHA" -- genetics\.php; then r=false; else r=true; fi$
 # 計算せずに「合格」と書いた試験を置かない（核契約 H22。2026-12-22 に7件見つかった）。別の実装が確かめることは、試験の件数に数えず注釈に書く
 test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)
+# 画面・URL から届いた入力は、入力元の欠落を明示する fromRequest を通してから計算に渡す（核契約 C4。2026-12-22）
+calc-from-request	forbid	*.php	calculateOffspring\((?![^;\n]*fromRequest\()[^;\n]*\$_(REQUEST|GET|POST)

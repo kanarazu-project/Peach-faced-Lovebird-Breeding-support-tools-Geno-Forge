@@ -672,7 +672,7 @@ if ($runTests) {
             'm_mode' => 'genotype',
             'f_parblue' => '++', 'f_dark' => 'dd', 'f_vio' => 'vv',
             'f_ino' => '+ino', 'f_op' => '++', 'f_cin' => '+cin',
-            'f_phase' => 'cis', // Cis: cin-ino on same Z
+            'f_z_phase' => 'cis', // Cis: cin-ino on same Z（以前は f_phase という無い欄名で、指定が無視されていた）
             'f_flp' => '++', 'f_flb' => '++', 'f_pidom' => '++', 'f_pirec' => '++',
             'f_dil' => '++', 'f_ed' => '++', 'f_of' => '++', 'f_ph' => '++',
             'm_parblue' => '++', 'm_dark' => 'dd', 'm_vio' => 'vv',
@@ -684,9 +684,10 @@ if ($runTests) {
         $phenotypes = $result['phenotype'] ?? [];
 
         // Cis配置からは Lacewing(cin+ino) が高確率で出る（97%親型）
-        $hasLinkageResults = count($phenotypes) > 0;
-        $passed = !isset($result['error']) && $hasLinkageResults;
-        $msg = "Cis phase: Results=" . count($phenotypes);
+        // 娘の Z は父から: cin–ino の組換え率 3% なので、2つとも持つ娘は 97% / 2 = 48.5%（子全体の 24.25%）。相が不明なら平均の 12.5% になる
+        $lacewing = array_sum(array_column(array_filter($phenotypes, fn($p) => $p['colorKey'] === 'cinnamon_ino_green'), 'probability'));
+        $passed = !isset($result['error']) && abs($lacewing - 0.2425) < 1e-9;
+        $msg = "Cis phase: Lacewing={$lacewing}";
         addTestResult($cat, 'Cis phase linkage produces results', $passed, $msg, $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     } catch (Throwable $e) {
         addTestResult($cat, 'Cis phase linkage produces results', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
@@ -2883,6 +2884,38 @@ if ($runTests) {
         $checks['no look-alike bird: no pair'] = $run(['sire' => $bird('male', 'aqua')], 'sire')['confidence']['jointTop'] === null;
         $r = $run(['sire' => $bird('male', 'green'), 'dam' => $bird('female', 'green'), 'offspring' => [$bird('male', 'darkgreen')]], 'offspring_0');
         $checks['contradictory pedigree: no pair, no probability'] = $r['confidence']['jointTop'] === null && $r['confidence']['allLoci'] === null && $r['confidence']['inconsistentLoci'] === ['dark', 'violet'];
+        $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
+        return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
+    });
+
+    // Test 22-11n: 入力元と欄名（以前は、入力元のつづりを誤るとルチノーどうしの指定がグリーン 100% になり、誤った欄名は黙って無視された。2026-12-22）
+    $reg('Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation', function () {
+        $c = new GeneticsCalculator();
+        $codes = fn(array $in) => array_map(fn($e) => $e['code'] . ':' . $e['parent'] . ':' . ($e['value'] ?? ''), $c->calculateOffspring($in)['errors'] ?? []);
+        $keys = fn(array $in) => array_values(array_unique(array_column($c->calculateOffspring($in)['phenotype'], 'colorKey')));
+        $lutino = ['f_mode' => 'phenotype', 'f_baseColor' => 'lutino', 'm_mode' => 'phenotype', 'm_baseColor' => 'lutino'];
+        $noMode = array_diff_key($lutino, ['f_mode' => 1, 'm_mode' => 1]);
+        $checks = [
+            'both methods given: lutino' => $keys($lutino) === ['lutino'],
+            'misspelt method: error, nothing calculated' => $codes(['f_mode' => 'phenotyp'] + $lutino) === ['unknown_mode:f:phenotyp'] && $keys(['f_mode' => 'phenotyp'] + $lutino) === [],
+            'method is not a string: error' => $codes(['m_mode' => ['phenotype']] + $lutino) === ['unknown_mode:m:["phenotype"]'],
+            'colour without a method: error for both parents' => $codes($noMode) === ['mode_missing:f:', 'mode_missing:m:'],
+            'page request without a method: error' => $codes(GeneticsCalculator::fromRequest([])) === ['mode_missing:f:', 'mode_missing:m:'],
+            'page request keeps the given methods' => GeneticsCalculator::fromRequest($lutino) === $lutino,
+            'misspelt locus field: error' => $codes(['f_mode' => 'genotype', 'm_mode' => 'genotype', 'f_opalin' => 'x']) === ['unknown_field:f:f_opalin'],
+            'misspelt field next to a colour: error' => $codes(['m_darknes' => 'sf'] + $lutino) === ['unknown_field:m:m_darknes'],
+            'genotype input needs no method inside PHP; other request fields are ignored' => $codes(['lang' => 'ja', 'action' => 'calculate', 'fbclid' => 'x']) === [],
+        ];
+        // それぞれの欄だけがあって入力元が無い場合（羽色・登録個体のどの欄でも）
+        foreach (['baseColor', 'darkness', 'db_id', 'db_genotype', 'db_baseColor', 'db_darkness'] as $k) {
+            $checks["$k without a method: error"] = $codes(['f_' . $k => 'x']) === ['mode_missing:f:'];
+        }
+        // 画面のフォームが送る欄（index.php の name="f_…"・"m_…" と座位の選択欄）は、すべて受け付ける
+        $form = (string)file_get_contents(__DIR__ . '/index.php');
+        preg_match_all('/(?:name="|renderGenotypeSelect\(\'|FormField\w*\(\')([fm]_\w+)/', $form, $m);
+        $fields = array_values(array_unique($m[1]));
+        $bad = array_filter($fields, fn($k) => in_array('unknown_field:' . $k[0] . ':' . $k, $codes([$k => 'x']), true));
+        $checks['every field of the page form is known (' . count($fields) . '): ' . implode(',', $bad)] = count($fields) >= 30 && !$bad;
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });

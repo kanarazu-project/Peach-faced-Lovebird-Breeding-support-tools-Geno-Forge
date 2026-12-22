@@ -167,7 +167,7 @@ if ($action === 'calculate') {
 
         $calculator = new GeneticsCalculator();
         // offspring_records: 結果の組ごとに「個体として登録」の下書きを作る
-        $result = $calculator->calculateOffspring(['offspring_records' => 1] + $_REQUEST);
+        $result = $calculator->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest($_REQUEST));
 
         // DEBUG: 結果確認
         error_log('DEBUG result: ' . json_encode(array_keys($result ?? [])));
@@ -182,7 +182,7 @@ if ($action === 'calculate') {
     // v7.3.15: 全件CSV出力（フィルタリングなし）
     $calculator = new GeneticsCalculator();
     $_REQUEST['no_filter'] = true;
-    $result = $calculator->calculateOffspring($_REQUEST);
+    $result = $calculator->calculateOffspring(GeneticsCalculator::fromRequest($_REQUEST));
 
     // CSVヘッダー出力
     header('Content-Type: text/csv; charset=utf-8');
@@ -1407,8 +1407,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
             <section id="feasibility" class="tab-content<?= $activeTab === 'feasibility' ? ' active' : '' ?>">
                 <?php
                 // フォーム値を保持
-                $fMode = $_REQUEST['f_mode'] ?? 'phenotype';
-                $mMode = $_REQUEST['m_mode'] ?? 'phenotype';
+                $fMode = in_array($_REQUEST['f_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['f_mode'] : 'phenotype';
+                $mMode = in_array($_REQUEST['m_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['m_mode'] : 'phenotype';
                 $fBaseColor = $_REQUEST['f_baseColor'] ?? 'green';
                 $fEyeColor = $_REQUEST['f_eyeColor'] ?? 'black';
                 $fDarkness = $_REQUEST['f_darkness'] ?? 'none';

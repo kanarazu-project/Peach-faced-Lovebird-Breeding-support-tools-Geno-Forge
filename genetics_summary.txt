@@ -68,6 +68,9 @@ Z染色体連鎖:
 【交配計算の入力 GeneticsCalculator::calculateOffspring】 Unknown ≠ Wild Type
   分からない・成り立たない入力は、野生型に置き換えず、エラー（invalid_input）にして計算しない:
     colour_unknown / colour_missing  羽色が未定義・未指定（以前はグリーンとして計算）
+    mode_missing                     入力元（f_mode / m_mode）が無い（以前は遺伝子型の直接入力と読み、羽色の指定を捨てて野生型で計算）
+    unknown_mode                     知らない入力元（つづりの誤りなど。以前は同上）
+    unknown_field                    知らない欄名（f_opalin など。以前は黙って無視）
     invalid_genotype                 その座位に無い遺伝子型（以前は警告つきで野生型に置換）
     female_heterozygous              メス（ZW）の伴性座位のヘテロ（+ino・pldino など。以前は inoW として計算）
     male_hemizygous                  オス（ZZ）のヘミ接合表記（inoW など。以前は ++ に置換）
