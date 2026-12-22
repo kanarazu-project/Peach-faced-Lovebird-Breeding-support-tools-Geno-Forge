@@ -2209,7 +2209,7 @@ function downloadFullCSV() {
             males.forEach(b => {
                 // v7.3.11: keyToLabelで動的にローカライズ
                 const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                const geno = formatGenoShort(b.genotype, b.sex);
+                const geno = BirdDB.shortGenotype(b);
                 const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
                 healthSire.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)} (${escapeHtml(geno)})${lineage}</option>`;
             });
@@ -2217,28 +2217,12 @@ function downloadFullCSV() {
             females.forEach(b => {
                 // v7.3.11: keyToLabelで動的にローカライズ
                 const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                const geno = formatGenoShort(b.genotype, b.sex);
+                const geno = BirdDB.shortGenotype(b);
                 const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
                 healthDam.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)} (${escapeHtml(geno)})${lineage}</option>`;
             });
         }
         
-        // 遺伝構成を短縮表示（SSOT: v7.0座位名を使用）
-        function formatGenoShort(geno, sex) {
-            if (!geno || Object.keys(geno).length === 0) return 'WT';
-            // SSOT: 野生型かどうかは GENOTYPE_DATA（genodata.js）で引く。並びと表示（遺伝子型そのもの／略号）は表示用
-            const shown = [
-                ['parblue', null], ['ino', null], ['dark', null], ['opaline', 'op'], ['cinnamon', 'cin'],
-                ['pied_rec', 'pirec'], ['pied_dom', 'pidom'], ['fallow_pale', 'flp'], ['fallow_bronze', 'flb']
-            ];
-            // 記録で「不明」の座位は変異として数えず、末尾に「?座位の数」を付ける（野生型と言い切らない）
-            const unknown = BirdDB.unknownLoci({ genotype: geno }) || [];
-            const parts = shown
-                .filter(([locus]) => !unknown.includes(locus) && geno[locus] && !GenoData.isWild(locus, geno[locus]))
-                .map(([locus, label]) => label || geno[locus]);
-            if (unknown.length) return (parts.length ? parts.join('/') + ' ' : '') + '?' + unknown.length;
-            return parts.length > 0 ? parts.join('/') : 'WT';
-        }
         /**
  * 健康評価実行
  */

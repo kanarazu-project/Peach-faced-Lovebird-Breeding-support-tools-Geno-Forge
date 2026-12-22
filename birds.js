@@ -1686,6 +1686,24 @@ const BirdDB = {
     },
 
     /**
+     * 個体の遺伝子型の短い表示（健康チェックの親の一覧など）: 野生型でない座位の遺伝子型を、正本の座位の順に / でつなぐ。
+     * 全座位が野生型と記録されていれば WT。「不明」の座位は数えて ?N を付け、遺伝子型の記録が無い個体は ?（野生型と言い切らない）。
+     * 以前は座位の並びを手で書いていて、バイオレット・ダイリュート・エッジド・オレンジフェイス・ペールヘッドの変異を持つ個体が WT と出ていた
+     */
+    shortGenotype(bird) {
+        const g = (bird && bird.genotype) || {};
+        if (!Object.keys(g).length) return '?';
+        const unknown = this.unknownLoci(bird) || [];
+        const parts = Object.keys((GenoData.data() || {}).loci || {})
+            .filter(l => !unknown.includes(l))
+            .map(l => [l, this.locusGenotype(g, l, bird.sex)])
+            .filter(([l, v]) => !GenoData.isWild(l, v))
+            .map(([, v]) => v);
+        if (unknown.length) return (parts.length ? parts.join('/') + ' ' : '') + '?' + unknown.length;
+        return parts.length ? parts.join('/') : 'WT';
+    },
+
+    /**
      * 連鎖する組のアレルの組（座位の順に [アレル, アレル]、伴性のメスは [アレル]）と、相が確定しているか。
      * ハプロタイプがあれば相の印（無ければ確定）に従い、無ければヘテロが2座位以上のとき未確定。
      */

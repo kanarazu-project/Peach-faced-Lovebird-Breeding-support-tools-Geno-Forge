@@ -97,6 +97,16 @@ const base = process.env.BASE, ng = [];
         BirdDB.deleteBird(saved.id);
       }
     } catch (e) { out.formError = e.message; }
+    // 健康チェックの親の一覧: 手書きの並びから漏れていた座位（エッジド）の変異が、画面の選択肢に出る
+    try {
+      const ed = GenoData.colorGenotype('edged_green', 'male').edged, base = {};
+      Object.keys(GENOTYPE_DATA.loci).forEach(l => { base[l] = GenoData.wildGenotype(l, 'male'); });
+      const hb = BirdDB.addBird({ name: '__browser_test_health__', sex: 'male', genotype: { ...base, edged: ed }, observed: { baseColor: 'edged_green' } });
+      initHealthSelectors();
+      const opt = [...document.getElementById('healthSire').options].find(o => o.value === hb.id);
+      out.healthShows = !!opt && opt.textContent.includes('(' + ed + ')');
+      BirdDB.deleteBird(hb.id);
+    } catch (e) { out.healthError = e.message; }
     // 登録画面の「不明」: 欄の既定は不明。不明があるのに羽色が無い・羽色と記録が合わないときは保存しない。
     // 羽色を選んで保存すると、不明の一覧と入力した羽色が記録に残り、編集画面で同じ欄に戻る
     try {
@@ -246,6 +256,7 @@ const base = process.env.BASE, ng = [];
   if (app.CROSS_TABLE !== 'object') ng.push('index.php: CROSS_TABLE が無い');
   if (app.seagreen === undefined || Math.abs(app.seagreen - 1) > 1e-9) ng.push(`index.php: turquoise × aqua → seagreen の確率が 1 でない（${app.seagreen}）`);
   if (!(Math.abs(app.cis - 0.1675) < 1e-9 && Math.abs(app.trans - 0.0825) < 1e-9)) ng.push(`index.php: 連鎖（cin–op）の cis/trans が PHP と違う（${app.cis} / ${app.trans}）`);
+  if (app.healthShows !== true) ng.push('index.php: 健康チェックの親の一覧に、エッジドの変異が出ない' + (app.healthError ? '（' + app.healthError + '）' : ''));
   if (app.formError) ng.push('index.php: 登録画面の相の入力でエラー: ' + app.formError);
   if (!(Math.abs(app.formCis - 0.1675) < 1e-9)) ng.push(`index.php: 登録画面で cis を選んだ個体の確率が 16.75% でない（${app.formCis}）`);
   if (app.formEdit !== true) ng.push('index.php: 編集画面で保存した相が選ばれていない');

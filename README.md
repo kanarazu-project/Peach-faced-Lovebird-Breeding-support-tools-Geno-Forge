@@ -120,15 +120,15 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 31,022 lines)
+### File List (17 files, 31,024 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 5,962 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
 | debug_test.php | 5,210 | Debug test suite |
-| index.php | 2,415 | Main UI + JS constant injection |
-| birds.js | 2,505 | Bird DB + 72 demo specimens |
+| index.php | 2,399 | Main UI + JS constant injection |
+| birds.js | 2,523 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,452 | PathFinder i18n (11 languages) |
 | planner.js | 1,475 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,068 | README i18n (11 languages) |
@@ -383,6 +383,10 @@ The number of generations of the plan the planner shows (`scenario.totalGenerati
 It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours, e.g. pure white 3 against the plan's 2.)
 
 **Two dark factors.** The source advises against pairing two double dark factor birds (looser plumage; it says the mutation cannot be said to produce weaker young) and recommends single × single to produce them (*Lovebirds Compendium* p.277). The plan for a double dark target (olive, …) shows single factor × single factor (dark green × dark green) and a warning. Before, it labelled both birds with the target colour ("olive × olive") and added a second step that cannot produce the target. The full record of the collation of the source is `docs/audit-compendium.md`.
+
+### Short genotype in the list of parents (health check, `BirdDB.shortGenotype()`)
+
+Each bird is listed with the genotype of every locus that is not wild type, for example `Dd/+op/Ed+`. `WT` means that all 14 loci are recorded as wild type; `?3` means that three loci are marked unknown, and `?` that the bird has no recorded genotype. (Until 22 December 2026 the list of loci was typed by hand and read the record directly: violet, dilute, edged, orange face and pale headed were missing, and a bird recorded only by haplotypes was shown as `WT`, among them a lutino hen and a cinnamon hen of the demo data. Splits and visual birds also had the same short name, e.g. `op`.)
 
 ### Availability of the parent birds (`AgapornisLoci::MARKET_AVAILABILITY`)
 

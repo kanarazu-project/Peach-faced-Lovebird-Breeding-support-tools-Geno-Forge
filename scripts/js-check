@@ -21,6 +21,7 @@
 #                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
 #  14. planner.js  連鎖の助言（generateLinkageRecommendation）は、確率の計算と同じ相を言う: 相が確定した cis のオスには「Cis」、
 #                 trans のオスには「Trans」（確率は cis より低い）、相が未確定のオスには「相不明」（確率に幅が付く）。相が結果を変えない個体には何も言わない
+#  16. birds.js    遺伝子型の短い表示（shortGenotype）が、全座位の変異を出し、不明・記録なしを野生型と言わない
 #   0. 検査の文脈は画面と同じ定数を持つ: index.php が注入する定数のうち、読み込む JS（genodata・guardian・birds・planner）が
 #                 参照するものは、すべてこの検査の文脈にも入っている（定数が無いために眠る分岐を、検査が見逃さないように）
 #  15. planner.js  確率の表示（_pct）が PHP の GeneticsCalculator::displayPercent と同じ文字列を返す（0 より大きい値を 0.0 と書かない）
@@ -426,6 +427,35 @@ for (const [locus, l] of Object.entries(D.loci)) {
   for (const [g, info] of Object.entries(l.genotypes)) {
     check(ctx.$G.canonical(locus, g) === info.canonical, `GenoData.canonical ${locus} ${g}`);
     check(ctx.$G.isWild(locus, g) === info.wild, `GenoData.isWild ${locus} ${g}`);
+  }
+}
+// 16. birds.js の短い表示（shortGenotype。健康チェックの親の一覧）: どの座位の変異も出て、野生型と言い切るのは全座位が野生型と記録された個体だけ
+{
+  const short = (genotype, sex) => ctx.$B.shortGenotype({ sex, genotype }), loci = Object.keys(D.loci), key = D.recordUnknownLoci;
+  const wild = sex => Object.fromEntries(loci.map(l => [l, ctx.$G.wildGenotype(l, sex)]));
+  for (const sex of ['male', 'female']) {
+    check(short(wild(sex), sex) === 'WT', `shortGenotype 全座位が野生型の ${sex}: ${short(wild(sex), sex)}`);
+    for (const l of loci) {
+      const all = [...new Set(Object.values(D.loci[l].genotypes).filter(i => (i.alleles.length === 1) === (sex === 'female' && D.loci[l].sexLinked)).map(i => i.canonical))];
+      check(all.length >= 2, `shortGenotype ${l}/${sex}: 照合する遺伝子型が無い`);
+      for (const g of all) {
+        const want = ctx.$G.isWild(l, g) ? 'WT' : g, got = short({ ...wild(sex), [l]: g }, sex);
+        check(got === want, `shortGenotype ${l} ${g}/${sex}: ${got}（${want}）`);
+      }
+      // 不明の座位は、仮の値を変異として出さず、野生型とも言わない
+      check(short({ ...wild(sex), [l]: all.find(g => !ctx.$G.isWild(l, g)), [key]: [l] }, sex) === '?1', `shortGenotype ${l}/${sex}: 不明の座位が ?1 でない`);
+    }
+    check(short({}, sex) === '?' && short(undefined, sex) === '?', `shortGenotype 遺伝子型の記録が無い ${sex}: ${short({}, sex)}（?）`);
+  }
+  // ハプロタイプだけの記録・旧い記録（登録画面の欄のキー）も読む
+  const carrier = (l, colour) => ctx.$G.carrier(l, ctx.$G.colorGenotype(colour, 'male')[l]), cin = carrier('cinnamon', 'cinnamon_green');
+  const al = ctx.$G.mutantAlleles('cinnamon', cin)[0];
+  check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: {} } }, 'male') === cin, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: {} } }, 'male')}（${cin}）`);
+  check(short({ cin }, 'male') === cin, `shortGenotype 旧い欄のキーの記録: ${short({ cin }, 'male')}（${cin}）`);
+  // デモの全個体: WT と出るのは、読み取った全座位が野生型の個体だけ
+  for (const b of ctx.$B.generateDemoBirds()) {
+    const mutated = loci.some(l => !ctx.$G.isWild(l, ctx.$B.locusGenotype(b.genotype, l, b.sex))) || (ctx.$B.unknownLoci(b) || []).length > 0;
+    check((ctx.$B.shortGenotype(b) !== 'WT') === mutated, `shortGenotype デモ ${b.name}: ${ctx.$B.shortGenotype(b)}`);
   }
 }
 // 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 照合の節が1つ消えても、残りが合格なら全体は合格のまま通る。
