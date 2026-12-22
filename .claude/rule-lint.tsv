@@ -31,7 +31,7 @@ ci-mutation-path-contract	require	.github/workflows/mutation.yml	^\s+paths:\n(\s
 ci-mutation-path-claims	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.claude/mutation-claims\.tsv\s*$
 ci-mutation-path-self	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.github/workflows/mutation\.yml\s*$
 # 検証入口と CI では、検査を浅くする指定（ref-check --quick・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
-agent-no-weakening	forbid	scripts/agent-check	^(run .*--quick|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
+agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
 ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
 # CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
 ci-no-disabled-step	forbid	.github/workflows/*.yml	^\s*-?\s*(if:\s*(false|\$\{\{\s*false\s*\}\})|continue-on-error:\s*true)\s*$
@@ -77,3 +77,9 @@ agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation
 ci-auto-mutation-on-push	require	.github/workflows/auto-mutation.yml	^\s+push:\n\s+branches: \[main\]
 ci-auto-mutation-sample	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --sample 40 --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)" -j 4\s*$
 ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/6\s*$
+# 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）。全数の起動は、コミット文の合言葉に頼らない（H20）
+ci-fresh-on-push	require	.github/workflows/fresh-seeds.yml	^\s+push:\n\s+branches: \[main\]
+ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ref-check --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
+ci-fresh-ui-fuzz	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ui-fuzz --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
+ci-auto-all-on-genetics	require	.github/workflows/auto-mutation.yml	^\s+if: needs\.changed\.outputs\.genetics == 'true' \|\| 
+ci-auto-changed-diff	require	.github/workflows/auto-mutation.yml	^\s+if git diff --quiet "\$BEFORE" "\$GITHUB_SHA" -- genetics\.php; then r=false; else r=true; fi$

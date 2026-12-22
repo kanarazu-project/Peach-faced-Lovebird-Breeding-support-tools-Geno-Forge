@@ -2,7 +2,8 @@
 # 手書きの誤り（mutation.yml）は、書いた人が思いついた箇所にしか置かれない。こちらは全箇所から作る。
 # すり抜けた誤りが台帳（.claude/auto-mutants.tsv）に分類されていなければ NG。
 #   標本: main への push のたびに 40 個（種はコミットから作るので、毎回違う箇所を見る。約 10 分）
-#   全数（約 850 個）: 手動で起動する（workflow_dispatch）か、コミット文に [auto-mutation all] と書いて push する。
+#   全数（約 850 個）: genetics.php が変わった push で自動に走る（起動を人の記憶に頼らない。2026-12-20 に genetics.php を変えた 6aeeed3 で
+#   合言葉を書かず、全数が走らなかった）。手動（workflow_dispatch）と、コミット文の [auto-mutation all] でも走る。
 #   6 つのジョブに分けて並行に走らせる
 name: auto-mutation
 
@@ -28,8 +29,26 @@ jobs:
           python3 --version
       - name: scripts/auto-mutation --sample
         run: bash scripts/auto-mutation --sample 40 --seed "$((16#${GITHUB_SHA:0:7}))" -j 4
+  # この push で genetics.php が変わったか。前のコミットが分からないときは「変わった」とする（確かめられないものを、変わっていないことにしない）
+  changed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    name: auto-mutation changed
+    outputs:
+      genetics: ${{ steps.diff.outputs.genetics }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- genetics.php; then r=false; else r=true; fi
+          echo "genetics=$r" | tee -a "$GITHUB_OUTPUT"
   all:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[auto-mutation all]')
+    needs: changed
+    if: needs.changed.outputs.genetics == 'true' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[auto-mutation all]')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:

@@ -2,7 +2,9 @@
 # 独立検算。本番（genetics.php）の交配計算・家系推定・繁殖計画・連鎖の相の推定を、本番の関数を使わない別の計算（下の Python）で計算し直して比べる。
 # 参照計算の根拠は定義だけ: 減数分裂（各区間の乗換えは独立）、メンデルの分離、ZW 型の性決定、ベイズの定理（家系図の総当たり）。
 # 本番から受け取るのは、名前の表（座位・アレル・入力欄）と計算結果だけ（scripts/ref-dump.php）。
-# 使い方: scripts/ref-check [--quick]   （--quick は繁殖計画の全色の再現を省く。pre-commit 用）
+# 使い方: scripts/ref-check [--quick] [--seed <整数>]   （--quick は繁殖計画の全色の再現を省く。pre-commit 用）
+#   --seed: 乱数の場面を別の種で作る。CI（fresh-seeds.yml）が push ごとにコミットから作った種で回す。件数は種ごとに違うので、
+#   件数の固定（pins.tsv）は既定の種でだけ照合する。検証入口は既定の種で回す（--seed を付けない。規則 agent-no-weakening）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   ref-check: php が無い"; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "NG   ref-check: python3 が無い"; exit 1; }
@@ -11,6 +13,8 @@ import itertools, json, os, random, subprocess, sys, time
 from collections import defaultdict
 
 root, quick = sys.argv[1], '--quick' in sys.argv[2:]
+DEFAULT_SEED = 20261204
+seed = int(sys.argv[sys.argv.index('--seed') + 1]) if '--seed' in sys.argv[2:] else DEFAULT_SEED
 EPS = 1e-9
 
 # ---- 参照計算の前提（本番の表を読まずに、ここに書く。本番の表とは下で突き合わせる） ----
@@ -269,7 +273,7 @@ r1, r2 = REF_GROUPS['Z_linked'][1]
 check('前提: cin–op の組換え率が出典の値（33%）', abs(V['rates']['cinnamon-opaline'] - REF_OUTER['Z_linked']) < EPS, str(V['rates']['cinnamon-opaline']))
 
 # ================= 1・6・7. 配偶子 =================
-rng = random.Random(20261204)
+rng = random.Random(seed)
 def rand_allele(locus, p=0.5):
     a = LOCI[locus]['alleles']; w = LOCI[locus]['wild']
     return w if rng.random() > p else rng.choice([x for x in a if x != w] or [w])
@@ -1556,6 +1560,9 @@ def pin_message(key, actual):
 mode = 'quick' if quick else 'full'
 for key, actual in [(f'ref-check.too-careful.{mode}', ' '.join(f'{k}={v}' for k, v in sorted(too_careful.items())) or 'none'),
                     (f'ref-check.total.{mode}', sum(counts.values()) + 2)]:
+    if seed != DEFAULT_SEED:
+        if 'total' in key and pinned(key) == str(actual): fails.append(f'種 {seed} を渡したのに、件数が既定の種と同じ（{actual}）。種が場面に効いていない')
+        continue
     msg = pin_message(key, actual)
     check('件数の固定: 照合の件数・「慎重すぎてよい」例外の件数が .claude/pins.tsv と一致', msg is None, msg or '')
 total = sum(counts.values())
@@ -1569,6 +1576,6 @@ print(f'     交配 {len(cexp) + gens} 組の最大差 {maxdiff:.2e}（本番の
 REPORTED[0] = True
 for f in fails: print('NG   ref-check: ' + f)
 for name, k in failed.items(): print(f'NG   ref-check: {name}: 不一致 {k} 件（照合の名前ごとの要約）')
-print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else ''))
+print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else '') + (f'（種 {seed}。件数の固定は既定の種でだけ照合する。再現: scripts/ref-check{" --quick" if quick else ""} --seed {seed}）' if seed != DEFAULT_SEED else ''))
 sys.exit(1 if fails else 0)
 PY

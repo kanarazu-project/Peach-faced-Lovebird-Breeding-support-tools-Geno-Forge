@@ -30,6 +30,7 @@ Read the code under review through each lens separately; for a large file, split
 - A finding from a reviewer, a sub-agent or another model is a claim. Reproduce it on the current code with a command and its output before reporting it as confirmed; otherwise label it unverified.
 - Sort confirmed findings into safe fixes and decisions (policy, naming, evidence choices). Report decisions; do not apply them silently.
 - A fix is shown by a regression test that fails on the old code and passes on the new one. After changing an inference or calculation path, run the full `scripts/mutation-test` once: `--targets` only checks that the mutation sites exist.
+- A fix handed over by someone else (another model, thread or persona) is a claim even when all its own checks pass: those only cover the failures its author thought of. Before taking it in, build counterexamples for three suspicions: the same kind of mistake left in another place; something the old code got right that the fix now gets wrong; a healthy input the fix now rejects. Run each counterexample on the old code too, to tell a new defect from an old one, and record your own corrections separately from the handed-over change.
 
 ## Output
 - Summary

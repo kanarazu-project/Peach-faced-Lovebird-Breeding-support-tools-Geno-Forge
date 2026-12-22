@@ -79,3 +79,11 @@ hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml
 hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates
 hm-auto-ledger-stale	H20	bash scripts/auto-mutation --list	.claude/auto-mutants.tsv	69c68682fb	0000000000	いまの genetics\.php から作れない
 hm-auto-unlisted-survivor	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	.claude/auto-mutants.tsv	69c68682fb	0000000000	どの検査も落ちない
+hm-auto-all-manual	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	needs.changed.outputs.genetics == 'true' || 		\[ci-auto-all-on-genetics\]
+hm-auto-changed-open	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	then r=false; else r=true; fi	then r=false; else r=false; fi	\[ci-auto-changed-diff\]
+hm-fresh-no-push	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	  push:	  schedule:	\[ci-fresh-on-push\]
+hm-fresh-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	bash scripts/ref-check --seed "$((16#${GITHUB_SHA:0:7}))"	bash scripts/ref-check --seed 1	\[ci-fresh-ref-check\]
+hm-fresh-ui-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	bash scripts/ui-fuzz --seed "$((16#${GITHUB_SHA:0:7}))"	bash scripts/ui-fuzz	\[ci-fresh-ui-fuzz\]
+hm-agent-seed	H21	bash scripts/rule-lint	scripts/agent-check	run scripts/ref-check\n	run scripts/ref-check --seed 5\n	\[agent-no-weakening\]
+hm-ref-seed-ignored	H21	bash scripts/ref-check --quick --seed 5	scripts/ref-check	rng = random.Random(seed)	rng = random.Random(DEFAULT_SEED)	種が場面に効いていない
+hm-ui-seed-ignored	H21	UI_FUZZ_N=1 UI_FUZZ_SEEDS=1 bash scripts/ui-fuzz --seed 5 2>&1 | grep -q '1 件（種 5）' || { echo 'SEED-IGNORED: 渡した種が使われていない'; exit 1; }	scripts/ui-fuzz	srvseed="$2"; 	srvseed=7; 	SEED-IGNORED

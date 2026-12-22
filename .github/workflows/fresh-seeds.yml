@@ -1,0 +1,37 @@
+# 乱数の検査を、push ごとに新しい種で回す。検証入口（verify.yml）の乱数の検査は種を固定しているので、何度合格しても同じ場面しか見ていない
+# （メソッド v1.8 §5-6「1回の合格は、不在を示さない」）。ここで落ちたら、出力の「再現:」の行のとおりに手元で同じ場面を作れる。
+# 見つけた不具合は、固定の場面にして debug_test.php へ回帰テストとして足す（種の偶然に頼らない）。
+name: fresh-seeds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ref-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    name: fresh-seeds ref-check
+    steps:
+      - uses: actions/checkout@v5
+      - name: scripts/ref-check --seed
+        run: bash scripts/ref-check --seed "$((16#${GITHUB_SHA:0:7}))"
+  ui-fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    name: fresh-seeds ui-fuzz
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: scripts/ui-fuzz --seed
+        env:
+          BROWSER_TEST_REQUIRED: "1"
+        run: bash scripts/ui-fuzz --seed "$((16#${GITHUB_SHA:0:7}))"

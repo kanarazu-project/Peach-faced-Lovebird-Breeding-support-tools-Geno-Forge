@@ -6,8 +6,15 @@
 #   3. ブラウザ: 個体の登録・編集・削除、タブの切り替え、繁殖計画、健康チェック、血統書、書き出し → 読み込みを乱数で並べる。
 #      ページのエラー（pageerror・console.error）、記録の表記・不明の一覧・羽色の不正、書き出し → 読み込みでの変化を問題とする
 #   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
+#   --seed <整数>: サーバーとブラウザの両方を、その種から作った場面で回す（ブラウザは 種・種+1・種+2・種+3）。CI（fresh-seeds.yml）が push ごとに使う
 # Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+srvseed=7; uiseeds=1,2,3,4
+if [ "${1:-}" = "--seed" ]; then
+  case "${2:-}" in ''|0?*|*[!0-9]*) echo "NG   ui-fuzz: --seed の値「${2:-}」が整数でない"; exit 1;; esac
+  srvseed="$2"; uiseeds="$2,$(($2 + 1)),$(($2 + 2)),$(($2 + 3))"
+  echo "     ui-fuzz: 種 $2 から作った場面で回す（再現: scripts/ui-fuzz --seed $2）"
+elif [ "$#" -gt 0 ]; then echo "NG   ui-fuzz: 分からない引数「$1」"; exit 1; fi
 command -v php >/dev/null 2>&1 || { echo "NG   ui-fuzz: php が無い"; exit 1; }
 port="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
 log="$(mktemp)"; work="$(mktemp -d)"
@@ -98,7 +105,7 @@ for k, q in bad.items(): print(f'NG   ui-fuzz: サーバー {k[0]} → {k[1]} {"
 print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件（種 {seed}）、問題 {len(bad)} 種類')
 sys.exit(1 if bad else 0)
 PY
-BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" 7 || rc=1
+BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" "$srvseed" || rc=1
 if node -e "require('playwright')" >/dev/null 2>&1; then
   cat > "$work/ui.js" <<'JS'
 // ブラウザの中の操作を乱数で並べ、ページのエラーと記録の不変条件を確かめる（探り）
@@ -238,7 +245,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
 JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
-  seeds="${UI_FUZZ_SEEDS:-1,2,3,4}"; steps="${UI_FUZZ_STEPS:-60}"
+  seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
   nseeds="$(printf '%s' "$seeds" | tr ',' '\n' | grep -c '^[0-9][0-9]*$')"
   if ! printf '%s' "$steps" | grep -qx '[0-9][0-9]*' || [ "$steps" -lt 60 ] || [ "$nseeds" -lt 4 ]; then
     echo "NG   ui-fuzz: UI_FUZZ_SEEDS（$seeds）・UI_FUZZ_STEPS（$steps）が既定（種 4 つ・操作 60 回）より浅い。浅くする指定はできない"; rc=1
