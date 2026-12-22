@@ -2669,6 +2669,10 @@ if ($runTests) {
             $z = array_values(array_filter($mutated, fn($l) => !empty(AgapornisLoci::LOCI[$l]['sex_linked'])));
             $wantPairs = [];
             foreach ($rates as $pair => $rate) { [$a, $b] = explode('-', $pair); if (in_array($a, $z, true) && in_array($b, $z, true)) $wantPairs[$pair] = [$rate, 1 - $rate]; }
+            // 説明の文の数字は、その組の率から作る（以前は「3%」「30%」を直に書いていて、率を変えても文が変わらなかった）
+            foreach ($r['linkage']['Z_linked']['recombination'] ?? [] as $pair => $x) {
+                if ((float)$x['note'] !== round($rates[$pair] * 100, 1) || strpos($x['note'], '%組み換え') === false) $bad['linkage Z'][] = $c . ' note';
+            }
             $gotPairs = array_map(fn($x) => [$x['rate'], $x['parentalProb']], $r['linkage']['Z_linked']['recombination'] ?? []);
             ksort($wantPairs); ksort($gotPairs);
             if ($gotPairs !== $wantPairs || $r['linkage']['Z_linked']['needsLinkage'] !== (count($z) >= 2)) $bad['linkage Z'][] = $c;

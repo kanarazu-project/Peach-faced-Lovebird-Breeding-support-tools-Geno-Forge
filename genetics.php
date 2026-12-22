@@ -5631,22 +5631,22 @@ class PathFinder
 
         if (in_array('cinnamon', $loci) && in_array('ino', $loci)) {
             $info['cinnamon-ino'] = [
-                'rate' => $rates['cinnamon-ino'] ?? 0.03,
-                'parentalProb' => 1 - ($rates['cinnamon-ino'] ?? 0.03),
-                'note' => '3%組み換え（強い連鎖）',
+                'rate' => $rates['cinnamon-ino'],
+                'parentalProb' => 1 - $rates['cinnamon-ino'],
+                'note' => round($rates['cinnamon-ino'] * 100, 1) . '%組み換え（強い連鎖）',
             ];
         }
 
         if (in_array('ino', $loci) && in_array('opaline', $loci)) {
             $info['ino-opaline'] = [
-                'rate' => $rates['ino-opaline'] ?? 0.30,
-                'parentalProb' => 1 - ($rates['ino-opaline'] ?? 0.30),
-                'note' => '30%組み換え（弱い連鎖）',
+                'rate' => $rates['ino-opaline'],
+                'parentalProb' => 1 - $rates['ino-opaline'],
+                'note' => round($rates['ino-opaline'] * 100, 1) . '%組み換え（弱い連鎖）',
             ];
         }
 
         if (in_array('cinnamon', $loci) && in_array('opaline', $loci)) {
-            $rate = $rates['cinnamon-opaline'] ?? AgapornisLoci::RECOMBINATION_RATES['cinnamon-opaline'];
+            $rate = $rates['cinnamon-opaline'];
             $info['cinnamon-opaline'] = [
                 'rate' => $rate,
                 'parentalProb' => 1 - $rate,
