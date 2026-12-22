@@ -22,7 +22,8 @@ on:
 permissions:
   contents: read
 
-# 全量（1つのジョブだと約 50 分）を2つのジョブに分けて並行に走らせる。誤りは並びの順に交互に振り分ける（--shard i/2）。
+# 全量を4つのジョブに分けて並行に走らせる。誤りは並びの順に交互に振り分ける（--shard i/4）。CI の機械は速さに2倍ほどの差があり、
+# 2つに分けていたときは、遅い機械で 86 分、誤りを 103 個に増やした 2026-12-22 に制限時間の 90 分に達して打ち切られた。
 # 片方が NG でも、もう片方は最後まで走らせて結果を出す（fail-fast: false）
 jobs:
   mutation-test:
@@ -31,8 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: mutation-test (${{ matrix.shard }}/2)
+        shard: [1, 2, 3, 4]
+    name: mutation-test (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v5
       - name: Tool versions
@@ -40,4 +41,4 @@ jobs:
           php -v
           python3 --version
       - name: scripts/mutation-test
-        run: bash scripts/mutation-test -j 4 --shard ${{ matrix.shard }}/2
+        run: bash scripts/mutation-test -j 4 --shard ${{ matrix.shard }}/4

@@ -50,7 +50,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H3 | 実在する Skill と docs は、どれも CLAUDE.md から名指しされ、Skill は経路表で本文が届く。 | `script: route-check` `mut: hm-skill-unrouted` `mut: hm-doc-unnamed` `mut: hm-path-missing` |
 | H4 | 核契約に名指しした検査は実在し、名前を変えれば不合格になる。 | `script: contract-check` `mut: hm-contract-missing` `mut: hm-contract-malformed` |
 | H5 | 訂正の記録の各行は、昇格先まで書かれている。 | `script: doc-check` `mut: hm-corrections-empty` |
-| H6 | CI は検証入口を全量で走らせ、ブラウザ検査の SKIP を許さず、正本・検査を変えたら mutation の全量を2つのジョブで走らせる。 | `rule-lint: ci-browser-required` `rule-lint: ci-mutation-shards` `rule-lint: ci-mutation-on-genetics` `mut: hm-ci-skip-allowed` `mut: hm-ci-shards` `mut: hm-ci-mutation-trigger` |
+| H6 | CI は検証入口を全量で走らせ、ブラウザ検査の SKIP を許さず、正本・検査を変えたら mutation の全量を4つのジョブで走らせる。 | `rule-lint: ci-browser-required` `rule-lint: ci-mutation-shards` `rule-lint: ci-mutation-on-genetics` `mut: hm-ci-skip-allowed` `mut: hm-ci-shards` `mut: hm-ci-mutation-trigger` |
 | H7 | 生成物（docs/compendium-errata.en.md）は、ソースから作り直した結果と一致する。 | `script: doc-check` `mut: hm-errata-edited` |
 | H8 | 編集した直後に、そのファイルへ規則表と SSOT の検査が当たり、違反は次へ進ませない。 | `hook: .claude/hooks/post-edit-check.sh` `mut: hm-edit-hook` |
 | H9 | 機械で決まるものはハーネスが自分で直す（README の機械的な数字、無効になった pre-commit）。 | `script: doc-check` `hook: .claude/hooks/session-check.sh` `mut: hm-readme-fix` `mut: hm-hookspath-repair` `mut: hm-test-count-drop` |

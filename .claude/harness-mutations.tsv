@@ -11,7 +11,7 @@ hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.
 hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`	名指しした php-test「Phase inputs renamed」が見つからない
 hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n	昇格先が空
 hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"	\[ci-browser-required\]
-hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2]	shard: [1]	\[ci-mutation-shards\]
+hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2, 3, 4]	shard: [1, 2, 3]	\[ci-mutation-shards\]
 hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	      - genetics.php\n		\[ci-mutation-on-genetics\]
 hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limits	## Limits (edited by hand)	compendium-errata\.en\.md が作り直した結果と違う
 hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };	\[php74-no-match\]

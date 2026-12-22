@@ -2,7 +2,7 @@
 # ミューテーションテスト。genetics.php の写しに誤りを1つずつ入れ、検証系（scripts/ref-check と scripts/php-test）が検出するかを確かめる。
 # 本番のファイルは変えない（作業用の写しの中だけで書き換える）。1つでも検出されなければ NG・終了コード 1。
 # 時間がかかるので agent-check には入れていない。genetics.php・テスト・検証系を変えて main に push すると、CI（.github/workflows/mutation.yml）が
-# 全量を2つのジョブに分けて（--shard 1/2・2/2）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
+# 全量を4つのジョブに分けて（--shard 1/4〜4/4）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
 # 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる

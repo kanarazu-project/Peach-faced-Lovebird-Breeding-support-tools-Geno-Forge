@@ -156,6 +156,7 @@
 - 正本・テスト・検証系・核契約を変えて main に push すると、CI（`.github/workflows/mutation.yml`）が mutation-test の全量を走らせる。
   「推定の仕組みを変えたら全量を走らせる」を走らせ忘れ、誤りを1つ見逃したことがある。
 - 全量（約 51 分）は `--shard i/n` で2つのジョブに分けて並行に走らせる（誤りを並びの順に交互に振り分け、どれもちょうど1回）。約 36 分になった。
+  その後、誤りを増やして遅い機械で制限時間の 90 分に達したので、4つに分けた（2026-12-22）。
   組の時間に差が出る（遅い誤りが片方に寄る）ので、さらに縮めるなら時間で振り分ける。
 
 ### B-7. 関門の三段
@@ -249,7 +250,7 @@
 | 単一入口 | `scripts/agent-check` |
 | 文書の数字・一覧の照合と自己修復 | `scripts/doc-check`（431 件）・`--fix` |
 | 関門 | `.claude/hooks/post-edit-check.sh`（編集直後）・`.githooks/pre-commit`・`.claude/hooks/session-check.sh`（開始時の自己修復） |
-| CI | `.github/workflows/verify.yml`（毎 push）・`.github/workflows/mutation.yml`（正本・検査の変更時、2 ジョブ並行） |
+| CI | `.github/workflows/verify.yml`（毎 push）・`.github/workflows/mutation.yml`（正本・検査の変更時、4 ジョブ並行） |
 | 典拠・誤植 | `docs/evidence.md`・`docs/compendium-errata.md`・`docs/audit-compendium.md` |
 | 訂正の記録 | `docs/harness-corrections.md`（40 行。形は doc-check が確かめる） |
 
