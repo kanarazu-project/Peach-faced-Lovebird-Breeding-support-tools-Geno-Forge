@@ -2923,6 +2923,16 @@ if ($runTests) {
             $sexes[$top['sex']] = 1;
             if ($run('male')['confidence']['sexTop'] !== null) $bad[] = "family $i: a pair of known sex has sexTop";
         }
+        // 決まった例（ほかの座位は両親とも野生型と記録）: ルチノーどうしの子は息子・娘が半々で、同率なら先に並ぶオスの組。
+        // ino のスプリット × グリーンのルチノーの子は娘でしかありえず、伴性の座位は 100%（99.9 に丸めない）
+        $rec = function (string $sex, array $g = []) { $o = []; foreach (array_keys(AgapornisLoci::LOCI) as $l) $o[$l] = $g[$l] ?? AgapornisLoci::wildGenotype($l, $sex); return ['sex' => $sex, 'phenotype' => [], 'genotype' => $o]; };
+        $lutino = AgapornisLoci::genotypeData()['byColor']['lutino'];
+        $split1 = AgapornisLoci::genotypeData()['loci']['ino']['byAlleles']['+|ino'];
+        $fixed = function (array $sire, array $dam) { $r = (new FamilyEstimatorV3())->estimate(['sire' => $sire, 'dam' => $dam, 'offspring' => [['sex' => 'unknown', 'phenotype' => ['baseColor' => 'lutino'], 'genotype' => []]]], 'offspring_0')['confidence']; return [$r['sexTop']['sex'] ?? null, $r['sexTop']['probability'] ?? null, $r['allLoci']]; };
+        $tie = $fixed($rec('male', ['ino' => $lutino['male']['ino']]), $rec('female', ['ino' => $lutino['female']['ino']]));
+        if ($tie !== ['male', 50.0, 50.0]) $bad[] = 'lutino x lutino: ' . json_encode($tie);
+        $sure = $fixed($rec('male', ['ino' => $split1]), $rec('female'));
+        if ($sure !== ['female', 100.0, 100.0]) $bad[] = 'split x green, lutino chick: ' . json_encode($sure);
         if ($n < 40 || $split < 4 || count($sexes) < 2) $bad[] = "too few cases: $n families, $split split, " . json_encode($sexes);
         return [!$bad, $bad ? 'NG: ' . count($bad) . ' ' . implode(' / ', array_slice($bad, 0, 3)) : "$n families, $split of them with different sexes per locus"];
     });

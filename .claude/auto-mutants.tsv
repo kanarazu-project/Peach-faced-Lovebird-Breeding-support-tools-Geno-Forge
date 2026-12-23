@@ -87,3 +87,6 @@ aa44076dd5	equivalent:候補の割合が、数値の誤差とみなす幅（1e-9
 d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合計の 1e-9 倍）に厳密に等しいときだけ結果が変わる。そういう組は作れない	FamilyEstimatorV3::alignJointTop: $p > $live[$best] + self::SHARE_TIE * $total → $p >= $live[$best] + self::SHARE_TIE * $total
 180da4dcb3	equivalent:確率（読み方の組の合計）が基準 1e-4 に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の枝を隣の条件が刈るので同じ）	GeneticsCalculator::addLooks: if ($prob < $threshold || $prob <= 0) return; → if ($prob <= $threshold || $prob <= 0) return;
 22c188f88e	equivalent:確率（読み方の組の合計）が基準 1e-4 に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の枝を隣の条件が刈るので同じ）	GeneticsCalculator::enumerateGenotypes: if ($prob < $threshold || $prob <= 0) return; → if ($prob <= $threshold || $prob <= 0) return;
+c1a7543320	equivalent:伴性の座位に矛盾が無ければ、少なくとも一方の性別の組の確率は 0 より大きい。確率 0 の組は、あとから来るもう一方に必ず置き換わる	FamilyEstimatorV3::alignSexTop: if ($p > 0 && ($best === null → if ($p >= 0 && ($best === null
+bef4217ef5	equivalent:2つの性別の組の確率の差が、同率とみなす幅（1e-9）に厳密に等しいときだけ結果が変わる。確率は小さい整数の比で、その差にはならない	FamilyEstimatorV3::alignSexTop: $p > $best['p'] + self::SHARE_TIE → $p >= $best['p'] + self::SHARE_TIE
+c4c0856f54	equivalent:組の確率が、1 から数値の誤差とみなす幅（1e-9）を引いた値に厳密に等しいときだけ結果が変わる。そういう確率は作れない	FamilyEstimatorV3::alignSexTop: $best['p'] < 1 - self::NEGLIGIBLE_SHARE → $best['p'] <= 1 - self::NEGLIGIBLE_SHARE
