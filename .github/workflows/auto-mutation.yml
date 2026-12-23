@@ -4,7 +4,7 @@
 #   標本: main への push のたびに 40 個（種はコミットから作るので、毎回違う箇所を見る。約 10 分）
 #   全数（約 850 個）: genetics.php が変わった push で自動に走る（起動を人の記憶に頼らない。2026-12-20 に genetics.php を変えた 6aeeed3 で
 #   合言葉を書かず、全数が走らなかった）。手動（workflow_dispatch）と、コミット文の [auto-mutation all] でも走る。
-#   6 つのジョブに分けて並行に走らせる
+#   10 のジョブに分けて並行に走らせる
 name: auto-mutation
 
 on:
@@ -54,8 +54,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    name: auto-mutation all (${{ matrix.shard }}/6)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    name: auto-mutation all (${{ matrix.shard }}/10)
     steps:
       - uses: actions/checkout@v5
       - name: Tool versions
@@ -64,4 +64,4 @@ jobs:
           node -v
           python3 --version
       - name: scripts/auto-mutation --all
-        run: bash scripts/auto-mutation --all -j 4 --shard ${{ matrix.shard }}/6
+        run: bash scripts/auto-mutation --all -j 4 --shard ${{ matrix.shard }}/10

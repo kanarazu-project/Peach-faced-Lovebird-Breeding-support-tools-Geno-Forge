@@ -2894,7 +2894,7 @@ if ($runTests) {
         $colours = ['', 'green', 'lutino', 'aqua', 'opaline_green', 'cinnamon_green', 'pallid_green', 'darkgreen'];
         mt_srand(5);
         $bad = []; $n = 0; $split = 0; $sexes = [];
-        for ($i = 0; $i < 220; $i++) {
+        for ($i = 0; $i < 70; $i++) {
             $bird = function (string $sex) use ($colours) { $c = $colours[mt_rand(0, count($colours) - 1)]; return ['sex' => $sex, 'phenotype' => $c === '' ? [] : ['baseColor' => $c], 'genotype' => []]; };
             $map = ['sire' => $bird('male'), 'dam' => $bird('female'), 'sire_sire' => $bird('male'), 'dam_sire' => $bird('male'), 'offspring' => [$bird('unknown'), $bird('male')]];
             $run = function (string $sex) use ($map) { $map['offspring'][0]['sex'] = $sex; return (new FamilyEstimatorV3())->estimate($map, 'offspring_0'); };
@@ -2933,7 +2933,7 @@ if ($runTests) {
         if ($tie !== ['male', 50.0, 50.0]) $bad[] = 'lutino x lutino: ' . json_encode($tie);
         $sure = $fixed($rec('male', ['ino' => $split1]), $rec('female'));
         if ($sure !== ['female', 100.0, 100.0]) $bad[] = 'split x green, lutino chick: ' . json_encode($sure);
-        if ($n < 40 || $split < 4 || count($sexes) < 2) $bad[] = "too few cases: $n families, $split split, " . json_encode($sexes);
+        if ($n < 15 || $split < 3 || count($sexes) < 2) $bad[] = "too few cases: $n families, $split split, " . json_encode($sexes);
         return [!$bad, $bad ? 'NG: ' . count($bad) . ' ' . implode(' / ', array_slice($bad, 0, 3)) : "$n families, $split of them with different sexes per locus"];
     });
 

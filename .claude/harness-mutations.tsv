@@ -80,6 +80,7 @@ hm-auto-unwired	H20	bash scripts/rule-lint	scripts/agent-check	run scripts/auto-
 hm-auto-ci-no-push	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	  push:	  schedule:	\[ci-auto-mutation-on-push\]
 hm-auto-ci-fixed-seed	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	--seed "$((16#${GITHUB_SHA:0:7}))"	--seed 1	\[ci-auto-mutation-sample\]
 hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	bash scripts/auto-mutation --all -j 4	bash scripts/auto-mutation --sample 1 -j 4	\[ci-auto-mutation-all\]
+hm-auto-ci-shards	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]	\[ci-auto-mutation-shards\]
 hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates
 hm-auto-ledger-stale	H20	bash scripts/auto-mutation --list	.claude/auto-mutants.tsv	69c68682fb	0000000000	いまの genetics\.php から作れない
 hm-auto-unlisted-survivor	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	.claude/auto-mutants.tsv	69c68682fb	0000000000	どの検査も落ちない

@@ -76,7 +76,9 @@ ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: 
 agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$
 ci-auto-mutation-on-push	require	.github/workflows/auto-mutation.yml	^\s+push:\n\s+branches: \[main\]
 ci-auto-mutation-sample	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --sample 40 --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)" -j 4\s*$
-ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/6\s*$
+ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/10\s*$
+# 組の数（--shard の /10）と matrix の組の一覧（1〜10）を揃える
+ci-auto-mutation-shards	require	.github/workflows/auto-mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10\]\s*$
 # 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）。全数の起動は、コミット文の合言葉に頼らない（H20）
 ci-fresh-on-push	require	.github/workflows/fresh-seeds.yml	^\s+push:\n\s+branches: \[main\]
 ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ref-check --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
