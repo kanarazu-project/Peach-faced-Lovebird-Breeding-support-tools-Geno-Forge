@@ -4820,7 +4820,7 @@ class PathFinder
         
         if ($type === 'AD' || $type === 'AID') {
             // 発現個体が2因子なら、野生型との子は全部が因子を1つ持つ（以前は、オリーブ・ペールヘッドから始める手順でも 50% としていた）
-            $starter = AgapornisLoci::splitGenotype($locus, AgapornisLoci::COLOR_DEFINITIONS[$expressedColorKey]['genotype'][$locus]);
+            $starter = AgapornisLoci::splitGenotype($locus, AgapornisLoci::COLOR_DEFINITIONS[$expressedColorKey]['genotype'][$locus] ?? AgapornisLoci::wildGenotype($locus)) ?? [];
             $factors = count(array_diff($starter, [AgapornisLoci::wildAllele($locus)]));
             return [
                 'title_key' => 'pf_introduce_dominant',
