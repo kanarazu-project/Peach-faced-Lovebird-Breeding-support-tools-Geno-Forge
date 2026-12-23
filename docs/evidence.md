@@ -58,7 +58,7 @@
   - p.264（パネットスクエアの例）: "a male SL ino green with one dark factor (is not visible by looking at the colour)"
   - pp.387–388: SL ino では変形した小さなメラノソームが残り、"there is still a blue hue on the rump. This is the result of these remnant pigments. The presence of any dark factors will therefore also be enhanced."
 - 証拠水準: **B**。OGVZW の FAQ（2023、同じ著者）と同じ内容で、書籍でも確認できた。
-- 採否: 採用済み（`COLOR_LOCI_HIDDEN_BY_INO = ['dark']`）。体色では見えず、腰の青みにだけ出る。
+- 採否: 採用済み（`COLOR_LOCI_HIDDEN_BY_INO` に dark を入れた。いまはほかに6座位も入っている。一覧と典拠は 2d 節）。体色では見えず、腰の青みにだけ出る。
 
 ## 2c. バイオレット（グリーン系での見え方、1因子と2因子）
 

@@ -89,7 +89,7 @@
 
 | 変異 | 判定 | 出典と要点 | 水準 | 実装 |
 |---|---|---|---|---|
-| ダーク因子 | 体色では隠蔽、腰の青みに残る | p.264 "not visible by looking at the colour"、pp.387–388（残った色素で腰に青み、ダークで強まる） | B | `COLOR_LOCI_HIDDEN_BY_INO = ['dark']`（`genetics.php:395`） |
+| ダーク因子 | 体色では隠蔽、腰の青みに残る | p.264 "not visible by looking at the colour"、pp.387–388（残った色素で腰に青み、ダークで強まる） | B | `COLOR_LOCI_HIDDEN_BY_INO` に含む |
 | バイオレット | 根拠不足 | Compendium に直接の記述なし。AGASSCOM は「見えない」（水準 C） | C | 同じ色にまとめない。逆推定で結論しない |
 | オパーリン | 隠蔽されない | pp.428–430: opaline-SL ino は別の表現型として扱われ、aqua・turquoise での見た目も書かれている | B | 別の色（`opaline_lutino` など） |
 | シナモン | 部分的 | p.267 "clearly recognizable"。ただし p.445 は cinnamon-SL ino turquoise を通常の ino turquoise と "very difficult to distinguish" とする | B | 別の色（シナモンイノ）。ターコイズ系での見分けにくさは記録だけ |
