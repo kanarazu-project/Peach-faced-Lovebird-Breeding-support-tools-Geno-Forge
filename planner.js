@@ -1212,8 +1212,8 @@ function renderInbreedingLimitSectionJS(_t) {
                     <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_fallow_limit_desc', 'Fallow: Watch for vision problems')}</span>
                 </li>
                 <li class="urgency-moderate" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #ffc107; background: rgba(255, 193, 7, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">Dark DF: 3 ${_t('generation', 'gen')}</strong>
-                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_dark_df_desc', 'Dark DF x DF: Up to 3 generations')}</span>
+                    <strong style="color: #fff !important;">${_t('static_dark_df_title', 'Avoid dark DF x DF')}</strong>
+                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_dark_df_desc', 'Feather quality and size suffer. To produce DF, pair two single factor birds; pair a DF bird with one without a dark factor')}</span>
                 </li>
                 <li style="padding: 0.75rem; border-left: 4px solid #4caf50; background: rgba(76, 175, 80, 0.1); border-radius: 4px;">
                     <strong style="color: #fff !important;">${_t('static_general_limit', 'Others: 4 generations')}</strong>

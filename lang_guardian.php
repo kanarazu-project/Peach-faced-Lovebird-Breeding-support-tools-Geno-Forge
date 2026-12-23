@@ -31,7 +31,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'メラニン欠損による免疫脆弱化（ルチノー/クリーミノ/ピュアホワイト共通）',
     'hg_pallid_reason' => 'メラニン減少による免疫脆弱化',
     'hg_fallow_reason' => 'メラニン合成異常による虚弱化',
-    'hg_dark_df_reason' => '羽の質と体格の低下',
     'hg_general_reason' => '活力低下',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -129,7 +128,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Immune weakness due to melanin deficiency (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Immune weakness due to melanin reduction',
     'hg_fallow_reason' => 'Weakness due to melanin synthesis abnormality',
-    'hg_dark_df_reason' => 'Poorer feather quality and smaller size',
     'hg_general_reason' => 'Decreased vitality',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -227,7 +225,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Immunschwäche durch Melaninmangel (Lutino/Creamino/Reinweiß)',
     'hg_pallid_reason' => 'Immunschwäche durch Melaninreduktion',
     'hg_fallow_reason' => 'Schwäche durch Melaninsynthesestörung',
-    'hg_dark_df_reason' => 'Schlechtere Gefiederqualität und geringere Größe',
     'hg_general_reason' => 'Verminderte Vitalität',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -325,7 +322,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Faiblesse immunitaire due à une déficience en mélanine (Lutino/Creamino/Blanc pur)',
     'hg_pallid_reason' => 'Faiblesse immunitaire due à une réduction de mélanine',
     'hg_fallow_reason' => 'Faiblesse due à une anomalie de synthèse de mélanine',
-    'hg_dark_df_reason' => 'Qualité du plumage et taille réduites',
     'hg_general_reason' => 'Diminution de la vitalité',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -423,7 +419,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Debolezza immunitaria per carenza di melanina (Lutino/Creamino/Bianco puro)',
     'hg_pallid_reason' => 'Debolezza immunitaria per riduzione di melanina',
     'hg_fallow_reason' => 'Debolezza per anomalia nella sintesi della melanina',
-    'hg_dark_df_reason' => 'Qualità del piumaggio e taglia ridotte',
     'hg_general_reason' => 'Diminuzione della vitalità',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -521,7 +516,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Debilidad inmune por deficiencia de melanina (Lutino/Creamino/Blanco puro)',
     'hg_pallid_reason' => 'Debilidad inmune por reducción de melanina',
     'hg_fallow_reason' => 'Debilidad por anomalía en la síntesis de melanina',
-    'hg_dark_df_reason' => 'Peor calidad del plumaje y menor tamaño',
     'hg_general_reason' => 'Disminución de la vitalidad',
     
     // --- HealthGuardian RISK_LEVELS label ---
@@ -619,7 +613,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Kelemahan imun karena defisiensi melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Kelemahan imun karena pengurangan melanin',
     'hg_fallow_reason' => 'Kelemahan karena kelainan sintesis melanin',
-    'hg_dark_df_reason' => 'Kualitas bulu dan ukuran tubuh menurun',
     'hg_general_reason' => 'Penurunan vitalitas',
 
     // --- HealthGuardian RISK_LEVELS label ---
@@ -717,7 +710,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากขาดเมลานิน (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากเมลานินลดลง',
     'hg_fallow_reason' => 'อ่อนแอเนื่องจากความผิดปกติในการสังเคราะห์เมลานิน',
-    'hg_dark_df_reason' => 'คุณภาพขนและขนาดตัวลดลง',
     'hg_general_reason' => 'ความมีชีวิตชีวาลดลง',
 
     // --- HealthGuardian RISK_LEVELS label ---
@@ -815,7 +807,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Sistema imunológico enfraquecido devido à deficiência de melanina (Lutino/Creamino/Branco Puro)',
     'hg_pallid_reason' => 'Sistema imunológico enfraquecido devido à redução de melanina',
     'hg_fallow_reason' => 'Fraqueza devido à anormalidade na síntese de melanina',
-    'hg_dark_df_reason' => 'Pior qualidade da plumagem e porte menor',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Seguro',
@@ -909,7 +900,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Verzwakt immuunsysteem door melaninedeficiëntie (Lutino/Creamino/Puur Wit)',
     'hg_pallid_reason' => 'Verzwakt immuunsysteem door verminderde melanine',
     'hg_fallow_reason' => 'Zwakte door abnormale melaninesynthese',
-    'hg_dark_df_reason' => 'Mindere bevederingskwaliteit en kleiner formaat',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Veilig',
@@ -1003,7 +993,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Mahinang immune system dahil sa kakulangan ng melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Mahinang immune system dahil sa nabawasang melanin',
     'hg_fallow_reason' => 'Kahinaan dahil sa abnormal na melanin synthesis',
-    'hg_dark_df_reason' => 'Paghina ng kalidad ng balahibo at pagliit ng katawan',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Ligtas',

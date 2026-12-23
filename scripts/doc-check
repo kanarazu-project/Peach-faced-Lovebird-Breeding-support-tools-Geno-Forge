@@ -141,7 +141,7 @@ $check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.
 // 7. 世代の上限: 文言の数字は guardian.js の INBREEDING_LIMITS と同じ
 $guardian = file_get_contents("guardian.js");
 $limit = function (string $trait) use ($guardian) { return preg_match("/\\b" . $trait . ": \\{ limit: (\\d+)/", $guardian, $m) ? $m[1] : null; };
-$needs = ["general" => ["general_limit", "static_general_limit", "refresh_general"], "dark_df" => ["dark_df_warning", "static_dark_df_desc"], "ino" => ["static_ino_limit_desc"], "pallid" => ["static_pallid_limit_desc"]];
+$needs = ["general" => ["general_limit", "static_general_limit", "refresh_general"], "ino" => ["static_ino_limit_desc"], "pallid" => ["static_pallid_limit_desc"]];
 foreach ($needs as $trait => $keys) {
     $n1 = $limit($trait);
     $check($n1 !== null, "guardian.js の INBREEDING_LIMITS に $trait の上限が無い");
@@ -150,8 +150,14 @@ foreach ($needs as $trait => $keys) {
         $check(!$off, "文言 $key の世代数が guardian.js の上限（{$n1}）と違う: " . $short($off));
     }
 }
-$check(strpos($index, "INO (") !== false && preg_match_all("/: (\\d) \\x27 \\. t\\(\\x27generation\\x27\\)/", $index, $gm) === 4 && $gm[1] === [$limit("ino"), $limit("pallid"), $limit("fallow"), $limit("dark_df")],
+$check(strpos($index, "INO (") !== false && preg_match_all("/: (\\d) \\x27 \\. t\\(\\x27generation\\x27\\)/", $index, $gm) === 3 && $gm[1] === [$limit("ino"), $limit("pallid"), $limit("fallow")],
     "index.php の近親交配制限の世代数が guardian.js の上限と違う: " . implode(",", $gm[1] ?? []));
+// ダーク2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
+foreach (["dark_df_warning", "static_dark_df_title", "static_dark_df_desc"] as $key) {
+    $off = array_keys(array_filter($translations, fn($d) => ($d[$key] ?? "") === "" || preg_match("/\\d(?!因子)/u", $d[$key])));
+    $check(!$off, "文言 $key に数字（世代の上限）があるか、文言が無い: " . $short($off));
+}
+$check(strpos($guardian, "dark_df: {") === false && !preg_match("/^- Dark DF.*\\d+ generations/m", file_get_contents("README.md")), "ダーク2因子の世代の上限が guardian.js か README に戻っている");
 // 8. 商用利用の扱い: 「要相談」で統一（ヘッダ・フッタ・README）
 $files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
 $strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));

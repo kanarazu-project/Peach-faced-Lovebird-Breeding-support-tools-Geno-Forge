@@ -120,7 +120,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 30,807 lines)
+### File List (17 files, 30,806 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -133,13 +133,13 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | planner.js | 1,259 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,068 | README i18n (11 languages) |
 | family.js | 1,462 | Family tree UI + Auto Populate |
-| lang_guardian.php | 1,105 | Guardian i18n (11 languages) |
+| lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
 | app.js | 1,046 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
-| guardian.js | 541 | Health assessment engine |
+| guardian.js | 540 | Health assessment engine |
 | readme.php | 397 | README page |
 | infer.php | 240 | Genotype inference logic |
-| lang.php | 217 | Base i18n (11 languages) |
+| lang.php | 228 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
 
 ### Key Classes
@@ -511,7 +511,7 @@ The breeding planner uses the same function for a generation that does not exist
 - INO series: Up to 2 generations (immune deficiency due to tyrosinase deficiency)
 - Pallid series: Up to 2 generations
 - Fallow series: Vision impairment risk
-- Dark DF: Up to 3 generations
+- Dark DF × DF: avoid the pairing itself; there is no generation count (feather quality and size suffer, *Lovebirds Compendium* p.277). To produce DF birds, pair two single-factor birds; pair a DF bird with one without a dark factor.
 
 ※ Inbreeding (blood relation) and same-trait consecutive breeding are separate concepts. Both are warned independently.
 

@@ -148,7 +148,7 @@ function renderInbreedingLimitSection(): string {
                 <li class="urgency-critical"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
                 <li class="urgency-critical"><strong>' . t('pallid') . ': 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
                 <li class="urgency-high"><strong>' . t('fallow') . ': 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
-                <li class="urgency-moderate"><strong>Dark DF: 3 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_dark_df_desc') . '</span></li>
+                <li class="urgency-moderate"><strong>' . t('static_dark_df_title') . '</strong><span class="rec-detail">' . t('static_dark_df_desc') . '</span></li>
                 <li><strong>' . t('static_general_limit') . '</strong></li>
             </ul>
         </div>
