@@ -120,13 +120,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 31,026 lines)
+### File List (17 files, 31,053 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 5,962 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 5,212 | Debug test suite |
+| debug_test.php | 5,239 | Debug test suite |
 | index.php | 2,399 | Main UI + JS constant injection |
 | birds.js | 2,523 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,452 | PathFinder i18n (11 languages) |
@@ -518,7 +518,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 164 (PHP 134 + JS 30) |
+| Total Tests | 165 (PHP 135 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
@@ -590,11 +590,22 @@ CI (`.github/workflows/verify.yml`) runs `scripts/agent-check` on every push to 
 
 ## 🔧 Porting to Other Species
 
-1. Rewrite `LOCI` in `genetics.php` for target species
-2. Add phenotype definitions to `COLOR_DEFINITIONS`
-3. Adjust health criteria in `guardian.js`
+Rewriting `LOCI` is not enough. Parts of the calculation are written for the linkage groups of *A. roseicollis*, so another species needs code changes, not only new tables.
 
-See `CLAUDE.md` for details. Includes roadmap for Budgerigar version.
+**Data tables (`genetics.php`)**
+
+- An autosomal locus that is not linked to another one must be added in four places together: `AgapornisLoci::LOCI`, `GENOTYPE_OPTIONS`, `INDEPENDENT_LOCI` and `GeneticsCalculator::LOCUS_FIELDS`. The offspring calculation and the family inference then handle it (tried with one extra recessive locus). ⚠️ Without `INDEPENDENT_LOCI` the mutation disappears from the offspring without an error; without `GENOTYPE_OPTIONS` the family inference calls every pedigree contradictory.
+- Input and display of that locus: `UI_GENOTYPE_LOCI`, `GenotypeEstimator::ACADEMIC_NOTATION` and the genotype fields in `index.php`.
+- Colours and their names: `COLOR_DEFINITIONS`, `COLOR_NAME_PARTS`, `INTL_NAME_PARTS`, and the loci that INO hides (`COLOR_LOCI_HIDDEN_BY_INO`).
+
+**Fixed in the code: linkage**
+
+- The Z chromosome is fixed to three loci in the order cinnamon – ino – opaline (`GametesGenerator::generateZLinkedMale()`, `haplotypeKey()`, `keyToHaplotype()`, `GeneticsCalculator::convertToGenotypeArrayV7()`), and the linked autosomal pair to dark – parblue (`generateAutosomal1()`).
+- ⚠️ `calculateOffspring()` drops a fourth sex-linked locus without an error, whether or not `LINKAGE_GROUPS` lists it (if it does, the page itself stops with a PHP error in `linkedCrossTable()`). For a species with other linkage groups these functions have to be rewritten first. The test `Linkage groups are the ones the gamete code is written for` fails for each of the mistakes described here.
+
+**Also specific to this species:** the many tests that count on these 14 loci, the health criteria in `guardian.js`, the rules of the planner (`PathFinder`), and the independent reference `scripts/ref-check`, which has its own copy of the genetics on purpose. `docs/ssot.md` (Japanese) maps which table feeds what.
+
+**Budgerigar.** There is no budgerigar version and no schedule for one. `budgerigar_genetics_source.md` is a collection of notes for a possible one; most of its sources are club pages and Wikipedia, it has not been checked against primary sources, and the calculator does not use it.
 
 ---
 

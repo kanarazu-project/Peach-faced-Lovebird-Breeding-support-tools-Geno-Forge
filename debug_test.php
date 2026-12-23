@@ -3037,6 +3037,33 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode([count($nine['phenotype']), $green, $csv['n'], count($want), count($page['phenotype']), count($twoWant), count($twoPage['phenotype']), $twoCsv['n']]) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11p: 連鎖する組の表（LINKAGE_GROUPS）と、配偶子の計算が扱う座位が同じ。README「Porting to Other Species」に書いた制限を縛る
+    // （表に伴性の座位を足しても計算は3座位のままで、足した変異がエラーなしに消える。移植する人がこの試験で気づけるようにする）
+    $reg('Linkage groups are the ones the gamete code is written for', function () {
+        $calc = new GeneticsCalculator(); $bad = [];
+        $mut = fn(string $l) => array_values(array_diff(array_map('strval', array_keys(AgapornisLoci::LOCI[$l]['alleles'])), [AgapornisLoci::wildAllele($l)]))[0];
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
+            $z = $cfg['chromosome'] === 'Z';
+            $m = array_combine($cfg['loci'], array_map($mut, $cfg['loci'])); $w = array_combine($cfg['loci'], array_map(fn($l) => AgapornisLoci::wildAllele($l), $cfg['loci']));
+            // 全座位が変異の染色体を1本持つオス: どの座位の変異も、組換えを含めて配偶子のちょうど半分に出る
+            $gametes = $z ? GametesGenerator::generateZLinkedMale($m, $w) : GametesGenerator::generateAutosomal1($m, $w);
+            foreach ($cfg['loci'] as $l) {
+                $share = 0.0;
+                foreach ($gametes as $key => $p) if ((GametesGenerator::keyToHaplotype((string)$key)[$l] ?? null) === $m[$l]) $share += $p;
+                if (abs($share - 0.5) > 1e-12) $bad[] = "$group/$l: $share";
+            }
+        }
+        // 伴性の座位は Z の組に、ほかの座位は独立な座位の一覧か常染色体の組に、ちょうど1回ずつ入っている。入力欄の名前もある
+        $placed = array_merge(AgapornisLoci::INDEPENDENT_LOCI, ...array_values(array_map(fn($g) => $g['loci'], AgapornisLoci::LINKAGE_GROUPS)));
+        foreach (AgapornisLoci::LOCI as $l => $cfg) {
+            if (count(array_keys($placed, $l, true)) !== 1) $bad[] = "$l: 遺伝の仕方の表に " . count(array_keys($placed, $l, true)) . ' 回';
+            if (($cfg['sex_linked'] ?? false) !== in_array($l, AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'], true)) $bad[] = "$l: 伴性の印と Z の組が合わない";
+            if (!isset(GeneticsCalculator::LOCUS_FIELDS[$l])) $bad[] = "$l: LOCUS_FIELDS に無い";
+            if (!isset(AgapornisLoci::GENOTYPE_OPTIONS[$l])) $bad[] = "$l: GENOTYPE_OPTIONS に無い（家族推定が全部「矛盾」になる）";
+        }
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', $bad) : count($placed) . ' loci placed once, every linked locus is transmitted'];
+    });
+
     // Test 22-12: 遺伝子型推定は画面の小文字 sf/df を受け付け、INO で濃さ未入力なら判断しない
     $reg('GenotypeEstimator: darkness sf/df (any case), INO dark unknown', function () use ($locusOf) {
         $est = new GenotypeEstimator();
