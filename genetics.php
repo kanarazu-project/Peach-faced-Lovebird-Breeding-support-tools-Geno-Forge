@@ -2241,6 +2241,7 @@ class FamilyEstimatorV3
         }
         $this->inputIssues = array_values(array_unique($this->inputIssues, SORT_REGULAR));
         $jointTop = $this->alignJointTop($results);
+        $sexTop = $this->alignSexTop($results);
 
         // テスト交配提案を生成
         $testBreedings = $this->generateTestBreedingProposals($results);
@@ -2258,7 +2259,7 @@ class FamilyEstimatorV3
             'loci' => $results,
             'notes' => $notes,
             'testBreedings' => $testBreedings,
-            'confidence' => $this->confidenceSummary($results, $jointTop),
+            'confidence' => $this->confidenceSummary($results, $jointTop, $sexTop),
             'assumptions' => ['loci_independent', 'founder_prior_equal_allele_frequency'],
             'inputIssues' => $this->inputIssues,
             // v7.0: 連鎖遺伝情報
@@ -2285,21 +2286,63 @@ class FamilyEstimatorV3
         foreach ($live as $pair => $p) if ($best === null || $p > $live[$best] + self::SHARE_TIE * $total) $best = $pair;
         $genotypes = explode(self::JOINT_SEP, $best);
         foreach (self::JOINT_LOCI as $i => $l) {
-            $r = &$results[$at[$l]];
-            foreach ($r['candidates'] as $k => $c) {
-                if ($c['genotype'] !== $genotypes[$i]) continue;
-                $r['topGenotype'] = $c['genotype']; $r['topProbability'] = $c['probability'];
-                // 一番の候補と同率なら、一覧でも先に置く
-                if ($c['probability'] === $r['candidates'][0]['probability']) {
-                    unset($r['candidates'][$k]);
-                    $r['candidates'] = array_merge([$c], array_values($r['candidates']));
-                }
-                break;
-            }
-            unset($r);
+            $this->setTop($results[$at[$l]], $genotypes[$i]);
         }
         $pct = round($live[$best] / $total * 100, 1);
         return ['loci' => self::JOINT_LOCI, 'genotypes' => $genotypes, 'probability' => count($live) > 1 ? min(99.9, max(0.1, $pct)) : $pct];
+    }
+
+    /** 座位の最有力を、指定した候補にする（確率はその候補のもの） */
+    private function setTop(array &$r, string $genotype): void
+    {
+        foreach ($r['candidates'] as $k => $c) {
+            if ($c['genotype'] !== $genotype) continue;
+            $r['topGenotype'] = $c['genotype']; $r['topProbability'] = $c['probability'];
+            // 一番の候補と同率なら、一覧でも先に置く
+            if ($c['probability'] === $r['candidates'][0]['probability']) {
+                unset($r['candidates'][$k]);
+                $r['candidates'] = array_merge([$c], array_values($r['candidates']));
+            }
+            break;
+        }
+    }
+
+    /**
+     * 性別が不明の対象では、伴性の座位の最有力を、同じ性別の組のうち最も確率の高い組（性別の確率 × その性別での各座位の一番の確率）にそろえる。
+     * 性別が分かっている対象・伴性の座位に矛盾があるときは null。
+     * 座位ごとに最有力を選ぶと、1羽がオスでありメスでもある組になりうる: 以前は ino の最有力が +W（メス）、オパーリンの最有力が +op（オス）の
+     * 個体があり、全座位が同時に正しい確率も、ありえない組の積で出していた。
+     * @return array|null ['sex' => 性別, 'loci' => [座位…], 'genotypes' => [遺伝子型…], 'probability' => その組の確率（%）]
+     */
+    private function alignSexTop(array &$results): ?array
+    {
+        $t = $this->targetPosition;
+        if ($this->positionSex($t) !== null) return null;
+        $at = array_flip(array_column($results, 'locusKey'));
+        $loci = array_values(array_filter(array_keys($at), fn($l) => $this->isSexLinked($l)));
+        foreach ($loci as $l) if (!empty($results[$at[$l]]['inconsistent'])) return null;
+        $issues = $this->inputIssues;
+        $best = null;
+        foreach ($this->sexWeights($t) as $sex => $p) {
+            $genotypes = [];
+            $this->sexOverride[$t] = $sex;
+            foreach ($loci as $l) {
+                $post = $this->locusPosterior($l);
+                $total = array_sum($post);
+                if ($total <= 0) { $p = 0.0; break; }
+                $top = max($post);
+                $genotypes[] = (string)array_search($top, $post, true);
+                $p *= $top / $total;
+            }
+            unset($this->sexOverride[$t]);
+            if ($p > 0 && ($best === null || $p > $best['p'] + self::SHARE_TIE)) $best = ['p' => $p, 'sex' => $sex, 'genotypes' => $genotypes];
+        }
+        $this->locusCache = [];
+        $this->inputIssues = $issues;
+        if ($best === null) return null;
+        foreach ($loci as $i => $l) $this->setTop($results[$at[$l]], $best['genotypes'][$i]);
+        $pct = round($best['p'] * 100, 1);
+        return ['sex' => $best['sex'], 'loci' => $loci, 'genotypes' => $best['genotypes'], 'probability' => $best['p'] < 1 - self::NEGLIGIBLE_SHARE ? min(99.9, max(0.1, $pct)) : 100.0];
     }
 
     /**
@@ -2412,12 +2455,13 @@ class FamilyEstimatorV3
      * - meanLocus: 座位ごとの「最有力の遺伝子型の確率」の算術平均。座位1つあたりの当たりやすさの目安で、
      *   全座位の遺伝子型が同時に正しい確率ではない（14座位が全部 90% なら平均は 90% だが、同時に正しいのは約 22.9%）。
      * - allLoci: 全座位で最有力の遺伝子型が同時に正しい確率。座位ごとの確率の積。ダークとバイオレットを1組として推定したときは、
-     *   2座位の確率を掛けずに、最有力の組の確率（jointTop）を1つ掛ける（2座位は独立ではない）。
+     *   2座位の確率を掛けずに、最有力の組の確率（jointTop）を1つ掛ける（2座位は独立ではない）。性別が不明の対象の伴性の座位も同じで、
+     *   性別と各座位の組の確率（sexTop）を1つ掛ける（どの座位も同じ1羽の性別に従う）。
      *   このモデルは座位を独立に推定するので、未確定の座位が連鎖する組（LINKAGE_GROUPS）に2つ以上あるときは近似
      *   （連鎖する座位は一緒に遺伝するので、積は厳密ではない）。そのとき allLociExact は false。
      * 矛盾した座位（inconsistent）があれば、どちらも計算せず null を返す。
      */
-    private function confidenceSummary(array $results, ?array $jointTop): array
+    private function confidenceSummary(array $results, ?array $jointTop, ?array $sexTop): array
     {
         $inconsistent = array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => !empty($r['inconsistent']))));
         $undetermined = array_values(array_map(fn($r) => $r['locusKey'], array_filter($results, fn($r) => $r['topProbability'] < 100)));
@@ -2429,9 +2473,13 @@ class FamilyEstimatorV3
         $mean = null; $joint = null;
         if (!$inconsistent && $results) {
             $mean = round(array_sum(array_column($results, 'topProbability')) / count($results), 1);
-            $joint = $jointTop === null ? 1.0 : $jointTop['probability'] / 100;
+            $joint = 1.0; $grouped = [];
+            foreach (array_filter([$jointTop, $sexTop]) as $top) {
+                $joint *= $top['probability'] / 100;
+                $grouped = array_merge($grouped, $top['loci']);
+            }
             foreach ($results as $r) {
-                if ($jointTop === null || !in_array($r['locusKey'], $jointTop['loci'], true)) $joint *= $r['topProbability'] / 100;
+                if (!in_array($r['locusKey'], $grouped, true)) $joint *= $r['topProbability'] / 100;
             }
             $joint = round($joint * 100, 1);
         }
@@ -2441,6 +2489,8 @@ class FamilyEstimatorV3
             'allLociExact' => $joint !== null && !$linkedUndetermined,
             // 1組として推定した座位（ダークとバイオレット）と、その最有力の組・確率。組で推定していなければ null
             'jointTop' => $jointTop,
+            // 性別が不明の対象で、伴性の座位の最有力をそろえた性別・組・確率。性別が分かっていれば null
+            'sexTop' => $sexTop,
             'linkedGroupsIgnored' => $linkedUndetermined,
             'lociCount' => count($results),
             'undeterminedLoci' => $undetermined,
@@ -2526,8 +2576,8 @@ class FamilyEstimatorV3
         $this->inputIssues = $issues;
     }
 
-    /** 性別不明の子の、座位 $locusKey を推定するときの性別の重み（ほかの伴性座位の証拠の積。証拠が無ければ半々） */
-    private function sexWeights(string $child, string $locusKey): array
+    /** 性別不明の子の、座位 $locusKey を推定するときの性別の重み（ほかの伴性座位の証拠の積。証拠が無ければ半々）。座位を渡さなければ、全部の伴性座位の証拠を使った性別の確率 */
+    private function sexWeights(string $child, ?string $locusKey = null): array
     {
         $w = ['male' => 1.0, 'female' => 1.0];
         foreach ($this->sexEvidence[$child] ?? [] as $l => $e) {

@@ -2886,6 +2886,47 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
+    // Test 22-11q: 性別不明の個体の、伴性の座位の最有力は同じ性別でそろう。全座位が同時に正しい確率も、その組の確率を使う
+    // （以前は座位ごとに最有力を選び、ino は +W ＝ メス、オパーリンは +op ＝ オスという、ありえない1羽を最有力としていた。2026-12-23）
+    $reg('Family inference: for a bird of unknown sex the top sex-linked genotypes belong to one sex, and the all-loci probability uses that set', function () {
+        $loci = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => !empty($c['sex_linked'])));
+        $count = fn(string $l, string $g) => count(array_filter(AgapornisLoci::splitGenotype($l, $g), fn($a) => $a !== 'W'));
+        $colours = ['', 'green', 'lutino', 'aqua', 'opaline_green', 'cinnamon_green', 'pallid_green', 'darkgreen'];
+        mt_srand(5);
+        $bad = []; $n = 0; $split = 0; $sexes = [];
+        for ($i = 0; $i < 220; $i++) {
+            $bird = function (string $sex) use ($colours) { $c = $colours[mt_rand(0, count($colours) - 1)]; return ['sex' => $sex, 'phenotype' => $c === '' ? [] : ['baseColor' => $c], 'genotype' => []]; };
+            $map = ['sire' => $bird('male'), 'dam' => $bird('female'), 'sire_sire' => $bird('male'), 'dam_sire' => $bird('male'), 'offspring' => [$bird('unknown'), $bird('male')]];
+            $run = function (string $sex) use ($map) { $map['offspring'][0]['sex'] = $sex; return (new FamilyEstimatorV3())->estimate($map, 'offspring_0'); };
+            $r = $run('unknown');
+            if ($r['confidence']['inconsistentLoci']) continue;
+            $n++;
+            $by = array_column($r['loci'], null, 'locusKey');
+            // 参照: 性別の確率は、伴性の座位の候補のうちアレル1つ（メス）の確率の合計。性別ごとの各座位の確率は、性別を決めた家系図の結果から取る
+            $hen = 0; foreach ($by[$loci[0]]['candidates'] as $c) if ($count($loci[0], $c['genotype']) === 1) $hen += $c['probability'] / 100;
+            $sets = [];
+            foreach (['male' => 1 - $hen, 'female' => $hen] as $sex => $w) {
+                if ($w < 0.0005) continue;
+                $known = array_column($run($sex)['loci'], 'topProbability', 'locusKey');
+                $sets[$sex] = $w; foreach ($loci as $l) $sets[$sex] *= $known[$l] / 100;
+            }
+            $want = max($sets); $top = $r['confidence']['sexTop'];
+            $counts = array_unique(array_map(fn($l) => $count($l, $by[$l]['topGenotype']), $loci));
+            // 座位ごとに一番の候補を選ぶと性別が食い違う家系図（この検査が見たい対象）
+            if (count(array_unique(array_map(fn($l) => $count($l, $by[$l]['candidates'][0]['genotype']), $loci))) > 1) $split++;
+            if (count($counts) !== 1 || $counts[0] !== ($top['sex'] === 'female' ? 1 : 2)) $bad[] = "family $i: tops " . json_encode(array_map(fn($l) => $by[$l]['topGenotype'], $loci));
+            if (abs($top['probability'] / 100 - $want) > 0.004 || ($sets[$top['sex']] ?? 0) < $want - 0.004) $bad[] = "family $i: {$top['sex']} {$top['probability']} / expected " . json_encode($sets);
+            $rest = $top['probability'] / 100;
+            if ($r['confidence']['jointTop'] !== null) $rest *= $r['confidence']['jointTop']['probability'] / 100;
+            foreach ($by as $l => $x) if (!in_array($l, $loci, true) && !in_array($l, $r['confidence']['jointTop']['loci'] ?? [], true)) $rest *= $x['topProbability'] / 100;
+            if (abs($r['confidence']['allLoci'] / 100 - $rest) > 0.0006) $bad[] = "family $i: all loci {$r['confidence']['allLoci']} / expected " . $rest * 100;
+            $sexes[$top['sex']] = 1;
+            if ($run('male')['confidence']['sexTop'] !== null) $bad[] = "family $i: a pair of known sex has sexTop";
+        }
+        if ($n < 40 || $split < 4 || count($sexes) < 2) $bad[] = "too few cases: $n families, $split split, " . json_encode($sexes);
+        return [!$bad, $bad ? 'NG: ' . count($bad) . ' ' . implode(' / ', array_slice($bad, 0, 3)) : "$n families, $split of them with different sexes per locus"];
+    });
+
     // Test 22-11n: 入力元と欄名（以前は、入力元のつづりを誤るとルチノーどうしの指定がグリーン 100% になり、誤った欄名は黙って無視された。2026-12-22）
     $reg('Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation', function () {
         $c = new GeneticsCalculator();
