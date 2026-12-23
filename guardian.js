@@ -489,21 +489,13 @@ const HealthGuardian = {
         return colorKey;
     },
     
-    // v7.0: 正しい座位名を使用（LOCI準拠）
+    /**
+     * 隠し持っている（見た目に出ていない）変異のある座位の数。全座位を GENOTYPE_DATA から数える。
+     * 以前は座位の一覧をここに書いていて、エッジドとオレンジフェイスの保因を数えていなかった
+     */
     _countSplits(geno) {
-        let count = 0;
-        const checkParblue = (val) => val && (val.includes('aq') || val.includes('tq')) && val.includes('+');
-        const check = (val, pats) => pats.some(p => val && val.includes(p) && val.includes('+'));
-        // SSOT: genetics.phpのLOCI定義に準拠
-        if (checkParblue(geno.parblue)) count++;
-        if (check(geno.ino, ['pld', 'ino'])) count++;
-        if (check(geno.opaline, ['op'])) count++;
-        if (check(geno.cinnamon, ['cin'])) count++;
-        if (check(geno.fallow_pale, ['flp'])) count++;
-        if (check(geno.fallow_bronze, ['flb'])) count++;
-        if (check(geno.dilute, ['dil'])) count++;
-        if (check(geno.pied_rec, ['pi'])) count++;
-        return count;
+        return Object.keys((GenoData.data() || {}).loci || {})
+            .filter(l => GenoData.mutantAlleles(l, geno[l]).length > 0 && !GenoData.isExpressed(l, geno[l])).length;
     },
     _calculateOverallRisk(blocks, warnings, risks) {
         if (blocks.length > 0) return 'critical';

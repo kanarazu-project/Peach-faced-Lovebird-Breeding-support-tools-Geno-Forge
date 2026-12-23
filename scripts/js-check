@@ -410,6 +410,23 @@ else {
   }
   B.getBird = keep;
 }
+// 12b. 保因の数え方（健康チェックの多重スプリット）: 見た目に出ていない変異を持つ座位は、どの座位でも1と数える
+{
+  const G = ctx.$G, wild = Object.fromEntries(Object.keys(D.loci).map(l => [l, G.wildGenotype(l, 'male')]));
+  let carriers = 0;
+  for (const [l, info] of Object.entries(D.loci)) for (const [g, x] of Object.entries(info.genotypes)) {
+    if (x.canonical !== g || (info.sexLinked && x.alleles.length === 1)) continue;
+    const want = !x.wild && !G.isExpressed(l, g) ? 1 : 0, got = ctx.$H._countSplits({ ...wild, [l]: g });
+    carriers += want;
+    check(got === want, `保因の数 ${l} ${g}: ${got}（${want}）`);
+  }
+  check(carriers >= 11, `保因の数: 照合の対象が足りない（${carriers}）`);
+  const trio = l3 => ({ genotype: { ...wild, ...Object.fromEntries(l3.map(l => [l, Object.keys(D.loci[l].genotypes).find(g => !G.isWild(l, g) && !G.isExpressed(l, g))])) } });
+  for (const l3 of [['dilute', 'edged', 'orangeface'], ['dilute', 'pied_rec', 'fallow_pale']]) {
+    const r = ctx.$H.evaluateHealth({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'female' }, 0);
+    check(r.warnings.some(w => w.type === 'MULTI_SPLIT_CROSS'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
+  }
+}
 // 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）
 {
   const G = ctx.$G, B = ctx.$B;
