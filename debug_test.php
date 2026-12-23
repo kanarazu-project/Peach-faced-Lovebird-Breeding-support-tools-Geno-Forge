@@ -2657,7 +2657,8 @@ if ($runTests) {
         $inoA = $mutantAlleles('ino', $d['byColor']['lutino']['male']['ino'])[0];   // ルチノーのアレル
         $order = ['parblue', 'dark', 'violet', 'pied_dom', 'pied_rec', 'dilute', 'edged', 'orangeface', 'pale_headed', 'fallow_pale', 'fallow_bronze', 'opaline', 'cinnamon', 'ino'];
         $rates = AgapornisLoci::RECOMBINATION_RATES; $market = AgapornisLoci::MARKET_AVAILABILITY;
-        $bad = ['steps' => [], 'linkage Z' => [], 'linkage autosomal' => [], 'availability' => []]; $nAvail = 0; $unknownLoci = []; $nLinkZ = 0; $nLinkA = 0;
+        $cross = GeneticsCalculator::crossTable(); $pcts = [];
+        $bad = ['steps' => [], 'step result' => [], 'linkage Z' => [], 'linkage autosomal' => [], 'availability' => []]; $nAvail = 0; $unknownLoci = []; $nLinkZ = 0; $nLinkA = 0;
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $c => $def) {
             $c = (string)$c; $g = $def['genotype'] ?? [];
             $r = $pf->findPath($c);
@@ -2667,6 +2668,15 @@ if ($runTests) {
                 : (in_array(AgapornisLoci::LOCI[$l]['type'], ['AD', 'AID'], true) ? 'pf_introduce_dominant' : 'pf_introduce_ar'), $l], $mutated);
             if (!$want) $want = [['pf_wild_type', null]];
             if (array_map(fn($s) => [$s['title_key'], $s['title_params']['locus'] ?? null], $r['steps']) !== $want) $bad['steps'][] = $c;
+            // 優性・不完全優性の手順の「子の何%が因子を持つか」は、書いてある組の交配表の値と同じ
+            foreach ($r['steps'] as $s) {
+                if ($s['title_key'] !== 'pf_introduce_dominant') continue;
+                $l = $s['title_params']['locus'];
+                $kids = $cross[$l][$d['byColor'][$s['male_key']]['male'][$l]][$d['byColor'][$s['female_key']]['female'][$l] ?? AgapornisLoci::wildGenotype($l, 'female')]['male'];
+                $carry = 0; foreach ($kids as $kg => $p) if (!$d['loci'][$l]['genotypes'][$kg]['wild']) $carry += $p;
+                if (abs($s['result_params']['pct'] - 100 * $carry) > 1e-9) $bad['step result'][] = "$c $l {$s['result_params']['pct']}";
+                $pcts[(string)$s['result_params']['pct']] = 1;
+            }
             // Z の連鎖: 変異のある伴性座位が2つ以上のときだけ要り、その座位の対ごとに組換え率を載せる
             $z = array_values(array_filter($mutated, fn($l) => !empty(AgapornisLoci::LOCI[$l]['sex_linked'])));
             $wantPairs = [];
@@ -2733,6 +2743,7 @@ if ($runTests) {
         $aqua = $d['byColor']['aqua']['male'];
         $checks = [
             'steps: one per mutated locus, by the kind of inheritance, for every colour (' . implode(',', array_slice($bad['steps'], 0, 3)) . ')' => !$bad['steps'],
+            'steps: the share of offspring carrying a dominant factor is the one of the crossing table, for every colour (' . implode(',', array_slice($bad['step result'], 0, 3)) . ')' => !$bad['step result'] && count($pcts) === 2,
             'steps: aqua starts from an aqua cock and a green hen; lutino from a green cock and a lutino hen; violet from a violet aqua cock' =>
                 [$step('aqua')['male_key'], $step('aqua')['female_key'], $step('lutino')['male_key'], $step('lutino')['female_key'], $step('violet_aqua')['title_params']['locus']] === ['aqua', 'green', 'green', 'lutino', 'parblue']
                 && $pf->findPath('violet_aqua')['steps'][1]['male_key'] === 'violet_aqua',

@@ -27,7 +27,7 @@ $pf_ja = [
     // 結果説明
     'pf_slr_result' => '♂子は100%スプリット、♀子の発現は0%',
     'pf_ar_result' => '子は100%スプリット → 兄妹交配で25%発現',
-    'pf_dominant_result' => '子の50%が{locus_name}因子を持つ',
+    'pf_dominant_result' => '子の{pct}%が{locus_name}因子を持つ',
     
     // 警告
     'pf_warning_ino' => '⚠️ INO/パリッド系は近親交配2世代制限があります',
@@ -264,7 +264,7 @@ $pf_en = [
     // Result descriptions
     'pf_slr_result' => 'Male offspring: 100% split, Female offspring: 0% expressing',
     'pf_ar_result' => '100% split offspring → sibling cross for 25% expression',
-    'pf_dominant_result' => '50% of offspring carry {locus_name}',
+    'pf_dominant_result' => '{pct}% of offspring carry {locus_name}',
     
     // Warnings
     'pf_warning_ino' => '⚠️ INO/Pallid: 2-generation inbreeding limit',
@@ -501,7 +501,7 @@ $pf_de = [
     // Ergebnisbeschreibungen
     'pf_slr_result' => 'Männchen: 100% Spalt, Weibchen: 0% exprimierend',
     'pf_ar_result' => '100% Spalt → Geschwisterpaarung für 25% Expression',
-    'pf_dominant_result' => '50% der Nachkommen tragen {locus_name}',
+    'pf_dominant_result' => '{pct}% der Nachkommen tragen {locus_name}',
     
     // Warnungen
     'pf_warning_ino' => '⚠️ INO/Pallid: 2-Generationen-Inzuchtlimit',
@@ -718,7 +718,7 @@ $pf_fr = [
     // Descriptions des résultats
     'pf_slr_result' => 'Mâles: 100% porteurs, Femelles: 0% exprimant',
     'pf_ar_result' => '100% porteurs → croisement fratrie pour 25% expression',
-    'pf_dominant_result' => '50% des descendants portent {locus_name}',
+    'pf_dominant_result' => '{pct}% des descendants portent {locus_name}',
     
     // Avertissements
     'pf_warning_ino' => '⚠️ INO/Pallid: Limite de consanguinité 2 générations',
@@ -935,7 +935,7 @@ $pf_it = [
     // Descrizioni dei risultati
     'pf_slr_result' => 'Maschi: 100% portatori, Femmine: 0% esprimenti',
     'pf_ar_result' => '100% portatori → incrocio fratelli per 25% espressione',
-    'pf_dominant_result' => '50% dei discendenti portano {locus_name}',
+    'pf_dominant_result' => '{pct}% dei discendenti portano {locus_name}',
     
     // Avvertenze
     'pf_warning_ino' => '⚠️ INO/Pallid: Limite consanguineità 2 generazioni',
@@ -1152,7 +1152,7 @@ $pf_es = [
     // Descripciones de resultados
     'pf_slr_result' => 'Machos: 100% portadores, Hembras: 0% lo expresan',
     'pf_ar_result' => '100% portadores → cruce hermanos para 25% expresión',
-    'pf_dominant_result' => '50% de descendientes portan {locus_name}',
+    'pf_dominant_result' => '{pct}% de descendientes portan {locus_name}',
     
     // Advertencias
     'pf_warning_ino' => '⚠️ INO/Pallid: Límite consanguinidad 2 generaciones',
@@ -1369,7 +1369,7 @@ $pf_id = [
     // Deskripsi hasil
     'pf_slr_result' => 'Jantan: 100% split, Betina: 0% terekspresi',
     'pf_ar_result' => '100% split → persilangan saudara untuk 25% ekspresi',
-    'pf_dominant_result' => '50% keturunan membawa {locus_name}',
+    'pf_dominant_result' => '{pct}% keturunan membawa {locus_name}',
 
     // Peringatan
     'pf_warning_ino' => '⚠️ INO/Pallid: Batas inbreeding 2 generasi',
@@ -1585,7 +1585,7 @@ $pf_th = [
     // คำอธิบายผลลัพธ์
     'pf_slr_result' => 'ตัวผู้: 100% สปลิท, ตัวเมีย: 0% แสดงออก',
     'pf_ar_result' => '100% สปลิท → ผสมพันธุ์พี่น้องเพื่อ 25% แสดงออก',
-    'pf_dominant_result' => '50% ของลูกมี {locus_name}',
+    'pf_dominant_result' => '{pct}% ของลูกมี {locus_name}',
 
     // คำเตือน
     'pf_warning_ino' => '⚠️ INO/Pallid: ขีดจำกัดผสมเลือดชิด 2 รุ่น',
@@ -1858,7 +1858,7 @@ $pf_pt = [
     'pf_expressed_female' => 'Fêmea que expressa',
     'pf_slr_result' => 'Filhotes machos: 100% portadores; filhotes fêmeas: 0% expressam',
     'pf_ar_result' => '100% de filhotes portadores → cruzamento entre irmãos para 25% de expressão',
-    'pf_dominant_result' => '50% dos filhotes carregam {locus_name}',
+    'pf_dominant_result' => '{pct}% dos filhotes carregam {locus_name}',
     'pf_warning_ino' => '⚠️ INO/Pálido: limite de 2 gerações de consanguinidade',
     'pf_warning_fallow' => '⚠️ Fallow: os riscos à saúde exigem atenção',
     'pf_warning_complex' => '⚠️ Característica complexa (Tier {tier}): são necessárias várias gerações',
@@ -2070,7 +2070,7 @@ $pf_nl = [
     'pf_expressed_female' => 'Pop die de mutatie toont',
     'pf_slr_result' => 'Mannelijke jongen: 100% split, vrouwelijke jongen: 0% toont de mutatie',
     'pf_ar_result' => '100% split jongen → broer × zus voor 25% zichtbare mutatie',
-    'pf_dominant_result' => '50% van de jongen draagt {locus_name}',
+    'pf_dominant_result' => '{pct}% van de jongen draagt {locus_name}',
     'pf_warning_ino' => '⚠️ INO/Pallid: maximaal 2 generaties inteelt',
     'pf_warning_fallow' => '⚠️ Fallow: let op de gezondheidsrisico\'s',
     'pf_warning_complex' => '⚠️ Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
@@ -2292,7 +2292,7 @@ $pf_tl = [
     'pf_expressed_female' => 'Babaeng Nagpapakita',
     'pf_slr_result' => 'Mga anak na lalaki: 100% split, Mga anak na babae: 0% nagpapakita',
     'pf_ar_result' => '100% split ang mga anak → pagpapares ng magkapatid para sa 25% na nagpapakita',
-    'pf_dominant_result' => '50% ng mga anak ang may {locus_name}',
+    'pf_dominant_result' => '{pct}% ng mga anak ang may {locus_name}',
     'pf_warning_ino' => '⚠️ INO/Pallid: hanggang 2 henerasyon lang ang inbreeding',
     'pf_warning_fallow' => '⚠️ Fallow: bigyang-pansin ang mga panganib sa kalusugan',
     'pf_warning_complex' => '⚠️ Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',

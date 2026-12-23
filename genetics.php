@@ -4819,6 +4819,9 @@ class PathFinder
         $type = AgapornisLoci::LOCI[$locus]['type'] ?? 'AR';
         
         if ($type === 'AD' || $type === 'AID') {
+            // 発現個体が2因子なら、野生型との子は全部が因子を1つ持つ（以前は、オリーブ・ペールヘッドから始める手順でも 50% としていた）
+            $starter = AgapornisLoci::splitGenotype($locus, AgapornisLoci::COLOR_DEFINITIONS[$expressedColorKey]['genotype'][$locus]);
+            $factors = count(array_diff($starter, [AgapornisLoci::wildAllele($locus)]));
             return [
                 'title_key' => 'pf_introduce_dominant',
                 'title_params' => ['locus' => $locus],
@@ -4826,7 +4829,7 @@ class PathFinder
                 'female_key' => 'green',
                 'female_suffix_key' => 'pf_wild_type',
                 'result_key' => 'pf_dominant_result',
-                'result_params' => ['locus' => $locus],
+                'result_params' => ['locus' => $locus, 'pct' => 50 * $factors],
             ];
         } else {
             return [
