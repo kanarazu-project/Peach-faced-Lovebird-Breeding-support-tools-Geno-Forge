@@ -113,12 +113,12 @@ $pf_ja = [
     'bp_genes' => '遺伝子',
 
     // v7.3.15: 近親交配回避
-    'bp_same_parents_warning' => '全ペアリングが同じ両親を使用。最終世代は全兄弟婚（F=25%）になります。新しい血統の導入が必須です。',
+    'bp_same_parents_warning' => '全ペアリングが同じ両親を使用。最終世代は全兄弟婚（F={f}%）になります。新しい血統の導入が必須です。',
     'bp_same_parent_warning' => '全ペアリングが同じ{parent}を使用。最終世代は半兄弟婚（F=12.5%）になります。新しい血統の導入を検討してください。',
     'bp_shared_sire' => '父親',
     'bp_shared_dam' => '母親',
-    'bp_half_sibling_warning' => '最終世代は半兄弟婚（F=12.5%）になります。新しい血統の導入を検討してください。',
-    'bp_cousin_warning' => '最終世代は従兄弟婚（F≈6.25%）になります。許容範囲ですが、長期繁殖には新しい血統を検討してください。',
+    'bp_half_sibling_warning' => '最終世代は半兄弟婚（F={f}%）になります。新しい血統の導入を検討してください。',
+    'bp_cousin_warning' => '最終世代は血縁のある個体どうしの交配（F={f}%）になります。新しい血統の導入を検討してください。',
 
     // ============================================================
     // v7.2: 交配シナリオ翻訳キー
@@ -350,12 +350,12 @@ $pf_en = [
     'bp_genes' => 'genes',
 
     // v7.3.15: Inbreeding avoidance
-    'bp_same_parents_warning' => 'All pairings use the same parents. The final generation will be a full-sibling mating (F=25%). Must introduce new bloodlines.',
+    'bp_same_parents_warning' => 'All pairings use the same parents. The final generation will be a full-sibling mating (F={f}%). Must introduce new bloodlines.',
     'bp_same_parent_warning' => 'All pairings share the same {parent}. The final generation will be a half-sibling mating (F=12.5%). Consider introducing new bloodlines.',
     'bp_shared_sire' => 'sire',
     'bp_shared_dam' => 'dam',
-    'bp_half_sibling_warning' => 'The final generation will be a half-sibling mating (F=12.5%). Consider introducing new bloodlines.',
-    'bp_cousin_warning' => 'The final generation will be a cousin mating (F≈6.25%). Acceptable, but consider introducing new bloodlines for long-term breeding.',
+    'bp_half_sibling_warning' => 'The final generation will be a half-sibling mating (F={f}%). Consider introducing new bloodlines.',
+    'bp_cousin_warning' => 'The final generation will be a mating between related birds (F={f}%). Consider introducing new bloodlines.',
 
     // ============================================================
     // v7.2: Breeding Scenario Translation Keys
@@ -560,12 +560,12 @@ $pf_de = [
     'bp_genes' => 'Gene',
 
     // v7.3.15: Inzuchtvermeidung
-    'bp_same_parents_warning' => 'Alle Paarungen verwenden dieselben Eltern. Die letzte Generation entsteht aus einer Vollgeschwisterverpaarung (F=25%). Neue Blutlinien müssen eingeführt werden.',
+    'bp_same_parents_warning' => 'Alle Paarungen verwenden dieselben Eltern. Die letzte Generation entsteht aus einer Vollgeschwisterverpaarung (F={f}%). Neue Blutlinien müssen eingeführt werden.',
     'bp_same_parent_warning' => 'Bei allen Paarungen ist ein Elternteil identisch ({parent}). Die letzte Generation entsteht aus einer Halbgeschwisterverpaarung (F=12,5%). Erwägen Sie die Einführung neuer Blutlinien.',
     'bp_shared_sire' => 'Vater',
     'bp_shared_dam' => 'Mutter',
-    'bp_half_sibling_warning' => 'Die letzte Generation entsteht aus einer Halbgeschwisterverpaarung (F=12,5%). Erwägen Sie die Einführung neuer Blutlinien.',
-    'bp_cousin_warning' => 'Die letzte Generation entsteht aus einer Cousinverpaarung (F≈6,25%). Akzeptabel, aber für die Langzeitzucht sollten neue Blutlinien erwogen werden.',
+    'bp_half_sibling_warning' => 'Die letzte Generation entsteht aus einer Halbgeschwisterverpaarung (F={f}%). Erwägen Sie die Einführung neuer Blutlinien.',
+    'bp_cousin_warning' => 'Die letzte Generation entsteht aus einer Verpaarung verwandter Vögel (F={f}%). Erwägen Sie die Einführung neuer Blutlinien.',
 
     // v7.2: Zucht-Szenario
     'pf_breeding_scenario' => 'Zuchtszenario',
@@ -777,12 +777,12 @@ $pf_fr = [
     'bp_genes' => 'gènes',
 
     // v7.3.15: Évitement de la consanguinité
-    'bp_same_parents_warning' => 'Tous les accouplements utilisent les mêmes parents. La dernière génération sera un accouplement entre pleins frères/sœurs (F=25%). De nouvelles lignées doivent être introduites.',
+    'bp_same_parents_warning' => 'Tous les accouplements utilisent les mêmes parents. La dernière génération sera un accouplement entre pleins frères/sœurs (F={f}%). De nouvelles lignées doivent être introduites.',
     'bp_same_parent_warning' => 'Tous les accouplements ont un parent en commun ({parent}). La dernière génération sera un accouplement entre demi-frères/sœurs (F=12,5%). Envisagez d\'introduire de nouvelles lignées.',
     'bp_shared_sire' => 'père',
     'bp_shared_dam' => 'mère',
-    'bp_half_sibling_warning' => 'La dernière génération sera un accouplement entre demi-frères/sœurs (F=12,5%). Envisagez d\'introduire de nouvelles lignées.',
-    'bp_cousin_warning' => 'La dernière génération sera un accouplement entre cousins (F≈6,25%). Acceptable, mais envisagez de nouvelles lignées pour l\'élevage à long terme.',
+    'bp_half_sibling_warning' => 'La dernière génération sera un accouplement entre demi-frères/sœurs (F={f}%). Envisagez d\'introduire de nouvelles lignées.',
+    'bp_cousin_warning' => 'La dernière génération sera un accouplement entre oiseaux apparentés (F={f}%). Envisagez d\'introduire de nouvelles lignées.',
 
     // v7.2: Scénario d'élevage
     'pf_breeding_scenario' => 'Scénario d\'élevage',
@@ -994,12 +994,12 @@ $pf_it = [
     'bp_genes' => 'geni',
 
     // v7.3.15: Evitare la consanguineità
-    'bp_same_parents_warning' => 'Tutti gli accoppiamenti usano gli stessi genitori. L\'ultima generazione sarà un accoppiamento tra fratelli pieni (F=25%). Devono essere introdotte nuove linee di sangue.',
+    'bp_same_parents_warning' => 'Tutti gli accoppiamenti usano gli stessi genitori. L\'ultima generazione sarà un accoppiamento tra fratelli pieni (F={f}%). Devono essere introdotte nuove linee di sangue.',
     'bp_same_parent_warning' => 'In tutti gli accoppiamenti il genitore in comune è: {parent}. L\'ultima generazione sarà un accoppiamento tra mezzi fratelli (F=12,5%). Considerare l\'introduzione di nuove linee di sangue.',
     'bp_shared_sire' => 'padre',
     'bp_shared_dam' => 'madre',
-    'bp_half_sibling_warning' => 'L\'ultima generazione sarà un accoppiamento tra mezzi fratelli (F=12,5%). Considerare l\'introduzione di nuove linee di sangue.',
-    'bp_cousin_warning' => 'L\'ultima generazione sarà un accoppiamento tra cugini (F≈6,25%). Accettabile, ma considerare nuove linee di sangue per l\'allevamento a lungo termine.',
+    'bp_half_sibling_warning' => 'L\'ultima generazione sarà un accoppiamento tra mezzi fratelli (F={f}%). Considerare l\'introduzione di nuove linee di sangue.',
+    'bp_cousin_warning' => 'L\'ultima generazione sarà un accoppiamento tra soggetti imparentati (F={f}%). Considerare l\'introduzione di nuove linee di sangue.',
 
     // v7.2: Scenario di allevamento
     'pf_breeding_scenario' => 'Scenario di allevamento',
@@ -1211,12 +1211,12 @@ $pf_es = [
     'bp_genes' => 'genes',
 
     // v7.3.15: Evitar consanguinidad
-    'bp_same_parents_warning' => 'Todos los apareamientos usan los mismos padres. La última generación será un apareamiento entre hermanos completos (F=25%). Se deben introducir nuevas líneas de sangre.',
+    'bp_same_parents_warning' => 'Todos los apareamientos usan los mismos padres. La última generación será un apareamiento entre hermanos completos (F={f}%). Se deben introducir nuevas líneas de sangre.',
     'bp_same_parent_warning' => 'Todos los apareamientos comparten un mismo progenitor ({parent}). La última generación será un apareamiento entre medios hermanos (F=12,5%). Considere introducir nuevas líneas de sangre.',
     'bp_shared_sire' => 'padre',
     'bp_shared_dam' => 'madre',
-    'bp_half_sibling_warning' => 'La última generación será un apareamiento entre medios hermanos (F=12,5%). Considere introducir nuevas líneas de sangre.',
-    'bp_cousin_warning' => 'La última generación será un apareamiento entre primos (F≈6,25%). Aceptable, pero considere introducir nuevas líneas de sangre para la cría a largo plazo.',
+    'bp_half_sibling_warning' => 'La última generación será un apareamiento entre medios hermanos (F={f}%). Considere introducir nuevas líneas de sangre.',
+    'bp_cousin_warning' => 'La última generación será un apareamiento entre aves emparentadas (F={f}%). Considere introducir nuevas líneas de sangre.',
 
     // v7.2: Escenario de cría
     'pf_breeding_scenario' => 'Escenario de cría',
@@ -1453,12 +1453,12 @@ $pf_id = [
     'bp_genes' => 'gen',
 
     // v7.3.15: Menghindari inbreeding
-    'bp_same_parents_warning' => 'Semua pasangan menggunakan induk yang sama. Generasi terakhir akan menjadi perkawinan saudara kandung (F=25%). Harus memperkenalkan garis keturunan baru.',
+    'bp_same_parents_warning' => 'Semua pasangan menggunakan induk yang sama. Generasi terakhir akan menjadi perkawinan saudara kandung (F={f}%). Harus memperkenalkan garis keturunan baru.',
     'bp_same_parent_warning' => 'Semua pasangan berbagi {parent} yang sama. Generasi terakhir akan menjadi perkawinan saudara seayah/seibu (F=12,5%). Pertimbangkan untuk memperkenalkan garis keturunan baru.',
     'bp_shared_sire' => 'ayah',
     'bp_shared_dam' => 'ibu',
-    'bp_half_sibling_warning' => 'Generasi terakhir akan menjadi perkawinan saudara seayah/seibu (F=12,5%). Pertimbangkan untuk memperkenalkan garis keturunan baru.',
-    'bp_cousin_warning' => 'Generasi terakhir akan menjadi perkawinan sepupu (F≈6,25%). Dapat diterima, tetapi pertimbangkan untuk memperkenalkan garis keturunan baru untuk pembiakan jangka panjang.',
+    'bp_half_sibling_warning' => 'Generasi terakhir akan menjadi perkawinan saudara seayah/seibu (F={f}%). Pertimbangkan untuk memperkenalkan garis keturunan baru.',
+    'bp_cousin_warning' => 'Generasi terakhir akan menjadi perkawinan burung yang berkerabat (F={f}%). Pertimbangkan untuk memperkenalkan garis keturunan baru.',
 
     // v7.2: Skenario peternakan
     'pf_breeding_scenario' => 'Skenario Perkawinan',
@@ -1669,12 +1669,12 @@ $pf_th = [
     'bp_genes' => 'ยีน',
 
     // v7.3.15: หลีกเลี่ยงการผสมเลือดชิด
-    'bp_same_parents_warning' => 'คู่ทั้งหมดใช้พ่อแม่เดียวกัน รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องร่วมบิดามารดา (F=25%) ต้องนำเข้าสายพันธุ์ใหม่',
+    'bp_same_parents_warning' => 'คู่ทั้งหมดใช้พ่อแม่เดียวกัน รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องร่วมบิดามารดา (F={f}%) ต้องนำเข้าสายพันธุ์ใหม่',
     'bp_same_parent_warning' => 'คู่ทั้งหมดมี {parent} เดียวกัน รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องต่างบิดาหรือมารดา (F=12.5%) พิจารณานำเข้าสายพันธุ์ใหม่',
     'bp_shared_sire' => 'พ่อพันธุ์',
     'bp_shared_dam' => 'แม่พันธุ์',
-    'bp_half_sibling_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องต่างบิดาหรือมารดา (F=12.5%) พิจารณานำเข้าสายพันธุ์ใหม่',
-    'bp_cousin_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างลูกพี่ลูกน้อง (F≈6.25%) ยอมรับได้ แต่ควรพิจารณานำเข้าสายพันธุ์ใหม่สำหรับการเพาะพันธุ์ระยะยาว',
+    'bp_half_sibling_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องต่างบิดาหรือมารดา (F={f}%) พิจารณานำเข้าสายพันธุ์ใหม่',
+    'bp_cousin_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างนกที่เป็นเครือญาติกัน (F={f}%) พิจารณานำเข้าสายพันธุ์ใหม่',
 
     // v7.2: สถานการณ์การผสมพันธุ์
     'pf_breeding_scenario' => 'สถานการณ์การผสมพันธุ์',
@@ -1927,12 +1927,12 @@ $pf_pt = [
     'bp_genes_scattered' => '{scattered} genes estão em aves diferentes. São necessárias mais {gens} geração(ões) para combiná-los.',
     'bp_best_foundation' => 'Melhor ave de base',
     'bp_genes' => 'genes',
-    'bp_same_parents_warning' => 'Todos os acasalamentos usam os mesmos pais. A geração final será um acasalamento entre irmãos completos (F=25%). É obrigatório introduzir novas linhagens.',
+    'bp_same_parents_warning' => 'Todos os acasalamentos usam os mesmos pais. A geração final será um acasalamento entre irmãos completos (F={f}%). É obrigatório introduzir novas linhagens.',
     'bp_same_parent_warning' => 'Todos os acasalamentos compartilham {parent}. A geração final será um acasalamento entre meios-irmãos (F=12.5%). Considere introduzir novas linhagens.',
     'bp_shared_sire' => 'o mesmo pai',
     'bp_shared_dam' => 'a mesma mãe',
-    'bp_half_sibling_warning' => 'A geração final será um acasalamento entre meios-irmãos (F=12.5%). Considere introduzir novas linhagens.',
-    'bp_cousin_warning' => 'A geração final será um acasalamento entre primos (F≈6.25%). Aceitável, mas considere introduzir novas linhagens para a criação a longo prazo.',
+    'bp_half_sibling_warning' => 'A geração final será um acasalamento entre meios-irmãos (F={f}%). Considere introduzir novas linhagens.',
+    'bp_cousin_warning' => 'A geração final será um acasalamento entre aves aparentadas (F={f}%). Considere introduzir novas linhagens.',
     'pf_breeding_scenario' => 'Cenário de criação',
     'pf_required_genes' => 'Genes necessários',
     'pf_phase_label' => 'Fase {n}',
@@ -2140,12 +2140,12 @@ $pf_nl = [
     'bp_genes_scattered' => '{scattered} genen zitten bij verschillende vogels. Er zijn {gens} extra generatie(s) nodig om ze te combineren.',
     'bp_best_foundation' => 'Beste basisvogel',
     'bp_genes' => 'genen',
-    'bp_same_parents_warning' => 'Alle paringen gebruiken dezelfde ouders. De laatste generatie wordt een paring tussen volle broer en zus (F=25%). Nieuwe bloedlijnen inbrengen is noodzakelijk.',
+    'bp_same_parents_warning' => 'Alle paringen gebruiken dezelfde ouders. De laatste generatie wordt een paring tussen volle broer en zus (F={f}%). Nieuwe bloedlijnen inbrengen is noodzakelijk.',
     'bp_same_parent_warning' => 'Alle paringen delen dezelfde {parent}. De laatste generatie wordt een paring tussen halfbroer en halfzus (F=12.5%). Overweeg nieuwe bloedlijnen in te brengen.',
     'bp_shared_sire' => 'vader',
     'bp_shared_dam' => 'moeder',
-    'bp_half_sibling_warning' => 'De laatste generatie wordt een paring tussen halfbroer en halfzus (F=12.5%). Overweeg nieuwe bloedlijnen in te brengen.',
-    'bp_cousin_warning' => 'De laatste generatie wordt een paring tussen neef en nicht (F≈6.25%). Aanvaardbaar, maar overweeg voor kweek op lange termijn nieuwe bloedlijnen in te brengen.',
+    'bp_half_sibling_warning' => 'De laatste generatie wordt een paring tussen halfbroer en halfzus (F={f}%). Overweeg nieuwe bloedlijnen in te brengen.',
+    'bp_cousin_warning' => 'De laatste generatie wordt een paring tussen verwante vogels (F={f}%). Overweeg nieuwe bloedlijnen in te brengen.',
     'pf_breeding_scenario' => 'Kweekscenario',
     'pf_required_genes' => 'Benodigde genen',
     'pf_phase_label' => 'Fase {n}',
@@ -2362,12 +2362,12 @@ $pf_tl = [
     'bp_genes_scattered' => '{scattered} gene ang nasa magkakaibang ibon. Kailangan ng {gens} dagdag na henerasyon para pagsamahin.',
     'bp_best_foundation' => 'Pinakaangkop na panimulang ibon',
     'bp_genes' => 'mga gene',
-    'bp_same_parents_warning' => 'Parehong mga magulang ang ginagamit sa lahat ng pagpapares. Ang huling henerasyon ay magiging pagpapares ng buong magkapatid (F=25%). Kailangang magpasok ng bagong lahi.',
+    'bp_same_parents_warning' => 'Parehong mga magulang ang ginagamit sa lahat ng pagpapares. Ang huling henerasyon ay magiging pagpapares ng buong magkapatid (F={f}%). Kailangang magpasok ng bagong lahi.',
     'bp_same_parent_warning' => 'Iisang {parent} ang ginagamit sa lahat ng pagpapares. Ang huling henerasyon ay magiging pagpapares ng magkapatid sa isang magulang (F=12.5%). Pag-isipang magpasok ng bagong lahi.',
     'bp_shared_sire' => 'ama',
     'bp_shared_dam' => 'ina',
-    'bp_half_sibling_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkapatid sa isang magulang (F=12.5%). Pag-isipang magpasok ng bagong lahi.',
-    'bp_cousin_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magpinsan (F≈6.25%). Katanggap-tanggap ito, pero pag-isipang magpasok ng bagong lahi para sa pangmatagalang pagpapalahi.',
+    'bp_half_sibling_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkapatid sa isang magulang (F={f}%). Pag-isipang magpasok ng bagong lahi.',
+    'bp_cousin_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkakamag-anak na ibon (F={f}%). Pag-isipang magpasok ng bagong lahi.',
     'pf_breeding_scenario' => 'Senaryo ng Pagpapalahi',
     'pf_required_genes' => 'Mga Kailangang Gene',
     'pf_phase_label' => 'Yugto {n}',

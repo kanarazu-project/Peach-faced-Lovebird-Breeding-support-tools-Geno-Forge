@@ -713,7 +713,7 @@ const BreedingPlanner = {
                 female: { name: `Gen2 ${offspring} ♀`, isPlanned: true, geneLabel: label },
                 // どの子を残すかで変わるので、確率は出さない
                 probability: null,
-                inbreedingCoef: this.estimateFinalInbreeding(plan.generations),
+                inbreedingCoef: this.estimateFinalInbreeding(plan.generations, goals.some(g => g.needsNewBlood)),
                 isEstimatedIC: true,
                 recommendation: this._tp('bp_select_offspring', { gene: label, gen: 2 }, `Select ${label} offspring from Generation 2`)
             }],
@@ -754,47 +754,24 @@ const BreedingPlanner = {
     },
 
     /**
-     * v7.3.15: 最終世代の近交係数を推定
-     * 中間世代のペアリングから、最終世代の交配が
-     * 半兄弟婚（同父異母/同母異父）になるか推定
-     *
-     * 重要: sire用ペアリングとdam用ペアリングの最初の2つだけを見る
-     * （3つ目以降は参考表示で、実際の計画では使用しない）
+     * 組1の子と組2の子を交配したときの、次の子の近交係数。まだ居ない2羽の子に両親だけを持たせ、
+     * 近交係数の唯一の計算（BreedingValidator.calcInbreedingCoefficient）に渡す。同じ組を2度渡せば、全兄弟どうしの交配。
+     * 以前は、最終世代の表示は親の共有だけ、組の選択は共通祖先の数だけを見る別々の概算で、いとこ・おじめいの組を 0% と表示していた
      */
-    estimateFinalInbreeding(generations) {
-        // 中間世代（最終世代の親を作る世代）のペアリングを取得
+    offspringPairInbreeding(pair1, pair2) {
+        const child = (id, sex, pair) => ({ id, sex, pedigree: { sire: pair.male.id, dam: pair.female.id } });
+        return BreedingValidator.calcInbreedingCoefficient(child('(planned sire)', 'male', pair1), child('(planned dam)', 'female', pair2));
+    },
+
+    /**
+     * 最終世代（第2世代の子どうしの交配）の近交係数。第2世代の最初の2組（父を作る組・母を作る組）から求める。
+     * 組が1つだけなら、その組の子どうし（全兄弟）になる。第2世代の片方を外から導入するとき・組が無いときは、相手が決まらないので null（0 とは書かない）
+     */
+    estimateFinalInbreeding(generations, needsNewBlood = false) {
         const intermediateGen = generations.find(g => g.genNumber === 2);
-        if (!intermediateGen || !intermediateGen.pairings) return 0;
-
-        const pairings = intermediateGen.pairings.filter(p => p.male && p.female && !p.male.isPlanned && !p.isWarning);
-        if (pairings.length < 2) return 0;
-
-        // v7.3.15: 最初の2つのペアリング（sire用とdam用）だけを見る
-        const sirePairing = pairings[0];
-        const damPairing = pairings[1];
-
-        const sireParentMale = sirePairing.male?.id;
-        const sireParentFemale = sirePairing.female?.id;
-        const damParentMale = damPairing.male?.id;
-        const damParentFemale = damPairing.female?.id;
-
-        // 共通の両親 → 全兄弟（F=25%）
-        if (sireParentMale === damParentMale && sireParentFemale === damParentFemale) {
-            return 0.25;
-        }
-
-        // 共通のオス親のみ → 同父異母半兄弟（F=12.5%）
-        if (sireParentMale === damParentMale) {
-            return 0.125;
-        }
-
-        // 共通のメス親のみ → 同母異父半兄弟（F=12.5%）
-        if (sireParentFemale === damParentFemale) {
-            return 0.125;
-        }
-
-        // 共通の親なし → F=0%
-        return 0;
+        const pairings = ((intermediateGen && intermediateGen.pairings) || []).filter(p => p.male && p.female && !p.male.isPlanned && !p.isWarning);
+        if (!pairings.length || (pairings.length === 1 && needsNewBlood)) return null;
+        return this.offspringPairInbreeding(pairings[0], pairings[1] || pairings[0]);
     },
 
     /**
@@ -846,228 +823,35 @@ const BreedingPlanner = {
         return this.selectDiversifiedPairings(pairings, 3);
     },
 
-    /**
-     * v7.3.16: 鳥のpedigreeから全祖先IDを取得
-     * @param {Object} bird - 鳥データ
-     * @returns {Set} 祖先IDのセット
-     */
-    getAncestorIds(bird) {
-        const ancestors = new Set();
-        if (!bird || !bird.pedigree) return ancestors;
-
-        const pedigree = bird.pedigree;
-
-        // 親
-        if (pedigree.sire) ancestors.add(pedigree.sire);
-        if (pedigree.dam) ancestors.add(pedigree.dam);
-
-        // 祖父母
-        if (pedigree.sire_sire) ancestors.add(pedigree.sire_sire);
-        if (pedigree.sire_dam) ancestors.add(pedigree.sire_dam);
-        if (pedigree.dam_sire) ancestors.add(pedigree.dam_sire);
-        if (pedigree.dam_dam) ancestors.add(pedigree.dam_dam);
-
-        // 曾祖父母
-        if (pedigree.sire_sire_sire) ancestors.add(pedigree.sire_sire_sire);
-        if (pedigree.sire_sire_dam) ancestors.add(pedigree.sire_sire_dam);
-        if (pedigree.sire_dam_sire) ancestors.add(pedigree.sire_dam_sire);
-        if (pedigree.sire_dam_dam) ancestors.add(pedigree.sire_dam_dam);
-        if (pedigree.dam_sire_sire) ancestors.add(pedigree.dam_sire_sire);
-        if (pedigree.dam_sire_dam) ancestors.add(pedigree.dam_sire_dam);
-        if (pedigree.dam_dam_sire) ancestors.add(pedigree.dam_dam_sire);
-        if (pedigree.dam_dam_dam) ancestors.add(pedigree.dam_dam_dam);
-
-        // BirdDBのgetAllAncestorIdsも使用（より深い系統追跡）
-        if (typeof BirdDB !== 'undefined' && bird.id) {
-            const dbAncestors = BirdDB.getAllAncestorIds(bird.id);
-            if (dbAncestors) {
-                dbAncestors.forEach(id => ancestors.add(id));
-            }
-        }
-
-        return ancestors;
+    /** 2組の親の重なり: 両親とも同じ 'full_siblings'、片親が同じ 'half_siblings'、それ以外 'other' */
+    _sharedParents(pair1, pair2) {
+        const n = [pair1.male.id, pair1.female.id].filter(id => id === pair2.male.id || id === pair2.female.id).length;
+        return n === 2 ? 'full_siblings' : n === 1 ? 'half_siblings' : 'other';
     },
 
     /**
-     * v7.3.16: 2つのペアリングの子同士が共有する祖先をチェック
-     * ペアリング1の子の祖先 = {ペアリング1のオス, ペアリング1のメス, それぞれの祖先}
-     * ペアリング2の子の祖先 = {ペアリング2のオス, ペアリング2のメス, それぞれの祖先}
-     *
-     * @param {Object} pair1 - 最初のペアリング
-     * @param {Object} pair2 - 2番目のペアリング
-     * @returns {Object} { sharedCount, sharedIds, estimatedIC }
-     */
-    calculateSharedAncestors(pair1, pair2) {
-        // ペアリング1の子が持つ祖先
-        const ancestors1 = new Set();
-        if (pair1.male?.id) {
-            ancestors1.add(pair1.male.id);
-            this.getAncestorIds(pair1.male).forEach(id => ancestors1.add(id));
-        }
-        if (pair1.female?.id) {
-            ancestors1.add(pair1.female.id);
-            this.getAncestorIds(pair1.female).forEach(id => ancestors1.add(id));
-        }
-
-        // ペアリング2の子が持つ祖先
-        const ancestors2 = new Set();
-        if (pair2.male?.id) {
-            ancestors2.add(pair2.male.id);
-            this.getAncestorIds(pair2.male).forEach(id => ancestors2.add(id));
-        }
-        if (pair2.female?.id) {
-            ancestors2.add(pair2.female.id);
-            this.getAncestorIds(pair2.female).forEach(id => ancestors2.add(id));
-        }
-
-        // 共通祖先を検出
-        const sharedIds = [];
-        ancestors1.forEach(id => {
-            if (ancestors2.has(id)) {
-                sharedIds.push(id);
-            }
-        });
-
-        // 近交係数を推定
-        // - 同じ親（直接の親） = 12.5%〜25%
-        // - 同じ祖父母 = 6.25%（従兄弟婚）
-        // - 同じ曾祖父母 = 3.125%
-        let estimatedIC = 0;
-        const pair1Parents = new Set([pair1.male?.id, pair1.female?.id].filter(Boolean));
-        const pair2Parents = new Set([pair2.male?.id, pair2.female?.id].filter(Boolean));
-
-        // 共通の親をチェック（兄弟/半兄弟）
-        let sharedParentCount = 0;
-        pair1Parents.forEach(id => {
-            if (pair2Parents.has(id)) sharedParentCount++;
-        });
-
-        if (sharedParentCount === 2) {
-            estimatedIC = 0.25;  // 全兄弟
-        } else if (sharedParentCount === 1) {
-            estimatedIC = 0.125; // 半兄弟
-        } else if (sharedIds.length > 0) {
-            // 祖父母以上で共通 → 従兄弟以下
-            // 共通祖先の数に基づいて推定
-            estimatedIC = Math.min(0.0625 * sharedIds.length, 0.125);
-        }
-
-        return {
-            sharedCount: sharedIds.length,
-            sharedIds,
-            estimatedIC,
-            relationship: sharedParentCount === 2 ? 'full_siblings' :
-                         sharedParentCount === 1 ? 'half_siblings' :
-                         sharedIds.length > 0 ? 'cousins' : 'unrelated'
-        };
-    },
-
-    /**
-     * v7.3.16: 最終世代の近親交配を避けるため、祖先データを使って最適なペアリングを選択
-     *
-     * 優先順位:
-     * 1. 共通祖先なし（F=0%）
-     * 2. 共通祖先が曾祖父母のみ（F≈3%）
-     * 3. 共通祖先が祖父母（従兄弟婚 F=6.25%）
-     * 4. 共通親が1つ（半兄弟婚 F=12.5%）
-     * 5. 共通親が2つ（全兄弟婚 F=25%）
+     * 最終世代の近交係数が最も低くなる組を、2番目に置く（1番目は、要る遺伝子が最も出やすい組）。同じ値なら元の並びの先のほう。
+     * それでも血縁が残るときは、近交係数を添えて知らせる。残りの枠は、参考として元の並びの順に埋める
      */
     selectDiversifiedPairings(pairings, maxCount) {
         if (pairings.length <= 1) return pairings;
 
-        // v7.3.16: 祖先データを使って最適なペアリング組み合わせを選択
-        const result = this.selectNonOverlappingPairings(pairings, maxCount);
-
-        return result;
-    },
-
-    /**
-     * v7.3.16: 共通祖先を持たないペアリングを優先選択
-     * pedigreeデータを使用して3世代まで遡り、共通祖先をチェック
-     */
-    selectNonOverlappingPairings(pairings, maxCount) {
-        if (pairings.length <= 1) return pairings;
-
-        const selected = [];
-        const firstPair = pairings[0];
-        selected.push(firstPair);
-
-        // 各ペアリングと最初のペアリングの共通祖先を計算
-        const pairingsWithScore = pairings.slice(1).map(p => {
-            const shared = this.calculateSharedAncestors(firstPair, p);
-            return {
-                pairing: p,
-                sharedCount: shared.sharedCount,
-                estimatedIC: shared.estimatedIC,
-                relationship: shared.relationship
-            };
-        });
-
-        // 共通祖先が少ない順にソート（近交係数が低い順）
-        pairingsWithScore.sort((a, b) => a.estimatedIC - b.estimatedIC);
-
-        // 最も共通祖先が少ないペアリングを選択
-        let bestSecondPair = null;
-        let bestRelationship = 'unknown';
-
-        for (const item of pairingsWithScore) {
-            if (item.estimatedIC === 0) {
-                // 共通祖先なし → 最適
-                bestSecondPair = item.pairing;
-                bestRelationship = 'unrelated';
-                break;
-            } else if (item.estimatedIC < 0.0625 && !bestSecondPair) {
-                // 遠縁（従兄弟未満）
-                bestSecondPair = item.pairing;
-                bestRelationship = item.relationship;
-            } else if (item.estimatedIC < 0.125 && !bestSecondPair) {
-                // 従兄弟以下
-                bestSecondPair = item.pairing;
-                bestRelationship = item.relationship;
-            }
+        const first = pairings[0];
+        const ranked = pairings.slice(1).map(p => ({ pairing: p, ic: this.offspringPairInbreeding(first, p) })).sort((a, b) => a.ic - b.ic);
+        const { pairing: second, ic } = ranked[0];
+        const selected = [first, second];
+        if (ic > 0) {
+            const f = String(+(ic * 100).toFixed(2));
+            const warn = (icon, key, fallback) => selected.push({ recommendation: icon + ' ' + this._tp(key, { f }, fallback), probability: 0, isWarning: true });
+            const shared = this._sharedParents(first, second);
+            if (shared === 'full_siblings') warn('🚫', 'bp_same_parents_warning', `All pairings use the same parents. The final generation will be a full-sibling mating (F=${f}%). Must introduce new bloodlines.`);
+            else if (shared === 'half_siblings') warn('⚠️', 'bp_half_sibling_warning', `The final generation will be a half-sibling mating (F=${f}%). Consider introducing new bloodlines.`);
+            else warn('⚠️', 'bp_cousin_warning', `The final generation will be a mating between related birds (F=${f}%). Consider introducing new bloodlines.`);
         }
-
-        // 見つからなければ最もICが低いものを使用
-        if (!bestSecondPair && pairingsWithScore.length > 0) {
-            bestSecondPair = pairingsWithScore[0].pairing;
-            bestRelationship = pairingsWithScore[0].relationship;
-        }
-
-        if (bestSecondPair) {
-            selected.push(bestSecondPair);
-
-            // 近親交配の警告を追加
-            const shared = this.calculateSharedAncestors(firstPair, bestSecondPair);
-
-            if (shared.relationship === 'full_siblings') {
-                selected.push({
-                    recommendation: '🚫 ' + this._t('bp_same_parents_warning', 'All pairings use the same parents. Final generation will be full siblings (F=25%). Must introduce new bloodlines.'),
-                    probability: 0,
-                    isWarning: true
-                });
-            } else if (shared.relationship === 'half_siblings') {
-                selected.push({
-                    recommendation: '⚠️ ' + this._t('bp_half_sibling_warning', 'Final generation offspring will be half-siblings (F=12.5%). Consider introducing new bloodlines.'),
-                    probability: 0,
-                    isWarning: true
-                });
-            } else if (shared.relationship === 'cousins') {
-                selected.push({
-                    recommendation: '⚠️ ' + this._t('bp_cousin_warning', 'Final generation offspring will be cousins (F≈6.25%). Acceptable but consider introducing new bloodlines for long-term breeding.'),
-                    probability: 0,
-                    isWarning: true
-                });
-            }
-        }
-
-        // 残りのスロットを埋める（表示用）
         for (const p of pairings) {
             if (selected.length >= maxCount) break;
-            if (!selected.includes(p) && !p.isWarning) {
-                selected.push(p);
-            }
+            if (!selected.includes(p)) selected.push(p);
         }
-
         return selected;
     },
 
@@ -1330,13 +1114,13 @@ function runPlanner() {
                 html += `<div class="pairing-list">`;
                 gen.pairings.forEach((p, i) => {
                     if (p.male && p.female) {
-                        const icPercent = ((p.inbreedingCoef || 0) * 100).toFixed(2);
+                        const icPercent = p.inbreedingCoef == null ? '—' : (p.inbreedingCoef * 100).toFixed(2) + '%';
                         // インラインスタイルでIC値の色を設定（CSSクラスに依存しない）
-                        const icColor = (p.inbreedingCoef || 0) >= 0.125 ? '#d32f2f' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#f57c00' : '#388e3c');
+                        const icColor = p.inbreedingCoef == null ? '#6c757d' : (p.inbreedingCoef || 0) >= 0.125 ? '#d32f2f' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#f57c00' : '#388e3c');
 
                         html += `<div class="pairing-card" style="background: #f8f9fa !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
                         html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${p.male.name} × ♀${p.female.name}</div>`;
-                        const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent}% (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}%`;
+                        const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent} (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}`;
                         html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : BreedingPlanner._pct(p.probability) + '%'}${p.probabilityRange ? ` (? ${BreedingPlanner._pct(p.probabilityRange.min)}–${BreedingPlanner._pct(p.probabilityRange.max)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: #495057 !important;">${p.recommendation}</div>`;

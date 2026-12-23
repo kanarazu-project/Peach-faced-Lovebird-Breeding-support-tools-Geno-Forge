@@ -350,6 +350,64 @@ else {
     }
   }
   check(pairs > 3000 && positive > 1000 && inbredAncestor > 20, `近交係数: 照合の対象が足りない（組 ${pairs}、血縁あり ${positive}、近交の個体 ${inbredAncestor}）`);
+  // (d) 交配の判定: 一方だけが他方の祖先である組は「血統の矛盾」ではなく、近交係数の基準で判定する。矛盾は互いが互いの祖先のときだけ
+  db = {};
+  const bird = (id, sex, s, d) => { mk(id, s, d); db[id].sex = sex; const p = db[id].pedigree;
+    for (const side of ['sire', 'dam']) for (const x of ['sire', 'dam']) { p[side + '_' + x] = (db[p[side]] || { pedigree: {} }).pedigree[x] || null;
+      for (const y of ['sire', 'dam']) p[side + '_' + x + '_' + y] = (db[p[side]] || { pedigree: {} }).pedigree[x + '_' + y] || null; } };
+  bird('gg', 'male'); bird('w1', 'female'); bird('w2', 'female'); bird('w3', 'female'); bird('x1', 'male'); bird('x2', 'male');
+  bird('son', 'male', 'gg', 'w1'); bird('dau', 'female', 'gg', 'w1'); bird('half', 'female', 'gg', 'w2');
+  bird('gson', 'male', 'son', 'w3'); bird('gdau', 'female', 'son', 'w3'); bird('ggdau', 'female', 'x1', 'gdau'); bird('cous', 'female', 'x2', 'dau');
+  const verdict = v => (v.allowed ? (v.warning ? 'warning' : 'ok') : v.type);
+  const pairs2 = [['父 × 娘', 'gg', 'dau', 'absolute', 'absolute'], ['息子 × 母', 'son', 'w1', 'absolute', 'absolute'], ['全兄妹', 'son', 'dau', 'absolute', 'absolute'],
+    ['祖父 × 孫', 'gg', 'gdau', 'warning', 'ethics'], ['孫 × 祖母', 'gson', 'w1', 'warning', 'ethics'], ['半兄妹', 'son', 'half', 'warning', 'ethics'], ['おじ × 姪', 'son', 'cous', 'warning', 'ethics'],
+    ['曾祖父 × 曾孫', 'gg', 'ggdau', 'ok', 'ok'], ['いとこ', 'gson', 'cous', 'ok', 'ok'], ['血縁なし', 'x1', 'w1', 'ok', 'ok']];
+  for (const [name, a, b, fact, plan] of pairs2) {
+    const got = m => verdict(V.validate(db[a], db[b], m));
+    check(got('fact') === fact && got('plan') === plan, `交配の判定 ${name}: 事実 ${got('fact')}・計画 ${got('plan')}（期待 ${fact}・${plan}）`);
+    // 家系図の画面は血統欄を持たない個体（ID だけ）を渡す。登録済みの記録からたどって、同じ判定になる
+    const bare = x => ({ id: x.id, dbId: x.id, sex: x.sex }), v = verdict(V.validate(bare(db[a]), bare(db[b]), 'plan'));
+    check(v === plan && near(F(bare(db[a]), bare(db[b])), F(db[a], db[b])), `交配の判定 ${name}（ID だけを渡す）: ${v}（期待 ${plan}）、F ${F(bare(db[a]), bare(db[b]))}`);
+  }
+  mk('loopM', null, 'loopF'); mk('loopF', 'loopM', null); db.loopM.sex = 'male'; db.loopF.sex = 'female';
+  check(verdict(V.validate(db.loopM, db.loopF, 'fact')) === 'fact', '交配の判定: 互いが互いの祖先である記録を、血統の矛盾としていない');
+  // 手で入力した個体（ID なし）は、同じ個体とも血縁とも言わない
+  check(verdict(V.validate({ sex: 'male' }, { sex: 'female' }, 'plan')) === 'ok' && F({ sex: 'male' }, { sex: 'female' }) === 0, `交配の判定: ID の無い2羽に ${JSON.stringify(V.validate({ sex: 'male' }, { sex: 'female' }, 'plan'))}`);
+  // (e) 計画の最終世代: まだ居ない子どうしの近交係数が、表の方法（2羽の子の行を血縁行列に足す）と一致する。表示・並べ替え・警告が同じ値を使う
+  {
+    const P = ctx.$P, seen = {};
+    const draw = n => { rnd(1); return (seed >> 12) % n; };   // 下位のビットは周期が短いので、上位を使う
+    let plans = 0, warned = 0;
+    for (let round = 0; round < 40; round++) {
+      db = {};
+      const N = 14, par = [], A = [];
+      for (let i = 0; i < N; i++) {
+        const founder = i < 4 || draw(4) === 0;
+        par.push(founder ? null : [2 * draw(i >> 1), 2 * draw(i >> 1) + 1]);   // 偶数 = オス、奇数 = メス
+        mk('n' + i, par[i] && 'n' + par[i][0], par[i] && 'n' + par[i][1]);
+        Object.assign(db['n' + i], { sex: i % 2 ? 'female' : 'male', name: 'n' + i });
+        A.push([]);
+        for (let j = 0; j < i; j++) A[i][j] = A[j][i] = par[i] ? (A[j][par[i][0]] + A[j][par[i][1]]) / 2 : 0;
+        A[i][i] = 1 + (par[i] ? A[par[i][0]][par[i][1]] / 2 : 0);
+      }
+      const pair = () => { const m = 2 * draw(N / 2), f = 2 * draw(N / 2) + 1; return { m, f, p: { male: db['n' + m], female: db['n' + f], tag: m + '-' + f } }; };
+      const list = [pair(), pair(), pair(), pair()], expected = (a, b) => (A[a.m][b.m] + A[a.m][b.f] + A[a.f][b.m] + A[a.f][b.f]) / 8;
+      for (const [a, b] of [[0, 1], [0, 2], [2, 3], [1, 1]]) {
+        const got = P.estimateFinalInbreeding([{ genNumber: 2, pairings: a === b ? [list[a].p] : [list[a].p, list[b].p] }]), want = expected(list[a], list[b]);
+        plans++; seen[want] = 1;
+        check(near(got, want), `計画の近交係数 乱数の血統 ${round}: 組 ${list[a].p.tag}・${list[b].p.tag} の子どうし ${got}（表の方法 ${want}）`);
+      }
+      const chosen = P.selectDiversifiedPairings(list.map(x => x.p), 3), best = Math.min(...list.slice(1).map(x => expected(list[0], x)));
+      const second = list.find(x => x.p === chosen[1]), note = chosen.find(x => x.isWarning);
+      check(chosen[0] === list[0].p && !!second && near(expected(list[0], second), best), `計画の組の選択 ${round}: 2番目の組の近交係数 ${second && expected(list[0], second)}（最小は ${best}）`);
+      check(best > 0 ? !!note && note.recommendation.includes(`F=${+(best * 100).toFixed(2)}%`) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
+      if (note) warned++;
+    }
+    check(P.estimateFinalInbreeding([{ genNumber: 2, pairings: [] }]) === null, '計画の近交係数: 組が無いのに値を出している（0 と書かない）');
+    db = {}; mk('p', null, null); mk('q', null, null);
+    check(P.estimateFinalInbreeding([{ genNumber: 2, pairings: [{ male: db.p, female: db.q }] }], true) === null, '計画の近交係数: 片方を外から導入する計画なのに値を出している');
+    check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10, `計画の近交係数: 照合の対象が足りない（組 ${plans}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
+  }
   B.getBird = keep;
 }
 // 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）

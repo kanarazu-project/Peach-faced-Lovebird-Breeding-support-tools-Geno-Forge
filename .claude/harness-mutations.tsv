@@ -46,6 +46,10 @@ hm-planner-final-prob	C17	bash scripts/js-check	planner.js	                proba
 hm-planner-absent	C17	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: 'needs_generation',	「needs_generation」だが、遺伝子型の分かっている個体に無い
 hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));	                v = 0.5;	近交係数
 hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;	        const lookup = id => null;	近交係数
+hm-inbreeding-own-record	C18	bash scripts/js-check	guardian.js	        const queue = birds.map(b => (b.pedigree ? b : lookup(b.id) || b)), done = new Set();	        const queue = birds.slice(), done = new Set();	ID だけを渡す
+hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	guardian.js	        if (this._isAncestorOf(sire, dam) && this._isAncestorOf(dam, sire)) {	        if (this._isAncestorOf(sire, dam) || this._isAncestorOf(dam, sire)) {	交配の判定 祖父 × 孫
+hm-planner-final-f	C18	bash scripts/js-check	planner.js	        return this.offspringPairInbreeding(pairings[0], pairings[1] || pairings[0]);	        return pairings.length < 2 ? 0 : this.offspringPairInbreeding(pairings[0], pairings[1]);	計画の近交係数 乱数の血統
+hm-planner-pair-order	C18	bash scripts/js-check	planner.js	.sort((a, b) => a.ic - b.ic);	;	計画の組の選択
 hm-migrate-locus-keys	C16	bash scripts/js-check	birds.js	            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];	            if (false) return oldGenotype[locusKey];	migrateBird: 旧い記録の
 hm-linkage-advice-phase	C17	bash scripts/js-check	planner.js	        if (!known) {	        if (false) {	planner 連鎖の助言
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に

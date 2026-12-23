@@ -120,7 +120,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 31,053 lines)
+### File List (17 files, 30,843 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -130,13 +130,13 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | index.php | 2,399 | Main UI + JS constant injection |
 | birds.js | 2,523 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,452 | PathFinder i18n (11 languages) |
-| planner.js | 1,475 | Breeding planner + linkage evaluation |
+| planner.js | 1,259 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,068 | README i18n (11 languages) |
 | family.js | 1,501 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,105 | Guardian i18n (11 languages) |
 | app.js | 1,093 | Main application logic |
 | pedigree.js | 562 | Pedigree chart rendering |
-| guardian.js | 543 | Health assessment engine |
+| guardian.js | 549 | Health assessment engine |
 | readme.php | 397 | README page |
 | infer.php | 240 | Genotype inference logic |
 | lang.php | 217 | Base i18n (11 languages) |
@@ -498,9 +498,14 @@ The 🧮 Inference Logic section explains the rules above in all 11 languages. U
 
 | Threshold | Judgment |
 |-----------|----------|
-| F ≥ 25% | Danger (blocked) |
-| F ≥ 12.5% | Warning |
-| F < 12.5% | Safe |
+| F ≥ 25% | Prohibited (blocked everywhere) |
+| 12.5% ≤ F < 25% | High risk: warning in the health check, left out of breeding plans |
+| 6.25% ≤ F < 12.5% | Caution |
+| F < 6.25% | No inbreeding notice |
+
+A pair where one bird is an ancestor of the other (father × daughter, grandfather × granddaughter) is judged by this table. Only birds recorded as ancestors of each other are reported as a pedigree error.
+
+The breeding planner uses the same function for a generation that does not exist yet: the F of the final pairing is computed for one chick of each of the two planned pairs (or two chicks of the same pair, i.e. full siblings, when there is only one). When a mate has to be bought in, F is shown as “—”, not as 0%.
 
 **Same-trait consecutive breeding limits (risky even with unrelated bloodlines):**
 - INO series: Up to 2 generations (immune deficiency due to tyrosinase deficiency)

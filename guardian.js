@@ -61,12 +61,14 @@ const BreedingValidator = {
         if (dam.sex !== 'female') {
             return { allowed: false, reason: this.MESSAGES.SEX_FEMALE, type: 'fact' };
         }
-        if (sire.id === dam.id) {
+        // 手で入力した個体には ID が無い。どちらも無いことを「同じ個体」とは読まない
+        if (sire.id != null && sire.id === dam.id) {
             return { allowed: false, reason: this.MESSAGES.SAME_BIRD, type: 'fact' };
         }
         
-        // 循環参照チェック
-        if (this._isAncestorOf(sire, dam) || this._isAncestorOf(dam, sire)) {
+        // 循環参照チェック: 矛盾は、互いが互いの祖先になっているときだけ。一方だけが他方の祖先（父 × 娘・祖父 × 孫）は
+        // 実際にありうる交配なので、下の近交の基準（近交係数）で判定する。以前は「血統データを直してください」と拒んでいた
+        if (this._isAncestorOf(sire, dam) && this._isAncestorOf(dam, sire)) {
             return { allowed: false, reason: this.MESSAGES.PEDIGREE_CONFLICT, type: 'fact' };
         }
         
@@ -128,6 +130,9 @@ const BreedingValidator = {
      */
     calcInbreedingCoefficient(sire, dam) {
         if (!sire || !dam) return 0;
+        // ID の無い個体（手で入力した個体）は、ほかのどの個体とも別の個体として扱う
+        const own = (bird, id) => (bird.id == null ? { ...bird, id } : bird);
+        sire = own(sire, '(sire)'); dam = own(dam, '(dam)');
         const parents = this._parentTable([sire, dam]);
         const depthMemo = {}, kinMemo = {};
         // 世代の深さ（始祖 0）。血統の循環は 0 で打ち切る
@@ -172,7 +177,8 @@ const BreedingValidator = {
             const cur = table[id] || [null, null];
             table[id] = [cur[0] || (s ? String(s) : null), cur[1] || (d ? String(d) : null)];
         };
-        const queue = birds.slice(), done = new Set();
+        // 血統欄を持たない個体（家系図の画面で選んだ個体は ID だけを渡す）は、登録済みの自分の記録からたどる
+        const queue = birds.map(b => (b.pedigree ? b : lookup(b.id) || b)), done = new Set();
         while (queue.length) {
             const b = queue.shift();
             if (!b || b.id == null || done.has(String(b.id))) continue;
