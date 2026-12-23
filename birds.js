@@ -2376,62 +2376,19 @@ const BirdDB = {
         return null;
     },
 
-    calculateInbreedingCoefficient(sireId, damId, generations = 3) {
-        if (!sireId || !damId) return { coefficient: 0, warningLevel: { level: 'safe' } };
-
-        const sire = this.getBird(sireId);
-        const dam = this.getBird(damId);
+    /** 登録済みの2羽の子の近交係数と警告の段階。計算は BreedingValidator の1か所 */
+    calculateInbreedingCoefficient(sireId, damId) {
+        const sire = this.getBird(sireId), dam = this.getBird(damId);
         if (!sire || !dam) return { coefficient: 0, warningLevel: { level: 'safe' } };
-
-        if (typeof BreedingValidator !== 'undefined') {
-            const ic = BreedingValidator.calcInbreedingCoefficient(sire, dam);
-            const evaluation = BreedingValidator.evaluateInbreeding(ic);
-            return {
-                coefficient: ic,
-                warningLevel: { 
-                    level: evaluation.level === 'danger' ? 'critical' : evaluation.level === 'warning' ? 'high' : 'safe',
-                    message: evaluation.message
-                }
-            };
-        }
-
-        const getAncestorIds = (bird, gen, result = new Map()) => {
-            if (!bird || !bird.pedigree || gen <= 0) return result;
-            const ancestorFields = ['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam',
-                'sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam',
-                'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'];
-            
-            ancestorFields.forEach((field, idx) => {
-                const ancestorId = bird.pedigree[field];
-                if (ancestorId) {
-                    const generation = idx < 2 ? 1 : (idx < 6 ? 2 : 3);
-                    if (generation <= gen) {
-                        if (!result.has(ancestorId) || result.get(ancestorId) > generation) {
-                            result.set(ancestorId, generation);
-                        }
-                    }
-                }
-            });
-            return result;
-        };
-
-        const sireAncestors = getAncestorIds(sire, generations);
-        const damAncestors = getAncestorIds(dam, generations);
-
-        let ic = 0;
-        sireAncestors.forEach((sireGen, ancestorId) => {
-            if (damAncestors.has(ancestorId)) {
-                const damGen = damAncestors.get(ancestorId);
-                ic += Math.pow(0.5, sireGen + damGen + 1);
+        const ic = BreedingValidator.calcInbreedingCoefficient(sire, dam);
+        const evaluation = BreedingValidator.evaluateInbreeding(ic);
+        return {
+            coefficient: ic,
+            warningLevel: {
+                level: evaluation.level === 'danger' ? 'critical' : evaluation.level === 'warning' ? 'high' : 'safe',
+                message: evaluation.message
             }
-        });
-
-        let warningLevel;
-        if (ic >= 0.25) warningLevel = { level: 'danger', message: '危険: 近交係数25%以上' };
-        else if (ic >= 0.125) warningLevel = { level: 'warning', message: '警告: 近交係数12.5%以上' };
-        else warningLevel = { level: 'safe', message: null };
-
-        return { coefficient: ic, warningLevel };
+        };
     },
 
     saveBreedingResult(result) {

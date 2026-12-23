@@ -1456,45 +1456,6 @@ const FamilyMap = {
         }
     },
 
-    analyzeInbreeding() {
-        const ancestorPositions = ['sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam', 'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'];
-        const idOccurrences = {};
-        ancestorPositions.forEach(pos => { const id = this.data[pos]?.dbId; if (id) { if (!idOccurrences[id]) idOccurrences[id] = []; idOccurrences[id].push(pos); } });
-        const gpPositions = ['sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'];
-        gpPositions.forEach(pos => { const id = this.data[pos]?.dbId; if (id) { if (!idOccurrences[id]) idOccurrences[id] = []; idOccurrences[id].push(pos); } });
-        const crossings = [];
-        for (const [id, positions] of Object.entries(idOccurrences)) {
-            if (positions.length > 1) {
-                const bird = this.data[positions[0]];
-                const name = bird?.name || `#${id}`;
-                const fatherSide = positions.filter(p => p.startsWith('sire_'));
-                const motherSide = positions.filter(p => p.startsWith('dam_'));
-                if (fatherSide.length > 0 && motherSide.length > 0) crossings.push({ id, name, positions, type: 'cross', severity: positions.length });
-            }
-        }
-        let inbreedingCoef = 0;
-        crossings.forEach(c => { const n = c.positions[0].split('_').length; inbreedingCoef += Math.pow(0.5, 2 * n + 1) * (c.severity - 1); });
-        this.displayInbreedingAnalysis(crossings, inbreedingCoef);
-    },
-
-    displayInbreedingAnalysis(crossings, coef) {
-        const warningEl = document.getElementById('inbreedingWarning');
-        if (!warningEl) return;
-        if (crossings.length === 0) { warningEl.innerHTML = ''; warningEl.style.display = 'none'; return; }
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        let riskLevel, riskLabel, riskClass;
-        if (coef >= 0.25) { riskLevel = 'critical'; riskLabel = isJa ? '🚫 危険な配合です。生存率低下は不可避です。' : '🚫 Dangerous. Survival rate decline is inevitable.'; riskClass = 'risk-critical'; }
-        else if (coef >= 0.125) { riskLevel = 'high'; riskLabel = isJa ? '⚠️ 競走馬では禁忌とされる配合です' : '⚠️ Prohibited in thoroughbred breeding'; riskClass = 'risk-high'; }
-        else if (coef >= 0.0625) { riskLevel = 'moderate'; riskLabel = isJa ? '⚡ 注意が必要です' : '⚡ Caution required'; riskClass = 'risk-moderate'; }
-        else { riskLevel = 'low'; riskLabel = isJa ? '💡 低リスク' : '💡 Low risk'; riskClass = 'risk-low'; }
-        let modeNote = '';
-        if (this.familyMode === this.FAMILY_MODES.FACT) modeNote = `<div class="mode-note">${isJa ? '※事実モード: 記録可能ですが遺伝推定は利用できません' : '※Fact Mode: Recordable but no inference'}</div>`;
-        else if (coef >= 0.125) modeNote = `<div class="mode-note">${isJa ? '※倫理計画モード: この配合は許可されません' : '※Plan Mode: This breeding is not allowed'}</div>`;
-        let html = `<div class="inbreeding-alert ${riskClass}"><h4>🧬 ${isJa ? '近交分析' : 'Inbreeding Analysis'}</h4><div class="coef">${isJa ? '近交係数' : 'Inbreeding Coefficient'} F = ${(coef * 100).toFixed(2)}%</div><div class="risk">${riskLabel}</div>${modeNote}<div class="crossings"><strong>${isJa ? '共通祖先' : 'Common Ancestors'}:</strong><ul>${crossings.map(c => `<li>${c.name} ${isJa ? 'が' : 'appears in'} ${c.positions.map(p => this.getPositionLabel(p)).join('、')}</li>`).join('')}</ul></div></div>`;
-        warningEl.innerHTML = html;
-        warningEl.style.display = 'block';
-    },
-
     bindEvents() {}
 };
 

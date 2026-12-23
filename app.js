@@ -86,52 +86,6 @@ function showTab(tabId) {
 }
 
 // ========================================
-// 連鎖設定
-// ========================================
-const defaultLinkage = {
-    link_pld_cin: 3.0,
-    link_ino_cin: 3.0,
-    link_op_cin: 45.0,
-    link_op_pld: 45.0,
-    link_ino_op: 45.0,
-    link_ino_pld: 0.0
-};
-
-function loadLinkageSettings() {
-    const saved = localStorage.getItem('geneforge_linkage');
-    const settings = saved ? JSON.parse(saved) : defaultLinkage;
-    Object.keys(settings).forEach(key => {
-        const el = document.getElementById(key);
-        if (el) el.value = settings[key];
-    });
-}
-
-function saveLinkageSettings() {
-    const settings = {};
-    Object.keys(defaultLinkage).forEach(key => {
-        const el = document.getElementById(key);
-        if (el) {
-            let val = parseFloat(el.value);
-            if (isNaN(val) || val < 0) val = 0;
-            if (val > 50) val = 50;
-            el.value = val;
-            settings[key] = val;
-        }
-    });
-    localStorage.setItem('geneforge_linkage', JSON.stringify(settings));
-    showToast(t('settings_saved'));
-}
-
-function resetLinkageSettings() {
-    Object.keys(defaultLinkage).forEach(key => {
-        const el = document.getElementById(key);
-        if (el) el.value = defaultLinkage[key];
-    });
-    localStorage.removeItem('geneforge_linkage');
-    showToast(t('reset_complete'));
-}
-
-// ========================================
 // トースト通知
 // ========================================
 function showToast(msg, type = 'info') {
@@ -1079,7 +1033,6 @@ function escapeHtml(str) {
 // 初期化
 // ========================================
 document.addEventListener('DOMContentLoaded', () => {
-    loadLinkageSettings();
     refreshDBSelectors();
     refreshHealthSelectors();
     
