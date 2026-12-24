@@ -61,7 +61,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H11 | コミット前の検査（pre-commit）は、コミットされる中身（ステージした内容）を検査する。作業ツリーだけを直しても、ステージした違反は通らない。 | `hook: .githooks/pre-commit` `mut: hm-precommit-index` |
 | H12 | ハーネスの変異は、壊していない写しで検査が通り、書き換えでファイルが変わり、その約束に固有の目印が出力に出たときだけ「捕まえた」と数える（別の理由の NG を数えない）。 | `script: harness-mutation` `mut: hm-marker-guard` |
 | H13 | 対象が1件も無い検査・存在しないファイルを指定した検査は、合格にしない（空振りを「違反なし」にしない）。 | `script: php-test` `script: rule-lint` `mut: hm-zero-tests` `mut: hm-typo-file` |
-| H14 | 検証入口と CI は、検査を浅くする指定（ref-check --quick・SKIP を通す口・ui-fuzz の種と回数）を使わない。ui-fuzz は既定より浅い指定を受け付けない。 | `rule-lint: agent-no-weakening` `rule-lint: ci-no-weakening` `script: ui-fuzz` `mut: hm-agent-quick` `mut: hm-ci-shallow` `mut: hm-ui-fuzz-shallow` |
+| H14 | 検証入口と CI は、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数）を使わない。ui-fuzz は既定より浅い指定を受け付けない。 | `rule-lint: agent-no-weakening` `rule-lint: ci-no-weakening` `script: ui-fuzz` `mut: hm-agent-quick` `mut: hm-ci-shallow` `mut: hm-ui-fuzz-shallow` |
 | H15 | 検査の中で PHP の警告が出たら、その検査は不合格になる（未定義の変数などで照合が空振りしても合格にしない）。 | `script: doc-check` `mut: hm-doc-check-warning` |
 | H16 | 規則を書いた文書（CLAUDE.md・Skill・docs/ssot.md）の節は、1つ残らず台帳にあって守り方を宣言している。節を足す・本文を変えると、台帳を見直すまで不合格になる。名指しした検査は実在する。「規則なし」と宣言した説明・覚え書きの節は、指紋で固定しない代わりに、規則らしい文が1つも無いことを毎回確かめる。 | `script: rule-ledger` `mut: hm-ledger-edit` `mut: hm-ledger-new-section` `mut: hm-ledger-bad-check` `mut: hm-ledger-norule-rule` |
 | H17 | JS の検査（js-check）の文脈は、画面と同じ定数を持つ。index.php が注入する定数のうち、検査が読み込む JS の参照するものが文脈に無ければ不合格になる（定数が無いために眠る分岐を、検査が「通った」と数えない）。 | `script: js-check` `mut: hm-js-check-context` |

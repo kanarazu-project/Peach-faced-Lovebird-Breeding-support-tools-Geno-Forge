@@ -30,9 +30,9 @@ ci-mutation-path-mutation-test	require	.github/workflows/mutation.yml	^\s+paths:
 ci-mutation-path-contract	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- docs/core-contract\.md\s*$
 ci-mutation-path-claims	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.claude/mutation-claims\.tsv\s*$
 ci-mutation-path-self	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.github/workflows/mutation\.yml\s*$
-# 検証入口と CI では、検査を浅くする指定（ref-check --quick・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
-agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
-ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
+# 検証入口と CI では、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
+agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed|flow)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
+ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|browser-test --flow|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
 # CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
 ci-no-disabled-step	forbid	.github/workflows/*.yml	^\s*-?\s*(if:\s*(false|\$\{\{\s*false\s*\}\})|continue-on-error:\s*true)\s*$
 # 配線: scripts/agent-check が各検査を呼ぶ（呼び出しを消すと、一覧ごと消しても規則表が NG を出す）。検査を足したら1行足す

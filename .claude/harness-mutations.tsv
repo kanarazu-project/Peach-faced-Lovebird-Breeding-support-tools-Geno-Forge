@@ -121,25 +121,25 @@ hm-ui-toast-cover	C25	bash scripts/browser-test	style.css	    bottom: 6.5rem;   
 hm-ui-target-name	C25	bash scripts/browser-test	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
 hm-ui-ancestor-fold	C25	bash scripts/browser-test	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
 hm-ui-field-names	C25	bash scripts/browser-test	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
-hm-ui-work-lost	C25	bash scripts/browser-test	family.js	if (!this._restoreWork() && !this.restoreAfterInference	if (!this.restoreAfterInference	再読み込みで家系図が消える
-hm-ui-ime-enter	C25	bash scripts/browser-test	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
-hm-ui-phase-reset	C25	bash scripts/browser-test	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
-hm-ui-circular	C25	bash scripts/browser-test	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
-hm-ui-back-button	C25	bash scripts/browser-test	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
-hm-ui-delete-name	C25	bash scripts/browser-test	app.js	customConfirm(`${bird.name || bird.code}	customConfirm(`	削除の確認に個体の名前が出ない
-hm-ui-plan-reads	C25	bash scripts/browser-test	planner.js	BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey))	BreedingPlanner.planMultiGeneration(targetKey)	回読む
-hm-ui-raw-names	C25	bash scripts/browser-test	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
+hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && !this.restoreAfterInference	if (!this.restoreAfterInference	再読み込みで家系図が消える
+hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
+hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
+hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
+hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
+hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${bird.name || bird.code}	customConfirm(`	削除の確認に個体の名前が出ない
+hm-ui-plan-reads	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey))	BreedingPlanner.planMultiGeneration(targetKey)	回読む
+hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
 hm-seen-loci	C17	bash scripts/js-check	birds.js	        if (!seen.length) return bird;\n        const genotype	        return bird;\n        const genotype	1世代で出る=false、実際のペアの最大の確率 0\.
 hm-seen-loci-health	C17	bash scripts/js-check	guardian.js	.map(b => b && BirdDB.withSeenLoci(b));	;	INO の上限が効かない
-hm-ui-cert-lang	C25	bash scripts/browser-test	pedigree.js	const i = this.LABEL_LANGS.indexOf(lang)	const i = lang === 'en' ? 1 : 0	血統書に日本語が出る
-hm-ui-cert-escape	C25	bash scripts/browser-test	app.js	if (e.key === 'Escape') closePedigreeModal();		血統書の中を押すと Esc
-hm-ui-cert-columns	C25	bash scripts/browser-test	pedigree.js	td:first-child { word-break: keep-all; }	td:first-child { word-break: break-all; max-width: 1em; }	1字ずつ折れる
-hm-ui-back-dirty	C25	bash scripts/browser-test	app.js	    if (asking || modal) {	    if (false) {	の「戻る」
-hm-ui-toast-stack	C25	bash scripts/browser-test	style.css	.toast {\n    padding: var(--space-md)	.toast {\n    position: fixed; bottom: 6.5rem; right: 1rem;\n    padding: var(--space-md)	続けて出た知らせが重なる
-hm-ui-ancestor-code	C25	bash scripts/browser-test	app.js	birds.find(b => same(b.code))	null	識別コードを入れても
-hm-ui-ancestor-loop	C25	bash scripts/browser-test	birds.js	Object.values(pedigree || {}).map(id =>	[(pedigree || {}).sire, (pedigree || {}).dam].map(id =>	自分の子を祖父にできる
-hm-ui-parent-name	C25	bash scripts/browser-test	app.js	parent = byId.get(id) || bird[side];	parent = bird[side];	子のカードは古い名前のまま
-hm-ui-code-unique	C25	bash scripts/browser-test	birds.js	Math.max(0, ...numbers) + 1	numbers.length + 1	同じ識別コードになる
-hm-ui-csv-quote	C25	bash scripts/browser-test	app.js	String(cell).replace(/"/g, '""')	String(cell)	CSV を読み戻せない
-hm-ui-health-stale	C25	bash scripts/browser-test	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
-hm-ui-bad-record	C25	bash scripts/browser-test	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
+hm-ui-cert-lang	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	const i = this.LABEL_LANGS.indexOf(lang)	const i = lang === 'en' ? 1 : 0	血統書に日本語が出る
+hm-ui-cert-escape	C25	bash scripts/browser-test --flow '血統書'	app.js	if (e.key === 'Escape') closePedigreeModal();		血統書の中を押すと Esc
+hm-ui-cert-columns	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	td:first-child { word-break: keep-all; }	td:first-child { word-break: break-all; max-width: 1em; }	1字ずつ折れる
+hm-ui-back-dirty	C25	bash scripts/browser-test --flow '戻る・知らせ'	app.js	    if (asking || modal) {	    if (false) {	の「戻る」
+hm-ui-toast-stack	C25	bash scripts/browser-test --flow '戻る・知らせ'	style.css	.toast {\n    padding: var(--space-md)	.toast {\n    position: fixed; bottom: 6.5rem; right: 1rem;\n    padding: var(--space-md)	続けて出た知らせが重なる
+hm-ui-ancestor-code	C25	bash scripts/browser-test --flow '戻る・知らせ'	app.js	birds.find(b => same(b.code))	null	識別コードを入れても
+hm-ui-ancestor-loop	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	Object.values(pedigree || {}).map(id =>	[(pedigree || {}).sire, (pedigree || {}).dam].map(id =>	自分の子を祖父にできる
+hm-ui-parent-name	C25	bash scripts/browser-test --flow '戻る・知らせ'	app.js	parent = byId.get(id) || bird[side];	parent = bird[side];	子のカードは古い名前のまま
+hm-ui-code-unique	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	Math.max(0, ...numbers) + 1	numbers.length + 1	同じ識別コードになる
+hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	String(cell).replace(/"/g, '""')	String(cell)	CSV を読み戻せない
+hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
+hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
