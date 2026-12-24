@@ -107,7 +107,7 @@ hm-family-target	C23	bash scripts/browser-test	family.js	            else if (t 
 hm-pedigree-propagate	C23	bash scripts/browser-test	birds.js	            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);\n		子の写しが古いまま
 hm-cert-record	C24	bash scripts/js-check	pedigree.js	const recorded = BirdDB.recordedGenotype(bird, locus),	const recorded = (bird.genotype || {})[locus] || this.getDefaultAllele(locus, bird.sex),	血統書 デモ
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	        if (byDarkness) return	        if (false) return	確定する遺伝子型
-hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
+hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...(ref?.name || ref?.code ? { name: ref.name, code: ref.code } : {}), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
 hm-cert-generations	C24	bash scripts/browser-test	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
 hm-colour-name-haplotype	C16	bash scripts/js-check	birds.js	        return this.composeColorName(flat,	        return this.composeColorName(geno,	色名 Fiona
 hm-ui-sex-keeps	C25	bash scripts/browser-test	app.js	        if (el && [...el.options].some(o => o.value === value)) el.value = value;\n		性別を変えると、選んだ羽色か
