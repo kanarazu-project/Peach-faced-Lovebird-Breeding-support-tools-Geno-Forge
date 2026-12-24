@@ -508,7 +508,8 @@ const base = process.env.BASE, ng = [];
     await up.evaluate(() => { showTab('family'); FamilyMap.setDemoMode(false); FamilyMap._ancestorsOpen = {};
       FamilyMap.data = { offspring: [], sire: { sex: 'male', name: 'UI父', phenotype: { baseColor: 'green' }, genotype: {} }, dam_sire: { sex: 'male', name: 'UI祖父', phenotype: { baseColor: 'green' }, genotype: {} } };
       FamilyMap.targetPosition = 'sire'; FamilyMap.renderUI(); showToast('通知', 'error'); });
-    await up.waitForTimeout(1000);
+    await up.waitForTimeout(300);
+    await up.evaluate(() => Promise.all(document.getAnimations().filter(x => x.effect.getComputedTiming().endTime !== Infinity).map(x => x.finished.catch(() => {}))));   // 画面が開く動きの途中で位置を測らない
     const fam = await up.evaluate(() => {
       const c = document.getElementById('familyMapContainer'), y = s => c.querySelector(s).getBoundingClientRect().top, side = k => c.querySelector(`details[data-side="${k}"]`);
       const order = y('[data-position="sire"]') === y('[data-position="dam"]') && y('[data-position="dam"]') < y('#offspringGrid') && y('#offspringGrid') < y('.fmap-ancestors');
