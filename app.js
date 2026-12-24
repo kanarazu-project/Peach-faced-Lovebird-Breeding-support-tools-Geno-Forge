@@ -208,7 +208,7 @@ function openBirdForm(birdId = null) {
     generateGenotypeFields();
     phaseEstimate = null;
     // 親と羽色を変えたら相の推定をやり直す
-    ['birdSire', 'birdDam'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => estimatePhase(); });
+    ['birdSire', 'birdDam'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => { refreshPedigreeFields(); estimatePhase(); }; });
     
     if (birdId) {
         title.textContent = t('edit');
@@ -221,8 +221,12 @@ function openBirdForm(birdId = null) {
             document.getElementById('birdLineage').value = bird.lineage || '';
             document.getElementById('birdNotes').value = bird.notes || '';
             
-            if (bird.sire?.id) document.getElementById('birdSire').value = bird.sire.id;
-            if (bird.dam?.id) document.getElementById('birdDam').value = bird.dam.id;
+            // 父・母: 血統欄にだけ書かれた親や、登録されていない親の ID も出す（以前は空欄になり、保存すると親が消えた）
+            [['birdSire', 'sire'], ['birdDam', 'dam']].forEach(([id, side]) => {
+                const el = document.getElementById(id), parent = bird.pedigree?.[side] || bird[side]?.id || '';
+                if (parent && ![...el.options].some(o => o.value === parent)) el.add(new Option(bird[side]?.name || parent, parent));
+                el.value = parent;
+            });
             
             if (bird.genotype) {
                 // 欄ごとに座位の遺伝子型を読む（ハプロタイプ・旧キーも BirdDB.locusGenotype が読む）。「不明」と記録した座位は空欄
@@ -243,8 +247,39 @@ function openBirdForm(birdId = null) {
         form.reset();
         refreshPhaseFields({});
     }
+    refreshPedigreeFields((birdId && BirdDB.getBird(birdId)?.pedigree) || BirdDB.createEmptyPedigree());
     
     modal.classList.add('active');
+}
+
+/** 登録画面の血統（父・母の欄と、祖父母・曾祖父母の欄）。祖父母以前は手で入力した ID か、登録済みの親の記録の写し */
+function formPedigree() {
+    const value = id => { const el = document.getElementById(id); return el ? el.value.trim() || null : null; };
+    const pedigree = BirdDB.createEmptyPedigree();
+    Object.keys(pedigree).forEach(k => { pedigree[k] = k === 'sire' ? value('birdSire') : k === 'dam' ? value('birdDam') : value('pedigree_' + k); });
+    return pedigree;
+}
+
+/** 登録画面に出ている血統（父・母を選び直したとき、前の親の記録から写した祖先を外すために持つ） */
+let shownPedigree = null;
+
+/**
+ * 祖父母・曾祖父母の欄を、保存済みの血統（stored）か、いま選んでいる父・母に合わせて書き直す。
+ * 登録済みの親の記録にある祖先は、その記録の写しを出し、ここでは直せない（直すのは親の記録）
+ */
+function refreshPedigreeFields(stored) {
+    const form = formPedigree();
+    const base = stored ? { ...stored, sire: form.sire, dam: form.dam } : BirdDB.dropReplacedParent(form, shownPedigree);
+    const merged = BirdDB.mergePedigree(base);
+    const derived = BirdDB.buildPedigreeFromParents(merged.sire, merged.dam);
+    Object.keys(merged).filter(k => k !== 'sire' && k !== 'dam').forEach(k => {
+        const el = document.getElementById('pedigree_' + k);
+        if (!el) return;
+        el.value = merged[k] || '';
+        el.readOnly = !!derived[k];
+        el.style.opacity = derived[k] ? '0.6' : '';
+    });
+    shownPedigree = merged;
 }
 
 /**
@@ -273,6 +308,7 @@ function registerOffspring(btn) {
         const el = document.getElementById(id), want = i === 0 ? d.sire : d.dam;
         if (el && want && [...el.options].some(o => o.value === want)) el.value = want;
     });
+    refreshPedigreeFields();
     // 確定した相: 下書きのハプロタイプが、相の並べ方の何番目かを選ぶ
     const genotype = formGenotype();
     Object.entries(rec.haplotypes || {}).forEach(([group, haps]) => {
@@ -367,7 +403,10 @@ function currentPhaseChoices(genotype, sex) {
         const [f1, f2] = BirdDB.HAPLOTYPE_FIELDS[group];
         const store = (genotype || {})[group];
         if (!store || !store[f1] || genotype[BirdDB.PHASE_FLAGS[group]] === false) { choices[group] = null; return; }
+        // 並べ方の番号は、相の欄（refreshPhaseFields）と同じ座位ごとの値から数える。座位の値をハプロタイプにだけ持つ記録
+        // （デモ・旧形式から移した記録）では、先に写さないと全座位が野生型に見え、確定した相が編集で「不明」に変わっていた
         const base = { ...genotype };
+        (GenoData.linkageLoci(group) || []).forEach(l => { base[l] = BirdDB.locusGenotype(genotype, l, sex); });
         delete base[group];
         const { pairs } = BirdDB.linkedPairs(base, group, sex);
         const key = h => GenoData.haplotypeKey(group, h);
@@ -563,29 +602,6 @@ function saveBird(event) {
         }
     }
 
-    // v7.3.13: 拡張血統情報を取得
-    const getPedigreeField = (fieldId) => {
-        const el = document.getElementById(fieldId);
-        return el ? el.value.trim() || null : null;
-    };
-
-    const pedigree = {
-        sire: sireId || null,
-        dam: damId || null,
-        sire_sire: getPedigreeField('pedigree_sire_sire'),
-        sire_dam: getPedigreeField('pedigree_sire_dam'),
-        dam_sire: getPedigreeField('pedigree_dam_sire'),
-        dam_dam: getPedigreeField('pedigree_dam_dam'),
-        sire_sire_sire: getPedigreeField('pedigree_sire_sire_sire'),
-        sire_sire_dam: getPedigreeField('pedigree_sire_sire_dam'),
-        sire_dam_sire: getPedigreeField('pedigree_sire_dam_sire'),
-        sire_dam_dam: getPedigreeField('pedigree_sire_dam_dam'),
-        dam_sire_sire: getPedigreeField('pedigree_dam_sire_sire'),
-        dam_sire_dam: getPedigreeField('pedigree_dam_sire_dam'),
-        dam_dam_sire: getPedigreeField('pedigree_dam_dam_sire'),
-        dam_dam_dam: getPedigreeField('pedigree_dam_dam_dam')
-    };
-
     const birdData = {
         name,
         code: document.getElementById('birdCode').value.trim(),
@@ -597,7 +613,7 @@ function saveBird(event) {
         notes: document.getElementById('birdNotes').value.trim(),
         sire: sireId ? { id: sireId, ...BirdDB.getBird(sireId) } : null,
         dam: damId ? { id: damId, ...BirdDB.getBird(damId) } : null,
-        pedigree: pedigree
+        pedigree: formPedigree()
     };
 
     if (currentEditBirdId) {
@@ -749,8 +765,8 @@ function downloadImportTemplate(format) {
             sex: 'male',
             birthDate: '2024-01-15',
             lineage: 'Sample Line A',
-            observed: { baseColor: 'green', eyeColor: 'black', darkness: 'none' },
-            genotype: { parblue: '++', ino: '++', dark: 'dd', opaline: '++', cinnamon: '++', pied_rec: '++' },
+            observed: { baseColor: 'darkgreen', eyeColor: 'black', darkness: 'sf' },
+            genotype: { parblue: '++', ino: '++', dark: 'Dd', opaline: '++', cinnamon: '++', pied_rec: '++' },
             notes: 'Sample male bird'
         },
         {
@@ -794,7 +810,7 @@ function downloadImportTemplate(format) {
             birthDate: '2024-05-01',
             lineage: 'Sample Line A',
             observed: { baseColor: 'darkgreen', eyeColor: 'black', darkness: 'sf' },
-            genotype: { parblue: '++', ino: '++', dark: 'Dd', opaline: '++', cinnamon: '++', pied_rec: '++' },
+            genotype: { parblue: '+aq', ino: '++', dark: 'Dd', opaline: '++', cinnamon: '++', pied_rec: '++' },
             sire: { id: 'sample-001', name: 'サンプル太郎' },
             dam: { id: 'sample-002', name: 'サンプル花子' },
             notes: 'Offspring of sample-001 and sample-002'

@@ -20,7 +20,7 @@ const BirdDB = {
     STORAGE_KEY_DEMO: 'geneforge_birds_demo',
     MODE_KEY: 'geneforge_mode',
     // 7.3.16: デモの羽色を遺伝子型から導き、家系推定の練習用の個体に「全座位不明」を持たせた。版を上げて、保存済みのデモを作り直す
-    VERSION: '7.3.16',
+    VERSION: '7.3.17',
     
     _currentMode: 'user',
     _initialized: false,
@@ -278,10 +278,10 @@ const BirdDB = {
             }
         }, null, 0);
 
-        // Julia: Opaline Aqua - オパーリン発現+アクア
+        // Julia: Opaline Aqua - オパーリン発現+アクア（パイド潜性。Beth → Eric を経て Wendy で発現）
         const julia = createBird('g0_f2', 'Julia', 'female', 'opaline_aqua', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
-            pied_rec: '++', pied_dom: '++', dilute: '++',
+            pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
@@ -386,10 +386,10 @@ const BirdDB = {
             sire: 'g0_m1', dam: 'g0_f1'
         }, 1);
 
-        // Beth: Ivan × Julia の娘 → Opaline Seagreen
+        // Beth: Ivan × Julia の娘 → Opaline Seagreen /pied
         const beth = createBird('g1_f1', 'Beth', 'female', 'opaline_seagreen', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
-            pied_rec: '++', pied_dom: '++', dilute: '++',
+            pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
@@ -450,10 +450,10 @@ const BirdDB = {
         // G2: 父母 2羽（1カップル）
         // ============================================================
 
-        // Eric: Adam × Beth の息子 → Opaline Seagreen /ino
+        // Eric: Adam × Beth の息子 → Seagreen /ino /op /pied
         const eric = createBird('g2_m1', 'Eric', 'male', 'opaline_seagreen', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
-            pied_rec: '++', pied_dom: '++', dilute: '++',
+            pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
@@ -590,14 +590,14 @@ const BirdDB = {
             }
         }, fullPedigree, 3);
 
-        // Child 6: Tara ♀ Cinnamon Seagreen Dark
-        const tara = createBird('g3_06', 'Tara', 'female', 'cinnamon_seagreen_dark', {
+        // Child 6: Tara ♀ Opaline Seagreen Dark（父 Eric の Z は op か ino。シナモンの娘は生まれない）
+        const tara = createBird('g3_06', 'Tara', 'female', 'opaline_seagreen_dark', {
             parblue: 'tqaq', dark: 'Dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
-                Z1: { cinnamon: 'cin', ino: '+', opaline: '+' },
+                Z1: { cinnamon: '+', ino: '+', opaline: 'op' },
                 Z2: null
             },
             autosomal_1: {
@@ -683,11 +683,11 @@ const BirdDB = {
         // ============================================================
 
         // Couple 1: Aaron × Bella (Dilute導入)
-        // Aaron: Dilute Green /aq - ダイリュート+アクア潜性
+        // Aaron: Dilute Green /aq - ダイリュート+アクア潜性（ブロンズファロー潜性。Ian → Mike を経て Kate で発現）
         const aaron = createBird('b0_m1', 'Aaron', 'male', 'dilute_green', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: 'dildil',
-            fallow_pale: '++', fallow_bronze: '++',
+            fallow_pale: '++', fallow_bronze: '+flb',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
                 Z1: { cinnamon: '+', ino: '+', opaline: '+' },
@@ -716,9 +716,9 @@ const BirdDB = {
         }, null, 0, 'Demo familyB');
 
         // Couple 2: Carl × Daisy (Fallow Pale導入)
-        // Carl: Fallow Pale Green /tq - フォローペール+ターコイズ潜性
+        // Carl: Fallow Pale Green /aq - フォローペール+アクア潜性
         const carl = createBird('b0_m2', 'Carl', 'male', 'fallow_pale_green', {
-            parblue: '+tq', dark: 'dd', violet: 'vv',
+            parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: 'flpflp', fallow_bronze: '++',
             edged: '++', orangeface: '++', pale_headed: '++',
@@ -728,7 +728,7 @@ const BirdDB = {
             },
             autosomal_1: {
                 chr1: { dark: 'd', parblue: '+' },
-                chr2: { dark: 'd', parblue: 'tq' }
+                chr2: { dark: 'd', parblue: 'aq' }
             }
         }, null, 0, 'Demo familyB');
 
@@ -825,7 +825,7 @@ const BirdDB = {
         const ian = createBird('b1_m1', 'Ian', 'male', 'dilute_aqua', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: 'dildil',
-            fallow_pale: '++', fallow_bronze: '++',
+            fallow_pale: '++', fallow_bronze: '+flb',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
                 Z1: { cinnamon: '+', ino: '+', opaline: '+' },
@@ -908,7 +908,7 @@ const BirdDB = {
         const mike = createBird('b2_m1', 'Mike', 'male', 'dilute_fallow_seagreen', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
-            fallow_pale: '+flp', fallow_bronze: '++',
+            fallow_pale: '+flp', fallow_bronze: '+flb',
             edged: '++', orangeface: '++', pale_headed: '++',
             Z_linked: {
                 Z1: { cinnamon: '+', ino: '+', opaline: '+' },
@@ -1060,9 +1060,9 @@ const BirdDB = {
             }
         }, fullPedigreeB, 3, 'Demo familyB');
 
-        // Child 7: Henry ♂ Turquoise /dilute /fallow /edged
-        const henry = createBird('b3_07', 'Henry', 'male', 'turquoise', {
-            parblue: 'tqtq', dark: 'dd', violet: 'vv',
+        // Child 7: Henry ♂ Seagreen（母 Nina は aqaq なので、ターコイズの子は生まれない） /dilute /fallow /edged
+        const henry = createBird('b3_07', 'Henry', 'male', 'seagreen', {
+            parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
             edged: 'Ed+', orangeface: '++', pale_headed: '++',
@@ -1072,7 +1072,7 @@ const BirdDB = {
             },
             autosomal_1: {
                 chr1: { dark: 'd', parblue: 'tq' },
-                chr2: { dark: 'd', parblue: 'tq' }
+                chr2: { dark: 'd', parblue: 'aq' }
             }
         }, fullPedigreeB, 3, 'Demo familyB');
 
@@ -1504,6 +1504,47 @@ const BirdDB = {
         return pedigree;
     },
 
+    /**
+     * 血統欄を、登録済みの親の記録と合わせる: 親の記録に父母が書いてあればその写しを、無ければ手で入力した値（entered）を使う
+     * （以前は編集のたびに親の ID だけから作り直していて、手で入力した祖父母が消えた）
+     */
+    mergePedigree(entered) {
+        const e = { ...this.createEmptyPedigree(), ...(entered || {}) }, derived = this.buildPedigreeFromParents(e.sire, e.dam);
+        const out = { ...e };
+        const parentOf = k => k.slice(0, k.lastIndexOf('_'));
+        // 祖父母 → 曾祖父母の順。親の記録の祖先が入力と違えば、入力のその先の祖先は別の個体のものなので使わない
+        Object.keys(derived).filter(k => k.includes('_')).sort((a, b) => a.split('_').length - b.split('_').length).forEach(k => {
+            const p = parentOf(k);
+            out[k] = derived[k] || (e[p] === out[p] ? e[k] : null) || null;
+        });
+        return out;
+    },
+
+    /** 父（母）が別の個体に替わったら、前の父（母）につながる祖先を外す。不明だった父（母）が分かっただけなら、手で入力した祖先は残す */
+    dropReplacedParent(pedigree, previous) {
+        const out = { ...pedigree };
+        ['sire', 'dam'].filter(side => (previous || {})[side] && previous[side] !== (out[side] || null)).forEach(side => {
+            Object.keys(out).filter(k => k.startsWith(side + '_')).forEach(k => { out[k] = null; });
+        });
+        return out;
+    },
+
+    /**
+     * 個体 id の血統が before → after に変わったとき、子孫の血統欄にある写しも直す。
+     * 直すのは、直す前の値の写しだった欄と、after に値がある欄。それ以外の値（子孫に手で入力した祖先）は残す
+     */
+    _propagatePedigree(birds, id, before, after) {
+        const paths = Object.keys(this.createEmptyPedigree());
+        birds.filter(b => b.id !== id && b.pedigree).forEach(b => {
+            const p = { ...b.pedigree };
+            paths.filter(at => p[at] === id).forEach(at => paths.filter(k => paths.includes(at + '_' + k)).forEach(k => {
+                const field = at + '_' + k, was = (before || {})[k] || null, now = (after || {})[k] || null;
+                p[field] = now || ((p[field] || null) === was ? null : p[field]);
+            }));
+            b.pedigree = p;
+        });
+    },
+
     migrateBird(bird) {
         if (!bird.observed) {
             bird.observed = this.inferObservedFromPhenotype(bird.phenotype, bird.genotype);
@@ -1528,6 +1569,7 @@ const BirdDB = {
             bird.genotype = this.migrateGenotypeToV7(bird.genotype, bird.sex, bird.observed?.baseColor);
         }
         this.migratePhaseAndKeys(bird);
+        bird.genotype = this.alignLinkedLoci(bird.genotype, bird.sex);
 
         return bird;
     },
@@ -1654,6 +1696,18 @@ const BirdDB = {
             observed: { baseColor: colour, eyeColor: def.eye || 'black',
                 darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }
         };
+    },
+
+    /**
+     * 連鎖する座位の、座位の欄をハプロタイプに合わせる（欄が無い座位は足さない）。食い違ったままだと、
+     * この画面（locusGenotype）はハプロタイプを、PHP（recordLocusGenotype）は座位の欄を読み、同じ個体の計算結果が画面で変わる
+     */
+    alignLinkedLoci(genotype, sex) {
+        const out = { ...genotype }, unknown = out[(GenoData.data() || {}).recordUnknownLoci] || [];
+        Object.keys(this.HAPLOTYPE_FIELDS).filter(g => out[g] && out[g][this.HAPLOTYPE_FIELDS[g][0]]).forEach(g => {
+            (GenoData.linkageLoci(g) || []).filter(l => out[l] && !unknown.includes(l)).forEach(l => { out[l] = this.locusGenotype(out, l, sex); });
+        });
+        return out;
     },
 
     /** 記録のハプロタイプの欄名（連鎖する組 → [1本目, 2本目]）と、相の確定の印 */
@@ -1985,10 +2039,8 @@ const BirdDB = {
         // 羽色の記録: 入力があればそれを使う。無ければ遺伝子型から導く（グリーンを既定にしない）
         const observed = bird.observed || this.observedFromInput(bird, { ...defaultGenotype, ...bird.genotype });
 
-        const pedigree = bird.pedigree || this.buildPedigreeFromParents(
-            bird.sire?.id || bird.sire || null,
-            bird.dam?.id || bird.dam || null
-        );
+        const given = bird.pedigree || {};
+        const pedigree = this.mergePedigree({ ...given, sire: given.sire || bird.sire?.id || bird.sire || null, dam: given.dam || bird.dam?.id || bird.dam || null });
 
         const newBird = {
             id: this.generateId(),
@@ -2000,7 +2052,7 @@ const BirdDB = {
             dam: bird.dam || null,
             lineage: bird.lineage || '',
             observed: observed,
-            genotype: { ...defaultGenotype, ...bird.genotype },
+            genotype: this.alignLinkedLoci({ ...defaultGenotype, ...bird.genotype }, bird.sex),
             pedigree: pedigree,
             phase: bird.phase || 'independent',
             phenotype: bird.phenotype || '',
@@ -2064,10 +2116,14 @@ const BirdDB = {
             };
         }
 
-        if (updates.sire !== undefined || updates.dam !== undefined) {
-            const newSire = updates.sire !== undefined ? updates.sire : data.birds[index].sire;
-            const newDam = updates.dam !== undefined ? updates.dam : data.birds[index].dam;
-            updates.pedigree = this.buildPedigreeFromParents(newSire?.id || newSire, newDam?.id || newDam);
+        const oldPedigree = data.birds[index].pedigree;
+        if (updates.sire !== undefined || updates.dam !== undefined || updates.pedigree) {
+            const old = oldPedigree || {}, given = updates.pedigree || old;
+            const idOf = side => (updates[side] !== undefined ? (updates[side]?.id || updates[side] || null) : given[side] || null);
+            const next = { ...given, sire: idOf('sire'), dam: idOf('dam') };
+            // 血統欄を渡されなければ、替わった親につながる祖先を外す。渡されたら（登録画面）、その値が利用者の入力
+            updates = { ...updates, pedigree: this.mergePedigree(updates.pedigree ? next : this.dropReplacedParent(next, old)) };
+            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);
         }
 
         data.birds[index] = { ...data.birds[index], ...updates, updatedAt: new Date().toISOString() };

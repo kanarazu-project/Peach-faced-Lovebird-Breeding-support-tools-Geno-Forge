@@ -167,31 +167,48 @@ const BreedingValidator = {
 
     /**
      * 親子の表 { 個体のID: [父のID, 母のID] }。起点の個体の血統欄（父・母・祖父母・曽祖父母）と、
-     * そこに出てくる個体のうち登録済みのものの記録を、たどれるだけつなぐ。自分の記録にある親を優先する
+     * そこに出てくる個体のうち登録済みのものの記録を、たどれるだけつなぐ。
+     *   登録済みの個体の父母は、その個体自身の記録を優先する。子孫の血統欄はその写しなので、食い違えば古い写しとして、その先を使わない
+     *   途中の個体が空欄で、その先の祖先だけ書いてあるとき（父が不明で、父方の祖父母だけ分かる）は、空欄に仮の個体を置いてつなぐ
+     *   （以前はそこで切れて、同じ祖父母を持つ2羽が F = 0 になっていた。2羽の不明な父どうしは、別の個体として数える）
      */
     _parentTable(birds) {
-        const table = {};
-        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;
-        const put = (id, s, d) => {
-            if (!id || (!s && !d)) return;
-            const cur = table[id] || [null, null];
-            table[id] = [cur[0] || (s ? String(s) : null), cur[1] || (d ? String(d) : null)];
+        const table = {}, assumed = new Set();
+        const found = new Map();   // 1回の計算の中では、同じ個体の記録を1度だけ読む
+        const lookup = id => {
+            if (!found.has(id)) found.set(id, (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null);
+            return found.get(id);
         };
+        const SIDES = ['sire', 'dam'];
         // 血統欄を持たない個体（家系図の画面で選んだ個体は ID だけを渡す）は、登録済みの自分の記録からたどる
-        const queue = birds.map(b => (b.pedigree ? b : lookup(b.id) || b)), done = new Set();
+        const start = birds.map(b => (b.pedigree ? b : lookup(b.id) || b));
+        const own = id => (start.find(b => String(b.id) === String(id)) || lookup(id) || {}).pedigree || {};
+        const queue = [...start], done = new Set();
         while (queue.length) {
             const b = queue.shift();
             if (!b || b.id == null || done.has(String(b.id))) continue;
             done.add(String(b.id));
-            const p = b.pedigree || {};
-            put(String(b.id), p.sire, p.dam);
-            put(p.sire && String(p.sire), p.sire_sire, p.sire_dam);
-            put(p.dam && String(p.dam), p.dam_sire, p.dam_dam);
-            put(p.sire_sire && String(p.sire_sire), p.sire_sire_sire, p.sire_sire_dam);
-            put(p.sire_dam && String(p.sire_dam), p.sire_dam_sire, p.sire_dam_dam);
-            put(p.dam_sire && String(p.dam_sire), p.dam_sire_sire, p.dam_sire_dam);
-            put(p.dam_dam && String(p.dam_dam), p.dam_dam_sire, p.dam_dam_dam);
-            this._getAllAncestorIds(b).forEach(id => { const r = lookup(id); if (r && !done.has(String(r.id))) queue.push(r); });
+            const p = b.pedigree || {}, fields = Object.keys(p).filter(k => p[k]);
+            // id の父母を表に入れ、祖先へ進む。path は b の血統欄での id の位置（b 自身は ''）
+            const walk = (id, path) => SIDES.forEach((side, i) => {
+                const field = path ? path + '_' + side : side, copy = p[field] || null, real = own(id)[side] || copy;
+                const row = table[id] || (table[id] = [null, null]), current = row[i];
+                let parent = real && String(real);
+                if (!parent) {
+                    if (!fields.some(k => k.startsWith(field + '_'))) return;
+                    parent = current || `(${id}:${side})`;
+                    if (!current) assumed.add(parent);
+                }
+                if (!current || (assumed.has(current) && !assumed.has(parent))) {
+                    if (current && !table[parent]) table[parent] = table[current];   // 仮の個体が誰か分かったら、その父母を引き継ぐ
+                    row[i] = parent;
+                }
+                const r = lookup(parent);
+                if (r && !done.has(parent)) queue.push(r);
+                // b の血統欄は曾祖父母（3段）まで。その先は、登録済みの祖先の記録を起点にしてたどる
+                if ((!copy || String(copy) === parent) && field.split('_').length < 3) walk(parent, field);
+            });
+            if (fields.length) walk(String(b.id), '');
         }
         return table;
     },

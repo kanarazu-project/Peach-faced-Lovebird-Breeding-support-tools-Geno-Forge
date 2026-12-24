@@ -45,8 +45,8 @@ hm-planner-one-gen	C17	bash scripts/js-check	planner.js	        const canProduce
 hm-planner-final-prob	C17	bash scripts/js-check	planner.js	                probability: null,	                probability: 1,	まだ居ない個体どうしの組に確率
 hm-planner-absent	C17	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: 'needs_generation',	「needs_generation」だが、遺伝子型の分かっている個体に無い
 hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));	                v = 0.5;	近交係数
-hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	        const lookup = id => (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null;	        const lookup = id => null;	近交係数
-hm-inbreeding-own-record	C18	bash scripts/js-check	guardian.js	        const queue = birds.map(b => (b.pedigree ? b : lookup(b.id) || b)), done = new Set();	        const queue = birds.slice(), done = new Set();	ID だけを渡す
+hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	            if (!found.has(id)) found.set(id, (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null);	            if (!found.has(id)) found.set(id, null);	近交係数
+hm-inbreeding-own-record	C18	bash scripts/js-check	guardian.js	        const start = birds.map(b => (b.pedigree ? b : lookup(b.id) || b));	        const start = birds.slice();	ID だけを渡す
 hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	guardian.js	        if (this._isAncestorOf(sire, dam) && this._isAncestorOf(dam, sire)) {	        if (this._isAncestorOf(sire, dam) || this._isAncestorOf(dam, sire)) {	交配の判定 祖父 × 孫
 hm-planner-final-f	C18	bash scripts/js-check	planner.js	        return this.offspringPairInbreeding(pairings[0], pairings[1] || pairings[0]);	        return pairings.length < 2 ? 0 : this.offspringPairInbreeding(pairings[0], pairings[1]);	計画の近交係数 乱数の血統
 hm-planner-pair-order	C18	bash scripts/js-check	planner.js	.sort((a, b) => a.ic - b.ic);	;	計画の組の選択
@@ -97,3 +97,11 @@ hm-hollow-test	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+�
 hm-hollow-passed	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+色の全定義テスト\n	    // SECTION 8: 310+色の全定義テスト\n        $passed = true;\n	\[test-no-hollow-pass\]
 hm-short-genotype	C3	bash scripts/js-check	birds.js	            .map(l => [l, this.locusGenotype(g, l, bird.sex)])\n            .filter(([l, v]) => !GenoData.isWild(l, v))	            .map(l => [l, g[l]])\n            .filter(([l, v]) => v && !GenoData.isWild(l, v))	shortGenotype ハプロタイプだけの記録
 hm-short-genotype-empty	C3	bash scripts/js-check	birds.js	        if (!Object.keys(g).length) return '?';	        if (!Object.keys(g).length) return 'WT';	shortGenotype 遺伝子型の記録が無い
+hm-inbreeding-blank-parent	C18	bash scripts/js-check	guardian.js	                    parent = current || `(${id}:${side})`;	                    return;	近交係数 父が空欄で
+hm-inbreeding-stale-copy	C18	bash scripts/js-check	guardian.js	real = own(id)[side] || copy;	real = copy || own(id)[side];	近交係数 古い写し
+hm-planner-rank	C17	bash scripts/js-check	planner.js	        viablePairings.sort(byProbability);	        viablePairings.sort((a, b) => b.score - a.score);	組が確率の順でない
+hm-linked-locus-conflict	C16	bash scripts/js-check	birds.js	        bird.genotype = this.alignLinkedLoci(bird.genotype, bird.sex);\n		食い違う記録の取り込み
+hm-family-unchanged	C23	bash scripts/browser-test	family.js	        const changed = name => !prev || now[name] !== shown[name];	        const changed = name => true;	開いて無変更で保存すると記録が変わる
+hm-family-child-sex	C23	bash scripts/browser-test	family.js	child: asRecord(bird, bird.sex)	child: asRecord(bird, 'male')	生まれうるメスの子を拒む
+hm-family-target	C23	bash scripts/browser-test	family.js	            else if (t && Number(t[1]) > idx) this.targetPosition	            else if (false) this.targetPosition	推定対象が別の個体に替わる
+hm-pedigree-propagate	C23	bash scripts/browser-test	birds.js	            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);\n		子の写しが古いまま

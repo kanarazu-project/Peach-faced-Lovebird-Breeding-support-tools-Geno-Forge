@@ -735,7 +735,7 @@ const FamilyMap = {
             const clickHandler = this.readOnly ? '' : `onclick="FamilyMap.selectSlot('offspring_${idx}')"`;
             html += `<div class="child-card ${isTarget ? 'target' : ''} ${this.readOnly ? 'readonly' : ''}" data-position="offspring_${idx}">
                 <div class="child-header" ${clickHandler}><span>${T.child}${idx + 1}</span>${delBtnHtml}</div>
-                <div class="child-body" ${clickHandler}><span class="sex-icon">${bird.sex === 'male' ? '♂' : '♀'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>
+                <div class="child-body" ${clickHandler}><span class="sex-icon">${bird.sex === 'male' ? '♂' : bird.sex === 'female' ? '♀' : '?'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>
                 ${targetBtnHtml}
             </div>`;
         });
@@ -790,36 +790,67 @@ const FamilyMap = {
 
     selectSlot(position) { this.openInputModal(position); },
 
-    openInputModal(position) {
-        const bird = position.startsWith('offspring_') ? this.data.offspring[parseInt(position.split('_')[1])] : this.data[position];
+    /** 家系図のその位置の個体 */
+    _birdAt(position) {
+        return (position.startsWith('offspring_') ? (this.data.offspring || [])[parseInt(position.split('_')[1])] : this.data[position]) || null;
+    },
+
+    /**
+     * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
+     * 欄名・ハプロタイプの読み方は BirdDB.locusGenotype と同じ
+     */
+    _recordedGenotype(bird, locus) {
+        const g = (bird && bird.genotype) || {}, d = GenoData.data() || {};
+        if ((g[d.recordUnknownLoci] || []).includes(locus)) return '';
+        const group = GenoData.linkageGroupOf(locus), store = group ? g[group] : null;
+        const keys = [locus, ...Object.keys(d.uiKeys || {}).filter(k => d.uiKeys[k] === locus)];
+        const written = keys.some(k => g[k]) || (store && Object.values(store).some(h => h && h[locus]));
+        return written ? BirdDB.locusGenotype(g, locus, bird.sex) : '';
+    },
+
+    /** 入力欄に出ている値の控え { 欄の名前: 値 }。保存のとき、利用者が変えた欄だけを記録に反映するために使う */
+    _formValues(form) {
+        return Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.value]));
+    },
+
+    openInputModal(position, isNew = false) {
+        const bird = isNew ? null : this._birdAt(position);
         let modal = document.getElementById('birdInputModal');
         if (!modal) { modal = this.createInputModal(); document.body.appendChild(modal); }
         modal.dataset.position = position;
         const form = modal.querySelector('form');
-        const defaultSex = this.getDefaultSex(position);
         const sexSelect = form.elements['bird_sex'];
         const sexDisplay = document.getElementById('sexDisplayOnly');
         const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        if (sexSelect && sexDisplay) {
-            sexSelect.value = defaultSex;
-            if (position.startsWith('offspring_')) { sexSelect.style.display = 'block'; sexDisplay.style.display = 'none'; }
-            else { sexSelect.style.display = 'none'; sexDisplay.style.display = 'block'; sexDisplay.textContent = defaultSex === 'male' ? `♂ ${isJa ? 'オス（固定）' : 'Male (fixed)'}` : `♀ ${isJa ? 'メス（固定）' : 'Female (fixed)'}`; }
-        }
+        const isOffspring = position.startsWith('offspring_');
+        // 子は保存済みの性別を出す（以前は必ずオスに戻していて、メスの子を開いて保存するだけでオスになった）
+        const sex = isOffspring && bird ? bird.sex : this.getDefaultSex(position);
+        // 選択肢に無い保存済みの値（よく使う色の一覧に無い羽色・性別不明・未記入の羽色）は、この個体のあいだだけ選択肢に足す
+        const setSelect = (el, value, label) => {
+            [...el.querySelectorAll('option[data-extra]')].forEach(o => o.remove());
+            if (![...el.options].some(o => o.value === value)) {
+                const o = document.createElement('option');
+                o.value = value; o.textContent = label; o.dataset.extra = '1';
+                el.appendChild(o);
+            }
+            el.value = value;
+        };
+        const unknownLabel = isJa ? '-- 不明 --' : '-- Unknown --';
+        setSelect(sexSelect, ['male', 'female'].includes(sex) ? sex : 'unknown', unknownLabel);
+        if (isOffspring) { sexSelect.style.display = 'block'; sexDisplay.style.display = 'none'; }
+        else { sexSelect.style.display = 'none'; sexDisplay.style.display = 'block'; sexDisplay.textContent = sex === 'male' ? `♂ ${isJa ? 'オス（固定）' : 'Male (fixed)'}` : `♀ ${isJa ? 'メス（固定）' : 'Female (fixed)'}`; }
         this.updateModalGenotypeOptions();
-        if (bird) {
-            if (form.elements['bird_name']) form.elements['bird_name'].value = bird.name || '';
-            if (form.elements['bird_baseColor']) form.elements['bird_baseColor'].value = bird.phenotype?.baseColor || 'green';
-            if (form.elements['bird_darkness']) form.elements['bird_darkness'].value = bird.phenotype?.darkness || 'none';
-            if (form.elements['bird_eyeColor']) form.elements['bird_eyeColor'].value = bird.phenotype?.eyeColor || 'black';
-            const geno = bird.genotype || {};
-            // SSOT: genetics.phpのLOCI定義に準拠
-            UI_GENOTYPE_LOCI.map(c => c.source).forEach(key => { const el = form.elements['geno_' + key]; if (el && geno[key]) el.value = geno[key]; });
-        } else {
-            if (form.elements['bird_name']) form.elements['bird_name'].value = '';
-            if (form.elements['bird_baseColor']) form.elements['bird_baseColor'].value = 'green';
-            if (form.elements['bird_darkness']) form.elements['bird_darkness'].value = 'none';
-            if (form.elements['bird_eyeColor']) form.elements['bird_eyeColor'].value = 'black';
-        }
+        const pheno = bird ? (bird.phenotype || {}) : { baseColor: 'green' };
+        form.elements['bird_name'].value = (bird && bird.name) || '';
+        setSelect(form.elements['bird_baseColor'], pheno.baseColor || '', pheno.baseColor ? this.getColorLabel(pheno.baseColor) : unknownLabel);
+        setSelect(form.elements['bird_darkness'], pheno.darkness || 'none', pheno.darkness);
+        setSelect(form.elements['bird_eyeColor'], pheno.eyeColor || 'black', pheno.eyeColor);
+        // SSOT: genetics.phpのLOCI定義に準拠
+        UI_GENOTYPE_LOCI.map(c => c.source).forEach(locus => {
+            const el = form.elements['geno_' + locus], v = bird ? this._recordedGenotype(bird, locus) : '';
+            if (el) el.value = [...el.options].some(o => o.value === v) ? v : '';
+        });
+        this._shownValues = isNew ? null : this._formValues(form);
         modal.classList.add('active');
     },
 
@@ -866,7 +897,7 @@ const FamilyMap = {
         if (!modal) return;
         const container = modal.querySelector('#familyGenotypeFields');
         if (!container) return;
-        const sex = modal.querySelector('[name="bird_sex"]')?.value || 'male';
+        const sex = modal.querySelector('[name="bird_sex"]')?.value;
         const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         const unknownOption = ['', isJa ? '-- 不明 --' : '-- Unknown --'];
 
@@ -881,7 +912,8 @@ const FamilyMap = {
             let options;
             if (source.male && source.female) {
                 // Sex-linked locus
-                options = sex === 'male' ? source.male : source.female;
+                // 性別不明の子は、記録がどちらの形でもありうるので両方を並べる
+                options = sex === 'male' ? source.male : sex === 'female' ? source.female : [...source.male, ...source.female];
             } else {
                 // Autosomal locus
                 options = source.options;
@@ -893,10 +925,58 @@ const FamilyMap = {
             };
         });
 
+        // 欄を作り直しても、新しい選択肢にある値は残す（以前は性別を変えると、入力した全座位が消えた）
+        const kept = Object.fromEntries([...container.querySelectorAll('select')].map(el => [el.name, el.value]));
         container.innerHTML = loci.map(locus => `<div class="form-group"><label class="form-label">${locus.label}</label><select name="geno_${locus.key}" class="form-select">${locus.options.map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}</select></div>`).join('');
+        [...container.querySelectorAll('select')].forEach(el => { if ([...el.options].some(o => o.value === kept[el.name])) el.value = kept[el.name]; });
     },
 
     closeInputModal() { const modal = document.getElementById('birdInputModal'); if (modal) modal.classList.remove('active'); },
+
+    /**
+     * 入力欄から個体の記録を作る。元の記録（prev）があれば、開いたときの値から変わった欄だけを反映し、ほかは元のまま残す
+     * （ID・羽色の出どころ・ハプロタイプ・「不明」の一覧など、画面に欄の無い記録を消さない）。
+     * 遺伝子型を直したら、直した座位を含む連鎖群のハプロタイプ・相・相の確率は、直した値と食い違うので捨てる
+     */
+    _birdFromForm(form, prev, sex) {
+        const shown = this._shownValues || {}, now = this._formValues(form);
+        const changed = name => !prev || now[name] !== shown[name];
+        const loci = UI_GENOTYPE_LOCI.map(c => c.source), d = GenoData.data() || {};
+        const bird = prev ? { ...prev } : { tentativeGeno: {} };
+        if (changed('bird_sex') || ['male', 'female'].includes(sex)) bird.sex = sex;   // 性別不明の記録を無変更で保存したら、元の値のまま
+        if (changed('bird_name')) bird.name = now['bird_name'].trim();
+        const phenotype = { ...((prev && prev.phenotype) || {}) };
+        ['baseColor', 'darkness', 'eyeColor'].filter(k => changed('bird_' + k)).forEach(k => { phenotype[k] = now['bird_' + k]; });
+        if (!prev || JSON.stringify(phenotype) !== JSON.stringify(prev.phenotype || {})) bird.phenotype = phenotype;
+
+        const sexChanged = !!prev && bird.sex !== prev.sex;
+        const isSexLinked = l => !!(GenoData.locus(l) || {}).sexLinked;
+        const touched = loci.filter(l => changed('geno_' + l) || (sexChanged && isSexLinked(l)));
+        if (prev && !touched.length) return bird;
+        const old = (prev && prev.genotype) || {}, genotype = { ...old };
+        const uiKeysOf = l => Object.keys(d.uiKeys || {}).filter(k => d.uiKeys[k] === l);
+        // 連鎖群の値をハプロタイプにだけ持つ記録は、捨てる前に、触っていない座位の値を座位の欄へ写す
+        const groups = [...new Set(touched.map(l => GenoData.linkageGroupOf(l)).filter(Boolean))];
+        groups.forEach(g => (GenoData.linkageLoci(g) || []).filter(l => !touched.includes(l)).forEach(l => {
+            const v = this._recordedGenotype(prev, l);
+            if (v) genotype[l] = v;
+        }));
+        touched.forEach(l => { uiKeysOf(l).forEach(k => { delete genotype[k]; }); delete genotype[l]; if (now['geno_' + l]) genotype[l] = now['geno_' + l]; });
+        const weights = d.recordPhaseWeights;
+        groups.forEach(g => {
+            delete genotype[g]; delete genotype[BirdDB.PHASE_FLAGS[g]];
+            if (genotype[weights]) { genotype[weights] = { ...genotype[weights] }; delete genotype[weights][g]; }
+        });
+        // 「不明」の一覧: 値を入れた座位は外し、空にした座位は足す。一覧の無い旧い登録データは、触っていない野生型の座位が
+        // 「確かめた野生型」とは限らないので（家族推定も羽色から読む）、その座位を不明として一覧を作る
+        const key = d.recordUnknownLoci;
+        if (Array.isArray(old[key]) || (prev && prev.fromDB)) {
+            const was = Array.isArray(old[key]) ? old[key] : loci.filter(l => GenoData.isWild(l, this._recordedGenotype(prev, l)));
+            genotype[key] = loci.filter(l => (touched.includes(l) ? !now['geno_' + l] : was.includes(l)));
+        }
+        bird.genotype = genotype;
+        return bird;
+    },
 
     async saveBirdInput(event) {
         event.preventDefault();
@@ -906,14 +986,9 @@ const FamilyMap = {
         let sex;
         if (position.startsWith('offspring_')) sex = form.elements['bird_sex'].value;
         else sex = this.getDefaultSex(position);
-        const inputName = form.elements['bird_name'].value.trim();
-        const genotype = {};
-        // SSOT: genetics.phpのLOCI定義に準拠
-        UI_GENOTYPE_LOCI.map(c => c.source).forEach(key => { const el = form.elements['geno_' + key]; if (el && el.value) genotype[key] = el.value; });
-        const phenotype = { baseColor: form.elements['bird_baseColor'].value, darkness: form.elements['bird_darkness'].value, eyeColor: form.elements['bird_eyeColor'].value };
-        const geneticError = await this.checkGeneticConsistency(position, phenotype, genotype);
+        const bird = this._birdFromForm(form, this._shownValues ? this._birdAt(position) : null, sex);
+        const geneticError = await this.checkGeneticConsistency(position, bird);
         if (geneticError) { alert(geneticError); return; }
-        const bird = { sex: sex, name: inputName, phenotype: phenotype, genotype: genotype, tentativeGeno: {} };
         if (position === 'sire' || position === 'dam') {
             const otherParent = position === 'sire' ? this.data.dam : this.data.sire;
             if (otherParent) {
@@ -946,7 +1021,7 @@ const FamilyMap = {
         this.data.offspring.push({ sex: 'male', name: '', phenotype: {}, tentativeGeno: {} });
         this.renderUI();
         const idx = this.data.offspring.length - 1;
-        this.openInputModal(`offspring_${idx}`);
+        this.openInputModal(`offspring_${idx}`, true);
     },
 
     async removeOffspring(idx) {
@@ -954,7 +1029,10 @@ const FamilyMap = {
         const msg = isJa ? `子${idx + 1}を削除しますか？` : `Delete ${T.child}${idx + 1}?`;
         if (await customConfirm(msg)) {
             this.data.offspring.splice(idx, 1);
-            if (this.targetPosition === `offspring_${idx}`) this.targetPosition = null;
+            // 後ろの子は番号が1つ詰まるので、推定対象の番号も詰める（以前は、対象が次の個体に替わっていた）
+            const t = /^offspring_(\d+)$/.exec(this.targetPosition || '');
+            if (t && Number(t[1]) === idx) this.targetPosition = null;
+            else if (t && Number(t[1]) > idx) this.targetPosition = `offspring_${Number(t[1]) - 1}`;
             this.renderUI();
         }
     },
@@ -1394,11 +1472,10 @@ const FamilyMap = {
     /**
      * 遺伝的整合性チェック（SSOT: PHP API経由）
      * @param {string} position - 対象位置
-     * @param {Object} phenotype - 表現型
-     * @param {Object} genotype - 遺伝子型
+     * @param {Object} bird - これから保存する個体の記録（性別は、保存済みの記録ではなくこの記録のもの）
      * @returns {Promise<string|null>} エラーメッセージまたはnull
      */
-    async checkGeneticConsistency(position, phenotype, genotype = {}) {
+    async checkGeneticConsistency(position, bird) {
         const parentPositions = {
             'sire_sire': ['sire_sire_sire', 'sire_sire_dam'],
             'sire_dam': ['sire_dam_sire', 'sire_dam_dam'],
@@ -1422,10 +1499,6 @@ const FamilyMap = {
         if (!parents[0] || !parents[1]) return null;
 
         const father = parents[0], mother = parents[1];
-        const childSex = position.startsWith('offspring_')
-            ? (this.data.offspring?.[parseInt(position.split('_')[1])]?.sex || 'male')
-            : this.getDefaultSex(position);
-
         // 記録のまま送る。成り立つかどうかは genetics.php（家系推定と同じ観察の読み方）が決める。
         // 羽色から遺伝子型を補わない: 羽色しか分からない親は、隠れたスプリットを持ちうる
         const asRecord = (bird, sex) => ({ sex: sex, phenotype: bird.phenotype || {}, genotype: bird.genotype || {}, fromDB: !!bird.fromDB });
@@ -1437,7 +1510,7 @@ const FamilyMap = {
                     action: 'checkConsistency',
                     sire: asRecord(father, 'male'),
                     dam: asRecord(mother, 'female'),
-                    child: { sex: childSex, phenotype: phenotype || {}, genotype: genotype || {} }
+                    child: asRecord(bird, bird.sex)
                 })
             });
 

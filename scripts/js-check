@@ -408,6 +408,37 @@ else {
     check(P.estimateFinalInbreeding([{ genNumber: 2, pairings: [{ male: db.p, female: db.q }] }], true) === null, '計画の近交係数: 片方を外から導入する計画なのに値を出している');
     check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10, `計画の近交係数: 照合の対象が足りない（組 ${plans}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
   }
+  // (f) 途中の個体が空欄の血統: 分かる祖先だけを書いた2羽の F は、空欄に仮の個体を置いた血統と一致する。曾祖父母だけでもつながる
+  {
+    const only = (id, p) => ({ id, pedigree: p }), G = { sire_sire: 'g1', sire_dam: 'g2' };
+    const named = (id, s) => ({ id, pedigree: { sire: s, ...G } });
+    db = {};
+    check(near(F(only('x', G), only('y', G)), 0.0625) && near(F(named('x', 'q1'), named('y', 'q2')), 0.0625), `近交係数 父が空欄で父方の祖父母が同じ2羽: ${F(only('x', G), only('y', G))}（いとこ 0.0625）`);
+    check(near(F(only('x', { sire_sire: 'g1' }), only('y', { dam_sire: 'g1' })), 1 / 32), '近交係数 祖父だけが同じ2羽（片方は母方）: 1/32 でない');
+    check(near(F(only('x', { dam_dam_sire: 'gg', dam_dam_dam: 'hh' }), only('y', { sire_sire_sire: 'gg', sire_sire_dam: 'hh' })), 1 / 64), '近交係数 曾祖父母だけが同じ2羽: 1/64 でない');
+    check(near(F(only('g1', {}), only('y', G)), 0.125), '近交係数 祖父 × 孫（間が空欄）: 0.125 でない');
+    check(F(only('x', G), only('y', { sire_sire: 'g3', sire_dam: 'g4' })) === 0, '近交係数 空欄の父どうしを血縁とみなしている');
+    // 同じ血統で、あとから父が分かっても F は変わらない（仮の個体が誰か分かっただけ）
+    db = { p1: only('p1', { sire: 'g1', dam: 'g2' }) };
+    check(near(F(only('x', { sire: 'p1' }), only('y', G)), 0.0625) && near(F(only('y', G), only('x', { sire: 'p1' })), 0.0625), '近交係数 片方だけ父が登録済み: 0.0625 でない');
+    // 登録済みの父の記録と、子の血統欄の古い写しが食い違えば、父の記録に従う（古い写しの先の曾祖父母も使わない）
+    db = { f: only('f', { sire: 'new' }), old: only('old', {}), new: only('new', {}) };
+    const stale = only('c', { sire: 'f', sire_sire: 'old', sire_sire_sire: 'oldest' });
+    check(near(F(stale, only('d', { sire: 'new' })), 0.0625) && F(stale, only('e', { sire: 'old' })) === 0 && F(stale, only('e2', { sire: 'oldest' })) === 0,
+      `近交係数 古い写し: 今の祖父の子と ${F(stale, only('d', { sire: 'new' }))}（0.0625）、前の祖父の子と ${F(stale, only('e', { sire: 'old' }))}（0）、その先と ${F(stale, only('e2', { sire: 'oldest' }))}（0）`);
+    // 乱数: 登録していない個体の血統欄（曾祖父母まで）から父・母の名前だけを消しても、名前がある血統の F と同じ
+    let blanks = 0, related = 0;
+    const draw = n => { rnd(1); return (seed >> 12) % n; }, SIDES = ['sire', 'dam'];
+    for (let round = 0; round < 300; round++) {
+      db = {};
+      const ped = tag => { const p = {}; for (const s of SIDES) { p[s] = tag + s; for (const t of SIDES) { p[s + '_' + t] = tag + s + t; for (const u of SIDES) p[s + '_' + t + '_' + u] = (u === 'sire' ? 'M' : 'W') + draw(4); } } return p; };
+      const a = ped('a'), b = ped('b'), full = F(only('A', a), only('B', b));
+      for (const p of [a, b]) for (const k of Object.keys(p)) if (k.split('_').length < 3 && draw(2)) { delete p[k]; blanks++; }
+      if (full > 0) related++;
+      check(near(F(only('A', a), only('B', b)), full), `近交係数 名前を消した血統 ${round}: ${F(only('A', a), only('B', b))}（消す前 ${full}）`);
+    }
+    check(blanks > 1000 && related > 200, `近交係数 空欄の血統: 照合の対象が足りない（空欄 ${blanks}、血縁あり ${related}）`);
+  }
   B.getBird = keep;
 }
 // 12b. 保因の数え方（健康チェックの多重スプリット）: 見た目に出ていない変異を持つ座位は、どの座位でも1と数える
@@ -426,6 +457,24 @@ else {
     const r = ctx.$H.evaluateHealth({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'female' }, 0);
     check(r.warnings.some(w => w.type === 'MULTI_SPLIT_CROSS'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
   }
+}
+// 12c. 繁殖計画の組の順: 目標の子が出る確率の高い順（同じ確率なら近交係数の低い順）
+{
+  const B = ctx.$B, P = ctx.$P, keep = [B.getAllBirds, B.getBird], birds = B.generateDemoBirds().filter(b => !(B.unknownLoci(b) || []).length);
+  B.getAllBirds = () => birds; B.getBird = id => birds.find(b => b.id === id) || null;
+  let plans = 0, varied = 0;
+  const near0 = x => Math.abs(x) < 1e-12;
+  for (const key of ['darkgreen', 'olive', 'aqua', 'seagreen', 'seagreen_dark', 'turquoise', 'lutino', 'opaline_green', 'cinnamon_aqua', 'violet_aqua', 'dilute_aqua', 'edged_seagreen']) {
+    const plan = P.plan(key), top = plan.topPairings || [];
+    if (!top.length) continue;
+    plans++;
+    if (new Set(top.map(p => p.probability)).size > 1) varied++;
+    const open = plan.allPairings.filter(p => p.probability > 0), allowed = open.filter(p => p.canBreed), best = Math.max(...(allowed.length ? allowed : open).map(p => p.probability));
+    check(near0(top[0].probability - best) && top.every((p, i) => !i || top[i - 1].probability > p.probability - 1e-12 && (!near0(top[i - 1].probability - p.probability) || top[i - 1].inbreedingCoef <= p.inbreedingCoef + 1e-12)),
+      `planner ${key}: 組が確率の順でない（${top.map(p => p.probability + '/F' + p.inbreedingCoef).join('、')}、最高は ${best}）`);
+  }
+  check(plans >= 8 && varied >= 4, `planner 組の順: 照合の対象が足りない（計画 ${plans}、確率の違う組を含む ${varied}）`);
+  [B.getAllBirds, B.getBird] = keep;
 }
 // 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）
 {
@@ -450,6 +499,13 @@ else {
     check(Object.keys(all[sex]).length >= 3 && lost.length === 0, `migrateBird: 全座位に変異を持つ旧い記録（${sex}）で、移行のあと変わった座位 ${JSON.stringify(lost)}`);
   }
   check(moved > 70 && mutant > 45, `migrateBird: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
+}
+// 13b. 座位の欄とハプロタイプが食い違う記録は、取り込みでハプロタイプにそろえる（PHP は座位の欄を先に読むので、そろえないと画面ごとに結果が変わる）
+{
+  const wild = l => ctx.$G.wildGenotype(l, 'male'), split = (l, c) => ctx.$G.carrier(l, ctx.$G.colorGenotype(c, 'male')[l]);
+  const conflict = { ino: wild('ino'), cinnamon: split('cinnamon', 'cinnamon_green'), parblue: wild('parblue'), Z_linked: { Z1: { ino: 'ino' }, Z2: {} }, phase_known: true };
+  const moved = ctx.$B.migrateBird({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
+  check(moved.ino === split('ino', 'lutino') && moved.cinnamon === wild('cinnamon') && moved.parblue === wild('parblue') && moved.opaline === undefined, `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
 }
 // 14. 連鎖の助言は、確率の計算と同じ相を言う
 {

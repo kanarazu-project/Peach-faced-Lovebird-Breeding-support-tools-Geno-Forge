@@ -106,8 +106,14 @@ const BreedingPlanner = {
         // v7.0: 確率0%のペアを除外（貢献度がないペアは推奨しない）
         const viablePairings = pairings.filter(p => p.probability > 0);
 
-        pairings.sort((a, b) => b.score - a.score);
-        viablePairings.sort((a, b) => b.score - a.score);
+        // 並べ替え: 交配できる組を先に、目標の子が出る確率の高い順。同じ確率なら近交係数の低い組、それも同じなら遺伝子の得点。
+        // 以前は遺伝子の得点（座位ごとに最大100点）を足した値で並べていて、確率 50% の組が 100% の組より上に来ていた
+        const byProbability = (a, b) => (b.canBreed - a.canBreed)
+            || (Math.abs(b.probability - a.probability) > 1e-12 ? b.probability - a.probability : 0)
+            || (Math.abs(a.inbreedingCoef - b.inbreedingCoef) > 1e-12 ? a.inbreedingCoef - b.inbreedingCoef : 0)
+            || (b.score - a.score);
+        pairings.sort(byProbability);
+        viablePairings.sort(byProbability);
 
         // v6.7.4: フィルタリング後に候補がない場合
         if (pairings.length === 0) {
