@@ -139,3 +139,5 @@ C2	php-test: Colour table of very large crosses: exact although the genotype lis
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）
 C2	ref-check: 2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
+C5	php-test: Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered	性別不明の子の性別の証拠を、1羽ずつ書き込みながら求める（子を書く順で結果が変わる）
+C16	php-test: Colour names of old records become defined colour keys; an empty or unknown name is never read as green	旧い色名の pale-headed を、正本に無い色キーへ変える

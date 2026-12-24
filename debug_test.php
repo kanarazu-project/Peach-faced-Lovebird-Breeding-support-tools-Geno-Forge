@@ -1114,35 +1114,17 @@ if ($runTests) {
 
     // Test 14-2: レガシー色名マッピング（infer.php互換）
     try {
+        // infer.php が使う本番の関数を呼ぶ（以前は、対応表をこのテストの中に写して照合していて、本番の表の誤り（pale-headed の変換先が正本に無い）に気づけなかった）
         $legacyMap = [
-            'opaline-green' => 'opaline_green',
-            'dark-green' => 'dark_green',
-            'Green' => 'green',
-            'Lutino' => 'lutino',
-            'normal' => 'green',
-            'wildtype' => 'green',
+            'opaline-green' => 'opaline_green', 'Opaline Aqua' => 'opaline_aqua', 'Green' => 'green', 'AQUA' => 'aqua', 'Turquoise' => 'turquoise',
+            'Lutino' => 'lutino', 'Creamino' => 'creamino', 'pale-headed' => 'paleheaded_green', 'normal' => 'green', 'wildtype' => 'green', 'WG' => 'green',
+            // 正本のキーはそのまま。空（未入力）・知らない名前は、グリーンに読み替えない
+            'opaline_green' => 'opaline_green', '' => '', 'no such colour' => 'no such colour',
         ];
         $allMapped = true;
         $failedMaps = [];
         foreach ($legacyMap as $legacy => $expected) {
-            // infer.phpのmapLegacyColorName関数をシミュレート
-            $mapped = $legacy;
-            if (isset(AgapornisLoci::COLOR_DEFINITIONS[$legacy])) {
-                $mapped = $legacy;
-            } else {
-                $lower = strtolower($legacy);
-                $internalMap = [
-                    'opaline-green' => 'opaline_green',
-                    'dark-green' => 'dark_green',
-                    'green' => 'green',
-                    'lutino' => 'lutino',
-                    'normal' => 'green',
-                    'wildtype' => 'green',
-                ];
-                if (isset($internalMap[$lower])) {
-                    $mapped = $internalMap[$lower];
-                }
-            }
+            $mapped = AgapornisLoci::colorKeyFromName((string)$legacy);
             if ($mapped !== $expected) {
                 $allMapped = false;
                 $failedMaps[] = "{$legacy} → {$mapped} (expected {$expected})";
@@ -1714,7 +1696,6 @@ if ($runTests) {
 
     // Test 20-2: レガシー色名マッピング (dark-green → darkgreen)
     try {
-        // infer.phpのmapLegacyColorName関数をシミュレート
         $testCases = [
             'dark-green' => 'darkgreen',
             'opaline-green' => 'opaline_green',
@@ -1723,19 +1704,7 @@ if ($runTests) {
         $allPassed = true;
         $results = [];
         foreach ($testCases as $input => $expected) {
-            // マッピングロジックをシミュレート
-            $mapped = $input;
-            if (!isset(AgapornisLoci::COLOR_DEFINITIONS[$input])) {
-                $legacyMap = [
-                    'dark-green' => 'darkgreen',
-                    'opaline-green' => 'opaline_green',
-                    'normal' => 'green',
-                ];
-                $lower = strtolower($input);
-                if (isset($legacyMap[$lower])) {
-                    $mapped = $legacyMap[$lower];
-                }
-            }
+            $mapped = AgapornisLoci::colorKeyFromName($input);
             $exists = isset(AgapornisLoci::COLOR_DEFINITIONS[$mapped]);
             if ($mapped !== $expected || !$exists) {
                 $allPassed = false;
@@ -2946,6 +2915,42 @@ if ($runTests) {
         if ($sure !== ['female', 100.0, 100.0]) $bad[] = 'split x green, lutino chick: ' . json_encode($sure);
         if ($n < 15 || $split < 3 || count($sexes) < 2) $bad[] = "too few cases: $n families, $split split, " . json_encode($sexes);
         return [!$bad, $bad ? 'NG: ' . count($bad) . ' ' . implode(' / ', array_slice($bad, 0, 3)) : "$n families, $split of them with different sexes per locus"];
+    });
+
+    // Test 22-11s: 旧い色名は、どれも正本の色キーになる（変換先が正本に無ければ、その個体の羽色が推定に使われない）
+    $reg('Colour names of old records become defined colour keys; an empty or unknown name is never read as green', function () {
+        $want = ['pale-headed' => 'paleheaded_green', 'Pale Headed' => 'paleheaded_green', 'dark-green' => 'darkgreen', 'Creamino' => 'creamino', 'Opaline-Aqua' => 'opaline_aqua', 'normal' => 'green', '' => '', 'no such colour' => 'no such colour'];
+        $bad = [];
+        foreach ($want as $name => $key) if (($got = AgapornisLoci::colorKeyFromName((string)$name)) !== $key) $bad[] = "$name → $got ($key)";
+        foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $key) if (AgapornisLoci::colorKeyFromName(strtoupper(str_replace('_', '-', $key))) !== $key) $bad[] = $key;
+        return [!$bad, $bad ? 'NG: ' . implode(' / ', array_slice($bad, 0, 5)) : count($want) . ' names and all ' . count(AgapornisLoci::COLOR_DEFINITIONS) . ' keys'];
+    });
+
+    // Test 22-11r: 性別不明の子が2羽以上いても、子を書く順で推定が変わらない
+    // （以前は、性別の証拠を1羽ずつ書き込みながら求めていて、後の子の証拠が先の子の証拠に左右された。最大 0.5 ポイント。2026-12-24）
+    $reg('Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered', function () {
+        $colours = ['green', 'lutino', 'opaline_green', 'cinnamon_green', 'pallid_green', 'aqua'];
+        mt_srand(11);
+        $bad = []; $n = 0; $moved = 0;
+        for ($i = 0; $i < 25; $i++) {
+            $bird = fn(string $sex) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colours[mt_rand(0, count($colours) - 1)]], 'genotype' => []];
+            $kids = [$bird('unknown'), $bird('unknown'), $bird('unknown'), $bird('male')];
+            $map = ['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => []], 'dam' => $bird('female')];
+            $run = function (array $order, string $target) use ($map, $kids) {
+                $r = (new FamilyEstimatorV3())->estimate($map + ['offspring' => array_map(fn($k) => $kids[$k], $order)], $target);
+                $out = [];
+                foreach ($r['loci'] as $l) { $c = array_column($l['candidates'], 'probability', 'genotype'); ksort($c); $out[$l['locusKey']] = $c; }
+                return [$out, $r['confidence']['inconsistentLoci']];
+            };
+            $base = $run([0, 1, 2, 3], 'sire');
+            if ($base[1]) continue;
+            $n++;
+            if (count(array_unique(array_map(fn($k) => $k['phenotype']['baseColor'], array_slice($kids, 0, 3)))) > 1) $moved++;
+            foreach ([[2, 1, 0, 3], [1, 2, 0, 3]] as $order) if ($run($order, 'sire') !== $base) $bad[] = "family $i, order " . implode('', $order) . ', sire';
+            if ($run([0, 1, 2, 3], 'offspring_0') !== $run([2, 1, 0, 3], 'offspring_2')) $bad[] = "family $i: chick 1";
+        }
+        if ($n < 8 || $moved < 6) $bad[] = "too few cases: $n families, $moved with different chicks";
+        return [!$bad, $bad ? 'NG: ' . count($bad) . ' ' . implode(' / ', array_slice($bad, 0, 3)) : "$n families in 3 orders, the same probabilities"];
     });
 
     // Test 22-11n: 入力元と欄名（以前は、入力元のつづりを誤るとルチノーどうしの指定がグリーン 100% になり、誤った欄名は黙って無視された。2026-12-22）

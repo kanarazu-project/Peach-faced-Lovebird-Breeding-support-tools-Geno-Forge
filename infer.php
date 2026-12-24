@@ -19,53 +19,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once 'genetics.php';
 
-/**
- * 後方互換: レガシー色名を現在のキーにマッピング
- * @param string $colorName 入力色名
- * @return string 正規化された色キー
- */
-function mapLegacyColorName(string $colorName): string {
-    // 空文字（未入力）は未知のまま返す。未知の羽色をグリーン（野生型）として扱わない（Unknown ≠ Wild Type）
-    if ($colorName === '') {
-        return '';
-    }
-
-    // 既にCOLOR_DEFINITIONSに存在すればそのまま返す
-    if (isset(AgapornisLoci::COLOR_DEFINITIONS[$colorName])) {
-        return $colorName;
-    }
-
-    // レガシー名マッピング（旧名 → 新名）
-    // v7.3.15: dark-green → darkgreen に修正（アンダースコアなし）
-    $legacyMap = [
-        // ハイフン区切り → 正しいキー名
-        'opaline-green' => 'opaline_green',
-        'opaline-aqua' => 'opaline_aqua',
-        'dark-green' => 'darkgreen',  // 修正: dark_green → darkgreen
-        'pale-headed' => 'pale_headed',
-        // 旧略称
-        'wg' => 'green',
-        'normal' => 'green',
-        'wildtype' => 'green',
-        'wild_type' => 'green',
-        // 大文字小文字正規化
-        'Green' => 'green',
-        'Aqua' => 'aqua',
-        'Turquoise' => 'turquoise',
-        'Lutino' => 'lutino',
-        'Creamino' => 'creamino',
-    ];
-
-    // 小文字変換してマッピング確認
-    $lower = strtolower($colorName);
-    if (isset($legacyMap[$lower])) {
-        return $legacyMap[$lower];
-    }
-
-    // マッピングにも無ければ元の値を返す
-    return $colorName;
-}
-
 try {
     // POSTデータを取得
     $rawInput = file_get_contents('php://input');
@@ -88,7 +41,7 @@ try {
             $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
             return [
                 'sex' => (string)($b['sex'] ?? ''),
-                'phenotype' => ['baseColor' => mapLegacyColorName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
                 'fromDB' => !empty($b['fromDB']),
             ];
@@ -114,7 +67,7 @@ try {
             $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
             return [
                 'sex' => (string)($b['sex'] ?? ''),
-                'phenotype' => ['baseColor' => mapLegacyColorName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
             ];
         };
@@ -171,7 +124,7 @@ try {
         }
         
         // 後方互換マッピング適用
-        $normalizedPhenotype['baseColor'] = mapLegacyColorName($normalizedPhenotype['baseColor']);
+        $normalizedPhenotype['baseColor'] = AgapornisLoci::colorKeyFromName($normalizedPhenotype['baseColor']);
         
         $birdData = [
             'fromDB' => !empty($bird['fromDB']),

@@ -1886,6 +1886,25 @@ final class AgapornisLoci
         return $bad;
     }
 
+    /**
+     * 記録に書かれた羽色の名前を、正本の色キーにする（旧い記録・外部のファイルの書き方: 大文字小文字、ハイフン・空白の区切り、旧称）。
+     * 正本に無い名前は、読み替えずにそのまま返す。空（未入力）は空のまま: 未知の羽色をグリーンとして扱わない（Unknown ≠ Wild Type）。
+     * 以前は infer.php が旧称の pale-headed を正本に無いキーへ変えていて、その個体の羽色を推定に使っていなかった
+     */
+    public static function colorKeyFromName(string $name): string
+    {
+        if (isset(self::COLOR_DEFINITIONS[$name])) return $name;
+        $key = str_replace(['-', ' '], '_', strtolower(trim($name)));
+        $key = self::LEGACY_COLOR_NAMES[$key] ?? $key;
+        return isset(self::COLOR_DEFINITIONS[$key]) ? $key : $name;
+    }
+
+    /** 羽色の旧称（小文字・下線区切り）→ 色キー。書き方をそろえただけでは正本に当たらないもの */
+    private const LEGACY_COLOR_NAMES = [
+        'dark_green' => 'darkgreen', 'pale_headed' => 'paleheaded_green',
+        'wg' => 'green', 'normal' => 'green', 'wildtype' => 'green', 'wild_type' => 'green',
+    ];
+
     public static function findColorKey(array $genotype): ?string
     {
         // 座位ごとの見た目（phenoForm）の署名で、色の定義を引く。表記の違い（ino+ / +ino、+Ed / Ed+、aq+ / +aq）と
@@ -2562,16 +2581,19 @@ class FamilyEstimatorV3
         }
         if (!$unknown) return;
         $issues = $this->inputIssues;
+        // 全員分がそろってから代入する。1羽ずつ代入すると、後の子の証拠が先の子の証拠を使って求まり、子の並び順で結果が変わる
+        $evidence = [];
         foreach ($unknown as $child) {
             foreach (AgapornisLoci::LOCI as $locusKey => $_) {
                 if (!$this->isSexLinked($locusKey)) continue;
                 foreach (['male', 'female'] as $sx) {
                     $this->sexOverride[$child] = $sx;
-                    $this->sexEvidence[$child][$locusKey][$sx] = array_sum($this->locusPosterior($locusKey));
+                    $evidence[$child][$locusKey][$sx] = array_sum($this->locusPosterior($locusKey));
                 }
                 unset($this->sexOverride[$child]);
             }
         }
+        $this->sexEvidence = $evidence;
         $this->locusCache = [];
         $this->inputIssues = $issues;
     }
