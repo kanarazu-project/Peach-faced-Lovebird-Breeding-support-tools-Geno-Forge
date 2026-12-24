@@ -674,7 +674,8 @@ const base = process.env.BASE, ng = [];
   const flowQueue = Object.entries(flows);
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = flowQueue.shift());) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await context.newPage(), errors = [];
-    p.setDefaultTimeout(8000);
+    // 待ち時間は、動くかどうかの検査が計算機の混み具合で落ちない長さにする（CI の変異検査は、この検査をいくつも並行に走らせる）
+    p.setDefaultTimeout(30000); p.setDefaultNavigationTimeout(120000);
     p.on('pageerror', e => errors.push('ページのエラー ' + e.message));
     p.on('dialog', d => { errors.push('ブラウザ標準の窓が出る: ' + d.message()); d.dismiss(); });
     try { await p.goto(base + '/index.php?lang=ja'); await f[1](p); } catch (e) { errors.push(e.message.split('\n')[0]); }
