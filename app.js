@@ -93,14 +93,49 @@ function showToast(msg, type = 'info') {
     toast.className = 'toast';
     if (type === 'error') toast.classList.add('toast-error');
     else if (type === 'success') toast.classList.add('toast-success');
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
     toast.textContent = msg;
     document.body.appendChild(toast);
     setTimeout(() => toast.classList.add('show'), 10);
     setTimeout(() => {
         toast.classList.remove('show');
         setTimeout(() => toast.remove(), 300);
-    }, 2000);
+    }, type === 'error' ? 6000 : 2000);   // 直し方を書いたエラーは、読み終わる前に消さない
 }
+
+// ========================================
+// モーダル（登録・血統書・家系図の入力）のキーボード操作
+// ========================================
+/** 開いたモーダルへフォーカスを移す（最初の欄ではなく枠に当てる: スマホで開くたびにキーボードを出さない）。閉じたときに戻す場所も覚える */
+function focusModal(modal) {
+    const box = modal.querySelector('.modal-content');
+    if (!box) return;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.tabIndex = -1;
+    if (!modal.contains(document.activeElement)) modal._opener = document.activeElement;
+    box.focus({ preventScroll: true });
+}
+
+/** 閉じたモーダルを開いた場所へ、フォーカスを戻す */
+function releaseModal(modal) {
+    const opener = modal._opener;
+    modal._opener = null;
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+}
+
+document.addEventListener('keydown', e => {
+    // Esc: いちばん手前のモーダルを × と同じ手順で閉じる。日本語の変換の取り消しと、確認ダイアログ（自分で Esc を受ける）には割り込まない
+    if (e.key === 'Escape' && !e.isComposing && !document.querySelector('.custom-confirm-overlay')) {
+        const open = [...document.querySelectorAll('.modal.active')].pop();
+        if (open) open.querySelector('.modal-close')?.click();
+    }
+    // 機能のカード: Enter・Space でも開く
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.guide-item[role="button"]')) {
+        e.preventDefault();
+        e.target.click();
+    }
+});
 
 // ========================================
 // 個体DB管理
@@ -250,6 +285,7 @@ function openBirdForm(birdId = null) {
     refreshPedigreeFields((birdId && BirdDB.getBird(birdId)?.pedigree) || BirdDB.createEmptyPedigree());
     
     modal.classList.add('active');
+    focusModal(modal);
 }
 
 /** 登録画面の血統（父・母の欄と、祖父母・曾祖父母の欄）。祖父母以前は手で入力した ID か、登録済みの親の記録の写し */
@@ -322,7 +358,7 @@ function registerOffspring(btn) {
 
 function closeBirdForm() {
     const modal = document.getElementById('birdModal');
-    if (modal) modal.classList.remove('active');
+    if (modal) { modal.classList.remove('active'); releaseModal(modal); }
     currentEditBirdId = null;
 }
 
@@ -531,8 +567,16 @@ function attachPhaseWeights(genotype, choices) {
     if (Object.keys(weights).length) genotype[key] = weights;
 }
 
+/** 性別を変えたとき: 座位の欄を作り直し、羽色と、新しい性別の選択肢にある遺伝子型は残す（以前は入力が全部消えた） */
 function updateGenotypeOptions() {
+    const container = document.getElementById('genotypeFields');
+    const kept = container ? [...container.querySelectorAll('select')].map(el => [el.id, el.value]) : [];
     generateGenotypeFields();
+    kept.forEach(([id, value]) => {
+        const el = document.getElementById(id);
+        if (el && [...el.options].some(o => o.value === value)) el.value = value;
+    });
+    refreshPhaseFields();
 }
 
 function updateParentSelectors() {
@@ -577,6 +621,9 @@ function saveBird(event) {
     const record = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), sex, colour);
     if (record.error) {
         showToast(t(record.error), 'error');
+        // 登録画面は長いので、直す欄（羽色）まで動かす
+        const colourEl = document.getElementById('birdColor');
+        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }
         return;
     }
     const genotype = record.genotype;
@@ -665,11 +712,12 @@ function showPedigree(birdId) {
     }
     
     modal.classList.add('active');
+    focusModal(modal);
 }
 
 function closePedigreeModal() {
     const modal = document.getElementById('pedigreeModal');
-    if (modal) modal.classList.remove('active');
+    if (modal) { modal.classList.remove('active'); releaseModal(modal); }
     currentPedigreeBirdId = null;
 }
 

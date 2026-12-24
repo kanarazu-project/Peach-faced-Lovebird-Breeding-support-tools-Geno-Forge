@@ -5,6 +5,7 @@
 #   3. index.php で GenoData・CROSS_TABLE が読み込まれ、色名・繁殖計画の確率（連鎖の cis/trans を含む）が正本の表で計算できる。
 #      登録画面で選んだ相が保存され、確率と編集画面に反映される（試験用の個体は最後に消す）
 #   4. 家系図の入力画面で全14座位の遺伝子型が保存される。個体の記録が、編集・エクスポート・インポートを通しても変わらない
+#   5. 画面の操作: 性別の変更・Esc・Tab・Enter・エラーの表示・子の追加の取り消し・父母の欄の並び・狭い画面での重なり（核契約 C25）
 # Playwright（node から require('playwright')）と Chromium が要る。無い環境では SKIP して 0 を返す。
 # BROWSER_TEST_REQUIRED=1（CI）のときは、無ければ NG にする。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -447,6 +448,63 @@ const base = process.env.BASE, ng = [];
   if (!Array.isArray(ed.tooYoung) || ed.tooYoung.length) ng.push('配布用サンプル・デモの親子の誕生日が半年も離れていない: ' + (ed.tooYoung || []).join(', '));
   if (ed.pedGens !== '5,5,5') ng.push(`血統書: プレビュー・印刷・HTML の世代の数が ${ed.pedGens}（5,5,5 のはず）`);
   if (!Array.isArray(ed.legacy) || ed.legacy.length) ng.push('infer.php: 旧い色名を正本の色キーに読まない: ' + (ed.legacy || []).join(', '));
+  // 画面の操作（核契約 C25）: 実際のキー操作とスマホの幅で確かめる
+  const ui = await open('/index.php?lang=ja'), up = ui.page;
+  try {
+    await up.waitForTimeout(800);
+    // 性別を変えても、羽色と、新しい性別にもある遺伝子型は残り、その性別に無い値は「不明」になる
+    const kept = await up.evaluate(() => {
+      showTab('birddb'); openBirdForm();
+      const key = l => 'geno_' + UI_GENOTYPE_LOCI.find(c => c.source === l).key, el = id => document.getElementById(id);
+      const pb = GenoData.colorGenotype('aqua', 'male').parblue;
+      el('birdColor').value = 'aqua'; el(key('parblue')).value = pb; el(key('ino')).value = GenoData.colorGenotype('lutino', 'male').ino;
+      el('birdSex').value = 'female'; el('birdSex').dispatchEvent(new Event('change'));
+      return el('birdColor').value === 'aqua' && el(key('parblue')).value === pb && el(key('ino')).value === '';
+    });
+    if (!kept) ng.push('登録画面: 性別を変えると、選んだ羽色か常染色体の遺伝子型が消える');
+    await up.keyboard.press('Escape');
+    // 登録画面: 開くとフォーカスが中へ移り、Esc で閉じて、開いたボタンへ戻る
+    const opened = await up.evaluate(() => { const b = document.querySelector('#birddb button[onclick*="openBirdForm"]'); b.focus(); b.click(); window.__opener = b; return document.getElementById('birdModal').contains(document.activeElement); });
+    await up.keyboard.press('Escape');
+    const closed = await up.evaluate(() => [!document.getElementById('birdModal').classList.contains('active'), document.activeElement === window.__opener]);
+    if (!opened) ng.push('登録画面: 開いてもフォーカスが画面の中へ移らない');
+    if (!closed[0]) ng.push('登録画面: Esc で閉じない');
+    if (!closed[1]) ng.push('登録画面: 閉じても、開いたボタンへフォーカスが戻らない');
+    // 保存のエラー: 直す欄（羽色）が見える位置に来て、通知は 3 秒たっても残る
+    await up.evaluate(() => { openBirdForm(); document.getElementById('birdName').value = '__ui__'; saveBird({ preventDefault() {} }); });
+    await up.waitForTimeout(3000);
+    const err = await up.evaluate(() => { const c = document.getElementById('birdColor'), r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      closeBirdForm(); return [document.querySelectorAll('.toast-error.show').length > 0, hit === c]; });
+    if (!err[0]) ng.push('登録画面: 保存のエラーの通知が 3 秒で消えている');
+    if (!err[1]) ng.push('登録画面: 保存のエラーのとき、羽色の欄が見える位置に来ない');
+    // 家系図: 子の追加をキャンセルしても子は増えず、保存すれば1羽増える
+    const kids = await up.evaluate(async () => {
+      const n = () => (FamilyMap.data.offspring || []).length, a = n();
+      FamilyMap.addOffspring(); FamilyMap.closeInputModal(); const b = n();
+      FamilyMap.addOffspring(); await FamilyMap.saveBirdInput({ preventDefault() {}, target: document.querySelector('#birdInputModal form') }); const c = n();
+      FamilyMap.data.offspring.splice(a); FamilyMap.renderUI(); return [b - a, c - a].join(',');
+    });
+    if (kids !== '0,1') ng.push(`家系図: 子の追加をキャンセルすると空の子が残るか、保存しても加わらない（${kids}、0,1 のはず）`);
+    // 機能のカード: 7 枚すべてに Tab が止まり、Enter でも Space でも開く
+    const cards = await up.evaluate(() => [...document.querySelectorAll('.guide-item')].map(g => g.tabIndex));
+    if (cards.length !== 7 || cards.some(i => i !== 0)) ng.push('機能のカードに Tab が止まらない: ' + cards.join(','));
+    for (const [key, i, id] of [['Enter', 1, 'health'], ['Space', 2, 'planner']]) {
+      await up.locator('.guide-item').nth(i).focus(); await up.keyboard.press(key);
+      if (!await up.evaluate(x => document.getElementById(x).classList.contains('active'), id)) ng.push(`機能のカードが ${key} で開かない`);
+    }
+    // 配合結果: 父と母の欄は並ぶ（入れ子にしない）。タブの中身どうしも入れ子にならない。計算のボタンの絵文字は1つ
+    const nest = await up.evaluate(() => [document.querySelectorAll('.parent-block').length, document.querySelectorAll('.parent-block .parent-block, .tab-content .tab-content').length,
+      (document.querySelector('#feasibilityForm button.btn-primary').textContent.match(/🧬/gu) || []).length]);
+    if (nest.join(',') !== '2,0,1') ng.push(`配合結果: 父母の欄の入れ子か、計算ボタンの絵文字が違う（${nest.join(',')}、2,0,1 のはず）`);
+    // 狭い画面: 言語の切り替えが、右上のリンクにもロゴにも重ならず、横にはみ出さない
+    for (const width of [320, 360, 390, 480]) {
+      await up.setViewportSize({ width, height: 800 });
+      const over = await up.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), l = r('.lang-switch'), v = r('.version-tag'), g = r('header .logo');
+        return [l.right > v.left && l.bottom > v.top, l.bottom > g.top, [...document.querySelectorAll('.lang-switch a')].some(a => a.getBoundingClientRect().right > l.right + 1)]; });
+      if (over.some(Boolean)) ng.push(`幅 ${width}px で言語の切り替えが重なるか、はみ出す（リンク,ロゴ,枠 = ${over.join(',')}）`);
+    }
+  } catch (e) { ng.push('画面の操作の検査でエラー: ' + e.message.split('\n')[0]); }
+  for (const e of ui.errors) ng.push('index.php（画面の操作） ' + e);
   // 交配結果から子を個体として登録する: シナモン・INO を cis で持つオス × グリーンのメス。
   // グリーンの息子は ino・cinnamon が「不明」（スプリットかどうか見た目で分からない）、シナモンイノの娘は全座位を記録し Z の相が確定
   const q = new URLSearchParams({ action: 'calculate', f_mode: 'genotype', m_mode: 'genotype', f_ino: '+ino', f_cinnamon: '+cin', f_z_phase: 'cis' });

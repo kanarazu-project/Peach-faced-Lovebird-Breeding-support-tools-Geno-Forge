@@ -839,6 +839,7 @@ const FamilyMap = {
         });
         this._shownValues = isNew ? null : this._formValues(form);
         modal.classList.add('active');
+        if (typeof focusModal === 'function') focusModal(modal);
     },
 
     getDefaultSex(position) {
@@ -918,7 +919,7 @@ const FamilyMap = {
         [...container.querySelectorAll('select')].forEach(el => { if ([...el.options].some(o => o.value === kept[el.name])) el.value = kept[el.name]; });
     },
 
-    closeInputModal() { const modal = document.getElementById('birdInputModal'); if (modal) modal.classList.remove('active'); },
+    closeInputModal() { const modal = document.getElementById('birdInputModal'); if (modal) { modal.classList.remove('active'); if (typeof releaseModal === 'function') releaseModal(modal); } },
 
     /**
      * 入力欄から個体の記録を作る。元の記録（prev）があれば、開いたときの値から変わった欄だけを反映し、ほかは元のまま残す
@@ -1005,10 +1006,8 @@ const FamilyMap = {
         // 上限は正本（genetics.php の AgapornisLoci::MAX_OFFSPRING。GENOTYPE_DATA.maxOffspring）。家族推定も同じ上限で受け付ける
         const maxOffspring = (GenoData.data() || {}).maxOffspring;
         if (this.data.offspring.length >= maxOffspring) { alert(isJa ? `子供は最大${maxOffspring}羽までです` : `Maximum ${maxOffspring} offspring`); return; }
-        this.data.offspring.push({ sex: 'male', name: '', phenotype: {}, tentativeGeno: {} });
-        this.renderUI();
-        const idx = this.data.offspring.length - 1;
-        this.openInputModal(`offspring_${idx}`, true);
+        // 子は保存したときに加える（以前は先に空の子を足していて、キャンセルすると羽色不明のオスが残り、推定にも送られた）
+        this.openInputModal(`offspring_${this.data.offspring.length}`, true);
     },
 
     async removeOffspring(idx) {

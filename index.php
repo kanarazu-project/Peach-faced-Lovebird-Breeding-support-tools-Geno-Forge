@@ -401,6 +401,10 @@ if ($action === 'calculate') {
         .lang-switch a:hover{color:#4ecdc4;background:rgba(78,205,196,.1)}
         .lang-switch a.active{color:#000;background:linear-gradient(135deg,#00e5ff,#00ffc8)}
         header{position:relative;padding-top:4.5rem}
+        /* 狭い画面: 右上の Github・README に重ねず、折り返した分だけロゴを下げる */
+        @media(max-width:480px){header{padding-top:6.5rem}.lang-switch{max-width:calc(100% - 5.5rem);flex-wrap:wrap}.lang-switch a{padding:.3rem .25rem;min-width:28px;text-align:center}}
+        .guide-item:focus-visible{outline:3px solid #00e5ff;outline-offset:2px}
+        .modal-content:focus{outline:none}
         
         /* カスタム確認ダイアログ */
         .custom-confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:center;z-index:10000}
@@ -689,13 +693,13 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
         
         <div class="card guide-card">
             <div class="guide-grid">
-                <div class="guide-item clickable" onclick="showTab('birddb')"><strong>📁 <?= t('tab0') ?></strong><p><?= t('tab0_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('health')"><strong>🛡️ <?= t('tab6') ?></strong><p><?= t('tab6_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('planner')"><strong>🎯 <?= t('tab5') ?></strong><p><?= t('tab5_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('pathfinder')"><strong>🧭 <?= t('tab1') ?></strong><p><?= t('tab1_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('feasibility')"><strong>🧬 <?= t('tab2') ?></strong><p><?= t('tab2_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('estimator')"><strong>🔬 <?= t('tab3') ?></strong><p><?= t('tab3_func') ?></p></div>
-                <div class="guide-item clickable" onclick="showTab('family')"><strong>👨‍👩‍👧‍👦 <?= t('tab7') ?></strong><p><?= t('tab7_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('birddb')"><strong>📁 <?= t('tab0') ?></strong><p><?= t('tab0_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('health')"><strong>🛡️ <?= t('tab6') ?></strong><p><?= t('tab6_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('planner')"><strong>🎯 <?= t('tab5') ?></strong><p><?= t('tab5_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('pathfinder')"><strong>🧭 <?= t('tab1') ?></strong><p><?= t('tab1_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('feasibility')"><strong>🧬 <?= t('tab2') ?></strong><p><?= t('tab2_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('estimator')"><strong>🔬 <?= t('tab3') ?></strong><p><?= t('tab3_func') ?></p></div>
+                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('family')"><strong>👨‍👩‍👧‍👦 <?= t('tab7') ?></strong><p><?= t('tab7_func') ?></p></div>
             </div>
         </div>
         <main>
@@ -1517,7 +1521,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
 <div class="form-group"><label>Edged</label><?= renderGenotypeSelect('f_ed', 'edged', 'male', $fEd) ?></div>
 <div class="form-group"><label>Orangeface</label><?= renderGenotypeSelect('f_of', 'orangeface', 'male', $fOf) ?></div>
 <div class="form-group"><label>Pale Headed</label><?= renderGenotypeSelect('f_ph', 'pale_headed', 'male', $fPh) ?></div>
-                    </div>                  
+                        </div>
+                    </div>
+
                     <!-- ♀ Mother -->
                     <div class="parent-block">
                         <h3>♀ <?= t('mother') ?></h3>
@@ -1596,7 +1602,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         </div>
                     </div>
 
-                    <button type="button" class="btn btn-primary" style="margin-top:1rem;" onclick="window._allowSubmit=true; document.getElementById('feasibilityForm').submit();">🧬 <?= t('btn_calculate') ?></button>
+                    <button type="button" class="btn btn-primary" style="margin-top:1rem;" onclick="window._allowSubmit=true; document.getElementById('feasibilityForm').submit();"><?= t('btn_calculate') ?></button>
 
                 </form>
                 

@@ -110,3 +110,9 @@ hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	        if (byDarkness
 hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
 hm-cert-generations	C24	bash scripts/browser-test	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
 hm-colour-name-haplotype	C16	bash scripts/js-check	birds.js	        return this.composeColorName(flat,	        return this.composeColorName(geno,	色名 Fiona
+hm-ui-sex-keeps	C25	bash scripts/browser-test	app.js	        if (el && [...el.options].some(o => o.value === value)) el.value = value;\n		性別を変えると、選んだ羽色か
+hm-ui-cancel-chick	C25	bash scripts/browser-test	family.js	        this.openInputModal(`offspring_${this.data.offspring.length}`, true);	        this.data.offspring.push({ sex: 'male', phenotype: {} }); this.openInputModal(`offspring_${this.data.offspring.length - 1}`, true);	空の子が残る
+hm-ui-error-field	C25	bash scripts/browser-test	app.js	        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }\n		羽色の欄が見える位置に来ない
+hm-ui-escape	C25	bash scripts/browser-test	app.js	        if (open) open.querySelector('.modal-close')?.click();\n		Esc で閉じない
+hm-ui-card-keys	C25	bash scripts/browser-test	app.js	        e.preventDefault();\n        e.target.click();\n	        e.preventDefault();\n	で開かない
+hm-ui-parent-nest	C25	bash scripts/browser-test	index.php	                        </div>\n                    </div>\n\n                    <!-- ♀ Mother -->	                        </div>\n\n                    <!-- ♀ Mother -->	父母の欄の入れ子
