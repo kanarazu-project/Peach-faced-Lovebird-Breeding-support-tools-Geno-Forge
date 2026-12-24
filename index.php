@@ -796,24 +796,25 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                         <?= t('ext_pedigree_hint') ?>
                                     </p>
 
+                                    <datalist id="ancestorMales"></datalist><datalist id="ancestorFemales"></datalist>
                                     <!-- 祖父母 -->
                                     <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('grandparents') ?></h5>
                                     <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.75rem;"><?= t('paternal_gf') ?></label>
-                                            <input type="text" id="pedigree_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.75rem;"><?= t('paternal_gm') ?></label>
-                                            <input type="text" id="pedigree_sire_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.75rem;"><?= t('maternal_gf') ?></label>
-                                            <input type="text" id="pedigree_dam_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.75rem;"><?= t('maternal_gm') ?></label>
-                                            <input type="text" id="pedigree_dam_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                     </div>
 
@@ -822,37 +823,37 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_mother') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_sire_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gm_father') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_dam_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gm_mother') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_dam_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_sire_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                     </div>
                                     <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_mother') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_sire_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gm_father') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_dam_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gm_mother') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_dam_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
+                                            <input type="text" id="pedigree_dam_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                     </div>
                                 </div>

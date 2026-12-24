@@ -78,7 +78,7 @@ const FamilyMapI18n = {
         id: 'Isi 1 anakan → silsilah dibuat otomatis', th: 'ใส่ลูกนก 1 ตัว → สร้างผังให้อัตโนมัติ', tl: 'Maglagay ng 1 inakay → awtomatikong bubuuin ang pedigree'
     },
     auto_populate_no_offspring: {
-        ja: '子レイヤーに1羽以上セットしてください', en: 'Please set at least 1 offspring', de: 'Bitte mindestens 1 Nachkommen setzen',
+        ja: '先に、登録済みの個体を子に入れてください', en: 'Please set at least 1 offspring', de: 'Bitte mindestens 1 Nachkommen setzen',
         fr: 'Veuillez définir au moins 1 descendant', it: 'Impostare almeno 1 figlio', es: 'Por favor establezca al menos 1 cría'
     },
     auto_populate_no_pedigree: {
@@ -439,11 +439,7 @@ const FamilyMap = {
         // 子レイヤーに1羽以上セットされているか確認
         const offspring = this.data.offspring || [];
         if (offspring.length === 0 || !offspring[0]) {
-            if (typeof showToast !== 'undefined') {
-                showToast(fmT('auto_populate_no_offspring'), 'error');
-            } else {
-                alert(fmT('auto_populate_no_offspring'));
-            }
+            showToast(fmT('auto_populate_no_offspring'), 'error');
             return;
         }
 
@@ -452,11 +448,7 @@ const FamilyMap = {
         const birdId = firstChild.dbId || firstChild.id;
 
         if (!birdId) {
-            if (typeof showToast !== 'undefined') {
-                showToast(fmT('auto_populate_no_pedigree'), 'error');
-            } else {
-                alert(fmT('auto_populate_no_pedigree'));
-            }
+            showToast(fmT('auto_populate_no_pedigree'), 'error');
             return;
         }
 
@@ -480,11 +472,7 @@ const FamilyMap = {
                     showToast(fmT('auto_populate_success'), 'success');
                 }
             } else {
-                if (typeof showToast !== 'undefined') {
-                    showToast(fmT('auto_populate_no_pedigree'), 'error');
-                } else {
-                    alert(fmT('auto_populate_no_pedigree'));
-                }
+                showToast(fmT('auto_populate_no_pedigree'), 'error');
             }
         }
     },
@@ -784,7 +772,7 @@ const FamilyMap = {
 
     setAsTarget(position) {
         if (!this.canUseGeneticEstimation()) {
-            alert(fmT('fact_no_infer'));
+            showToast(fmT('fact_no_infer'), 'error');
             return;
         }
 
@@ -1019,7 +1007,7 @@ const FamilyMap = {
         else sex = this.getDefaultSex(position);
         const bird = this._birdFromForm(form, this._shownValues ? this._birdAt(position) : null, sex);
         const geneticError = await this.checkGeneticConsistency(position, bird);
-        if (geneticError) { alert(geneticError); return; }
+        if (geneticError) { showToast(geneticError, 'error'); return; }
         if (position === 'sire' || position === 'dam') {
             const otherParent = position === 'sire' ? this.data.dam : this.data.sire;
             if (otherParent) {
@@ -1027,8 +1015,8 @@ const FamilyMap = {
                 const dam = position === 'dam' ? bird : otherParent;
                 const validation = this.validateBreeding(sire, dam);
                 if (!validation.allowed) {
-                    if (validation.type === 'absolute') { alert(validation.reason); return; }
-                    if (validation.type === 'ethics' && this.familyMode === this.FAMILY_MODES.PLAN) { alert(validation.reason); return; }
+                    if (validation.type === 'absolute') { showToast(validation.reason, 'error'); return; }
+                    if (validation.type === 'ethics' && this.familyMode === this.FAMILY_MODES.PLAN) { showToast(validation.reason, 'error'); return; }
                     if (this.familyMode === this.FAMILY_MODES.FACT) {
                         const proceed = await customConfirm(`${validation.reason}\n\n${fmT('fact_recordable')}\n${fmT('fact_continue')}`);
                         if (!proceed) return;
@@ -1134,10 +1122,10 @@ const FamilyMap = {
     },
 
     async runInference() {
-        if (!this.canUseGeneticEstimation()) { alert(fmT('fact_no_infer')); return; }
-        if (!this.targetPosition) { alert(T.select_target); return; }
+        if (!this.canUseGeneticEstimation()) { showToast(fmT('fact_no_infer'), 'error'); return; }
+        if (!this.targetPosition) { showToast(T.select_target, 'error'); return; }
         const inferData = { target: this.targetPosition, birds: this.collectBirdsForInference() };
-        if (inferData.birds.length < 2) { alert(fmT('need_two')); return; }
+        if (inferData.birds.length < 2) { showToast(fmT('need_two'), 'error'); return; }
         const resultEl = document.getElementById('inferenceResult');
         resultEl.innerHTML = `<div class="loading">🔬 ${T.inferring}...</div>`;
         try {

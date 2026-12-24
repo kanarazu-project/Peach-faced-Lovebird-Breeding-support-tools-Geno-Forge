@@ -131,3 +131,15 @@ hm-ui-plan-reads	C25	bash scripts/browser-test	planner.js	BirdDB.withSnapshot(()
 hm-ui-raw-names	C25	bash scripts/browser-test	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
 hm-seen-loci	C17	bash scripts/js-check	birds.js	        if (!seen.length) return bird;\n        const genotype	        return bird;\n        const genotype	1世代で出る=false、実際のペアの最大の確率 0\.
 hm-seen-loci-health	C17	bash scripts/js-check	guardian.js	.map(b => b && BirdDB.withSeenLoci(b));	;	INO の上限が効かない
+hm-ui-cert-lang	C25	bash scripts/browser-test	pedigree.js	const i = this.LABEL_LANGS.indexOf(lang)	const i = lang === 'en' ? 1 : 0	血統書に日本語が出る
+hm-ui-cert-escape	C25	bash scripts/browser-test	app.js	if (e.key === 'Escape') closePedigreeModal();		血統書の中を押すと Esc
+hm-ui-cert-columns	C25	bash scripts/browser-test	pedigree.js	td:first-child { word-break: keep-all; }	td:first-child { word-break: break-all; max-width: 1em; }	1字ずつ折れる
+hm-ui-back-dirty	C25	bash scripts/browser-test	app.js	    if (asking || modal) {	    if (false) {	の「戻る」
+hm-ui-toast-stack	C25	bash scripts/browser-test	style.css	.toast {\n    padding: var(--space-md)	.toast {\n    position: fixed; bottom: 6.5rem; right: 1rem;\n    padding: var(--space-md)	続けて出た知らせが重なる
+hm-ui-ancestor-code	C25	bash scripts/browser-test	app.js	birds.find(b => same(b.code))	null	識別コードを入れても
+hm-ui-ancestor-loop	C25	bash scripts/browser-test	birds.js	Object.values(pedigree || {}).map(id =>	[(pedigree || {}).sire, (pedigree || {}).dam].map(id =>	自分の子を祖父にできる
+hm-ui-parent-name	C25	bash scripts/browser-test	app.js	parent = byId.get(id) || bird[side];	parent = bird[side];	子のカードは古い名前のまま
+hm-ui-code-unique	C25	bash scripts/browser-test	birds.js	Math.max(0, ...numbers) + 1	numbers.length + 1	同じ識別コードになる
+hm-ui-csv-quote	C25	bash scripts/browser-test	app.js	String(cell).replace(/"/g, '""')	String(cell)	CSV を読み戻せない
+hm-ui-health-stale	C25	bash scripts/browser-test	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
+hm-ui-bad-record	C25	bash scripts/browser-test	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる

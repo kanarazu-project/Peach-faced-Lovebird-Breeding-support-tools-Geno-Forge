@@ -2054,8 +2054,9 @@ const BirdDB = {
         const prefix = this._currentMode === 'demo' ? 'DEMO' : (data?.settings?.codePrefix || 'GF');
         const year = new Date().getFullYear().toString().slice(-2);
         const sexCode = sex === 'male' ? 'M' : 'F';
-        const count = (data?.birds || []).filter(b => b.code?.startsWith(`${prefix}${year}`)).length + 1;
-        return `${prefix}${year}${sexCode}${String(count).padStart(3, '0')}`;
+        // その年の番号の最大の次（以前は羽数 + 1 で、1羽消したあとの登録が、残っている個体と同じコードになった）
+        const head = prefix + year, numbers = (data?.birds || []).filter(b => b.code?.startsWith(head)).map(b => Number((/^[MF](\d+)$/.exec(b.code.slice(head.length)) || [])[1]) || 0);
+        return `${head}${sexCode}${String(Math.max(0, ...numbers) + 1).padStart(3, '0')}`;
     },
 
     getAllBirds() {
@@ -2193,9 +2194,11 @@ const BirdDB = {
         const data = this.load();
         const index = data.birds.findIndex(b => b.id === id);
         if (index === -1) return false;
+        // 子の記録に、いまの名前とコードを残す（登録に無くなった親を、一覧と血統書で名前で出すため）
+        const { name, code } = data.birds[index];
+        data.birds.forEach(b => ['sire', 'dam'].filter(side => (b.pedigree?.[side] || b[side]?.id) === id).forEach(side => { b[side] = { id, name, code }; }));
         data.birds.splice(index, 1);
-        this.save(data);
-        return true;
+        return this.save(data);
     },
 
     searchBirds(criteria) {
@@ -2293,18 +2296,18 @@ const BirdDB = {
         if (!bird) return null;
         const under = (p, side) => Object.fromEntries(Object.entries(p).filter(([k, v]) => v && k.startsWith(side + '_')).map(([k, v]) => [k.slice(side.length + 1), v]));
         // hints: 子孫の血統欄のうち、この個体の祖先にあたる部分
-        const build = (id, sex, hints, gen) => {
+        const build = (id, sex, hints, gen, ref) => {
             if (gen <= 0 || (!id && !Object.keys(hints).length)) return null;
             const b = id ? this.getBird(id) : null, own = (b && b.pedigree) || {};
             const next = side => {
                 const parent = own[side] || hints[side] || null;
                 const inherited = !own[side] || !hints[side] || own[side] === hints[side] ? under(hints, side) : {};
                 const mine = Object.fromEntries(Object.entries(under(own, side)));
-                return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1);
+                return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1, b && b[side]?.id === parent ? b[side] : null);
             };
             const parents = { sire: next('sire'), dam: next('dam') };
             if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed }, ...parents };
-            return id ? { id, sex, ...parents } : { blank: true, sex, ...parents };
+            return id ? { id, sex, ...(ref?.name || ref?.code ? { name: ref.name, code: ref.code } : {}), ...parents } : { blank: true, sex, ...parents };
         };
         return build(bird.id, bird.sex, {}, generations);
     },
@@ -2365,134 +2368,40 @@ const BirdDB = {
         return visited;
     },
 
-    // 循環参照エラーメッセージ（6言語対応: ja, en, de, fr, es, it）
+    /** 親子の輪になる指定の知らせ（11言語） */
     _loopMessages: {
-        parentLabel: {
-            sire: { ja: '父親', en: 'Sire', de: 'Vater', fr: 'Père', es: 'Padre', it: 'Padre' },
-            dam: { ja: '母親', en: 'Dam', de: 'Mutter', fr: 'Mère', es: 'Madre', it: 'Madre' }
+        self: {
+            ja: '自分自身を親や祖先にすることはできません', en: 'A bird cannot be its own parent or ancestor', de: 'Ein Vogel kann nicht sein eigener Vorfahre sein',
+            fr: 'Un oiseau ne peut pas être son propre ancêtre', it: 'Un uccello non può essere antenato di sé stesso', es: 'Un ave no puede ser su propio ancestro',
+            pt: 'Uma ave não pode ser o seu próprio ancestral', nl: 'Een vogel kan niet zijn eigen voorouder zijn', id: 'Burung tidak bisa menjadi leluhurnya sendiri',
+            th: 'นกไม่สามารถเป็นบรรพบุรุษของตัวเองได้', tl: 'Hindi maaaring maging ninuno ng sarili ang ibon'
         },
-        selfAsParent: {
-            ja: '自分自身を親に設定することはできません',
-            en: 'Cannot set self as parent',
-            de: 'Kann sich selbst nicht als Elternteil festlegen',
-            fr: 'Impossible de se définir comme parent',
-            es: 'No se puede establecer a sí mismo como padre',
-            it: 'Non è possibile impostare se stesso come genitore'
-        },
-        selfAsParentDetail: {
-            ja: '{parent}に自分自身が選択されています',
-            en: 'Self selected as {parent}',
-            de: 'Selbst als {parent} ausgewählt',
-            fr: 'Soi-même sélectionné comme {parent}',
-            es: 'Seleccionado a sí mismo como {parent}',
-            it: 'Selezionato se stesso come {parent}'
-        },
-        descendantAsParent: {
-            ja: 'この個体は既にあなたの子孫として登録されています',
-            en: 'This bird is already registered as your descendant',
-            de: 'Dieser Vogel ist bereits als Ihr Nachkomme registriert',
-            fr: 'Cet oiseau est déjà enregistré comme votre descendant',
-            es: 'Esta ave ya está registrada como su descendiente',
-            it: 'Questo uccello è già registrato come tuo discendente'
-        },
-        descendantAsParentDetail: {
-            ja: '{name}はこの鳥の子孫です。親に設定すると循環参照が発生します。',
-            en: '{name} is a descendant of this bird. Setting as parent creates a loop.',
-            de: '{name} ist ein Nachkomme dieses Vogels. Als Elternteil entsteht eine Schleife.',
-            fr: '{name} est un descendant de cet oiseau. Le définir comme parent crée une boucle.',
-            es: '{name} es un descendiente de esta ave. Establecerlo como padre crea un bucle.',
-            it: '{name} è un discendente di questo uccello. Impostarlo come genitore crea un ciclo.'
-        },
-        ancestorLoop: {
-            ja: 'この個体の血統情報にあなたが祖先として記録されています',
-            en: 'You are recorded as an ancestor in this bird\'s pedigree',
-            de: 'Sie sind im Stammbaum dieses Vogels als Vorfahre verzeichnet',
-            fr: 'Vous êtes enregistré comme ancêtre dans le pedigree de cet oiseau',
-            es: 'Usted está registrado como ancestro en el pedigrí de esta ave',
-            it: 'Sei registrato come antenato nel pedigree di questo uccello'
-        },
-        ancestorLoopDetail: {
-            ja: '{name}の血統書にこの鳥が祖先として登録されています。',
-            en: 'This bird is listed as an ancestor in {name}\'s pedigree.',
-            de: 'Dieser Vogel ist im Stammbaum von {name} als Vorfahre aufgeführt.',
-            fr: 'Cet oiseau est listé comme ancêtre dans le pedigree de {name}.',
-            es: 'Esta ave está listada como ancestro en el pedigrí de {name}.',
-            it: 'Questo uccello è elencato come antenato nel pedigree di {name}.'
+        descendant: {
+            ja: '「{name}」はこの個体の子孫なので、親や祖先にはできません', en: '“{name}” is a descendant of this bird, so it cannot be its parent or ancestor', de: '„{name}“ ist ein Nachkomme dieses Vogels und kann daher nicht sein Vorfahre sein',
+            fr: '« {name} » est un descendant de cet oiseau et ne peut donc pas être son ancêtre', it: '“{name}” è un discendente di questo uccello, quindi non può esserne un antenato', es: '“{name}” es descendiente de esta ave, así que no puede ser su ancestro',
+            pt: '“{name}” é descendente desta ave, por isso não pode ser o seu ancestral', nl: '“{name}” is een nakomeling van deze vogel en kan dus geen voorouder zijn', id: '“{name}” adalah keturunan burung ini, jadi tidak bisa menjadi leluhurnya',
+            th: '“{name}” เป็นลูกหลานของนกตัวนี้ จึงเป็นบรรพบุรุษไม่ได้', tl: 'Inapo ng ibong ito si “{name}”, kaya hindi ito maaaring maging ninuno'
         }
-    },
-
-    _getLoopMsg(key, lang) {
-        const msgs = this._loopMessages[key];
-        return msgs ? (msgs[lang] || msgs['en']) : key;
     },
 
     /**
      * 親設定時の循環参照をチェック
      * @param {string|null} currentBirdId - 編集中の鳥ID（新規の場合はnull）
      * @param {string} parentId - 設定しようとしている親のID
-     * @param {string} parentType - 'sire' または 'dam'
-     * @returns {object|null} エラーがあれば {error: string, details: string}、なければnull
+     * @returns {object|null} エラーがあれば {error: string}、なければnull
      */
-    checkPedigreeLoop(currentBirdId, parentId, parentType) {
-        if (!parentId) return null;
-
-        const lang = (typeof LANG !== 'undefined') ? LANG : 'en';
-        const parentLabel = this._loopMessages.parentLabel[parentType]?.[lang] || parentType;
-
-        // 1. 自分自身を親に設定しようとしている
-        if (currentBirdId && currentBirdId === parentId) {
-            return {
-                error: this._getLoopMsg('selfAsParent', lang),
-                details: this._getLoopMsg('selfAsParentDetail', lang).replace('{parent}', parentLabel)
-            };
-        }
-
-        // 2. 自分の子孫を親に設定しようとしている（編集時のみ）
-        if (currentBirdId) {
-            const descendants = this.getAllDescendantIds(currentBirdId, new Set());
-            descendants.delete(currentBirdId);
-
-            if (descendants.has(parentId)) {
-                const parent = this.getBird(parentId);
-                const name = parent?.name || parentId;
-                return {
-                    error: this._getLoopMsg('descendantAsParent', lang),
-                    details: this._getLoopMsg('descendantAsParentDetail', lang).replace('{name}', name)
-                };
-            }
-        }
-
-        // 3. 選択した親の祖先に自分がいる
-        if (currentBirdId) {
-            const parentAncestors = this.getAllAncestorIds(parentId, new Set());
-            if (parentAncestors.has(currentBirdId)) {
-                const parent = this.getBird(parentId);
-                const name = parent?.name || parentId;
-                return {
-                    error: this._getLoopMsg('ancestorLoop', lang),
-                    details: this._getLoopMsg('ancestorLoopDetail', lang).replace('{name}', name)
-                };
-            }
-        }
-
+    checkPedigreeLoop(currentBirdId, parentId) {
+        if (!parentId || !currentBirdId) return null;
+        const message = key => ({ error: (this._loopMessages[key][LANG] || this._loopMessages[key].en).replace('{name}', () => this.getBird(parentId)?.name || parentId) });
+        if (currentBirdId === parentId) return message('self');
+        // 子孫の側から数えても、選んだ親の祖先から数えても、同じこと: どちらかの記録にしか無いつながりも見つける
+        if (this.getAllDescendantIds(currentBirdId, new Set()).has(parentId) || this.getAllAncestorIds(parentId, new Set()).has(currentBirdId)) return message('descendant');
         return null;
     },
 
-    /**
-     * 鳥の保存前に循環参照をチェック（addBird/updateBird用）
-     * @param {string|null} currentBirdId - 編集中の鳥ID
-     * @param {string|null} sireId - 父親ID
-     * @param {string|null} damId - 母親ID
-     * @returns {object|null} エラーがあれば {error: string, details: string}、なければnull
-     */
-    validatePedigree(currentBirdId, sireId, damId) {
-        const sireCheck = this.checkPedigreeLoop(currentBirdId, sireId, 'sire');
-        if (sireCheck) return sireCheck;
-
-        const damCheck = this.checkPedigreeLoop(currentBirdId, damId, 'dam');
-        if (damCheck) return damCheck;
-
-        return null;
+    /** 保存の前に、血統欄（親から曾祖父母まで）に自分自身や自分の子孫が居ないかを見る。居れば {error} */
+    validatePedigree(currentBirdId, pedigree) {
+        return Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null;
     },
 
     /** 登録済みの2羽の子の近交係数と警告の段階。計算は BreedingValidator の1か所 */
@@ -2543,6 +2452,11 @@ const BirdDB = {
             if (!imported || !imported.birds || !Array.isArray(imported.birds)) {
                 return { success: false, error: window.T?.import_invalid || 'Invalid data format' };
             }
+            // 個体の記録として読めないものがあれば、何番目かを知らせて1羽も足さない（以前はプログラムの英語のエラーが出た）
+            const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
+            const bad = imported.birds.findIndex(b => !isRecord(b) || !isRecord(b.genotype) || !['male', 'female', 'unknown'].includes(b.sex));
+            if (bad >= 0) return { success: false, error: `${window.T?.import_invalid || 'Invalid data format'} (birds #${bad + 1})` };
+            imported.birds.forEach(b => { if (!b.id) b.id = this.generateId(); });
             const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
             imported.birds = imported.birds.map(bird => this.migrateBird(bird));
 
@@ -2598,7 +2512,7 @@ const BirdDB = {
     importCSV(text) {
         const T = window.T || {}, rows = this.parseCSV(text);
         const names = { id: 'id', name: 'name', code: 'code', sex: 'sex', birthdate: 'birthDate', lineage: 'lineage', basecolor: 'colour', phenotype: 'colour', eyecolor: 'eyeColor', darkness: 'darkness', notes: 'notes' };
-        [['name', 'name'], ['code', 'code'], ['sex', 'sex'], ['birth_date', 'birthDate'], ['lineage', 'lineage'], ['notes', 'notes']].forEach(([key, field]) => { if (T[key]) names[T[key].toLowerCase()] = field; });
+        [['name', 'name'], ['code', 'code'], ['sex', 'sex'], ['birth_date', 'birthDate'], ['lineage', 'lineage'], ['reg_color', 'colour'], ['notes', 'notes']].forEach(([key, field]) => { if (T[key]) names[T[key].toLowerCase()] = field; });
         const columns = rows[0].map(h => names[h.trim().toLowerCase()] || null);
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
         const lower = v => String(v || '').trim().toLowerCase();

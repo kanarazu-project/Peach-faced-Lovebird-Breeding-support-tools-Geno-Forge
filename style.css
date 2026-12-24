@@ -1345,6 +1345,12 @@ textarea {
     overflow-y: auto;
 }
 
+/* 血統書: 枠の中だけを動かし、世代の選択と印刷のボタンはいつも見えるようにする */
+#pedigreeModal .modal-content { display: flex; flex-direction: column; }
+#pedigreeModal .modal-content > * { flex-shrink: 0; }
+#pedigreeModal #pedigreePreview { flex: 1 1 600px; min-height: 240px; margin: var(--space-sm) 0; }
+#pedigreePreview iframe { display: block; width: 100%; height: 100%; border: none; }
+
 .modal-large {
     max-width: 900px;
 }
@@ -1436,11 +1442,19 @@ textarea {
 /* ========================================
    TOAST NOTIFICATION
    ======================================== */
-.toast {
+#toasts {
     position: fixed;
     bottom: 6.5rem;   /* 家系図の画面の下に出ている「推論実行」を隠さない */
     pointer-events: none;
     right: var(--space-xl);
+    z-index: 10001;   /* 確認の窓より手前 */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-sm);
+}
+
+.toast {
     padding: var(--space-md) var(--space-lg);
     background: var(--bg-elevated);
     border: 1px solid var(--teal-glow);
@@ -1448,7 +1462,6 @@ textarea {
     color: var(--text-primary);
     font-size: 0.9rem;
     box-shadow: var(--shadow-card);
-    z-index: 2000;
     opacity: 0;
     transform: translateY(20px);
     transition: all var(--duration-normal) var(--ease-out);
@@ -1602,9 +1615,10 @@ footer p {
         justify-content: flex-start;
     }
     
-    .toast {
+    #toasts {
         left: var(--space-md);
         right: var(--space-md);
+        align-items: stretch;
     }
 }
 

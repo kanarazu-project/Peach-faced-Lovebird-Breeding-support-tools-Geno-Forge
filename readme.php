@@ -22,6 +22,8 @@ pre code{padding:0;background:none}
 table{width:100%;border-collapse:collapse;margin:1rem 0}
 th,td{border:1px solid #2a3545;padding:.5rem .75rem;text-align:left}
 th{background:#1a2535;color:#4ecdc4}
+table code{padding:0;background:none}
+@media(max-width:600px){body{padding:1rem}th,td{padding:.4rem;font-size:.85rem;overflow-wrap:anywhere}}
 tr:nth-child(even){background:rgba(255,255,255,.02)}
 ul,ol{padding-left:1.5rem}
 li{margin:.4rem 0}
