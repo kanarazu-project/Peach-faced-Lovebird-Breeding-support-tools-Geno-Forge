@@ -410,6 +410,17 @@ const base = process.env.BASE, ng = [];
       for (const [k, s, d] of [['sire', 'sire_sire', 'sire_dam'], ['dam', 'dam_sire', 'dam_dam']]) if (famT[s] && famT[d]) trios.push(['family template ' + k, famT[s], famT[d], famT[k]]);
       out.trios = trios.length; out.impossible = [];
       for (const [n, s, d, k] of trios) { const r = await ask(rec(s), rec(d), rec(k)); if (r.consistent !== true) out.impossible.push(n + ': ' + (r.loci || [r.error]).join('/') + ' ' + r.loci.map(l => [s, d, k].map(x => BirdDB.locusGenotype(x.genotype, l, x.sex) + ':' + rec(x).phenotype.baseColor).join(' × ')).join(' ')); }
+      out.tooYoung = trios.filter(([, s, d, k]) => k.birthDate && [s, d].some(x => x.birthDate && new Date(k.birthDate) - new Date(x.birthDate) < 180 * 86400000)).map(x => x[0]);
+      // 血統書: プレビュー・印刷・HTML は、選んだ世代の数で作る
+      const seen = [], G0 = PedigreeGenerator.generateHTML, o0 = window.open, c0 = HTMLAnchorElement.prototype.click;
+      PedigreeGenerator.generateHTML = function (id, opt) { seen.push((opt || {}).generations); return G0.call(this, id, opt); };
+      window.open = () => ({ document: { write() {}, close() {} } }); HTMLAnchorElement.prototype.click = function () {};
+      const pb = BirdDB.addBird({ name: '__ped__', sex: 'male', genotype: {} });
+      document.querySelector('input[name="pedigreeGen"][value="5"]').checked = true;
+      showPedigree(pb.id); printPedigree(); downloadPedigreeHTML(); closePedigreeModal();
+      document.querySelector('input[name="pedigreeGen"][value="3"]').checked = true;
+      PedigreeGenerator.generateHTML = G0; window.open = o0; HTMLAnchorElement.prototype.click = c0; BirdDB.deleteBird(pb.id);
+      out.pedGens = seen.join(',');
       // 旧い色名: 大文字小文字・ハイフン・旧称。グリーンどうし（スプリットなし）の子が、その色ならありえない
       const wild = sex => ({ sex, phenotype: { baseColor: 'green' }, genotype: wildOf(sex) });
       out.legacy = [];
@@ -433,6 +444,8 @@ const base = process.env.BASE, ng = [];
   if (ed.targets !== 'b,c,a,') ng.push(`家系図: 子を消すと推定対象が別の個体に替わる（${ed.targets}、b,c,a, のはず）`);
   if (ed.pedF !== '0.0625,0,0,0.0625') ng.push(`登録画面: 父の血統を直した後の近交係数が違う（${ed.pedF}、0.0625,0,0,0.0625 のはず）`);
   if (!(ed.trios >= 5 && (ed.impossible || ['?']).length === 0)) ng.push(`配布用サンプル・デモの親子が遺伝的にありえない（${ed.trios} 組中: ${(ed.impossible || []).join(' ; ')}）`);
+  if (!Array.isArray(ed.tooYoung) || ed.tooYoung.length) ng.push('配布用サンプル・デモの親子の誕生日が半年も離れていない: ' + (ed.tooYoung || []).join(', '));
+  if (ed.pedGens !== '5,5,5') ng.push(`血統書: プレビュー・印刷・HTML の世代の数が ${ed.pedGens}（5,5,5 のはず）`);
   if (!Array.isArray(ed.legacy) || ed.legacy.length) ng.push('infer.php: 旧い色名を正本の色キーに読まない: ' + (ed.legacy || []).join(', '));
   // 交配結果から子を個体として登録する: シナモン・INO を cis で持つオス × グリーンのメス。
   // グリーンの息子は ino・cinnamon が「不明」（スプリットかどうか見た目で分からない）、シナモンイノの娘は全座位を記録し Z の相が確定

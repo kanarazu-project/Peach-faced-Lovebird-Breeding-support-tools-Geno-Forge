@@ -120,22 +120,22 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 30,968 lines)
+### File List (17 files, 30,956 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 6,037 | Genetics calculation engine (SSOT) |
+| genetics.php | 6,047 | Genetics calculation engine (SSOT) |
 | style.css | 3,091 | All styles |
-| debug_test.php | 5,306 | Debug test suite |
+| debug_test.php | 5,310 | Debug test suite |
 | index.php | 2,399 | Main UI + JS constant injection |
-| birds.js | 2,536 | Bird DB + 72 demo specimens |
+| birds.js | 2,560 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,452 | PathFinder i18n (11 languages) |
 | planner.js | 1,265 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,068 | README i18n (11 languages) |
-| family.js | 1,535 | Family tree UI + Auto Populate |
+| family.js | 1,522 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,062 | Main application logic |
-| pedigree.js | 562 | Pedigree chart rendering |
+| app.js | 1,066 | Main application logic |
+| pedigree.js | 521 | Pedigree chart rendering |
 | guardian.js | 557 | Health assessment engine |
 | readme.php | 397 | README page |
 | infer.php | 193 | Genotype inference logic |
@@ -484,7 +484,7 @@ Before this, the match compared notation strings, so offspring carrying `+aq`, `
 
 Wild-type values are built from `LOCI` (`dd`, `vv`, `++`, `+W`). For confidence 50 the result also carries `alternatives` (e.g. `["Pi+","PiPi"]`). The estimator screen shows them as "One of two: Pi+ / PiPi" instead of "?".
 
-The pedigree certificate does not re-implement this rule. `GenotypeEstimator::pedigreeData()` precomputes the confidence for every colour × sex × locus, plus each darkness value for dark. `index.php` injects the result as `PEDIGREE_DATA`, and `pedigree.js` only looks it up. `scripts/pedigree-check` compares the lookup with `GenotypeEstimator::estimate()` across all colours, both sexes, every locus and all darkness values. Red eyes alone do not confirm INO, because fallow birds are red-eyed too.
+The pedigree certificate does not re-implement this rule. `GenotypeEstimator::pedigreeData()` precomputes the confidence for every colour × sex × locus, plus each darkness value for dark. `index.php` injects the result as `PEDIGREE_DATA`, and `pedigree.js` only looks it up. The certificate prints the recorded genotype (also when it is written only in the haplotypes). A locus recorded as unknown, or not recorded, shows `?` unless the phenotype fixes the genotype (`PEDIGREE_DATA.known`); it is never filled with the wild type. A record that disagrees with the phenotype is printed as recorded, but not as confirmed. `scripts/pedigree-check` compares the lookup with `GenotypeEstimator::estimate()` across all colours, both sexes, every locus and all darkness values. Red eyes alone do not confirm INO, because fallow birds are red-eyed too.
 
 ### In-app README (`readme.php`)
 

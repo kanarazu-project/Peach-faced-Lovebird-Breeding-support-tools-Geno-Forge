@@ -5815,6 +5815,8 @@ class GenotypeEstimator
      * - academic:   遺伝子型 → 学術表記（伴性メスのヘミ接合を含む）
      * - confidence: 色 → {male: [...], female: [...], darkness: {座位: {濃さ欄の値: 確信度}}}
      *               確信度は phenotypeConfidence() の結果（100 / 50 / 0）
+     * - known:      色 → {male: {座位: 遺伝子型}, female: {...}, darkness: {座位: {濃さ欄の値: 遺伝子型}}}
+     *               見た目から確定する（確信度 100 の）遺伝子型。野生型の座位は省く（JS は wild で補う）
      */
     public static function pedigreeData(): array
     {
@@ -5836,21 +5838,25 @@ class GenotypeEstimator
         }
 
         $estimator = new self();
-        $confidence = [];
+        $confidence = []; $known = [];
         foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
             $eye = $def['eye'] ?? 'black';
             $row = ['darkness' => []];
+            $sure = [];
             foreach (['male', 'female'] as $sex) {
-                $byLocus = [];
+                $byLocus = []; $sure[$sex] = [];
                 foreach ($estimator->estimate($sex, (string)$color, $eye, 'none')['loci'] ?? [] as $l) {
                     $byLocus[$l['locusKey']] = $l['confidence'];
+                    if ($l['confidence'] === 100 && $l['genotype'] !== $wild[$l['locusKey']][$sex]) $sure[$sex][$l['locusKey']] = $l['genotype'];
                 }
+                $sure[$sex] = (object)$sure[$sex];
                 $row[$sex] = array_map(fn($k) => $byLocus[$k] ?? 0, $loci);
             }
             // 濃さ欄で結果が変わる座位（ダーク）は、濃さ欄の値ごとに持つ
             foreach (self::DARKNESS_VALUES as $dk) {
                 foreach ($estimator->estimate('male', (string)$color, $eye, $dk)['loci'] ?? [] as $l) {
                     $row['darkness'][$l['locusKey']][$dk] = $l['confidence'];
+                    if ($l['confidence'] === 100) $sure['darkness'][$l['locusKey']][$dk] = $l['genotype'];
                 }
             }
             foreach ($row['darkness'] as $locus => $vals) {
@@ -5858,6 +5864,9 @@ class GenotypeEstimator
             }
             $row['darkness'] = (object)$row['darkness'];
             $confidence[$color] = $row;
+            // 濃さ欄で遺伝子型か確信度が変わる座位だけを持つ（どの値でも同じ遺伝子型に確定する座位は省く）
+            $sure['darkness'] = (object)array_filter($sure['darkness'] ?? [], fn($g) => count($g) < count(self::DARKNESS_VALUES) || count(array_unique($g)) > 1);
+            $known[$color] = $sure;
         }
 
         return [
@@ -5866,6 +5875,7 @@ class GenotypeEstimator
             'wild' => $wild,
             'academic' => $academic,
             'confidence' => $confidence,
+            'known' => $known,
         ];
     }
 

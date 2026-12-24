@@ -795,19 +795,6 @@ const FamilyMap = {
         return (position.startsWith('offspring_') ? (this.data.offspring || [])[parseInt(position.split('_')[1])] : this.data[position]) || null;
     },
 
-    /**
-     * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
-     * 欄名・ハプロタイプの読み方は BirdDB.locusGenotype と同じ
-     */
-    _recordedGenotype(bird, locus) {
-        const g = (bird && bird.genotype) || {}, d = GenoData.data() || {};
-        if ((g[d.recordUnknownLoci] || []).includes(locus)) return '';
-        const group = GenoData.linkageGroupOf(locus), store = group ? g[group] : null;
-        const keys = [locus, ...Object.keys(d.uiKeys || {}).filter(k => d.uiKeys[k] === locus)];
-        const written = keys.some(k => g[k]) || (store && Object.values(store).some(h => h && h[locus]));
-        return written ? BirdDB.locusGenotype(g, locus, bird.sex) : '';
-    },
-
     /** 入力欄に出ている値の控え { 欄の名前: 値 }。保存のとき、利用者が変えた欄だけを記録に反映するために使う */
     _formValues(form) {
         return Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.value]));
@@ -847,7 +834,7 @@ const FamilyMap = {
         setSelect(form.elements['bird_eyeColor'], pheno.eyeColor || 'black', pheno.eyeColor);
         // SSOT: genetics.phpのLOCI定義に準拠
         UI_GENOTYPE_LOCI.map(c => c.source).forEach(locus => {
-            const el = form.elements['geno_' + locus], v = bird ? this._recordedGenotype(bird, locus) : '';
+            const el = form.elements['geno_' + locus], v = bird ? BirdDB.recordedGenotype(bird, locus) : '';
             if (el) el.value = [...el.options].some(o => o.value === v) ? v : '';
         });
         this._shownValues = isNew ? null : this._formValues(form);
@@ -958,7 +945,7 @@ const FamilyMap = {
         // 連鎖群の値をハプロタイプにだけ持つ記録は、捨てる前に、触っていない座位の値を座位の欄へ写す
         const groups = [...new Set(touched.map(l => GenoData.linkageGroupOf(l)).filter(Boolean))];
         groups.forEach(g => (GenoData.linkageLoci(g) || []).filter(l => !touched.includes(l)).forEach(l => {
-            const v = this._recordedGenotype(prev, l);
+            const v = BirdDB.recordedGenotype(prev, l);
             if (v) genotype[l] = v;
         }));
         touched.forEach(l => { uiKeysOf(l).forEach(k => { delete genotype[k]; }); delete genotype[l]; if (now['geno_' + l]) genotype[l] = now['geno_' + l]; });
@@ -971,7 +958,7 @@ const FamilyMap = {
         // 「確かめた野生型」とは限らないので（家族推定も羽色から読む）、その座位を不明として一覧を作る
         const key = d.recordUnknownLoci;
         if (Array.isArray(old[key]) || (prev && prev.fromDB)) {
-            const was = Array.isArray(old[key]) ? old[key] : loci.filter(l => GenoData.isWild(l, this._recordedGenotype(prev, l)));
+            const was = Array.isArray(old[key]) ? old[key] : loci.filter(l => GenoData.isWild(l, BirdDB.recordedGenotype(prev, l)));
             genotype[key] = loci.filter(l => (touched.includes(l) ? !now['geno_' + l] : was.includes(l)));
         }
         bird.genotype = genotype;

@@ -646,6 +646,11 @@ function deleteBird(id) {
 // ========================================
 let currentPedigreeBirdId = null;
 
+/** 画面で選んだ世代の数。プレビュー・印刷・HTML で同じ値を使う（以前は印刷と HTML だけ、いつも4世代だった） */
+function pedigreeGenerations() {
+    return parseInt(document.querySelector('input[name="pedigreeGen"]:checked')?.value || '3', 10);
+}
+
 function showPedigree(birdId) {
     currentPedigreeBirdId = birdId;
     const modal = document.getElementById('pedigreeModal');
@@ -653,8 +658,7 @@ function showPedigree(birdId) {
     
     if (!modal || !preview) return;
     
-    const gen = document.querySelector('input[name="pedigreeGen"]:checked')?.value || '3';
-    const html = PedigreeGenerator.generateHTML(birdId, { generations: parseInt(gen) });
+    const html = PedigreeGenerator.generateHTML(birdId, { generations: pedigreeGenerations() });
     
     if (html) {
         preview.innerHTML = `<iframe srcdoc="${escapeHtml(html)}" style="width:100%;height:600px;border:none;"></iframe>`;
@@ -671,13 +675,13 @@ function closePedigreeModal() {
 
 function printPedigree() {
     if (currentPedigreeBirdId) {
-        PedigreeGenerator.print(currentPedigreeBirdId);
+        PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });
     }
 }
 
 function downloadPedigreeHTML() {
     if (currentPedigreeBirdId) {
-        PedigreeGenerator.downloadHTML(currentPedigreeBirdId);
+        PedigreeGenerator.downloadHTML(currentPedigreeBirdId, { generations: pedigreeGenerations() });
     }
 }
 
@@ -763,7 +767,7 @@ function downloadImportTemplate(format) {
             name: 'サンプル太郎',
             code: 'M001',
             sex: 'male',
-            birthDate: '2024-01-15',
+            birthDate: '2022-01-15',
             lineage: 'Sample Line A',
             observed: { baseColor: 'darkgreen', eyeColor: 'black', darkness: 'sf' },
             genotype: { parblue: '++', ino: '++', dark: 'Dd', opaline: '++', cinnamon: '++', pied_rec: '++' },
@@ -774,7 +778,7 @@ function downloadImportTemplate(format) {
             name: 'サンプル花子',
             code: 'F001',
             sex: 'female',
-            birthDate: '2024-02-20',
+            birthDate: '2022-02-20',
             lineage: 'Sample Line A',
             observed: { baseColor: 'aqua', eyeColor: 'black', darkness: 'none' },
             genotype: { parblue: 'aqaq', ino: '+W', dark: 'dd', opaline: '+W', cinnamon: '+W', pied_rec: '++' },

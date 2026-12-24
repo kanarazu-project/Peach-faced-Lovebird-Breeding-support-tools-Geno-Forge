@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 血統書（pedigree.js）の確信度が、正本（genetics.php GenotypeEstimator::estimate()）と全件一致するかを検査する。
+# 血統書（pedigree.js）の確信度と、見た目から確定する遺伝子型が、正本（genetics.php GenotypeEstimator::estimate()）と全件一致するかを検査する。
 # pedigree.js は PEDIGREE_DATA を引くだけなので、表の作り方か引き方が崩れたらここで落ちる。
 # 対象: 全色 × オス/メス × 全座位 × 濃さ欄（none/sf/df/unknown/未入力）。1件でも食い違えば NG・終了コード 1。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -13,7 +13,7 @@ foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     foreach (["male", "female"] as $sex) {
         foreach (["none", "sf", "df", "unknown", ""] as $dk) {
             foreach ($e->estimate($sex, (string)$color, $def["eye"] ?? "black", $dk === "" ? "none" : $dk)["loci"] ?? [] as $l) {
-                $expect[] = [(string)$color, $sex, $dk, $l["locusKey"], $l["confidence"]];
+                $expect[] = [(string)$color, $sex, $dk, $l["locusKey"], $l["confidence"], $l["confidence"] === 100 ? $l["genotype"] : ""];
             }
         }
     }
@@ -29,10 +29,16 @@ const ctx = { PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);
 let bad = 0;
-for (const [color, sex, darkness, locus, want] of d.expect) {
+for (const [color, sex, darkness, locus, want, genotype] of d.expect) {
   const got = ctx.PG.phenotypeConfidence({ baseColor: color, darkness }, locus, sex);
   if (got !== want) {
     if (bad < 20) console.log(`NG   pedigree-check: ${color}/${sex}/darkness=${darkness || '(未入力)'}/${locus}: php=${want} js=${got}`);
+    bad++;
+  }
+  // 見た目から確定する遺伝子型も、正本の推定と同じ（確定しなければ空）
+  const known = ctx.PG.knownGenotype({ baseColor: color, darkness }, locus, sex);
+  if (known !== genotype) {
+    if (bad < 20) console.log(`NG   pedigree-check: ${color}/${sex}/darkness=${darkness || '(未入力)'}/${locus}: 確定する遺伝子型 php=${genotype || 'なし'} js=${known || 'なし'}`);
     bad++;
   }
 }

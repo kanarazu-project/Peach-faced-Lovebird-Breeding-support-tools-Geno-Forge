@@ -30,7 +30,7 @@ genetics.php（正本）
 | COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS / COLOR_PART_LABELS | AgapornisLoci の各メソッド・定数 |
 | GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI | AgapornisLoci::GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI |
 | LINKAGE_GROUPS / RECOMBINATION_RATES / INDEPENDENT_LOCI | AgapornisLoci の同名定数 |
-| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・野生型・学術表記・確信度表） |
+| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・野生型・学術表記・確信度表・見た目から確定する遺伝子型） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData()（下記） |
 | LINKED_CROSS_TABLE | GeneticsCalculator::linkedCrossTable()（連鎖する組 → 父のハプロタイプの組 → 母のハプロタイプ（伴性は1本）→ 性別ごとの子の遺伝子型の組。calcZLinkedV7 / calcAutosomal1V7 で組換え率込み。JS は GenoData.linkedProbability で引く） |
 | CROSS_TABLE | GeneticsCalculator::crossTable()（座位 → 父の遺伝子型 → 母の遺伝子型 → 性別ごとの子の分布。calculateOffspring を1座位ずつ走らせて集計。JS は GenoData.cross / crossProbability で引く） |
@@ -66,7 +66,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 名指しの照合 | `scripts/route-check`（セッションの開始時・pre-commit・agent-check） | 実在する Skill が CLAUDE.md で名指しされ、経路表 .claude/skill-routes.tsv に登録され、名指しの語が経路でも同じ Skill に一致するか。実在する docs/*.md がどれも CLAUDE.md から名指しされているか |
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / inject-* | JS の率の直書き、注入の欠落 |
-| 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度と PHP の phenotypeConfidence（全色 × 性別 × 座位 × 濃さ欄） |
+| 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり。ダークとバイオレットが紛れる見た目の個体がいる家系は、2座位を1組で数え上げる。子のいない家系図で対象のいない側の記録が矛盾する例と、性別不明の個体（オス・メスの家系図を半々で混ぜ、記録のアレルの数で性別を決める）の例を含む）・繁殖計画の再現（全目標）・座位ごとの遺伝様式（出典の本文から書いた表 `REF_MODES` と、本番が遺伝子型に当てた見た目の突き合わせ）・連鎖の相の推定（乱数 500 例。親と子の記録から、順序つきの染色体の組を数え上げる）・記録の種類（手入力・「不明」の一覧つきの登録データ・一覧なしの旧い登録データ）を混ぜた家系推定・相の確率を記録した親の交配（連鎖する組の中の不明の座位をホモで埋め、記録の確率を残りの座位の並べ方へまとめ直す例を含む）・記録の「不明」の座位を羽色から読む交配（約 70 色。参照は出典の様式の表から「同じ見た目で変異アレルが最も少ない遺伝子型」を作り、本番からは色キーだけを受け取る。INO が隠すダーク（REF_HIDDEN_BY_INO）と、グリーン系で紛れるダーク・バイオレットの組（REF_LOOKALIKES、pp.554–555）は出典から書いた規則で、読み方と前提の申告を照合する）・見た目からの推定（GenotypeEstimator。参照は座位ごとに同じ見た目の遺伝子型の集合を作り、確信度 100 は候補1つ、50 は候補2つと一致することを確かめる。0 は候補2つ以上なら可。候補1つなのに 0 の座位は数えて表示する） |
 | ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。genetics.php・テスト・検証系を変えて main に push すると CI（.github/workflows/mutation.yml）が全量を4つのジョブ（--shard 1/4〜4/4）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check は `--targets` で、書き換える箇所がちょうど1つずつあるかだけを確かめる） | genetics.php の写しに誤りを107種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、guardian.js の INO 型、planner.js の目標・ino/pld の区別・確率（PHP の calculateOffspring と照合）、genodata.js の引き方 |

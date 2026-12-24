@@ -1648,6 +1648,19 @@ const BirdDB = {
     },
 
     /**
+     * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
+     * 欄名・ハプロタイプ・旧形式の読み方は locusGenotype と同じ。家系図の入力欄と血統書が使う
+     */
+    recordedGenotype(bird, locus) {
+        const g = (bird && bird.genotype) || {}, d = GenoData.data() || {};
+        if ((this.unknownLoci(bird) || []).includes(locus)) return '';
+        const group = GenoData.linkageGroupOf(locus), store = group ? g[group] : null;
+        const keys = [locus, ...[d.uiKeys, d.plannerSlrKeys].flatMap(m => Object.keys(m || {}).filter(k => m[k] === locus))];
+        const written = keys.some(k => g[k] || (g._legacy || {})[k]) || (store && Object.values(store).some(h => h && h[locus]));
+        return written ? this.locusGenotype(g, locus, bird.sex) : '';
+    },
+
+    /**
      * 登録画面の入力から記録を作る。known は座位 → 遺伝子型（入力した座位だけ）、unknown は「不明」の座位。
      * 不明の座位は野生型を仮に入れ、一覧に残す（記録を読む側は一覧で見分ける）。
      * 羽色: colour を選んだならそれ（記録した遺伝子型と合わなければ reg_color_conflict）。選ばなければ遺伝子型から導く
@@ -2167,11 +2180,14 @@ const BirdDB = {
         // 色キーを組み立てる（SSOT: 規則は GENOTYPE_DATA.colorKey。genetics.php が色の定義から導く）
         const rules = (GenoData.data() || {}).colorKey;
         if (!rules) return this.getColorLabel('');
+        // 座位の値は locusGenotype で読む（以前は座位の欄だけを見ていて、ハプロタイプにだけ書かれたシナモンなどが色名から落ちた）
+        const flat = {};
+        Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(geno, l, sex); });
         // 1. 定義済みの色: 署名（座位ごとの見た目、LOCI の順）で正本の色キーを引く
-        const key = this.colorKeyOf(geno);
+        const key = this.colorKeyOf(flat);
         if (key) return this.getColorLabel(key);
         // 2. 定義に無い組み合わせ: PHP の generateColorName と同じ表（GENOTYPE_DATA.colorName）で名前を作る
-        return this.composeColorName(geno, (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en');
+        return this.composeColorName(flat, (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en');
     },
 
     /**
@@ -2228,22 +2244,30 @@ const BirdDB = {
         return colorKey || '?';
     },
 
+    /**
+     * 祖先の木（generations は本鳥を含む世代の数）。登録済みの個体は自分の記録からたどり、記録に無い祖先は、子孫の血統欄に書かれた ID を使う。
+     * 名前の分からない個体の先に祖先が書かれていれば、間は {blank: true} にして先へ進む
+     * （以前は、登録されていない父や空欄の父の先で打ち切り、手で入力した祖父母が血統書に出なかった）
+     */
     getAncestors(id, generations = 3) {
         const bird = this.getBird(id);
         if (!bird) return null;
-
-        const buildTree = (b, gen) => {
-            if (!b || gen <= 0) return null;
-            const sire = b.pedigree?.sire ? this.getBird(b.pedigree.sire) : null;
-            const dam = b.pedigree?.dam ? this.getBird(b.pedigree.dam) : null;
-            return {
-                bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed },
-                sire: sire ? buildTree(sire, gen - 1) : (b.pedigree?.sire ? { id: b.pedigree.sire } : null),
-                dam: dam ? buildTree(dam, gen - 1) : (b.pedigree?.dam ? { id: b.pedigree.dam } : null)
+        const under = (p, side) => Object.fromEntries(Object.entries(p).filter(([k, v]) => v && k.startsWith(side + '_')).map(([k, v]) => [k.slice(side.length + 1), v]));
+        // hints: 子孫の血統欄のうち、この個体の祖先にあたる部分
+        const build = (id, sex, hints, gen) => {
+            if (gen <= 0 || (!id && !Object.keys(hints).length)) return null;
+            const b = id ? this.getBird(id) : null, own = (b && b.pedigree) || {};
+            const next = side => {
+                const parent = own[side] || hints[side] || null;
+                const inherited = !own[side] || !hints[side] || own[side] === hints[side] ? under(hints, side) : {};
+                const mine = Object.fromEntries(Object.entries(under(own, side)));
+                return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1);
             };
+            const parents = { sire: next('sire'), dam: next('dam') };
+            if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed }, ...parents };
+            return id ? { id, sex, ...parents } : { blank: true, sex, ...parents };
         };
-
-        return buildTree(bird, generations);
+        return build(bird.id, bird.sex, {}, generations);
     },
 
     getOffspring(id) {

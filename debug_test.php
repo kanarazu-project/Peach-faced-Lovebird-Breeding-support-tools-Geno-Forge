@@ -3168,6 +3168,10 @@ if ($runTests) {
             'wild dark dd' => ($d['wild']['dark']['male'] ?? null) === 'dd',
             'academic inoW' => ($d['academic']['inoW'] ?? null) === 'Z^ino/W',
             'academic covers GENOTYPE_OPTIONS' => !$missing,
+            // 見た目から確定する遺伝子型: 野生型は省き、濃さ欄の表は、濃さ欄で変わる座位（ダークか、紛れる見た目のバイオレット）だけを持つ
+            'known: lutino hen inoW, wild types left out' => (array)$d['known']['lutino']['female'] === ['ino' => 'inoW'] && (array)$d['known']['green']['male'] === [],
+            'known: darkness table only where it matters' => (array)$d['known']['aqua']['darkness'] === ['dark' => ['none' => 'dd', 'sf' => 'Dd', 'df' => 'DD', 'unknown' => 'dd']]
+                && (array)$d['known']['lutino']['darkness'] === ['dark' => ['sf' => 'Dd', 'df' => 'DD']],
             'lutino dark depends on darkness' => (((array)$d['confidence']['lutino']['darkness'])['dark']['sf'] ?? null) === 100
                 && (((array)$d['confidence']['lutino']['darkness'])['dark']['none'] ?? null) === 0,
         ];

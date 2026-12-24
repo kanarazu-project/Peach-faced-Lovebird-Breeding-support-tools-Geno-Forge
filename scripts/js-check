@@ -32,6 +32,7 @@ command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r 'require "genetics.php"; echo json_encode(["COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
+  "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),
   "PCT_CASES" => array_map(fn($p) => [$p, GeneticsCalculator::displayPercent($p * 100)], [0, 1e-13, 0.000488, 0.0004999, 0.0005, 0.00051, 0.1194, 0.5, 0.9994, 0.9995, 0.99999, 1 - 1e-13, 1]),
   "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
@@ -104,14 +105,14 @@ const consts = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), root = proc
 const ctx = { ...consts, window: { T: {} }, document: { getElementById() { return null; } },
               console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
-for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
-vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$H = HealthGuardian; this.$P = BreedingPlanner;', ctx);
+for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
+vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$H = HealthGuardian; this.$P = BreedingPlanner; this.$C = PedigreeGenerator;', ctx);
 const D = consts.GENOTYPE_DATA, ng = []; let n = 0;
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
 // 0. 検査の文脈は画面と同じ定数を持つ（T は言語ごとの辞書で、文脈は window.T を持つ）
 {
   const injected = [...fs.readFileSync(`${root}/index.php`, 'utf8').matchAll(/^\s*const ([A-Z][A-Z_0-9]*) = <\?=/gm)].map(m => m[1]).filter(c => c !== 'T');
-  const src = ['genodata.js', 'guardian.js', 'birds.js', 'planner.js'].map(f => fs.readFileSync(`${root}/${f}`, 'utf8')).join('\n');
+  const src = ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js'].map(f => fs.readFileSync(`${root}/${f}`, 'utf8')).join('\n');
   const used = injected.filter(c => new RegExp(`\\b${c}\\b`).test(src));
   check(injected.length >= 10 && used.length >= 5, `js-check の文脈: index.php の注入する定数を読めていない（${injected.length} 個、JS が使うもの ${used.length} 個）`);
   for (const c of used) check(consts[c] !== undefined, `js-check の文脈に、画面が注入する定数 ${c} が無い（この定数を前提にした分岐を検査できない）`);
@@ -475,6 +476,60 @@ else {
   }
   check(plans >= 8 && varied >= 4, `planner 組の順: 照合の対象が足りない（計画 ${plans}、確率の違う組を含む ${varied}）`);
   [B.getAllBirds, B.getBird] = keep;
+}
+// 12d. 血統書: 書く遺伝子型は記録（ハプロタイプにだけ書かれた値も）と同じ。「不明」・未記入の座位を野生型で埋めない。見た目と違う記録を「確定」と書かない
+{
+  const B = ctx.$B, C = ctx.$C, G = ctx.$G, loci = Object.keys(D.loci), key = D.recordUnknownLoci, short = x => JSON.stringify(x);
+  const cert = b => C.calculateLocusConfidences(b);
+  let demo = 0, haploOnly = 0;
+  for (const b of B.generateDemoBirds().filter(x => !(B.unknownLoci(x) || []).length)) {
+    const c = cert(b); demo++;
+    for (const l of loci) {
+      if (b.genotype[l] === undefined && !G.isWild(l, B.locusGenotype(b.genotype, l, b.sex))) haploOnly++;
+      check(c[l].alleles === B.locusGenotype(b.genotype, l, b.sex), `血統書 デモ ${b.name} の ${l}: ${c[l].alleles}・${c[l].display}（記録 ${B.locusGenotype(b.genotype, l, b.sex)}）`);
+    }
+  }
+  check(demo > 40 && haploOnly > 20, `血統書: 照合の対象が足りない（デモ ${demo} 羽、ハプロタイプにだけ書かれた変異 ${haploOnly}）`);
+  // 全色 × 雌雄: 全座位が不明でも、書く遺伝子型は見た目から確定するものだけ。色どおりの記録なら全座位が記録どおり
+  const byLook = { confirmed: 0, open: 0 };
+  for (const colour of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male', 'female']) {
+    const observed = { baseColor: colour, darkness: 'none' }, wild = Object.fromEntries(loci.map(l => [l, G.wildGenotype(l, sex)])), flat = { ...wild, ...G.colorGenotype(colour, sex) };
+    const unknown = cert({ sex, observed, genotype: { ...wild, [key]: loci } }), full = cert({ sex, observed, genotype: { ...flat, [key]: [] } });
+    for (const l of loci) {
+      const sure = unknown[l].confidence === 100;
+      byLook[sure ? 'confirmed' : 'open']++;
+      check(sure ? unknown[l].alleles === flat[l] : unknown[l].alleles === '' && unknown[l].academic === '?', `血統書 ${colour}/${sex}（全座位が不明）の ${l}: ${short(unknown[l])}`);
+      check(full[l].alleles === flat[l] && full[l].confidence >= 80, `血統書 ${colour}/${sex}（色どおりの記録）の ${l}: ${short(full[l])}（${flat[l]}）`);
+    }
+  }
+  check(byLook.confirmed > 3000 && byLook.open > 3000, `血統書: 見た目から確定 ${byLook.confirmed}・しない ${byLook.open}`);
+  // 見た目（ルチノー）と違う記録（ino が野生型と確かめた）: 記録を書くが、確定とは書かない。未記入なら見た目から書く
+  const hen = { sex: 'female', observed: { baseColor: 'lutino', darkness: 'none' } }, w = G.wildGenotype('ino', 'female'), lut = G.colorGenotype('lutino', 'female').ino;
+  const clash = cert({ ...hen, genotype: { ino: w, [key]: [] } }).ino, empty = cert({ ...hen, genotype: {} }).ino;
+  check(clash.alleles === w && clash.source !== 'phenotype' && clash.confidence < 100, `血統書 見た目と違う記録: ${short(clash)}`);
+  check(empty.alleles === lut && empty.confidence === 100, `血統書 遺伝子型の記録が無いルチノーのメス: ${short(empty)}`);
+  // 定義に無い組み合わせの色名: ハプロタイプにだけ書かれた変異も、座位の欄に書かれたときと同じ名前になる
+  let named = 0;
+  for (const b of B.generateDemoBirds()) {
+    const flat = Object.fromEntries(loci.map(l => [l, B.locusGenotype(b.genotype, l, b.sex)]));
+    if (!B.colorKeyOf(flat)) named++;
+    check(B.calculatePhenotype(b.genotype, b.sex) === B.calculatePhenotype(flat, b.sex), `色名 ${b.name}: ${B.calculatePhenotype(b.genotype, b.sex)}（座位の欄なら ${B.calculatePhenotype(flat, b.sex)}）`);
+  }
+  check(named >= 3, `色名: 定義に無い組み合わせの個体が ${named} 羽しかいない`);
+  // 血統図: 登録されていない父・空欄の母の先に書いた祖先も出る。世代の数は選んだとおり。登録済みの父の記録が、子の古い写しより優先
+  const keep = B.getBird, db = {};
+  B.getBird = id => db[id] || null;
+  db.k = { id: 'k', name: 'K', sex: 'male', pedigree: { sire: 'ext', sire_sire: 'GF', dam: null, dam_dam: 'GM', dam_dam_dam: 'GGM' } };
+  db.j = { id: 'j', name: 'J', sex: 'male', pedigree: { sire: 'reg', sire_sire: 'stale', sire_sire_sire: 'staler' } };
+  db.reg = { id: 'reg', name: 'REG', sex: 'male', pedigree: { sire: 'now' } };
+  const idOf = x => (x ? (x.bird || x).id || null : undefined), t = B.getAncestors('k', 5), u = B.getAncestors('j', 5);
+  check(idOf(t.sire) === 'ext' && idOf(t.sire.sire) === 'GF' && t.dam.blank === true && idOf(t.dam.dam) === 'GM' && idOf(t.dam.dam.dam) === 'GGM', `血統図 手で入力した祖先: ${short(t)}`);
+  check(idOf(u.sire) === 'reg' && idOf(u.sire.sire) === 'now' && !u.sire.sire.sire, `血統図 古い写し: ${short(u)}`);
+  for (const gen of [3, 4, 5]) {
+    const html = C.renderPedigreeTree(B.getAncestors('k', gen), gen, C.getLabels('en'), 'en'), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
+    check(cols === gen && nodes === 2 ** gen - 1 && html.includes('>GF<') && html.includes('>GM<') && html.includes('>GGM<') === gen > 3, `血統図 ${gen} 世代: 列 ${cols}・枠 ${nodes}`);
+  }
+  B.getBird = keep;
 }
 // 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）
 {

@@ -83,7 +83,7 @@ const PedigreeGenerator = {
      */
     toAcademicFormat(locusKey, alleles) {
         const data = this.data();
-        if (!alleles) return data ? (data.academic[data.wild[locusKey]?.male] || '') : '';
+        if (!alleles) return '?';
         return (data && data.academic[alleles]) || alleles;
     },
 
@@ -96,24 +96,16 @@ const PedigreeGenerator = {
      */
     calculateLocusConfidences(bird) {
         const result = {};
-        const geno = bird.genotype || {};
-        const sex = bird.sex;
-        const loci = this.getLoci();
-        
-        for (const locus of loci) {
-            const alleles = geno[locus] || this.getDefaultAllele(locus, sex);
-            const academic = this.toAcademicFormat(locus, alleles);
-            const { confidence, source } = this.inferConfidence(bird, locus);
-
+        for (const locus of this.getLoci()) {
+            const { alleles, confidence, source } = this.readLocus(bird, locus);
             result[locus] = {
                 alleles,
-                academic,
+                academic: this.toAcademicFormat(locus, alleles),
                 confidence,
                 source,
                 display: this.formatConfidenceDisplay(confidence, source)
             };
         }
-
         return result;
     },
 
@@ -127,27 +119,32 @@ const PedigreeGenerator = {
     },
 
     /**
-     * 確度推論
+     * 血統書に書く、その座位の遺伝子型と確度。記録（BirdDB.recordedGenotype。ハプロタイプにだけ書かれた値も読む）と見た目を突き合わせる:
+     *   見た目から確定し、記録と同じか、記録が無い → その遺伝子型・見た目から確定
+     *   記録がある（野生型は、「不明」の一覧を持つ記録のときだけ「確かめた野生型」）→ 記録の遺伝子型・80%。見た目と違うときも「確定」と書かない
+     *   どちらも無い → 遺伝子型は空（? と書く。野生型で埋めない）。見た目で2通りまで絞れれば 50
+     * 以前は座位の欄だけを読み、無ければ野生型で埋めていて、ルチノーのメスを「+/W・見た目から確定」と書いていた
      */
-    inferConfidence(bird, locus) {
-        const geno = bird.genotype || {};
-        const observed = bird.observed || {};
-        const alleles = geno[locus];
-        
-        // 表現型から確定（100）または2通りまで絞れる（50）
-        const phenoConfidence = this.phenotypeConfidence(observed, locus, bird.sex);
-        if (phenoConfidence > 0) {
-            return { confidence: phenoConfidence, source: 'phenotype' };
-        }
-        
-        // 遺伝子型が設定されている
-        if (alleles && !this.isWildType(locus, alleles)) {
-            return { confidence: 80, source: 'manual' };
-        }
-        
-        return { confidence: 0, source: 'unknown' };
+    readLocus(bird, locus) {
+        const recorded = BirdDB.recordedGenotype(bird, locus), observed = bird.observed || {};
+        const pheno = this.phenotypeConfidence(observed, locus, bird.sex);
+        const known = this.knownGenotype(observed, locus, bird.sex);
+        const definite = !!recorded && (!this.isWildType(locus, recorded) || !!BirdDB.unknownLoci(bird));
+        if (known && (known === recorded || !definite)) return { alleles: known, confidence: 100, source: 'phenotype' };
+        if (definite) return { alleles: recorded, confidence: 80, source: 'manual' };
+        if (pheno > 0 && !known) return { alleles: '', confidence: pheno, source: 'phenotype' };
+        return { alleles: recorded, confidence: 0, source: 'unknown' };
     },
-    
+
+    /** 見た目から確定する遺伝子型（確信度 100 のとき）。確定しなければ ''。表は PEDIGREE_DATA.known（genetics.php が作る） */
+    knownGenotype(observed, locus, sex) {
+        if (this.phenotypeConfidence(observed, locus, sex) !== 100) return '';
+        const row = this.data().known[observed.baseColor] || {};
+        const byDarkness = (row.darkness || {})[locus];
+        if (byDarkness) return byDarkness[String(observed.darkness || '').toLowerCase()] || byDarkness.none;
+        return (row[sex === 'female' ? 'female' : 'male'] || {})[locus] || this.getDefaultAllele(locus, sex);
+    },
+
     /**
      * 野生型かどうか判定
      */
@@ -225,7 +222,7 @@ const PedigreeGenerator = {
 <html lang="${lang}">
 <head>
     <meta charset="UTF-8">
-    <title>${labels.title} - ${bird.name}</title>
+    <title>${labels.title} - ${this.escapeHtml(bird.name)}</title>
     <style>${this.getStyles()}</style>
 </head>
 <body>
@@ -249,7 +246,7 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.sex}</span>
-                    <span class="info-value">${bird.sex === 'male' ? labels.male : labels.female}</span>
+                    <span class="info-value">${bird.sex === 'male' ? labels.male : bird.sex === 'female' ? labels.female : labels.unknown}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.birthDate}</span>
@@ -321,8 +318,8 @@ const PedigreeGenerator = {
     renderPedigreeTree(tree, maxGen, labels, lang) {
         if (!tree) return `<div class="no-data">${labels.noAncestors}</div>`;
 
-        const renderNode = (node, position) => {
-            if (!node) return `<div class="pedigree-node empty">-</div>`;
+        const renderNode = (node) => {
+            if (!node || node.blank) return `<div class="pedigree-node empty">-</div>`;
             const data = node.bird || node;
             const name = data.name || labels.unknown;
             const code = data.code || data.id || '';
@@ -336,55 +333,15 @@ const PedigreeGenerator = {
             </div>`;
         };
 
-        if (maxGen >= 4) {
-            return `<div class="pedigree-4gen">
-                <div class="gen-col gen-0">
-                    <div class="gen-label">${labels.subject}</div>
-                    ${renderNode(tree.bird, 'subject')}
-                </div>
-                <div class="gen-col gen-1">
-                    <div class="gen-label">${labels.parents}</div>
-                    ${renderNode(tree.sire, 'sire')}
-                    ${renderNode(tree.dam, 'dam')}
-                </div>
-                <div class="gen-col gen-2">
-                    <div class="gen-label">${labels.grandparents}</div>
-                    ${renderNode(tree.sire?.sire, 'sire_sire')}
-                    ${renderNode(tree.sire?.dam, 'sire_dam')}
-                    ${renderNode(tree.dam?.sire, 'dam_sire')}
-                    ${renderNode(tree.dam?.dam, 'dam_dam')}
-                </div>
-                <div class="gen-col gen-3">
-                    <div class="gen-label">${labels.greatGrandparents}</div>
-                    ${renderNode(tree.sire?.sire?.sire, 'sss')}
-                    ${renderNode(tree.sire?.sire?.dam, 'ssd')}
-                    ${renderNode(tree.sire?.dam?.sire, 'sds')}
-                    ${renderNode(tree.sire?.dam?.dam, 'sdd')}
-                    ${renderNode(tree.dam?.sire?.sire, 'dss')}
-                    ${renderNode(tree.dam?.sire?.dam, 'dsd')}
-                    ${renderNode(tree.dam?.dam?.sire, 'dds')}
-                    ${renderNode(tree.dam?.dam?.dam, 'ddd')}
-                </div>
-            </div>`;
-        }
-
-        return `<div class="pedigree-3gen">
-            <div class="gen-col gen-0">
-                <div class="gen-label">${labels.subject}</div>
-                ${renderNode(tree.bird, 'subject')}
-            </div>
-            <div class="gen-col gen-1">
-                <div class="gen-label">${labels.parents}</div>
-                ${renderNode(tree.sire, 'sire')}
-                ${renderNode(tree.dam, 'dam')}
-            </div>
-            <div class="gen-col gen-2">
-                <div class="gen-label">${labels.grandparents}</div>
-                ${renderNode(tree.sire?.sire, 'sire_sire')}
-                ${renderNode(tree.sire?.dam, 'sire_dam')}
-                ${renderNode(tree.dam?.sire, 'dam_sire')}
-                ${renderNode(tree.dam?.dam, 'dam_dam')}
-            </div>
+        // 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる（世代の数は画面の選択どおり。以前は5世代を選んでも4世代しか出なかった）
+        const titles = [labels.subject, labels.parents, labels.grandparents, labels.greatGrandparents, labels.greatGreatGrandparents];
+        const columns = [[tree]];
+        while (columns.length < Math.min(maxGen, titles.length)) columns.push(columns[columns.length - 1].flatMap(n => [n?.sire, n?.dam]));
+        return `<div class="pedigree-${columns.length}gen">${columns.map((nodes, i) => `
+            <div class="gen-col gen-${i}">
+                <div class="gen-label">${titles[i]}</div>
+                ${nodes.map(renderNode).join('')}
+            </div>`).join('')}
         </div>`;
     },
 
@@ -414,6 +371,7 @@ const PedigreeGenerator = {
             parents: 'Parents',
             grandparents: 'Grandparents',
             greatGrandparents: 'Great-Grandparents',
+            greatGreatGrandparents: 'Great-Great-Grandparents',
             notes: 'Notes',
             noNotes: 'No notes',
             noAncestors: 'No ancestor data',
@@ -442,6 +400,7 @@ const PedigreeGenerator = {
             parents: '両親',
             grandparents: '祖父母',
             greatGrandparents: '曽祖父母',
+            greatGreatGrandparents: '高祖父母',
             notes: '備考',
             noNotes: '備考なし',
             noAncestors: '祖先データなし',
@@ -477,7 +436,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .confidence.confirmed { color: #276749; font-weight: 600; }
 .confidence.estimated { color: #975a16; }
 .confidence.unknown { color: #c53030; }
-.pedigree-4gen, .pedigree-3gen { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
+.pedigree-5gen, .pedigree-4gen, .pedigree-3gen { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
 .gen-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 100px; }
 .gen-label { font-size: 10px; color: #718096; text-align: center; margin-bottom: 4px; font-weight: 600; }
 .pedigree-node { padding: 6px 4px; border: 2px solid #cbd5e0; border-radius: 4px; text-align: center; background: #fff; min-height: 50px; display: flex; flex-direction: column; justify-content: center; }
