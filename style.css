@@ -353,17 +353,6 @@ header {
 }
 
 /* アクティブ状態 - グラデーション塗りつぶし */
-.guide-item.active {
-    background: var(--gradient-neon);
-    border-color: transparent;
-    box-shadow: var(--shadow-glow);
-}
-
-.guide-item.active strong,
-.guide-item.active p {
-    color: var(--bg-void);
-}
-
 .guide-item strong {
     display: flex;
     align-items: center;
@@ -522,14 +511,15 @@ header {
     color: var(--text-muted);
 }
 
-.btn-ghost {
+.btn.btn-ghost {
     background: transparent;
     color: var(--accent-cyan);
-    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border-active);
+    padding: 0.35rem 0.7rem;
     font-size: 0.75rem;
 }
 
-.btn-ghost:hover {
+.btn.btn-ghost:hover {
     background: var(--bg-glass-light);
     text-decoration: underline;
 }
@@ -617,6 +607,13 @@ form .btn-primary:last-child {
     padding: 0.4rem 0.8rem;
     font-size: 0.75rem;
     border-radius: var(--radius-sm);
+}
+
+/* 種類の指定が無い小さなボタン（ブラウザの素のままの灰色にしない） */
+.btn-tiny:not(.btn-danger):not(.btn-ghost) {
+    background: #1c2836;
+    border: 1px solid #3f6f7c;
+    color: #eaf6f8;
 }
 
 .btn-group {
@@ -806,7 +803,7 @@ textarea {
 }
 
 .stat-num {
-    font-family: 'Orbitron', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 1.8rem;
     font-weight: 700;
     color: var(--cyan-glow);
@@ -1699,7 +1696,7 @@ footer p {
     border-width: 3px;
 }
 
-.card-header {
+.bird-card .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -2343,7 +2340,7 @@ footer p {
     padding: var(--space-sm) var(--space-md);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
-    background: var(--bg-void);
+    background-color: var(--bg-void);
     color: var(--text-primary);
     font-size: 1rem;
 }
@@ -2734,10 +2731,10 @@ footer p {
 
 .demo-family-selector .form-select {
     width: 100%;
-    background: var(--bg-secondary);
+    background-color: var(--bg-secondary);
     border: 1px solid rgba(255,255,255,0.2);
     color: var(--text-primary);
-    padding: 0.5rem;
+    padding: 0.5rem 2.2rem 0.5rem 0.5rem;
     border-radius: 6px;
     font-size: 0.9rem;
 }
@@ -2772,6 +2769,7 @@ footer p {
 .fmap-toolbar, .fmap-more-items, .fmap-children { display: flex; flex-wrap: wrap; gap: .6rem; }
 .fmap-toolbar .fmap-btn { background: #1c2836; border: 1.5px solid #3f6f7c; color: #eaf6f8; border-radius: 8px; padding: .55rem .85rem; font-size: .9rem; font-weight: 600; min-height: 44px; }
 .fmap-toolbar .fmap-btn:hover { border-color: var(--accent-cyan); }
+#fmapBackToEdit { background: #0d3a42; border: 1.5px solid #00d5e0; color: #eaf6f8; border-radius: 8px; padding: .55rem 1rem; min-height: 44px; margin-top: .6rem; }
 .fmap-toolbar .fmap-btn-main { background: #0d3a42; border-color: #00d5e0; }
 .fmap-more summary { list-style: none; }
 .fmap-more summary::-webkit-details-marker { display: none; }

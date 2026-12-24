@@ -544,6 +544,143 @@ const base = process.env.BASE, ng = [];
     if (langBad.flat().length) ng.push('家系図の画面の言語ごとの表示: ' + langBad.flat().slice(0, 8).join(' ; '));
   } catch (e) { ng.push('画面の操作の検査でエラー: ' + e.message.split('\n')[0]); }
   for (const e of ui.errors) ng.push('index.php（画面の操作） ' + e);
+  // ── 実際のクリックで通す操作 ── 各項目は新しい（保存データの無い）ブラウザで、独立に走らせる。
+  const at = (p, tab) => p.click(`.guide-item[data-tab="${tab}"]`);
+  const must = (ok, what) => { if (!ok) throw new Error(what); };
+  const register = (p, name, sex, colour, extra = {}) => p.evaluate(([name, sex, colour, extra]) => {
+    const r = BirdDB.recordFromForm({}, Object.keys(GENOTYPE_DATA.loci), sex, colour);
+    const bird = BirdDB.addBird({ name, sex, genotype: r.genotype, observed: r.observed, ...extra });
+    refreshBirdList(); refreshDBSelectors();
+    return bird.id; }, [name, sex, colour, extra]);
+  const names = p => p.evaluate(() => BirdDB.getAllBirds().map(b => b.name).join());
+  const cards = p => p.locator('#birdList .bird-card[data-id]').count();
+  const lang = async (p, code) => { await p.click(`.lang-switch a:text-is("${code}")`); await p.waitForLoadState(); };
+  const pickFile = async (p, name, text) => { await p.setInputFiles('#importFile', { name, mimeType: 'text/csv', buffer: Buffer.from(text) }); await p.waitForTimeout(300); };
+  const saved = async (p, selector) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(selector)]); return require('fs').readFileSync(await d.path(), 'utf8'); };
+  const flows = {
+    '登録・編集・削除': async p => {
+      await p.click('[onclick="openBirdForm()"]');
+      await p.fill('#birdName', '太郎<b>'); await p.selectOption('#birdColor', 'lutino'); await p.fill('#birdInbreedingGen', '2');
+      await p.click('#birdForm [type=submit]'); await p.waitForTimeout(100);
+      const seen = await p.evaluate(() => [BirdDB.getAllBirds()[0]?.inbreedingGen, ...['healthSire', 'f_db_select'].map(i => document.getElementById(i).options.length), document.querySelectorAll('#birdList .bird-card').length].join());
+      must(seen === '2,2,2,1', '登録しても、近親世代数・健康評価の選択欄・配合結果の選択欄・一覧のどれかに出ない: ' + seen);
+      await p.click('[data-act=edit]');
+      must(await p.inputValue('#birdInbreedingGen') === '2', '編集で近親世代数が消える');
+      await p.fill('#birdName', 'x'); await p.keyboard.press('Escape');
+      must(await p.isVisible('.custom-confirm-overlay'), '入力の途中で Esc を押すと、聞かずに閉じる');
+      await p.keyboard.press('Escape');
+      must(await p.isVisible('#birdModal') && await p.inputValue('#birdName') === 'x', '破棄を取り消しても入力が消える');
+      await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok');
+      await p.click('[data-act=delete]');
+      must((await p.textContent('.custom-confirm-message')).includes('太郎<b>'), '削除の確認に個体の名前が出ない');
+      await p.click('.btn-confirm-ok'); await p.waitForTimeout(100);
+      must(await names(p) === '', '確認しても削除されない'); },
+    'CSV・JSON の読み書き': async p => {
+      const sample = await saved(p, `[onclick="downloadImportTemplate('csv')"]`);
+      await pickFile(p, 'sample.csv', sample);
+      must(await p.evaluate(() => BirdDB.getAllBirds().map(b => b.observed.baseColor).join()) === 'darkgreen,aqua,lutino,opaline_green,darkgreen', '見本の CSV を読み込めない');
+      const csv = await saved(p, '[onclick="exportBirdsCSV()"]'), json = await saved(p, '[onclick="exportBirdDB()"]'), before = await names(p);
+      for (const [name, text] of [['e.csv', csv], ['e.json', json]]) {
+        await p.evaluate(() => { BirdDB.clear(); refreshBirdList(); });
+        await pickFile(p, name, text);
+        must(await names(p) === before, `書き出した ${name} を読み戻せない`);
+      }
+      await pickFile(p, 'bad.csv', 'name,sex,baseColor\nA,male,aqua\nB,?,aqua\n');
+      must(/3/.test(await p.locator('.toast').last().textContent()), '読めなかった行の番号を知らせない');
+      await pickFile(p, 'bad.json', '{');
+      must(await p.locator('.toast-error').count(), '壊れたファイルを知らせない'); },
+    '絞り込み・画面の移動・言語': async p => {
+      await register(p, 'A', 'male', 'aqua'); await register(p, 'B', 'female', 'green');
+      await p.selectOption('#birdFilterSex', 'male'); await register(p, 'C', 'female', 'green');
+      must(await cards(p) === 1, '一覧を描き直すと絞り込みが外れる');
+      await p.fill('#birdSearch', 'アクア');
+      must(await cards(p) === 1, '色の名前で探せない');
+      await at(p, 'health'); await at(p, 'family'); await p.goBack();
+      must(await p.isVisible('#health') && await p.getAttribute('.guide-item[data-tab=health]', 'aria-current') === 'page', '戻るボタンで前の画面に戻らない');
+      await lang(p, 'EN');
+      must(await p.isVisible('#health'), '言語を替えると別の画面になる');
+      must(await p.locator('.lang-switch a').count() === 11, '言語の切り替えが11言語でない'); },
+    '家系図の作業': async p => {
+      const sire = await register(p, '父A', 'male', 'green'), dam = await register(p, '母B', 'female', 'aqua');
+      await register(p, '子C', 'male', 'green', { sire: { id: sire, name: '父A' }, dam: { id: dam, name: '母B' } });
+      const map = () => p.evaluate(() => [FamilyMap.data.sire, FamilyMap.data.dam, FamilyMap.data.offspring[0]].map(b => b ? b.name : '-').join());
+      await at(p, 'family'); await p.click('#addChildFromDb'); await p.click('.custom-select-option:has-text("子C")');
+      must(await p.evaluate(() => FamilyMap.data.offspring[0]?.phenotype.baseColor) === 'green', '登録から入れた子の羽色が、色のキーでない');
+      await p.click('[onclick="FamilyMap.autoPopulate()"]'); await p.waitForTimeout(100);
+      must(await map() === '父A,母B,子C', '自動配置で父母が入らない: ' + await map());
+      await p.click('[data-position=sire] .act-btn'); await p.click('.custom-select-option:has-text("子C")'); await p.waitForTimeout(100);
+      must(await map() === '父A,母B,子C', '子を、その子自身の父の位置に入れられる');
+      await p.reload(); must(await map() === '父A,母B,子C', '再読み込みで家系図が消える');
+      await lang(p, 'DE'); must(await map() === '父A,母B,子C', '言語を替えると家系図が消える');
+      await p.click('#modeBtnDemo'); must(await map() !== '父A,母B,子C', 'デモに切り替えても自分の家系図のまま');
+      await p.click('#modeBtnUser'); must(await map() === '父A,母B,子C', 'デモから戻ると家系図が消える');
+      await p.click('[onclick="FamilyMap.saveSnapshot()"]'); await p.fill('.custom-prompt-input', '図<1>');
+      await p.dispatchEvent('.custom-prompt-input', 'keydown', { key: 'Enter', isComposing: true });
+      must(await p.isVisible('.custom-prompt-input'), '日本語の変換を確定する Enter で入力の窓が閉じる');
+      await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+      must((await p.textContent('.current-map-badge')).includes('図<1>'), '保存した名前が出ない');
+      await p.click('[data-position=sire] .act-btn.del'); await p.click('.btn-confirm-ok'); await p.waitForTimeout(50);
+      must(await map() === '-,母B,子C', '父を外せない');
+      await p.click('[onclick="FamilyMap.showLoadModal()"]'); await p.click('.custom-select-option'); await p.click('.btn-confirm-ok'); await p.waitForTimeout(100);
+      must(await map() === '父A,母B,子C', '保存した家系図を読み込めない'); },
+    '繁殖計画': async p => {
+      await register(p, 'P', 'male', 'lutino'); await register(p, 'Q', 'female', 'lutino');
+      await p.evaluate(() => { FamilyMap.data.sire = { name: '私の父', sex: 'male', phenotype: { baseColor: 'green' }, genotype: {} }; FamilyMap.renderUI(); });
+      await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary');
+      await p.click('[onclick="openPlanInFamilyMap()"]');
+      must(await p.evaluate(() => FamilyMap.readOnly && FamilyMap.data.sire?.name === 'P'), '計画が家系図に出ない');
+      await p.click('#fmapBackToEdit');
+      must(await p.evaluate(() => !FamilyMap.readOnly && FamilyMap.data.sire?.name) === '私の父', '計画の表示から自分の家系図に戻れない');
+      await register(p, 'R', 'female', 'aqua');
+      must(!await p.isVisible('#plannerResult'), '登録が変わっても古い計画が残る');
+      // 読み直しの回数で見る（時間は計算機の混み具合で変わる）。以前は個体を引くたびに保存データ全体を読み直して、画面が8秒固まっていた
+      const reads = await p.evaluate(() => { BirdDB.setMode('demo'); let n = 0; const real = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (k) { n++; return real.call(this, k); };
+        document.getElementById('plannerTarget').value = 'creamino'; runPlanner(); Storage.prototype.getItem = real; return n; });
+      must(reads < 50, `繁殖計画1回で保存データを ${reads} 回読む`); },
+    '配合結果': async p => {
+      await at(p, 'feasibility'); await p.click('input[name=f_mode][value=fromdb]'); await p.click('#feasibilityForm [type=submit]'); await p.waitForTimeout(100);
+      must(!p.url().includes('calculate') && await p.locator('.toast-error').count(), '親を選んでいないのに計算する');
+      await p.click('input[name=f_mode][value=genotype]');
+      await p.selectOption('select[name=f_ino]', '+ino'); await p.selectOption('select[name=f_cinnamon]', '+cin');
+      await p.click('input[name=f_z_phase][value=cis]'); await p.click('#feasibilityForm [type=submit]'); await p.waitForLoadState();
+      must(await p.isChecked('input[name=f_z_phase][value=cis]') && await p.isVisible('#fatherPhaseUI'), '計算すると、選んだ相が「不明」に戻る');
+      const n = await p.locator('.register-offspring').count();
+      must(n > 1, '計算結果が出ない');
+      await lang(p, 'FR');
+      must(await p.locator('.register-offspring').count() === n, '言語を替えると計算結果が消える'); },
+    '配合結果（登録した個体）': async p => {
+      await register(p, 'S', 'male', 'lutino'); await register(p, 'D', 'female', 'green'); await at(p, 'feasibility');
+      for (const x of ['f', 'm']) { await p.click(`input[name=${x}_mode][value=fromdb]`); await p.selectOption(`#${x}_db_select`, { index: 1 }); }
+      await p.click('#feasibilityForm [type=submit]'); await p.waitForLoadState();
+      must((await p.evaluate(() => document.getElementById('f_db_select').selectedOptions[0].text)).startsWith('S'), '計算すると、選んだ親が外れる');
+      await p.locator('.register-offspring').first().click();
+      must((await p.evaluate(() => document.getElementById('birdSire').selectedOptions[0].text)).startsWith('S'), '子の登録に父が入らない'); },
+    '見た目': async p => {
+      const bad = await p.evaluate(() => { const out = [];
+        document.querySelectorAll('select').forEach(s => { if (getComputedStyle(s).backgroundImage === 'none') out.push('選択欄の▼が無い: ' + (s.id || s.name)); });
+        document.querySelectorAll('.tab-content').forEach(tab => { showTab(tab.id); const h = tab.querySelector('.card-header'), text = h?.querySelector('.card-title');
+          if (text && text.getBoundingClientRect().left - h.getBoundingClientRect().left > 120) out.push('見出しが右へ離れる: ' + tab.id); });
+        return out; });
+      must(!bad.length, bad.join(' ; ')); },
+  };
+  // 育成経路の文: 11言語で、識別名（multi_carrier・PARBLUE など）と「フェーズ 1: フェーズ 1」の重なりが出ない
+  for (const part of [['ja', 'en', 'de', 'fr'], ['it', 'es', 'pt', 'nl'], ['id', 'th', 'tl']]) flows['育成経路 ' + part.join('・')] = async p => {
+    for (const l of part) for (const target of ['creamino', 'opaline_edged_aqua_dark', 'violet_green']) {
+      await p.goto(`${base}/index.php?lang=${l}&action=pathfind&target=${target}`);
+      const raw = (await p.innerText('#pathfinder-result')).match(/\b[a-z0-9]+_\w+\b|PARBLUE|(\S+ \d): \1/g);
+      must(!raw, `${l} ${target}: ${[...new Set(raw)].join(', ')}`);
+    } };
+  const flowQueue = Object.entries(flows);
+  await Promise.all([0, 1, 2].map(async () => { for (let f; (f = flowQueue.shift());) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await context.newPage(), errors = [];
+    p.setDefaultTimeout(8000);
+    p.on('pageerror', e => errors.push('ページのエラー ' + e.message));
+    p.on('dialog', d => { errors.push('ブラウザ標準の窓が出る: ' + d.message()); d.dismiss(); });
+    try { await p.goto(base + '/index.php?lang=ja'); await f[1](p); } catch (e) { errors.push(e.message.split('\n')[0]); }
+    errors.forEach(e => ng.push(`画面の操作（${f[0]}）: ${e}`));
+    await context.close();
+  } }));
   // 交配結果から子を個体として登録する: シナモン・INO を cis で持つオス × グリーンのメス。
   // グリーンの息子は ino・cinnamon が「不明」（スプリットかどうか見た目で分からない）、シナモンイノの娘は全座位を記録し Z の相が確定
   const q = new URLSearchParams({ action: 'calculate', f_mode: 'genotype', m_mode: 'genotype', f_ino: '+ino', f_cinnamon: '+cin', f_z_phase: 'cis' });

@@ -92,7 +92,7 @@ const BreedingPlanner = {
             target = this.generateRequirementsFromMaster(targetKey);
         }
         if (!target) return { error: this._t('bp_unsupported_target', 'Unsupported target trait') };
-        const birds = typeof BirdDB !== 'undefined' ? BirdDB.getAllBirds() : [];
+        const birds = this._birds();
         if (birds.length === 0) return { error: this._t('bp_no_birds', 'No birds registered'), suggestion: this._t('bp_register_hint', 'Register birds in the Bird Management tab first') };
         const males = birds.filter(b => b.sex === 'male'), females = birds.filter(b => b.sex === 'female');
         if (males.length === 0 || females.length === 0) return { error: this._t('bp_need_both_sex', 'Both males and females are required'), suggestion: this._tp('bp_current_count', { m: males.length, f: females.length }, `Current: ${males.length} males, ${females.length} females`) };
@@ -278,10 +278,10 @@ const BreedingPlanner = {
         // 遺伝子型が「不明」の座位（記録では野生型を仮に入れてある）を読んだ確率は、そのことを添える（Unknown ≠ Wild Type）
         const assumesUnknown = this._unknownWantLoci([male, female], this._want(target));
         if (assumesUnknown.length) {
-            const note = '⚠ ' + this._tp('bp_unknown_assumed_wild', { loci: assumesUnknown.map(l => l.toUpperCase()).join(', ') },
-                `${assumesUnknown.map(l => l.toUpperCase()).join(', ')}: genotype unknown — this probability assumes wild type`);
+            const note = '⚠ ' + this._tp('bp_unknown_assumed_wild', { loci: assumesUnknown.map(l => this._locusName(l)).join(', ') },
+                `${assumesUnknown.map(l => this._locusName(l)).join(', ')}: genotype unknown — this probability assumes wild type`);
             warnings.push(note);
-            if (canBreed) recommendation = (prob > 0 ? '✓ ' + this._t('bp_possible', 'Possible') : recommendation) + ' / ' + note;
+            recommendation = (canBreed && prob > 0 ? '✓ ' + this._t('bp_possible', 'Possible') : recommendation) + ' / ' + note;
         }
 
         // v7.0: 連鎖遺伝に関する推奨
@@ -434,6 +434,9 @@ const BreedingPlanner = {
         for (const [slrKey, vals] of Object.entries(target.slr || {})) want[this._slrLocus(slrKey)] = vals;
         return want;
     },
+
+    /** 計画に使う個体（見た目から確定する座位は読む） */
+    _birds() { return typeof BirdDB === 'undefined' ? [] : BirdDB.getAllBirds().map(b => BirdDB.withSeenLoci(b)); },
 
     /** 目標の色に関わる座位のうち、個体のどれかで遺伝子型が「不明」と記録されている座位（正本の座位の順） */
     _unknownWantLoci(birds, want) {
@@ -650,7 +653,7 @@ const BreedingPlanner = {
      * @returns {Object} 多世代計画（FamilyMap互換形式を含む）
      */
     planMultiGeneration(targetKey) {
-        const birds = typeof BirdDB !== 'undefined' ? BirdDB.getAllBirds() : [];
+        const birds = this._birds();
         if (birds.length === 0) {
             return {
                 error: this._t('bp_no_birds', 'No birds registered'),
@@ -709,14 +712,14 @@ const BreedingPlanner = {
             probability: null
         });
 
-        const offspring = this._tp('bp_offspring_with_gene', { gene: label }, `${label} offspring`);
+        const offspring = this._tp('bp_offspring_with_gene', { gene: label }, `Generation 2 offspring with ${label}`);
         plan.generations.push({
             genNumber: 1,
             goal: this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`),
             note: this._tp('bp_final_breeding_note', { gene: label, gen: 2 }, `Breed ${label} individuals from Gen 2 together`),
             pairings: [{
-                male: { name: `Gen2 ${offspring} ♂`, isPlanned: true, geneLabel: label },
-                female: { name: `Gen2 ${offspring} ♀`, isPlanned: true, geneLabel: label },
+                male: { name: `${offspring} ♂`, isPlanned: true, geneLabel: label },
+                female: { name: `${offspring} ♀`, isPlanned: true, geneLabel: label },
                 // どの子を残すかで変わるので、確率は出さない
                 probability: null,
                 inbreedingCoef: this.estimateFinalInbreeding(plan.generations, goals.some(g => g.needsNewBlood)),
@@ -730,9 +733,15 @@ const BreedingPlanner = {
         return plan;
     },
 
+    /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
+    _locusName(locus) {
+        const names = (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locus] || {}).name || {};
+        return names[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en'] || locus;
+    },
+
     /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
     _geneLabel(m) {
-        return m.locus.toUpperCase() + (m.alleles && m.alleles.length ? ` (${m.alleles.join(', ')})` : '');
+        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(', ')})` : '');
     },
 
     /**
@@ -1047,13 +1056,13 @@ function runPlanner() {
     const emptyPanel = document.getElementById('plannerEmpty');
     if (!targetSelect || !resultPanel) return;
     const targetKey = targetSelect.value;
-    if (!targetKey) { alert(_t('bp_select_target', 'Please select a target trait')); return; }
+    if (!targetKey) { showToast(_t('bp_select_target', 'Please select a target trait'), 'error'); targetSelect.focus(); return; }
 
     // v7.0: 空パネルを非表示
     if (emptyPanel) emptyPanel.style.display = 'none';
 
     // v7.1: まず多世代計画を試行
-    const multiGenPlan = BreedingPlanner.planMultiGeneration(targetKey);
+    const multiGenPlan = BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey));
 
     if (multiGenPlan.error) {
         let errorHtml = `<div class="empty-state" style="color: #333 !important;"><p style="color: #333 !important;">⚠️ ${multiGenPlan.error}</p>`;
@@ -1125,7 +1134,7 @@ function runPlanner() {
                         const icColor = p.inbreedingCoef == null ? '#6c757d' : (p.inbreedingCoef || 0) >= 0.125 ? '#d32f2f' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#f57c00' : '#388e3c');
 
                         html += `<div class="pairing-card" style="background: #f8f9fa !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
-                        html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${p.male.name} × ♀${p.female.name}</div>`;
+                        html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.name)} × ♀${escapeHtml(p.female.name)}</div>`;
                         const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent} (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}`;
                         html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : BreedingPlanner._pct(p.probability) + '%'}${p.probabilityRange ? ` (? ${BreedingPlanner._pct(p.probabilityRange.min)}–${BreedingPlanner._pct(p.probabilityRange.max)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
@@ -1149,7 +1158,7 @@ function runPlanner() {
     // v7.1: FamilyMapで開くボタン
     if (multiGenPlan.familyMapData) {
         html += `<div style="margin-top: 15px; text-align: center;">`;
-        html += `<button onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; background: #1565c0 !important; color: #fff !important; border: none;">`;
+        html += `<button type="button" onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; background: #1565c0 !important; color: #fff !important; border: none;">`;
         html += `📊 ${_t('bp_open_in_familymap', 'Open in FamilyMap')}</button>`;
         html += `</div>`;
 
@@ -1235,23 +1244,11 @@ function renderInbreedingLimitSectionJS(_t) {
  * v7.3.24: デモモード時もプランデータを正しくロード（v7.3.19のバグ修正）
  */
 function openPlanInFamilyMap() {
-    if (!window._currentBreedingPlan) {
-        alert('No breeding plan available');
-        return;
-    }
+    if (!window._currentBreedingPlan) return;
 
-    // FamilyMapにデータをロード
     if (typeof FamilyMap !== 'undefined') {
-        // v7.3.24: デモモード判定（Family Cは読み込まない - プランデータを使用）
-        const isDemo = typeof BirdDB !== 'undefined' && BirdDB.getMode && BirdDB.getMode() === 'demo';
-        if (isDemo) {
-            FamilyMap.demoMode = true;
-        }
-        // v7.3.24: 常にプランデータをロード（デモ/ユーザー両対応）
-        FamilyMap.data = window._currentBreedingPlan;
-        FamilyMap.familyMode = 'plan';
-        FamilyMap.readOnly = true;  // v7.3.18: Planner出力は閲覧専用
-        FamilyMap.renderUI();
+        // 作業中の家系図は残したまま、計画を閲覧専用で出す（「自分の家系図に戻る」で戻る）
+        FamilyMap.showPlan(window._currentBreedingPlan);
 
         // FamilyMapタブに切り替え
         if (typeof showTab === 'function') {

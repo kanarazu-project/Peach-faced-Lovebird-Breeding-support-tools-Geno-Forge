@@ -136,7 +136,7 @@ $noKey = array_filter($codes, fn($c) => !isset($translations["en"]["calc_" . $c]
 $check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号に対応する項目（calc_…）が英語版に無い: " . $short($noKey));
 // 言語の切り替え: 画面の言語リンクと、選んだ言語を覚える処理が、辞書の全言語を扱う
 $index = file_get_contents("index.php");
-foreach (array_keys($translations) as $lang) $check(strpos($index, "?lang=$lang\"") !== false, "index.php に言語 $lang への切り替えリンクが無い");
+$check(strpos($index, "foreach (array_keys(\$translations) as \$code)") !== false, "index.php の言語の切り替えリンクが、辞書の全言語から作られていない");
 $check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.php が言語の一覧を自前で持っている（辞書の言語から決めること）");
 // 7. 世代の上限: 文言の数字は guardian.js の INBREEDING_LIMITS と同じ
 $guardian = file_get_contents("guardian.js");

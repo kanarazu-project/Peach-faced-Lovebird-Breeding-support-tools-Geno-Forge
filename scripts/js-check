@@ -33,7 +33,7 @@ tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r 'require "genetics.php"; echo json_encode(["COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
-  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),
+  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false),
   "PCT_CASES" => array_map(fn($p) => [$p, GeneticsCalculator::displayPercent($p * 100)], [0, 1e-13, 0.000488, 0.0004999, 0.0005, 0.00051, 0.1194, 0.5, 0.9994, 0.9995, 0.99999, 1 - 1e-13, 1]),
   "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
   "LINK_CASES" => array_map(function ($c) {
@@ -214,9 +214,27 @@ else {
   // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
   const unknownAt = (b, locus) => (B.unknownLoci(b) || []).includes(locus);
   const holds = (stock, locus, allele) => stock.some(b => !unknownAt(b, locus) && (G.alleles(locus, read(b, locus)) || []).includes(allele));
-  const tally = { cautioned: 0, unknownStatus: 0 };
-  const verify = (title, stock, targetKey) => {
-    B.getAllBirds = () => stock; B.getBird = id => stock.find(b => b.id === id) || null;
+  const tally = { cautioned: 0, unknownStatus: 0, seen: 0 };
+  // 「不明」の座位のうち羽色の見た目から確定するものは、計画もその遺伝子型で読む。確定するかは PHP の表（PEDIGREE_DATA）から、ここで直接引く
+  const seenView = b => {
+    const key = D.recordUnknownLoci, unknown = b.genotype[key], colour = (b.observed || {}).baseColor, table = consts.PEDIGREE_DATA;
+    if (!unknown || !table.confidence[colour]) return b;
+    const dk = (b.observed || {}).darkness || 'none', sx = b.sex === 'female' ? 'female' : 'male', out = { ...b, genotype: { ...b.genotype } };
+    out.genotype[key] = unknown.filter(l => {
+      const byDark = (table.confidence[colour].darkness || {})[l];
+      if ((byDark ? byDark[dk] : table.confidence[colour][sx][table.loci.indexOf(l)]) !== 100) return true;
+      const g = ((table.known[colour] || {}).darkness || {})[l]?.[dk] || ((table.known[colour] || {})[sx] || {})[l] || G.wildGenotype(l, sx);
+      out.genotype[l] = g;
+      const group = G.linkageGroupOf(l), store = group && out.genotype[group];
+      if (store) out.genotype[group] = Object.fromEntries(Object.entries(store).map(([f, h], i) => [f, h && { ...h, [l]: G.alleles(l, g)[i] }]));
+      tally.seen++;
+      return false;
+    });
+    return out;
+  };
+  const verify = (title, records, targetKey) => {
+    B.getAllBirds = () => records; B.getBird = id => records.find(b => b.id === id) || null;
+    const stock = records.map(seenView);
     const target = D.targets[targetKey], plan = P.planMultiGeneration(targetKey);
     const males = stock.filter(b => b.sex === 'male'), females = stock.filter(b => b.sex === 'female');
     const best = Math.max(0, ...males.flatMap(m => females.map(f => P.calculateTargetProbability(m, f, target))));
@@ -283,7 +301,7 @@ else {
   one('オパーリンのオス × シナモンのメス → オパーリンシナモン', [bird('m', 'male', 'opaline_green'), bird('f', 'female', 'cinnamon_green')], 'opaline_cinnamon_green', [false, 'cinnamon:needs_generation']);
   // 「不明」の座位: 野生型と仮定した確率には注意を添え、無いとは言わない
   {
-    const key = D.recordUnknownLoci, hide = ['parblue', 'ino', 'dark'];
+    const key = D.recordUnknownLoci, hide = ['parblue', 'ino', 'opaline'];
     const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...b.genotype, [key]: hide }; return b; };
     const stock = [u('m', 'male'), u('f', 'female')];
     const green = verify('planner 計画 不明の座位を持つグリーンどうし → グリーン', stock, 'green');
@@ -294,6 +312,16 @@ else {
     const st = aqua && aqua.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',');
     check(st === 'parblue:unknown', `planner 計画 不明の座位: アクアの不足は ${st}（期待 parblue:unknown。「未保有」と言い切らない）`);
   }
+  // 羽色だけで登録した（全座位が「不明」の）ルチノーの雌雄: 1世代で出ると言い、INO どうしの上限も効く。記録は変えない
+  {
+    const u = (id, sex, gen) => ({ ...bird(id, sex, 'lutino'), inbreedingGen: gen, genotype: { ...Object.fromEntries(Object.keys(D.loci).map(l => [l, G.wildGenotype(l, sex)])), [D.recordUnknownLoci]: Object.keys(D.loci) } });
+    const stock = [u('m', 'male', 0), u('f', 'female', 0)], before = JSON.stringify(stock);
+    one('羽色だけで登録したルチノーの雌雄 → ルチノー', stock, 'lutino', [true, '']);
+    check(JSON.stringify(stock) === before, 'planner 計画 羽色だけの登録: 計画が記録を書き換える');
+    const H = vm.runInContext('HealthGuardian', ctx), late = H.evaluateHealth(u('m', 'male', 2), u('f', 'female', 2), 0);
+    check(late.blocks.some(b => b.type === 'INO_LIMIT_EXCEEDED'), `健康評価 羽色だけで登録したルチノーどうし（近親2世代）: INO の上限が効かない（${JSON.stringify(late.blocks.map(b => b.type))}）`);
+  }
+  check(tally.seen > 20, `planner 計画: 見た目から読む座位の照合の対象が足りない（${tally.seen}）`);
   check(tally.cautioned > 5 && tally.unknownStatus > 5, `planner 計画: 「不明」の座位の照合の対象が足りない（注意つきのペア ${tally.cautioned}、不明の不足 ${tally.unknownStatus}）`);
   // 座位ごとには出るのに、全部そろった子を出すペアが無い手持ち（アクアどうし・ルチノーどうし → クリーミノ）
   {

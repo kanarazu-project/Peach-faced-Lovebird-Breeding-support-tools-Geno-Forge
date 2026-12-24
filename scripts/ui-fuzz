@@ -158,7 +158,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
     const log = [], stats = [];
     for (let step = 0; step < STEPS; step++) {
       const before = errs.length;
-      const r = await page.evaluate(([seed, step, start, generator]) => {
+      const r = await page.evaluate(async ([seed, step, start, generator]) => {
         const rnd = (0, eval)(generator)(start);
         const pick = a => a[Math.floor(rnd() * a.length)];
         const birds = () => BirdDB.getAllBirds();
@@ -190,7 +190,9 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             saveBird({ preventDefault() {} });
             closeBirdForm && closeBirdForm();
           } else if (act === 'delete' && birds().length) {
-            const b = pick(birds()); deleteBird(b.id);
+            const b = pick(birds()), n = birds().length, deleting = deleteBird(b.id);
+            document.querySelector('.btn-confirm-ok').click(); await deleting;
+            if (birds().length !== n - 1) return { act, bad: '確認しても削除されない' };
           } else if (act === 'tab') {
             showTab(pick(['birddb', 'estimator', 'family', 'feasibility', 'health', 'pathfinder', 'planner']));
           } else if (act === 'planner') {

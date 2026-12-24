@@ -1648,6 +1648,27 @@ const BirdDB = {
     },
 
     /**
+     * 記録が「不明」でも、羽色の見た目から確定する座位（ルチノーの INO など。PEDIGREE_DATA.known。genetics.php が判定）を、
+     * その遺伝子型で読んだ個体（写し。記録は変えない）。交配計算と同じ読み方。繁殖計画と健康評価が使う。
+     * 以前は羽色だけで登録したルチノーの雌雄を、計画は「1世代では出ない」、健康評価は「INO どうしではない」と扱っていた
+     */
+    withSeenLoci(bird) {
+        const unknown = this.unknownLoci(bird) || [];
+        if (!unknown.length || typeof PedigreeGenerator === 'undefined') return bird;
+        const seen = unknown.map(l => [l, PedigreeGenerator.knownGenotype(bird.observed || {}, l, bird.sex)]).filter(([, g]) => g);
+        if (!seen.length) return bird;
+        const genotype = { ...bird.genotype, ...Object.fromEntries(seen),
+            [GenoData.data().recordUnknownLoci]: unknown.filter(l => !seen.some(([s]) => s === l)) };
+        // ハプロタイプを持つ記録は、そちらが優先して読まれるので、そろえる
+        Object.entries(this.HAPLOTYPE_FIELDS).filter(([group, [first]]) => genotype[group] && genotype[group][first]).forEach(([group, fields]) => {
+            const alleles = i => Object.fromEntries(seen.filter(([l]) => GenoData.linkageGroupOf(l) === group).map(([l, g]) => [l, GenoData.alleles(l, g)[i]]));
+            genotype[group] = { ...genotype[group] };
+            fields.forEach((field, i) => { if (genotype[group][field]) genotype[group][field] = { ...genotype[group][field], ...alleles(i) }; });
+        });
+        return { ...bird, genotype };
+    },
+
+    /**
      * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
      * 欄名・ハプロタイプ・旧形式の読み方は locusGenotype と同じ。家系図の入力欄と血統書が使う
      */
@@ -1990,7 +2011,18 @@ const BirdDB = {
         return observed;
     },
 
+    /**
+     * まとめて読むあいだ、保存データの読み直し（JSON の解析）を1回にする。fn の中は読むだけにする（同じ記録を使い回すため）。
+     * 繁殖計画は個体を何千回も引くので、毎回読み直すと画面が8秒固まっていた
+     */
+    withSnapshot(fn) {
+        if (this._snapshot) return fn();
+        this._snapshot = this.load();
+        try { return fn(); } finally { this._snapshot = null; }
+    },
+
     load() {
+        if (this._snapshot) return this._snapshot;
         try {
             const raw = localStorage.getItem(this.STORAGE_KEY);
             return raw ? JSON.parse(raw) : null;
@@ -2003,9 +2035,11 @@ const BirdDB = {
     save(data) {
         try {
             localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+            this._revision = (this._revision || 0) + 1;   // 計画・健康評価の結果が、いまの登録と合っているかの目印
             return true;
         } catch (e) {
             console.error('BirdDB save error:', e);
+            if (typeof showToast === 'function') showToast(window.T?.storage_full || 'Could not save', 'error');
             return false;
         }
     },
@@ -2041,6 +2075,13 @@ const BirdDB = {
             return this.addBird(bird);
         }
 
+        const newBird = this._newRecord(bird, this.generateId());
+        data.birds.push(newBird);
+        return this.save(data) ? newBird : null;
+    },
+
+    /** 登録の入力から、保存する記録を作る（保存はしない） */
+    _newRecord(bird, id) {
         const now = new Date().toISOString();
 
         // v7.0: 正しい座位名を使用。既定値は野生型（SSOT: GENOTYPE_DATA から性別に応じて引く）
@@ -2056,7 +2097,7 @@ const BirdDB = {
         const pedigree = this.mergePedigree({ ...given, sire: given.sire || bird.sire?.id || bird.sire || null, dam: given.dam || bird.dam?.id || bird.dam || null });
 
         const newBird = {
-            id: this.generateId(),
+            id,
             name: bird.name || '',
             code: bird.code || this.generateCode(bird.sex),
             sex: bird.sex || 'unknown',
@@ -2079,8 +2120,6 @@ const BirdDB = {
             newBird.phenotype = this.calculatePhenotype(newBird.genotype, newBird.sex, newBird.observed);
         }
 
-        data.birds.push(newBird);
-        this.save(data);
         return newBird;
     },
 
@@ -2147,8 +2186,7 @@ const BirdDB = {
             );
         }
 
-        this.save(data);
-        return data.birds[index];
+        return this.save(data) ? data.birds[index] : null;
     },
 
     deleteBird(id) {
@@ -2168,7 +2206,8 @@ const BirdDB = {
         if (criteria.baseColor) birds = birds.filter(b => b.observed?.baseColor === criteria.baseColor);
         if (criteria.query) {
             const q = criteria.query.toLowerCase();
-            birds = birds.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q) || (b.phenotype || '').toLowerCase().includes(q));
+            birds = birds.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q) || (b.phenotype || '').toLowerCase().includes(q)
+                || (typeof getPhenotypeDisplay === 'function' && getPhenotypeDisplay(b).toLowerCase().includes(q)));
         }
         return birds;
     },
@@ -2501,8 +2540,8 @@ const BirdDB = {
     importJSON(jsonString, mode = 'merge') {
         try {
             const imported = JSON.parse(jsonString);
-            if (!imported.birds || !Array.isArray(imported.birds)) {
-                return { success: false, error: '無効なデータ形式です' };
+            if (!imported || !imported.birds || !Array.isArray(imported.birds)) {
+                return { success: false, error: window.T?.import_invalid || 'Invalid data format' };
             }
             const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
             imported.birds = imported.birds.map(bird => this.migrateBird(bird));
@@ -2520,12 +2559,75 @@ const BirdDB = {
                     const newResults = imported.breedingResults.filter(r => !existingResultIds.has(r.id));
                     currentData.breedingResults = [...(currentData.breedingResults || []), ...newResults];
                 }
-                this.save(currentData);
+                if (!this.save(currentData)) return { success: false, error: window.T?.storage_full || 'Could not save' };
                 return { success: true, count: newBirds.length, mode: 'merge' };
             }
         } catch (e) {
-            return { success: false, error: e.message };
+            // JSON の文法の誤りは、利用者に分かる文で返す
+            return { success: false, error: e instanceof SyntaxError ? (window.T?.import_invalid || e.message) : e.message };
         }
+    },
+
+    /** CSV を行と欄に分ける。引用符・欄の中の改行・BOM・区切り（, ; タブ。Excel は地域で変わる）を読む */
+    parseCSV(text) {
+        const src = String(text).replace(/^\uFEFF/, ''), head = src.split(/\r?\n/, 1)[0];
+        const sep = [',', ';', '\t'].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+        const rows = [[]];
+        let cell = '', quoted = false;
+        for (let i = 0; i < src.length; i++) {
+            const c = src[i];
+            if (quoted) {
+                if (c === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+                else if (c === '"') quoted = false;
+                else cell += c;
+            } else if (c === '"' && cell === '') quoted = true;
+            else if (c === sep) { rows[rows.length - 1].push(cell); cell = ''; }
+            else if (c === '\n' || c === '\r') {
+                if (c === '\r' && src[i + 1] === '\n') i++;
+                rows[rows.length - 1].push(cell); cell = ''; rows.push([]);
+            } else cell += c;
+        }
+        rows[rows.length - 1].push(cell);
+        return rows;
+    },
+
+    /**
+     * CSV の個体を足す（見本の CSV と、同じ言語で書き出した CSV を読む）。遺伝子型の欄は無いので、全座位を「不明」として記録する。
+     * 登録済みの ID の行は足さない。名前・性別・羽色のどれかが読めない行は足さずに、行の番号を返す
+     */
+    importCSV(text) {
+        const T = window.T || {}, rows = this.parseCSV(text);
+        const names = { id: 'id', name: 'name', code: 'code', sex: 'sex', birthdate: 'birthDate', lineage: 'lineage', basecolor: 'colour', phenotype: 'colour', eyecolor: 'eyeColor', darkness: 'darkness', notes: 'notes' };
+        [['name', 'name'], ['code', 'code'], ['sex', 'sex'], ['birth_date', 'birthDate'], ['lineage', 'lineage'], ['notes', 'notes']].forEach(([key, field]) => { if (T[key]) names[T[key].toLowerCase()] = field; });
+        const columns = rows[0].map(h => names[h.trim().toLowerCase()] || null);
+        if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
+        const lower = v => String(v || '').trim().toLowerCase();
+        const sexes = { male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
+        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [];
+        let count = 0;
+        const data = this.withSnapshot(() => {
+            const d = this.load(), ids = new Set(d.birds.map(b => b.id));
+            rows.slice(1).forEach((cells, i) => {
+                if (cells.every(c => c.trim() === '')) return;
+                const row = {};
+                columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim(); });
+                if (row.id && ids.has(row.id)) return;
+                const sex = sexes[lower(row.sex)];
+                const colour = COLOR_MASTER[row.colour] ? row.colour : LABEL_TO_KEY[row.colour];
+                const record = row.name && sex && colour ? this.recordFromForm({}, loci, sex, colour) : { error: true };
+                if (record.error) { skipped.push(i + 2); return; }
+                if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
+                if (['none', 'sf', 'df', 'unknown'].includes(row.darkness)) record.observed.darkness = row.darkness;
+                const day = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(row.birthDate || '');
+                const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
+                    birthDate: day ? `${day[1]}-${day[2].padStart(2, '0')}-${day[3].padStart(2, '0')}` : '',
+                    genotype: record.genotype, observed: record.observed }, row.id || this.generateId());
+                d.birds.push(bird); ids.add(bird.id); count++;
+            });
+            return d;
+        });
+        if (count && !this.save(data)) return { success: false, error: T.storage_full };
+        return { success: true, count, skipped };
     },
 
     clear() {

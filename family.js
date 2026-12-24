@@ -94,6 +94,54 @@ const FamilyMapI18n = {
 /**
  * v7.3.22: 翻訳取得ヘルパー
  */
+/** 家系図の画面の文言（11言語。並びは LANGS の順） */
+const FamilyMapLangs = ['ja', 'en', 'de', 'fr', 'it', 'es', 'pt', 'nl', 'id', 'th', 'tl'];
+Object.entries({
+    fact_mode: ["事実モード", "Fact mode", "Faktenmodus", "Mode faits", "Modalità fatti", "Modo hechos", "Modo fatos", "Feitenmodus", "Mode fakta", "โหมดข้อเท็จจริง", "Fact mode"],
+    plan_mode: ["倫理計画モード", "Ethical planning mode", "Ethischer Planungsmodus", "Mode planification éthique", "Modalità pianificazione etica", "Modo planificación ética", "Modo planejamento ético", "Ethische planningsmodus", "Mode perencanaan etis", "โหมดวางแผนอย่างมีจริยธรรม", "Ethical planning mode"],
+    mode_toggle: ["押すとモードが替わります", "Press to switch mode", "Zum Umschalten drücken", "Appuyez pour changer de mode", "Premi per cambiare modalità", "Pulse para cambiar de modo", "Pressione para trocar de modo", "Druk om van modus te wisselen", "Tekan untuk mengganti mode", "กดเพื่อสลับโหมด", "Pindutin para magpalit ng mode"],
+    fact_hint: ["遺伝推定は使えません。近親交配も記録できます", "No inference. Inbreeding can be recorded", "Keine Schätzung. Inzucht kann erfasst werden", "Sans inférence. La consanguinité peut être enregistrée", "Nessuna inferenza. La consanguineità è registrabile", "Sin inferencia. Se puede registrar la endogamia", "Sem inferência. A consanguinidade pode ser registrada", "Geen afleiding. Inteelt kan worden vastgelegd", "Tanpa inferensi. Inbreeding dapat dicatat", "อนุมานไม่ได้ แต่บันทึกการผสมเลือดชิดได้", "Walang inference. Maitatala ang inbreeding"],
+    plan_hint: ["遺伝推定が使えます。近交係数12.5%未満だけ", "Inference available. Inbreeding below 12.5% only", "Schätzung möglich. Nur Inzucht unter 12,5 %", "Inférence possible. Consanguinité inférieure à 12,5 % seulement", "Inferenza disponibile. Solo consanguineità sotto il 12,5%", "Inferencia disponible. Solo endogamia inferior al 12,5 %", "Inferência disponível. Só consanguinidade abaixo de 12,5%", "Afleiding mogelijk. Alleen inteelt onder 12,5%", "Inferensi tersedia. Hanya inbreeding di bawah 12,5%", "อนุมานได้ เฉพาะเลือดชิดต่ำกว่า 12.5%", "May inference. Inbreeding na mababa sa 12.5% lamang"],
+    fact_no_infer: ["事実モードでは遺伝推定は利用できません", "Inference is not available in fact mode", "Im Faktenmodus ist keine Schätzung möglich", "L'inférence n'est pas disponible en mode faits", "L'inferenza non è disponibile in modalità fatti", "La inferencia no está disponible en modo hechos", "A inferência não está disponível no modo fatos", "Afleiding is niet beschikbaar in feitenmodus", "Inferensi tidak tersedia dalam mode fakta", "โหมดข้อเท็จจริงใช้การอนุมานไม่ได้", "Walang inference sa fact mode"],
+    block_absolute: ["絶対禁止", "Absolutely prohibited", "Strikt verboten", "Strictement interdit", "Assolutamente vietato", "Totalmente prohibido", "Totalmente proibido", "Absoluut verboden", "Dilarang mutlak", "ห้ามเด็ดขาด", "Mahigpit na ipinagbabawal"],
+    block_ethics: ["倫理基準違反", "Ethics violation", "Verstoß gegen ethische Regeln", "Contraire aux règles éthiques", "Violazione etica", "Infracción ética", "Violação ética", "In strijd met ethische regels", "Melanggar standar etika", "ผิดเกณฑ์จริยธรรม", "Labag sa pamantayang etikal"],
+    fact_recordable: ["事実モードでは警告だけで、記録できます", "In fact mode this is a warning only and can be recorded", "Im Faktenmodus nur eine Warnung; Erfassung möglich", "En mode faits, simple avertissement : enregistrement possible", "In modalità fatti è solo un avviso: si può registrare", "En modo hechos es solo un aviso y se puede registrar", "No modo fatos é só um aviso e pode ser registrado", "In feitenmodus alleen een waarschuwing; vastleggen kan", "Dalam mode fakta ini hanya peringatan dan dapat dicatat", "ในโหมดข้อเท็จจริงเป็นเพียงคำเตือนและบันทึกได้", "Babala lamang ito sa fact mode at maaaring itala"],
+    fact_continue: ["このまま記録しますか？", "Record it anyway?", "Trotzdem erfassen?", "Enregistrer quand même ?", "Registrare comunque?", "¿Registrar de todos modos?", "Registrar mesmo assim?", "Toch vastleggen?", "Tetap catat?", "บันทึกต่อไปหรือไม่?", "Itala pa rin?"],
+    fixed: ["固定", "fixed", "fest", "fixe", "fisso", "fijo", "fixo", "vast", "tetap", "คงที่", "nakapirmi"],
+    bird_input: ["個体情報入力", "Bird information", "Vogeldaten", "Informations sur l'oiseau", "Dati dell'uccello", "Datos del ave", "Dados da ave", "Vogelgegevens", "Informasi burung", "ข้อมูลนก", "Impormasyon ng ibon"],
+    max_children: ["子は最大{n}羽までです", "Up to {n} offspring", "Höchstens {n} Junge", "{n} jeunes au maximum", "Massimo {n} piccoli", "Máximo {n} crías", "Máximo de {n} filhotes", "Maximaal {n} jongen", "Maksimal {n} anak", "ลูกนกได้ไม่เกิน {n} ตัว", "Hanggang {n} inakay lamang"],
+    delete_one: ["{name}を家系図から外しますか？", "Remove {name} from the map?", "{name} aus dem Stammbaum entfernen?", "Retirer {name} de l'arbre ?", "Rimuovere {name} dall'albero?", "¿Quitar {name} del árbol?", "Remover {name} da árvore?", "{name} uit de stamboom verwijderen?", "Hapus {name} dari silsilah?", "นำ {name} ออกจากผังหรือไม่?", "Alisin si {name} sa family map?"],
+    pick_bird: ["個体を選択", "Select a bird", "Vogel auswählen", "Choisir un oiseau", "Seleziona un uccello", "Seleccione un ave", "Selecione uma ave", "Kies een vogel", "Pilih burung", "เลือกนก", "Pumili ng ibon"],
+    need_two: ["推論には、対象のほかに、親か子が少なくとも1羽必要です", "Inference needs the target and at least one parent or offspring", "Für die Schätzung braucht es das Ziel und mindestens einen Elternteil oder Nachkommen", "L'inférence demande la cible et au moins un parent ou un jeune", "Servono il bersaglio e almeno un genitore o un piccolo", "Se necesita el objetivo y al menos un padre o una cría", "É preciso o alvo e ao menos um pai ou filhote", "Nodig: het doeldier en minstens één ouder of jong", "Perlu target dan setidaknya satu induk atau anak", "ต้องมีตัวเป้าหมายและพ่อแม่หรือลูกอย่างน้อย 1 ตัว", "Kailangan ang target at kahit isang magulang o anak"],
+    save_name: ["家系図の名前を入力してください", "Name this family map", "Name für den Stammbaum", "Nom de l'arbre", "Nome dell'albero", "Nombre del árbol", "Nome da árvore", "Naam voor de stamboom", "Nama silsilah", "ตั้งชื่อผังครอบครัว", "Pangalan ng family map"],
+    saved: ["保存しました", "Saved", "Gespeichert", "Enregistré", "Salvato", "Guardado", "Salvo", "Opgeslagen", "Tersimpan", "บันทึกแล้ว", "Na-save"],
+    overwrite: ["「{name}」は保存済みです。上書きしますか？", "\"{name}\" already exists. Overwrite it?", "„{name}“ existiert bereits. Überschreiben?", "« {name} » existe déjà. Remplacer ?", "\"{name}\" esiste già. Sovrascrivere?", "«{name}» ya existe. ¿Sobrescribir?", "\"{name}\" já existe. Substituir?", "\"{name}\" bestaat al. Overschrijven?", "\"{name}\" sudah ada. Timpa?", "มี \"{name}\" อยู่แล้ว เขียนทับหรือไม่?", "Mayroon nang \"{name}\". Palitan?"],
+    no_maps: ["保存した家系図がありません", "No saved maps", "Keine gespeicherten Stammbäume", "Aucun arbre enregistré", "Nessun albero salvato", "No hay árboles guardados", "Nenhuma árvore salva", "Geen opgeslagen stambomen", "Tidak ada silsilah tersimpan", "ยังไม่มีผังที่บันทึกไว้", "Walang naka-save na map"],
+    pick_map: ["読み込む家系図を選択", "Select a map to load", "Stammbaum zum Laden wählen", "Choisir l'arbre à charger", "Seleziona l'albero da caricare", "Seleccione el árbol", "Selecione a árvore", "Kies een stamboom", "Pilih silsilah untuk dimuat", "เลือกผังที่จะโหลด", "Pumili ng map na ilo-load"],
+    untitled: ["無題", "Untitled", "Ohne Titel", "Sans titre", "Senza titolo", "Sin título", "Sem título", "Naamloos", "Tanpa judul", "ไม่มีชื่อ", "Walang pamagat"],
+    unsaved_map: ["名前を付けて保存していない家系図", "Map not saved under a name", "Noch nicht benannter Stammbaum", "Arbre sans nom enregistré", "Albero non salvato con nome", "Árbol sin guardar con nombre", "Árvore ainda sem nome salvo", "Stamboom nog niet onder een naam opgeslagen", "Silsilah belum disimpan dengan nama", "ผังที่ยังไม่ได้ตั้งชื่อบันทึก", "Map na hindi pa naka-save"],
+    replace_map: ["いまの家系図は保存していません。置き換えますか？", "The current map is not saved. Replace it?", "Der aktuelle Stammbaum ist nicht gespeichert. Ersetzen?", "L'arbre actuel n'est pas enregistré. Le remplacer ?", "L'albero attuale non è salvato. Sostituirlo?", "El árbol actual no está guardado. ¿Reemplazarlo?", "A árvore atual não foi salva. Substituir?", "De huidige stamboom is niet opgeslagen. Vervangen?", "Silsilah saat ini belum disimpan. Ganti?", "ผังปัจจุบันยังไม่ได้บันทึก แทนที่หรือไม่?", "Hindi pa naka-save ang kasalukuyang map. Palitan?"],
+    import_title: ["家系図の読み込み", "Import family map", "Stammbaum importieren", "Importer un arbre", "Importa albero", "Importar árbol", "Importar árvore", "Stamboom importeren", "Impor silsilah", "นำเข้าผังครอบครัว", "Mag-import ng family map"],
+    import_desc: ["書き出した JSON ファイルを選ぶと、いまの家系図と置き換えます。", "Choose an exported JSON file. It replaces the current map.", "Exportierte JSON-Datei wählen. Sie ersetzt den aktuellen Stammbaum.", "Choisissez un fichier JSON exporté. Il remplace l'arbre actuel.", "Scegli un file JSON esportato. Sostituisce l'albero attuale.", "Elija un archivo JSON exportado. Reemplaza el árbol actual.", "Escolha um arquivo JSON exportado. Ele substitui a árvore atual.", "Kies een geëxporteerd JSON-bestand. Het vervangt de huidige stamboom.", "Pilih file JSON hasil ekspor. File ini mengganti silsilah saat ini.", "เลือกไฟล์ JSON ที่ส่งออกไว้ ไฟล์จะแทนที่ผังปัจจุบัน", "Pumili ng na-export na JSON file. Papalitan nito ang kasalukuyang map."],
+    import_file: ["JSONファイル", "JSON file", "JSON-Datei", "Fichier JSON", "File JSON", "Archivo JSON", "Arquivo JSON", "JSON-bestand", "File JSON", "ไฟล์ JSON", "JSON file"],
+    import_sample: ["見本は「{more}」の中の「{sample}」にあります", "A sample is under \"{more}\" → \"{sample}\"", "Eine Vorlage gibt es unter „{more}“ → „{sample}“", "Un modèle se trouve sous « {more} » → « {sample} »", "Un modello è in \"{more}\" → \"{sample}\"", "Hay una plantilla en «{more}» → «{sample}»", "Há um modelo em \"{more}\" → \"{sample}\"", "Een voorbeeld staat onder \"{more}\" → \"{sample}\"", "Contoh ada di \"{more}\" → \"{sample}\"", "ดูตัวอย่างได้ที่ \"{more}\" → \"{sample}\"", "May halimbawa sa \"{more}\" → \"{sample}\""],
+    choose_file: ["ファイルを選択してください", "Please choose a file", "Bitte eine Datei wählen", "Veuillez choisir un fichier", "Scegli un file", "Elija un archivo", "Escolha um arquivo", "Kies een bestand", "Pilih file", "โปรดเลือกไฟล์", "Pumili ng file"],
+    import_done: ["読み込みました", "Imported", "Importiert", "Importé", "Importato", "Importado", "Importado", "Geïmporteerd", "Berhasil diimpor", "นำเข้าแล้ว", "Na-import"],
+    already_in: ["この個体は、つながる位置（{pos}）にすでに入っています", "This bird is already placed at {pos} in the same line", "Dieser Vogel steht in derselben Linie bereits bei {pos}", "Cet oiseau figure déjà dans la même lignée : {pos}", "Questo uccello è già nella stessa linea: {pos}", "Esta ave ya está en la misma línea: {pos}", "Esta ave já está na mesma linha: {pos}", "Deze vogel staat al in dezelfde lijn: {pos}", "Burung ini sudah ada di garis yang sama: {pos}", "นกตัวนี้อยู่ในสายเดียวกันแล้ว: {pos}", "Nasa parehong linya na ang ibong ito: {pos}"],
+    plan_view: ["繁殖計画の表示（編集はできません）", "Breeding plan view (read only)", "Zuchtplan-Ansicht (nur lesen)", "Vue du plan d'élevage (lecture seule)", "Vista del piano (sola lettura)", "Vista del plan (solo lectura)", "Visualização do plano (somente leitura)", "Fokplanweergave (alleen lezen)", "Tampilan rencana (hanya baca)", "มุมมองแผนการผสม (อ่านอย่างเดียว)", "Tingin sa plano (basahin lamang)"],
+    back_to_edit: ["自分の家系図に戻る", "Back to my family map", "Zurück zu meinem Stammbaum", "Retour à mon arbre", "Torna al mio albero", "Volver a mi árbol", "Voltar à minha árvore", "Terug naar mijn stamboom", "Kembali ke silsilah saya", "กลับไปที่ผังของฉัน", "Bumalik sa aking family map"],
+}).forEach(([key, texts]) => { FamilyMapI18n[key] = Object.fromEntries(FamilyMapLangs.map((l, i) => [l, texts[i]])); });
+Object.entries({
+    demo_family_empty_c: ["Amostra para inferência (C) - genótipos vazios", "Voorbeeld voor afleiding (C) - lege genotypen", "Contoh inferensi (C) - genotipe kosong", "ตัวอย่างสำหรับอนุมาน (C) - ไม่มีจีโนไทป์", "Halimbawa sa inference (C) - walang genotype"],
+    demo_family_known_a: ["Família com genótipo conhecido (A)", "Familie met bekend genotype (A)", "Keluarga dengan genotipe diketahui (A)", "ครอบครัวที่ทราบจีโนไทป์ (A)", "Pamilyang alam ang genotype (A)"],
+    demo_family_known_b: ["Família com genótipo conhecido (B)", "Familie met bekend genotype (B)", "Keluarga dengan genotipe diketahui (B)", "ครอบครัวที่ทราบจีโนไทป์ (B)", "Pamilyang alam ang genotype (B)"],
+    demo_family_select: ["Família de demonstração", "Demofamilie", "Keluarga demo", "ครอบครัวตัวอย่าง", "Demo na pamilya"],
+    demo_disabled: ["Indisponível no modo demo", "Niet beschikbaar in demomodus", "Tidak tersedia dalam mode demo", "ใช้ไม่ได้ในโหมดสาธิต", "Hindi available sa demo mode"],
+    auto_populate_no_offspring: ["Coloque primeiro um filhote da sua lista de aves", "Plaats eerst een jong uit je vogellijst", "Masukkan dulu satu anak dari daftar burung", "โปรดใส่ลูกจากรายการนกก่อน", "Maglagay muna ng anak mula sa listahan ng ibon"],
+    auto_populate_no_pedigree: ["Não há dados de pedigree para esta ave", "Geen stamboomgegevens voor deze vogel", "Tidak ada data silsilah untuk burung ini", "ไม่มีข้อมูลสายเลือดของนกตัวนี้", "Walang datos ng pedigree ang ibong ito"],
+    auto_populate_success: ["Ancestrais preenchidos", "Voorouders ingevuld", "Leluhur telah diisi", "เติมบรรพบุรุษแล้ว", "Napunan ang mga ninuno"],
+}).forEach(([key, texts]) => { Object.assign(FamilyMapI18n[key], Object.fromEntries(FamilyMapLangs.slice(6).map((l, i) => [l, texts[i]]))); });
+
 function fmT(key) {
     const lang = (typeof LANG !== 'undefined') ? LANG : 'en';
     if (FamilyMapI18n[key]) {
@@ -239,22 +287,14 @@ const FamilyMap = {
     },
 
     get darknessOptions() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         return [
-            { value: 'none', label: isJa ? 'なし（ライト）' : 'None (Light)' },
-            { value: 'sf', label: isJa ? '1つ（ダークグリーン/アクアダーク）' : 'Single (Dark Green/Aqua Dark)' },
-            { value: 'df', label: isJa ? '2つ（オリーブ/アクアDD）' : 'Double (Olive/Aqua DD)' },
-            { value: 'unknown', label: isJa ? '不明' : 'Unknown' },
+            { value: 'none', label: T.dark_none }, { value: 'sf', label: T.dark_sf },
+            { value: 'df', label: T.dark_df }, { value: 'unknown', label: T.unknown },
         ];
     },
 
     get eyeColorOptions() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        return [
-            { value: 'black', label: isJa ? '黒目（通常）' : 'Black (Normal)' },
-            { value: 'red', label: isJa ? '赤目（ルチノー/クリーミノ/ピュアホワイト等）' : 'Red (Lutino/Creamino/Pure White etc.)' },
-            { value: 'plum', label: isJa ? 'プラム色（パリッド幼鳥）' : 'Plum (Pallid juvenile)' },
-        ];
+        return [{ value: 'black', label: T.eye_black }, { value: 'red', label: T.eye_red }, { value: 'plum', label: T.eye_plum }];
     },
 
     get melaninOptions() {
@@ -277,27 +317,43 @@ const FamilyMap = {
     },
 
     init() {
-        // v7.3.20: まず現在のBirdDBモードを取得（これが正しいモード）
-        let currentMode = 'user';
-        if (typeof BirdDB !== 'undefined' && BirdDB.getMode) {
-            currentMode = BirdDB.getMode();
-        }
-        const shouldBeDemo = (currentMode === 'demo');
-
-        // キャッシュ復元を試みるが、モードが一致しない場合は無視
-        const restored = this.restoreAfterInference(shouldBeDemo);
-
-        // BirdDBモードと同期
-        this.demoMode = shouldBeDemo;
-
-        // デモモードで、まだデータが空の場合は自動読み込み
-        if (this.demoMode && !restored && this.isDataEmpty()) {
-            this.loadDemoPedigree();
-        }
-
+        this.demoMode = typeof BirdDB !== 'undefined' && !!BirdDB.getMode && BirdDB.getMode() === 'demo';
+        if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty()) this.loadDemoPedigree();
         this.renderUI();
         this.loadSavedMaps();
         this.bindEvents();
+    },
+
+    /** 作業中の家系図の控え { user: {...}, demo: {...} }。描くたびに残し、再読み込み・計算・言語の切り替え・モードの往復のあとに戻す */
+    WORK_KEY: 'geneforge_family_work',
+
+    /** 名前を付けて保存した（または読み込んだ）ときの中身。いまの中身と違えば、置き換える前に聞く */
+    _clean: null,
+    _core() { const { name, savedAt, ...birds } = this.data; return JSON.stringify(Object.entries(birds).filter(([, b]) => b && (!Array.isArray(b) || b.length)).sort()); },
+    _isUnsaved() { return !this.demoMode && this._core() !== '[]' && this._core() !== this._clean; },
+    async _mayReplace() { return !this._isUnsaved() || customConfirm(fmT('replace_map')); },
+
+    _keepWork() {
+        if (this.readOnly) return;   // 繁殖計画の表示は、利用者の家系図ではない
+        try {
+            const all = JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}');
+            all[this.demoMode ? 'demo' : 'user'] = { version: BirdDB.VERSION, data: this.data, targetPosition: this.targetPosition,
+                familyMode: this.familyMode, demoFamily: this.currentDemoFamily, clean: this._clean };
+            localStorage.setItem(this.WORK_KEY, JSON.stringify(all));
+        } catch (e) { console.warn('[FamilyMap] work not kept:', e.message); }
+    },
+
+    _restoreWork() {
+        let work;
+        try { work = JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[this.demoMode ? 'demo' : 'user']; } catch (e) { return false; }
+        if (!work || !work.data || !Array.isArray(work.data.offspring)) return false;
+        if (this.demoMode && work.version !== BirdDB.VERSION) return false;   // デモは版が変わったら作り直す
+        this.data = work.data;
+        this.targetPosition = work.targetPosition || null;
+        this.familyMode = work.familyMode || 'plan';
+        this.currentDemoFamily = work.demoFamily || 'C';
+        this._clean = work.clean || null;
+        return true;
     },
 
     /**
@@ -374,12 +430,17 @@ const FamilyMap = {
      * v7.3.22: 自動配置 - 子レイヤーの個体からpedigreeを辿って家系図を自動構築
      * ユーザーモード専用機能
      */
-    autoPopulate() {
+    async _mayReplaceAncestors() {
+        const { name, savedAt, offspring, ...rest } = this.data;
+        return !Object.values(rest).some(Boolean) || this._mayReplace();
+    },
+
+    async autoPopulate() {
         // 子レイヤーに1羽以上セットされているか確認
         const offspring = this.data.offspring || [];
         if (offspring.length === 0 || !offspring[0]) {
             if (typeof showToast !== 'undefined') {
-                showToast(fmT('auto_populate_no_offspring'), 'warning');
+                showToast(fmT('auto_populate_no_offspring'), 'error');
             } else {
                 alert(fmT('auto_populate_no_offspring'));
             }
@@ -392,7 +453,7 @@ const FamilyMap = {
 
         if (!birdId) {
             if (typeof showToast !== 'undefined') {
-                showToast(fmT('auto_populate_no_pedigree'), 'warning');
+                showToast(fmT('auto_populate_no_pedigree'), 'error');
             } else {
                 alert(fmT('auto_populate_no_pedigree'));
             }
@@ -402,7 +463,9 @@ const FamilyMap = {
         // BirdDB.autoPopulatePedigreeを呼び出し
         if (typeof BirdDB !== 'undefined' && BirdDB.autoPopulatePedigree) {
             const pedigreeData = BirdDB.autoPopulatePedigree(birdId);
-            if (pedigreeData) {
+            const { name, savedAt, offspring: found, ...ancestors } = pedigreeData || {};
+            if (pedigreeData && Object.values(ancestors).some(Boolean)) {
+                if (!await this._mayReplaceAncestors()) return;
                 // 現在のoffspringを維持しつつ、pedigreeデータをマージ
                 const currentOffspring = this.data.offspring;
                 this.data = pedigreeData;
@@ -418,7 +481,7 @@ const FamilyMap = {
                 }
             } else {
                 if (typeof showToast !== 'undefined') {
-                    showToast(fmT('auto_populate_no_pedigree'), 'warning');
+                    showToast(fmT('auto_populate_no_pedigree'), 'error');
                 } else {
                     alert(fmT('auto_populate_no_pedigree'));
                 }
@@ -445,7 +508,18 @@ const FamilyMap = {
      * v7.3.18: readOnlyモードを解除して編集モードに戻る
      */
     exitReadOnly() {
-        this.readOnly = false;
+        this.clearAllData();
+        if (!this._restoreWork() && this.demoMode) this.loadDemoPedigree();
+        this.renderUI();
+    },
+
+    /** 繁殖計画を見るだけの表示にする。作業中の家系図は控えにあり、exitReadOnly で戻る */
+    showPlan(plan) {
+        this._keepWork();
+        this.data = plan;
+        this.targetPosition = null;
+        this.familyMode = this.FAMILY_MODES.PLAN;
+        this.readOnly = true;
         this.renderUI();
     },
 
@@ -478,60 +552,40 @@ const FamilyMap = {
         };
         this.targetPosition = null;
         this.readOnly = false;
-        // 推論用キャッシュもクリア
-        localStorage.removeItem('familyMapBeforeInfer');
+        this._clean = null;
         console.log('[FamilyMap] All data cleared');
     },
 
-    /**
-     * v7.3.20: BirdDBモード変更時のコールバック
-     * モード切替時に全キャッシュをクリアして再初期化
-     */
+    /** モード（デモ・自分の登録）が替わったとき: それぞれの作業中の家系図に切り替える */
     onModeChange(newMode) {
-        console.log('[FamilyMap] Mode change notification received:', newMode);
-        const isDemo = (newMode === 'demo');
-
-        // キャッシュとデータをクリア
+        this._keepWork();
         this.clearAllData();
-        this.demoMode = isDemo;
-
-        // デモモードなら自動読み込み
-        if (isDemo) {
-            this.loadDemoPedigree();
-        }
-
+        this.familyMode = this.FAMILY_MODES.PLAN;
+        this.demoMode = newMode === 'demo';
+        if (!this._restoreWork() && this.demoMode) this.loadDemoPedigree();
         this.renderUI();
     },
 
     setDemoMode(isDemo) {
         if (this.demoMode === isDemo) return;
-        this.demoMode = isDemo;
         const newMode = isDemo ? 'demo' : 'user';
         if (typeof BirdDB !== 'undefined' && BirdDB.setModeFromFamilyMap) BirdDB.setModeFromFamilyMap(newMode);
-        if (isDemo) {
-            this.loadDemoPedigree();
-        } else {
-            this.clearAllData();
-        }
-        this.renderUI();
+        this.onModeChange(newMode);
     },
-
 
     renderUI() {
         const container = document.getElementById('familyMapContainer');
         if (!container) return;
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        const familyModeLabel = this.familyMode === this.FAMILY_MODES.FACT
-            ? (isJa ? '📝 事実モード' : '📝 Fact Mode')
-            : (isJa ? '🎯 倫理計画モード' : '🎯 Ethics Plan Mode');
+        const isFact = this.familyMode === this.FAMILY_MODES.FACT;
+        const familyModeLabel = isFact ? '📝 ' + fmT('fact_mode') : '🎯 ' + fmT('plan_mode');
         const familyModeClass = this.familyMode === this.FAMILY_MODES.FACT ? 'fact-mode' : 'plan-mode';
         const canInfer = this.canUseGeneticEstimation();
         const inferBtnDisabled = !canInfer || !this.targetPosition;
         const inferBtnClass = canInfer ? '' : 'disabled-mode';
-        const inferBtnTitle = canInfer ? '' : (isJa ? '事実モードでは遺伝推定は利用できません' : 'Genetic estimation is not available in Fact Mode');
+        const inferBtnTitle = canInfer ? '' : fmT('fact_no_infer');
 
         // v7.3.21: 現在のマップ名を表示
-        const currentMapName = this.getCurrentMapDisplayName();
+        const currentMapName = escapeHtml(this.getCurrentMapDisplayName());
 
         // v7.3.22: デモモードでのボタン制限
         // デモモードで使用不可: クリア、セーブ、ロード、インポート（横線処理）
@@ -556,15 +610,16 @@ const FamilyMap = {
         const readOnlyHeader = this.readOnly ? `
             <div class="family-map-header">
                 <h2>🦜 ${T.family_map}</h2>
-                ${currentMapName ? `<div class="current-map-badge">📋 ${currentMapName}</div>` : ''}
+                <div class="current-map-badge">📋 ${fmT('plan_view')}</div>
+                <button type="button" class="fmap-btn fmap-btn-main" id="fmapBackToEdit" onclick="FamilyMap.exitReadOnly()">↩ ${fmT('back_to_edit')}</button>
             </div>` : `
             <div class="family-map-header">
                 <h2>🦜 ${T.family_map}</h2>
                 ${demoFamilySelector}
                 ${currentMapName && !this.demoMode ? `<div class="current-map-badge">📋 ${currentMapName}</div>` : ''}
                 <div class="family-mode-toggle">
-                    <button type="button" class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${isJa ? 'クリックでモード切替' : 'Click to toggle mode'}">${familyModeLabel}</button>
-                    <span class="mode-hint">${this.familyMode === this.FAMILY_MODES.FACT ? (isJa ? '※遺伝推定不可・近親交配記録可' : '※No inference, inbreeding recordable') : (isJa ? '※遺伝推定可・近親交配12.5%未満のみ' : '※Inference OK, <12.5% inbreeding only')}</span>
+                    <button type="button" class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${fmT('mode_toggle')}">${familyModeLabel}</button>
+                    <span class="mode-hint">${fmT(isFact ? 'fact_hint' : 'plan_hint')}</span>
                 </div>
             </div>
             <div class="fmap-toolbar">
@@ -593,7 +648,8 @@ const FamilyMap = {
                 <h3 class="fmap-heading">🐣 ${T.offspring} (${(this.data.offspring || []).length})</h3>
                 <div class="fmap-children" id="offspringGrid">
                     ${this.renderOffspringSlots()}
-                    ${this.readOnly ? '' : `<button type="button" class="btn-add-child" onclick="FamilyMap.addOffspring()">＋ ${fmT('family_add_child')}</button>`}
+                    ${this.readOnly ? '' : `<button type="button" class="btn-add-child" onclick="FamilyMap.addOffspring()">＋ ${fmT('family_add_child')}</button>
+                    <button type="button" class="btn-add-child" id="addChildFromDb" onclick="FamilyMap.addOffspringFromDB()">📂 ${fmT('family_add_child')} (${T.from_db})</button>`}
                 </div>
                 <h3 class="fmap-heading">${fmT('family_ancestors')}</h3>
                 <div class="fmap-ancestors">
@@ -604,7 +660,7 @@ const FamilyMap = {
             <div class="inference-panel">
                 <div class="target-info"><span class="target-label">${T.target}:</span><strong id="targetDisplay" class="target-name">${T.not_selected}</strong></div>
                 <button class="btn btn-primary btn-infer ${inferBtnClass}" onclick="FamilyMap.runInference()" id="inferBtn" ${inferBtnDisabled ? 'disabled' : ''} title="${inferBtnTitle}">🔬 ${T.run_inference}</button>
-                ${!canInfer ? `<div class="infer-mode-notice">${isJa ? '※事実モードでは遺伝推定は利用できません' : '※Inference not available in Fact Mode'}</div>` : ''}
+                ${!canInfer ? `<div class="infer-mode-notice">※${fmT('fact_no_infer')}</div>` : ''}
             </div>
             <div id="inferenceResult" class="inference-result"></div>
             <div id="inbreedingWarning" class="inbreeding-warning"></div>
@@ -612,6 +668,7 @@ const FamilyMap = {
         // 描き直しても、選んである推定対象の名前を出す（以前は「未選択」に戻り、選び直したように見えた）。個体の名前は文字として入れる
         if (this.targetPosition) document.getElementById('targetDisplay').textContent = this.getPositionLabelDetailed(this.targetPosition);
         if (!this.readOnly) this.checkParentInbreeding();
+        this._keepWork();
     },
 
     /** 祖先の欄を開いているか { sire, dam }。利用者が開け閉めするまでは、広い画面で開き、狭い画面でたたむ */
@@ -645,10 +702,9 @@ const FamilyMap = {
     displayBreedingWarning(validation) {
         const warningEl = document.getElementById('inbreedingWarning');
         if (!warningEl) return;
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         if (validation.reason) {
-            const typeLabel = validation.type === 'absolute' ? (isJa ? '🚫 絶対禁止' : '🚫 Absolutely Prohibited') : validation.type === 'ethics' ? (isJa ? '⚠️ 倫理基準違反' : '⚠️ Ethics Violation') : (isJa ? '❌ エラー' : '❌ Error');
-            warningEl.innerHTML = `<div class="breeding-block ${validation.type}"><div class="block-header">${typeLabel}</div><div class="block-message">${validation.reason}</div>${this.familyMode === this.FAMILY_MODES.FACT && validation.type !== 'absolute' ? `<div class="block-hint">${isJa ? '※事実モードでは警告のみで記録可能です' : '※Recordable with warning in Fact Mode'}</div>` : ''}</div>`;
+            const typeLabel = validation.type === 'absolute' ? '🚫 ' + fmT('block_absolute') : validation.type === 'ethics' ? '⚠️ ' + fmT('block_ethics') : '❌ ' + T.error;
+            warningEl.innerHTML = `<div class="breeding-block ${validation.type}"><div class="block-header">${typeLabel}</div><div class="block-message">${escapeHtml(validation.reason)}</div>${this.familyMode === this.FAMILY_MODES.FACT && validation.type !== 'absolute' ? `<div class="block-hint">※${fmT('fact_recordable')}</div>` : ''}</div>`;
             warningEl.style.display = 'block';
         } else if (validation.warning) {
             warningEl.innerHTML = `<div class="breeding-warning"><div class="warning-message">${validation.warning}</div></div>`;
@@ -658,6 +714,9 @@ const FamilyMap = {
             warningEl.style.display = 'none';
         }
     },
+
+    /** 画面に出す番号: 登録画面と同じ識別コード（登録から消えていれば内部の ID） */
+    _codeOf(bird) { return BirdDB.getBird(bird.dbId)?.code || bird.dbId; },
 
     renderCard(position, label, defaultSex, isParent = false) {
         const bird = this.data[position];
@@ -674,8 +733,8 @@ const FamilyMap = {
             if (pheno.baseColor) colorLabel = this.getColorLabel(pheno.baseColor);
             else if (Object.keys(geno).length > 0 && typeof BirdDB !== 'undefined' && BirdDB.calculatePhenotype) colorLabel = BirdDB.calculatePhenotype(geno, bird.sex);
             else colorLabel = '?';
-            const idDisplay = bird.dbId ? `<span class="bird-id">#${bird.dbId}</span>` : '';
-            content = `<div class="card-filled"><span class="sex-icon">${bird.sex === 'male' ? '♂' : '♀'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>`;
+            const idDisplay = bird.dbId ? `<span class="bird-id">#${escapeHtml(this._codeOf(bird))}</span>` : '';
+            content = `<div class="card-filled"><span class="sex-icon">${bird.sex === 'male' ? '♂' : '♀'}</span><span class="pheno-color">${escapeHtml(colorLabel)}</span>${bird.name ? `<span class="bird-name">${escapeHtml(bird.name)}</span>` : ''}${idDisplay}</div>`;
         }
         const canSetTarget = this.canUseGeneticEstimation();
         const targetBtnDisabled = !canSetTarget ? 'disabled' : '';
@@ -708,7 +767,7 @@ const FamilyMap = {
             if (pheno.baseColor) colorLabel = this.getColorLabel(pheno.baseColor);
             else if (Object.keys(geno).length > 0 && typeof BirdDB !== 'undefined' && BirdDB.calculatePhenotype) colorLabel = BirdDB.calculatePhenotype(geno, bird.sex);
             else colorLabel = '?';
-            const idDisplay = bird.dbId ? `<span class="bird-id">#${bird.dbId}</span>` : '';
+            const idDisplay = bird.dbId ? `<span class="bird-id">#${escapeHtml(this._codeOf(bird))}</span>` : '';
             // v7.3.18: readOnlyモード時は編集ボタンを非表示
             const delBtnHtml = this.readOnly ? '' : `<button class="act-btn del" onclick="event.stopPropagation(); FamilyMap.removeOffspring(${idx})">×</button>`;
             // v7.3.19: readOnlyモードでも子には対象設定ボタンを表示
@@ -716,7 +775,7 @@ const FamilyMap = {
             const clickHandler = this.readOnly ? '' : `onclick="FamilyMap.selectSlot('offspring_${idx}')"`;
             html += `<div class="child-card ${isTarget ? 'target' : ''} ${this.readOnly ? 'readonly' : ''}" data-position="offspring_${idx}">
                 <div class="child-header" ${clickHandler}><span>${T.child}${idx + 1}</span>${delBtnHtml}</div>
-                <div class="child-body" ${clickHandler}${this.readOnly ? '' : ' role="button" tabindex="0"'}><span class="sex-icon">${bird.sex === 'male' ? '♂' : bird.sex === 'female' ? '♀' : '?'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>
+                <div class="child-body" ${clickHandler}${this.readOnly ? '' : ' role="button" tabindex="0"'}><span class="sex-icon">${bird.sex === 'male' ? '♂' : bird.sex === 'female' ? '♀' : '?'}</span><span class="pheno-color">${escapeHtml(colorLabel)}</span>${bird.name ? `<span class="bird-name">${escapeHtml(bird.name)}</span>` : ''}${idDisplay}</div>
                 ${targetBtnHtml}
             </div>`;
         });
@@ -725,8 +784,7 @@ const FamilyMap = {
 
     setAsTarget(position) {
         if (!this.canUseGeneticEstimation()) {
-            const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-            alert(isJa ? '事実モードでは遺伝推定は利用できません' : 'Genetic estimation is not available in Fact Mode');
+            alert(fmT('fact_no_infer'));
             return;
         }
 
@@ -742,7 +800,7 @@ const FamilyMap = {
                 const prevBtn = prevCard.querySelector('.target-select-btn, .child-target-btn');
                 if (prevBtn) {
                     prevBtn.classList.remove('active');
-                    prevBtn.innerHTML = '🎯 ' + T.set_as_target;
+                    prevBtn.textContent = prevBtn.classList.contains('child-target-btn') ? '🎯' : '🎯 ' + T.set_as_target;
                 }
             }
         }
@@ -767,6 +825,7 @@ const FamilyMap = {
         if (inferBtn) inferBtn.disabled = !this.targetPosition || !this.canUseGeneticEstimation();
         const targetDisplay = document.getElementById('targetDisplay');
         if (targetDisplay) targetDisplay.textContent = this.getPositionLabelDetailed(position);
+        this._keepWork();
     },
 
     selectSlot(position) { this.openInputModal(position); },
@@ -789,7 +848,6 @@ const FamilyMap = {
         const form = modal.querySelector('form');
         const sexSelect = form.elements['bird_sex'];
         const sexDisplay = document.getElementById('sexDisplayOnly');
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         const isOffspring = position.startsWith('offspring_');
         // 子は保存済みの性別を出す（以前は必ずオスに戻していて、メスの子を開いて保存するだけでオスになった）
         const sex = isOffspring && bird ? bird.sex : this.getDefaultSex(position);
@@ -803,10 +861,10 @@ const FamilyMap = {
             }
             el.value = value;
         };
-        const unknownLabel = isJa ? '-- 不明 --' : '-- Unknown --';
+        const unknownLabel = `-- ${T.unknown} --`;
         setSelect(sexSelect, ['male', 'female'].includes(sex) ? sex : 'unknown', unknownLabel);
         if (isOffspring) { sexSelect.style.display = 'block'; sexDisplay.style.display = 'none'; }
-        else { sexSelect.style.display = 'none'; sexDisplay.style.display = 'block'; sexDisplay.textContent = sex === 'male' ? `♂ ${isJa ? 'オス（固定）' : 'Male (fixed)'}` : `♀ ${isJa ? 'メス（固定）' : 'Female (fixed)'}`; }
+        else { sexSelect.style.display = 'none'; sexDisplay.style.display = 'block'; sexDisplay.textContent = `${sex === 'male' ? `♂ ${T.male}` : `♀ ${T.female}`} (${fmT('fixed')})`; }
         this.updateModalGenotypeOptions();
         const pheno = bird ? (bird.phenotype || {}) : { baseColor: 'green' };
         form.elements['bird_name'].value = (bird && bird.name) || '';
@@ -820,7 +878,9 @@ const FamilyMap = {
         });
         this._shownValues = isNew ? null : this._formValues(form);
         modal.classList.add('active');
-        if (typeof focusModal === 'function') focusModal(modal);
+        modal.querySelector('.modal-content').scrollTop = 0;
+        trackInput(modal);
+        focusModal(modal);
     },
 
     getDefaultSex(position) {
@@ -832,7 +892,6 @@ const FamilyMap = {
     },
 
     createInputModal() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         const modal = document.createElement('div');
         modal.id = 'birdInputModal';
         modal.className = 'modal';
@@ -852,12 +911,12 @@ const FamilyMap = {
         let darknessHTML = '<select name="bird_darkness" class="form-select">';
         this.darknessOptions.forEach(opt => { darknessHTML += `<option value="${opt.value}">${opt.label}</option>`; });
         darknessHTML += '</select>';
-        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h3>🐦 ${isJa ? '個体情報入力' : 'Bird Information'}</h3><button class="modal-close" onclick="FamilyMap.closeInputModal()">×</button></div>
-            <form onsubmit="FamilyMap.saveBirdInput(event)"><div class="form-grid"><div class="form-group" id="sexFieldContainer"><label>${isJa ? '性別' : 'Sex'}</label><select name="bird_sex" class="form-select" onchange="FamilyMap.updateModalGenotypeOptions()"><option value="male">♂ ${isJa ? 'オス' : 'Male'}</option><option value="female">♀ ${isJa ? 'メス' : 'Female'}</option></select><div id="sexDisplayOnly" style="display:none;padding:.5rem;background:var(--bg-secondary);border-radius:4px;font-size:1.1rem;"></div></div>
-            <div class="form-group"><label>${isJa ? '名前（任意）' : 'Name (optional)'}</label><input type="text" name="bird_name" class="form-input" placeholder="${isJa ? '例: 太郎' : 'e.g. Taro'}"></div></div>
-            <h4 class="section-title">👁️ ${isJa ? '観察情報（表現型）' : 'Observed (Phenotype)'}</h4><div class="form-grid"><div class="form-group"><label>${isJa ? '基本色（観察した羽の色）' : 'Base Color'}</label>${baseColorHTML}</div><div class="form-group"><label>${isJa ? '眼の色' : 'Eye Color'}</label>${eyeColorHTML}</div><div class="form-group"><label>${isJa ? 'ダーク因子（色の濃さ）' : 'Dark Factor'}</label>${darknessHTML}</div></div>
-            <h4 class="section-title">🧬 ${isJa ? '遺伝子型（判明している場合）' : 'Genotype (if known)'}</h4><div class="form-grid genotype-grid" id="familyGenotypeFields"></div>
-            <div class="btn-group"><button type="submit" class="btn btn-primary">✓ ${isJa ? '保存' : 'Save'}</button><button type="button" class="btn btn-outline" onclick="FamilyMap.closeInputModal()">${isJa ? 'キャンセル' : 'Cancel'}</button></div></form></div>`;
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h3>🐦 ${fmT('bird_input')}</h3><button type="button" class="modal-close" aria-label="${T.close}" onclick="FamilyMap.requestCloseInput()">×</button></div>
+            <form onsubmit="FamilyMap.saveBirdInput(event)"><div class="form-grid"><div class="form-group" id="sexFieldContainer"><label>${T.sex}</label><select name="bird_sex" class="form-select" onchange="FamilyMap.updateModalGenotypeOptions()"><option value="male">♂ ${T.male}</option><option value="female">♀ ${T.female}</option></select><div id="sexDisplayOnly" style="display:none;padding:.5rem;background:var(--bg-secondary);border-radius:4px;font-size:1.1rem;"></div></div>
+            <div class="form-group"><label>${T.name}</label><input type="text" name="bird_name" class="form-input"></div></div>
+            <h4 class="section-title">👁️ ${T.observed_info}</h4><div class="form-grid"><div class="form-group"><label>${T.base_color_observed}</label>${baseColorHTML}</div><div class="form-group"><label>${T.eye_color}</label>${eyeColorHTML}</div><div class="form-group"><label>${T.dark_factor}</label>${darknessHTML}</div></div>
+            <h4 class="section-title">🧬 ${T.genotype_info}</h4><div class="form-grid genotype-grid" id="familyGenotypeFields"></div>
+            <div class="btn-group"><button type="submit" class="btn btn-primary">✓ ${T.save}</button><button type="button" class="btn btn-outline" onclick="FamilyMap.requestCloseInput()">${T.cancel}</button></div></form></div>`;
         return modal;
     },
 
@@ -867,8 +926,7 @@ const FamilyMap = {
         const container = modal.querySelector('#familyGenotypeFields');
         if (!container) return;
         const sex = modal.querySelector('[name="bird_sex"]')?.value;
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        const unknownOption = ['', isJa ? '-- 不明 --' : '-- Unknown --'];
+        const unknownOption = ['', `-- ${T.unknown} --`];
 
         // SSOT: Use global constants from genetics.php
         if (typeof GENOTYPE_OPTIONS === 'undefined' || typeof UI_GENOTYPE_LOCI === 'undefined') {
@@ -889,7 +947,7 @@ const FamilyMap = {
             }
             return {
                 key: config.source,   // 欄の名前は座位名にそろえる（保存・読み込みが geno_<座位名> で引く）
-                label: config.label,
+                label: (LOCI_MASTER[config.source]?.name || {})[LANG === 'ja' ? 'ja' : 'en'] || config.label,
                 options: [unknownOption, ...options]
             };
         });
@@ -900,6 +958,9 @@ const FamilyMap = {
         [...container.querySelectorAll('select')].forEach(el => { if ([...el.options].some(o => o.value === kept[el.name])) el.value = kept[el.name]; });
         if (typeof linkLabels === 'function') linkLabels(modal);
     },
+
+    /** × ・キャンセル・Esc: 入力の途中なら、破棄してよいか聞いてから閉じる */
+    async requestCloseInput() { if (await confirmDiscard(document.getElementById('birdInputModal'))) this.closeInputModal(); },
 
     closeInputModal() { const modal = document.getElementById('birdInputModal'); if (modal) { modal.classList.remove('active'); if (typeof releaseModal === 'function') releaseModal(modal); } },
 
@@ -966,11 +1027,10 @@ const FamilyMap = {
                 const dam = position === 'dam' ? bird : otherParent;
                 const validation = this.validateBreeding(sire, dam);
                 if (!validation.allowed) {
-                    const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
                     if (validation.type === 'absolute') { alert(validation.reason); return; }
                     if (validation.type === 'ethics' && this.familyMode === this.FAMILY_MODES.PLAN) { alert(validation.reason); return; }
                     if (this.familyMode === this.FAMILY_MODES.FACT) {
-                        const proceed = confirm(`${validation.reason}\n\n${isJa ? '事実モードでは記録できます。続行しますか？' : 'Recordable in Fact Mode. Continue?'}`);
+                        const proceed = await customConfirm(`${validation.reason}\n\n${fmT('fact_recordable')}\n${fmT('fact_continue')}`);
                         if (!proceed) return;
                     }
                 }
@@ -982,20 +1042,28 @@ const FamilyMap = {
         this.renderUI();
     },
 
-    addOffspring() {
+    /** 子を足せるか。上限は正本（genetics.php の AgapornisLoci::MAX_OFFSPRING。GENOTYPE_DATA.maxOffspring）。家族推定も同じ上限で受け付ける */
+    _canAddOffspring() {
         if (!this.data.offspring) this.data.offspring = [];
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        // 上限は正本（genetics.php の AgapornisLoci::MAX_OFFSPRING。GENOTYPE_DATA.maxOffspring）。家族推定も同じ上限で受け付ける
         const maxOffspring = (GenoData.data() || {}).maxOffspring;
-        if (this.data.offspring.length >= maxOffspring) { alert(isJa ? `子供は最大${maxOffspring}羽までです` : `Maximum ${maxOffspring} offspring`); return; }
+        if (this.data.offspring.length < maxOffspring) return true;
+        showToast(fmT('max_children').replace('{n}', maxOffspring), 'error');
+        return false;
+    },
+
+    addOffspring() {
+        if (!this._canAddOffspring()) return;
         // 子は保存したときに加える（以前は先に空の子を足していて、キャンセルすると羽色不明のオスが残り、推定にも送られた）
         this.openInputModal(`offspring_${this.data.offspring.length}`, true);
     },
 
+    /** 登録済みの個体を子として足す（「自動配置」は、この子の血統から家系図を作る） */
+    addOffspringFromDB() {
+        if (this._canAddOffspring()) return this.loadFromDB(`offspring_${this.data.offspring.length}`);
+    },
+
     async removeOffspring(idx) {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        const msg = isJa ? `子${idx + 1}を削除しますか？` : `Delete ${T.child}${idx + 1}?`;
-        if (await customConfirm(msg)) {
+        if (await customConfirm(this._removeMessage(`offspring_${idx}`))) {
             this.data.offspring.splice(idx, 1);
             // 後ろの子は番号が1つ詰まるので、推定対象の番号も詰める（以前は、対象が次の個体に替わっていた）
             const t = /^offspring_(\d+)$/.exec(this.targetPosition || '');
@@ -1005,43 +1073,38 @@ const FamilyMap = {
         }
     },
 
-    clearSlot(position) {
-        if (position.startsWith('offspring_')) this.removeOffspring(parseInt(position.split('_')[1]));
-        else { this.data[position] = null; if (this.targetPosition === position) this.targetPosition = null; this.renderUI(); }
+    _removeMessage(position) {
+        const bird = this._birdAt(position), label = this.getPositionLabel(position);
+        return fmT('delete_one').replace('{name}', () => (bird && bird.name ? `${label} (${bird.name})` : label));
     },
 
-    loadFromDB(position) {
-        if (typeof BirdDB === 'undefined') { alert('BirdDBが利用できません'); return; }
+    async clearSlot(position) {
+        if (position.startsWith('offspring_')) return this.removeOffspring(parseInt(position.split('_')[1]));
+        if (!await customConfirm(this._removeMessage(position))) return;
+        this.data[position] = null;
+        if (this.targetPosition === position) this.targetPosition = null;
+        this.renderUI();
+    },
+
+    /** 登録済みの個体から選んで入れる。自分の祖先や子孫の位置にすでに入っている個体は入れない */
+    async loadFromDB(position) {
+        const expectedSex = position.startsWith('offspring_') ? null : this.getDefaultSex(position);
         const birds = BirdDB.getAllBirds();
-        if (!birds || birds.length === 0) { const isJa = (typeof LANG !== 'undefined' && LANG === 'ja'); alert(isJa ? '登録されている個体がありません' : 'No birds registered'); return; }
-        let expectedSex = null;
-        if (position === 'sire' || position.endsWith('_sire')) expectedSex = 'male';
-        else if (position === 'dam' || position.endsWith('_dam')) expectedSex = 'female';
         const filtered = expectedSex ? birds.filter(b => b.sex === expectedSex) : birds;
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        if (filtered.length === 0) { alert(isJa ? `該当する${expectedSex === 'male' ? 'オス' : 'メス'}がいません` : `No ${expectedSex} birds found`); return; }
-        const overlay = document.createElement('div');
-        overlay.className = 'custom-confirm-overlay';
-        overlay.id = 'birdSelectOverlay';
-        const sexLabel = expectedSex === 'male' ? (isJa ? 'オス' : 'Male') : expectedSex === 'female' ? (isJa ? 'メス' : 'Female') : '';
-        overlay.innerHTML = `<div class="custom-confirm-modal" style="width:360px;max-height:80vh;"><div class="custom-confirm-message">${isJa ? `${sexLabel}個体を選択` : `Select ${sexLabel} bird`}</div><div style="max-height:50vh;overflow-y:auto;margin-bottom:1rem;">${filtered.map((b, i) => { const pheno = typeof b.phenotype === 'string' ? b.phenotype : this.getColorLabel(b.observed?.baseColor || b.phenotype?.baseColor) || '?'; return `<div class="custom-select-option" data-index="${i}" style="padding:0.75rem 1rem;border-radius:8px;cursor:pointer;margin-bottom:0.25rem;border:1px solid rgba(255,255,255,0.1);"><strong>${b.name || b.code || b.id}</strong><span style="color:#aaa;margin-left:0.5rem;">- ${pheno}</span></div>`; }).join('')}</div><div class="custom-confirm-buttons"><button type="button" class="btn-confirm-cancel">${isJa ? 'キャンセル' : 'Cancel'}</button></div></div>`;
-        document.body.appendChild(overlay);
-        const self = this;
-        overlay.querySelectorAll('.custom-select-option').forEach(el => {
-            el.addEventListener('click', function() {
-                const idx = parseInt(this.dataset.index);
-                const selected = filtered[idx];
-                const birdData = { id: selected.id, dbId: selected.id, name: selected.name || '', sex: selected.sex, phenotype: typeof selected.phenotype === 'string' ? { baseColor: selected.phenotype } : (selected.observed || selected.phenotype || {}), genotype: selected.genotype || {}, fromDB: true };
-                if (position.startsWith('offspring_')) { const offIdx = parseInt(position.split('_')[1]); if (!self.data.offspring) self.data.offspring = []; self.data.offspring[offIdx] = birdData; }
-                else self.data[position] = birdData;
-                overlay.remove();
-                self.renderUI();
-            });
-            el.addEventListener('mouseenter', function() { this.style.background = 'rgba(0,229,255,0.15)'; this.style.borderColor = '#00e5ff'; });
-            el.addEventListener('mouseleave', function() { this.style.background = ''; this.style.borderColor = 'rgba(255,255,255,0.1)'; });
-        });
-        overlay.querySelector('.btn-confirm-cancel').addEventListener('click', () => { overlay.remove(); });
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        if (!filtered.length) { showToast(birds.length ? T.no_match : T.no_birds, 'error'); return; }
+        const sexMark = expectedSex === 'male' ? ' ♂' : expectedSex === 'female' ? ' ♀' : '';
+        const idx = await customSelect(`${this.getPositionLabel(position)}: ${fmT('pick_bird')}${sexMark}`,
+            filtered.map(b => ({ label: `${b.name || b.code || b.id} - ${getPhenotypeDisplay(b)}` })));
+        if (idx === null) return;
+        const selected = filtered[idx], conflict = this.checkCircularReference(position, selected.id);
+        if (conflict) { showToast(conflict, 'error'); return; }
+        // 羽色は色のキーで持つ（以前は登録時の言語の色名を入れていて、眼の色とダーク因子も落ちた）
+        const observed = selected.observed && Object.keys(selected.observed).length ? selected.observed
+            : typeof selected.phenotype === 'string' ? { baseColor: LABEL_TO_KEY[selected.phenotype] || selected.phenotype } : selected.phenotype || {};
+        const birdData = { id: selected.id, dbId: selected.id, name: selected.name || '', sex: selected.sex, phenotype: observed, genotype: selected.genotype || {}, fromDB: true };
+        if (position.startsWith('offspring_')) this.data.offspring[parseInt(position.split('_')[1])] = birdData;
+        else this.data[position] = birdData;
+        this.renderUI();
     },
 
     async clearAll() {
@@ -1054,6 +1117,8 @@ const FamilyMap = {
 
     getPositionLabel(position) {
         const labels = { 'sire': T.sire, 'dam': T.dam, 'sire_sire': T.paternal_gf, 'sire_dam': T.paternal_gm, 'dam_sire': T.maternal_gf, 'dam_dam': T.maternal_gm };
+        [['sire', T.paternal_line], ['dam', T.maternal_line]].forEach(([side, line]) => [['sire_sire', T.gf_father], ['sire_dam', T.gf_mother], ['dam_sire', T.gm_father], ['dam_dam', T.gm_mother]]
+            .forEach(([rest, name]) => { labels[`${side}_${rest}`] = `${line} ${name}`; }));
         if (position.startsWith('offspring_')) return `${T.child}${parseInt(position.split('_')[1]) + 1}`;
         return labels[position] || position;
     },
@@ -1064,25 +1129,23 @@ const FamilyMap = {
         if (!bird) return posLabel;
         let detail = posLabel;
         if (bird.name) detail += ` (${bird.name})`;
-        if (bird.dbId) detail += ` #${bird.dbId}`;
+        if (bird.dbId) detail += ` #${this._codeOf(bird)}`;
         return detail;
     },
 
     async runInference() {
-        if (!this.canUseGeneticEstimation()) { const isJa = (typeof LANG !== 'undefined' && LANG === 'ja'); alert(isJa ? '事実モードでは遺伝推定は利用できません' : 'Genetic estimation is not available in Fact Mode'); return; }
+        if (!this.canUseGeneticEstimation()) { alert(fmT('fact_no_infer')); return; }
         if (!this.targetPosition) { alert(T.select_target); return; }
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         const inferData = { target: this.targetPosition, birds: this.collectBirdsForInference() };
-        if (inferData.birds.length < 2) { alert(isJa ? '推論には対象と最低1羽の親または子の情報が必要です' : 'At least the target and one parent or child is required'); return; }
+        if (inferData.birds.length < 2) { alert(fmT('need_two')); return; }
         const resultEl = document.getElementById('inferenceResult');
         resultEl.innerHTML = `<div class="loading">🔬 ${T.inferring}...</div>`;
         try {
-            localStorage.setItem('familyMapBeforeInfer', JSON.stringify({ data: this.data, targetPosition: this.targetPosition, demoMode: this.demoMode, familyMode: this.familyMode }));
             const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inferData) });
             const result = await response.json();
             if (result.success) this.displayInferenceResult(result);
-            else resultEl.innerHTML = `<div class="error">❌ ${result.error || T.inference_error}</div>`;
-        } catch (e) { resultEl.innerHTML = `<div class="error">❌ ${T.inference_error}: ${e.message}</div>`; }
+            else resultEl.innerHTML = `<div class="error">❌ ${escapeHtml(result.error || T.inference_error)}</div>`;
+        } catch (e) { resultEl.innerHTML = `<div class="error">❌ ${T.inference_error}: ${escapeHtml(e.message)}</div>`; }
         // 「推論実行」は画面の下にいつも出ているので、押した場所から結果まで動かす
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
@@ -1102,7 +1165,7 @@ const FamilyMap = {
         const conf = result.confidence || {};
         const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
         const locusName = key => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[key] && LOCI_MASTER[key].name) || {})[langKey] || key;
-        let html = `<div class="inference-success"><h3>🔬 ${esc(T.inference_result)}</h3><div class="target-info"><strong>${esc(T.target)}:</strong> ${this.getPositionLabelDetailed(this.targetPosition)}</div>`;
+        let html = `<div class="inference-success"><h3>🔬 ${esc(T.inference_result)}</h3><div class="target-info"><strong>${esc(T.target)}:</strong> ${esc(this.getPositionLabelDetailed(this.targetPosition))}</div>`;
         if ((conf.inconsistentLoci || []).length) {
             html += `<div class="error">⛔ ${esc(T.fam_inconsistent)}: ${conf.inconsistentLoci.map(l => esc(locusName(l))).join(', ')}</div>`;
         } else {
@@ -1135,42 +1198,41 @@ const FamilyMap = {
     formatGenotype(geno) { return Object.entries(geno).map(([locus, alleles]) => `${locus}: ${alleles}`).join(', '); },
     formatConfirmedAlleles(alleles) { return Object.entries(alleles).map(([locus, val]) => `<span class="allele">${locus}=${val}</span>`).join(' '); },
 
+    _savedMaps() { try { const maps = JSON.parse(localStorage.getItem('familyMaps') || '[]'); return Array.isArray(maps) ? maps : []; } catch (e) { return []; } },
+
     async saveSnapshot() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        // v7.0: customPrompt未定義時はpromptにフォールバック
-        const promptFn = typeof customPrompt === 'function' ? customPrompt : (msg) => Promise.resolve(prompt(msg));
-        const name = await promptFn(isJa ? 'スナップショット名を入力:' : 'Enter snapshot name:');
+        const name = ((await customPrompt(fmT('save_name'), this.data.name || '')) || '').trim();
         if (!name) return;
-        const snapshot = { name: name, savedAt: new Date().toISOString(), ...this.data, targetPosition: this.targetPosition, familyMode: this.familyMode };
-        const maps = JSON.parse(localStorage.getItem('familyMaps') || '[]');
-        maps.push(snapshot);
-        localStorage.setItem('familyMaps', JSON.stringify(maps));
-        alert(isJa ? '保存しました' : 'Saved!');
-        this.loadSavedMaps();
+        const maps = this._savedMaps(), same = maps.findIndex(m => m.name === name);
+        if (same >= 0 && !await customConfirm(fmT('overwrite').replace('{name}', () => name))) return;
+        const snapshot = { ...this.data, name, savedAt: new Date().toISOString(), targetPosition: this.targetPosition, familyMode: this.familyMode };
+        if (same >= 0) maps[same] = snapshot; else maps.push(snapshot);
+        try { localStorage.setItem('familyMaps', JSON.stringify(maps)); } catch (e) { showToast(T.storage_full, 'error'); return; }
+        this.data.name = name;
+        this.data.savedAt = snapshot.savedAt;
+        this._clean = this._core();
+        // 名前の表示を直す。推論の結果は残す
+        const shown = document.getElementById('inferenceResult'), result = shown ? shown.innerHTML : '';
+        this.renderUI();
+        document.getElementById('inferenceResult').innerHTML = result;
+        showToast(fmT('saved'), 'success');
     },
 
-    showLoadModal() {
-        const maps = JSON.parse(localStorage.getItem('familyMaps') || '[]');
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        const untitledLabel = isJa ? '(無題)' : '(Untitled)';
-        if (maps.length === 0) { alert(isJa ? '保存されたマップがありません' : 'No saved maps'); return; }
-        const options = maps.map((m, i) => { const date = m.savedAt ? new Date(m.savedAt).toLocaleString() : ''; return { label: `${m.name || untitledLabel} - ${date}`, value: i }; });
-        // v7.0: customSelect未定義時は簡易セレクトにフォールバック
-        if (typeof customSelect === 'function') {
-            customSelect(isJa ? '読み込むマップを選択:' : 'Select map to load:', options).then(idx => { if (idx !== null) this.loadSnapshot(idx); });
-        } else {
-            const idx = parseInt(prompt((isJa ? '読み込むマップ番号を入力 (0-' : 'Enter map number (0-') + (options.length - 1) + '):'), '0');
-            if (!isNaN(idx) && idx >= 0 && idx < options.length) this.loadSnapshot(idx);
-        }
+    async showLoadModal() {
+        const maps = this._savedMaps();
+        if (!maps.length) { showToast(fmT('no_maps'), 'error'); return; }
+        const idx = await customSelect(fmT('pick_map'), maps.map(m => ({ label: `${m.name || fmT('untitled')}${m.savedAt ? ' - ' + new Date(m.savedAt).toLocaleString() : ''}` })));
+        if (idx !== null && await this._mayReplace()) this.loadSnapshot(idx);
     },
 
     loadSnapshot(idx) {
-        const maps = JSON.parse(localStorage.getItem('familyMaps') || '[]');
+        const maps = this._savedMaps();
         const snapshot = maps[idx];
         if (!snapshot) return;
         this.data = { name: snapshot.name || '', savedAt: snapshot.savedAt, sire: snapshot.sire, sire_sire: snapshot.sire_sire, sire_dam: snapshot.sire_dam, sire_sire_sire: snapshot.sire_sire_sire, sire_sire_dam: snapshot.sire_sire_dam, sire_dam_sire: snapshot.sire_dam_sire, sire_dam_dam: snapshot.sire_dam_dam, dam: snapshot.dam, dam_sire: snapshot.dam_sire, dam_dam: snapshot.dam_dam, dam_sire_sire: snapshot.dam_sire_sire, dam_sire_dam: snapshot.dam_sire_dam, dam_dam_sire: snapshot.dam_dam_sire, dam_dam_dam: snapshot.dam_dam_dam, offspring: snapshot.offspring || [] };
         this.targetPosition = snapshot.targetPosition || null;
         this.familyMode = snapshot.familyMode || 'plan';
+        this._clean = this._core();
         this.renderUI();
     },
 
@@ -1192,72 +1254,25 @@ const FamilyMap = {
      * @returns {string} 表示名（名前がない場合は空文字）
      */
     getCurrentMapDisplayName() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-
-        // 保存された名前がある場合
-        if (this.data.name) {
-            return this.data.name;
-        }
-
-        // デモモードでデータがある場合
-        if (this.demoMode && !this.isDataEmpty()) {
-            return isJa ? 'Family C（推論デモ）' : 'Family C (Inference Demo)';
-        }
-
-        // データがある場合は「未保存」表示
-        if (!this.isDataEmpty()) {
-            return isJa ? '未保存のマップ' : 'Unsaved Map';
-        }
-
-        return '';
+        if (this.data.name) return this.data.name;
+        return this.isDataEmpty() ? '' : fmT('unsaved_map');
     },
 
     /**
      * v7.3.21: JSONインポートモーダルを表示
      */
     showImportModal() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-
-        // 既存のモーダルがあれば削除
-        const existingModal = document.getElementById('familyImportModal');
-        if (existingModal) existingModal.remove();
-
+        document.getElementById('familyImportModal')?.remove();
         const modal = document.createElement('div');
         modal.id = 'familyImportModal';
         modal.className = 'modal active';
-        modal.innerHTML = `
-            <div class="modal-content" style="max-width:500px;">
-                <div class="modal-header">
-                    <h3>📥 ${isJa ? '家系図インポート' : 'Import Family Map'}</h3>
-                    <button class="modal-close" onclick="FamilyMap.closeImportModal()">×</button>
-                </div>
-                <div class="modal-body">
-                    <p style="color:var(--text-secondary);margin-bottom:1rem;font-size:.9rem;">
-                        ${isJa ? 'JSONファイルをインポートして家系図を読み込みます。' : 'Import a JSON file to load a family map.'}
-                    </p>
-                    <div class="form-group">
-                        <label>${isJa ? 'JSONファイルを選択' : 'Select JSON File'}</label>
-                        <input type="file" id="familyImportFile" accept=".json" class="form-input" style="padding:.5rem;">
-                    </div>
-                    <div class="form-group" style="margin-top:1rem;">
-                        <label>${isJa ? 'インポートモード' : 'Import Mode'}</label>
-                        <select id="familyImportMode" class="form-select">
-                            <option value="replace">${isJa ? '置換（現在のマップを上書き）' : 'Replace (Overwrite current map)'}</option>
-                        </select>
-                    </div>
-                    <div style="margin-top:1.5rem;padding:1rem;background:var(--bg-tertiary);border-radius:8px;border-left:3px solid var(--accent-turquoise);">
-                        <p style="font-size:.85rem;color:var(--text-secondary);margin:0;">
-                            💡 ${isJa ? 'テンプレートファイルは「📄 見本」ボタンからダウンロードできます' : 'Download template file using "📄 Template" button'}
-                        </p>
-                    </div>
-                </div>
-                <div class="btn-group" style="margin-top:1.5rem;">
-                    <button type="button" class="btn btn-primary" onclick="FamilyMap.executeImport()">📥 ${isJa ? 'インポート' : 'Import'}</button>
-                    <button type="button" class="btn btn-outline" onclick="FamilyMap.closeImportModal()">${isJa ? 'キャンセル' : 'Cancel'}</button>
-                </div>
-            </div>
-        `;
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h3>📥 ${fmT('import_title')}</h3><button type="button" class="modal-close" aria-label="${T.close}" onclick="FamilyMap.closeImportModal()">×</button></div>
+            <p>${fmT('import_desc')}</p>
+            <div class="form-group"><label for="familyImportFile">${fmT('import_file')}</label><input type="file" id="familyImportFile" accept=".json" class="form-input"></div>
+            <p>💡 ${fmT('import_sample').replace('{more}', fmT('family_more')).replace('{sample}', fmT('family_sample_dl'))}</p>
+            <div class="btn-group"><button type="button" class="btn btn-primary" onclick="FamilyMap.executeImport()">📥 ${T.import}</button><button type="button" class="btn btn-outline" onclick="FamilyMap.closeImportModal()">${T.cancel}</button></div></div>`;
         document.body.appendChild(modal);
+        focusModal(modal);
     },
 
     /**
@@ -1265,18 +1280,17 @@ const FamilyMap = {
      */
     closeImportModal() {
         const modal = document.getElementById('familyImportModal');
-        if (modal) modal.remove();
+        if (modal) { modal.remove(); releaseModal(modal); }
     },
 
     /**
      * v7.3.21: JSONファイルのインポートを実行
      */
     async executeImport() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
         const fileInput = document.getElementById('familyImportFile');
 
         if (!fileInput.files || fileInput.files.length === 0) {
-            alert(isJa ? 'ファイルを選択してください' : 'Please select a file');
+            showToast(fmT('choose_file'), 'error');
             return;
         }
 
@@ -1287,9 +1301,12 @@ const FamilyMap = {
             const imported = JSON.parse(text);
 
             // 基本的なバリデーション
-            if (typeof imported !== 'object') {
-                throw new Error(isJa ? '無効なJSON形式です' : 'Invalid JSON format');
-            }
+            const places = Object.keys(this.data).filter(k => !['name', 'savedAt', 'offspring'].includes(k));
+            const isBird = b => b && typeof b === 'object' && !Array.isArray(b);
+            const offspring = imported && imported.offspring || [];
+            if (!isBird(imported) || !Array.isArray(offspring) || !offspring.every(isBird) || places.some(k => imported[k] && !isBird(imported[k]))
+                || !(offspring.length || places.some(k => imported[k]))) throw new Error(T.import_invalid);
+            if (!await this._mayReplace()) return;
 
             // データをマージ（位置情報を復元）
             this.data = {
@@ -1312,15 +1329,16 @@ const FamilyMap = {
                 offspring: imported.offspring || []
             };
 
-            this.familyMode = imported.familyMode || 'plan';
+            this.familyMode = imported.familyMode === 'fact' ? 'fact' : 'plan';
             this.targetPosition = null;
+            this._clean = null;
 
             this.closeImportModal();
             this.renderUI();
 
-            alert(isJa ? 'インポートしました' : 'Import successful');
+            showToast(fmT('import_done'), 'success');
         } catch (e) {
-            alert((isJa ? 'インポートエラー: ' : 'Import error: ') + e.message);
+            showToast(`${T.error}: ${e instanceof SyntaxError ? T.import_invalid : e.message}`, 'error');
         }
     },
 
@@ -1397,32 +1415,15 @@ const FamilyMap = {
         URL.revokeObjectURL(url);
     },
 
+    /** その個体が、位置 position の子孫か祖先の位置にすでに入っていれば、その知らせの文（自分の祖先や子孫にはなれない） */
     checkCircularReference(position, dbId) {
         if (!dbId) return null;
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        const getDescendantPositions = (pos) => {
-            const map = { 'sire_sire_sire': ['sire_sire', 'sire', 'offspring'], 'sire_sire_dam': ['sire_sire', 'sire', 'offspring'], 'sire_dam_sire': ['sire_dam', 'sire', 'offspring'], 'sire_dam_dam': ['sire_dam', 'sire', 'offspring'], 'dam_sire_sire': ['dam_sire', 'dam', 'offspring'], 'dam_sire_dam': ['dam_sire', 'dam', 'offspring'], 'dam_dam_sire': ['dam_dam', 'dam', 'offspring'], 'dam_dam_dam': ['dam_dam', 'dam', 'offspring'], 'sire_sire': ['sire', 'offspring'], 'sire_dam': ['sire', 'offspring'], 'dam_sire': ['dam', 'offspring'], 'dam_dam': ['dam', 'offspring'], 'sire': ['offspring'], 'dam': ['offspring'] };
-            return map[pos] || [];
-        };
-        const descendantPositions = getDescendantPositions(position);
-        for (const descPos of descendantPositions) {
-            if (descPos === 'offspring') { for (const child of (this.data.offspring || [])) { if (child?.dbId === dbId) return isJa ? 'この個体は既に子孫として登録されています' : 'This bird is already registered as a descendant'; } }
-            else { if (this.data[descPos]?.dbId === dbId) return isJa ? `この個体は既に${this.getPositionLabel(descPos)}として登録されています` : `This bird is already registered as ${this.getPositionLabel(descPos)}`; }
-        }
-        return null;
-    },
-
-    getColorLabel(colorCode) {
-        // v7.3.11: SSOT - COLOR_MASTER/keyToLabelを使用（ハードコード排除）
-        if (typeof keyToLabel === 'function') {
-            return keyToLabel(colorCode);
-        }
-        // フォールバック: COLOR_MASTERから直接取得
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-        if (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colorCode]) {
-            return isJa ? COLOR_MASTER[colorCode].ja : COLOR_MASTER[colorCode].en;
-        }
-        return colorCode;
+        const child = position.startsWith('offspring_');
+        const linked = Object.keys(this.data).filter(k => k === 'sire' || k === 'dam' || /^(sire|dam)_/.test(k))
+            .filter(k => k !== position && (child || k.startsWith(position + '_') || position.startsWith(k + '_')));
+        if (!child) (this.data.offspring || []).forEach((b, i) => linked.push(`offspring_${i}`));
+        const found = linked.find(k => this._birdAt(k)?.dbId === dbId);
+        return found ? fmT('already_in').replace('{pos}', () => this.getPositionLabel(found)) : null;
     },
 
     formatGenotypeShort(geno) {

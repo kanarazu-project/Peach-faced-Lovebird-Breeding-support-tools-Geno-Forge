@@ -1,7 +1,7 @@
 <?php
-// DEBUG: エラー表示ON
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// エラーはサーバーの記録にだけ書く（内部の情報を画面に出さない）
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
 /**
@@ -162,21 +162,15 @@ $activeTab = 'birddb';
 
 if ($action === 'calculate') {
     try {
-        // DEBUG: 入力パラメータ出力
-        error_log('DEBUG calculate: ' . json_encode($_REQUEST));
-
         $calculator = new GeneticsCalculator();
         // offspring_records: 結果の組ごとに「個体として登録」の下書きを作る
         $result = $calculator->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest($_REQUEST));
 
-        // DEBUG: 結果確認
-        error_log('DEBUG result: ' . json_encode(array_keys($result ?? [])));
-
         $activeTab = 'feasibility';
     } catch (Throwable $e) {
-        // DEBUG: 例外キャッチ
-        echo '<pre style="background:red;color:white;padding:1rem;">PHP Error: ' . htmlspecialchars($e->getMessage()) . "\n" . htmlspecialchars($e->getTraceAsString()) . '</pre>';
-        error_log('DEBUG exception: ' . $e->getMessage());
+        error_log('calculate: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+        $result = ['errors' => [['code' => 'failed']]];
+        $activeTab = 'feasibility';
     }
 } elseif ($action === 'calculate_csv') {
     // v7.3.15: 全件CSV出力（フィルタリングなし）
@@ -249,18 +243,6 @@ if ($action === 'calculate') {
 <!DOCTYPE html>
 <html lang="<?= $lang ?>">
 <head>
-    <!-- DEBUG: JSエラーキャッチ -->
-    <script>
-    window.onerror = function(msg, url, line, col, error) {
-        alert('JS Error: ' + msg + '\nLine: ' + line + '\nFile: ' + url);
-        console.error('JS Error:', msg, url, line, col, error);
-        return false;
-    };
-    window.addEventListener('unhandledrejection', function(e) {
-        alert('Promise Error: ' + e.reason);
-        console.error('Promise Error:', e.reason);
-    });
-    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -273,6 +255,7 @@ if ($action === 'calculate') {
         /* ロービジ対策：明るい文字色 */
         .guide-item p{color:#b8c0cc !important}
         .guide-item strong{color:#fff !important}
+        .guide-item.active{background:#0d2a31;border-color:#00e5ff;box-shadow:inset 0 4px 0 #00e5ff}
         .section-label{color:#b8c0cc !important}
         .slot-label{color:#99aabb !important}
         .bird-details{color:#aabbcc !important}
@@ -340,12 +323,14 @@ if ($action === 'calculate') {
         .test-locus{font-weight:bold;color:var(--accent-turquoise)}
         .modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.8);z-index:1000;justify-content:center;align-items:center}
         .modal.active{display:flex}
+        .modal input[type="date"]{color-scheme:dark}
         .modal-content{background:var(--bg-card);border-radius:12px;padding:1.5rem;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;color:#e0e0e0}
+        .modal-content.modal-large{max-width:900px}
         .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
         .modal-close{background:none;border:none;font-size:1.5rem;cursor:pointer;color:#aaa}
         .modal-content .form-group{margin-bottom:1rem}
         .modal-content .form-group label{display:block;margin-bottom:.3rem;color:#e0e0e0;font-size:.9rem}
-        .modal-content .form-group select,.modal-content .form-group input{width:100%;padding:.6rem;background:#1a2535;border:1px solid #3a4555;border-radius:6px;color:#fff;font-size:1rem}
+        .modal-content .form-group select,.modal-content .form-group input{width:100%;padding:.6rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:6px;color:#fff;font-size:1rem}
         .modal-content .form-group select:focus,.modal-content .form-group input:focus{border-color:var(--accent-turquoise);outline:none}
         .modal-content .btn-group{display:flex;gap:.5rem;margin-top:1.5rem}
         .modal-content .btn{padding:.6rem 1.2rem;border-radius:6px;cursor:pointer;font-size:.9rem}
@@ -362,7 +347,7 @@ if ($action === 'calculate') {
         .input-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
         .input-panel .form-group{margin:0}
         .input-panel .form-group label{display:block;font-size:.8rem;color:#aaa;margin-bottom:.25rem}
-        .input-panel .form-group select{width:100%;padding:.5rem;background:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff;font-size:.85rem}
+        .input-panel .form-group select{width:100%;padding:.5rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff;font-size:.85rem}
         
         /* フッター */
         .footer-credits{margin-top:2rem;padding:1rem;text-align:center}
@@ -384,8 +369,19 @@ if ($action === 'calculate') {
         .header-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
         .db-stats{margin:1rem 0;padding:.75rem;background:var(--bg-tertiary);border-radius:6px}
         .search-bar{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
-        .search-bar input,.search-bar select{padding:.5rem;background:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff}
-        .bird-list{display:grid;gap:.5rem}
+        .search-bar input,.search-bar select{flex:1 1 160px;width:auto;padding:.6rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff}
+        .modal-content .form-group select,.input-panel .form-group select,.search-bar select{padding-right:2.2rem;background-position:right .8rem center}
+        .search-bar input[type="text"]{flex:2 1 220px}
+        .bird-list{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+        .bird-list .empty-state{grid-column:1/-1}
+        .bird-list .bird-card{border:1px solid var(--border-default);cursor:default;min-height:0;gap:.35rem;align-items:stretch}
+        .bird-list .bird-card:hover{transform:none}
+        .bird-list .bird-card-header{display:flex;align-items:center;gap:.5rem;min-width:0}
+        .bird-list .bird-name{overflow-wrap:anywhere;font-size:1rem}
+        .bird-list .sex-badge{margin-left:auto;flex:none}
+        .bird-list .bird-meta{display:flex;flex-wrap:wrap;gap:.2rem .8rem}
+        .bird-list .bird-actions .btn{padding:.45rem .55rem}
+        .bird-list .bird-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:auto;padding-top:.4rem;justify-content:flex-start}
         .dropdown{position:relative;display:inline-block}
         .dropdown-menu{display:none;position:absolute;background:var(--bg-card);border:1px solid var(--border-color);border-radius:4px;z-index:100}
         .dropdown:hover .dropdown-menu{display:block}
@@ -419,169 +415,86 @@ if ($action === 'calculate') {
         .custom-prompt-input:focus{outline:none;border-color:#00e5ff}
         .custom-select-modal{width:360px}
         .custom-select-options{max-height:300px;overflow-y:auto;margin-bottom:1rem}
-        .custom-select-option{padding:.75rem 1rem;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--text-primary)}
+        .custom-select-option{display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--text-primary)}
+        .custom-confirm-message{overflow-wrap:anywhere}
+        .custom-select-option:focus-visible,.custom-confirm-buttons button:focus-visible{outline:3px solid #00e5ff;outline-offset:2px}
+        .pedigree-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;margin-bottom:.4rem}
         .custom-select-option:hover{background:rgba(0,229,255,.15);color:#00e5ff}
         .version-tag{position:absolute;top:1rem;right:1rem;font-size:.75rem;color:#888;font-family:'JetBrains Mono',monospace}
     </style>
     <script>
-    // フォーム送信制御フラグ
-    window._allowSubmit = false;
-    
     /**
-     * グローバル確認ダイアログ（ブラウザのconfirm()を置き換え）
-     * 「ダイアログを表示しない」オプションを排除
-     * v6.7.4: ボタンラベルをT辞書から取得
+     * 確認・入力・選択の窓の共通部分（ブラウザの confirm() / prompt() の置き換え）。
+     * 文は文字として入れる（個体の名前などの記号を HTML として読まない）。Esc・外側のクリックで取り消し、閉じたら元の場所へフォーカスを戻す
+     * @param setup 窓の中身を組み立てて、最初にフォーカスを当てる要素を返す
      */
+    function openDialog(message, cls, bodyHtml, buttonsHtml, cancelled, setup) {
+        return new Promise((resolve) => {
+            document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.());
+            const opener = document.activeElement;
+            const overlay = document.createElement('div');
+            overlay.className = 'custom-confirm-overlay';
+            overlay.innerHTML = `<div class="custom-confirm-modal ${cls}" role="dialog" aria-modal="true">
+                <div class="custom-confirm-message"></div>${bodyHtml}
+                <div class="custom-confirm-buttons"><button type="button" class="btn-confirm-cancel">${T.cancel}</button>${buttonsHtml}</div>
+            </div>`;
+            const text = overlay.querySelector('.custom-confirm-message');
+            text.textContent = message;
+            overlay.firstElementChild.setAttribute('aria-label', message);
+            const finish = (result) => {
+                document.removeEventListener('keydown', onEscape);
+                overlay.remove();
+                if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+                resolve(result);
+            };
+            const onEscape = (e) => { if (e.key === 'Escape' && !e.isComposing) finish(cancelled); };
+            overlay.dismiss = () => finish(cancelled);
+            overlay.querySelector('.btn-confirm-cancel').addEventListener('click', () => finish(cancelled));
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(cancelled); });
+            document.addEventListener('keydown', onEscape);
+            document.body.appendChild(overlay);
+            setup(overlay, finish).focus();
+        });
+    }
+
+    const DIALOG_OK = () => `<button type="button" class="btn-confirm-ok">${T.ok}</button>`;
+
+    /** はい・いいえを聞く。結果は true / false */
     function customConfirm(message) {
-        return new Promise((resolve) => {
-            const existing = document.getElementById('customConfirmOverlay');
-            if (existing) existing.remove();
-            
-            const overlay = document.createElement('div');
-            overlay.id = 'customConfirmOverlay';
-            overlay.className = 'custom-confirm-overlay';
-            overlay.innerHTML = `
-                <div class="custom-confirm-modal">
-                    <div class="custom-confirm-message">${message}</div>
-                    <div class="custom-confirm-buttons">
-                        <button type="button" class="btn-confirm-cancel">${T.cancel}</button>
-                        <button type="button" class="btn-confirm-ok">${T.ok}</button>
-                    </div>
-                </div>
-            `;
-            
-            document.body.appendChild(overlay);
-            
-            const okBtn = overlay.querySelector('.btn-confirm-ok');
-            const cancelBtn = overlay.querySelector('.btn-confirm-cancel');
-            
-            const cleanup = (result) => {
-                overlay.remove();
-                resolve(result);
-            };
-            
-            okBtn.addEventListener('click', () => cleanup(true));
-            cancelBtn.addEventListener('click', () => cleanup(false));
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) cleanup(false);
-            });
-            
-            const escHandler = (e) => {
-                if (e.key === 'Escape') {
-                    document.removeEventListener('keydown', escHandler);
-                    cleanup(false);
-                }
-            };
-            document.addEventListener('keydown', escHandler);
-            
-            okBtn.focus();
+        return openDialog(message, '', '', DIALOG_OK(), false, (overlay, finish) => {
+            const ok = overlay.querySelector('.btn-confirm-ok');
+            ok.addEventListener('click', () => finish(true));
+            return ok;
         });
     }
-    
-    /**
-     * グローバル入力ダイアログ（ブラウザのprompt()を置き換え）
-     * v6.7.4: ボタンラベルをT辞書から取得
-     */
+
+    /** 1行の文字を聞く。結果は入力した文字か、取り消しなら null */
     function customPrompt(message, defaultValue = '') {
-        return new Promise((resolve) => {
-            const existing = document.getElementById('customPromptOverlay');
-            if (existing) existing.remove();
-            
-            const overlay = document.createElement('div');
-            overlay.id = 'customPromptOverlay';
-            overlay.className = 'custom-confirm-overlay';
-            overlay.innerHTML = `
-                <div class="custom-confirm-modal custom-prompt-modal">
-                    <div class="custom-confirm-message">${message}</div>
-                    <input type="text" class="custom-prompt-input" value="${defaultValue.replace(/"/g, '&quot;')}">
-                    <div class="custom-confirm-buttons">
-                        <button type="button" class="btn-confirm-cancel">${T.cancel}</button>
-                        <button type="button" class="btn-confirm-ok">${T.ok}</button>
-                    </div>
-                </div>
-            `;
-            
-            document.body.appendChild(overlay);
-            
+        return openDialog(message, 'custom-prompt-modal', '<input type="text" class="custom-prompt-input">', DIALOG_OK(), null, (overlay, finish) => {
             const input = overlay.querySelector('.custom-prompt-input');
-            const okBtn = overlay.querySelector('.btn-confirm-ok');
-            const cancelBtn = overlay.querySelector('.btn-confirm-cancel');
-            
-            const cleanup = (result) => {
-                overlay.remove();
-                resolve(result);
-            };
-            
-            okBtn.addEventListener('click', () => cleanup(input.value));
-            cancelBtn.addEventListener('click', () => cleanup(null));
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) cleanup(null);
-            });
-            input.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') cleanup(input.value);
-                if (e.key === 'Escape') cleanup(null);
-            });
-            
-            input.focus();
+            input.value = defaultValue;
+            input.setAttribute('aria-label', message);
+            overlay.querySelector('.btn-confirm-ok').addEventListener('click', () => finish(input.value));
+            // 日本語などの変換を確定する Enter では閉じない
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(input.value); } });
             input.select();
+            return input;
         });
     }
-    
-    /**
-     * グローバル選択ダイアログ（リストから選択）
-     * v6.7.4: ボタンラベルをT辞書から取得
-     */
+
+    /** 一覧から1つ選ぶ。結果は番号（0 から）か、取り消しなら null */
     function customSelect(message, options) {
-        return new Promise((resolve) => {
-            const existing = document.getElementById('customSelectOverlay');
-            if (existing) existing.remove();
-            
-            const overlay = document.createElement('div');
-            overlay.id = 'customSelectOverlay';
-            overlay.className = 'custom-confirm-overlay';
-            
-            const optionsHtml = options.map((opt, i) => 
-                `<div class="custom-select-option" data-index="${i}">${i + 1}. ${opt.label || opt}</div>`
-            ).join('');
-            
-            overlay.innerHTML = `
-                <div class="custom-confirm-modal custom-select-modal">
-                    <div class="custom-confirm-message">${message}</div>
-                    <div class="custom-select-options">${optionsHtml}</div>
-                    <div class="custom-confirm-buttons">
-                        <button type="button" class="btn-confirm-cancel">${T.cancel}</button>
-                    </div>
-                </div>
-            `;
-            
-            document.body.appendChild(overlay);
-            
-            const cancelBtn = overlay.querySelector('.btn-confirm-cancel');
-            const optionEls = overlay.querySelectorAll('.custom-select-option');
-            
-            const cleanup = (result) => {
-                overlay.remove();
-                resolve(result);
-            };
-            
-            optionEls.forEach(el => {
-                el.addEventListener('click', () => {
-                    cleanup(parseInt(el.dataset.index));
-                });
+        return openDialog(message, 'custom-select-modal', '<div class="custom-select-options"></div>', '', null, (overlay, finish) => {
+            const list = overlay.querySelector('.custom-select-options');
+            options.forEach((opt, i) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'custom-select-option';
+                button.textContent = `${i + 1}. ${opt.label || opt}`;
+                button.addEventListener('click', () => finish(i));
+                list.appendChild(button);
             });
-            
-            cancelBtn.addEventListener('click', () => cleanup(null));
-            overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) cleanup(null);
-            });
-            
-            const escHandler = (e) => {
-                if (e.key === 'Escape') {
-                    document.removeEventListener('keydown', escHandler);
-                    cleanup(null);
-                }
-            };
-            document.addEventListener('keydown', escHandler);
+            return list.firstElementChild || overlay.querySelector('.btn-confirm-cancel');
         });
     }
     </script>
@@ -666,17 +579,9 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
     <div id="app-container">
         <header>
 <div class="lang-switch">
-    <a href="?lang=ja" class="<?= $lang === 'ja' ? 'active' : '' ?>">JA</a>
-    <a href="?lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
-    <a href="?lang=de" class="<?= $lang === 'de' ? 'active' : '' ?>">DE</a>
-    <a href="?lang=fr" class="<?= $lang === 'fr' ? 'active' : '' ?>">FR</a>
-    <a href="?lang=it" class="<?= $lang === 'it' ? 'active' : '' ?>">IT</a>
-    <a href="?lang=es" class="<?= $lang === 'es' ? 'active' : '' ?>">ES</a>
-    <a href="?lang=pt" class="<?= $lang === 'pt' ? 'active' : '' ?>">PT</a>
-    <a href="?lang=nl" class="<?= $lang === 'nl' ? 'active' : '' ?>">NL</a>
-    <a href="?lang=id" class="<?= $lang === 'id' ? 'active' : '' ?>">ID</a>
-    <a href="?lang=th" class="<?= $lang === 'th' ? 'active' : '' ?>">TH</a>
-    <a href="?lang=tl" class="<?= $lang === 'tl' ? 'active' : '' ?>">TL</a>
+    <?php foreach (array_keys($translations) as $code): ?>
+    <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + $_GET)) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
+    <?php endforeach; ?>
 </div>
                         <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="color:#666;font-size:.65rem;text-decoration:none;">README</a></span>
             <h1 class="logo">🦜 GENE-FORGE</h1>
@@ -692,19 +597,18 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
         
         <div class="card guide-card">
             <div class="guide-grid">
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('birddb')"><strong>📁 <?= t('tab0') ?></strong><p><?= t('tab0_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('health')"><strong>🛡️ <?= t('tab6') ?></strong><p><?= t('tab6_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('planner')"><strong>🎯 <?= t('tab5') ?></strong><p><?= t('tab5_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('pathfinder')"><strong>🧭 <?= t('tab1') ?></strong><p><?= t('tab1_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('feasibility')"><strong>🧬 <?= t('tab2') ?></strong><p><?= t('tab2_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('estimator')"><strong>🔬 <?= t('tab3') ?></strong><p><?= t('tab3_func') ?></p></div>
-                <div class="guide-item clickable" role="button" tabindex="0" onclick="showTab('family')"><strong>👨‍👩‍👧‍👦 <?= t('tab7') ?></strong><p><?= t('tab7_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="birddb" role="button" tabindex="0" onclick="showTab('birddb')"><strong>📁 <?= t('tab0') ?></strong><p><?= t('tab0_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="health" role="button" tabindex="0" onclick="showTab('health')"><strong>🛡️ <?= t('tab6') ?></strong><p><?= t('tab6_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="planner" role="button" tabindex="0" onclick="showTab('planner')"><strong>🎯 <?= t('tab5') ?></strong><p><?= t('tab5_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="pathfinder" role="button" tabindex="0" onclick="showTab('pathfinder')"><strong>🧭 <?= t('tab1') ?></strong><p><?= t('tab1_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="feasibility" role="button" tabindex="0" onclick="showTab('feasibility')"><strong>🧬 <?= t('tab2') ?></strong><p><?= t('tab2_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="estimator" role="button" tabindex="0" onclick="showTab('estimator')"><strong>🔬 <?= t('tab3') ?></strong><p><?= t('tab3_func') ?></p></div>
+                <div class="guide-item clickable" data-tab="family" role="button" tabindex="0" onclick="showTab('family')"><strong>👨‍👩‍👧‍👦 <?= t('tab7') ?></strong><p><?= t('tab7_func') ?></p></div>
             </div>
         </div>
         <main>
             <section id="family" class="tab-content<?= $activeTab === 'family' ? ' active' : '' ?>">
                 <div class="card"><div id="familyMapContainer"></div></div>
-                <div id="inbreedingWarning"></div>
                 <div id="family-result">
                 <?php if ($familyResult && !isset($familyResult['error'])): ?>
                 <div class="output-panel" style="margin-top:1rem;">
@@ -829,7 +733,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <div class="modal-content">
                         <div class="modal-header">
                             <h3 id="birdModalTitle"><?= t('add_bird') ?></h3>
-                            <button type="button" class="modal-close" onclick="closeBirdForm()">×</button>
+                            <button type="button" class="modal-close" onclick="requestCloseBirdForm()" aria-label="<?= t('close') ?>">×</button>
                         </div>
                         <form id="birdForm" onsubmit="saveBird(event)">
                             <div class="form-grid">
@@ -864,19 +768,10 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             </div>
                             
                             <h4 class="section-title">👁️ <?= t('observed_info') ?></h4>
-                            <div class="form-grid">
-                                <div class="form-group">
-                                    <label class="form-label"><?= t('base_color_observed') ?></label>
-                                    <?= renderPhenotypeSelect('bird', 'baseColor', $lang === 'ja') ?>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label"><?= t('eye_color') ?></label>
-                                    <?= renderPhenotypeSelect('bird', 'eyeColor', $lang === 'ja') ?>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label"><?= t('dark_factor') ?></label>
-                                    <?= renderPhenotypeSelect('bird', 'darkness', $lang === 'ja') ?>
-                                </div>
+                            <!-- 羽色の選択肢は app.js の fillColourField が入れる。眼の色・ダーク因子は、羽色と下の遺伝子型から決まる -->
+                            <div class="form-group">
+                                <label class="form-label" for="birdColor"><?= t('reg_color') ?></label>
+                                <select id="birdColor" onchange="estimatePhase()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
                             </div>
                             
                             <h4 class="section-title"><?= t('parent_info') ?></h4>
@@ -894,16 +789,16 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <!-- v7.3.13: ユーザーモード用拡張血統編集 -->
                             <details id="extendedPedigreeSection" class="pedigree-extended" style="margin-top:1rem;">
                                 <summary style="cursor:pointer;color:var(--accent-turquoise);">
-                                    📋 <?= $lang === 'ja' ? '詳細血統情報を編集（祖父母・曾祖父母）' : 'Edit Extended Pedigree (Grandparents/Great-grandparents)' ?>
+                                    📋 <?= t('ext_pedigree') ?>
                                 </summary>
                                 <div style="margin-top:0.5rem;padding:0.5rem;background:rgba(0,0,0,0.2);border-radius:6px;">
                                     <p style="font-size:0.8rem;color:#aaa;margin-bottom:0.5rem;">
-                                        <?= $lang === 'ja' ? '個体IDを直接入力できます。空欄は不明として扱われます。' : 'Enter bird IDs directly. Empty fields are treated as unknown.' ?>
+                                        <?= t('ext_pedigree_hint') ?>
                                     </p>
 
                                     <!-- 祖父母 -->
                                     <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('grandparents') ?></h5>
-                                    <div class="form-grid" style="grid-template-columns:repeat(4,1fr);gap:0.4rem;">
+                                    <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.75rem;"><?= t('paternal_gf') ?></label>
                                             <input type="text" id="pedigree_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
@@ -924,7 +819,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 
                                     <!-- 曾祖父母 -->
                                     <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('great_grandparents') ?></h5>
-                                    <div class="form-grid" style="grid-template-columns:repeat(4,1fr);gap:0.4rem;">
+                                    <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('sire') ?>)</label>
                                             <input type="text" id="pedigree_sire_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
@@ -942,7 +837,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                             <input type="text" id="pedigree_sire_dam_dam" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
                                         </div>
                                     </div>
-                                    <div class="form-grid" style="grid-template-columns:repeat(4,1fr);gap:0.4rem;margin-top:0.4rem;">
+                                    <div class="pedigree-grid">
                                         <div class="form-group" style="margin-bottom:0.3rem;">
                                             <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('dam') ?>)</label>
                                             <input type="text" id="pedigree_dam_sire_sire" placeholder="ID" style="padding:0.4rem;font-size:0.8rem;">
@@ -972,7 +867,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             </div>
                             <div class="btn-group">
                                 <button type="submit" class="btn btn-primary"><?= t('save') ?></button>
-                                <button type="button" class="btn btn-outline" onclick="closeBirdForm()"><?= t('cancel') ?></button>
+                                <button type="button" class="btn btn-outline" onclick="requestCloseBirdForm()"><?= t('cancel') ?></button>
                             </div>
                         </form>
                     </div>
@@ -983,7 +878,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <div class="modal-content modal-large">
                         <div class="modal-header">
                             <h3><?= t('pedigree_preview') ?></h3>
-                            <button type="button" class="modal-close" onclick="closePedigreeModal()">×</button>
+                            <button type="button" class="modal-close" onclick="closePedigreeModal()" aria-label="<?= t('close') ?>">×</button>
                         </div>
                         <div class="pedigree-options">
                             <label><input type="radio" name="pedigreeGen" value="3" checked> 3<?= t('generation') ?></label>
@@ -1092,6 +987,13 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     }
                     return t($colorKey) ?: ucfirst($colorKey);
                 };
+                // 文に差し込む値: 目標は色の名前、座位は座位の名前で出す（計画の側は PARBLUE・creamino のような識別名で返す）
+                $locusText = fn($codes) => preg_replace_callback('/[A-Z_]+/', fn($m) => AgapornisLoci::LOCI[strtolower($m[0])]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $m[0], (string)$codes);
+                $pfText = function(string $key, array $params = []) use ($getColorName, $locusText) {
+                    foreach (['gene', 'gene1', 'gene2', 'genes'] as $k) if (isset($params[$k])) $params[$k] = $locusText($params[$k]);
+                    if (isset($params['target'])) $params['target'] = $getColorName($params['target']);
+                    return t_pf_fix(t_pf($key, $params), $params);
+                };
                 ?>
                 <div class="output-panel" style="margin-top:1rem;">
                     <h4>🎯 <?= htmlspecialchars($targetName) ?></h4>
@@ -1143,7 +1045,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                         <?php if(!empty($scenario['requiredGenes'])): ?>
                         <div style="margin-bottom:1rem;padding:.5rem;background:#151c28;border-radius:4px;color:rgba(255,255,255,0.6);">
                             <strong style="color:#fff;">🧬 <?= t_pf('pf_required_genes') ?>:</strong>
-                            <?= htmlspecialchars(implode(', ', $scenario['requiredGenes'])) ?>
+                            <?= htmlspecialchars(implode(', ', array_map($locusText, $scenario['requiredGenes']))) ?>
                         </div>
                         <?php endif; ?>
 
@@ -1158,7 +1060,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <p style="margin:.5rem 0 .25rem;font-size:.85em;color:rgba(255,255,255,0.6);"><?= t_pf('pf_avail_note_difficult') ?></p>
                             <ul style="margin:0;padding-left:1.5rem;color:#fff;">
                                 <?php foreach($avail['difficult'] as $bird): ?>
-                                <li><?= htmlspecialchars($getColorName($bird['colorKey'])) ?> (<?= htmlspecialchars($bird['gene']) ?>)</li>
+                                <li><?= htmlspecialchars($getColorName($bird['colorKey'])) ?> (<?= htmlspecialchars($locusText($bird['gene'])) ?>)</li>
                                 <?php endforeach; ?>
                             </ul>
                         </div>
@@ -1193,14 +1095,18 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 
                             <?php // フェーズタイトル ?>
                             <div style="font-weight:bold;font-size:1.1em;margin-bottom:.75rem;color:#fff;">
-                                <?= t_pf_fix(t_pf('pf_phase_label', ['n' => $phase['phase']]), ['n' => $phase['phase']]) ?>:
-                                <?= htmlspecialchars(t_pf_fix(t_pf($phase['title_key'] ?? '', $phase['title_params'] ?? []), $phase['title_params'] ?? [])) ?>
+                                <?php
+                                // 「フェーズ 1」は、見出しの文に入っていなければ付ける（以前は「フェーズ 1: フェーズ 1: …」と重なっていた）
+                                $phaseLabel = t_pf_fix(t_pf('pf_phase_label', ['n' => $phase['phase']]), ['n' => $phase['phase']]);
+                                $phaseTitle = $pfText($phase['title_key'] ?? '', $phase['title_params'] ?? []);
+                                ?>
+                                <?= htmlspecialchars(str_starts_with($phaseTitle, $phaseLabel) ? $phaseTitle : "$phaseLabel: $phaseTitle") ?>
                             </div>
 
                             <?php // フェーズ説明 ?>
                             <?php if(!empty($phase['description_key'])): ?>
                             <p style="color:rgba(255,255,255,0.6);margin-bottom:.75rem;font-size:.9em;">
-                                <?= htmlspecialchars(t_pf_fix(t_pf($phase['description_key'], $phase['description_params'] ?? []), $phase['description_params'] ?? [])) ?>
+                                <?= htmlspecialchars($pfText($phase['description_key'], $phase['description_params'] ?? [])) ?>
                             </p>
                             <?php endif; ?>
 
@@ -1211,7 +1117,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 <?php // 目的 ?>
                                 <?php if(!empty($pairing['purpose_key'])): ?>
                                 <div style="font-size:.85em;color:rgba(255,255,255,0.6);margin-bottom:.5rem;">
-                                    📌 <?= htmlspecialchars(t_pf_fix(t_pf($pairing['purpose_key'], $pairing['purpose_params'] ?? []), $pairing['purpose_params'] ?? [])) ?>
+                                    📌 <?= htmlspecialchars($pfText($pairing['purpose_key'], $pairing['purpose_params'] ?? [])) ?>
                                 </div>
                                 <?php endif; ?>
 
@@ -1225,7 +1131,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     if ($translated !== 'pf_' . $maleKey) $maleName = $translated;
                                 }
                                 $maleNote = !empty($pairing['male_note_key'])
-                                    ? t_pf_fix(t_pf($pairing['male_note_key'], $pairing['male_note_params'] ?? []), $pairing['male_note_params'] ?? [])
+                                    ? $pfText($pairing['male_note_key'], $pairing['male_note_params'] ?? [])
                                     : '';
                                 $maleAvail = $pairing['male_availability'] ?? null;
                                 ?>
@@ -1254,7 +1160,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                     if ($translated !== 'pf_' . $femaleKey) $femaleName = $translated;
                                 }
                                 $femaleNote = !empty($pairing['female_note_key'])
-                                    ? t_pf_fix(t_pf($pairing['female_note_key'], $pairing['female_note_params'] ?? []), $pairing['female_note_params'] ?? [])
+                                    ? $pfText($pairing['female_note_key'], $pairing['female_note_params'] ?? [])
                                     : '';
                                 $femaleAvail = $pairing['female_availability'] ?? null;
                                 ?>
@@ -1276,7 +1182,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 <?php // 結果 ?>
                                 <?php if(!empty($pairing['result_key'])): ?>
                                 <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px dashed #444;color:rgba(255,255,255,0.6);">
-                                    → <?= htmlspecialchars(t_pf_fix(t_pf($pairing['result_key'], $pairing['result_params'] ?? []), $pairing['result_params'] ?? [])) ?>
+                                    → <?= htmlspecialchars($pfText($pairing['result_key'], $pairing['result_params'] ?? [])) ?>
                                 </div>
                                 <?php endif; ?>
                                 <?php // 見た目だけでは決まらない親の注意（ダーク1因子とバイオレット1因子の紛れ。genetics.php PathFinder::addLookalikeCautions） ?>
@@ -1292,7 +1198,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <?php // フェーズ最終ノート ?>
                             <?php if(!empty($phase['final_note_key'])): ?>
                             <div style="margin-top:.75rem;padding:.5rem;background:rgba(255,255,255,0.1);color:#fff;border-radius:4px;font-size:.9em;">
-                                💡 <?= htmlspecialchars(t_pf_fix(t_pf($phase['final_note_key'], $phase['final_note_params'] ?? []), $phase['final_note_params'] ?? [])) ?>
+                                💡 <?= htmlspecialchars($pfText($phase['final_note_key'], $phase['final_note_params'] ?? [])) ?>
                             </div>
                             <?php endif; ?>
 
@@ -1303,7 +1209,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                         <?php if(!empty($scenario['summary_key'])): ?>
                         <div style="margin-top:1rem;padding:1rem;background:rgba(255,255,255,0.1);color:#fff;border-radius:8px;">
                             <strong>✅ <?= t_pf('pf_summary') ?>:</strong><br>
-                            <?= htmlspecialchars(t_pf_fix(t_pf($scenario['summary_key'], $scenario['summary_params'] ?? []), $scenario['summary_params'] ?? [])) ?>
+                            <?= htmlspecialchars($pfText($scenario['summary_key'], $scenario['summary_params'] ?? [])) ?>
                         </div>
                         <?php endif; ?>
 
@@ -1426,6 +1332,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 
             <section id="feasibility" class="tab-content<?= $activeTab === 'feasibility' ? ' active' : '' ?>">
                 <?php
+                $locusName = fn($l) => htmlspecialchars(AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l);
+                $fPhase = in_array($_REQUEST['f_z_phase'] ?? '', ['cis', 'trans'], true) ? $_REQUEST['f_z_phase'] : 'unknown';
                 // フォーム値を保持
                 $fMode = in_array($_REQUEST['f_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['f_mode'] : 'phenotype';
                 $mMode = in_array($_REQUEST['m_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['m_mode'] : 'phenotype';
@@ -1468,7 +1376,7 @@ $mEd = genotypeInput('m_ed', 'edged', 'female');
 $mOf = genotypeInput('m_of', 'orangeface', 'female');
 $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 ?>
-                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" onsubmit="return window._allowSubmit;"><input type="hidden" name="action" value="calculate">
+                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" onsubmit="return prepareFeasibility();"><input type="hidden" name="action" value="calculate">
 
                     
                     <!-- ♂ Father -->
@@ -1506,20 +1414,20 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         
                         <!-- Genotype inputs (v6.7.3: aq対応) -->
                         <div id="f_genotype_inputs" class="input-panel"<?= $fMode !== 'genotype' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label>Parblue</label><?= renderGenotypeSelect('f_parblue', 'parblue', 'male', $fParblue) ?></div>
-                            <div class="form-group"><label>INO</label><?= renderGenotypeSelect('f_ino', 'ino', 'male', $fIno) ?></div>
-                            <div class="form-group"><label>Dark</label><?= renderGenotypeSelect('f_dark', 'dark', 'male', $fDark) ?></div>
-                            <div class="form-group"><label>Opaline</label><?= renderGenotypeSelect('f_opaline', 'opaline', 'male', $fOpaline) ?></div>
-                            <div class="form-group"><label>Cinnamon</label><?= renderGenotypeSelect('f_cinnamon', 'cinnamon', 'male', $fCinnamon) ?></div>
-                            <div class="form-group"><label>Pied</label><?= renderGenotypeSelect('f_pirec', 'pied_rec', 'male', $fPied) ?></div>
-                        <div class="form-group"><label>Violet</label><?= renderGenotypeSelect('f_vio', 'violet', 'male', $fVio) ?></div>
-<div class="form-group"><label>Dom Pied</label><?= renderGenotypeSelect('f_pidom', 'pied_dom', 'male', $fPidom) ?></div>
-<div class="form-group"><label>Pale Fallow</label><?= renderGenotypeSelect('f_flp', 'fallow_pale', 'male', $fFlp) ?></div>
-<div class="form-group"><label>Bronze Fallow</label><?= renderGenotypeSelect('f_flb', 'fallow_bronze', 'male', $fFlb) ?></div>
-<div class="form-group"><label>Dilute</label><?= renderGenotypeSelect('f_dil', 'dilute', 'male', $fDil) ?></div>
-<div class="form-group"><label>Edged</label><?= renderGenotypeSelect('f_ed', 'edged', 'male', $fEd) ?></div>
-<div class="form-group"><label>Orangeface</label><?= renderGenotypeSelect('f_of', 'orangeface', 'male', $fOf) ?></div>
-<div class="form-group"><label>Pale Headed</label><?= renderGenotypeSelect('f_ph', 'pale_headed', 'male', $fPh) ?></div>
+                            <div class="form-group"><label><?= $locusName('parblue') ?></label><?= renderGenotypeSelect('f_parblue', 'parblue', 'male', $fParblue) ?></div>
+                            <div class="form-group"><label><?= $locusName('ino') ?></label><?= renderGenotypeSelect('f_ino', 'ino', 'male', $fIno) ?></div>
+                            <div class="form-group"><label><?= $locusName('dark') ?></label><?= renderGenotypeSelect('f_dark', 'dark', 'male', $fDark) ?></div>
+                            <div class="form-group"><label><?= $locusName('opaline') ?></label><?= renderGenotypeSelect('f_opaline', 'opaline', 'male', $fOpaline) ?></div>
+                            <div class="form-group"><label><?= $locusName('cinnamon') ?></label><?= renderGenotypeSelect('f_cinnamon', 'cinnamon', 'male', $fCinnamon) ?></div>
+                            <div class="form-group"><label><?= $locusName('pied_rec') ?></label><?= renderGenotypeSelect('f_pirec', 'pied_rec', 'male', $fPied) ?></div>
+                        <div class="form-group"><label><?= $locusName('violet') ?></label><?= renderGenotypeSelect('f_vio', 'violet', 'male', $fVio) ?></div>
+<div class="form-group"><label><?= $locusName('pied_dom') ?></label><?= renderGenotypeSelect('f_pidom', 'pied_dom', 'male', $fPidom) ?></div>
+<div class="form-group"><label><?= $locusName('fallow_pale') ?></label><?= renderGenotypeSelect('f_flp', 'fallow_pale', 'male', $fFlp) ?></div>
+<div class="form-group"><label><?= $locusName('fallow_bronze') ?></label><?= renderGenotypeSelect('f_flb', 'fallow_bronze', 'male', $fFlb) ?></div>
+<div class="form-group"><label><?= $locusName('dilute') ?></label><?= renderGenotypeSelect('f_dil', 'dilute', 'male', $fDil) ?></div>
+<div class="form-group"><label><?= $locusName('edged') ?></label><?= renderGenotypeSelect('f_ed', 'edged', 'male', $fEd) ?></div>
+<div class="form-group"><label><?= $locusName('orangeface') ?></label><?= renderGenotypeSelect('f_of', 'orangeface', 'male', $fOf) ?></div>
+<div class="form-group"><label><?= $locusName('pale_headed') ?></label><?= renderGenotypeSelect('f_ph', 'pale_headed', 'male', $fPh) ?></div>
                         </div>
                     </div>
 
@@ -1557,60 +1465,57 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         
                         <!-- Genotype inputs (v6.7.3: aq対応) -->
                         <div id="m_genotype_inputs" class="input-panel"<?= $mMode !== 'genotype' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label>Parblue</label><?= renderGenotypeSelect('m_parblue', 'parblue', 'female', $mParblue) ?></div>
-                            <div class="form-group"><label>INO</label><?= renderGenotypeSelect('m_ino', 'ino', 'female', $mIno) ?></div>
-                            <div class="form-group"><label>Dark</label><?= renderGenotypeSelect('m_dark', 'dark', 'female', $mDark) ?></div>
-                            <div class="form-group"><label>Opaline</label><?= renderGenotypeSelect('m_opaline', 'opaline', 'female', $mOpaline) ?></div>
-                            <div class="form-group"><label>Cinnamon</label><?= renderGenotypeSelect('m_cinnamon', 'cinnamon', 'female', $mCinnamon) ?></div>
-                            <div class="form-group"><label>Pied</label><?= renderGenotypeSelect('m_pirec', 'pied_rec', 'female', $mPied) ?></div>
-                            <div class="form-group"><label>Violet</label><?= renderGenotypeSelect('m_vio', 'violet', 'female', $mVio) ?></div>
-<div class="form-group"><label>Dom Pied</label><?= renderGenotypeSelect('m_pidom', 'pied_dom', 'female', $mPidom) ?></div>
-<div class="form-group"><label>Pale Fallow</label><?= renderGenotypeSelect('m_flp', 'fallow_pale', 'female', $mFlp) ?></div>
-<div class="form-group"><label>Bronze Fallow</label><?= renderGenotypeSelect('m_flb', 'fallow_bronze', 'female', $mFlb) ?></div>
-<div class="form-group"><label>Dilute</label><?= renderGenotypeSelect('m_dil', 'dilute', 'female', $mDil) ?></div>
-<div class="form-group"><label>Edged</label><?= renderGenotypeSelect('m_ed', 'edged', 'female', $mEd) ?></div>
-<div class="form-group"><label>Orangeface</label><?= renderGenotypeSelect('m_of', 'orangeface', 'female', $mOf) ?></div>
-<div class="form-group"><label>Pale Headed</label><?= renderGenotypeSelect('m_ph', 'pale_headed', 'female', $mPh) ?></div>
+                            <div class="form-group"><label><?= $locusName('parblue') ?></label><?= renderGenotypeSelect('m_parblue', 'parblue', 'female', $mParblue) ?></div>
+                            <div class="form-group"><label><?= $locusName('ino') ?></label><?= renderGenotypeSelect('m_ino', 'ino', 'female', $mIno) ?></div>
+                            <div class="form-group"><label><?= $locusName('dark') ?></label><?= renderGenotypeSelect('m_dark', 'dark', 'female', $mDark) ?></div>
+                            <div class="form-group"><label><?= $locusName('opaline') ?></label><?= renderGenotypeSelect('m_opaline', 'opaline', 'female', $mOpaline) ?></div>
+                            <div class="form-group"><label><?= $locusName('cinnamon') ?></label><?= renderGenotypeSelect('m_cinnamon', 'cinnamon', 'female', $mCinnamon) ?></div>
+                            <div class="form-group"><label><?= $locusName('pied_rec') ?></label><?= renderGenotypeSelect('m_pirec', 'pied_rec', 'female', $mPied) ?></div>
+                            <div class="form-group"><label><?= $locusName('violet') ?></label><?= renderGenotypeSelect('m_vio', 'violet', 'female', $mVio) ?></div>
+<div class="form-group"><label><?= $locusName('pied_dom') ?></label><?= renderGenotypeSelect('m_pidom', 'pied_dom', 'female', $mPidom) ?></div>
+<div class="form-group"><label><?= $locusName('fallow_pale') ?></label><?= renderGenotypeSelect('m_flp', 'fallow_pale', 'female', $mFlp) ?></div>
+<div class="form-group"><label><?= $locusName('fallow_bronze') ?></label><?= renderGenotypeSelect('m_flb', 'fallow_bronze', 'female', $mFlb) ?></div>
+<div class="form-group"><label><?= $locusName('dilute') ?></label><?= renderGenotypeSelect('m_dil', 'dilute', 'female', $mDil) ?></div>
+<div class="form-group"><label><?= $locusName('edged') ?></label><?= renderGenotypeSelect('m_ed', 'edged', 'female', $mEd) ?></div>
+<div class="form-group"><label><?= $locusName('orangeface') ?></label><?= renderGenotypeSelect('m_of', 'orangeface', 'female', $mOf) ?></div>
+<div class="form-group"><label><?= $locusName('pale_headed') ?></label><?= renderGenotypeSelect('m_ph', 'pale_headed', 'female', $mPh) ?></div>
                         </div>
                     </div>
 
                     <!-- v7.0: 連鎖遺伝（常時有効） -->
                     <div class="linkage-mode-section" style="margin-top: 1rem; padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <strong>🧬 <?= $lang === 'ja' ? '連鎖遺伝計算 (v7.0)' : 'Linkage Genetics (v7.0)' ?></strong>
+                            <strong>🧬 <?= t('linkage_title') ?></strong>
                         </div>
                         <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.5rem 0 0 0;">
-                            <?= $lang === 'ja'
-                                ? '組み換え率: cin-ino 3%, ino-op 30%, cin-op 33%, dark-parblue 14%'
-                                : 'Recombination rates: cin-ino 3%, ino-op 30%, cin-op 33%, dark-parblue 14%' ?>
+                            <?= t('linkage_rates') ?>: <?= htmlspecialchars(implode(', ', array_map(
+                                fn($pair, $rate) => implode('–', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l, explode('-', $pair))) . ' ' . round($rate * 100, 1) . '%',
+                                array_keys(AgapornisLoci::RECOMBINATION_RATES), AgapornisLoci::RECOMBINATION_RATES))) ?>
                         </p>
 
                         <!-- オス用 相(Phase)選択 - 複数伴性変異かつ相が不明な場合のみ表示 -->
                         <div id="fatherPhaseUI" style="display: none; margin-top: 1rem; padding: 0.5rem; background: var(--bg-tertiary); border-radius: 4px;">
-                            <label style="font-weight: bold;">♂ <?= $lang === 'ja' ? 'Z染色体の相 (Phase)' : 'Z Chromosome Phase' ?></label>
+                            <div style="font-weight: bold;">♂ <?= t('phase_z') ?></div>
                             <div style="display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap;">
-                                <label><input type="radio" name="f_z_phase" value="unknown" checked> <?= $lang === 'ja' ? '不明' : 'Unknown' ?></label>
-                                <label><input type="radio" name="f_z_phase" value="cis"> Cis <?= $lang === 'ja' ? '（変異が同じ Z 染色体）' : '(mutations on the same Z)' ?></label>
-                                <label><input type="radio" name="f_z_phase" value="trans"> Trans <?= $lang === 'ja' ? '（変異が別々の Z 染色体）' : '(mutations on different Z)' ?></label>
+                                <?php foreach (['unknown' => t('unknown'), 'cis' => 'Cis ' . t('phase_cis_note'), 'trans' => 'Trans ' . t('phase_trans_note')] as $phaseValue => $phaseText): ?>
+                                <label><input type="radio" name="f_z_phase" value="<?= $phaseValue ?>"<?= $fPhase === $phaseValue ? ' checked' : '' ?>> <?= htmlspecialchars($phaseText) ?></label>
+                                <?php endforeach; ?>
                             </div>
-                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">
-                                <?= $lang === 'ja'
-                                    ? '※ 母親がLacewingの場合、息子はCis確定'
-                                    : '* If dam is Lacewing, son is Cis confirmed' ?>
-                            </p>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">※ <?= t('phase_lacewing_note') ?></p>
                         </div>
                     </div>
 
-                    <button type="button" class="btn btn-primary" style="margin-top:1rem;" onclick="window._allowSubmit=true; document.getElementById('feasibilityForm').submit();"><?= t('btn_calculate') ?></button>
+                    <button type="submit" class="btn btn-primary" style="margin-top:1rem;"><?= t('btn_calculate') ?></button>
 
                 </form>
                 
                 <script>
                 function toggleInputMode(parent) {
                     const mode = document.querySelector(`input[name="${parent}_mode"]:checked`).value;
-                    document.getElementById(`${parent}_phenotype_inputs`).style.display = mode === 'phenotype' ? 'block' : 'none';
-                    document.getElementById(`${parent}_genotype_inputs`).style.display = mode === 'genotype' ? 'block' : 'none';
-                    document.getElementById(`${parent}_db_inputs`).style.display = mode === 'fromdb' ? 'block' : 'none';
+                    const show = (panel, on) => { document.getElementById(`${parent}_${panel}_inputs`).style.display = on ? '' : 'none'; };
+                    show('phenotype', mode === 'phenotype');
+                    show('genotype', mode === 'genotype');
+                    show('db', mode === 'fromdb');
 
                     // DB選択時はリストを更新
                     if (mode === 'fromdb') {
@@ -1618,50 +1523,40 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     }
                 }
                 
+                /** 計算の前: DB から選ぶ親は、選んであることを確かめ、いまの記録を送る（選んだあとに編集した内容も入る） */
+                function prepareFeasibility() {
+                    for (const parent of ['f', 'm']) {
+                        if (document.querySelector(`input[name="${parent}_mode"]:checked`).value !== 'fromdb') continue;
+                        const select = document.getElementById(`${parent}_db_select`);
+                        if (!loadBirdToForm(parent, select.value)) {
+                            showToast(T.select_placeholder + ': ' + (parent === 'f' ? T.registered_males : T.registered_females), 'error');
+                            select.scrollIntoView({ block: 'center' });
+                            select.focus({ preventScroll: true });
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+
+                /** 登録した個体の一覧。選んであった個体は選んだままにする（最初の1回は、計算に使った個体） */
+                const dbSelected = { f: <?= json_encode($fDbId) ?>, m: <?= json_encode($mDbId) ?> };
                 function populateDbSelect(parent) {
                     const select = document.getElementById(`${parent}_db_select`);
-                    if (!select) return;
-                    if (typeof BirdDB === 'undefined' || !BirdDB.isReady()) {
-                        console.log('[populateDbSelect] BirdDB not ready, retrying...');
-                        setTimeout(() => populateDbSelect(parent), 300);
-                        return;
-                    }
-
-                    const sex = parent === 'f' ? 'male' : 'female';
-                    const birds = BirdDB.getAllBirds().filter(b => b.sex === sex);
-                    console.log('[populateDbSelect]', parent, 'birds:', birds.length);
-
-                    select.innerHTML = `<option value="">${T.select_placeholder}</option>`;
-                    birds.forEach(b => {
-                        // v7.3.12: keyToLabelを優先使用（SSOT）
-                        let colorLabel;
-                        if (b.observed?.baseColor) {
-                            colorLabel = keyToLabel(b.observed.baseColor);
-                        } else if (b.phenotype) {
-                            colorLabel = b.phenotype;
-                        } else {
-                            colorLabel = '?';
-                        }
-                        const opt = document.createElement('option');
-                        opt.value = b.id;
-                        opt.textContent = `${b.name || b.id} - ${colorLabel}`;
-                        select.appendChild(opt);
-                    });
-                
-                // POST後の選択状態を復元
-                const savedValue = parent === 'f' 
-                    ? '<?= addslashes($fDbId ?? "") ?>' 
-                    : '<?= addslashes($mDbId ?? "") ?>';
-                if (savedValue) {
-                    select.value = savedValue;
+                    if (!select || typeof BirdDB === 'undefined') return;
+                    const birds = BirdDB.getAllBirds().filter(b => b.sex === (parent === 'f' ? 'male' : 'female'));
+                    const current = select.value || dbSelected[parent];
+                    dbSelected[parent] = '';
+                    select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
+                    birds.forEach(b => select.add(new Option(`${b.name || b.id} - ${b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?')}`, b.id)));
+                    select.value = birds.some(b => b.id === current) ? current : '';
                 }
-            }
                 /**
                  * v7.3: 色名取得（keyToLabel対応）
                  */
                 function getColorLabel(color, isJa) {
                     return keyToLabel(color) || color || '?';
                 }
+                /** 選んだ個体の記録を計算の入力に入れる。入れられたら true */
                 function loadBirdToForm(parent, birdId) {
                     const prefix = (parent === 'father' || parent === 'f') ? 'f' : 'm';
 
@@ -1709,7 +1604,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         toggleInputMode(prefix);
                     }
 
-                    return false;
+                    return true;
                 }
 
                 /**
@@ -1750,45 +1645,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     if (e.target && e.target.closest && (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode')) updatePhaseUI(null);
                 });
 
-                // グローバル関数（BirdDB.setMode()から呼ばれる）
-                function refreshDBSelectors() {
-                    populateDbSelect('f');
-                    populateDbSelect('m');
-                }
-
-                function refreshHealthSelectors() {
-                    const healthSire = document.getElementById('healthSire');
-                    const healthDam = document.getElementById('healthDam');
-                    if (!healthSire || !healthDam || typeof BirdDB === 'undefined') return;
-                    
-                    const birds = BirdDB.getAllBirds();
-                    const males = birds.filter(b => b.sex === 'male');
-                    const females = birds.filter(b => b.sex === 'female');
-                    
-                    healthSire.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    healthDam.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    males.forEach(b => {
-                        // v7.3.11: keyToLabelで動的にローカライズ
-                        const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                        const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
-                        healthSire.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)}${lineage}</option>`;
-                    });
-                    females.forEach(b => {
-                        // v7.3.11: keyToLabelで動的にローカライズ
-                        const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                        const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
-                        healthDam.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)}${lineage}</option>`;
-                    });
-                }
-
-                // ページ読み込み時にDB選択リストを初期化
-                document.addEventListener('DOMContentLoaded', function() {
-                    if (typeof BirdDB !== 'undefined') {
-                        setTimeout(() => {
-                            populateDbSelect('f');
-                            populateDbSelect('m');
-                        }, 500);
-                    }
+                ['f', 'm'].forEach(parent => {
+                    document.getElementById(`${parent}_db_select`).addEventListener('change', function () { loadBirdToForm(parent, this.value); });
                 });
                 </script>
                 
@@ -1849,12 +1707,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
                     <span style="font-size:.85rem;color:var(--text-muted);">
-                        <?php $cutColours = ($result['omitted']['phenotypeProbability'] ?? 0) > 0; ?>
-                        <?= $lang === 'ja' ? '表示: ' . count($offspring) . '件' . ($cutColours ? '（確率0.01%以上）' : '（全件）') : 'Showing: ' . count($offspring) . ' results ' . ($cutColours ? '(≥0.01%)' : '(all)') ?>
+                        <?= htmlspecialchars(strtr(t(($result['omitted']['phenotypeProbability'] ?? 0) > 0 ? 'calc_shown_cut' : 'calc_shown_all'), ['{n}' => (string)count($offspring)])) ?>
                     </span>
-                    <button type="button" class="btn btn-small btn-outline" onclick="downloadFullCSV()" title="<?= $lang === 'ja' ? '確率0.01%未満も含む全件をCSV出力' : 'Export all results including <0.01% probability' ?>">
-                        📊 <?= $lang === 'ja' ? '全件CSV出力' : 'Full CSV Export' ?>
-                    </button>
+                    <button type="button" class="btn btn-small btn-outline" onclick="downloadFullCSV()" title="<?= htmlspecialchars(t('calc_csv_hint')) ?>">📊 <?= t('calc_csv') ?></button>
                 </div>
                 </div>
                 <?php endif; ?>
@@ -1899,7 +1754,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         <?= renderPhenotypeSelect('est', 'darkness', $lang === 'ja', $estDarkness) ?>
                     </div>
                     
-                    <button type="submit" class="btn btn-primary btn-large">🔬 <?= t('btn_estimate') ?></button>
+                    <button type="submit" class="btn btn-primary btn-large"><?= t('btn_estimate') ?></button>
                 </form>
                 <div id="estimator-result">
                 <?php if ($action === 'estimate'): ?>
@@ -1930,11 +1785,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
 
                         <!-- 一族推論への誘導 -->
                         <div style="margin-top:1rem;padding:1rem;background:rgba(100,150,255,0.1);border-radius:8px;border-left:3px solid #6496ff;">
-                            <strong style="color:#6496ff;">💡 <?= $lang === 'ja' ? 'より詳しい推定' : 'More Detailed Estimation' ?>:</strong>
+                            <strong style="color:#6496ff;">💡 <?= t('est_more_title') ?></strong>
                             <p style="font-size:.85rem;color:#b0bec5;margin-top:0.5rem;">
-                                <?= $lang === 'ja'
-                                    ? '「一族推論」ツールを使用すると、親や子の表現型から隠れた遺伝子（スプリット）をより詳しく推論できます。'
-                                    : 'Use the "Family Inference" tool to infer hidden genes (splits) more accurately from parent and offspring phenotypes.' ?>
+                                <?= htmlspecialchars(strtr(t('est_more_desc'), ['{tool}' => t('tab7')])) ?>
                             </p>
                         </div>
 
@@ -1952,7 +1805,6 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     <?php else: ?>
                     <div class="output-panel" style="margin-top:1rem;">
                         <div class="warning-box"><?= t('no_result') ?></div>
-                        <pre style="font-size:0.75rem;color:#888;"><?= htmlspecialchars(print_r($result, true)) ?></pre>
                     </div>
                     <?php endif; ?>
                 <?php endif; ?>
@@ -1989,187 +1841,13 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     <script src="pedigree.js?v=<?= time() ?>"></script>
     <script src="planner.js?v=<?= time() ?>"></script>
 <script>
-// refreshBirdList をグローバルに定義（フィルター対応版）
-function refreshBirdList() {
-    if (typeof BirdDB === 'undefined') return;
-    
-    const birds = BirdDB.getAllBirds();
-    const stats = BirdDB.getStats();
-    
-    // フィルター適用
-    const searchText = (document.getElementById('birdSearch')?.value || '').toLowerCase();
-    const filterSex = document.getElementById('birdFilterSex')?.value || '';
-    const filterLineage = document.getElementById('birdFilterLineage')?.value || '';
-    
-    const filtered = birds.filter(function(bird) {
-        if (searchText && !(bird.name || '').toLowerCase().includes(searchText) && !(bird.code || '').toLowerCase().includes(searchText)) return false;
-        if (filterSex && bird.sex !== filterSex) return false;
-        if (filterLineage && bird.lineage !== filterLineage) return false;
-        return true;
-    });
-    
-    const statsEl = document.getElementById('dbStats');
-    if (statsEl) {
-        statsEl.innerHTML = 
-            '<div style="display:flex;gap:1rem;flex-wrap:wrap;">' +
-            '<div class="stat-card"><span class="stat-num">' + stats.totalBirds + '</span><span class="stat-label">' + (T.total_birds || 'Total') + '</span></div>' +
-            '<div class="stat-card"><span class="stat-num">' + stats.males + '</span><span class="stat-label">♂</span></div>' +
-            '<div class="stat-card"><span class="stat-num">' + stats.females + '</span><span class="stat-label">♀</span></div>' +
-            '<div class="stat-card"><span class="stat-num">' + filtered.length + '</span><span class="stat-label">' + (T.filtered || 'Filtered') + '</span></div>' +
-            '</div>';
-    }
-    
-    const listEl = document.getElementById('birdList');
-    if (!listEl) return;
-    
-    if (filtered.length === 0) {
-        listEl.innerHTML = '<div class="empty-state"><div class="empty-icon">🐣</div><p>' + (T.no_birds || 'No birds registered') + '</p></div>';
-        return;
-    }
-    
-    // XSS対策: すべてのユーザーデータをエスケープ
-    listEl.innerHTML = filtered.map(function(bird) {
-        var safeId = escapeHtml(bird.id);
-        return '<div class="bird-card" style="background:var(--bg-tertiary);padding:.75rem;border-radius:8px;margin-bottom:.5rem;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-                '<div>' +
-                    '<strong style="color:#fff;">' + escapeHtml(bird.name || '') + '</strong> ' +
-                    '<span style="color:#888;font-size:.8rem;">' + escapeHtml(bird.code || '') + '</span> ' +
-                    '<span style="color:' + (bird.sex === 'male' ? '#4a90d9' : '#d94a8c') + ';">' + (bird.sex === 'male' ? '♂' : '♀') + '</span>' +
-                '</div>' +
-                '<div style="display:flex;gap:.25rem;">' +
-                    '<button type="button" class="btn btn-tiny" data-action="edit" data-id="' + safeId + '">✏️</button>' +
-                    '<button type="button" class="btn btn-tiny" data-action="pedigree" data-id="' + safeId + '">📜</button>' +
-                    '<button type="button" class="btn btn-tiny" data-action="delete" data-id="' + safeId + '">🗑️</button>' +
-                '</div>' +
-            '</div>' +
-            '<div style="color:#4ecdc4;font-size:.85rem;margin-top:.25rem;">' + escapeHtml((bird.observed && bird.observed.baseColor) ? keyToLabel(bird.observed.baseColor) : (bird.phenotype || '')) + '</div>' +
-        '</div>';
-    }).join('');
-    // イベント委譲: data属性を使用してXSSを防止
-    listEl.querySelectorAll('[data-action]').forEach(function(btn) {
-        btn.onclick = function() {
-            var action = this.dataset.action;
-            var id = this.dataset.id;
-            if (action === 'edit') editBird(id);
-            else if (action === 'pedigree') showPedigree(id);
-            else if (action === 'delete') deleteBird(id);
-        };
-    });
-}
-
-function filterBirds() { refreshBirdList(); }
-
-// 編集・削除・血統書関数
-function editBird(id) {
-    if (typeof BirdDB === 'undefined') return;
-    var bird = BirdDB.getBird(id);
-    if (!bird) { alert(T.bird_not_found || 'Bird not found'); return; }
-
-    document.getElementById('birdModalTitle').textContent = T.edit || 'Edit';
-    document.getElementById('birdName').value = bird.name || '';
-    document.getElementById('birdCode').value = bird.code || '';
-    document.getElementById('birdSex').value = bird.sex || 'male';
-    document.getElementById('birdBirthDate').value = bird.birthDate || '';
-    document.getElementById('birdLineage').value = bird.lineage || '';
-    document.getElementById('birdInbreedingGen').value = bird.inbreedingGen || 0;
-    document.getElementById('birdNotes').value = bird.notes || '';
-    document.getElementById('birdSire').value = bird.sireId || '';
-    document.getElementById('birdDam').value = bird.damId || '';
-
-    if (bird.observed) {
-        var bcSelect = document.querySelector('[name="bird_baseColor"]');
-        var ecSelect = document.querySelector('[name="bird_eyeColor"]');
-        var dkSelect = document.querySelector('[name="bird_darkness"]');
-        if (bcSelect) bcSelect.value = bird.observed.baseColor || 'green';
-        if (ecSelect) ecSelect.value = bird.observed.eyeColor || 'black';
-        if (dkSelect) dkSelect.value = bird.observed.darkness || 'none';
-    }
-
-    // v7.3.13: 拡張血統情報をロード
-    var pedigree = bird.pedigree || {};
-    var pedigreeFields = [
-        'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam',
-        'sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam',
-        'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'
-    ];
-    pedigreeFields.forEach(function(field) {
-        var el = document.getElementById('pedigree_' + field);
-        if (el) el.value = pedigree[field] || '';
-    });
-
-    document.getElementById('birdForm').dataset.editId = id;
-    document.getElementById('birdModal').classList.add('active');
-}
-
-function deleteBird(id) {
-    if (typeof BirdDB === 'undefined') return;
-    var bird = BirdDB.getBird(id);
-    if (!bird) return;
-    
-    customConfirm((T.confirm_delete || 'Delete this bird?') + '\n' + (bird.name || id)).then(function(confirmed) {
-        if (!confirmed) return;
-        BirdDB.deleteBird(id);
-        refreshBirdList();
-    });
-}
-
-function showPedigree(id) {
-    if (typeof BirdDB === 'undefined') return;
-    var bird = BirdDB.getBird(id);
-    if (!bird) return;
-    
-    document.getElementById('pedigreeModal').classList.add('active');
-    if (typeof renderPedigree === 'function') {
-        renderPedigree(id, 3);
-    }
-}
-
-function closePedigreeModal() {
-    document.getElementById('pedigreeModal').classList.remove('active');
-}
-function openBirdForm() {
-    document.getElementById('birdModalTitle').textContent = T.add_bird || 'Add Bird';
-    document.getElementById('birdForm').reset();
-    document.getElementById('birdForm').dataset.editId = '';
-
-    // v7.3.13: 拡張血統フィールドをクリア
-    var pedigreeFields = [
-        'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam',
-        'sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam',
-        'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'
-    ];
-    pedigreeFields.forEach(function(field) {
-        var el = document.getElementById('pedigree_' + field);
-        if (el) el.value = '';
-    });
-
-    document.getElementById('birdModal').classList.add('active');
-}
-
-function closeBirdForm() {
-    document.getElementById('birdModal').classList.remove('active');
-    document.getElementById('birdForm').dataset.editId = '';
-}
-
 /**
  * v7.3.15: 全件CSV出力（確率フィルタリングなし）
- * 現在のフォーム入力値を使ってno_filter=1で計算し、CSVをダウンロード
+ * 表示中の計算と同じ条件で計算し、CSVをダウンロード
  */
 function downloadFullCSV() {
-    const form = document.getElementById('feasibilityForm');
-    if (!form) {
-        alert('Form not found');
-        return;
-    }
-
-    // フォームデータを収集
-    const formData = new FormData(form);
-    const params = new URLSearchParams();
-    for (const [key, value] of formData.entries()) {
-        params.append(key, value);
-    }
-    // アクションをcalculate_csvに変更
+    // 画面に出ている結果と同じ条件（URL）で書き出す。計算のあとに欄を変えても、結果と CSV が食い違わない
+    const params = new URLSearchParams(location.search);
     params.set('action', 'calculate_csv');
 
     // CSVダウンロードURL生成
@@ -2191,214 +1869,5 @@ function downloadFullCSV() {
 <script src="family.js?v=<?= time() ?>"></script>
 <script src="app.js?v=<?= time() ?>"></script>
 <script>if(typeof initLang==='function')initLang(T);</script>
-<script>
-    // 健康評価タブ用セレクタ初期化（BirdDB準備完了を待つ）
-        function initHealthSelectors() {
-            const healthSire = document.getElementById('healthSire');
-            const healthDam = document.getElementById('healthDam');
-            if (!healthSire || !healthDam) return;
-            
-            if (typeof BirdDB === 'undefined' || !BirdDB.isReady()) {
-                setTimeout(initHealthSelectors, 500);
-                return;
-            }
-            
-            const birds = BirdDB.getAllBirds();
-            const males = birds.filter(b => b.sex === 'male');
-            const females = birds.filter(b => b.sex === 'female');
-            const isJa = document.documentElement.lang === 'ja';
-            
-            healthSire.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-            healthDam.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-
-            males.forEach(b => {
-                // v7.3.11: keyToLabelで動的にローカライズ
-                const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                const geno = BirdDB.shortGenotype(b);
-                const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
-                healthSire.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)} (${escapeHtml(geno)})${lineage}</option>`;
-            });
-
-            females.forEach(b => {
-                // v7.3.11: keyToLabelで動的にローカライズ
-                const pheno = b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?');
-                const geno = BirdDB.shortGenotype(b);
-                const lineage = b.lineage ? ` [${escapeHtml(b.lineage)}]` : '';
-                healthDam.innerHTML += `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(pheno)} (${escapeHtml(geno)})${lineage}</option>`;
-            });
-        }
-        
-        /**
- * 健康評価実行
- */
-function checkPairingHealth() {
-    const sireId = document.getElementById('healthSire').value;
-    const damId = document.getElementById('healthDam').value;
-    const resultEl = document.getElementById('healthCheckResult');
-    const T = window.T || {};
-    
-    if (!sireId || !damId) {
-        resultEl.innerHTML = '<div class="warning-box">' + (T.select_both_parents || 'Please select both sire and dam') + '</div>';
-        return;
-    }
-    
-    if (typeof BirdDB === 'undefined') {
-        resultEl.innerHTML = '<div class="warning-box">' + (T.bird_db_not_loaded || 'BirdDB not loaded') + '</div>';
-        return;
-    }
-    
-    const sire = BirdDB.getBird(sireId);
-    const dam = BirdDB.getBird(damId);
-    
-    if (!sire || !dam) {
-        resultEl.innerHTML = '<div class="warning-box">' + (T.bird_not_found || 'Bird not found') + '</div>';
-        return;
-    }
-    
-    // 近交係数計算
-    let ic = 0;
-    if (typeof BirdDB.calculateInbreedingCoefficient === 'function') {
-        const icResult = BirdDB.calculateInbreedingCoefficient(sireId, damId);
-        ic = icResult.coefficient || 0;
-    }
-    
-    // HealthGuardian存在チェック
-    if (typeof HealthGuardian === 'undefined' || typeof HealthGuardian.evaluateHealth !== 'function') {
-        // フォールバック: 簡易評価
-        let riskLevel = 'safe';
-        let riskColor = '#10b981';
-        let riskBg = 'rgba(16,185,129,0.1)';
-        let riskIcon = '✓';
-        let riskLabel = T.risk_safe || 'Safe';
-        let summary = T.low_health_risk || 'Health risk is low';
-        
-        if (ic >= 0.25) {
-            riskLevel = 'critical';
-            riskColor = '#ef4444';
-            riskBg = 'rgba(239,68,68,0.1)';
-            riskIcon = '🚫';
-            riskLabel = T.risk_critical || 'Critical';
-            summary = T.inbreeding_danger || 'Inbreeding coefficient is 25% or higher';
-        } else if (ic >= 0.125) {
-            riskLevel = 'warning';
-            riskColor = '#f59e0b';
-            riskBg = 'rgba(245,158,11,0.1)';
-            riskIcon = '⚠️';
-            riskLabel = T.risk_high || 'High Risk';
-            summary = T.inbreeding_warning || 'Inbreeding coefficient is 12.5% or higher';
-        }
-        
-        let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + riskBg + ';border-radius:8px;border-left:4px solid ' + riskColor + ';">';
-        html += '<div style="font-size:1.2rem;font-weight:bold;color:' + riskColor + ';">' + riskIcon + ' ' + riskLabel + '</div>';
-        html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + summary + '</div>';
-        html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + (T.inbreeding_coefficient || 'Inbreeding Coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
-        html += '</div>';
-        resultEl.innerHTML = html;
-        return;
-    }
-    
-    // HealthGuardian評価（正常パス）
-    const evaluation = HealthGuardian.evaluateHealth(sire, dam, ic);
-    
-    let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
-    html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label + '</div>';
-    html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
-    html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + (T.inbreeding_coefficient || 'Inbreeding Coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
-    
-    if (evaluation.blocks && evaluation.blocks.length > 0) {
-        html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + (T.risk_critical || 'Breeding Prohibited') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
-        evaluation.blocks.forEach(function(b) {
-            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#888;">' + b.detail + '</span></li>';
-        });
-        html += '</ul></div>';
-    }
-    
-    if (evaluation.warnings && evaluation.warnings.length > 0) {
-        html += '<div style="margin-top:1rem;"><strong style="color:#f59e0b;">⚠️ ' + (T.risk_high || 'Warning') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
-        evaluation.warnings.forEach(function(w) {
-            html += '<li style="color:#fcd34d;margin:0.25rem 0;">' + w.message + '<br><span style="font-size:0.85rem;color:#888;">' + w.detail + '</span></li>';
-        });
-        html += '</ul></div>';
-    }
-    
-    if (evaluation.risks && evaluation.risks.length > 0) {
-        html += '<div style="margin-top:1rem;"><strong style="color:#eab308;">⚡ ' + (T.risk_moderate || 'Caution') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
-        evaluation.risks.forEach(function(r) {
-            html += '<li style="color:#fef08a;margin:0.25rem 0;">' + r.message + '<br><span style="font-size:0.85rem;color:#888;">' + r.detail + '</span></li>';
-        });
-        html += '</ul></div>';
-    }
-    
-    if ((!evaluation.blocks || evaluation.blocks.length === 0) && (!evaluation.warnings || evaluation.warnings.length === 0) && (!evaluation.risks || evaluation.risks.length === 0)) {
-        html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + (T.low_health_risk || 'No health issues detected') + '</div>';
-    }
-    
-    html += '</div>';
-    resultEl.innerHTML = html;
-}
-
-        setTimeout(initHealthSelectors, 1000);
-
-        
-        // 個体DB初期表示
-        document.addEventListener('DOMContentLoaded', function() {
-            if (typeof refreshBirdList === 'function') {
-                refreshBirdList();
-            }
-            
-            // URLハッシュがあれば結果位置にスクロール
-            if(window.location.hash){
-                const hashTarget = document.querySelector(window.location.hash);
-                if(hashTarget){
-                    setTimeout(()=>{
-                        hashTarget.scrollIntoView({behavior:'smooth', block:'start'});
-                    }, 100);
-                }
-            }
-        });
-    </script>
-    <?php if ($familyResult): ?>
-    <script>
-        // 推論結果表示後に自動スクロール
-        document.addEventListener('DOMContentLoaded', () => {
-            const resultEl = document.getElementById('family-result');
-            if (resultEl && resultEl.children.length > 0) {
-                setTimeout(() => {
-                    resultEl.scrollIntoView({behavior:'smooth', block:'start'});
-                }, 200);
-            }
-        });
-    </script>
-    <?php endif; ?>
-    <?php if ($action === 'estimate' && $result): ?>
-    <script>
-        // 遺伝子型推定結果表示後に自動スクロール
-        document.addEventListener('DOMContentLoaded', () => {
-            const resultEl = document.getElementById('estimator-result');
-            if (resultEl && resultEl.children.length > 0) {
-                setTimeout(() => {
-                    resultEl.scrollIntoView({behavior:'smooth', block:'start'});
-                }, 200);
-            }
-        });
-    </script>
-    <?php endif; ?>
-    <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const fSelect = document.getElementById('f_db_select');
-    const mSelect = document.getElementById('m_db_select');
-    
-    if (fSelect) {
-        fSelect.addEventListener('change', function() {
-            loadBirdToForm('f', this.value);
-        });
-    }
-    if (mSelect) {
-        mSelect.addEventListener('change', function() {
-            loadBirdToForm('m', this.value);
-        });
-    }
-});
-</script>
 </body>
 </html>

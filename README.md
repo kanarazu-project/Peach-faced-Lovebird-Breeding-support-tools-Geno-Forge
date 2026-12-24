@@ -17,7 +17,7 @@ Supports 14 loci with 380 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -120,23 +120,23 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 30,726 lines)
+### File List (17 files, 30,280 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 6,047 | Genetics calculation engine (SSOT) |
-| style.css | 2,810 | All styles |
+| style.css | 2,808 | All styles |
 | debug_test.php | 5,310 | Debug test suite |
-| index.php | 2,404 | Main UI + JS constant injection |
-| birds.js | 2,560 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,452 | PathFinder i18n (11 languages) |
-| planner.js | 1,265 | Breeding planner + linkage evaluation |
+| index.php | 1,873 | Main UI + JS constant injection |
+| birds.js | 2,662 | Bird DB + 72 demo specimens |
+| lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
+| planner.js | 1,262 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,068 | README i18n (11 languages) |
-| family.js | 1,505 | Family tree UI + Auto Populate |
+| family.js | 1,506 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,129 | Main application logic |
+| app.js | 1,068 | Main application logic |
 | pedigree.js | 521 | Pedigree chart rendering |
-| guardian.js | 557 | Health assessment engine |
+| guardian.js | 572 | Health assessment engine |
 | readme.php | 397 | README page |
 | infer.php | 193 | Genotype inference logic |
 | lang.php | 228 | Base i18n (11 languages) |
@@ -286,7 +286,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `record_as_entered`: "from database" input uses the registered genotype as it is. Records made before December 2026 cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
 - `dominant_single_factor`: colour input of a mutation whose one-factor and two-factor birds look the same (dominant pied, `Pi+` / `PiPi`). The colour is calculated as one factor; a two-factor bird would give only chicks showing the mutation.
 - `ino_violet_unknown`: colour input of an INO colour. Whether violet shows in an INO bird has not been established, so the calculation assumes no violet and says so.
-- `record_unknown_loci`: the record marks some loci as unknown (`unknown_loci`), or has the list and no value for them. The calculation takes those loci from the recorded colour, with no hidden splits, and names them. When such a locus is filled as homozygous inside a linked group, the recorded phase probabilities of the other loci are kept (summed over the filled locus; before 19 December 2026 they were dropped and the phase went back to equal weights).
+- `record_unknown_loci`: the record marks some loci as unknown (`unknown_loci`), or has the list and no value for them. The calculation takes those loci from the recorded colour, with no hidden splits, and names them. When such a locus is filled as homozygous inside a linked group, the recorded phase probabilities of the other loci are kept (summed over the filled locus; before 19 December 2026 they were dropped and the phase went back to equal weights). The breeding planner and the health check read a locus marked unknown the same way only when the colour settles it (`PEDIGREE_DATA.known`, e.g. INO in a lutino); the record itself is not changed.
 
 **Genotype grammar (`AgapornisLoci::splitGenotype()`).** A genotype is two allele names of the locus, in either order, or one allele name + `W` for a hen's sex-linked locus. `W` on an autosomal locus (`DW`, `aqW`) is not a genotype (before, the parser read it as one allele; the calculator already rejected it). One allele, three alleles, an empty string, surrounding spaces, another locus's alleles and a different letter case are not read. The only legacy notation is lower-case `ed` for edged.
 

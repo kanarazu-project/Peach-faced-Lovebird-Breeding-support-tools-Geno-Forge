@@ -130,6 +130,19 @@ const BreedingValidator = {
      */
     calcInbreedingCoefficient(sire, dam) {
         if (!sire || !dam) return 0;
+        // まとめて読むあいだ（BirdDB.withSnapshot。記録は変わらない）は、登録済みの同じ2羽を1度だけ計算する。繁殖計画は同じ組を何度も調べる
+        const snapshot = typeof BirdDB !== 'undefined' && BirdDB._snapshot;
+        const registered = bird => { const own = BirdDB.getBird(bird.id); return !!own && own.pedigree === bird.pedigree; };
+        if (!snapshot || !registered(sire) || !registered(dam)) return this._kinship(sire, dam);
+        if (!this._pairs.has(snapshot)) this._pairs.set(snapshot, new Map());
+        const known = this._pairs.get(snapshot), pair = JSON.stringify([sire.id, dam.id]);
+        if (!known.has(pair)) known.set(pair, this._kinship(sire, dam));
+        return known.get(pair);
+    },
+
+    _pairs: new WeakMap(),
+
+    _kinship(sire, dam) {
         // ID の無い個体（手で入力した個体）は、ほかのどの個体とも別の個体として扱う
         const own = (bird, id) => (bird.id == null ? { ...bird, id } : bird);
         sire = own(sire, '(sire)'); dam = own(dam, '(dam)');
@@ -366,6 +379,8 @@ const HealthGuardian = {
     },
 
     evaluateHealth(male, female, inbreedingCoef, options = {}) {
+        // 羽色だけで登録した個体も、見た目から確定する座位（INO など）は読む
+        if (typeof BirdDB !== 'undefined' && BirdDB.withSeenLoci) [male, female] = [male, female].map(b => b && BirdDB.withSeenLoci(b));
         const risks = [], warnings = [], blocks = [];
         const mGeno = this._flatGenotype(male), fGeno = this._flatGenotype(female);
         const mGen = male.inbreedingGen || 0, fGen = female.inbreedingGen || 0;

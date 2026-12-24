@@ -13,6 +13,9 @@
 // 日本語 (Japanese)
 // ============================================================
 $pf_ja = [
+    'pf_prev_gen_carrier' => '前の世代の保因個体',
+    'pf_multi_carrier' => '必要な変異をすべて受け継いだ個体',
+    'pf_multi_carrier_or_expressing' => '必要な変異をすべて受け継いだ個体（発現個体でもよい）',
     'pf_warning_dd_pairing' => '⚠️ ダーク2因子（DD）どうしの交配は避けてください。羽がややゆるくなり、羽並みが整いにくくなります（羽の質の話で、致死や虚弱の報告ではありません）。DD を作るなら1因子どうし、DD を使うならダークなしの相手と組みます。',
     // ステップタイトル
     'pf_wild_type' => '野生型',
@@ -207,7 +210,7 @@ $pf_ja = [
     'pf_final_result' => '目標表現型が出現（確率は遺伝子数による）',
     'pf_final_note' => '目標を得るには、全ての必要遺伝子をホモで持つ個体が必要です',
     'pf_scenario_multi_summary' => '{target}の作出には約{gens}世代が必要です。必要遺伝子: {genes}',
-    'pf_lineage_advice' => '💡 近親交配回避のヒント: フェーズ1〜2で父方系統と母方系統の2系統を別々に作り、フェーズ3で合流させることで兄弟婚・従兄弟婚を避けられます。',
+    'pf_lineage_advice' => '💡 近親交配回避のヒント: 父方系統と母方系統の2系統を別々に作り、最後の交配で合流させると、兄弟婚・従兄弟婚を避けられます。',
 
     // v7.2追加: 計画済み個体
     'bp_planned_bird' => '計画済み',
@@ -250,6 +253,9 @@ $pf_ja = [
 // 英語 (English)
 // ============================================================
 $pf_en = [
+    'pf_prev_gen_carrier' => 'Carrier from the previous generation',
+    'pf_multi_carrier' => 'Bird carrying all required mutations',
+    'pf_multi_carrier_or_expressing' => 'Bird carrying all required mutations (visual is fine too)',
     'pf_warning_dd_pairing' => '⚠️ Avoid pairing two double dark factor (DD) birds: the feathers become looser and the plumage less tight (this is about feather quality, not a report of lethality or weak chicks). To produce DD, pair two single factor birds; pair a DD bird with one without a dark factor.',
     // Step titles
     'pf_wild_type' => 'Wild Type',
@@ -444,7 +450,7 @@ $pf_en = [
     'pf_final_result' => 'Target phenotype appears (probability depends on gene count)',
     'pf_final_note' => 'To obtain target, need individuals homozygous for all required genes',
     'pf_scenario_multi_summary' => 'Producing {target} requires approximately {gens} generations. Required genes: {genes}',
-    'pf_lineage_advice' => '💡 Inbreeding avoidance tip: Create 2 separate lineages (sire-line and dam-line) in Phase 1-2, then merge them in Phase 3 to avoid sibling/cousin mating.',
+    'pf_lineage_advice' => '💡 Inbreeding avoidance tip: Build 2 separate lineages (sire line and dam line) and join them only in the final pairing to avoid sibling/cousin mating.',
 
     // v7.2: Planned bird
     'bp_planned_bird' => 'Planned',
@@ -487,6 +493,9 @@ $pf_en = [
 // ドイツ語 (German)
 // ============================================================
 $pf_de = [
+    'pf_prev_gen_carrier' => 'Träger aus der vorherigen Generation',
+    'pf_multi_carrier' => 'Vogel mit allen benötigten Mutationen',
+    'pf_multi_carrier_or_expressing' => 'Vogel mit allen benötigten Mutationen (auch sichtbar)',
     'pf_warning_dd_pairing' => '⚠️ Zwei doppelfaktorige Dunkelfaktor-Vögel (DD) nicht miteinander verpaaren: Das Gefieder wird lockerer und liegt weniger glatt an (es geht um die Federqualität, nicht um Letalität oder schwache Junge). DD aus zwei Einfaktorigen züchten; einen DD-Vogel mit einem Vogel ohne Dunkelfaktor verpaaren.',
     // Schritttitel
     'pf_wild_type' => 'Wildtyp',
@@ -638,7 +647,7 @@ $pf_de = [
     'pf_final_result' => 'Zielphänotyp erscheint (Wahrscheinlichkeit hängt von der Anzahl der Gene ab)',
     'pf_final_note' => 'Für Ziel: alle Gene homozygot erforderlich',
     'pf_scenario_multi_summary' => '{target} benötigt ca. {gens} Generationen. Benötigte Gene: {genes}',
-    'pf_lineage_advice' => '💡 Inzuchtvermeidung: Erstellen Sie 2 separate Linien (Vater- und Mutterlinie) in Phase 1-2, dann führen Sie sie in Phase 3 zusammen, um Geschwister-/Cousinenpaarung zu vermeiden.',
+    'pf_lineage_advice' => '💡 Inzuchtvermeidung: Bauen Sie 2 getrennte Linien (Vater- und Mutterlinie) auf und führen Sie sie erst bei der letzten Verpaarung zusammen, um Geschwister-/Cousinenpaarung zu vermeiden.',
     'bp_planned_bird' => 'Geplant',
 
     // v7.3.10: Marktverfügbarkeit
@@ -704,6 +713,9 @@ $pf_de = [
 // フランス語 (French)
 // ============================================================
 $pf_fr = [
+    'pf_prev_gen_carrier' => 'Porteur de la génération précédente',
+    'pf_multi_carrier' => 'Oiseau portant toutes les mutations requises',
+    'pf_multi_carrier_or_expressing' => 'Oiseau portant toutes les mutations requises (exprimées ou non)',
     'pf_warning_dd_pairing' => '⚠️ Évitez d\'accoupler deux oiseaux à double facteur foncé (DD) : le plumage devient plus lâche et moins lisse (il s\'agit de la qualité des plumes, pas de létalité ni de jeunes faibles). Pour obtenir des DD, accouplez deux simples facteurs ; accouplez un DD avec un oiseau sans facteur foncé.',
     // Titres des étapes
     'pf_wild_type' => 'Type Sauvage',
@@ -855,7 +867,7 @@ $pf_fr = [
     'pf_final_result' => 'Le phénotype cible apparaît (la probabilité dépend du nombre de gènes)',
     'pf_final_note' => 'Pour l\'objectif: tous les gènes doivent être homozygotes',
     'pf_scenario_multi_summary' => '{target} nécessite environ {gens} générations. Gènes: {genes}',
-    'pf_lineage_advice' => '💡 Évitement de la consanguinité: Créez 2 lignées séparées (lignée paternelle et maternelle) en Phase 1-2, puis fusionnez-les en Phase 3 pour éviter l\'accouplement entre frères/sœurs/cousins.',
+    'pf_lineage_advice' => '💡 Évitement de la consanguinité : créez 2 lignées séparées (paternelle et maternelle) et ne les réunissez qu\'au dernier accouplement pour éviter l\'accouplement entre frères/sœurs/cousins.',
     'bp_planned_bird' => 'Planifié',
 
     // v7.3.10: Disponibilité sur le marché
@@ -921,6 +933,9 @@ $pf_fr = [
 // イタリア語 (Italian)
 // ============================================================
 $pf_it = [
+    'pf_prev_gen_carrier' => 'Portatore della generazione precedente',
+    'pf_multi_carrier' => 'Uccello con tutte le mutazioni richieste',
+    'pf_multi_carrier_or_expressing' => 'Uccello con tutte le mutazioni richieste (anche visibili)',
     'pf_warning_dd_pairing' => '⚠️ Evitare di accoppiare due soggetti a doppio fattore scuro (DD): il piumaggio diventa più lasso e meno aderente (riguarda la qualità delle penne, non letalità né piccoli deboli). Per ottenere DD accoppiare due singoli fattori; accoppiare un DD con un soggetto senza fattore scuro.',
     // Titoli dei passaggi
     'pf_wild_type' => 'Tipo Selvatico',
@@ -1072,7 +1087,7 @@ $pf_it = [
     'pf_final_result' => 'Appare il fenotipo obiettivo (la probabilità dipende dal numero di geni)',
     'pf_final_note' => 'Per l\'obiettivo: tutti i geni devono essere omozigoti',
     'pf_scenario_multi_summary' => '{target} richiede circa {gens} generazioni. Geni: {genes}',
-    'pf_lineage_advice' => '💡 Evitare la consanguineità: Crea 2 linee separate (linea paterna e materna) nella Fase 1-2, poi uniscile nella Fase 3 per evitare accoppiamenti tra fratelli/cugini.',
+    'pf_lineage_advice' => '💡 Evitare la consanguineità: crea 2 linee separate (paterna e materna) e uniscile solo nell\'ultimo accoppiamento per evitare accoppiamenti tra fratelli/cugini.',
     'bp_planned_bird' => 'Pianificato',
 
     // v7.3.10: Disponibilità sul mercato
@@ -1138,6 +1153,9 @@ $pf_it = [
 // スペイン語 (Spanish)
 // ============================================================
 $pf_es = [
+    'pf_prev_gen_carrier' => 'Portador de la generación anterior',
+    'pf_multi_carrier' => 'Ave con todas las mutaciones requeridas',
+    'pf_multi_carrier_or_expressing' => 'Ave con todas las mutaciones requeridas (también visibles)',
     'pf_warning_dd_pairing' => '⚠️ Evite emparejar dos aves de doble factor oscuro (DD): el plumaje queda más suelto y menos liso (se trata de la calidad de la pluma, no de letalidad ni de crías débiles). Para obtener DD empareje dos de un factor; empareje un DD con un ave sin factor oscuro.',
     // Títulos de pasos
     'pf_wild_type' => 'Tipo Salvaje',
@@ -1289,7 +1307,7 @@ $pf_es = [
     'pf_final_result' => 'Aparece el fenotipo objetivo (la probabilidad depende del número de genes)',
     'pf_final_note' => 'Para el objetivo: todos los genes deben ser homocigotos',
     'pf_scenario_multi_summary' => '{target} requiere aproximadamente {gens} generaciones. Genes: {genes}',
-    'pf_lineage_advice' => '💡 Evitar endogamia: Cree 2 líneas separadas (línea paterna y materna) en la Fase 1-2, luego fusiónelas en la Fase 3 para evitar apareamiento entre hermanos/primos.',
+    'pf_lineage_advice' => '💡 Evitar endogamia: cree 2 líneas separadas (paterna y materna) y únalas solo en el último cruce para evitar el apareamiento entre hermanos/primos.',
     'bp_planned_bird' => 'Planificado',
 
     // v7.3.10: Disponibilidad en el mercado
@@ -1355,6 +1373,9 @@ $pf_es = [
 // インドネシア語 (Indonesian)
 // ============================================================
 $pf_id = [
+    'pf_prev_gen_carrier' => 'Portador da geração anterior',
+    'pf_multi_carrier' => 'Burung yang membawa semua mutasi yang diperlukan',
+    'pf_multi_carrier_or_expressing' => 'Burung yang membawa semua mutasi yang diperlukan (boleh yang tampak)',
     'pf_warning_dd_pairing' => '⚠️ Hindari memasangkan dua burung faktor gelap ganda (DD): bulu menjadi lebih longgar dan kurang rapat (ini soal kualitas bulu, bukan laporan kematian atau anakan lemah). Untuk menghasilkan DD, pasangkan dua burung satu faktor; pasangkan burung DD dengan burung tanpa faktor gelap.',
     // Judul langkah
     'pf_wild_type' => 'Tipe Liar',
@@ -1530,7 +1551,7 @@ $pf_id = [
     'pf_final_result' => 'Fenotipe target muncul (probabilitas tergantung pada jumlah gen)',
     'pf_final_note' => 'Untuk mendapatkan target, perlu individu homozigot untuk semua gen yang diperlukan',
     'pf_scenario_multi_summary' => 'Menghasilkan {target} memerlukan sekitar {gens} generasi. Gen yang diperlukan: {genes}',
-    'pf_lineage_advice' => '💡 Tips menghindari inbreeding: Buat 2 garis keturunan terpisah (garis ayah dan garis ibu) di Fase 1-2, lalu gabungkan di Fase 3 untuk menghindari perkawinan saudara/sepupu.',
+    'pf_lineage_advice' => '💡 Tips menghindari inbreeding: Buat 2 garis keturunan terpisah (garis ayah dan garis ibu), lalu gabungkan hanya pada perkawinan terakhir untuk menghindari perkawinan saudara/sepupu.',
     'bp_planned_bird' => 'Direncanakan',
 
     // v7.3.8: Ketersediaan pasar
@@ -1571,6 +1592,9 @@ $pf_id = [
 // タイ語 (Thai)
 // ============================================================
 $pf_th = [
+    'pf_prev_gen_carrier' => 'Drager uit de vorige generatie',
+    'pf_multi_carrier' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว',
+    'pf_multi_carrier_or_expressing' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว (แสดงลักษณะก็ได้)',
     'pf_warning_dd_pairing' => '⚠️ หลีกเลี่ยงการจับคู่นกดาร์กแฟกเตอร์คู่ (DD) สองตัว: ขนจะหลวมขึ้นและเรียบแนบน้อยลง (เป็นเรื่องคุณภาพขน ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ) หากต้องการ DD ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DD กับนกที่ไม่มีดาร์กแฟกเตอร์',
     // ชื่อขั้นตอน
     'pf_wild_type' => 'ไวลด์ไทป์',
@@ -1746,7 +1770,7 @@ $pf_th = [
     'pf_final_result' => 'ฟีโนไทป์เป้าหมายปรากฏ (ความน่าจะเป็นขึ้นอยู่กับจำนวนยีน)',
     'pf_final_note' => 'เพื่อให้ได้เป้าหมาย ต้องมีนกที่เป็นโฮโมไซกัสสำหรับยีนที่ต้องการทั้งหมด',
     'pf_scenario_multi_summary' => 'การผลิต {target} ต้องการประมาณ {gens} รุ่น ยีนที่ต้องการ: {genes}',
-    'pf_lineage_advice' => '💡 เคล็ดลับหลีกเลี่ยงการผสมเลือดชิด: สร้าง 2 สายพันธุ์แยก (สายพ่อและสายแม่) ในเฟส 1-2 แล้วรวมในเฟส 3 เพื่อหลีกเลี่ยงการผสมพันธุ์พี่น้อง/ลูกพี่ลูกน้อง',
+    'pf_lineage_advice' => '💡 เคล็ดลับหลีกเลี่ยงการผสมเลือดชิด: สร้าง 2 สายแยกกัน (สายพ่อและสายแม่) แล้วรวมกันเฉพาะในการผสมครั้งสุดท้าย เพื่อหลีกเลี่ยงการผสมระหว่างพี่น้อง/ลูกพี่ลูกน้อง',
     'bp_planned_bird' => 'วางแผนแล้ว',
 
     // v7.3.8: ความพร้อมในตลาด
@@ -1787,6 +1811,9 @@ $pf_th = [
 // ポルトガル語 (Portuguese)
 // ============================================================
 $pf_pt = [
+    'pf_prev_gen_carrier' => 'Pembawa dari generasi sebelumnya',
+    'pf_multi_carrier' => 'Ave com todas as mutações necessárias',
+    'pf_multi_carrier_or_expressing' => 'Ave com todas as mutações necessárias (visíveis ou não)',
     'pf_warning_dd_pairing' => '⚠️ Evite acasalar duas aves de duplo fator escuro (DD): as penas ficam mais soltas e a plumagem menos lisa (trata-se da qualidade das penas, não de letalidade nem de filhotes fracos). Para obter DD, acasale duas aves de fator simples; acasale uma ave DD com uma sem fator escuro.',
     // ステップタイトル
     'pf_wild_type' => 'Tipo selvagem',
@@ -1825,7 +1852,7 @@ $pf_pt = [
     // v7.3.14: Phase estimation results
     'pf_final_note' => 'Para o alvo, aves homozigóticas para todos os genes necessários são requeridas',
     'pf_scenario_multi_summary' => 'Produzir {target} requer aproximadamente {gens} geração(ões). Genes necessários: {genes}',
-    'pf_lineage_advice' => '💡 Dica para evitar consanguinidade: Estabeleça 2 linhagens separadas (linha paterna e linha materna) nas fases 1-2, depois combine na fase 3 para evitar acasalamento irmão/primo.',
+    'pf_lineage_advice' => '💡 Dica para evitar consanguinidade: forme 2 linhagens separadas (paterna e materna) e una-as só no último acasalamento, para evitar acasalamento entre irmãos/primos.',
     'bp_planned_bird' => 'Planejado',
 
     // v7.3.8: 市場入手性
@@ -2011,6 +2038,9 @@ $pf_pt = [
 // オランダ語 (Dutch)
 // ============================================================
 $pf_nl = [
+    'pf_prev_gen_carrier' => 'ตัวพาหะจากรุ่นก่อน',
+    'pf_multi_carrier' => 'Vogel met alle benodigde mutaties',
+    'pf_multi_carrier_or_expressing' => 'Vogel met alle benodigde mutaties (zichtbaar mag ook)',
     'pf_warning_dd_pairing' => '⚠️ Paar geen twee dubbelfactorige donkerfactorvogels (DD): de bevedering wordt losser en sluit minder strak aan (dit gaat over de veerkwaliteit, niet over letaliteit of zwakke jongen). Kweek DD uit twee enkelfactorige vogels; paar een DD-vogel met een vogel zonder donkerfactor.',
     // PathFinder クラスメッセージ
 
@@ -2215,7 +2245,7 @@ $pf_nl = [
     'pf_final_result' => 'Het doelfenotype verschijnt (de kans hangt af van het aantal genen)',
     'pf_final_note' => 'Voor het doel zijn vogels nodig die homozygoot zijn voor alle benodigde genen',
     'pf_scenario_multi_summary' => 'Het kweken van {target} vergt ongeveer {gens} generaties. Benodigde genen: {genes}',
-    'pf_lineage_advice' => '💡 Tip om inteelt te vermijden: bouw in fase 1-2 twee aparte lijnen op (vaderlijn en moederlijn) en voeg ze in fase 3 samen, zodat je paringen tussen broers/zussen of neven/nichten vermijdt.',
+    'pf_lineage_advice' => '💡 Tip om inteelt te vermijden: bouw twee aparte lijnen op (vaderlijn en moederlijn) en voeg ze pas bij de laatste paring samen, zodat je paringen tussen broers/zussen of neven/nichten vermijdt.',
     'bp_planned_bird' => 'Gepland',
     'pf_avail_easy' => 'Makkelijk',
     'pf_avail_normal' => 'Gemiddeld',
@@ -2233,6 +2263,9 @@ $pf_nl = [
 // タガログ語 (Tagalog)
 // ============================================================
 $pf_tl = [
+    'pf_prev_gen_carrier' => 'Carrier mula sa nakaraang henerasyon',
+    'pf_multi_carrier' => 'Ibong may lahat ng kailangang mutation',
+    'pf_multi_carrier_or_expressing' => 'Ibong may lahat ng kailangang mutation (puwede ring nakikita)',
     'pf_warning_dd_pairing' => '⚠️ Iwasang ipares ang dalawang ibong double dark factor (DD): lumuluwag ang balahibo at hindi gaanong makinis ang plumahe (tungkol ito sa kalidad ng balahibo, hindi ulat ng pagkamatay o mahihinang inakay). Para makakuha ng DD, ipares ang dalawang single factor; ipares ang DD sa ibong walang dark factor.',
     // PathFinder クラスメッセージ
 
@@ -2437,7 +2470,7 @@ $pf_tl = [
     'pf_final_result' => 'Lalabas ang target na phenotype (nakadepende ang posibilidad sa bilang ng gene)',
     'pf_final_note' => 'Para makuha ang target, kailangan ng mga ibong homozygous sa lahat ng kailangang gene',
     'pf_scenario_multi_summary' => 'Mga {gens} henerasyon ang kailangan para mabuo ang {target}. Mga kailangang gene: {genes}',
-    'pf_lineage_advice' => '💡 Payo para maiwasan ang inbreeding: Bumuo ng 2 magkahiwalay na linya (linyang ama at linyang ina) sa Yugto 1-2, saka pagsamahin ang mga ito sa Yugto 3 para maiwasan ang pagpapares ng magkapatid/magpinsan.',
+    'pf_lineage_advice' => '💡 Payo para maiwasan ang inbreeding: Bumuo ng 2 magkahiwalay na linya (linyang ama at linyang ina) at pagsamahin lamang sa huling pagpapares para maiwasan ang pagpapares ng magkapatid/magpinsan.',
     'bp_planned_bird' => 'Nakaplano',
     'pf_avail_easy' => 'Madali',
     'pf_avail_normal' => 'Katamtaman',

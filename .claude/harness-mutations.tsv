@@ -121,3 +121,13 @@ hm-ui-toast-cover	C25	bash scripts/browser-test	style.css	    bottom: 6.5rem;   
 hm-ui-target-name	C25	bash scripts/browser-test	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
 hm-ui-ancestor-fold	C25	bash scripts/browser-test	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
 hm-ui-field-names	C25	bash scripts/browser-test	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
+hm-ui-work-lost	C25	bash scripts/browser-test	family.js	if (!this._restoreWork() && !this.restoreAfterInference	if (!this.restoreAfterInference	再読み込みで家系図が消える
+hm-ui-ime-enter	C25	bash scripts/browser-test	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
+hm-ui-phase-reset	C25	bash scripts/browser-test	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
+hm-ui-circular	C25	bash scripts/browser-test	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
+hm-ui-back-button	C25	bash scripts/browser-test	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
+hm-ui-delete-name	C25	bash scripts/browser-test	app.js	customConfirm(`${bird.name || bird.code}\\n${t('confirm_delete')}`)	customConfirm(t('confirm_delete'))	削除の確認に個体の名前が出ない
+hm-ui-plan-reads	C25	bash scripts/browser-test	planner.js	BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey))	BreedingPlanner.planMultiGeneration(targetKey)	回読む
+hm-ui-raw-names	C25	bash scripts/browser-test	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
+hm-seen-loci	C17	bash scripts/js-check	birds.js	        if (!seen.length) return bird;\n        const genotype	        return bird;\n        const genotype	1世代で出る=false、実際のペアの最大の確率 0\.
+hm-seen-loci-health	C17	bash scripts/js-check	guardian.js	.map(b => b && BirdDB.withSeenLoci(b));	;	INO の上限が効かない
