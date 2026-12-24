@@ -117,6 +117,18 @@ function focusModal(modal) {
     box.focus({ preventScroll: true });
 }
 
+/** 欄の見出し（.form-group の label）を、その欄に結ぶ: 読み上げで欄の名前が出て、見出しを押しても欄に入れる */
+let labelSeq = 0;
+function linkLabels(root) {
+    root.querySelectorAll('.form-group').forEach(group => {
+        const label = group.querySelector('label');
+        const field = group.querySelector('select, textarea, input:not([type="hidden"])');
+        if (!label || !field || label.control) return;
+        if (!field.id) field.id = 'field_' + (++labelSeq);
+        label.htmlFor = field.id;
+    });
+}
+
 /** 閉じたモーダルを開いた場所へ、フォーカスを戻す */
 function releaseModal(modal) {
     const opener = modal._opener;
@@ -130,8 +142,8 @@ document.addEventListener('keydown', e => {
         const open = [...document.querySelectorAll('.modal.active')].pop();
         if (open) open.querySelector('.modal-close')?.click();
     }
-    // 機能のカード: Enter・Space でも開く
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.guide-item[role="button"]')) {
+    // 機能のカード・家系図の個体の欄: Enter・Space でも開く
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][tabindex]')) {
         e.preventDefault();
         e.target.click();
     }
@@ -411,6 +423,7 @@ function generateGenotypeFields() {
             </select>
         </div>
     `).join('');
+    linkLabels(container);
     refreshPhaseFields();
 }
 
@@ -485,6 +498,7 @@ function refreshPhaseFields(selected) {
         </div>`;
     }).join('');
     container.innerHTML = html;
+    linkLabels(container);
     if (html) estimatePhase();
 }
 
@@ -1101,6 +1115,7 @@ function escapeHtml(str) {
 // 初期化
 // ========================================
 document.addEventListener('DOMContentLoaded', () => {
+    linkLabels(document);
     refreshDBSelectors();
     refreshHealthSelectors();
     

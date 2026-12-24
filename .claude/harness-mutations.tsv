@@ -116,3 +116,8 @@ hm-ui-error-field	C25	bash scripts/browser-test	app.js	        if (colourEl) { c
 hm-ui-escape	C25	bash scripts/browser-test	app.js	        if (open) open.querySelector('.modal-close')?.click();\n		Esc で閉じない
 hm-ui-card-keys	C25	bash scripts/browser-test	app.js	        e.preventDefault();\n        e.target.click();\n	        e.preventDefault();\n	で開かない
 hm-ui-parent-nest	C25	bash scripts/browser-test	index.php	                        </div>\n                    </div>\n\n                    <!-- ♀ Mother -->	                        </div>\n\n                    <!-- ♀ Mother -->	父母の欄の入れ子
+hm-ui-infer-bar	C25	bash scripts/browser-test	style.css	.inference-panel { position: sticky;	.inference-panel { position: static;	推論実行が見える
+hm-ui-toast-cover	C25	bash scripts/browser-test	style.css	    bottom: 6.5rem;   /*	    bottom: 1rem;   /*	通知が推論実行に重ならない
+hm-ui-target-name	C25	bash scripts/browser-test	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
+hm-ui-ancestor-fold	C25	bash scripts/browser-test	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
+hm-ui-field-names	C25	bash scripts/browser-test	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い

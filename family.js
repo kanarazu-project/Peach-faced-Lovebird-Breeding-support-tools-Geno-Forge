@@ -8,33 +8,44 @@ if (typeof customConfirm === 'undefined') {
 }
 
 /**
- * v7.3.22: FamilyMap用多言語翻訳（6言語対応）
+ * v7.3.22: FamilyMap用多言語翻訳（家系図の画面の部品は11言語。無い言語は英語で出す）
  * T オブジェクトにないキーのフォールバック
  */
 const FamilyMapI18n = {
     family_clear_section: {
-        ja: '家系図のクリア', en: 'Clear Family Map', de: 'Stammbaum löschen',
-        fr: 'Effacer l\'arbre', it: 'Cancella albero', es: 'Borrar árbol'
+        ja: '家系図のクリア', en: 'Clear Family Map', de: 'Stammbaum löschen', fr: 'Effacer l\'arbre',
+        it: 'Cancella albero', es: 'Borrar árbol', pt: 'Limpar árvore', nl: 'Stamboom wissen',
+        id: 'Hapus silsilah', th: 'ล้างผังครอบครัว', tl: 'Burahin ang family map'
     },
     family_clear_hint: {
-        ja: 'すべてクリアして最初から', en: 'Clear all and start fresh', de: 'Alles löschen und neu beginnen',
-        fr: 'Tout effacer et recommencer', it: 'Cancella tutto e ricomincia', es: 'Borrar todo y empezar de nuevo'
-    },
-    family_snapshot_section: {
-        ja: '家系図スナップショット', en: 'Family Map Snapshot', de: 'Stammbaum-Snapshot',
-        fr: 'Instantané de l\'arbre', it: 'Snapshot dell\'albero', es: 'Instantánea del árbol'
-    },
-    family_save_load: {
-        ja: 'セーブ/ロード（WBローカル）', en: 'Save/Load (WB Local)', de: 'Speichern/Laden (WB Lokal)',
-        fr: 'Sauv./Charger (WB Local)', it: 'Salva/Carica (WB Locale)', es: 'Guardar/Cargar (WB Local)'
-    },
-    family_export_import: {
-        ja: 'エクスポート/インポート（JSON）', en: 'Export/Import (JSON)', de: 'Export/Import (JSON)',
-        fr: 'Export/Import (JSON)', it: 'Esporta/Importa (JSON)', es: 'Exportar/Importar (JSON)'
+        ja: 'すべてクリアして最初から', en: 'Clear all and start fresh', de: 'Alles löschen und neu beginnen', fr: 'Tout effacer et recommencer',
+        it: 'Cancella tutto e ricomincia', es: 'Borrar todo y empezar de nuevo', pt: 'Limpar tudo e recomeçar', nl: 'Alles wissen en opnieuw beginnen',
+        id: 'Hapus semua dan mulai lagi', th: 'ล้างทั้งหมดแล้วเริ่มใหม่', tl: 'Burahin lahat at magsimula muli'
     },
     family_sample_dl: {
-        ja: 'JSONサンプルDL', en: 'Download JSON Sample', de: 'JSON-Vorlage herunterladen',
-        fr: 'Télécharger modèle JSON', it: 'Scarica modello JSON', es: 'Descargar plantilla JSON'
+        ja: 'JSONサンプルDL', en: 'Download JSON Sample', de: 'JSON-Vorlage herunterladen', fr: 'Télécharger modèle JSON',
+        it: 'Scarica modello JSON', es: 'Descargar plantilla JSON', pt: 'Baixar modelo JSON', nl: 'JSON-voorbeeld downloaden',
+        id: 'Unduh contoh JSON', th: 'ดาวน์โหลดตัวอย่าง JSON', tl: 'I-download ang halimbawang JSON'
+    },
+    family_more: {
+        ja: 'その他', en: 'More', de: 'Mehr', fr: 'Plus',
+        it: 'Altro', es: 'Más', pt: 'Mais', nl: 'Meer',
+        id: 'Lainnya', th: 'เพิ่มเติม', tl: 'Iba pa'
+    },
+    family_add_child: {
+        ja: '子を追加', en: 'Add chick', de: 'Jungvogel hinzufügen', fr: 'Ajouter un jeune',
+        it: 'Aggiungi piccolo', es: 'Añadir cría', pt: 'Adicionar filhote', nl: 'Jong toevoegen',
+        id: 'Tambah anakan', th: 'เพิ่มลูกนก', tl: 'Magdagdag ng inakay'
+    },
+    family_ancestors: {
+        ja: '祖先（分かる範囲で）', en: 'Ancestors (as far as known)', de: 'Vorfahren (soweit bekannt)', fr: 'Ancêtres (si connus)',
+        it: 'Antenati (se noti)', es: 'Ancestros (si se conocen)', pt: 'Ancestrais (se conhecidos)', nl: 'Voorouders (voor zover bekend)',
+        id: 'Leluhur (sejauh diketahui)', th: 'บรรพบุรุษ (เท่าที่ทราบ)', tl: 'Mga ninuno (kung alam)'
+    },
+    family_filled: {
+        ja: '入力済み', en: 'Entered', de: 'Eingetragen', fr: 'Renseignés',
+        it: 'Inseriti', es: 'Introducidos', pt: 'Preenchidos', nl: 'Ingevuld',
+        id: 'Terisi', th: 'กรอกแล้ว', tl: 'Nailagay'
     },
     demo_family_empty_c: {
         ja: '遺伝型が空の推論サンプル用一族(C)', en: 'Inference Sample (C) - Empty Genotypes', de: 'Inferenz-Probe (C) - Leere Genotypen',
@@ -57,12 +68,14 @@ const FamilyMapI18n = {
         fr: 'Désactivé en mode démo', it: 'Disabilitato in modalità demo', es: 'Deshabilitado en modo demo'
     },
     auto_populate: {
-        ja: '自動配置', en: 'Auto Populate', de: 'Auto-Ausfüllen',
-        fr: 'Remplissage auto', it: 'Auto-compilazione', es: 'Auto-rellenar'
+        ja: '自動配置', en: 'Auto Populate', de: 'Auto-Ausfüllen', fr: 'Remplissage auto',
+        it: 'Auto-compilazione', es: 'Auto-rellenar', pt: 'Preenchimento automático', nl: 'Automatisch invullen',
+        id: 'Isi otomatis', th: 'เติมอัตโนมัติ', tl: 'Awtomatikong punan'
     },
     auto_populate_hint: {
-        ja: '子を1羽セットして実行→家系図を自動構築', en: 'Set 1 offspring, then run → auto-build pedigree', de: '1 Nachkommen setzen → Stammbaum automatisch erstellen',
-        fr: 'Définir 1 descendant → construire arbre auto', it: 'Imposta 1 figlio → costruisci albero auto', es: 'Establecer 1 cría → construir árbol auto'
+        ja: '子を1羽セットして実行→家系図を自動構築', en: 'Set 1 offspring, then run → auto-build pedigree', de: '1 Nachkommen setzen → Stammbaum automatisch erstellen', fr: 'Définir 1 descendant → construire arbre auto',
+        it: 'Imposta 1 figlio → costruisci albero auto', es: 'Establecer 1 cría → construir árbol auto', pt: 'Defina 1 filhote → a árvore é montada automaticamente', nl: 'Zet 1 jong → stamboom wordt automatisch opgebouwd',
+        id: 'Isi 1 anakan → silsilah dibuat otomatis', th: 'ใส่ลูกนก 1 ตัว → สร้างผังให้อัตโนมัติ', tl: 'Maglagay ng 1 inakay → awtomatikong bubuuin ang pedigree'
     },
     auto_populate_no_offspring: {
         ja: '子レイヤーに1羽以上セットしてください', en: 'Please set at least 1 offspring', de: 'Bitte mindestens 1 Nachkommen setzen',
@@ -530,8 +543,8 @@ const FamilyMap = {
         // v7.3.22: デモ家系図セレクタ（デモモード時のみ表示）
         const demoFamilySelector = this.demoMode ? `
             <div class="demo-family-selector">
-                <label>📁 ${fmT('demo_family_select')}</label>
-                <select class="form-select" onchange="FamilyMap.loadDemoFamily(this.value)">
+                <label for="demoFamilySelect">📁 ${fmT('demo_family_select')}</label>
+                <select id="demoFamilySelect" class="form-select" onchange="FamilyMap.loadDemoFamily(this.value)">
                     <option value="C" ${this.currentDemoFamily === 'C' ? 'selected' : ''}>${fmT('demo_family_empty_c')}</option>
                     <option value="A" ${this.currentDemoFamily === 'A' ? 'selected' : ''}>${fmT('demo_family_known_a')}</option>
                     <option value="B" ${this.currentDemoFamily === 'B' ? 'selected' : ''}>${fmT('demo_family_known_b')}</option>
@@ -550,97 +563,43 @@ const FamilyMap = {
                 ${demoFamilySelector}
                 ${currentMapName && !this.demoMode ? `<div class="current-map-badge">📋 ${currentMapName}</div>` : ''}
                 <div class="family-mode-toggle">
-                    <button class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${isJa ? 'クリックでモード切替' : 'Click to toggle mode'}">${familyModeLabel}</button>
+                    <button type="button" class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${isJa ? 'クリックでモード切替' : 'Click to toggle mode'}">${familyModeLabel}</button>
                     <span class="mode-hint">${this.familyMode === this.FAMILY_MODES.FACT ? (isJa ? '※遺伝推定不可・近親交配記録可' : '※No inference, inbreeding recordable') : (isJa ? '※遺伝推定可・近親交配12.5%未満のみ' : '※Inference OK, <12.5% inbreeding only')}</span>
                 </div>
-
-                <!-- v7.3.22: 家系図のクリア -->
-                <div class="family-action-section">
-                    <div class="action-section-header">🗑️ ${fmT('family_clear_section')}</div>
-                    <div class="action-section-hint">${fmT('family_clear_hint')}</div>
-                    <button class="fmap-btn fmap-btn-outline fmap-btn-full ${demoDisabledClass}" onclick="FamilyMap.clearAll()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">🗑️ ${T.clear}</button>
-                </div>
-
-                <!-- v7.3.22: 家系図スナップショット -->
-                <div class="family-action-section">
-                    <div class="action-section-header">📸 ${fmT('family_snapshot_section')}</div>
-
-                    <div class="action-subsection">
-                        <div class="action-subsection-label">${fmT('family_save_load')}</div>
-                        <div class="family-map-actions-row">
-                            <button class="fmap-btn fmap-btn-primary ${demoDisabledClass}" onclick="FamilyMap.saveSnapshot()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">💾 ${T.save}</button>
-                            <button class="fmap-btn fmap-btn-outline ${demoDisabledClass}" onclick="FamilyMap.showLoadModal()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">📂 ${T.load}</button>
-                        </div>
+            </div>
+            <div class="fmap-toolbar">
+                <button type="button" class="fmap-btn fmap-btn-main ${demoDisabledClass}" onclick="FamilyMap.saveSnapshot()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">💾 ${T.save}</button>
+                <button type="button" class="fmap-btn ${demoDisabledClass}" onclick="FamilyMap.showLoadModal()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">📂 ${T.load}</button>
+                ${!this.demoMode ? `<button type="button" class="fmap-btn" onclick="FamilyMap.autoPopulate()" title="${fmT('auto_populate_hint')}">🔄 ${fmT('auto_populate')}</button>` : ''}
+                <details class="fmap-more">
+                    <summary class="fmap-btn">⋯ ${fmT('family_more')}</summary>
+                    <div class="fmap-more-items">
+                        <button type="button" class="fmap-btn" onclick="FamilyMap.exportJSON()">📤 ${T.export}</button>
+                        <button type="button" class="fmap-btn ${demoDisabledClass}" onclick="FamilyMap.showImportModal()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">📥 ${T.import}</button>
+                        <button type="button" class="fmap-btn" onclick="FamilyMap.downloadTemplate()">📄 ${fmT('family_sample_dl')}</button>
+                        <button type="button" class="fmap-btn ${demoDisabledClass}" onclick="FamilyMap.clearAll()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle || fmT('family_clear_hint')}">🗑️ ${fmT('family_clear_section')}</button>
                     </div>
-
-                    <div class="action-subsection">
-                        <div class="action-subsection-label">${fmT('family_export_import')}</div>
-                        <div class="family-map-actions-row">
-                            <button class="fmap-btn fmap-btn-outline" onclick="FamilyMap.exportJSON()">📤 ${T.export}</button>
-                            <button class="fmap-btn fmap-btn-outline ${demoDisabledClass}" onclick="FamilyMap.showImportModal()" ${demoDisabled ? 'disabled' : ''} title="${demoDisabledTitle}">📥 ${T.import}</button>
-                        </div>
-                    </div>
-
-                    <div class="action-subsection">
-                        <div class="action-subsection-label">${fmT('family_sample_dl')}</div>
-                        <button class="fmap-btn fmap-btn-outline fmap-btn-full" onclick="FamilyMap.downloadTemplate()">📄 ${T.template}</button>
-                    </div>
-                </div>
-
-                <!-- v7.3.22: 自動配置（ユーザーモード専用） -->
-                ${!this.demoMode ? `
-                <div class="family-action-section family-action-auto-populate">
-                    <div class="action-section-header">🔄 ${fmT('auto_populate')}</div>
-                    <div class="action-section-hint">${fmT('auto_populate_hint')}</div>
-                    <button class="fmap-btn fmap-btn-primary fmap-btn-full" onclick="FamilyMap.autoPopulate()">🔄 ${fmT('auto_populate')}</button>
-                </div>
-                ` : ''}
+                </details>
             </div>`;
 
         container.innerHTML = `
             ${readOnlyHeader}
-            <div class="pedigree-chart">
-                <section class="lineage paternal-lineage">
-                    <div class="lineage-label">${T.paternal_line}</div>
-                    <div class="gen-row ggp-row">
-                        ${this.renderCard('sire_sire_sire', T.gf_father, 'male')}
-                        ${this.renderCard('sire_sire_dam', T.gf_mother, 'female')}
-                        <div class="gen-spacer"></div>
-                        ${this.renderCard('sire_dam_sire', T.gm_father, 'male')}
-                        ${this.renderCard('sire_dam_dam', T.gm_mother, 'female')}
-                    </div>
-                    <div class="tree-lines dual"><div class="branch left"></div><div class="branch right"></div></div>
-                    <div class="gen-row gp-row">
-                        ${this.renderCard('sire_sire', T.grandfather, 'male')}
-                        ${this.renderCard('sire_dam', T.grandmother, 'female')}
-                    </div>
-                    <div class="tree-lines single"></div>
-                    <div class="gen-row parent-row">${this.renderCard('sire', T.sire, 'male', true)}</div>
-                </section>
-                <div class="main-stem top"></div>
-                <section class="offspring-strip">
-                    <div class="offspring-label">🐣 ${T.offspring}</div>
-                    <div class="offspring-scroll"><div class="offspring-row" id="offspringGrid">${this.renderOffspringSlots()}</div></div>
-                    ${this.readOnly ? '' : '<button class="btn-add-child" onclick="FamilyMap.addOffspring()">➕</button>'}
-                </section>
-                <div class="main-stem bottom"></div>
-                <section class="lineage maternal-lineage">
-                    <div class="gen-row parent-row">${this.renderCard('dam', T.dam, 'female', true)}</div>
-                    <div class="tree-lines single"></div>
-                    <div class="gen-row gp-row">
-                        ${this.renderCard('dam_sire', T.grandfather, 'male')}
-                        ${this.renderCard('dam_dam', T.grandmother, 'female')}
-                    </div>
-                    <div class="tree-lines dual"><div class="branch left"></div><div class="branch right"></div></div>
-                    <div class="gen-row ggp-row">
-                        ${this.renderCard('dam_sire_sire', T.gf_father, 'male')}
-                        ${this.renderCard('dam_sire_dam', T.gf_mother, 'female')}
-                        <div class="gen-spacer"></div>
-                        ${this.renderCard('dam_dam_sire', T.gm_father, 'male')}
-                        ${this.renderCard('dam_dam_dam', T.gm_mother, 'female')}
-                    </div>
-                    <div class="lineage-label">${T.maternal_line}</div>
-                </section>
+            <div class="fmap-chart">
+                <h3 class="fmap-heading">${T.parents}</h3>
+                <div class="fmap-pair">
+                    ${this.renderCard('sire', T.sire, 'male', true)}
+                    ${this.renderCard('dam', T.dam, 'female', true)}
+                </div>
+                <h3 class="fmap-heading">🐣 ${T.offspring} (${(this.data.offspring || []).length})</h3>
+                <div class="fmap-children" id="offspringGrid">
+                    ${this.renderOffspringSlots()}
+                    ${this.readOnly ? '' : `<button type="button" class="btn-add-child" onclick="FamilyMap.addOffspring()">＋ ${fmT('family_add_child')}</button>`}
+                </div>
+                <h3 class="fmap-heading">${fmT('family_ancestors')}</h3>
+                <div class="fmap-ancestors">
+                    ${this.renderAncestors('sire', T.paternal_line)}
+                    ${this.renderAncestors('dam', T.maternal_line)}
+                </div>
             </div>
             <div class="inference-panel">
                 <div class="target-info"><span class="target-label">${T.target}:</span><strong id="targetDisplay" class="target-name">${T.not_selected}</strong></div>
@@ -650,7 +609,29 @@ const FamilyMap = {
             <div id="inferenceResult" class="inference-result"></div>
             <div id="inbreedingWarning" class="inbreeding-warning"></div>
         `;
+        // 描き直しても、選んである推定対象の名前を出す（以前は「未選択」に戻り、選び直したように見えた）。個体の名前は文字として入れる
+        if (this.targetPosition) document.getElementById('targetDisplay').textContent = this.getPositionLabelDetailed(this.targetPosition);
         if (!this.readOnly) this.checkParentInbreeding();
+    },
+
+    /** 祖先の欄を開いているか { sire, dam }。利用者が開け閉めするまでは、広い画面で開き、狭い画面でたたむ */
+    _ancestorsOpen: {},
+
+    /** 父方・母方の祖先6羽（祖父母・曾祖父母）。たたんでも、何羽入っているかを見出しに出す */
+    renderAncestors(side, title) {
+        const at = k => `${side}_${k}`;
+        const grand = ['sire', 'dam'].map(at), great = ['sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'].map(at);
+        const filled = [...grand, ...great].filter(k => this.data[k]).length;
+        const open = this._ancestorsOpen[side] ?? (window.innerWidth > 768 || (this.targetPosition || '').startsWith(side + '_'));
+        const labels = [T.gf_father, T.gf_mother, T.gm_father, T.gm_mother];
+        const sexOf = k => (k.endsWith('_sire') ? 'male' : 'female');
+        return `<details class="fmap-ancestor-side" data-side="${side}" ${open ? 'open' : ''}>
+            <summary onclick="FamilyMap._ancestorsOpen.${side} = !this.parentElement.open">${title}<small>${fmT('family_filled')} ${filled} / 6</small></summary>
+            <h4 class="fmap-generation">${T.grandparents}</h4>
+            <div class="fmap-pair">${grand.map((k, i) => this.renderCard(k, [T.grandfather, T.grandmother][i], sexOf(k))).join('')}</div>
+            <h4 class="fmap-generation">${T.great_grandparents}</h4>
+            <div class="fmap-pair fmap-great">${great.map((k, i) => this.renderCard(k, labels[i], sexOf(k))).join('')}</div>
+        </details>`;
     },
 
     checkParentInbreeding() {
@@ -708,7 +689,7 @@ const FamilyMap = {
         const cardClickHandler = this.readOnly ? '' : `onclick="FamilyMap.selectSlot('${position}')"`;
         return `<div class="bird-card ${isEmpty ? 'empty' : 'filled'} ${isTarget ? 'target' : ''} ${isParent ? 'parent' : ''} ${this.readOnly ? 'readonly' : ''}" data-position="${position}">
             <div class="card-header" ${cardClickHandler}><span class="card-label">${label}${sexSymbol}</span>${actionsHtml}</div>
-            <div class="card-body" ${cardClickHandler}>${content}</div>
+            <div class="card-body" ${cardClickHandler}${this.readOnly ? '' : ' role="button" tabindex="0"'}>${content}</div>
             ${targetBtnHtml}
         </div>`;
     },
@@ -731,11 +712,11 @@ const FamilyMap = {
             // v7.3.18: readOnlyモード時は編集ボタンを非表示
             const delBtnHtml = this.readOnly ? '' : `<button class="act-btn del" onclick="event.stopPropagation(); FamilyMap.removeOffspring(${idx})">×</button>`;
             // v7.3.19: readOnlyモードでも子には対象設定ボタンを表示
-            const targetBtnHtml = `<button class="child-target-btn ${isTarget ? 'active' : ''} ${targetBtnClass}" onclick="event.stopPropagation(); FamilyMap.setAsTarget('offspring_${idx}')" ${targetBtnDisabled}>🎯${isTarget ? T.target : ''}</button>`;
+            const targetBtnHtml = `<button class="child-target-btn ${isTarget ? 'active' : ''} ${targetBtnClass}" onclick="event.stopPropagation(); FamilyMap.setAsTarget('offspring_${idx}')" ${targetBtnDisabled} aria-label="${T.child}${idx + 1}: ${T.set_as_target}">🎯${isTarget ? T.target : ''}</button>`;
             const clickHandler = this.readOnly ? '' : `onclick="FamilyMap.selectSlot('offspring_${idx}')"`;
             html += `<div class="child-card ${isTarget ? 'target' : ''} ${this.readOnly ? 'readonly' : ''}" data-position="offspring_${idx}">
                 <div class="child-header" ${clickHandler}><span>${T.child}${idx + 1}</span>${delBtnHtml}</div>
-                <div class="child-body" ${clickHandler}><span class="sex-icon">${bird.sex === 'male' ? '♂' : bird.sex === 'female' ? '♀' : '?'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>
+                <div class="child-body" ${clickHandler}${this.readOnly ? '' : ' role="button" tabindex="0"'}><span class="sex-icon">${bird.sex === 'male' ? '♂' : bird.sex === 'female' ? '♀' : '?'}</span><span class="pheno-color">${colorLabel}</span>${bird.name ? `<span class="bird-name">${bird.name}</span>` : ''}${idDisplay}</div>
                 ${targetBtnHtml}
             </div>`;
         });
@@ -917,6 +898,7 @@ const FamilyMap = {
         const kept = Object.fromEntries([...container.querySelectorAll('select')].map(el => [el.name, el.value]));
         container.innerHTML = loci.map(locus => `<div class="form-group"><label class="form-label">${locus.label}</label><select name="geno_${locus.key}" class="form-select">${locus.options.map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}</select></div>`).join('');
         [...container.querySelectorAll('select')].forEach(el => { if ([...el.options].some(o => o.value === kept[el.name])) el.value = kept[el.name]; });
+        if (typeof linkLabels === 'function') linkLabels(modal);
     },
 
     closeInputModal() { const modal = document.getElementById('birdInputModal'); if (modal) { modal.classList.remove('active'); if (typeof releaseModal === 'function') releaseModal(modal); } },
@@ -1101,6 +1083,8 @@ const FamilyMap = {
             if (result.success) this.displayInferenceResult(result);
             else resultEl.innerHTML = `<div class="error">❌ ${result.error || T.inference_error}</div>`;
         } catch (e) { resultEl.innerHTML = `<div class="error">❌ ${T.inference_error}: ${e.message}</div>`; }
+        // 「推論実行」は画面の下にいつも出ているので、押した場所から結果まで動かす
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
     collectBirdsForInference() {

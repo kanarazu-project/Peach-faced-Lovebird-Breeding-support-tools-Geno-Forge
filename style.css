@@ -27,7 +27,6 @@
  */
  
 
-
 /* ========================================
    DESIGN TOKENS
    ======================================== */
@@ -314,7 +313,7 @@ header {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.8rem;
     color: var(--cyan-glow);
-    white-space: nowrap;
+    max-width: 100%;   /* 長い言語でも、狭い画面から横にはみ出さず折り返す */
 }
 
 /* ========================================
@@ -1400,7 +1399,6 @@ textarea {
     display: none !important;
 }
 
-
 .db-link-card {
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
@@ -1443,7 +1441,8 @@ textarea {
    ======================================== */
 .toast {
     position: fixed;
-    bottom: var(--space-xl);
+    bottom: 6.5rem;   /* 家系図の画面の下に出ている「推論実行」を隠さない */
+    pointer-events: none;
     right: var(--space-xl);
     padding: var(--space-md) var(--space-lg);
     background: var(--bg-elevated);
@@ -1609,7 +1608,6 @@ footer p {
     .toast {
         left: var(--space-md);
         right: var(--space-md);
-        bottom: var(--space-md);
     }
 }
 
@@ -1656,163 +1654,7 @@ footer p {
     color: var(--text-bright);
 }
 
-.family-map-actions {
-    display: flex;
-    gap: var(--space-sm);
-    flex-wrap: wrap;
-}
-
-/* Pedigree Chart Container */
-.pedigree-chart {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0;
-}
-
-/* Lineage Section */
-.lineage {
-    width: 100%;
-    padding: var(--space-lg);
-    background: var(--bg-glass);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-}
-
-.lineage-label {
-    text-align: center;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--accent-cyan);
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    margin-bottom: var(--space-lg);
-}
-
-.maternal-lineage .lineage-label {
-    margin-bottom: 0;
-    margin-top: var(--space-lg);
-    color: var(--accent-pink);
-}
-
-.paternal-lineage {
-    border-color: rgba(0, 229, 255, 0.3);
-}
-
-.maternal-lineage {
-    border-color: rgba(255, 0, 128, 0.3);
-}
-
-/* Generation Rows */
-.gen-row {
-    display: flex;
-    justify-content: center;
-    gap: var(--space-md);
-    margin-bottom: var(--space-sm);
-}
-
-.gen-spacer {
-    width: var(--space-xl);
-}
-
-.ggp-row .bird-card {
-    flex: 0 0 calc(22% - var(--space-md));
-    max-width: 180px;
-}
-
-.gp-row .bird-card {
-    flex: 0 0 calc(30% - var(--space-md));
-    max-width: 220px;
-}
-
-.parent-row .bird-card {
-    flex: 0 0 40%;
-    max-width: 280px;
-}
-
 /* Tree Lines */
-.tree-lines {
-    display: flex;
-    justify-content: center;
-    height: 30px;
-    position: relative;
-    margin: var(--space-xs) 0;
-}
-
-.tree-lines.single::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: var(--accent-cyan);
-}
-
-.tree-lines.dual {
-    gap: 30%;
-}
-
-.tree-lines.dual .branch {
-    width: 2px;
-    height: 100%;
-    background: var(--accent-cyan);
-    position: relative;
-}
-
-.tree-lines.dual .branch::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 50px;
-    height: 2px;
-    background: var(--accent-cyan);
-}
-
-.tree-lines.dual .branch.left::before {
-    right: 0;
-}
-
-.tree-lines.dual .branch.right::before {
-    left: 0;
-}
-
-.maternal-lineage .tree-lines.single::before,
-.maternal-lineage .tree-lines.dual .branch,
-.maternal-lineage .tree-lines.dual .branch::before {
-    background: var(--accent-pink);
-}
-
-/* Main Stem */
-.main-stem {
-    width: 4px;
-    height: 40px;
-    background: linear-gradient(180deg, var(--accent-cyan), var(--accent-pink));
-    position: relative;
-}
-
-.main-stem::before,
-.main-stem::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-}
-
-.main-stem.top::after {
-    bottom: -6px;
-    background: var(--accent-cyan);
-    box-shadow: 0 0 10px var(--accent-cyan);
-}
-
-.main-stem.bottom::before {
-    top: -6px;
-    background: var(--accent-pink);
-    box-shadow: 0 0 10px var(--accent-pink);
-}
 
 /* ========================================
    BIRD CARD (Family Map)
@@ -2044,6 +1886,7 @@ footer p {
    v6.7.4: INFERENCE BUTTON DISABLED MODE
    事実モードでの遺伝推定ボタン
    ======================================== */
+
 .btn-infer.disabled-mode {
     opacity: 0.5;
     background: var(--bg-elevated);
@@ -2318,35 +2161,8 @@ footer p {
 }
 
 /* ========================================
-   OFFSPRING STRIP
+   CHILD CARD
    ======================================== */
-.offspring-strip {
-    width: 100%;
-    padding: var(--space-lg);
-    background: linear-gradient(90deg, rgba(0, 229, 255, 0.05), rgba(255, 0, 128, 0.05));
-    border: 2px solid;
-    border-image: linear-gradient(90deg, var(--accent-cyan), var(--accent-pink)) 1;
-    position: relative;
-}
-
-.offspring-label {
-    text-align: center;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--text-bright);
-    margin-bottom: var(--space-md);
-}
-
-.offspring-scroll {
-    overflow-x: auto;
-    padding-bottom: var(--space-sm);
-}
-
-.offspring-row {
-    display: flex;
-    gap: var(--space-md);
-    min-height: 100px;
-}
 
 .child-card {
     flex: 0 0 120px;
@@ -2422,68 +2238,6 @@ footer p {
     background: var(--accent-pink);
     color: white;
     box-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
-}
-
-.btn-add-child {
-    position: absolute;
-    right: var(--space-md);
-    top: 50%;
-    transform: translateY(-50%);
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 2px dashed var(--accent-cyan);
-    background: transparent;
-    color: var(--accent-cyan);
-    font-size: 1.2rem;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-add-child:hover {
-    background: var(--accent-cyan);
-    color: var(--bg-void);
-    border-style: solid;
-}
-
-/* ========================================
-   INFERENCE PANEL
-   ======================================== */
-.inference-panel {
-    margin-top: var(--space-xl);
-    padding: var(--space-xl);
-    background: linear-gradient(135deg, rgba(255, 0, 128, 0.08), rgba(255, 0, 128, 0.03));
-    border: 2px solid var(--accent-pink);
-    border-radius: var(--radius-xl);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-lg);
-}
-
-.target-info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-}
-
-.target-label {
-    color: var(--text-secondary);
-}
-
-.target-name {
-    font-size: 1.2rem;
-    color: var(--accent-pink);
-}
-
-.btn-infer {
-    padding: var(--space-md) var(--space-2xl);
-    font-size: 1.1rem;
-}
-
-.btn-infer:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 /* ========================================
@@ -2677,9 +2431,6 @@ footer p {
         align-items: stretch;
     }
     
-    .family-map-actions {
-        justify-content: center;
-    }
     
     .family-mode-toggle {
         width: 100%;
@@ -2689,32 +2440,14 @@ footer p {
         width: 100%;
     }
     
-    .gen-row {
-        flex-wrap: wrap;
-    }
     
-    .ggp-row .bird-card,
-    .gp-row .bird-card,
-    .parent-row .bird-card {
-        flex: 0 0 calc(50% - var(--space-sm));
-        max-width: none;
-    }
     
-    .gen-spacer {
-        display: none;
-    }
     
-    .offspring-strip {
-        padding-right: 60px;
-    }
     
     .child-card {
         flex: 0 0 100px;
     }
     
-    .tree-lines.dual {
-        gap: 20%;
-    }
 }
 
 /* 個体ID表示 */
@@ -2724,16 +2457,9 @@ footer p {
 /* 一族マップ専用ボタン */
 .family-map-header{text-align:center;margin-bottom:1.5rem}
 .family-map-header h2{margin-bottom:1rem;font-size:1.4rem}
-.family-map-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem;max-width:400px;margin:0 auto}
-.family-map-actions-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem;max-width:400px;margin:0 auto}
 .fmap-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.2rem;border-radius:10px;font-size:.95rem;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--text-primary);white-space:nowrap}
 .fmap-btn:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
-.fmap-btn-primary{background:linear-gradient(135deg,var(--accent-turquoise),var(--accent-blue));border-color:transparent;color:#fff;font-weight:600}
-.fmap-btn-primary:hover{filter:brightness(1.1)}
-.fmap-btn-outline{background:transparent;border-color:var(--border-color)}
-.fmap-btn-outline:hover{background:var(--bg-tertiary);border-color:var(--accent-turquoise)}
 .current-map-badge{display:inline-block;padding:.4rem .8rem;background:var(--bg-tertiary);border:1px solid var(--accent-turquoise);border-radius:6px;font-size:.9rem;color:var(--accent-turquoise);margin-bottom:.75rem;font-weight:500}
-@media(max-width:400px){.family-map-actions{grid-template-columns:1fr;max-width:200px}.family-map-actions-grid{grid-template-columns:1fr;max-width:200px}}
 
 /* モード切替フロートスイッチ */
 /* フローティングモード切替は削除済み - グローバルモード切替に移行 */
@@ -3016,62 +2742,6 @@ footer p {
     font-size: 0.9rem;
 }
 
-/* アクションセクション */
-.family-action-section {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px;
-    padding: 0.75rem 1rem;
-    margin-top: 1rem;
-}
-
-.action-section-header {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.25rem;
-}
-
-.action-section-hint {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.75rem;
-}
-
-/* サブセクション */
-.action-subsection {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px dashed rgba(255,255,255,0.1);
-}
-
-.action-subsection:first-child {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-}
-
-.action-subsection-label {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    margin-bottom: 0.5rem;
-}
-
-/* アクションボタン行 */
-.family-map-actions-row {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.family-map-actions-row .fmap-btn {
-    flex: 1;
-}
-
-/* フルワイドボタン */
-.fmap-btn-full {
-    width: 100%;
-}
-
 /* デモモード無効化スタイル */
 .fmap-btn-disabled {
     opacity: 0.4;
@@ -3088,4 +2758,53 @@ footer p {
 /* デモモード時のバッジ非表示 */
 .demo-mode .current-map-badge {
     display: none;
+}
+
+/* ========================================
+   家系図の画面: 親 → 子 → 祖先。推定対象と「推論実行」は画面の下に出し続ける
+   ======================================== */
+#family .card { overflow: clip; }   /* hidden だと、中の sticky が効かない */
+.family-map-header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; text-align: left; margin-bottom: .9rem; padding-bottom: 0; border-bottom: 0; }
+.family-map-header h2 { margin: 0; font-size: 1.3rem; }
+.family-map-header .current-map-badge { margin: 0 auto 0 0; padding: .2rem 0; background: none; border: 0; font-size: .85rem; }
+.family-mode-toggle { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: 0; width: auto; }
+.family-mode-toggle .fmap-btn { width: auto; min-width: 0; min-height: 36px; padding: .35rem .9rem; border-width: 1px; border-radius: 999px; font-size: .85rem; }
+.fmap-toolbar, .fmap-more-items, .fmap-children { display: flex; flex-wrap: wrap; gap: .6rem; }
+.fmap-toolbar .fmap-btn { background: #1c2836; border: 1.5px solid #3f6f7c; color: #eaf6f8; border-radius: 8px; padding: .55rem .85rem; font-size: .9rem; font-weight: 600; min-height: 44px; }
+.fmap-toolbar .fmap-btn:hover { border-color: var(--accent-cyan); }
+.fmap-toolbar .fmap-btn-main { background: #0d3a42; border-color: #00d5e0; }
+.fmap-more summary { list-style: none; }
+.fmap-more summary::-webkit-details-marker { display: none; }
+.fmap-more[open] { flex-basis: 100%; }
+.fmap-more[open] summary { width: max-content; margin-bottom: .6rem; }
+.fmap-heading { font-size: 1rem; color: var(--text-bright); margin: 1.1rem 0 .5rem; }
+.fmap-generation { font-size: .8rem; font-weight: 400; color: #a9bcc4; margin: .7rem 0 .35rem; }
+.fmap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.fmap-ancestors { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; align-items: start; }
+.fmap-ancestor-side { border: 1px solid #2a4a55; border-radius: 10px; padding: .7rem .85rem; min-width: 0; }
+.fmap-ancestor-side summary { cursor: pointer; font-weight: 700; color: var(--text-bright); min-height: 28px; }
+.fmap-ancestor-side summary small { color: #a9bcc4; font-weight: 400; margin-left: .6rem; }
+.fmap-chart .bird-card { min-width: 0; min-height: 0; padding: .6rem; }
+.fmap-chart .bird-card .card-header { width: 100%; padding-top: 0; margin-bottom: .3rem; }
+.fmap-chart .bird-card .card-empty, .fmap-chart .bird-card .card-filled { padding: .2rem 0; gap: .15rem; }
+.fmap-chart .bird-card .sex-icon { font-size: 1.2rem; }
+.fmap-chart .bird-card .pheno-color, .fmap-chart .bird-card .bird-name { overflow-wrap: anywhere; }
+.fmap-chart .target-select-btn { padding: .4rem .3rem; font-size: .78rem; min-height: 36px; }
+.fmap-chart .card-body:focus-visible, .fmap-chart .child-body:focus-visible, .fmap-ancestor-side summary:focus-visible, .fmap-toolbar .fmap-btn:focus-visible { outline: 3px solid var(--accent-cyan); outline-offset: 2px; }
+.btn-add-child { border: 2px dashed #00b8c4; color: #7ff0f7; background: #0d2a31; border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; font-size: .95rem; min-height: 56px; cursor: pointer; }
+.btn-add-child:hover { border-style: solid; }
+.inference-panel { position: sticky; bottom: 0; z-index: 5; margin-top: 1.2rem; padding: .65rem 1rem; background: #0c131c; border: 1px solid #00b8c4; border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem 1rem; }
+.inference-panel .target-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; min-width: 0; }
+.target-label { color: #a9bcc4; font-size: .85rem; }
+.target-name { color: #fff; font-size: 1rem; overflow-wrap: anywhere; }
+.inference-panel .btn-infer { min-height: 48px; width: auto; }
+.btn-infer:disabled { opacity: .5; cursor: not-allowed; }
+#inferenceResult { scroll-margin-top: 1rem; }
+@media (max-width: 768px) {
+    .fmap-ancestors { grid-template-columns: 1fr; }
+    .inference-panel { justify-content: space-between; padding: .55rem .7rem; }
+    .inference-panel .target-info { flex: 1 1 7rem; }
+    .inference-panel .btn-infer { padding: .5rem .8rem; font-size: .95rem; flex: 0 1 auto; white-space: normal; }
+    .fmap-toolbar { gap: .45rem; }
+    .fmap-toolbar .fmap-btn { padding: .5rem .6rem; font-size: .85rem; gap: .3rem; }
 }

@@ -5,7 +5,7 @@
 #   3. index.php で GenoData・CROSS_TABLE が読み込まれ、色名・繁殖計画の確率（連鎖の cis/trans を含む）が正本の表で計算できる。
 #      登録画面で選んだ相が保存され、確率と編集画面に反映される（試験用の個体は最後に消す）
 #   4. 家系図の入力画面で全14座位の遺伝子型が保存される。個体の記録が、編集・エクスポート・インポートを通しても変わらない
-#   5. 画面の操作: 性別の変更・Esc・Tab・Enter・エラーの表示・子の追加の取り消し・父母の欄の並び・狭い画面での重なり（核契約 C25）
+#   5. 画面の操作: 性別の変更・Esc・Tab・Enter・エラーの表示・子の追加の取り消し・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前（核契約 C25）
 # Playwright（node から require('playwright')）と Chromium が要る。無い環境では SKIP して 0 を返す。
 # BROWSER_TEST_REQUIRED=1（CI）のときは、無ければ NG にする。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -503,6 +503,44 @@ const base = process.env.BASE, ng = [];
         return [l.right > v.left && l.bottom > v.top, l.bottom > g.top, [...document.querySelectorAll('.lang-switch a')].some(a => a.getBoundingClientRect().right > l.right + 1)]; });
       if (over.some(Boolean)) ng.push(`幅 ${width}px で言語の切り替えが重なるか、はみ出す（リンク,ロゴ,枠 = ${over.join(',')}）`);
     }
+    // 家系図: 父母 → 子 → 祖先の順。祖先は狭い画面でたたみ（入っている羽数は見える）、開け閉めと推定対象は描き直しても残る。カードは Enter で開く
+    await up.setViewportSize({ width: 390, height: 600 });   // 固定していないと「推論実行」が画面の外に出る高さ
+    await up.evaluate(() => { showTab('family'); FamilyMap.setDemoMode(false); FamilyMap._ancestorsOpen = {};
+      FamilyMap.data = { offspring: [], sire: { sex: 'male', name: 'UI父', phenotype: { baseColor: 'green' }, genotype: {} }, dam_sire: { sex: 'male', name: 'UI祖父', phenotype: { baseColor: 'green' }, genotype: {} } };
+      FamilyMap.targetPosition = 'sire'; FamilyMap.renderUI(); showToast('通知', 'error'); });
+    await up.waitForTimeout(1000);
+    const fam = await up.evaluate(() => {
+      const c = document.getElementById('familyMapContainer'), y = s => c.querySelector(s).getBoundingClientRect().top, side = k => c.querySelector(`details[data-side="${k}"]`);
+      const order = y('[data-position="sire"]') === y('[data-position="dam"]') && y('[data-position="dam"]') < y('#offspringGrid') && y('#offspringGrid') < y('.fmap-ancestors');
+      const folded = !side('sire').open && !side('dam').open, count = side('dam').querySelector('summary').textContent.includes('1 / 6');
+      scrollTo({ top: c.getBoundingClientRect().top + scrollY, behavior: 'instant' });
+      const b = document.getElementById('inferBtn'), r = b.getBoundingClientRect(), seen = r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+      const target = document.getElementById('targetDisplay').textContent.includes('UI父');
+      side('dam').querySelector('summary').click(); FamilyMap.renderUI();
+      const kept = side('dam').open && !side('sire').open;
+      c.querySelector('[data-position="sire"] .card-body').focus();
+      const covered = [...document.querySelectorAll('.toast')].some(t => { const q = t.getBoundingClientRect(); return q.bottom > r.top && q.top < r.bottom && q.right > r.left && q.left < r.right; });
+      return { 通知が推論実行に重ならない: !covered && !!document.querySelector('.toast.show'), 並び順: order, 祖先をたたむ: folded, 入力済みの羽数: count, 推論実行が見える: seen, 推定対象の名前: target, 祖先の開け閉めを保つ: kept };
+    });
+    await up.keyboard.press('Enter');
+    fam['カードが Enter で開く'] = await up.evaluate(() => { const m = document.getElementById('birdInputModal'); return !!m && m.classList.contains('active'); });
+    // 入力欄にはすべて、読み上げられる名前がある（見出しと結ばれているか、aria-label を持つ）
+    const unnamed = await up.evaluate(() => { openBirdForm(); const bad = [...document.querySelectorAll('input, select, textarea')].filter(x => x.type !== 'hidden' && x.style.display !== 'none' && !(x.labels && x.labels.length) && !x.getAttribute('aria-label')); closeBirdForm(); FamilyMap.closeInputModal(); return bad.map(x => x.id || x.name || x.outerHTML.slice(0, 60)); });
+    if (unnamed.length) ng.push('読み上げの名前が無い入力欄: ' + unnamed.join(', '));
+    const famBad = Object.keys(fam).filter(k => !fam[k]);
+    if (famBad.length) ng.push('家系図の画面が約束と違う: ' + famBad.join(', '));
+    // 11言語: 家系図の部品の文言が全部そろい、幅 360px で横にはみ出さず、文字が切れない
+    const LANGS = ['ja', 'en', 'de', 'fr', 'it', 'es', 'pt', 'nl', 'id', 'th', 'tl'];
+    const langBad = await Promise.all(LANGS.map(async l => {
+      const { page: p, errors } = await open('/index.php?lang=' + l); await p.setViewportSize({ width: 360, height: 740 });
+      const bad = await p.evaluate(l => { showTab('family'); FamilyMap.setDemoMode(false); FamilyMap.targetPosition = 'sire'; FamilyMap.renderUI(); const c = document.getElementById('familyMapContainer');
+        c.querySelectorAll('details').forEach(d => { d.open = true; });
+        const o = ['family_clear_section', 'family_clear_hint', 'family_sample_dl', 'family_more', 'family_add_child', 'family_ancestors', 'family_filled', 'auto_populate', 'auto_populate_hint'].filter(k => !FamilyMapI18n[k][l]).map(k => '文言なし ' + k);
+        if (document.documentElement.scrollWidth > innerWidth) o.push(`横に ${document.documentElement.scrollWidth - innerWidth}px はみ出す`);
+        c.querySelectorAll('button, .fmap-more > summary, .target-info').forEach(x => { if (x.clientWidth && x.scrollWidth > x.clientWidth + 1) o.push('文字が切れる「' + x.textContent.trim().slice(0, 30) + '」'); });
+        return o; }, l);
+      await p.close(); return bad.concat(errors).map(x => l + ': ' + x); }));
+    if (langBad.flat().length) ng.push('家系図の画面の言語ごとの表示: ' + langBad.flat().slice(0, 8).join(' ; '));
   } catch (e) { ng.push('画面の操作の検査でエラー: ' + e.message.split('\n')[0]); }
   for (const e of ui.errors) ng.push('index.php（画面の操作） ' + e);
   // 交配結果から子を個体として登録する: シナモン・INO を cis で持つオス × グリーンのメス。

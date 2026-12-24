@@ -296,7 +296,6 @@ if ($action === 'calculate') {
         
         .family-map-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem}
         .family-map-header h2{margin:0}
-        .family-map-actions-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.4rem;max-width:220px}
         .family-section{padding:1rem;background:var(--bg-tertiary);border-radius:8px;margin-bottom:1rem}
         .family-section.paternal{border-top:3px solid #4a90d9}
         .family-section.maternal{border-bottom:3px solid #d94a8c}
@@ -812,13 +811,13 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     </div>
                     <div class="db-stats" id="dbStats"></div>
                     <div class="search-bar">
-                        <input type="text" id="birdSearch" placeholder="<?= t('search_placeholder') ?>" oninput="filterBirds()">
-                        <select id="birdFilterSex" onchange="filterBirds()">
+                        <input type="text" id="birdSearch" aria-label="<?= t('search_placeholder') ?>" placeholder="<?= t('search_placeholder') ?>" oninput="filterBirds()">
+                        <select id="birdFilterSex" aria-label="<?= t('sex') ?>" onchange="filterBirds()">
                             <option value=""><?= t('all_sex') ?></option>
                             <option value="male">♂ <?= t('male') ?></option>
                             <option value="female">♀ <?= t('female') ?></option>
                         </select>
-                        <select id="birdFilterLineage" onchange="filterBirds()">
+                        <select id="birdFilterLineage" aria-label="<?= t('lineage') ?>" onchange="filterBirds()">
                             <option value=""><?= t('all_lineage') ?></option>
                         </select>
                     </div>
@@ -1064,7 +1063,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                 <?php $pathTarget = $_REQUEST['target'] ?? ''; ?>
                 <form method="GET" action="#pathfinder-result" class="card"><input type="hidden" name="action" value="pathfind">
                     <h3>🧭 <?= t('target_trait') ?></h3>
-                    <select name="target" required style="width:100%;padding:.5rem;margin-bottom:1rem;">
+                    <select name="target" required aria-label="<?= t('target_trait') ?>" style="width:100%;padding:.5rem;margin-bottom:1rem;">
                         <option value=""><?= t('select_placeholder') ?></option>
                         <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
                         <optgroup label="<?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?>">
