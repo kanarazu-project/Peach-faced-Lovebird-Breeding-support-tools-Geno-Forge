@@ -126,10 +126,10 @@ hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.
 hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
-hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${bird.name || bird.code}	customConfirm(`	削除の確認に個体の名前が出ない
+hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
 hm-ui-plan-reads	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey))	BreedingPlanner.planMultiGeneration(targetKey)	回読む
 hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
-hm-seen-loci	C17	bash scripts/js-check	birds.js	        if (!seen.length) return bird;\n        const genotype	        return bird;\n        const genotype	1世代で出る=false、実際のペアの最大の確率 0\.
+hm-seen-loci	C17	bash scripts/js-check	birds.js	return seen.length ? this._readAs(bird, seen) : bird;	return bird;	「unknown」だが、遺伝子型の分かっている個体に無い
 hm-seen-loci-health	C17	bash scripts/js-check	guardian.js	.map(b => b && BirdDB.withSeenLoci(b));	;	INO の上限が効かない
 hm-ui-cert-lang	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	const i = this.LABEL_LANGS.indexOf(lang)	const i = lang === 'en' ? 1 : 0	血統書に日本語が出る
 hm-ui-cert-escape	C25	bash scripts/browser-test --flow '血統書'	app.js	if (e.key === 'Escape') closePedigreeModal();		血統書の中を押すと Esc
@@ -140,7 +140,7 @@ hm-ui-ancestor-code	C25	bash scripts/browser-test --flow '戻る・知らせ'	ap
 hm-ui-ancestor-loop	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	Object.values(pedigree || {}).map(id =>	[(pedigree || {}).sire, (pedigree || {}).dam].map(id =>	自分の子を祖父にできる
 hm-ui-parent-name	C25	bash scripts/browser-test --flow '戻る・知らせ'	app.js	parent = byId.get(id) || bird[side];	parent = bird[side];	子のカードは古い名前のまま
 hm-ui-code-unique	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	Math.max(0, ...numbers) + 1	numbers.length + 1	同じ識別コードになる
-hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	String(cell).replace(/"/g, '""')	String(cell)	CSV を読み戻せない
+hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	csvCell(cell).replace(/"/g, '""')	csvCell(cell)	CSV を読み戻せない
 hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
 hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
 hm-version-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis Gene-Forge v${APP_VERSION}	<div class="subtitle">Agapornis Gene-Forge v7.0	版の数字を直に書いている
@@ -162,7 +162,7 @@ hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css
 hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	app.js	setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, key); }, 0);		フォーカスが落ちる
 hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.css	.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }	.fmap-chart .card-actions { margin-right: -60px; }	はみ出す
 hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	app.js	${registerFirstButton()}</div>`;\n        return;	</div>`;\n        return;	登録へ進めない
-hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['locus' => strtoupper($gene['locus'])],\n                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	locus
+hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['locus' => $this->geneName($gene)],\n                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	locus
 hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	app.js	return BirdDB.phenotypeLabel(bird) || '?';	return bird.phenotype || '?';	前の言語の羽色名が残る
 hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	parents() !== crossed));	true));	残りの子を登録できない
 hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	app.js	document.getElementById('storageBlocked').hidden = BirdDB.canStore();		登録しても残らないことを知らせない
