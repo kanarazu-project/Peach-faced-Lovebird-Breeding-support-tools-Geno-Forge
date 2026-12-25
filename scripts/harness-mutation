@@ -82,6 +82,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as e
             ng.append(f'NG   harness-mutation: [{mid}]（約束 {cid}）を破っても「{cmd}」が合格した（検査が効いていない）')
         elif expect != '-' and not re.search(expect, out):
             ng.append(f'NG   harness-mutation: [{mid}]（約束 {cid}）で検査は落ちたが、目印 /{expect}/ が出力に無い（別の理由で落ちただけで、約束の破れを捕まえたとは言えない）')
+            ng += ['       ' + l[:300] for l in ([l for l in out.split('\n') if l.startswith('NG')] or out.strip().split('\n')[-3:])[:5]]   # 代わりに何で落ちたか
         else:
             caught.append(mid)
 if ng:
