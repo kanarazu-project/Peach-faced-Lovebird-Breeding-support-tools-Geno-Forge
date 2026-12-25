@@ -165,3 +165,6 @@ hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	app.js	
 hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['locus' => strtoupper($gene['locus'])],\n                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	locus
 hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	app.js	return BirdDB.phenotypeLabel(bird) || '?';	return bird.phenotype || '?';	前の言語の羽色名が残る
 hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	parents() !== crossed));	true));	残りの子を登録できない
+hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	app.js	document.getElementById('storageBlocked').hidden = BirdDB.canStore();		登録しても残らないことを知らせない
+hm-ui-no-storage-loop	C25	bash scripts/browser-test --flow '保存できない'	birds.js	if (this.load()) return this.addBird(bird);	return this.addBird(bird);	保存できない
+hm-ui-csv-languages	C25	bash scripts/browser-test --flow '別の言語'	birds.js	if (!names[label]) names[label] = field;	void field;	別の言語の画面で読めない

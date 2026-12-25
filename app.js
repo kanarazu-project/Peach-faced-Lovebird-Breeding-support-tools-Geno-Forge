@@ -1282,6 +1282,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
     // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）
     window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); if (!document.querySelector('#birdModal.active')) refreshDBSelectors(); } });
+    // 保存できないブラウザ: 入力を始める前に、消えない形で伝える
+    document.getElementById('storageBlocked').hidden = BirdDB.canStore();
     // 読めなかった保存データ: 元の中身を残したことを知らせる
     if (BirdDB.brokenKeys.length) showToast(t('storage_broken').replace('{key}', BirdDB.brokenKeys.join(', ')), 'error');
     

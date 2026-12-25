@@ -353,6 +353,33 @@ const base = process.env.BASE, ng = [];
         const out = await p.evaluate(() => { showTab('family'); document.querySelectorAll('details.fmap-ancestor-side').forEach(d => { d.open = true; });
           return [...document.querySelectorAll('.fmap-chart .bird-card .act-btn')].filter(b => { const r = b.getBoundingClientRect(), c = b.closest('.bird-card').getBoundingClientRect(); return r.right > c.right || r.left < c.left; }).length; });
         must(!out, `${l} 360px: 家系図のボタンがカードからはみ出す（${out} 個）`); } },
+    '保存できないブラウザ': async p => {
+      must(!await p.isVisible('#storageBlocked'), '保存できるのに、保存できないと出る');
+      for (const how of ['denied', 'full']) {
+        const c = await p.context().browser().newContext(), q = await c.newPage(), errors = [];
+        await c.addInitScript(h => { const no = () => { throw new DOMException('denied', 'SecurityError'); };
+          if (h === 'denied') ['localStorage', 'sessionStorage'].forEach(k => Object.defineProperty(window, k, { get: no })); else Storage.prototype.setItem = no; }, how);
+        q.on('pageerror', e => errors.push(e.message)); await q.goto(base + '/index.php?lang=ja');
+        must(await q.isVisible('#storageBlocked'), '保存できないブラウザで、登録しても残らないことを知らせない');
+        await q.click('[onclick="openBirdForm()"]'); await q.fill('#birdName', 'X'); await q.selectOption('#birdColor', 'aqua'); await q.click('#birdForm [type=submit]'); await q.waitForTimeout(200);
+        must(await q.locator('.toast-error').count() && await q.inputValue('#birdName') === 'X', '保存できないのに、知らせないか入力が消える');
+        await q.click('#birdModal .modal-close'); await q.click('.btn-confirm-ok');
+        await pickFile(q, 'a.csv', 'name,sex,baseColor\nA,male,aqua\n'); await q.click('#modeBtnDemo');
+        for (const tab of ['family', 'health', 'planner', 'feasibility']) await at(q, tab);
+        await q.click('#feasibilityForm [type=submit]'); await q.waitForLoadState();
+        must(await q.locator('#feasibility-result .register-offspring').count(), '保存できないブラウザで、計算できない');
+        must(!errors.length, `保存できないブラウザ（${how}）でページのエラー: ${errors[0]}`);
+        await c.close();
+      } },
+    '別の言語で書き出した CSV': async p => {
+      await register(p, '甲', 'male', 'opaline_green'); await register(p, '乙', 'female', 'aqua');
+      const want = await p.evaluate(() => BirdDB.getAllBirds().map(b => [b.name, b.sex, b.observed.baseColor].join()).join(';'));
+      for (const l of ['JA', 'DE', 'TH', 'EN']) {
+        await lang(p, l); const csv = await saved(p, '[onclick="exportBirdsCSV()"]');
+        await lang(p, l === 'JA' ? 'FR' : 'JA'); await p.evaluate(() => { BirdDB.clear(); refreshBirdList(); }); await pickFile(p, 'x.csv', csv);
+        const got = await p.evaluate(() => BirdDB.getAllBirds().map(b => [b.name, b.sex, b.observed.baseColor].join()).join(';'));
+        must(got === want, `${l} の画面で書き出した CSV を、別の言語の画面で読めない: ${got}`);
+      } },
     '登録が無いとき': async p => {
       await at(p, 'health'); await p.click('#health .btn-primary');
       must(await p.locator('#healthCheckResult button').count() === 1, '個体が居ないときの健康評価で、登録へ進めない');

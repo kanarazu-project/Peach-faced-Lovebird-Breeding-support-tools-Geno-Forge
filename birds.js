@@ -112,6 +112,11 @@ const BirdDB = {
         try { return sessionStorage.getItem(this.MODE_KEY) || localStorage.getItem(this.MODE_KEY); } catch (e) { return null; }
     },
 
+    /** このブラウザに書き込めるか（保存の禁止・容量の不足）。書けないと、登録しても残らない */
+    canStore() {
+        try { localStorage.setItem('geneforge_probe', '1'); localStorage.removeItem('geneforge_probe'); return true; } catch (e) { return false; }
+    },
+
     init() {
         const savedMode = this._savedMode();
         if (savedMode === 'demo' || savedMode === 'user') {
@@ -2106,7 +2111,9 @@ const BirdDB = {
         const data = this.load();
         if (!data) {
             this.init();
-            return this.addBird(bird);
+            if (this.load()) return this.addBird(bird);
+            this.save({ version: this.VERSION, birds: [] });   // 保存できないブラウザ: 失敗を知らせて終わる（以前はここが終わらずに落ちた）
+            return null;
         }
 
         const newBird = this._newRecord(bird, this.generateId());
@@ -2575,21 +2582,26 @@ const BirdDB = {
         const T = window.T || {}, rows = this.parseCSV(text);
         const names = { id: 'id', name: 'name', code: 'code', sex: 'sex', birthdate: 'birthDate', lineage: 'lineage', basecolor: 'colour', phenotype: 'colour', eyecolor: 'eyeColor', darkness: 'darkness', notes: 'notes' };
         [['name', 'name'], ['code', 'code'], ['sex', 'sex'], ['birth_date', 'birthDate'], ['lineage', 'lineage'], ['reg_color', 'colour'], ['notes', 'notes']].forEach(([key, field]) => { if (T[key]) names[T[key].toLowerCase()] = field; });
+        // どの言語の画面で書き出した表でも読む: 見出し・性別・羽色の名前は、全言語のもの（いまの言語を優先）
+        const words = typeof CSV_WORDS === 'undefined' ? { columns: {}, sexes: {} } : CSV_WORDS;
+        Object.entries(words.columns).forEach(([label, field]) => { if (!names[label]) names[label] = field; });
+        const colourKeys = {};
+        Object.entries(COLOR_MASTER).forEach(([key, def]) => { colourKeys[def.ja] = key; colourKeys[def.en] = key; });
         const columns = rows[0].map(h => names[h.trim().toLowerCase()] || null);
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
         const lower = v => String(v || '').trim().toLowerCase();
-        const sexes = { male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
+        const sexes = { ...words.sexes, male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
         const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [];
         let count = 0, existing = 0;
         const data = this.withSnapshot(() => {
-            const d = this.load(), ids = new Set(d.birds.map(b => b.id));
+            const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, ids = new Set(d.birds.map(b => b.id));
             rows.slice(1).forEach((cells, i) => {
                 if (cells.every(c => c.trim() === '')) return;
                 const row = {};
                 columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim(); });
                 if (row.id && ids.has(row.id)) { existing++; return; }
                 const sex = sexes[lower(row.sex)];
-                const colour = COLOR_MASTER[row.colour] ? row.colour : LABEL_TO_KEY[row.colour];
+                const colour = COLOR_MASTER[row.colour] ? row.colour : LABEL_TO_KEY[row.colour] || colourKeys[row.colour];
                 const record = row.name && sex && colour ? this.recordFromForm({}, loci, sex, colour) : { error: true };
                 if (record.error) { skipped.push(i + 2); return; }
                 if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;

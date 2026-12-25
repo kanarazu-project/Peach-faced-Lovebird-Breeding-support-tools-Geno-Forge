@@ -378,7 +378,8 @@ const FamilyMap = {
      * @returns {boolean} 復元に成功したかどうか
      */
     restoreAfterInference(expectedDemoMode) {
-        const saved = localStorage.getItem('familyMapBeforeInfer');
+        let saved = null;
+        try { saved = localStorage.getItem('familyMapBeforeInfer'); } catch (e) { return false; }   // 保存を禁止しているブラウザ
         if (saved) {
             try {
                 const state = JSON.parse(saved);

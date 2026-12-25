@@ -524,6 +524,15 @@ if ($action === 'calculate') {
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
+    // 個体の表（CSV）の見出しと性別の言葉。全言語のものを読めるように、辞書から作る
+    const CSV_WORDS = <?php
+        $csvWords = ['columns' => [], 'sexes' => []];
+        foreach ($translations as $dict) {
+            foreach (['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birth_date' => 'birthDate', 'lineage' => 'lineage', 'reg_color' => 'colour', 'notes' => 'notes'] as $key => $field) $csvWords['columns'][mb_strtolower($dict[$key])] = $field;
+            foreach (['male', 'female'] as $key) $csvWords['sexes'][mb_strtolower($dict[$key])] = $key;
+        }
+        echo json_encode($csvWords);
+    ?>;
     const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey($lang === 'ja')) ?>;
 const COLOR_GROUPED = <?= json_encode(AgapornisLoci::groupedKeys()) ?>;
 const CATEGORY_LABELS = <?= json_encode(AgapornisLoci::categoryLabels($lang === 'ja')) ?>;
@@ -599,6 +608,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 <span class="version-badge"><?= t('coming_soon') ?> | ALBS / AOC</span>
         </header>
         <!-- アプリ全体のモード切替（アカウント相当） -->
+        <div id="storageBlocked" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('storage_blocked')) ?></div>
         <div id="globalModeSwitch" class="global-mode-switch">
             <span class="mode-label"><?= t('mode') ?>:</span>
             <button id="modeBtnDemo" class="mode-btn" onclick="BirdDB.setMode('demo')">🎮 <?= t('demo_mode') ?></button>
