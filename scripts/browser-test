@@ -2,7 +2,7 @@
 # ブラウザで JS を実際に動かす検査。1件でも失敗すれば NG・終了コード 1。
 #   1. debug_test.php?run_tests=1 の JS テスト（bv / hg / bp の一覧）に失敗が無く、件数が 0 でない
 #   2. debug_test.php と index.php でページのエラー（pageerror・console.error）が出ない
-#   3. index.php で GenoData・CROSS_TABLE が読み込まれ、色名・繁殖計画の確率（連鎖の cis/trans を含む）が正本の表で計算できる。
+#   3. index.php で GenoData が読み込まれ、色名・繁殖計画の確率（連鎖の cis/trans を含む）が正本の表で計算できる。
 #      登録画面で選んだ相が保存され、確率と編集画面に反映される（試験用の個体は最後に消す）
 #   4. 家系図の入力画面で全14座位の遺伝子型が保存される。個体の記録が、編集・エクスポート・インポートを通しても変わらない
 #   5. 画面の操作: 性別の変更・Esc・Tab・Enter・エラーの表示・子の追加の取り消し・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前（核契約 C25）
@@ -150,7 +150,7 @@ const base = process.env.BASE, ng = [];
     '繁殖計画': async p => {
       await register(p, 'P', 'male', 'lutino'); await register(p, 'Q', 'female', 'lutino');
       await p.evaluate(() => { FamilyMap.data.sire = { name: '私の父', sex: 'male', phenotype: { baseColor: 'green' }, genotype: {} }; FamilyMap.renderUI(); });
-      await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary');
+      await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary'); await p.waitForSelector('[onclick="openPlanInFamilyMap()"]');
       await p.click('[onclick="openPlanInFamilyMap()"]');
       must(await p.evaluate(() => FamilyMap.readOnly && FamilyMap.data.sire?.name === 'P'), '計画が家系図に出ない');
       await p.click('#fmapBackToEdit');
@@ -158,10 +158,20 @@ const base = process.env.BASE, ng = [];
       await register(p, 'R', 'female', 'aqua');
       must(!await p.isVisible('#plannerResult'), '登録が変わっても古い計画が残る');
       // 読み直しの回数で見る（時間は計算機の混み具合で変わる）。以前は個体を引くたびに保存データ全体を読み直して、画面が8秒固まっていた
-      const reads = await p.evaluate(() => { BirdDB.setMode('demo'); let n = 0; const real = Storage.prototype.getItem;
+      const reads = await p.evaluate(async () => { BirdDB.setMode('demo'); let n = 0; const real = Storage.prototype.getItem;
         Storage.prototype.getItem = function (k) { n++; return real.call(this, k); };
-        document.getElementById('plannerTarget').value = 'creamino'; runPlanner(); Storage.prototype.getItem = real; return n; });
-      must(reads < 50, `繁殖計画1回で保存データを ${reads} 回読む`); },
+        document.getElementById('plannerTarget').value = 'creamino'; await runPlanner(); Storage.prototype.getItem = real; return n; });
+      must(reads < 50, `繁殖計画1回で保存データを ${reads} 回読む`);
+      // 待つ間に目標を替えたら前の計画は出さない。名前・コード・メモは送らない。つながらなければ、その旨を出す
+      await at(p, 'planner'); const wait = await holdAnswers(p); wait.on = true;
+      await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary'); await p.selectOption('#plannerTarget', 'aqua');
+      must(/計算中/.test(await p.innerText('#plannerResult')), '計画を待つ間、計算中と出ない');
+      await wait.release(); const sent = wait.sent;
+      must(!await p.isVisible('#plannerResult'), '計画を待つ間に目標を替えると、前の目標の計画が出る');
+      const secret = await p.evaluate(() => BirdDB.getAllBirds().flatMap(b => [b.id, b.code, b.name, b.notes]).filter(Boolean));
+      must(/"action":"plan"/.test(sent) && secret.length > 100 && !secret.some(x => sent.includes(JSON.stringify(x))) && !/"(name|code|notes)"/.test(sent), '繁殖計画で、名前・コード・メモ・内部の番号をサーバーへ送る');
+      await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort()); await p.click('#planner .btn-primary'); await p.waitForFunction(() => !/計算中/.test(document.getElementById('plannerResult').innerText));
+      must(/サーバーにつながりません/.test(await p.innerText('#plannerResult')), 'つながらないとき、繁殖計画が何も知らせない'); },
     '配合結果': async p => {
       await at(p, 'feasibility'); await p.click('input[name=f_mode][value=fromdb]'); await p.click('#feasibilityForm [type=submit]'); await p.waitForTimeout(100);
       must(!p.url().includes('calculate') && await p.locator('.toast-error').count(), '親を選んでいないのに計算する');
@@ -230,9 +240,23 @@ const base = process.env.BASE, ng = [];
     '健康評価・推定・全件 CSV': async p => {
       await register(p, 'S1', 'male', 'green'); await register(p, 'S2', 'male', 'aqua'); await register(p, 'D', 'female', 'green', { notes: 'a"b' });
       await at(p, 'health'); await p.selectOption('#healthSire', { index: 1 }); await p.selectOption('#healthDam', { index: 1 }); await p.click('[onclick="checkPairingHealth()"]');
+      await p.waitForSelector('#healthCheckResult .health-result');
       must(/F = 0/.test(await p.innerText('#healthCheckResult')), '健康評価の結果が出ない');
       await p.selectOption('#healthSire', { index: 2 });
       must(!await p.innerText('#healthCheckResult'), '父を選び直しても、前の組の健康評価が残る');
+      await p.selectOption('#healthSire', { index: 1 });
+      // 計算はサーバー（genetics.php）。名前・コード・メモは送らない。つながらなければ止まって知らせる。待つ間に組を替えたら、前の答えは出さない
+      const wait = await holdAnswers(p);
+      await p.click('[onclick="checkPairingHealth()"]'); await p.waitForSelector('#healthCheckResult .health-result');
+      const secret = await p.evaluate(() => BirdDB.getAllBirds().flatMap(b => [b.id, b.code, b.name.length > 1 ? b.name : '', b.notes]).filter(Boolean));
+      const sent = wait.sent; must(/"action":"pair"/.test(sent) && secret.length > 6 && !secret.some(x => sent.includes(JSON.stringify(x))) && !/"(name|code|notes)"/.test(sent), '健康評価で、名前・コード・メモ・内部の番号をサーバーへ送る');
+      wait.on = true;
+      await p.click('[onclick="checkPairingHealth()"]'); await p.selectOption('#healthSire', { index: 2 }); await wait.release();
+      must(!await p.innerText('#healthCheckResult'), '健康評価を待つ間に父を替えると、前の組の結果が出る');
+      await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort());
+      await p.click('[onclick="checkPairingHealth()"]'); await p.waitForSelector('#healthCheckResult .warning-box');
+      must(/サーバーにつながりません/.test(await p.innerText('#healthCheckResult')), 'つながらないとき、健康評価が何も知らせない');
+      await p.unroute('**/infer.php'); await p.selectOption('#healthSire', { index: 1 }); await p.click('[onclick="checkPairingHealth()"]'); await p.waitForSelector('#healthCheckResult .health-result');
       await at(p, 'estimator'); await p.selectOption('#estimator [name=sex]', 'female'); await p.selectOption('[name=est_baseColor]', 'lutino'); await p.click('#estimator [type=submit]'); await p.waitForLoadState();
       must(await p.isVisible('#estimator-result .output-panel') && await p.inputValue('[name=est_baseColor]') === 'lutino', '遺伝型推定の結果か、選んだ羽色が残らない');
       await at(p, 'feasibility'); await p.selectOption('[name=f_baseColor]', 'lutino'); await p.click('#feasibilityForm [type=submit]'); await p.waitForLoadState();
@@ -343,7 +367,7 @@ const base = process.env.BASE, ng = [];
       const s = await register(p, '雄', 'male', 'green'), d = await register(p, '雌', 'female', 'aqua');
       await at(p, 'health'); await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForTimeout(100);
       await lang(p, 'EN');
-      must(await p.inputValue('#healthSire') === s && (await p.innerText('#healthCheckResult')).trim(), '言語を替えると、健康評価の選択か結果が消える'); },
+      await p.waitForSelector('#healthCheckResult .health-result', { timeout: 15000 }).catch(() => {}); must(await p.inputValue('#healthSire') === s && (await p.innerText('#healthCheckResult')).trim(), '言語を替えると、健康評価の選択か結果が消える'); },
     'キーボードと読み上げ': async p => {
       const now = () => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'BODY' : a.id || a.dataset.act || a.closest('[data-position]')?.dataset.position || a.className; });
       const vars = await p.evaluate(async () => { const css = (await Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].filter(l => new URL(l.href).origin === location.origin).map(l => fetch(l.href).then(r => r.text())))).join('') + [...document.querySelectorAll('style')].map(s => s.textContent).join('') + document.body.innerHTML;
@@ -409,6 +433,12 @@ const base = process.env.BASE, ng = [];
       wait.on = true; await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '捨てた子'); await p.click('#birdInputModal [type=submit]');
       await p.click('#birdInputModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release();
       must(await p.evaluate(() => FamilyMap.data.offspring.length) === 1, '保存を待つ間に閉じて捨てた子が、あとから家系図に加わる');
+      // 親を入れて交配の可否を待つ間に、窓を閉じる（子が居ないので、待つのは可否だけ）
+      await p.evaluate(() => { FamilyMap._kept = FamilyMap.data; FamilyMap.data = { sire: FamilyMap.data.sire, offspring: [] }; FamilyMap.renderUI(); FamilyMap.openInputModal('dam'); });
+      wait.on = true; await p.fill('#birdInputModal [name=bird_name]', '捨てた母'); await p.click('#birdInputModal [type=submit]');
+      await p.click('#birdInputModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release();
+      must(/"action":"pair"/.test(wait.sent) && await p.evaluate(() => !FamilyMap.data.dam), '交配の可否を待つ間に閉じて捨てた母が、あとから家系図に入る');
+      await p.evaluate(() => { FamilyMap.data = FamilyMap._kept; FamilyMap.renderUI(); });
       // つながらないとき: 確かめていないことを知らせる
       await p.route('**/infer.php', r => r.abort());
       await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '次男'); await p.click('#birdInputModal [type=submit]'); await p.waitForTimeout(300);
@@ -450,15 +480,15 @@ const base = process.env.BASE, ng = [];
       must(await p.evaluate(() => JSON.parse(localStorage.getItem('familyMaps')).length) === 0, '保存した家系図を消せない（保存容量を空けられない）'); },
     '羽色だけの個体の計画と、健康上の注意': async p => {
       await register(p, '濃', 'male', 'darkgreen'); await register(p, '緑', 'female', 'green'); await at(p, 'planner');
-      const run = async t => { await p.evaluate(v => { document.getElementById('plannerTarget').value = v; runPlanner(); }, t); return p.innerText('#plannerResult'); };
+      const run = async t => { await p.evaluate(v => { document.getElementById('plannerTarget').value = v; return runPlanner(); }, t); return p.innerText('#plannerResult'); };
       let text = await run('darkgreen');
       must(/1世代で作出可能/.test(text) && /25(\.0+)?%/.test(text), '羽色だけで登録したダークグリーン × グリーンで、交配計算の 25% と違う: ' + text.slice(0, 160));
       must(/羽色の名前どおり/.test(text) && !/仮定した確率/.test(text), '羽色から読んだ座位の断りが違う');
       await p.evaluate(() => { BirdDB.clear(); const g = GenoData.colorGenotype('olive'); BirdDB.addBird({ name: 'O1', sex: 'male', genotype: g }); BirdDB.addBird({ name: 'O2', sex: 'female', genotype: g }); });
       text = await run('olive');
       must(!/最適ペア/.test(text) && await p.locator('.pairing-caution').count(), '健康評価で注意の付く組を、注意を出さずに「最適ペア」と勧める');
-      const seen = await p.evaluate(() => { const [a, b] = BirdDB.getAllBirds(); refreshHealthSelectors?.(); document.getElementById('healthSire').value = a.id; document.getElementById('healthDam').value = b.id; checkPairingHealth(); return document.getElementById('healthCheckResult').innerText; });
-      must(!/高リスク/.test(seen), '「注意」の組の見出しが「高リスク」になる'); },
+      const seen = await p.evaluate(async () => { const [a, b] = BirdDB.getAllBirds(); refreshHealthSelectors?.(); document.getElementById('healthSire').value = a.id; document.getElementById('healthDam').value = b.id; await checkPairingHealth(); return document.getElementById('healthCheckResult').innerText; });
+      must(/注意/.test(seen) && !/高リスク/.test(seen), '「注意」の組の見出しが「高リスク」になる'); },
     '書き出しの名前と、読み込みの知らせ': async p => {
       await register(p, "=1+1", 'male', 'aqua'); await p.evaluate(() => localStorage.setItem('familyMaps', JSON.stringify([{ name: '控えの家系', offspring: [] }])));
       const [d] = await Promise.all([p.waitForEvent('download'), p.click('[onclick="exportBirdDB()"]')]), text = require('fs').readFileSync(await d.path(), 'utf8');
@@ -479,13 +509,13 @@ const base = process.env.BASE, ng = [];
         localStorage.setItem('geneforge_birds_user', JSON.stringify({ version: '6.7.5', birds: [{ id: 'p', name: '父', sex: 'male', genotype: {}, sire: deep }, { id: 'q', name: '娘', sex: 'female', genotype: {}, sire: { id: 'p', name: '父' } }], breedingResults: [] }));
         localStorage.setItem('geneforge_mode', 'demo'); sessionStorage.setItem('geneforge_mode', 'demo'); });
       await p.reload(); await p.click('#modeBtnUser');
-      const old = await p.evaluate(() => [BirdDB.calculateInbreedingCoefficient('p', 'q').coefficient, JSON.stringify(BirdDB.getBird('p').sire)].join(' '));
+      const old = await p.evaluate(async () => [(await PairJudge.ask(BirdDB.getBird('p'), BirdDB.getBird('q'))).f, JSON.stringify(BirdDB.getBird('p').sire)].join(' '));
       must(old === '0.25 {"id":"gp","name":"祖父","code":"G"}', 'デモで開いてから利用者に切り替えると、古い記録が直らない: ' + old);
       must(await p.evaluate(() => BirdDB._migrateOne({ id: 'n', name: '無', sex: 'male', genotype: null, phenotype: 5 }).id) === 'n', '遺伝子型の無い1羽で、全個体の移行が止まる');
       // 12世代の血統: 保存・健康評価のたびに、祖先の数だけ保存データを読み直さない
       const reads = await p.evaluate(() => { const birds = []; for (let g = 0; g < 12; g++) for (let i = 0; i < 20; i++) birds.push({ id: `b${g}_${i}`, name: 'n', code: `C${g}_${i}`, sex: i % 2 ? 'female' : 'male', genotype: {}, pedigree: g ? { sire: `b${g - 1}_${(i * 2) % 20}`, dam: `b${g - 1}_${(i * 2 + 1) % 20}` } : {} });
         BirdDB.importJSON(JSON.stringify({ birds })); let n = 0; const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { if (k === BirdDB.STORAGE_KEY) n++; return get.call(this, k); };
-        const last = BirdDB.getBird('b11_4'); n = 0; BirdDB.validatePedigree(last.id, last.pedigree); BirdDB.calculateInbreedingCoefficient('b11_4', 'b11_5'); Storage.prototype.getItem = get; return n; });
+        const last = BirdDB.getBird('b11_4'); n = 0; BirdDB.validatePedigree(last.id, last.pedigree); PairJudge.request(last, BirdDB.getBird('b11_5'), 'fact'); Storage.prototype.getItem = get; return n; });
       must(reads < 10, `血統の確かめのたびに、保存データを何度も読み直す（${reads} 回）`);
       must(await p.evaluate(() => { const o = [...document.querySelectorAll('#f_db_select option')].slice(1).map(x => x.textContent); populateDbSelect('f'); const t = [...document.querySelectorAll('#f_db_select option')].slice(1).map(x => x.textContent); return t.length > 50 && new Set(t).size === t.length; }), '同じ名前の個体が、選ぶ欄で見分けられない');
       await at(p, 'family'); await p.click('[data-position=sire] .act-btn'); await p.fill('.custom-select-modal input[type=search]', 'C11_4');
@@ -576,14 +606,16 @@ const base = process.env.BASE, ng = [];
   const ix = await open('/index.php');
   await ix.page.waitForTimeout(1500);
   const app = await ix.page.evaluate(async (probe) => {
-    const out = { GenoData: typeof GenoData, CROSS_TABLE: typeof CROSS_TABLE };
+    const out = { GenoData: typeof GenoData };
+    // その2羽だけの手持ちで立てた計画の、組の確率（画面と同じ受け口 infer.php の plan）
+    const chance = async (m, f, targetKey) => { const a = await askServer(JSON.stringify({ action: 'plan', targetKey, birds: [{ observed: {}, ...m, id: 'm', pedigree: {} }, { observed: {}, ...f, id: 'f', pedigree: {} }] })); return a.oneGeneration ? a.pairs[0].probability : 0; };
     if (typeof GenoData === 'undefined' || typeof BreedingPlanner === 'undefined' || typeof BirdDB === 'undefined') return out;
     const bird = (c, sex) => ({ sex, genotype: GenoData.colorGenotype(c, sex) });
-    out.seagreen = BreedingPlanner.calculateTargetProbability(bird('turquoise', 'male'), bird('aqua', 'female'), BreedingPlanner.TARGET_REQUIREMENTS.seagreen);
-    const z = (z1, z2) => ({ sex: 'male', genotype: { Z_linked: { Z1: z1, Z2: z2 } } });
-    const wildF = { sex: 'female', genotype: {} }, oc = BreedingPlanner.TARGET_REQUIREMENTS.opaline_cinnamon_green;
-    out.cis = BreedingPlanner.calculateTargetProbability(z({ cinnamon: 'cin', opaline: 'op' }, {}), wildF, oc);
-    out.trans = BreedingPlanner.calculateTargetProbability(z({ cinnamon: 'cin' }, { opaline: 'op' }), wildF, oc);
+    out.seagreen = await chance(bird('turquoise', 'male'), bird('aqua', 'female'), 'seagreen');
+    const zw = { cinnamon: '+', ino: '+', opaline: '+' }, z = (z1, z2) => ({ sex: 'male', genotype: { Z_linked: { Z1: { ...zw, ...z1 }, Z2: { ...zw, ...z2 } } } });
+    const wildF = bird('green', 'female'), oc = 'opaline_cinnamon_green';
+    out.cis = await chance(z({ cinnamon: 'cin', opaline: 'op' }, {}), wildF, oc);
+    out.trans = await chance(z({ cinnamon: 'cin' }, { opaline: 'op' }), wildF, oc);
     // 登録画面: 相の欄で cis を選んで保存 → 繁殖計画の確率と、編集時の欄の再現
     try {
       openBirdForm();
@@ -598,7 +630,7 @@ const base = process.env.BASE, ng = [];
       document.getElementById('birdName').value = '__browser_test_phase__';
       saveBird({ preventDefault() {} });
       const saved = BirdDB.getAllBirds().find(x => x.name === '__browser_test_phase__');
-      out.formCis = saved ? BreedingPlanner.calculateTargetProbability(saved, wildF, oc) : null;
+      out.formCis = saved ? await chance(saved, wildF, oc) : null;
       if (saved) {
         openBirdForm(saved.id);
         const sel2 = document.querySelector('#phaseFields select[data-group="Z_linked"]');
@@ -713,7 +745,12 @@ const base = process.env.BASE, ng = [];
       const son2 = BirdDB.getAllBirds().find(x => x.name === '__ph_son2__');
       const w = son2 ? ((son2.genotype[GenoData.data().recordPhaseWeights] || {}).Z_linked || []) : [];
       out.phWeight = w.length ? Math.max(...w.map(r => r[2])) : null;
-      out.phPlanner = son2 ? Math.max(...BreedingPlanner._haplotypeOptions(son2.genotype, 'Z_linked', 'male').map(o => o.w)) : null;
+      // 相の推定の確率を使うと、娘が両方の変異を持つ割合が cis・trans の値の重み付きの平均になる。確率から重みに戻して見る
+      if (son2) {
+        const cinIno = Object.keys(GENOTYPE_DATA.targets).filter(k => /^cinnamon_ino|^(lacewing|cinnamon_lutino)/.test(k)), at = async choice => chance({ sex: 'male', observed: son2.observed, genotype: BirdDB.applyPhase({ ...g2 }, 'male', { Z_linked: choice }) }, wildF, cinIno[0]);
+        const [c, tr, mix] = [await at(cisIdx), await at(1 - cisIdx), await chance({ ...son2, genotype: { ...son2.genotype } }, wildF, cinIno[0])];
+        out.phPlanner = (mix - tr) / (c - tr);
+      }
       closeBirdForm();
       [son1, son2, sire, sire2, dam].forEach(b => b && BirdDB.deleteBird(b.id));
     } catch (e) { out.phError = e.message; }
@@ -763,7 +800,6 @@ const base = process.env.BASE, ng = [];
     return out;
   }, JSON.parse(process.env.PROBE));
   if (app.GenoData !== 'object') ng.push('index.php: GenoData が無い');
-  if (app.CROSS_TABLE !== 'object') ng.push('index.php: CROSS_TABLE が無い');
   if (app.seagreen === undefined || Math.abs(app.seagreen - 1) > 1e-9) ng.push(`index.php: turquoise × aqua → seagreen の確率が 1 でない（${app.seagreen}）`);
   if (!(Math.abs(app.cis - 0.1675) < 1e-9 && Math.abs(app.trans - 0.0825) < 1e-9)) ng.push(`index.php: 連鎖（cin–op）の cis/trans が PHP と違う（${app.cis} / ${app.trans}）`);
   if (app.healthShows !== true) ng.push('index.php: 健康チェックの親の一覧に、エッジドの変異が出ない' + (app.healthError ? '（' + app.healthError + '）' : ''));
@@ -884,13 +920,13 @@ const base = process.env.BASE, ng = [];
       openBirdForm(child.id); setSel('birdSire', f1.id); saveBird({ preventDefault() {} });
       // 3b. 父の父を g1 → g2 に直すと、子の写しも直る。近交係数も直した血統に従う
       const d1 = add('__ed_d1__', 'female', { pedigree: { ...BirdDB.createEmptyPedigree(), sire: g1.id }, sire: { id: g1.id } }), d2 = add('__ed_d2__', 'female', { pedigree: { ...BirdDB.createEmptyPedigree(), sire: g2.id }, sire: { id: g2.id } });
-      const F = d => BirdDB.calculateInbreedingCoefficient(child.id, d.id).coefficient;
-      const before = [F(d1), F(d2)];
+      const F = async d => (await PairJudge.ask(BirdDB.getBird(child.id), BirdDB.getBird(d.id))).f;
+      const before = [await F(d1), await F(d2)];
       openBirdForm(f1.id); setSel('birdSire', g2.id); saveBird({ preventDefault() {} });
-      out.pedF = before.concat([F(d1), F(d2)]).join(',');
+      out.pedF = before.concat([await F(d1), await F(d2)]).join(',');
       out.pedCopied = BirdDB.getBird(child.id).pedigree.sire_sire === g2.id;
       openBirdForm(f1.id); setSel('birdSire', ''); saveBird({ preventDefault() {} });
-      out.pedRemoved = BirdDB.getBird(child.id).pedigree.sire_sire === null && F(d2) === 0;
+      out.pedRemoved = BirdDB.getBird(child.id).pedigree.sire_sire === null && await F(d2) === 0;
       // デモの全個体を登録画面で開いて無変更で保存しても、血統・遺伝子型・相・羽色が変わらない（登録されていない親の ID も残る）
       const all = BirdDB.generateDemoBirds(), isParent = b => all.some(x => x.pedigree.sire === b.id || x.pedigree.dam === b.id);
       const demo = all.map((b, i) => (i % 3 || isParent(b) ? b : { ...b, pedigree: { ...b.pedigree, dam: 'EXTERNAL-' + i } }));

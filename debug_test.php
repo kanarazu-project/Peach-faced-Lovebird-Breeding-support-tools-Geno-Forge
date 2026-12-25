@@ -3224,7 +3224,7 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });
 
-    // Test 22-15: 繁殖計画が引く交配表（CROSS_TABLE）が交配計算から欠けなく作られている
+    // Test 22-15: 繁殖計画が引く交配表（crossTable）が交配計算から欠けなく作られている
     $reg('Cross table: every locus pair from GeneticsCalculator, per-sex totals 1, canonical keys', function () {
         $t = GeneticsCalculator::crossTable();
         $bad = [];
@@ -3247,7 +3247,7 @@ if ($runTests) {
         return [!$failed, $failed ? 'NG: ' . implode(' / ', array_slice($failed, 0, 5)) : count($known) . ' known values + all pairs OK'];
     });
 
-    // Test 22-16: 連鎖する組の交配表（LINKED_CROSS_TABLE）が組換え率込みで作られている
+    // Test 22-16: 連鎖する組の交配表（linkedCrossTable）が組換え率込みで作られている
     $reg('Linked cross table: all haplotype pairs, per-sex totals 1, cis/trans recombination', function () {
         $t = GeneticsCalculator::linkedCrossTable();
         $bad = [];
@@ -4623,6 +4623,128 @@ if ($runTests) {
     });
 
     // Test 22-7: 確信度は表現型から判別できる度合いを反映する
+    // 組の評価（PairEvaluator）と繁殖計画（BreedingPlan）: 期待値は手で出した値
+    $byColour = AgapornisLoci::genotypeData()['byColor'];
+    $bad = fn(array $cases) => (fn($ng) => [!$ng, $ng ? implode(' / ', $ng) : count($cases) . ' cases'])(array_keys(array_filter($cases, fn($ok) => $ok !== true)));
+    $bird = fn(string $id, string $sex, string $colour = 'green', array $more = []) => $more + ['id' => $id, 'sex' => $sex, 'pedigree' => [], 'inbreedingGen' => 0,
+        'observed' => ['baseColor' => $colour], 'genotype' => $byColour[$colour][$sex]];
+    $of = fn(?string $sire, ?string $dam, array $more = []) => ['pedigree' => ['sire' => $sire, 'dam' => $dam] + $more];
+    $reg('PairEvaluator: inbreeding coefficients worked out by hand', function () use ($bad, $bird, $of) {
+        $f = fn(array $a, array $b, array $birds = []) => (new PairEvaluator($birds))->inbreeding($a, $b);
+        $m = fn(string $id, array $p = []) => $bird($id, 'male', 'green', $p); $w = fn(string $id, array $p = []) => $bird($id, 'female', 'green', $p);
+        $reg = [$m('g1'), $w('g2'), $m('p1', $of('g1', 'g2')), $w('p2', $of('g1', 'g2')), $m('k1', $of('p1', 'p2')), $w('k2', $of('p1', 'p2')), $m('q', $of('g1', 'z')), $m('10', $of('g1', 'g2')), $w('11', $of('10', 'g2'))];
+        $e = new PairEvaluator($reg); $at = array_column($reg, null, 'id');
+        return $bad([
+            '他人 0' => $f($m('a', $of('1', '2')), $w('b', $of('3', '4'))) === 0.0,
+            '半兄妹 1/8' => $f($m('a', $of('x', 'y')), $w('b', $of('x', 'z'))) === 0.125,
+            '全兄妹 1/4' => $f($m('a', $of('x', 'y')), $w('b', $of('x', 'y'))) === 0.25,
+            '父と娘 1/4' => $f($m('a'), $w('b', $of('a', 'y'))) === 0.25,
+            '祖父と孫娘 1/8' => $f($m('a'), $w('b', $of(null, null, ['sire_sire' => 'a']))) === 0.125,
+            'おじと姪 1/8' => $f($m('a', $of('x', 'y')), $w('b', $of('c', 'd', ['sire_sire' => 'x', 'sire_dam' => 'y']))) === 0.125,
+            'いとこ 1/16' => $f($m('a', $of('c', 'd', ['sire_sire' => 'x', 'sire_dam' => 'y'])), $w('b', $of('e', 'h', ['dam_sire' => 'x', 'dam_dam' => 'y']))) === 0.0625,
+            '全兄妹の子どうし 3/8' => $e->inbreeding($at['k1'], $at['k2']) === 0.375 && $e->inbreedingOf('k1', 'k2') === 0.375,
+            '近交した父と娘 (1+1/4)/4' => $f($at['k1'], $w('b', $of('k1', 'n')), $reg) === 0.3125,
+            '登録の記録が、子の血統欄の古い写しより優先' => $f($m('a', $of('p1', 'n1', ['sire_sire' => 'old'])), $w('b', $of('old', 'n2')), $reg) === 0.0,
+            '数字だけの番号' => $e->inbreedingOf('10', '11') === 0.375,
+            '番号の無い2羽は別の個体' => $f(['sex' => 'male'], ['sex' => 'female']) === 0.0,
+            '番号だけを渡しても登録の血統を使う' => $e->inbreeding(['id' => 'p1'], ['id' => 'p2']) === 0.25,
+            '不明な父どうしは別の個体' => $f($m('a', $of(null, null, ['sire_sire' => 'x'])), $w('b', $of(null, null, ['sire_sire' => 'x']))) === 0.03125,
+            '同じ組の子どうし 1/4' => $e->offspringInbreeding(['g1', 'g2'], ['g1', 'g2']) === 0.25,
+            '父だけ同じ2組の子どうし 1/8' => $e->offspringInbreeding(['g1', 'g2'], ['g1', 'nn']) === 0.125,
+            '不明な父を持つ個体が入る2組の子どうし 1/128' => (new PairEvaluator([$m('a', $of(null, null, ['sire_sire' => 'x'])), $w('b', $of(null, null, ['sire_sire' => 'x'])), $m('v', $of(null, null, ['sire_sire' => 'y']))]))->offspringInbreeding(['a', 'u'], ['v', 'b']) === 0.0078125,
+            '壊れた記録・番号の無い記録が混じっても、後ろの記録を読む' => (new PairEvaluator(['x', ['sex' => 'male'], ['id' => ['x']], ...$reg]))->inbreedingOf('p1', 'p2') === 0.25,
+            '空の番号・番号でない値は、共通の親と数えない' => $f($m('a', $of('', '')), $w('b', $of('', ''))) === 0.0 && $f($m('a', ['pedigree' => ['sire' => ['q']]]), $w('b', ['pedigree' => ['sire' => ['q']]])) === 0.0,
+            '不明だった父が、もう一方の血統欄で分かる 3/16' => $f($m('a', $of('p', null, ['sire_sire_sire' => 'x'])), $w('b', $of('p', 'q', ['sire_sire' => 'q']))) === 0.1875,
+            '登録に無い父の父が2通りに書かれていれば、父側の血統欄に従う 3/16' => $f($m('a', $of('p', null, ['sire_sire' => 'q'])), $w('b', $of('p', 'q', ['sire_sire' => 'r']))) === 0.1875,
+            '2組の子: 全兄妹を親に持つ 3/8' => $e->offspringInbreeding(['p1', 'p2'], ['p1', 'p2']) === 0.375,
+        ]);
+    });
+    $reg('PairEvaluator: which pairs are allowed', function () use ($bad, $bird, $of) {
+        $e = new PairEvaluator();
+        $v = function (array $a, array $b, bool $plan = true) use ($e) { $r = $e->evaluate($a, $b, $plan)['validation']; return ($r['allowed'] ? 'ok' : $r['type']) . ':' . $r['rule']; };
+        $m = $bird('a', 'male'); $w = $bird('b', 'female'); $half = [$bird('a', 'male', 'green', $of('x', 'y')), $bird('b', 'female', 'green', $of('x', 'z'))];
+        return $bad([
+            '他人' => $v($m, $w) === 'ok:', '父が雌' => $v($w, $w) === 'fact:sex_male', '母が雄' => $v($m, $bird('b', 'male')) === 'fact:sex_female',
+            '同じ個体' => $v($m, $bird('a', 'female')) === 'fact:same_bird', '番号の無い2羽' => $v(['sex' => 'male'], ['sex' => 'female']) === 'ok:',
+            '互いが祖先' => $v($bird('a', 'male', 'green', $of(null, 'b')), $bird('b', 'female', 'green', $of('a', null))) === 'fact:pedigree_conflict',
+            '父と娘' => $v($m, $bird('b', 'female', 'green', $of('a', null)), false) === 'absolute:danger',
+            '母と息子' => $v($bird('a', 'male', 'green', $of(null, 'b')), $w, false) === 'absolute:danger',
+            '全兄妹' => $v($bird('a', 'male', 'green', $of('x', 'y')), $bird('b', 'female', 'green', $of('x', 'y')), false) === 'absolute:danger',
+            '半兄妹は計画では止める' => $v(...$half) === 'ethics:warning', '半兄妹は記録では知らせるだけ' => $v(...[...$half, false]) === 'ok:warning',
+            'いとこ（1/16）' => $v($bird('a', 'male', 'green', $of('c', 'd', ['sire_sire' => 'x', 'sire_dam' => 'y'])), $bird('b', 'female', 'green', $of('e', 'h', ['sire_sire' => 'x', 'sire_dam' => 'y']))) === 'ok:',
+        ]);
+    });
+    $reg('PairEvaluator: health rules (lineage limits, dark DF, inbreeding, splits)', function () use ($bad, $bird) {
+        $h = function (string $c1, string $c2, int $gen, float $f = 0.0) use ($bird) {
+            $r = PairEvaluator::health($bird('a', 'male', $c1, ['inbreedingGen' => $gen]), $bird('b', 'female', $c2), $f);
+            $list = fn($k) => implode(',', array_map(fn($x) => $x['rule'] . '/' . $x['severity'] . (isset($x['lineage']) ? '/' . $x['lineage'] . ($x['colour'] ?? '') : ''), $r[$k]));
+            return ($r['canBreed'] ? '' : 'NO ') . $r['riskLevel'] . '|' . $list('blocks') . '|' . $list('warnings') . '|' . $list('risks');
+        };
+        $none = fn(string $c, string $sex) => $bird('u', $sex, $c, ['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]]);
+        $split = $bird('s', 'male', 'green', ['genotype' => ['parblue' => '+aq', 'dilute' => '+dil', 'edged' => '+ed']]);
+        $splitHen = ['sex' => 'female'] + $split;
+        $many = PairEvaluator::health($split, $splitHen, 0.0);
+        return $bad([
+            '野生型' => $h('green', 'green', 0) === 'safe|||',
+            'INO 1世代目' => $h('lutino', 'lutino', 0) === 'safe|||',
+            'INO 上限' => $h('lutino', 'lutino', 1) === 'high||lineage_limit/high/inolutino|',
+            'INO 上限超え' => $h('lutino', 'creamino', 2) === 'NO critical|lineage_exceeded/critical/inocreamino||',
+            'INO × 野生型' => $h('lutino', 'green', 2) === 'safe|||',
+            'パリッド上限超え' => explode('|', $h('pallid_green', 'pallid_green', 2))[1] === 'lineage_exceeded/critical/pallid',
+            'ファロー（別の座位どうしも同じ系統）' => explode('|', $h('fallow_pale_green', 'fallow_bronze_green', 2))[1] === 'lineage_exceeded/high/fallow',
+            'INO と パリッドは別の系統' => $h('lutino', 'pallid_green', 2) === 'safe|||',
+            'オリーブどうし' => $h('olive', 'olive', 0) === 'moderate||double_factor/moderate|',
+            'オリーブ × ダークグリーン' => $h('olive', 'darkgreen', 0) === 'safe|||',
+            'F の区切り' => array_map(fn($f) => $h('green', 'green', 0, $f), [0.0624, 0.0625, 0.125, 0.25]) === ['safe|||', 'moderate|||f_moderate/moderate', 'high||f_high/high|', 'NO critical|f_critical/critical||'],
+            '4世代目' => $h('green', 'green', 3) === 'moderate|||general_limit/low' && $h('green', 'green', 2) === 'safe|||',
+            'スプリット3つどうし' => [$many['riskLevel'], $many['warnings'][0]['rule'] ?? '', $many['warnings'][0]['male'] ?? 0, $many['warnings'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
+            '羽色だけのパリッドどうし' => (PairEvaluator::health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['blocks'][0]['lineage'] ?? '') === 'pallid',
+            '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),
+        ]);
+    });
+    $reg('BreedingPlan: chances, order and what is missing, worked out by hand', function () use ($bad, $bird, $of) {
+        $plan = fn(string $target, array $birds) => (new BreedingPlan($birds, $target))->make();
+        $list = fn(array $p) => array_map(fn($x) => $x['male'] . '×' . $x['female'] . ' ' . ($x['percent'] ?? '-') . ($x['range'] ? '(' . implode('–', $x['range']) . ')' : ''), $p['pairs']);
+        $g = fn(array $x, string $sex) => ['genotype' => $x + AgapornisLoci::genotypeData()['byColor']['green'][$sex]];
+        $cinOp = fn(string $id, array $more) => $bird($id, 'male', 'green', $g(['cinnamon' => '+cin', 'opaline' => '+op'] + $more, 'male'));
+        $z = fn(array $h) => $h + ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'];
+        $aq = [$bird('m1', 'male', 'aqua'), $bird('m2', 'male', 'green', $g(['parblue' => '+aq'], 'male')), $bird('f1', 'female', 'aqua'), $bird('f2', 'female', 'green', $g(['parblue' => '+aq'], 'female'))];
+        $sib = [$bird('m', 'male', 'aqua', $of('s', 't')), $bird('f', 'female', 'aqua', $of('s', 't'))];
+        $gap = $plan('aqua', [$bird('m1', 'male'), $bird('m2', 'male'), $bird('f1', 'female', 'aqua'), $bird('f2', 'female', 'aqua')]);
+        $lone = $plan('aqua', [$bird('m', 'male'), $bird('f', 'female', 'aqua')]);
+        $none = $plan('opaline_aqua', [$bird('m', 'male'), $bird('f', 'female', 'aqua')]);
+        $hidden = ['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]];
+        $seen = $plan('darkgreen', [$bird('m', 'male', 'darkgreen', $hidden), $bird('f', 'female', 'green', $hidden)]);
+        $status = fn(array $p) => array_column($p['missing'], 'status', 'locus');
+        try { $plan('no_such_colour', []); $refused = false; } catch (InvalidArgumentException $e) { $refused = true; }
+        return $bad([
+            '確率の順' => $list($plan('aqua', $aq)) === ['m1×f1 100.0', 'm1×f2 50.0', 'm2×f1 50.0', 'm2×f2 25.0'],
+            '雄が居ない' => $plan('aqua', [$aq[2]])['error'] === 'need_both_sex' && $plan('aqua', [])['error'] === 'no_birds',
+            '全兄妹だけ' => $plan('aqua', $sib)['error'] === 'no_ethical_pairs' && $plan('aqua', $sib)['pairs'] === [],
+            'INO の上限を超える組は後ろ' => array_column($plan('lutino', [$bird('m1', 'male', 'lutino', ['inbreedingGen' => 2]), $bird('m2', 'male', 'green', $g(['ino' => '+ino'], 'male')), $bird('f', 'female', 'lutino')])['pairs'], 'male') === ['m2', 'm1'],
+            'cis' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin', 'opaline' => 'op']), 'Z2' => $z([])]]), $bird('f', 'female')])) === ['m×f 16.8'],
+            'trans' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin']), 'Z2' => $z(['opaline' => 'op'])]]), $bird('f', 'female')])) === ['m×f 8.3'],
+            '相が不明' => $list($plan('opaline_cinnamon_green', [$cinOp('m', []), $bird('f', 'female')])) === ['m×f 12.5(8.3–16.8)'],
+            '間の世代: 組と、最後の世代の近交係数' => !$gap['oneGeneration'] && $list($gap) === ['m1×f1 100.0', 'm2×f2 100.0', 'm1×f2 100.0'] && $gap['finalF'] === 0.0 && $gap['relatedness'] === null,
+            '組が1つなら、その子どうし（全兄妹）' => $lone['finalF'] === 0.25 && $list($lone) === ['m×f 100.0'],
+            '足りない座位' => $status($lone) === ['parblue' => 'needs_generation'] && $status($none) === ['parblue' => 'needs_generation', 'opaline' => 'absent'] && $none['finalF'] === null,
+            '半兄妹になる2組' => (fn($p) => [$p['relatedness'], $p['finalF']])($plan('aqua', [$bird('m', 'male'), $bird('f1', 'female', 'aqua'), $bird('f2', 'female', 'aqua')])) === [['kind' => 'half_siblings', 'f' => 0.125], 0.125],
+            '羽色だけの記録: 羽色どおりに読んだ座位と、仮定した座位' => $list($seen) === ['m×f 25.0(0.0–50.0)'] && $seen['pairs'][0]['named'] === ['dark', 'violet'] && in_array('parblue', $seen['pairs'][0]['assumed'], true),
+            '壊れた記録・番号の無い個体は数えない' => array_slice($plan('aqua', ['x', ['sex' => 'male'], ['id' => 5, 'sex' => 'male'], ['id' => '', 'sex' => 'male'], ...$aq]), 1, 2) === ['males' => 2, 'females' => 2],
+            '羽色の無い壊れた記録: 読めた座位は仮定と言わず、読めない座位は言う' => (fn($a) => in_array('parblue', $a, true) && !in_array('dark', $a, true))($plan('darkgreen', [$bird('m', 'male', 'green', ['observed' => [], 'genotype' => ['parblue' => 'zz', 'dark' => 'Dd']]), $bird('f', 'female')])['pairs'][0]['assumed'] ?? []),
+            '座位ごとには足りるが1組でそろわない' => (fn($p) => [$p['combinationOnly'], $p['oneGeneration'], $p['missing']])($plan('opaline_aqua', [$bird('m1', 'male', 'opaline_green'), $bird('m2', 'male', 'aqua'), $bird('f1', 'female', 'opaline_green'), $bird('f2', 'female', 'aqua')])) === [true, false, []]
+                && $lone['combinationOnly'] === false && $plan('aqua', $aq)['combinationOnly'] === false,
+            '出ない目標で、組める組も無い（全兄妹だけ）' => $plan('opaline_aqua', $sib)['error'] === 'no_ethical_pairs',
+            '間の世代も、読み方ごとの確率の平均（ダークグリーンに見える雌: Dd か、バイオレット）' => $list($plan('olive', [$bird('m', 'male'), $bird('f', 'female', 'darkgreen', $hidden)])) === ['m×f 25.0'],
+            '間の世代は、INO の上限を超える組だけを外す' => $list($plan('creamino', [$bird('m', 'male', 'lutino'), $bird('f1', 'female', 'creamino', ['inbreedingGen' => 2]), $bird('f2', 'female', 'creamino')])) === ['m×f2 100.0'],
+            '確率も近交係数も同じなら、目標の遺伝子を多く持つ組が先' => array_map(fn($p) => implode(' ', array_map(fn($x) => $x['male'] . $x['female'], $p['pairs'])), [
+                $plan('darkgreen', [$bird('m1', 'male', 'green', $g(['dark' => 'Dd'], 'male')), $bird('m2', 'male'), $bird('f1', 'female'), $bird('f2', 'female', 'green', $g(['parblue' => 'tqtq', 'dark' => 'Dd'], 'female'))]),
+                $plan('lutino', [$bird('m1', 'male', 'green', $g(['ino' => 'pldino'], 'male')), $bird('m2', 'male', 'green', $g(['parblue' => '+tq', 'ino' => 'inoino'], 'male')), $bird('f1', 'female', 'green', $g(['parblue' => 'aqaq', 'ino' => 'inoW'], 'female')), $bird('f2', 'female', 'aqua')]),
+                $plan('lutino', [$bird('m2', 'male', 'lutino'), $bird('f1', 'female', 'lutino'), $bird('f2', 'female', 'lutino', $g(['parblue' => '+tq', 'ino' => 'inoW'], 'female'))]),
+            ]) === ['m1f2 m1f1 m2f2', 'm1f1 m2f1 m1f2 m2f2', 'm2f1 m2f2'],
+            '目標に無い羽色' => $refused,
+        ]);
+    });
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();
         $greenMale = $est->estimate('male', 'green', 'black', 'none')['loci'];
@@ -4902,7 +5024,7 @@ if ($runTests) {
                 <div id="js-test-section">
                     <div class="category-section" id="js-test-breeding-validator">
                         <div class="category-header">
-                            <span class="category-title">JS: BreedingValidator (近交係数)</span>
+                            <span class="category-title">JS: 組の評価（近交係数・交配の可否。infer.php）</span>
                             <span class="category-stats" id="bv-stats">
                                 <span class="pass">0 passed</span> /
                                 <span class="fail">0 failed</span>
@@ -4913,7 +5035,7 @@ if ($runTests) {
 
                     <div class="category-section" id="js-test-health-guardian">
                         <div class="category-header">
-                            <span class="category-title">JS: HealthGuardian (健康評価)</span>
+                            <span class="category-title">JS: 組の評価（健康の規則。infer.php）</span>
                             <span class="category-stats" id="hg-stats">
                                 <span class="pass">0 passed</span> /
                                 <span class="fail">0 failed</span>
@@ -4954,8 +5076,6 @@ if ($runTests) {
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) ?>;
     const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
-    const CROSS_TABLE = <?= json_encode(GeneticsCalculator::crossTable()) ?>;
-    const LINKED_CROSS_TABLE = <?= json_encode(GeneticsCalculator::linkedCrossTable()) ?>;
     </script>
     <script src="genodata.js"></script>
     <!-- Load JS modules for testing -->
@@ -4966,7 +5086,7 @@ if ($runTests) {
     // ============================================================
     // JavaScript Test Runner
     // ============================================================
-    (function() {
+    (async function() {
         if (!document.getElementById('js-test-section')) return;
 
         const jsResults = { total: 0, passed: 0, failed: 0 };
@@ -4998,230 +5118,36 @@ if ($runTests) {
         }
 
         // ============================================================
-        // BreedingValidator Tests
+        // 組の評価（infer.php の pair → genetics.php の PairEvaluator）。画面と同じ受け口に聞いて確かめる
         // ============================================================
-        function runBreedingValidatorTests() {
-            const BV = window.BreedingValidator;
-            if (!BV) {
-                addJsTestResult('bv-tests', 'bv-stats', 'BreedingValidator exists', false, 'Not loaded');
-                return;
+        async function runPairTests() {
+            const ask = async (sire, dam, mode = 'plan') => (await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'pair', mode, sire, dam, birds: [] }) })).json();
+            const bird = (id, sex, more = {}) => ({ id, sex, pedigree: {}, genotype: {}, inbreedingGen: 0, ...more });
+            const kin = (id, sex, sire, dam) => bird(id, sex, { pedigree: { sire, dam } });
+            const colour = (key, sex, gen) => bird(sex, sex, { genotype: GENOTYPE_DATA.byColor[key][sex], inbreedingGen: gen });
+            const half = [kin('a', 'male', 'g', 'x'), kin('b', 'female', 'g', 'y')];
+            const cases = [
+                ['bv', 'Wright F: Half siblings = 12.5%', half, 'plan', r => r.f === 0.125],
+                ['bv', 'Wright F: Full siblings = 25%', [kin('a', 'male', 'g', 'x'), kin('b', 'female', 'g', 'x')], 'plan', r => r.f === 0.25],
+                ['bv', 'Wright F: Unrelated = 0%', [kin('a', 'male', 'g', 'x'), kin('b', 'female', 'h', 'y')], 'plan', r => r.f === 0 && r.validation.allowed && !r.validation.rule],
+                ['bv', 'Validate: Sire must be male', [bird('a', 'female'), bird('b', 'female')], 'plan', r => r.validation.rule === 'sex_male'],
+                ['bv', 'Validate: Dam must be female', [bird('a', 'male'), bird('b', 'male')], 'plan', r => r.validation.rule === 'sex_female'],
+                ['bv', 'Validate: Same bird detection', [bird('a', 'male'), bird('a', 'female')], 'plan', r => r.validation.rule === 'same_bird'],
+                ['bv', 'Validate: Half siblings blocked in plan mode', half, 'plan', r => !r.validation.allowed && r.validation.type === 'ethics'],
+                ['bv', 'Validate: Half siblings warning in fact mode', half, 'fact', r => r.validation.allowed && r.validation.rule === 'warning'],
+                ['hg', 'Health: Safe pairing', [colour('green', 'male', 0), colour('green', 'female', 0)], 'plan', r => r.health.canBreed && r.health.riskLevel === 'safe'],
+                ['hg', 'Health: INO limit exceeded (gen 3)', [colour('lutino', 'male', 2), colour('lutino', 'female', 2)], 'plan', r => !r.health.canBreed && r.health.blocks[0].lineage === 'ino'],
+                ['hg', 'Health: Pallid limit exceeded (gen 3)', [colour('pallid_green', 'male', 2), colour('pallid_green', 'female', 2)], 'plan', r => r.health.blocks[0]?.lineage === 'pallid'],
+                ['hg', 'Health: Fallow limit exceeded (gen 3)', [colour('fallow_pale_green', 'male', 2), colour('fallow_bronze_green', 'female', 2)], 'plan', r => r.health.blocks[0]?.lineage === 'fallow'],
+                ['hg', 'Health: Dark DF x DF caution', [colour('olive', 'male', 0), colour('olive', 'female', 0)], 'plan', r => r.health.canBreed && r.health.warnings[0]?.rule === 'double_factor'],
+                ['hg', 'Health: Full siblings blocked', [kin('a', 'male', 'g', 'x'), kin('b', 'female', 'g', 'x')], 'plan', r => r.health.blocks[0]?.rule === 'f_critical']
+            ];
+            for (const [list, name, [sire, dam], mode, ok] of cases) {
+                let passed = false, note = '';
+                try { const r = await ask(sire, dam, mode); passed = r.success === true && ok(r); note = JSON.stringify([r.f, r.validation, r.health?.riskLevel]); } catch (e) { note = e.message; }
+                addJsTestResult(list + '-tests', list + '-stats', name, passed, passed ? 'OK' : note);
             }
-
-            // Test 1: Class exists
-            addJsTestResult('bv-tests', 'bv-stats', 'BreedingValidator exists', true, 'OK');
-
-            // Test 2: Wright F calculation - Half siblings (shared sire)
-            // Half siblings: F = (1/2)^3 = 0.125 (12.5%)
-            const sire1 = {
-                id: 'sire1', sex: 'male',
-                pedigree: { sire: 'grandpa1', dam: 'grandma1' }
-            };
-            const dam1 = {
-                id: 'dam1', sex: 'female',
-                pedigree: { sire: 'grandpa1', dam: 'grandma2' }  // Same sire, different dam
-            };
-            const ic1 = BV.calcInbreedingCoefficient(sire1, dam1);
-            const expected1 = Math.pow(0.5, 1 + 1 + 1);  // (1/2)^(1+1+1) = 0.125
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Wright F: Half siblings = 12.5%',
-                Math.abs(ic1 - expected1) < 0.001,
-                `F = ${(ic1 * 100).toFixed(2)}% (expected ${(expected1 * 100).toFixed(2)}%)`
-            );
-
-            // Test 3: Wright F calculation - Full siblings
-            // Full siblings: F = (1/2)^3 + (1/2)^3 = 0.25 (25%)
-            const sire2 = {
-                id: 'sire2', sex: 'male',
-                pedigree: { sire: 'papa', dam: 'mama' }
-            };
-            const dam2 = {
-                id: 'dam2', sex: 'female',
-                pedigree: { sire: 'papa', dam: 'mama' }  // Same parents
-            };
-            const ic2 = BV.calcInbreedingCoefficient(sire2, dam2);
-            const expected2 = 2 * Math.pow(0.5, 1 + 1 + 1);  // 2 * (1/2)^3 = 0.25
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Wright F: Full siblings = 25%',
-                Math.abs(ic2 - expected2) < 0.001,
-                `F = ${(ic2 * 100).toFixed(2)}% (expected ${(expected2 * 100).toFixed(2)}%)`
-            );
-
-            // Test 4: Wright F calculation - Unrelated = 0%
-            const sire3 = {
-                id: 'sire3', sex: 'male',
-                pedigree: { sire: 'a1', dam: 'a2' }
-            };
-            const dam3 = {
-                id: 'dam3', sex: 'female',
-                pedigree: { sire: 'b1', dam: 'b2' }  // No shared ancestors
-            };
-            const ic3 = BV.calcInbreedingCoefficient(sire3, dam3);
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Wright F: Unrelated = 0%',
-                ic3 === 0,
-                `F = ${(ic3 * 100).toFixed(2)}%`
-            );
-
-            // Test 5: Validation - Sex check (male)
-            const wrongSire = { id: 'x', sex: 'female', pedigree: {} };
-            const validDam = { id: 'y', sex: 'female', pedigree: {} };
-            const result5 = BV.validate(wrongSire, validDam, 'plan');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Male sex check',
-                result5.allowed === false && result5.type === 'fact',
-                result5.allowed ? 'Incorrectly allowed' : 'Blocked: ' + (result5.reason || '').substring(0, 30)
-            );
-
-            // Test 6: Validation - Sex check (female)
-            const validSire = { id: 'x', sex: 'male', pedigree: {} };
-            const wrongDam = { id: 'y', sex: 'male', pedigree: {} };
-            const result6 = BV.validate(validSire, wrongDam, 'plan');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Female sex check',
-                result6.allowed === false && result6.type === 'fact',
-                result6.allowed ? 'Incorrectly allowed' : 'Blocked: ' + (result6.reason || '').substring(0, 30)
-            );
-
-            // Test 7: Validation - Same bird
-            const sameBird = { id: 'same', sex: 'male', pedigree: {} };
-            const sameBird2 = { id: 'same', sex: 'female', pedigree: {} };
-            const result7 = BV.validate(sameBird, sameBird2, 'plan');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Same bird detection',
-                result7.allowed === false,
-                result7.allowed ? 'Incorrectly allowed' : 'Blocked'
-            );
-
-            // Test 8: Validation - High risk (half siblings) in plan mode
-            const result8 = BV.validate(sire1, dam1, 'plan');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Half siblings blocked in plan mode',
-                result8.allowed === false && result8.type === 'ethics',
-                result8.allowed ? 'Incorrectly allowed' : 'Blocked (ethics)'
-            );
-
-            // Test 9: Validation - High risk (half siblings) in fact mode = warning only
-            const result9 = BV.validate(sire1, dam1, 'fact');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Half siblings warning in fact mode',
-                result9.allowed === true && result9.warning !== undefined,
-                result9.allowed ? 'Allowed with warning' : 'Incorrectly blocked'
-            );
-
-            // Test 10: Validation - Unrelated passes
-            const result10 = BV.validate(sire3, dam3, 'plan');
-            addJsTestResult('bv-tests', 'bv-stats',
-                'Validate: Unrelated passes',
-                result10.allowed === true && !result10.warning,
-                result10.allowed ? 'Allowed' : 'Incorrectly blocked'
-            );
-        }
-
-        // ============================================================
-        // HealthGuardian Tests
-        // ============================================================
-        function runHealthGuardianTests() {
-            const HG = window.HealthGuardian;
-            if (!HG) {
-                addJsTestResult('hg-tests', 'hg-stats', 'HealthGuardian exists', false, 'Not loaded');
-                return;
-            }
-
-            // Test 1: Class exists
-            addJsTestResult('hg-tests', 'hg-stats', 'HealthGuardian exists', true, 'OK');
-
-            // Test 2: _hasINOGenes detection
-            const genoLutino = { ino: 'inoino' };
-            const genoGreen = { ino: '++' };
-            const hasIno = HG._hasINOGenes(genoLutino);
-            const noIno = HG._hasINOGenes(genoGreen);
-            addJsTestResult('hg-tests', 'hg-stats',
-                '_hasINOGenes: Lutino detection',
-                hasIno === true && noIno === false,
-                `Lutino=${hasIno}, Green=${noIno}`
-            );
-
-            // Test 3: _hasPallidGenes detection
-            const genoPallid = { ino: 'pldpld' };
-            const hasPallid = HG._hasPallidGenes(genoPallid);
-            const noPallid = HG._hasPallidGenes(genoGreen);
-            addJsTestResult('hg-tests', 'hg-stats',
-                '_hasPallidGenes: Pallid detection',
-                hasPallid === true && noPallid === false,
-                `Pallid=${hasPallid}, Green=${noPallid}`
-            );
-
-            // Test 4: _hasFallowGenes detection
-            const genoFallow = { fallow_pale: 'flpflp' };
-            const genoFallowBronze = { fallow_bronze: 'flbflb' };
-            const hasFallow1 = HG._hasFallowGenes(genoFallow);
-            const hasFallow2 = HG._hasFallowGenes(genoFallowBronze);
-            const noFallow = HG._hasFallowGenes(genoGreen);
-            addJsTestResult('hg-tests', 'hg-stats',
-                '_hasFallowGenes: Fallow detection',
-                hasFallow1 === true && hasFallow2 === true && noFallow === false,
-                `Pale=${hasFallow1}, Bronze=${hasFallow2}, Green=${noFallow}`
-            );
-
-            // Test 5: _hasDarkDF detection
-            const genoDarkDF = { dark: 'DD' };
-            const genoDarkSF = { dark: 'Dd' };
-            const hasDarkDF = HG._hasDarkDF(genoDarkDF);
-            const hasDarkSF = HG._hasDarkDF(genoDarkSF);
-            addJsTestResult('hg-tests', 'hg-stats',
-                '_hasDarkDF: Dark DF detection',
-                hasDarkDF === true && hasDarkSF === false,
-                `DD=${hasDarkDF}, Dd=${hasDarkSF}`
-            );
-
-            // Test 6: evaluateHealth - Safe pairing
-            const safeMale = { genotype: { ino: '++', parblue: '++' }, inbreedingGen: 0 };
-            const safeFemale = { genotype: { ino: '+W', parblue: '++' }, inbreedingGen: 0 };
-            const safeResult = HG.evaluateHealth(safeMale, safeFemale, 0);
-            addJsTestResult('hg-tests', 'hg-stats',
-                'evaluateHealth: Safe pairing',
-                safeResult.canBreed === true && safeResult.riskLevel === 'safe',
-                `canBreed=${safeResult.canBreed}, risk=${safeResult.riskLevel}`
-            );
-
-            // Test 7: evaluateHealth - INO limit exceeded (gen 3)
-            const inoMale = { genotype: { ino: 'inoino', parblue: '++' }, inbreedingGen: 2 };
-            const inoFemale = { genotype: { ino: 'inoW', parblue: '++' }, inbreedingGen: 2 };
-            const inoResult = HG.evaluateHealth(inoMale, inoFemale, 0);
-            // Gen 3 > limit 2 → should block
-            addJsTestResult('hg-tests', 'hg-stats',
-                'evaluateHealth: INO limit exceeded (gen 3)',
-                inoResult.canBreed === false || inoResult.riskLevel === 'critical',
-                `canBreed=${inoResult.canBreed}, risk=${inoResult.riskLevel}, blocks=${inoResult.blocks.length}`
-            );
-
-            // Test 8: evaluateHealth - High inbreeding coefficient
-            const highIcResult = HG.evaluateHealth(safeMale, safeFemale, 0.30);  // 30%
-            addJsTestResult('hg-tests', 'hg-stats',
-                'evaluateHealth: High F (30%) blocks',
-                highIcResult.canBreed === false,
-                `canBreed=${highIcResult.canBreed}, blocks=${highIcResult.blocks.length}`
-            );
-
-            // Test 9: calculateHealthScore
-            const healthyBird = { genotype: { ino: '++' }, inbreedingGen: 0 };
-            const score1 = HG.calculateHealthScore(healthyBird);
-            const weakBird = { genotype: { ino: 'inoino' }, inbreedingGen: 2 };
-            const score2 = HG.calculateHealthScore(weakBird);
-            addJsTestResult('hg-tests', 'hg-stats',
-                'calculateHealthScore: Healthy > Weak',
-                score1 > score2,
-                `Healthy=${score1}, Weak=${score2}`
-            );
-
-            // Test 10: THRESHOLDS values
-            const critical = HG.F_THRESHOLDS.critical;
-            const high = HG.F_THRESHOLDS.high;
-            addJsTestResult('hg-tests', 'hg-stats',
-                'F_THRESHOLDS: critical=25%, high=12.5%',
-                critical === 0.25 && high === 0.125,
-                `critical=${critical}, high=${high}`
-            );
         }
 
         // ============================================================
@@ -5296,15 +5222,7 @@ if ($runTests) {
                 hasGetColorName ? 'OK' : 'Missing'
             );
 
-            // Test 8: generateRequirementsFromMaster exists
-            const hasGenReq = typeof BP.generateRequirementsFromMaster === 'function';
-            addJsTestResult('bp-tests', 'bp-stats',
-                'generateRequirementsFromMaster exists',
-                hasGenReq,
-                hasGenReq ? 'OK' : 'Missing'
-            );
-
-            // Test 9: Difficulty levels are valid
+            // Test 8: Difficulty levels are valid
             const validDifficulties = ['none', 'low', 'mid', 'high', 'extreme'];  // lang.php の difficulty_* と同じ段階
             let allValid = true;
             for (const key in TR) {
@@ -5319,7 +5237,7 @@ if ($runTests) {
                 allValid ? 'All valid' : 'Invalid difficulty found'
             );
 
-            // Test 10: Count target colors
+            // Test 9: Count target colors
             const colorCount = Object.keys(TR).length;
             addJsTestResult('bp-tests', 'bp-stats',
                 'TARGET_REQUIREMENTS: 30+ target colors',
@@ -5329,8 +5247,7 @@ if ($runTests) {
         }
 
         // Run all JS tests
-        runBreedingValidatorTests();
-        runHealthGuardianTests();
+        await runPairTests();
         runBreedingPlannerTests();
 
         // Update PHP summary with JS results

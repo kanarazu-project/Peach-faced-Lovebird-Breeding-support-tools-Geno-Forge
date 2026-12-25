@@ -535,13 +535,10 @@ const FamilyMap = {
         return true;
     },
 
-    validateBreeding(sire, dam) {
+    /** 父と母を組ませてよいか（サーバーの genetics.php が判定する）。つながらないときは null */
+    async validateBreeding(sire, dam) {
         if (!sire || !dam) return { allowed: true };
-        if (typeof BreedingValidator !== 'undefined') return BreedingValidator.validate(sire, dam, this.familyMode);
-        if (sire.sex !== 'male') return { allowed: false, reason: '父には♂を指定してください', type: 'fact' };
-        if (dam.sex !== 'female') return { allowed: false, reason: '母には♀を指定してください', type: 'fact' };
-        if (sire.id === dam.id) return { allowed: false, reason: '同一個体です', type: 'fact' };
-        return { allowed: true };
+        try { return (await PairJudge.ask(sire, dam, this.familyMode)).validation; } catch (e) { return null; }
     },
 
     /**
@@ -732,11 +729,15 @@ const FamilyMap = {
         </details>`;
     },
 
-    checkParentInbreeding() {
+    async checkParentInbreeding() {
         const sire = this.data.sire, dam = this.data.dam;
         if (!sire || !dam) return;
-        const validation = this.validateBreeding(sire, dam);
-        if (!validation.allowed) this.displayBreedingWarning(validation);
+        const asked = this._pairAsked = (this._pairAsked || 0) + 1, mode = this.familyMode;
+        const validation = await this.validateBreeding(sire, dam);
+        // 待つ間に父母かモードが替わったら、前の組の答えは出さない（描き直しのたびに聞き直している）
+        if (asked !== this._pairAsked || this.data.sire !== sire || this.data.dam !== dam || this.familyMode !== mode || this.readOnly) return;
+        if (!validation) this.displayBreedingWarning({ warning: '⚠️ ' + escapeHtml(T.server_unreachable) });
+        else if (!validation.allowed) this.displayBreedingWarning(validation);
         else if (validation.warning) this.displayBreedingWarning({ warning: validation.warning });
     },
 
@@ -1081,7 +1082,10 @@ const FamilyMap = {
             if (otherParent) {
                 const sire = position === 'sire' ? bird : otherParent;
                 const dam = position === 'dam' ? bird : otherParent;
-                const validation = this.validateBreeding(sire, dam);
+                const validation = await this.validateBreeding(sire, dam);
+                if (closed()) return;
+                // つながらなければ、確かめられないので入れない
+                if (!validation) { showToast(T.server_unreachable, 'error'); return; }
                 if (!validation.allowed) {
                     if (validation.type === 'absolute') { showToast(validation.reason, 'error'); return; }
                     if (validation.type === 'ethics' && this.familyMode === this.FAMILY_MODES.PLAN) { showToast(validation.reason, 'error'); return; }

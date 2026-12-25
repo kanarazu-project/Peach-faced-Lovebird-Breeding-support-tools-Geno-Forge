@@ -581,8 +581,8 @@ function refreshPhaseFields(selected) {
 }
 
 /** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
-async function askServer(body) {
-    const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(20000) });
+async function askServer(body, wait = 20000) {
+    const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) });
     return response.json();
 }
 
@@ -1126,7 +1126,7 @@ function refreshDBSelectors() {
 // ========================================
 // 健康評価（Health Guardian連携）
 // ========================================
-function checkPairingHealth() {
+async function checkPairingHealth() {
     const sireId = document.getElementById('healthSire').value;
     const damId = document.getElementById('healthDam').value;
     const resultEl = document.getElementById('healthCheckResult');
@@ -1152,15 +1152,18 @@ function checkPairingHealth() {
         return;
     }
     
-    // 近交係数計算
-    let ic = 0;
-    if (typeof BirdDB.calculateInbreedingCoefficient === 'function') {
-        const icResult = BirdDB.calculateInbreedingCoefficient(sireId, damId);
-        ic = icResult.coefficient || 0;
+    // 近交係数と健康の評価はサーバー（genetics.php）が計算する。待つ間に組や登録が変わったら、前の組の答えは出さない
+    const asked = [sireId, damId, BirdDB.getMode(), BirdDB._revision || 0].join();
+    const current = () => asked === [document.getElementById('healthSire').value, document.getElementById('healthDam').value, BirdDB.getMode(), BirdDB._revision || 0].join();
+    resultEl.innerHTML = `<div class="loading">⏳ ${escapeHtml(T.calculating)}</div>`;
+    let evaluation, ic;
+    try {
+        ({ health: evaluation, f: ic } = await PairJudge.ask(sire, dam));
+    } catch (e) {
+        if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(T.server_unreachable)}</div>`;
+        return;
     }
-    
-    // HealthGuardian評価（正常パス）
-    const evaluation = BirdDB.withSnapshot(() => HealthGuardian.evaluateHealth(sire, dam, ic));
+    if (!current()) return;
     
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
     html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label + '</div>';

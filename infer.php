@@ -83,6 +83,32 @@ try {
     }
 
     // =========================================
+    // 組の評価 API (action: pair): 近交係数・交配の可否・健康の規則。計算は PairEvaluator
+    // 入力: sire・dam（記録。登録済みなら番号だけでもよい）、birds（2羽の祖先の記録）、mode（plan か fact）
+    // =========================================
+    // 個体の記録の羽色・濃さは文字だけを受ける（配列などは、書かれていないものとして扱う）
+    $record = function ($b) {
+        if (is_array($b)) $b['observed'] = array_filter(is_array($b['observed'] ?? null) ? $b['observed'] : [], 'is_string');
+        return $b;
+    };
+    $records = fn($list): array => is_array($list) ? array_map($record, $list) : [];
+    if ($action === 'pair') {
+        if (!is_array($input['sire'] ?? null) || !is_array($input['dam'] ?? null)) throw new Exception('sire and dam are required');
+        $pairs = new PairEvaluator($records($input['birds'] ?? null));
+        echo json_encode(['success' => true] + $pairs->evaluate($record($input['sire']), $record($input['dam']), ($input['mode'] ?? 'plan') !== 'fact'), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
+    // 繁殖計画 API (action: plan): 登録した個体（番号・性別・羽色・遺伝子型・血統欄・近親の世代数）と目標の色から計画を立てる。計算は BreedingPlan
+    // =========================================
+    if ($action === 'plan') {
+        $plan = new BreedingPlan($records($input['birds'] ?? null), is_string($input['targetKey'] ?? null) ? $input['targetKey'] : '');
+        echo json_encode(['success' => true] + $plan->make(), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
     // 家系図推論 API (action: infer / default)
     // =========================================
     $targetPosition = $input['target'] ?? null;

@@ -83,11 +83,28 @@ def enc(p):
         if isinstance(v, list) and v and v[0] == 'ARRAY': items.append((k + '[]', v[1]))
         else: items.append((k, v))
     return urllib.parse.urlencode(items)
+JUNK = [None, 5, 'x', [], ['a'], {'a': 1}, True, '']
+def record(i):
+    b = {'id': rng.choice([f'n{i}', f'n{i}', str(i), i, None, ['x']]), 'sex': rng.choice(['male', 'female', 'male', 'female', 'x', 5, ['male']]), 'inbreedingGen': rng.choice([0, 1, 2, 5, 'x', None, [1], -3]),
+         'pedigree': rng.choice([{}, {'sire': f'n{rng.randint(0, 6)}', 'dam': f'n{rng.randint(0, 6)}'}, {'sire_sire': f'n{rng.randint(0, 6)}', 'zz': 'n1', 'dam': ['x']}, 'x', None]),
+         'observed': rng.choice([{'baseColor': rng.choice(V['colours']), 'darkness': rng.choice(['none', 'sf', 'df', 'x'])}, {'baseColor': rng.choice(JUNK), 'darkness': rng.choice(JUNK)}, 'x', None])}
+    p = {}
+    side('f', p)
+    try: b['genotype'] = json.loads(p.get('f_db_genotype', '{}'))
+    except ValueError: b['genotype'] = 'x'
+    if rng.random() < 0.4: b['genotype'] = {l: rng.choice(g) for l, g in V['loci'].items()}
+    if rng.random() < 0.3: b['genotype'] = {'unknown_loci': list(V['loci'])}
+    return rng.choice([b] * 12 + JUNK)
+def ask_case():
+    if rng.random() < 0.5: return {'action': 'pair', 'mode': rng.choice(['plan', 'fact', 'x', None]), 'sire': record(1), 'dam': record(2), 'birds': rng.choice([[record(i) for i in range(7)], 'x', None])}
+    return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}
 bad = collections.OrderedDict()
-for i in range(N):
-    p = case(); q = enc(p)
+# 組の評価と繁殖計画（infer.php）には、画面の項目とは別に N 件送る。壊れた値は success: false で返してよい。PHP のエラー・警告と、JSON でない答えは問題
+asks = [ask_case() for _ in range(N)]
+for i in range(2 * N):
+    p = case() if i < N else asks[i - N]; q = enc(p) if i < N else json.dumps(p, ensure_ascii=False)
     try:
-        with urllib.request.urlopen(f'{base}/index.php?{q}', timeout=90) as r: st, body = r.status, r.read().decode('utf-8', 'replace')
+        with urllib.request.urlopen(f'{base}/index.php?{q}' if i < N else urllib.request.Request(f'{base}/infer.php', q.encode(), {'Content-Type': 'application/json'}), timeout=90) as r: st, body = r.status, r.read().decode('utf-8', 'replace')
     except urllib.error.HTTPError as e: st, body = e.code, e.read().decode('utf-8', 'replace')
     except Exception as e: st, body = 'EXC', str(e)
     tail = open(logpath, encoding='utf-8', errors='replace').read()
@@ -95,14 +112,20 @@ for i in range(N):
     probs = sorted(set(_re.findall(r'<b>(Fatal error|Warning|Notice|Deprecated)</b>:|(Uncaught \w+)|(PHP Error:)', body).__iter__().__next__() if False else [m.group(0)[:40] for m in _re.finditer(r'<b>(?:Fatal error|Warning|Notice|Deprecated)</b>:|Uncaught \w+|PHP Error:', body)]))
     srvp = [l for l in tail.split('\n') if 'PHP Fatal' in l or 'PHP Warning' in l or 'PHP Notice' in l or 'PHP Deprecated' in l]
     open(logpath, 'w').close()
+    if i >= N:
+        try: ok = isinstance(json.loads(body).get('success'), bool)
+        except (ValueError, AttributeError): ok = False
+        if st == 400: st = 200
+        if not ok: probs = probs + ['JSON でない答え']
+        elif json.loads(body)['success'] is False and any(w in str(json.loads(body).get('error')) for w in ('must be of type', 'Undefined', 'Unsupported', 'undefined', 'null given')): probs = probs + ['計算の途中の例外: ' + str(json.loads(body)['error'])[:140]]
     if st != 200 or probs or srvp:
         msg = (srvp[0].split('PHP ')[1] if srvp else '')
         import re as _re
         msg = _re.sub(r'/home/\S+/', '', msg)[:140]
         key = (p['action'], st, tuple(probs), msg)
         bad.setdefault(key, q[:300])
-for k, q in bad.items(): print(f'NG   ui-fuzz: サーバー {k[0]} → {k[1]} {" ".join(k[2])} {k[3]}\n       再現: index.php?{q[:240]}')
-print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件（種 {seed}）、問題 {len(bad)} 種類')
+for k, q in bad.items(): print(f'NG   ui-fuzz: サーバー {k[0]} → {k[1]} {" ".join(k[2])} {k[3]}\n       再現: {q[:240]}')
+print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件 + infer.php {N} 件（種 {seed}）、問題 {len(bad)} 種類')
 sys.exit(1 if bad else 0)
 PY
 BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" "$srvseed" || rc=1
@@ -197,11 +220,13 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             showTab(pick(['birddb', 'estimator', 'family', 'feasibility', 'health', 'pathfinder', 'planner']));
           } else if (act === 'planner') {
             showTab('planner'); const t = document.getElementById('plannerTarget');
-            const opts = [...t.options].map(o => o.value).filter(Boolean); if (opts.length) { t.value = pick(opts); runPlanner(); }
+            const opts = [...t.options].map(o => o.value).filter(Boolean); if (opts.length) { t.value = pick(opts); await runPlanner();
+              if (document.getElementById('plannerResult').textContent.includes(T.server_unreachable)) return { act, bad: '計画 ' + t.value + ' の答えが返らない' }; }
           } else if (act === 'health') {
             showTab('health'); const s = document.getElementById('healthSire'), d = document.getElementById('healthDam');
             const so = [...s.options].map(o => o.value).filter(Boolean), dO = [...d.options].map(o => o.value).filter(Boolean);
-            if (so.length && dO.length) { s.value = pick(so); d.value = pick(dO); checkPairingHealth(); }
+            if (so.length && dO.length) { s.value = pick(so); d.value = pick(dO); await checkPairingHealth();
+              if (!document.querySelector('#healthCheckResult .health-result')) return { act, bad: '健康評価の結果が出ない: ' + document.getElementById('healthCheckResult').textContent.slice(0, 120) }; }
           } else if (act === 'pedigree' && birds().length) {
             showPedigree(pick(birds()).id); if (typeof closePedigreeModal === 'function') closePedigreeModal();
           } else if (act === 'roundtrip') {

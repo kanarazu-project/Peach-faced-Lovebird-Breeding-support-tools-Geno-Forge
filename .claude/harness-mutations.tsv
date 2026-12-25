@@ -40,22 +40,20 @@ hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.m
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
 hm-darkness-from-colour	C13	bash scripts/browser-test --index	birds.js	                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }	                darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }	ダークグリーンの羽色の照合
-hm-guardian-record-shape	C16	bash scripts/js-check	guardian.js	        const mGeno = this._flatGenotype(male), fGeno = this._flatGenotype(female);	        const mGeno = male.genotype || {}, fGeno = female.genotype || {};	guardian\.evaluateHealth
-hm-planner-one-gen	C17	bash scripts/js-check	planner.js	        const canProduceInOneGen = males.some(m => females.some(f => this.calculateTargetProbability(m, f, target) > 0));	        const canProduceInOneGen = missing.length === 0;	planner 計画
-hm-planner-final-prob	C17	bash scripts/js-check	planner.js	                probability: null,	                probability: 1,	まだ居ない個体どうしの組に確率
-hm-planner-absent	C17	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: 'needs_generation',	「needs_generation」だが、遺伝子型の分かっている個体に無い
-hm-inbreeding-ancestor-f	C18	bash scripts/js-check	guardian.js	                v = 0.5 * (1 + (p ? kin(p[0], p[1]) : 0));	                v = 0.5;	近交係数
-hm-inbreeding-lookup	C18	bash scripts/js-check	guardian.js	            if (!found.has(id)) found.set(id, (typeof BirdDB !== 'undefined' && BirdDB.getBird) ? BirdDB.getBird(id) : null);	            if (!found.has(id)) found.set(id, null);	近交係数
-hm-inbreeding-own-record	C18	bash scripts/js-check	guardian.js	        const start = birds.map(b => (b.pedigree ? b : lookup(b.id) || b));	        const start = birds.slice();	ID だけを渡す
-hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	guardian.js	        if (this._isAncestorOf(sire, dam) && this._isAncestorOf(dam, sire)) {	        if (this._isAncestorOf(sire, dam) || this._isAncestorOf(dam, sire)) {	交配の判定 祖父 × 孫
-hm-planner-final-f	C18	bash scripts/js-check	planner.js	        return this.offspringPairInbreeding(pairings[0], pairings[1] || pairings[0]);	        return pairings.length < 2 ? 0 : this.offspringPairInbreeding(pairings[0], pairings[1]);	計画の近交係数 乱数の血統
-hm-planner-pair-order	C18	bash scripts/js-check	planner.js	.sort((a, b) => a.ic - b.ic);	;	計画の組の選択
+hm-guardian-record-shape	C16	bash scripts/js-check	genetics.php	: GeneticsCalculator::recordLocusGenotype($raw, $locus);	: ($raw[$locus] ?? null);	記録の形で値が変わる
+hm-planner-one-gen	C17	bash scripts/js-check	genetics.php	'oneGeneration' => (bool)$chances,	'oneGeneration' => !$missing,	NG   js-check
+hm-planner-final-prob	C17	bash scripts/js-check	planner.js	female: planned('♀'), probability: null,	female: planned('♀'), probability: 1,	まだ居ない個体どうしの組に確率
+hm-planner-absent	C17	bash scripts/js-check	genetics.php	'status' => $reachable ? 'needs_generation' : (count($knownBirds) < count($birds) ? 'unknown' : 'absent'),	'status' => 'needs_generation',	「needs_generation」だが、遺伝子型の分かっている個体に無い
+hm-inbreeding-ancestor-f	C18	bash scripts/js-check	genetics.php	$a === $b ? 0.5 * (1 + $kin($s, $d))	$a === $b ? 0.5	近交係数
+hm-inbreeding-lookup	C18	bash scripts/js-check	genetics.php	        return $this->birds[self::key($id)] ?? null;	        return null;	近交係数
+hm-inbreeding-own-record	C18	bash scripts/js-check	genetics.php	$start[$i] = $b = $this->lookup($b['id']) ?? $b;	$start[$i] = $b;	NG   js-check
+hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	genetics.php	in_array($s, $pd, true) && in_array($d, $ps, true)	(in_array($s, $pd, true) || in_array($d, $ps, true))	交配の判定 祖父 × 孫
+hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($rows[0]), $ids($rows[0]))	$needsNew ? null : 0.0	計画の近交係数
+hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	            if ($f === null || $x < $f) {	            if ($f === null) {	計画の組の選択
 hm-migrate-locus-keys	C16	bash scripts/js-check	birds.js	            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];	            if (false) return oldGenotype[locusKey];	migrateBird: 旧い記録の
-hm-linkage-advice-phase	C17	bash scripts/js-check	planner.js	        if (!known) {	        if (false) {	planner 連鎖の助言
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に
-hm-planner-unknown-status	C3	bash scripts/js-check	planner.js	                status: reachable.length ? 'needs_generation' : (birds.some(isUnknown) ? 'unknown' : 'absent'),	                status: reachable.length ? 'needs_generation' : 'absent',	「absent」だが
-hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (assumesUnknown.length) {	        if (false) {	の「不明」の座位
-hm-planner-pct	C20	bash scripts/js-check	planner.js	        if (percent > 1e-9 && percent < 0.05) return '<0.1';	        if (false) return '<0.1';	planner\._pct
+hm-planner-unknown-status	C3	bash scripts/js-check	genetics.php	(count($knownBirds) < count($birds) ? 'unknown' : 'absent')	'absent'	「absent」だが
+hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (p.assumed.length) text	        if (false) text	の「不明」の座位
 hm-hook-reg-session	H18	bash scripts/rule-lint	.claude/settings.json	"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-check.sh\""	"command": "true"	\[hook-registered-session\]
 hm-hook-reg-router	H18	bash scripts/rule-lint	.claude/settings.json	"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill-router.sh\""	"command": "true"	\[hook-registered-router\]
 hm-hook-reg-post-edit	H18	bash scripts/rule-lint	.claude/settings.json	"matcher": "Edit|Write|MultiEdit",	"matcher": "Nothing",	\[hook-registered-post-edit\]
@@ -97,9 +95,9 @@ hm-hollow-test	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+�
 hm-hollow-passed	H22	bash scripts/rule-lint	debug_test.php	    // SECTION 8: 310+色の全定義テスト\n	    // SECTION 8: 310+色の全定義テスト\n        $passed = true;\n	\[test-no-hollow-pass\]
 hm-short-genotype	C3	bash scripts/js-check	birds.js	            .map(l => [l, this.locusGenotype(g, l, bird.sex)])\n            .filter(([l, v]) => !GenoData.isWild(l, v))	            .map(l => [l, g[l]])\n            .filter(([l, v]) => v && !GenoData.isWild(l, v))	shortGenotype ハプロタイプだけの記録
 hm-short-genotype-empty	C3	bash scripts/js-check	birds.js	        if (!Object.keys(g).length) return '?';	        if (!Object.keys(g).length) return 'WT';	shortGenotype 遺伝子型の記録が無い
-hm-inbreeding-blank-parent	C18	bash scripts/js-check	guardian.js	                    parent = current || `(${id}:${side})`;	                    return;	近交係数 父が空欄で
-hm-inbreeding-stale-copy	C18	bash scripts/js-check	guardian.js	real = own(id)[side] || copy;	real = copy || own(id)[side];	近交係数 古い写し
-hm-planner-rank	C17	bash scripts/js-check	planner.js	        viablePairings.sort(byProbability);	        viablePairings.sort((a, b) => b.score - a.score);	組が確率の順でない
+hm-inbreeding-blank-parent	C18	bash scripts/js-check	genetics.php	$parent = $current ?? "($id:$side)";	continue;	近交係数 父が空欄で
+hm-inbreeding-stale-copy	C18	bash scripts/js-check	genetics.php	$own($id)[$side] ?? $copy;	$copy ?? ($own($id)[$side] ?? null);	近交係数 古い写し
+hm-planner-rank	C17	bash scripts/js-check	genetics.php	?: $cmp($b['chance'][0], $a['chance'][0])	?: ($b['score'] <=> $a['score'])	組が確率の順でない
 hm-linked-locus-conflict	C16	bash scripts/js-check	birds.js	        bird.genotype = this.alignLinkedLoci(bird.genotype, bird.sex);\n		食い違う記録の取り込み
 hm-family-unchanged	C23	bash scripts/browser-test --index	family.js	        const changed = name => !prev || now[name] !== shown[name];	        const changed = name => true;	開いて無変更で保存すると記録が変わる
 hm-family-child-sex	C23	bash scripts/browser-test --index	family.js	child: asRecord(bird, bird.sex)	child: asRecord(bird, 'male')	生まれうるメスの子を拒む
@@ -127,10 +125,10 @@ hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
 hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
-hm-ui-plan-reads	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey))	BreedingPlanner.planMultiGeneration(targetKey)	回読む
+hm-ui-plan-reads	C25	bash scripts/browser-test --flow '版の古い'	guardian.js	        BirdDB.withSnapshot(() => {\n            [sire, dam]	        (fn => fn())(() => {\n            [sire, dam]	何度も読み直す
 hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
-hm-seen-loci	C17	bash scripts/js-check	birds.js	return seen.length ? this._readAs(bird, seen) : bird;	return bird;	「unknown」だが、遺伝子型の分かっている個体に無い
-hm-seen-loci-health	C17	bash scripts/js-check	guardian.js	.map(b => b && BirdDB.withSeenLoci(b));	;	INO の上限が効かない
+hm-seen-loci	C17	bash scripts/js-check	genetics.php	$sure = $unknown ? PairEvaluator::sureLoci($b, $sex) : [];	$sure = [];	の「不明」の座位
+hm-seen-loci-health	C17	bash scripts/js-check	genetics.php	in_array($locus, $unknown, true) ? ($seen[$locus] ?? null)	in_array($locus, $unknown, true) ? null	上限が効かない
 hm-ui-cert-lang	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	const i = this.LABEL_LANGS.indexOf(lang)	const i = lang === 'en' ? 1 : 0	血統書に日本語が出る
 hm-ui-cert-escape	C25	bash scripts/browser-test --flow '血統書'	app.js	if (e.key === 'Escape') closePedigreeModal();		血統書の中を押すと Esc
 hm-ui-cert-columns	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	td:first-child { word-break: keep-all; }	td:first-child { word-break: break-all; max-width: 1em; }	1字ずつ折れる
@@ -169,16 +167,15 @@ hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	app.j
 hm-ui-no-storage-loop	C25	bash scripts/browser-test --flow '保存できない'	birds.js	if (this.load()) return this.addBird(bird);	return this.addBird(bird);	保存できない
 hm-ui-csv-languages	C25	bash scripts/browser-test --flow '別の言語'	birds.js	if (!names[label]) names[label] = field;	void field;	別の言語の画面で読めない
 hm-ui-stale-inference	C25	bash scripts/browser-test --flow '待つ間に'	family.js	if (asked !== JSON.stringify(	if (false && asked !== JSON.stringify(	前の対象の結果が出る
-hm-ui-save-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	        if (closed()) return;		あとから家系図に加わる
+hm-ui-save-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	        if (closed()) return;\n        if (geneticError)	        if (geneticError)	あとから家系図に加わる
 hm-ui-offline-silent	C25	bash scripts/browser-test --flow '待つ間に'	family.js	            showToast(T.fam_check_skipped, 'info');		確かめていないことを知らせない
 hm-ui-doubleclick-delete	C25	bash scripts/browser-test --flow '待つ間に'	index.php	if (e.detail > 1 &&	if (e.detail > 9 &&	確認を飛ばして消える
 hm-ui-stale-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (now.error || phaseRequestSignature(now, nowSex) !== sig)	if (false)	前の個体の相が入る
 hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }		親から決めた相が残る
 hm-ui-demo-family	C25	bash scripts/browser-test --flow 'デモの家系'	birds.js	`Demo ${family}`	`Demo family${family}`	が空（父
 hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	...(found || []).filter(b => !placed.has(b.dbId))		登録済みの兄弟が入らない
-hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	BirdDB.getAllBirds().map(b => BirdDB.calcView(b))	BirdDB.getAllBirds().map(b => BirdDB.withSeenLoci(b))	交配計算の 25% と違う
-hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	prob >= 0.5 && !cautions.length	prob >= 0.5	「最適ペア」と勧める
-hm-ui-calcview-lookalike	C25	bash scripts/js-check	birds.js	other ? [named, { ...named, ...other }] : [named]	[named]	planner 羽色だけの組
+hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	genetics.php	$calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex)	$calc->readRecord(['genotype' => $genotype, 'phenotype' => []], $sex)	交配計算の 25% と違う
+hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	p.probability >= 0.5 && !cautions.length	p.probability >= 0.5	「最適ペア」と勧める
 hm-ui-export-maps	C25	bash scripts/browser-test --flow '書き出しの名前'	birds.js	familyMaps: maps 	familyMaps: []	保存した家系図が入らない
 hm-ui-migrate-switch	C25	bash scripts/browser-test --flow '版の古い'	birds.js	        this._rememberMode(mode);\n        this._migrateStored();\n\n	        this._rememberMode(mode);\n\n	古い記録が直らない
 hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '版の古い'	birds.js	return this.withSnapshot(() => Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null);	return Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null;	何度も読み直す
@@ -188,4 +185,8 @@ hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.
 hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]
 hm-ui-csv-twice	C25	bash scripts/browser-test --flow '健康評価・推定'	index.php	    button.disabled = true;   // 待つ間に押しても	    // 待つ間に押しても	全件 CSV を何度も作る
 hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return 0.125;	\[js-health-numbers\]
-hm-health-copy	C13	bash scripts/js-check	guardian.js	if (nextGen > rule.limit) blocks.push	if (nextGen > 2) blocks.push	正本の上限を変えても、判定が変わらない
+hm-ui-plan-stale	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	    if (stamp() !== before) {	    if (false) {	前の目標の計画が出る
+hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ name: bird.name, id:	名前・コード・メモ・内部の番号をサーバーへ送る
+hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る
+hm-js-calc-back	C13	bash scripts/rule-lint	planner.js	    /** 計画を立てられない理由の符号	    calculateTargetProbability(m, f) { return 0; },\n    /** 計画を立てられない理由の符号	\[js-no-genetic-calc\]
+hm-ui-pair-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	                if (closed()) return;\n	\n	捨てた母が、あとから家系図に入る

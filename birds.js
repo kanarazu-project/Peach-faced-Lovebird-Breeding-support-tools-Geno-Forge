@@ -1683,55 +1683,6 @@ const BirdDB = {
     },
 
     /**
-     * 記録が「不明」でも、羽色の見た目から確定する座位（ルチノーの INO など。PEDIGREE_DATA.known。genetics.php が判定）を、
-     * その遺伝子型で読んだ個体（写し。記録は変えない）。交配計算と同じ読み方。繁殖計画と健康評価が使う。
-     * 以前は羽色だけで登録したルチノーの雌雄を、計画は「1世代では出ない」、健康評価は「INO どうしではない」と扱っていた
-     */
-    withSeenLoci(bird) {
-        const unknown = this.unknownLoci(bird) || [];
-        if (!unknown.length || typeof PedigreeGenerator === 'undefined') return bird;
-        const seen = unknown.map(l => [l, PedigreeGenerator.knownGenotype(bird.observed || {}, l, bird.sex)]).filter(([, g]) => g);
-        return seen.length ? this._readAs(bird, seen) : bird;
-    },
-
-    /** 「不明」の座位を、渡した遺伝子型 [[座位, 遺伝子型], …] で読んだ個体（写し。記録は変えない） */
-    _readAs(bird, seen) {
-        const unknown = this.unknownLoci(bird) || [], isHet = (l, g) => { const a = GenoData.alleles(l, g) || []; return a.length === 2 && a[0] !== a[1]; };
-        const genotype = { ...bird.genotype, ...Object.fromEntries(seen),
-            [GenoData.data().recordUnknownLoci]: unknown.filter(l => !seen.some(([s]) => s === l)) };
-        // ハプロタイプを持つ記録は、そちらが優先して読まれるので、そろえる
-        Object.entries(this.HAPLOTYPE_FIELDS).filter(([group, [first]]) => genotype[group] && genotype[group][first]).forEach(([group, fields]) => {
-            const mine = seen.filter(([l]) => GenoData.linkageGroupOf(l) === group);
-            const alleles = i => Object.fromEntries(mine.map(([l, g]) => [l, GenoData.alleles(l, g)[i]]));
-            genotype[group] = { ...genotype[group] };
-            fields.forEach((field, i) => { if (genotype[group][field]) genotype[group][field] = { ...genotype[group][field], ...alleles(i) }; });
-            // 読んだ座位がヘテロで、同じ組のほかの座位もヘテロ: どちらの染色体にあるかは分からない
-            if (mine.some(([l, g]) => isHet(l, g)) && GenoData.linkageLoci(group).filter(l => isHet(l, this.locusGenotype(genotype, l, bird.sex))).length > 1) genotype[this.PHASE_FLAGS[group]] = false;
-        });
-        return { ...bird, genotype };
-    },
-
-    /**
-     * 繁殖計画が確率の計算に使う読み方。交配計算（genetics.php の fillUnknownFromColour）と同じ: 「不明」の座位は、羽色の名前どおりに読む
-     * （ダークグリーンならダーク1因子、ドミナントパイドなら1因子）。読んだ座位は readAsNamed。もう一方の読み方とも取れる色
-     * （colourLookalikes）で記録からどちらとも決まらなければ、readings に2通りを等しい重みで持つ。
-     * 以前は、因子の数が決まらない座位を野生型と読み、見えている色を「出ない」と答えていた
-     */
-    calcView(bird) {
-        const seen = this.withSeenLoci(bird), unknown = this.unknownLoci(seen) || [], colour = bird.observed?.baseColor;
-        const named = unknown.length && colour ? GenoData.colorGenotype(colour, bird.sex) : null;
-        if (!named) return seen;
-        const wild = l => GenoData.wildGenotype(l, bird.sex), value = (reading, l) => GenoData.canonical(l, reading[l] || wild(l));
-        const other = (GenoData.data().colourLookalikes || {})[colour], both = other ? [named, { ...named, ...other }] : [named];
-        const fits = both.filter(r => Object.keys(other || {}).every(l => unknown.includes(l) || this.recordedGenotype(seen, l) === value(r, l)));
-        const readings = fits.length ? fits : [named];
-        const loci = unknown.filter(l => readings.some(r => !GenoData.isWild(l, value(r, l))));
-        if (!loci.length) return seen;
-        const views = readings.map(r => this._readAs(seen, loci.map(l => [l, value(r, l)])));
-        return { ...views[0], readAsNamed: loci, ...(views.length > 1 ? { readings: views } : {}) };
-    },
-
-    /**
      * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
      * 欄名・ハプロタイプ・旧形式の読み方は locusGenotype と同じ。家系図の入力欄と血統書が使う
      */
@@ -2505,21 +2456,6 @@ const BirdDB = {
     validatePedigree(currentBirdId, pedigree) {
         // 祖先と子孫を1羽引くたびに保存データを読み直さない（500羽・12世代で2,195回読み直し、保存が十数秒固まった）
         return this.withSnapshot(() => Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null);
-    },
-
-    /** 登録済みの2羽の子の近交係数と警告の段階。計算は BreedingValidator の1か所 */
-    calculateInbreedingCoefficient(sireId, damId) {
-        const sire = this.getBird(sireId), dam = this.getBird(damId);
-        if (!sire || !dam) return { coefficient: 0, warningLevel: { level: 'safe' } };
-        const ic = this.withSnapshot(() => BreedingValidator.calcInbreedingCoefficient(this.getBird(sireId), this.getBird(damId)));
-        const evaluation = BreedingValidator.evaluateInbreeding(ic);
-        return {
-            coefficient: ic,
-            warningLevel: {
-                level: evaluation.level === 'danger' ? 'critical' : evaluation.level === 'warning' ? 'high' : 'safe',
-                message: evaluation.message
-            }
-        };
     },
 
     saveBreedingResult(result) {

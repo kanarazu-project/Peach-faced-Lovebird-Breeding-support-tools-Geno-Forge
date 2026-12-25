@@ -1,40 +1,38 @@
 #!/usr/bin/env bash
-# JS が正本（genetics.php）の表を正しく引いているかを検査する。1件でも食い違えば NG・終了コード 1。
+# JS が正本（genetics.php）の表を正しく引いているか、サーバーの答えを正しく画面の計画にしているかを検査する。1件でも食い違えば NG・終了コード 1。
+# 組の評価（PairEvaluator）と繁殖計画（BreedingPlan）は PHP にだけある。検査の間 PHP を1つ動かしておき、infer.php と同じ計算を1件ずつ聞く。
 #   1. birds.js  calculatePhenotype: 全色 × オス/メスで、色の定義の遺伝子型から同じ色キーが返る
-#   2. guardian.js _getINOTypeName: パーブルーごとの INO 色が GENOTYPE_DATA.inoTypes と一致する
-#   3. planner.js  TARGET_REQUIREMENTS が GENOTYPE_DATA.targets そのものであり、isCompatibleSplit が ino と pld を区別する
+#   2. PairEvaluator: INO の系統の呼び名が、パーブルーごとに GENOTYPE_DATA.inoTypes と一致し、guardian.js がその色名で知らせる
+#   3. planner.js  TARGET_REQUIREMENTS が GENOTYPE_DATA.targets そのものである
 #   4. genodata.js 全座位の全表記で、canonical / isWild / wildGenotype が PHP の表と一致する
-#   7. planner.js  連鎖する組: 親のハプロタイプ（cis / trans）からの確率が PHP の calculateOffspring と一致し、相が不明なら cis と trans の平均になる
+#   7. BreedingPlan  連鎖する組: 親のハプロタイプ（cis / trans）からの確率が PHP の calculateOffspring と一致し、相が不明なら cis と trans の平均になる
 #   8. birds.js  登録画面の相（applyPhase）と記録の移行（migrateBird）: 選んだ相・旧い cis/trans の指定がハプロタイプに入り、
 #                 繁殖計画の確率が PHP と一致する。不明は未確定のまま。欄のキー（vio など）は座位キーへ移る
 #   9. birds.js  colorKeyOf: 遺伝子型（スプリット・表記違い・見た目が同じ遺伝子型を含む）の色キーが PHP の findColorKey と一致する
-#  10. planner.js  目標は見た目の完全一致: 色の定義どおりの親（連鎖する組に二重ヘテロを持たない）のランダムな組で、
+#  10. BreedingPlan  目標は見た目の完全一致: 色の定義どおりの親（連鎖する組に二重ヘテロを持たない）のランダムな組で、
 #                 目標の色の確率が PHP の calculateOffspring（色キー）と一致する。ルチノー × ルチノー → グリーンは 0
 #   6. birds.js  composeColorName: 定義に無い組み合わせの色名が PHP の generateColorName と一致する（日本語・英語）
 #  11. planner.js  多世代の計画（planMultiGeneration）: 「1世代で作出可能」は、目標の色の確率が 0 より大きいペアが実在するときだけ。
 #                 出ないときは 2 世代以上とし、最終世代の確率を出さない（作り物の数字を出さない）。「未保有」のアレルは手持ちのどの個体にも無く、
 #                 「手持ちにある」アレルはどれかの個体が持つ。記録の読み方は BirdDB.locusGenotype（Z の中にだけ書かれたアレルも読む）。
 #                 「不明」の座位は野生型と数えない: 仮定した確率には注意を添え、不足は「未保有」でなく「分からない」とする
-#  12. guardian.js 近交係数（calcInbreedingCoefficient）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
+#  12. PairEvaluator 近交係数（inbreeding）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
 #                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
 #  13. birds.js  記録の移行（migrateBird）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた旧い記録も、
 #                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
-#  14. planner.js  連鎖の助言（generateLinkageRecommendation）は、確率の計算と同じ相を言う: 相が確定した cis のオスには「Cis」、
-#                 trans のオスには「Trans」（確率は cis より低い）、相が未確定のオスには「相不明」（確率に幅が付く）。相が結果を変えない個体には何も言わない
+#  14. BreedingPlan  相: 同じ染色体に目標の変異がそろうオス（cis）は trans のオスより確率が高く、相が未確定ならその間の値に幅を添える
 #  16. birds.js    遺伝子型の短い表示（shortGenotype）が、全座位の変異を出し、不明・記録なしを野生型と言わない
 #   0. 検査の文脈は画面と同じ定数を持つ: index.php が注入する定数のうち、読み込む JS（genodata・guardian・birds・planner）が
 #                 参照するものは、すべてこの検査の文脈にも入っている（定数が無いために眠る分岐を、検査が見逃さないように）
-#  15. planner.js  確率の表示（_pct）が PHP の GeneticsCalculator::displayPercent と同じ文字列を返す（0 より大きい値を 0.0 と書かない）
-#   5. planner.js  calculateTargetProbability が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
+#   5. BreedingPlan  組の確率が、色の定義どおりの親の交配で PHP の calculateOffspring と同じ確率を返す
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
-tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
 php -r 'require "version.php"; require "genetics.php"; echo json_encode(["APP_VERSION" => APP_VERSION, "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false),
-  "PCT_CASES" => array_map(fn($p) => [$p, GeneticsCalculator::displayPercent($p * 100)], [0, 1e-13, 0.000488, 0.0004999, 0.0005, 0.00051, 0.1194, 0.5, 0.9994, 0.9995, 0.99999, 1 - 1e-13, 1]),
   "COLOUR_ONLY" => (function () {
     $calc = new GeneticsCalculator(); $unknown = json_encode([AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]); $out = [];
     foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach ([$c, "green"] as $mate) {
@@ -44,7 +42,6 @@ php -r 'require "version.php"; require "genetics.php"; echo json_encode(["APP_VE
     }
     return $out;
   })(),
-  "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
   "LINK_CASES" => array_map(function ($c) {
     [$name, $target, $male, $female] = $c; $in = ["no_filter" => 1];
     foreach (["f" => $male, "m" => $female] as $pre => $g) foreach ($g as $k => $v) $in[$pre . "_" . $k] = $v;
@@ -108,14 +105,74 @@ php -r 'require "version.php"; require "genetics.php"; echo json_encode(["APP_VE
     return array_map(fn($g) => [$g, AgapornisLoci::findColorKey($g)], $cases);
   })()]);' > "$tmp" \
   || { echo "NG   js-check: PHP 側の出力に失敗"; exit 1; }
-exec node - "$tmp" "$root" <<'JS'
+# 1行に1つの問い（JSON）を受けて、1行で答える
+cat > "$work/ask.php" <<'PHP'
+<?php
+require 'genetics.php';
+// 交配計算（calculateOffspring）で、2つの記録から目標の色の子が出る確率。繁殖計画とは別の道筋の答え
+$target = function (array $m, array $f, string $key): float {
+    $in = ['f_mode' => 'fromdb', 'm_mode' => 'fromdb', 'phenotype_only' => 1];
+    foreach (['f' => $m, 'm' => $f] as $side => $b) {
+        $in[$side . '_db_genotype'] = json_encode($b['genotype'] ?: ['parblue' => '++']);
+        foreach (['baseColor', 'darkness'] as $k) $in[$side . '_db_' . $k] = $b['observed'][$k] ?? '';
+    }
+    $r = (new GeneticsCalculator())->calculateOffspring($in);
+    if (!empty($r['errors'])) throw new Exception('交配計算: ' . json_encode($r['errors'], JSON_UNESCAPED_UNICODE));
+    $p = 0.0;
+    foreach ($r['phenotype'] as $x) if ($x['colorKey'] === $key) $p += $x['probability'];
+    return $p;
+};
+while (($line = fgets(STDIN)) !== false) {
+    set_time_limit(60);   // 終わらない計算で、検査ごと止まらないように
+    $q = json_decode($line, true);
+    $birds = $q['birds'] ?? [];
+    $of = array_column($birds, null, 'id');
+    try {
+        switch ($q['action']) {
+            case 'pair': $a = ['success' => true] + (new PairEvaluator($birds))->evaluate($q['sire'], $q['dam'], $q['mode'] !== 'fact'); break;
+            case 'plan': $a = ['success' => true] + (new BreedingPlan($birds, $q['targetKey']))->make(); break;
+            case 'f': $e = new PairEvaluator($birds); $a = array_map(fn($p) => $e->inbreeding($p[0], $p[1]), $q['pairs']); break;
+            case 'shared': $e = new PairEvaluator($birds); $a = array_map(fn($p) => $e->inbreedingOf($p[0], $p[1]), $q['pairs']); break;
+            case 'offspring': $e = new PairEvaluator($birds); $a = array_map(fn($p) => $e->offspringInbreeding($p[0], $p[1]), $q['pairs']); break;
+            case 'health': $a = array_map(fn($p) => PairEvaluator::health($p[0], $p[1], $p[2]), $q['pairs']); break;
+            case 'traits': $a = array_map(fn($b) => PairEvaluator::healthTraits($b), $birds); break;
+            case 'cross': $a = $target($q['sire'], $q['dam'], $q['targetKey']); break;
+        }
+    } catch (Throwable $e) { $a = ['success' => false, 'error' => $e->getMessage()]; }
+    echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION), "\n";
+}
+PHP
+mkfifo "$work/in" "$work/out"
+php "$work/ask.php" < "$work/in" > "$work/out" & asker=$!
+trap 'kill "$asker" 2>/dev/null; rm -rf "$work"' EXIT
+node - "$tmp" "$root" "$work" <<'JS'
+(async () => {
 const fs = require('fs'), vm = require('vm');
 const consts = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), root = process.argv[3];
-const ctx = { ...consts, window: { T: {} }, document: { getElementById() { return null; } },
+const toPhp = fs.openSync(process.argv[4] + '/in', 'w'), fromPhp = fs.openSync(process.argv[4] + '/out', 'r');
+let rest = Buffer.alloc(0);
+const ask = q => {
+  let line = Buffer.from(JSON.stringify(q) + '\n');
+  while (line.length) line = line.subarray(fs.writeSync(toPhp, line));
+  for (;;) {
+    const i = rest.indexOf(10);
+    if (i >= 0) { const a = JSON.parse(rest.subarray(0, i)); rest = rest.subarray(i + 1); if (a && a.success === false) throw new Error(a.error); return a; }
+    const b = Buffer.alloc(1 << 16), k = fs.readSync(fromPhp, b);
+    if (!k) throw new Error('PHP が途中で止まった');
+    rest = Buffer.concat([rest, b.subarray(0, k)]);
+  }
+};
+const ctx = { ...consts, askServer: async body => ask(JSON.parse(body)), keyToLabel: k => k, window: { T: {} }, document: { getElementById() { return null; } },
               console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
 for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
-vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$H = HealthGuardian; this.$P = BreedingPlanner; this.$C = PedigreeGenerator;', ctx);
+vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this.$P = BreedingPlanner; this.$C = PedigreeGenerator;', ctx);
+// 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
+const two = (m, f, targetKey) => { const as = (b, id) => ({ observed: {}, pedigree: {}, ...b, id });
+  const a = ask({ action: 'plan', targetKey, birds: [as(m, 'm'), as(f, 'f')] }), p = a.pairs[0]; return a.oneGeneration ? { mean: p.probability, range: p.range } : { mean: 0, range: null }; };
+const F1 = (birds, a, b) => ask({ action: 'f', birds, pairs: [[a, b]] })[0];
+const healthOf = (a, b, f = 0) => ask({ action: 'health', pairs: [[a, b, f]] })[0];
+const codes = list => list.map(x => (x.lineage ? x.lineage + ':' : '') + x.rule).join();
 const D = consts.GENOTYPE_DATA, ng = []; let n = 0;
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
 // 0. 検査の文脈は画面と同じ定数を持つ（T は言語ごとの辞書で、文脈は window.T を持つ）
@@ -130,82 +187,84 @@ for (const color of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male',
   const got = ctx.$B.calculatePhenotype(ctx.$G.colorGenotype(color, sex), sex, null);
   check(got === color, `birds.calculatePhenotype ${color}/${sex}: ${got}`);
 }
-for (const [pb, color] of D.inoTypes) check(ctx.$H._getINOTypeName({ parblue: pb }, { parblue: pb }) === color, `guardian._getINOTypeName ${pb}: expected ${color}`);
-// 2b. guardian.js の健康の規則は、記録の形（座位ごとの欄・連鎖する組のハプロタイプだけ）によらず同じ結果を出す。
-//     デモの全個体について、記録をそのまま渡したときと、座位ごとの欄にそろえて渡したときで、世代制限・健康スコア・更新の要否が一致する。
+for (const [pb, color] of D.inoTypes) {
+  const b = sex => ({ sex, inbreedingGen: 2, genotype: { ...ctx.$G.colorGenotype('lutino', sex), parblue: pb } }), h = healthOf(b('male'), b('female')), text = ctx.$J._health(h).blocks[0];
+  check(h.blocks[0]?.colour === color && text.message.includes(color), `INO の系統の呼び名 ${pb}: ${JSON.stringify(h.blocks[0])}（${color}）`);
+}
+// 2b. 健康の規則は、記録の形（座位ごとの欄・連鎖する組のハプロタイプだけ）によらず同じ結果を出す。
+//     デモの全個体について、記録をそのまま渡したときと、座位ごとの欄にそろえて渡したときで、世代制限・スプリットの数が一致する。
 //     INO を Z の中にだけ持つ個体どうし（次の世代が制限以上）には、INO の世代制限が実際に出る
 {
   const demo = ctx.$B.generateDemoBirds();
   const flat = b => { const c = JSON.parse(JSON.stringify(b)); for (const l of Object.keys(D.loci)) c.genotype[l] = ctx.$B.locusGenotype(b.genotype, l, b.sex); return c; };
-  const sig = r => JSON.stringify([r.canBreed, r.riskLevel, (r.blocks || []).map(x => x.type), (r.warnings || []).map(x => x.type)]);
+  const sig = r => JSON.stringify(r);
   const hasIno = b => ctx.$G.mutantAlleles('ino', ctx.$B.locusGenotype(b.genotype, 'ino', b.sex)).includes('ino');
   let pairs = 0, inoPairs = 0, storeOnly = 0;
   for (const b of demo) {
     if (b.genotype.ino === undefined && hasIno(b)) storeOnly++;
-    check(ctx.$H.calculateHealthScore(b) === ctx.$H.calculateHealthScore(flat(b)), `guardian.calculateHealthScore ${b.name}: 記録の形で値が変わる`);
-    check(JSON.stringify(ctx.$H.needsRefresh(b)) === JSON.stringify(ctx.$H.needsRefresh(flat(b))), `guardian.needsRefresh ${b.name}: 記録の形で値が変わる`);
+    check(sig(ask({ action: 'traits', birds: [b] })) === sig(ask({ action: 'traits', birds: [flat(b)] })), `健康の性質 ${b.name}: 記録の形で値が変わる`);
   }
   const males = demo.filter(b => b.sex === 'male'), females = demo.filter(b => b.sex === 'female');
   for (const m of males) for (const f of females) {
-    const r = ctx.$H.evaluateHealth(m, f, 0); pairs++;
-    check(sig(r) === sig(ctx.$H.evaluateHealth(flat(m), flat(f), 0)), `guardian.evaluateHealth ${m.name} × ${f.name}: 記録の形で結果が変わる`);
+    const r = healthOf(m, f); pairs++;
+    check(sig(r) === sig(healthOf(flat(m), flat(f))), `健康の規則 ${m.name} × ${f.name}: 記録の形で結果が変わる`);
     if (hasIno(m) && hasIno(f) && Math.max(m.inbreedingGen || 0, f.inbreedingGen || 0) + 1 >= 2) {
       inoPairs++;
-      check((r.blocks || []).some(x => x.type === 'INO_LIMIT_EXCEEDED') || (r.warnings || []).some(x => /INO/.test(x.type)), `guardian.evaluateHealth ${m.name} × ${f.name}: INO を持つ個体どうしなのに INO の世代制限が出ない`);
+      check([...r.blocks, ...r.warnings].some(x => x.lineage === 'ino'), `健康の規則 ${m.name} × ${f.name}: INO を持つ個体どうしなのに INO の世代制限が出ない`);
     }
   }
   check(storeOnly > 0 && inoPairs > 0 && pairs > 100, `guardian: 照合の対象が足りない（Z の中にだけ ino を持つ個体 ${storeOnly}、INO どうしの組 ${inoPairs}、組 ${pairs}）`);
 }
-// 健康と近交の規則は正本（genetics.php の HEALTH_RULES）から引く: 渡す表の値を変えると、判定も同じだけ動く（JS に数字の写しが無い）
+// 健康と近交の規則: 上限の数字どおりに止まり、画面の文が符号ごとに出る（訳の無い項目・undefined が出ない）
 {
-  const H = vm.runInContext('HealthGuardian', ctx), V = vm.runInContext('BreedingValidator', ctx), keep = D.health;
-  const bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: vm.runInContext('GenoData', ctx).colorGenotype(colour, sex) });
-  const blocked = (colour, gen, F = 0) => H.evaluateHealth(bird(colour, 'male', gen), bird(colour, 'female', gen), F).blocks.map(b => b.type).join();
-  for (const [key, colour, code] of [['ino', 'lutino', 'INO'], ['pallid', 'pallid_green', 'PALLID'], ['fallow', 'fallow_pale_green', 'FALLOW'], ['fallow', 'fallow_bronze_green', 'FALLOW']]) {
-    const limit = keep.lineages[key].limit;
-    check(blocked(colour, limit) === `${code}_LIMIT_EXCEEDED` && blocked(colour, limit - 1) === '', `健康の規則 ${colour}: ${limit} 世代の上限で止まらない`);
-    D.health = { ...keep, lineages: { ...keep.lineages, [key]: { ...keep.lineages[key], limit: limit + 2 } } };
-    check(blocked(colour, limit) === '' && blocked(colour, limit + 1) === '' && blocked(colour, limit + 2) === `${code}_LIMIT_EXCEEDED`, `健康の規則 ${colour}: 正本の上限を変えても、判定が変わらない`);
-    D.health = keep;
+  const rules = D.health, bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: ctx.$G.colorGenotype(colour, sex) }), seen = new Set();
+  const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J._health(h);
+    for (const x of [...text.blocks, ...text.warnings, ...text.risks]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
+    check(!!text.summary && !!text.riskStyle.label, `健康の見出し ${colour}: ${text.summary}`); return h; };
+  for (const [key, colour] of [['ino', 'lutino'], ['pallid', 'pallid_green'], ['fallow', 'fallow_pale_green'], ['fallow', 'fallow_bronze_green']]) {
+    const limit = rules.lineages[key].limit;
+    check(codes(run(colour, limit).blocks) === `${key}:lineage_exceeded` && codes(run(colour, limit - 1).blocks) === '' && codes(run(colour, limit - 1).warnings).includes(`${key}:lineage_limit`) && codes(run(colour, limit - 2).warnings) === '',
+      `健康の規則 ${colour}: ${limit} 世代の上限で止まらない`);
   }
-  const levels = () => [0.05, 0.1, 0.2, 0.3].map(f => V.evaluateInbreeding(f).level + ':' + H.evaluateHealth(bird('green', 'male', 0), bird('green', 'female', 0), f).riskLevel).join();
-  check(levels() === 'ok:safe,ok:moderate,warning:high,danger:critical' && ctx.$P.INBREEDING_THRESHOLD === keep.inbreeding.high, `近交係数の区切り: ${levels()}`);
-  D.health = { ...keep, inbreeding: { critical: 0.9, high: 0.8, moderate: 0.7 } };
-  check(levels() === 'ok:safe,ok:safe,ok:safe,ok:safe' && ctx.$P.INBREEDING_THRESHOLD === 0.8, `近交係数の区切り: 正本を変えても、判定が変わらない（${levels()}）`);
-  D.health = keep;
+  check(codes(run('olive', 0).warnings) === 'double_factor' && codes(run('darkgreen', 0).warnings) === '', '健康の規則: ダーク2因子どうしの注意');
+  const { critical, high, moderate } = rules.inbreeding, levels = [moderate - 0.01, moderate, high, critical].map(f => run('green', 0, f).riskLevel).join();
+  check(levels === 'safe,moderate,high,critical', `近交係数の区切り: ${levels}`);
+  check(codes(run('green', rules.general.limit - 1).risks) === 'general_limit' && codes(run('green', rules.general.limit - 2).risks) === '', '健康の規則: 系統によらない世代の上限');
+  // 羽色だけで登録したパリッドどうし: 因子の数が決まらなくても、見えている変異は持つと読む
+  const only = sex => ({ sex, inbreedingGen: 2, observed: { baseColor: 'pallid_green' }, genotype: { [D.recordUnknownLoci]: Object.keys(D.loci) } });
+  check(codes(healthOf(only('male'), only('female')).blocks) === 'pallid:lineage_exceeded', '健康の規則: 羽色だけで登録したパリッドどうしの上限が効かない');
+  check(['f_moderate', 'f_high', 'f_critical', 'general_limit', 'double_factor', 'lineage_limit', 'lineage_exceeded'].every(c => seen.has(c)), `健康の文: 照合した符号が足りない（${[...seen]}）`);
 }
 check(ctx.$P.TARGET_REQUIREMENTS === D.targets, 'planner.TARGET_REQUIREMENTS is not GENOTYPE_DATA.targets');
-check(ctx.$P.isCompatibleSplit('+pld', ['pldpld', 'pldW'], 'ino') === true, 'planner.isCompatibleSplit +pld vs pallid');
-check(ctx.$P.isCompatibleSplit('+ino', ['pldpld', 'pldW'], 'ino') === false, 'planner.isCompatibleSplit +ino vs pallid');
 for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {
   const bird = (c, sex) => ({ sex, genotype: ctx.$G.colorGenotype(c, sex) });
-  const got = ctx.$P.calculateTargetProbability(bird(mc, 'male'), bird(fc, 'female'), D.targets[target]);
-  check(Math.abs(got - expected) < 1e-9, `planner.calculateTargetProbability ${target} from ${mc} x ${fc}: ${got} (PHP ${expected})`);
+  const got = two(bird(mc, 'male'), bird(fc, 'female'), target).mean;
+  check(Math.abs(got - expected) < 1e-9, `計画の確率 ${target} from ${mc} x ${fc}: ${got} (PHP ${expected})`);
 }
 const linkBird = (sex, g) => ({ sex, genotype: JSON.parse(JSON.stringify(g)) });
 const linkGot = {};
 for (const [name, target, male, female, expected] of consts.LINK_CASES) {
-  const got = ctx.$P.calculateTargetProbability(linkBird('male', male), linkBird('female', female), D.targets[target]);
+  const got = two(linkBird('male', male), linkBird('female', female.autosomal_1 ? female : { parblue: ctx.$G.wildGenotype('parblue') }), target).mean;
   linkGot[name] = got;
   check(Math.abs(got - expected) < 1e-9, `planner linkage ${name} (${target}): ${got} (PHP ${expected})`);
 }
 // 相が不明（旧形式の座位ごとの遺伝子型）なら cis と trans の平均、幅は両者
-if (typeof ctx.$P.calculateTargetProbabilityDetail !== 'function') check(false, 'planner.calculateTargetProbabilityDetail is missing');
-else {
-  const d = ctx.$P.calculateTargetProbabilityDetail(linkBird('male', { cinnamon: '+cin', opaline: '+op' }), linkBird('female', {}), D.targets.opaline_cinnamon_green);
+const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parblue') } }, shown = p => (p * 100).toFixed(1);
+{
+  const d = two(linkBird('male', { cinnamon: '+cin', opaline: '+op' }), wildHen, 'opaline_cinnamon_green');
   const lo = Math.min(linkGot['cin-op cis'], linkGot['cin-op trans']), hi = Math.max(linkGot['cin-op cis'], linkGot['cin-op trans']);
-  check(d.phaseUnknown && Math.abs(d.mean - (lo + hi) / 2) < 1e-9 && Math.abs(d.min - lo) < 1e-9 && Math.abs(d.max - hi) < 1e-9,
+  check(!!d.range && Math.abs(d.mean - (lo + hi) / 2) < 1e-9 && d.range[0] === shown(lo) && d.range[1] === shown(hi),
     `planner linkage phase unknown: ${JSON.stringify(d)} (cis/trans ${lo}/${hi})`);
-  const k = ctx.$P.calculateTargetProbabilityDetail(linkBird('male', consts.LINK_CASES[0][2]), linkBird('female', {}), D.targets.opaline_cinnamon_green);
-  check(!k.phaseUnknown, 'planner linkage: recorded haplotypes count as known phase');
+  const k = two(linkBird('male', consts.LINK_CASES[0][2]), wildHen, 'opaline_cinnamon_green');
+  check(!k.range, 'planner linkage: recorded haplotypes count as known phase');
 }
 {
-  const G = ctx.$G, B = ctx.$B, P = ctx.$P;
+  const G = ctx.$G, B = ctx.$B;
   const cinC = G.carrier('cinnamon', G.colorGenotype('cinnamon_green', 'male').cinnamon);
   const opC = G.carrier('opaline', G.colorGenotype('opaline_green', 'male').opaline);
-  const oc = D.targets.opaline_cinnamon_green, hen = { sex: 'female', genotype: {} };
+  const oc = 'opaline_cinnamon_green';
   const cis = linkGot['cin-op cis'], trans = linkGot['cin-op trans'];
-  const prob = g => P.calculateTargetProbabilityDetail({ sex: 'male', genotype: g }, hen, oc);
+  const prob = g => two({ sex: 'male', genotype: g }, wildHen, oc);
   // 登録画面: 並べ方を選ぶと確定、不明なら未確定
   const arr = G.phaseArrangements('Z_linked', B.linkedPairs({ cinnamon: cinC, opaline: opC }, 'Z_linked', 'male').pairs);
   const label = i => B.phaseArrangementLabel('Z_linked', arr[i]);
@@ -214,16 +273,16 @@ else {
   for (const [name, choice, expect] of [['cis', cisIdx, cis], ['trans', transIdx, trans]]) {
     const g = B.applyPhase({ cinnamon: cinC, opaline: opC }, 'male', { Z_linked: choice });
     const d = prob(g);
-    check(g.phase_known === true && !d.phaseUnknown && Math.abs(d.mean - expect) < 1e-9, `applyPhase ${name}: ${JSON.stringify(d)} (PHP ${expect})`);
+    check(g.phase_known === true && !d.range && Math.abs(d.mean - expect) < 1e-9, `applyPhase ${name}: ${JSON.stringify(d)} (PHP ${expect})`);
   }
   const gu = B.applyPhase({ cinnamon: cinC, opaline: opC }, 'male', { Z_linked: null });
   const du = prob(gu);
-  check(gu.phase_known === false && du.phaseUnknown && Math.abs(du.mean - (cis + trans) / 2) < 1e-9, `applyPhase unknown: ${JSON.stringify(du)}`);
+  check(gu.phase_known === false && !!du.range && Math.abs(du.mean - (cis + trans) / 2) < 1e-9, `applyPhase unknown: ${JSON.stringify(du)}`);
   // 記録の移行: 旧形式（欄のキー op・cin）と旧い相の指定
   const legacy = phase => B.migrateBird({ sex: 'male', phase, observed: { baseColor: 'green' }, pedigree: {}, genotype: { cin: cinC, op: opC } });
   for (const [phase, expect, unknown] of [['cis_pld_cin', cis, false], ['trans_pld_cin', trans, false], ['independent', (cis + trans) / 2, true]]) {
     const bird = legacy(phase), d = prob(bird.genotype);
-    check(d.phaseUnknown === unknown && Math.abs(d.mean - expect) < 1e-9 && bird.genotype.phase_known === !unknown,
+    check(!!d.range === unknown && Math.abs(d.mean - expect) < 1e-9 && bird.genotype.phase_known === !unknown,
       `migrateBird phase ${phase}: ${JSON.stringify(d)} known=${bird.genotype.phase_known} (expected ${expect})`);
   }
   const darkC = G.colorGenotype('darkgreen', 'male').dark, aqC = G.carrier('parblue', G.colorGenotype('aqua', 'male').parblue);
@@ -233,7 +292,7 @@ else {
   const keyed = B.migrateBird({ sex: 'male', observed: { baseColor: 'green' }, pedigree: {}, genotype: { Z_linked: { Z1: {}, Z2: {} }, violet: G.wildGenotype('violet'), vio: vC.violet || G.carrier('violet', 'VV') } });
   check(keyed.genotype.vio === undefined && !G.isWild('violet', keyed.genotype.violet), `migrateBird: form key vio moved to violet (${JSON.stringify(keyed.genotype.violet)})`);
 }
-// 11. 多世代の計画: 言い切ること（1世代で出る・未保有・手持ちにある）が、交配表の実計算と手持ちの記録に合う
+// 11. 多世代の計画: 言い切ること（1世代で出る・未保有・手持ちにある）が、交配計算（calculateOffspring）と手持ちの記録に合う
 {
   const G = ctx.$G, B = ctx.$B, P = ctx.$P;
   const keep = [B.getAllBirds, B.getBird];
@@ -241,7 +300,9 @@ else {
   // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
   const unknownAt = (b, locus) => (B.unknownLoci(b) || []).includes(locus);
   const holds = (stock, locus, allele) => stock.some(b => !unknownAt(b, locus) && (G.alleles(locus, read(b, locus)) || []).includes(allele));
+  const crossed = (m, f, targetKey) => ask({ action: 'cross', sire: m, dam: f, targetKey });
   const tally = { cautioned: 0, unknownStatus: 0, seen: 0 };
+  // 羽色の名前の遺伝子型に変異のある座位は、「不明」でもその羽色どおりに読む（因子の数が2通りに取れる色も、見えている変異は持つ）
   // 「不明」の座位のうち羽色の見た目から確定するものは、計画もその遺伝子型で読む。確定するかは PHP の表（PEDIGREE_DATA）から、ここで直接引く
   const seenView = b => {
     const key = D.recordUnknownLoci, unknown = b.genotype[key], colour = (b.observed || {}).baseColor, table = consts.PEDIGREE_DATA;
@@ -256,26 +317,30 @@ else {
       if (store) out.genotype[group] = Object.fromEntries(Object.entries(store).map(([f, h], i) => [f, h && { ...h, [l]: G.alleles(l, g)[i] }]));
       tally.seen++;
       return false;
+    }).filter(l => {
+      const named = [G.colorGenotype(colour, sx)[l], (D.colourLookalikes[colour] || {})[l]].filter(g => g && !G.isWild(l, g));
+      if (named.length) out.genotype[l] = named[0];
+      return !named.length;
     });
     return out;
   };
-  const verify = (title, records, targetKey) => {
+  const verify = async (title, records, targetKey) => {
     B.getAllBirds = () => records; B.getBird = id => records.find(b => b.id === id) || null;
-    const stock = records.map(seenView);
-    const target = D.targets[targetKey], plan = P.planMultiGeneration(targetKey);
-    const males = stock.filter(b => b.sex === 'male'), females = stock.filter(b => b.sex === 'female');
-    const best = Math.max(0, ...males.flatMap(m => females.map(f => P.calculateTargetProbability(m, f, target))));
+    const stock = records.map(seenView), viewOf = b => stock[records.indexOf(b)];
+    const target = D.targets[targetKey], plan = await P.planMultiGeneration(targetKey);
+    const males = records.filter(b => b.sex === 'male'), females = records.filter(b => b.sex === 'female');
+    const best = Math.max(0, ...males.flatMap(m => females.map(f => crossed(m, f, targetKey))));
     if (plan.error) { check(plan.generations === undefined, `${title}: 誤りの返り値に計画が載っている`); return null; }
     const a = plan.analysis, final = plan.generations.find(g => g.genNumber === 1);
     check(a.canProduceInOneGen === (best > 0), `${title}: 1世代で出る=${a.canProduceInOneGen}、実際のペアの最大の確率 ${best}`);
     check(!!final && final.pairings.length > 0, `${title}: 最終世代が無い`);
     if (best > 0) {
       check(plan.totalGenerations === 1 && a.missing.length === 0, `${title}: 1世代で出るのに 不足 ${JSON.stringify(a.missing.map(m => m.locus))}・世代数 ${plan.totalGenerations}`);
-      for (const p of (final || {}).pairings || []) check(!p.male.isPlanned && p.probability > 0 && Math.abs(p.probability - P.calculateTargetProbability(p.male, p.female, target)) < 1e-9,
+      for (const p of (final || {}).pairings || []) check(!p.male.isPlanned && p.probability > 0 && Math.abs(p.probability - crossed(p.male, p.female, targetKey)) < 1e-9,
         `${title}: 最終世代のペア ${p.male.name} × ${p.female.name} の確率 ${p.probability} が実計算と違う`);
       // 「不明」の座位を野生型と仮定した確率には、そのことが添えてある（Unknown ≠ Wild Type）
       for (const p of (final || {}).pairings || []) {
-        const expect = Object.keys(target.allowed).filter(l => unknownAt(p.male, l) || unknownAt(p.female, l));
+        const expect = Object.keys(target.allowed).filter(l => unknownAt(viewOf(p.male), l) || unknownAt(viewOf(p.female), l));
         if (expect.length) tally.cautioned++;
         check(JSON.stringify(p.assumesUnknown) === JSON.stringify(expect) && (expect.length === 0) === !/⚠.*(unknown|不明)/i.test(p.recommendation),
           `${title}: ペア ${p.male.name} × ${p.female.name} の「不明」の座位 ${JSON.stringify(expect)} に対し、注意 ${JSON.stringify(p.assumesUnknown)}・文言「${p.recommendation}」`);
@@ -302,40 +367,40 @@ else {
   const colorOf = b => B.colorKeyOf(Object.fromEntries(Object.keys(D.loci).map(l => [l, read(b, l)])));
   const basics = Object.keys(D.targets).filter(k => D.targets[k].tier === 1);
   let stocks = 0, oneGen = 0, absent = 0, inStock = 0;
-  males.forEach((m, i) => {
+  for (const [i, m] of males.entries()) {
     const f = females[(i * 7 + 3) % females.length], m2 = males[(i * 5 + 1) % males.length], f2 = females[(i * 11 + 2) % females.length];
     for (const stock of [[m, f], [m, m2, f, f2]]) for (const t of new Set([colorOf(m), colorOf(f), colorOf(f2), basics[(i * 13) % basics.length], basics[(i * 29 + 7) % basics.length]])) {
       if (!D.targets[t]) continue;
-      const plan = verify(`planner 計画 [${stock.map(b => b.name).join(', ')}] → ${t}`, stock, t);
+      const plan = await verify(`planner 計画 [${stock.map(b => b.name).join(', ')}] → ${t}`, stock, t);
       if (!plan) continue;
       stocks++; if (plan.analysis.canProduceInOneGen) oneGen++;
       for (const x of plan.analysis.missing) x.status === 'absent' ? absent++ : inStock++;
     }
-  });
+  }
   check(stocks > 200 && oneGen > 20 && absent > 20 && inStock > 20, `planner 計画: 照合の対象が足りない（${stocks} 件、1世代 ${oneGen}、未保有 ${absent}、手持ちにある ${inStock}）`);
   // 決まった例（色の定義の遺伝子型から作る）
   const bird = (id, sex, color) => ({ id, name: id, sex, genotype: G.colorGenotype(color, sex), observed: { baseColor: color }, pedigree: {} });
-  const one = (title, stock, t, expect) => {
-    const plan = verify('planner 計画 ' + title, stock, t);
+  const one = async (title, stock, t, expect) => {
+    const plan = await verify('planner 計画 ' + title, stock, t);
     const got = plan ? [plan.analysis.canProduceInOneGen, plan.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',')] : ['error'];
     check(JSON.stringify(got) === JSON.stringify(expect), `planner 計画 ${title}: ${JSON.stringify(got)}（期待 ${JSON.stringify(expect)}）`);
   };
-  one('ルチノーのメス × グリーンのオス → ルチノー', [bird('m', 'male', 'green'), bird('f', 'female', 'lutino')], 'lutino', [false, 'ino:needs_generation']);
-  one('ルチノーのオス × グリーンのメス → ルチノー', [bird('m', 'male', 'lutino'), bird('f', 'female', 'green')], 'lutino', [true, '']);
-  one('アクアのオス × グリーンのメス → ターコイズ', [bird('m', 'male', 'aqua'), bird('f', 'female', 'green')], 'turquoise', [false, 'parblue:absent']);
-  one('アクア × アクア → アクア', [bird('m', 'male', 'aqua'), bird('f', 'female', 'aqua')], 'aqua', [true, '']);
-  one('オリーブ × オリーブ → ダークグリーン', [bird('m', 'male', 'olive'), bird('f', 'female', 'olive')], 'darkgreen', [false, 'dark:absent']);
-  one('オパーリンのオス × シナモンのメス → オパーリンシナモン', [bird('m', 'male', 'opaline_green'), bird('f', 'female', 'cinnamon_green')], 'opaline_cinnamon_green', [false, 'cinnamon:needs_generation']);
+  await one('ルチノーのメス × グリーンのオス → ルチノー', [bird('m', 'male', 'green'), bird('f', 'female', 'lutino')], 'lutino', [false, 'ino:needs_generation']);
+  await one('ルチノーのオス × グリーンのメス → ルチノー', [bird('m', 'male', 'lutino'), bird('f', 'female', 'green')], 'lutino', [true, '']);
+  await one('アクアのオス × グリーンのメス → ターコイズ', [bird('m', 'male', 'aqua'), bird('f', 'female', 'green')], 'turquoise', [false, 'parblue:absent']);
+  await one('アクア × アクア → アクア', [bird('m', 'male', 'aqua'), bird('f', 'female', 'aqua')], 'aqua', [true, '']);
+  await one('オリーブ × オリーブ → ダークグリーン', [bird('m', 'male', 'olive'), bird('f', 'female', 'olive')], 'darkgreen', [false, 'dark:absent']);
+  await one('オパーリンのオス × シナモンのメス → オパーリンシナモン', [bird('m', 'male', 'opaline_green'), bird('f', 'female', 'cinnamon_green')], 'opaline_cinnamon_green', [false, 'cinnamon:needs_generation']);
   // 「不明」の座位: 野生型と仮定した確率には注意を添え、無いとは言わない
   {
     const key = D.recordUnknownLoci, hide = ['parblue', 'ino', 'opaline'];
-    const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...b.genotype, [key]: hide }; return b; };
+    const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...Object.fromEntries(Object.keys(D.loci).map(l => [l, G.wildGenotype(l, sex)])), ...b.genotype, [key]: hide }; return b; };
     const stock = [u('m', 'male'), u('f', 'female')];
-    const green = verify('planner 計画 不明の座位を持つグリーンどうし → グリーン', stock, 'green');
+    const green = await verify('planner 計画 不明の座位を持つグリーンどうし → グリーン', stock, 'green');
     const top = green && green.generations[0].pairings[0];
     check(!!top && hide.every(l => (top.assumesUnknown || []).includes(l)) && !/🌟/.test(top.recommendation),
       `planner 計画 不明の座位: グリーンどうしの確率 ${top && top.probability} に、注意 ${top && JSON.stringify(top.assumesUnknown)}・文言「${top && top.recommendation}」`);
-    const aqua = verify('planner 計画 不明の座位を持つグリーンどうし → アクア', stock, 'aqua');
+    const aqua = await verify('planner 計画 不明の座位を持つグリーンどうし → アクア', stock, 'aqua');
     const st = aqua && aqua.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',');
     check(st === 'parblue:unknown', `planner 計画 不明の座位: アクアの不足は ${st}（期待 parblue:unknown。「未保有」と言い切らない）`);
   }
@@ -343,17 +408,17 @@ else {
   {
     const u = (id, sex, gen) => ({ ...bird(id, sex, 'lutino'), inbreedingGen: gen, genotype: { ...Object.fromEntries(Object.keys(D.loci).map(l => [l, G.wildGenotype(l, sex)])), [D.recordUnknownLoci]: Object.keys(D.loci) } });
     const stock = [u('m', 'male', 0), u('f', 'female', 0)], before = JSON.stringify(stock);
-    one('羽色だけで登録したルチノーの雌雄 → ルチノー', stock, 'lutino', [true, '']);
+    await one('羽色だけで登録したルチノーの雌雄 → ルチノー', stock, 'lutino', [true, '']);
     check(JSON.stringify(stock) === before, 'planner 計画 羽色だけの登録: 計画が記録を書き換える');
-    const H = vm.runInContext('HealthGuardian', ctx), late = H.evaluateHealth(u('m', 'male', 2), u('f', 'female', 2), 0);
-    check(late.blocks.some(b => b.type === 'INO_LIMIT_EXCEEDED'), `健康評価 羽色だけで登録したルチノーどうし（近親2世代）: INO の上限が効かない（${JSON.stringify(late.blocks.map(b => b.type))}）`);
+    const late = healthOf(u('m', 'male', 2), u('f', 'female', 2));
+    check(codes(late.blocks) === 'ino:lineage_exceeded', `健康評価 羽色だけで登録したルチノーどうし（近親2世代）: INO の上限が効かない（${codes(late.blocks)}）`);
   }
   check(tally.seen > 20, `planner 計画: 見た目から読む座位の照合の対象が足りない（${tally.seen}）`);
   check(tally.cautioned > 5 && tally.unknownStatus > 5, `planner 計画: 「不明」の座位の照合の対象が足りない（注意つきのペア ${tally.cautioned}、不明の不足 ${tally.unknownStatus}）`);
   // 座位ごとには出るのに、全部そろった子を出すペアが無い手持ち（アクアどうし・ルチノーどうし → クリーミノ）
   {
     const stock = [bird('m1', 'male', 'aqua'), bird('f1', 'female', 'aqua'), bird('m2', 'male', 'lutino'), bird('f2', 'female', 'lutino')];
-    const plan = verify('planner 計画 アクアの組とルチノーの組 → クリーミノ', stock, 'creamino');
+    const plan = await verify('planner 計画 アクアの組とルチノーの組 → クリーミノ', stock, 'creamino');
     const mid = plan && plan.generations.find(g => g.genNumber === 2);
     check(!!plan && plan.analysis.canProduceInOneGen === false && plan.analysis.combinationOnly === true && plan.analysis.missing.length === 0,
       `planner 計画 組み合わせだけが足りない手持ち: ${plan && JSON.stringify([plan.analysis.canProduceInOneGen, plan.analysis.combinationOnly, plan.analysis.missing.length])}`);
@@ -364,10 +429,8 @@ else {
 }
 // 12. 近交係数は Wright の F（父母の血縁係数）
 {
-  const B = ctx.$B, V = vm.runInContext('BreedingValidator', ctx), keep = B.getBird;
   let db = {};
-  B.getBird = id => db[id] || null;
-  const F = (a, b) => V.calcInbreedingCoefficient(a, b);
+  const F = (a, b) => F1(Object.values(db), a, b), many = (action, pairs) => ask({ action, birds: Object.values(db), pairs });
   const near = (x, y) => Math.abs(x - y) < 1e-12;
   // (a) 教科書の値。各個体の記録には父母だけを書く（登録画面で親を選んだ形。祖父母は親の記録からたどる）
   const mk = (id, s, d) => (db[id] = { id, pedigree: { sire: s || null, dam: d || null } });
@@ -386,7 +449,7 @@ else {
   check(near(F(flat('x', sib), flat('y', sib)), 0.25), `近交係数 血統欄だけの全兄弟: ${F(flat('x', sib), flat('y', sib))}（0.25）`);
   check(near(F(flat('u', { sire: 'q1', dam: 'q5', sire_sire: 'g1', sire_dam: 'g2' }), flat('w', { sire: 'q6', dam: 'q7', sire_sire: 'g1', sire_dam: 'g2' })), 0.0625), '近交係数 血統欄だけのいとこ: 0.0625 でない');
   // (c) 乱数の血統: 血縁行列を生まれた順に埋める表の方法（別の算法）と一致する
-  let seed = 20240607, pairs = 0, positive = 0, inbredAncestor = 0, shared = 0, sharedClean = 0;
+  let seed = 20240607, pairs = 0, positive = 0, inbredAncestor = 0, shared = 0;
   const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   for (let round = 0; round < 12; round++) {
     db = {};
@@ -400,24 +463,24 @@ else {
       A[i][i] = 1 + (par[i] ? A[par[i][0]][par[i][1]] / 2 : 0);
       if (A[i][i] > 1) inbredAncestor++;
     }
-    for (let i = 0; i < N; i++) for (let j = 0; j < i; j++) {
+    const list = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < i; j++) list.push([i, j]);
+    many('f', list.map(([i, j]) => [db['n' + i], db['n' + j]])).forEach((got, k) => {
+      const [i, j] = list[k];
       pairs++; if (A[i][j] > 0) positive++;
-      check(near(F(db['n' + i], db['n' + j]), A[i][j] / 2), `近交係数 乱数の血統 ${round}: n${i} × n${j} = ${F(db['n' + i], db['n' + j])}（表の方法 ${A[i][j] / 2}）`);
-    }
+      check(near(got, A[i][j] / 2), `近交係数 乱数の血統 ${round}: n${i} × n${j} = ${got}（表の方法 ${A[i][j] / 2}）`);
+    });
     // まとめて読むあいだ（繁殖計画）の使い回しの計算は、1組ずつの計算と同じ値。登録から抜けた祖先・祖先だけ書いた記録・食い違う写しを混ぜる
-    const plain = [], ids = Object.keys(db);
+    const ids = Object.keys(db);
     ids.forEach(id => { const p = db[id].pedigree, own = x => (db[x] || { pedigree: {} }).pedigree;
       if (rnd(3) === 0) for (const side of ['sire', 'dam']) for (const x of ['sire', 'dam']) p[side + '_' + x] = own(p[side])[x] || null;
       if (rnd(8) === 0) p.sire = null; });
     ids.filter(() => rnd(6) === 0).forEach(id => { delete db[id]; });
     const left = Object.values(db);
-    left.forEach((x, i) => left.slice(0, i).forEach(y => plain.push([x, y, F(x, y)])));
-    B._snapshot = { birds: left };
-    plain.forEach(([x, y, want]) => { shared++; check(near(F(x, y), want), `近交係数 使い回しの計算 ${round}: ${x.id} × ${y.id} = ${F(x, y)}（1組ずつ ${want}）`); });
-    const memo = V._shared.get(B._snapshot); if (memo) sharedClean += [...memo.clean.values()].filter(Boolean).length;
-    B._snapshot = null;
+    const asked = left.flatMap((x, i) => left.slice(0, i).map(y => [x, y])), plain = many('f', asked);
+    many('shared', asked.map(([x, y]) => [x.id, y.id])).forEach((got, k) => { shared++; check(near(got, plain[k]), `近交係数 使い回しの計算 ${round}: ${asked[k][0].id} × ${asked[k][1].id} = ${got}（1組ずつ ${plain[k]}）`); });
   }
-  check(shared > 1500 && sharedClean > 100, `近交係数 使い回しの計算: 照合の対象が足りない（組 ${shared}、使い回せた個体 ${sharedClean}）`);
+  check(shared > 1500, `近交係数 使い回しの計算: 照合の対象が足りない（組 ${shared}）`);
   check(pairs > 3000 && positive > 1000 && inbredAncestor > 20, `近交係数: 照合の対象が足りない（組 ${pairs}、血縁あり ${positive}、近交の個体 ${inbredAncestor}）`);
   // (d) 交配の判定: 一方だけが他方の祖先である組は「血統の矛盾」ではなく、近交係数の基準で判定する。矛盾は互いが互いの祖先のときだけ
   db = {};
@@ -427,24 +490,28 @@ else {
   bird('gg', 'male'); bird('w1', 'female'); bird('w2', 'female'); bird('w3', 'female'); bird('x1', 'male'); bird('x2', 'male');
   bird('son', 'male', 'gg', 'w1'); bird('dau', 'female', 'gg', 'w1'); bird('half', 'female', 'gg', 'w2');
   bird('gson', 'male', 'son', 'w3'); bird('gdau', 'female', 'son', 'w3'); bird('ggdau', 'female', 'x1', 'gdau'); bird('cous', 'female', 'x2', 'dau');
-  const verdict = v => (v.allowed ? (v.warning ? 'warning' : 'ok') : v.type);
+  // 画面と同じ道筋（PairJudge が祖先の記録を集めて聞く）で判定する
+  const keep = [ctx.$B.getBird, ctx.$B.withSnapshot]; ctx.$B.getBird = id => db[id] || null; ctx.$B.withSnapshot = fn => fn();
+  const judge = async (a, b, mode) => (await ctx.$J.ask(a, b, mode)), verdict = ({ validation: v }) => { check(v.allowed ? !v.reason : !!v.reason, `交配の判定の文: ${JSON.stringify(v)}`); return v.allowed ? (v.warning ? 'warning' : 'ok') : v.type; };
   const pairs2 = [['父 × 娘', 'gg', 'dau', 'absolute', 'absolute'], ['息子 × 母', 'son', 'w1', 'absolute', 'absolute'], ['全兄妹', 'son', 'dau', 'absolute', 'absolute'],
     ['祖父 × 孫', 'gg', 'gdau', 'warning', 'ethics'], ['孫 × 祖母', 'gson', 'w1', 'warning', 'ethics'], ['半兄妹', 'son', 'half', 'warning', 'ethics'], ['おじ × 姪', 'son', 'cous', 'warning', 'ethics'],
     ['曾祖父 × 曾孫', 'gg', 'ggdau', 'ok', 'ok'], ['いとこ', 'gson', 'cous', 'ok', 'ok'], ['血縁なし', 'x1', 'w1', 'ok', 'ok']];
   for (const [name, a, b, fact, plan] of pairs2) {
-    const got = m => verdict(V.validate(db[a], db[b], m));
-    check(got('fact') === fact && got('plan') === plan, `交配の判定 ${name}: 事実 ${got('fact')}・計画 ${got('plan')}（期待 ${fact}・${plan}）`);
+    const got = { fact: verdict(await judge(db[a], db[b], 'fact')), plan: verdict(await judge(db[a], db[b], 'plan')) };
+    check(got.fact === fact && got.plan === plan, `交配の判定 ${name}: 事実 ${got.fact}・計画 ${got.plan}（期待 ${fact}・${plan}）`);
     // 家系図の画面は血統欄を持たない個体（ID だけ）を渡す。登録済みの記録からたどって、同じ判定になる
-    const bare = x => ({ id: x.id, dbId: x.id, sex: x.sex }), v = verdict(V.validate(bare(db[a]), bare(db[b]), 'plan'));
-    check(v === plan && near(F(bare(db[a]), bare(db[b])), F(db[a], db[b])), `交配の判定 ${name}（ID だけを渡す）: ${v}（期待 ${plan}）、F ${F(bare(db[a]), bare(db[b]))}`);
+    const bare = x => ({ id: x.id, dbId: x.id, sex: x.sex }), j = await judge(bare(db[a]), bare(db[b]), 'plan'), v = verdict(j);
+    check(v === plan && near(j.f, F(db[a], db[b])), `交配の判定 ${name}（ID だけを渡す）: ${v}（期待 ${plan}）、F ${j.f}`);
   }
   mk('loopM', null, 'loopF'); mk('loopF', 'loopM', null); db.loopM.sex = 'male'; db.loopF.sex = 'female';
-  check(verdict(V.validate(db.loopM, db.loopF, 'fact')) === 'fact', '交配の判定: 互いが互いの祖先である記録を、血統の矛盾としていない');
+  check(verdict(await judge(db.loopM, db.loopF, 'fact')) === 'fact', '交配の判定: 互いが互いの祖先である記録を、血統の矛盾としていない');
   // 手で入力した個体（ID なし）は、同じ個体とも血縁とも言わない
-  check(verdict(V.validate({ sex: 'male' }, { sex: 'female' }, 'plan')) === 'ok' && F({ sex: 'male' }, { sex: 'female' }) === 0, `交配の判定: ID の無い2羽に ${JSON.stringify(V.validate({ sex: 'male' }, { sex: 'female' }, 'plan'))}`);
+  { const j = await judge({ sex: 'male' }, { sex: 'female' }, 'plan'); check(verdict(j) === 'ok' && j.f === 0, `交配の判定: ID の無い2羽に ${JSON.stringify(j.validation)}`); }
+  check(verdict(await judge(db.x1, { ...db.x1, sex: 'female' }, 'fact')) === 'fact' && verdict(await judge(db.w1, db.w2, 'fact')) === 'fact' && verdict(await judge(db.x1, db.x2, 'fact')) === 'fact', '交配の判定: 同じ個体・同じ性別の組を止めない');
+  [ctx.$B.getBird, ctx.$B.withSnapshot] = keep;
   // (e) 計画の最終世代: まだ居ない子どうしの近交係数が、表の方法（2羽の子の行を血縁行列に足す）と一致する。表示・並べ替え・警告が同じ値を使う
   {
-    const P = ctx.$P, seen = {};
+    const P = ctx.$P, B = ctx.$B, G = ctx.$G, seen = {}, keepAll = B.getAllBirds;
     const draw = n => { rnd(1); return (seed >> 12) % n; };   // 下位のビットは周期が短いので、上位を使う
     let plans = 0, warned = 0;
     for (let round = 0; round < 40; round++) {
@@ -454,7 +521,8 @@ else {
         const founder = i < 4 || draw(4) === 0;
         par.push(founder ? null : [2 * draw(i >> 1), 2 * draw(i >> 1) + 1]);   // 偶数 = オス、奇数 = メス
         mk('n' + i, par[i] && 'n' + par[i][0], par[i] && 'n' + par[i][1]);
-        Object.assign(db['n' + i], { sex: i % 2 ? 'female' : 'male', name: 'n' + i });
+        const sex = i % 2 ? 'female' : 'male';
+        Object.assign(db['n' + i], { sex, name: 'n' + i, observed: {}, genotype: G.colorGenotype(i % 2 && i >= N - 4 ? 'aqua' : 'green', sex) });
         A.push([]);
         for (let j = 0; j < i; j++) A[i][j] = A[j][i] = par[i] ? (A[j][par[i][0]] + A[j][par[i][1]]) / 2 : 0;
         A[i][i] = 1 + (par[i] ? A[par[i][0]][par[i][1]] / 2 : 0);
@@ -462,19 +530,30 @@ else {
       const pair = () => { const m = 2 * draw(N / 2), f = 2 * draw(N / 2) + 1; return { m, f, p: { male: db['n' + m], female: db['n' + f], tag: m + '-' + f } }; };
       const list = [pair(), pair(), pair(), pair()], expected = (a, b) => (A[a.m][b.m] + A[a.m][b.f] + A[a.f][b.m] + A[a.f][b.f]) / 8;
       for (const [a, b] of [[0, 1], [0, 2], [2, 3], [1, 1]]) {
-        const got = P.estimateFinalInbreeding([{ genNumber: 2, pairings: a === b ? [list[a].p] : [list[a].p, list[b].p] }]), want = expected(list[a], list[b]);
+        const got = many('offspring', [[[list[a].p.male.id, list[a].p.female.id], [list[b].p.male.id, list[b].p.female.id]]])[0], want = expected(list[a], list[b]);
         plans++; seen[want] = 1;
         check(near(got, want), `計画の近交係数 乱数の血統 ${round}: 組 ${list[a].p.tag}・${list[b].p.tag} の子どうし ${got}（表の方法 ${want}）`);
       }
-      const chosen = P.selectDiversifiedPairings(list.map(x => x.p), 3), best = Math.min(...list.slice(1).map(x => expected(list[0], x)));
-      const second = list.find(x => x.p === chosen[1]), note = chosen.find(x => x.isWarning);
-      check(chosen[0] === list[0].p && !!second && near(expected(list[0], second), best), `計画の組の選択 ${round}: 2番目の組の近交係数 ${second && expected(list[0], second)}（最小は ${best}）`);
-      check(best > 0 ? !!note && note.recommendation.includes(`F=${+(best * 100).toFixed(2)}%`) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
+      // 間の世代の組の選び方: グリーンの手持ちにアクアの雌が2羽だけ → アクア。その雌の子はどれもアクアを持つので、近交係数の低い組が1番目、その子と血縁の最も薄い子を作る組が2番目
+      B.getAllBirds = () => Object.values(db);
+      const plan = await P.planMultiGeneration('aqua'), high = D.health.inbreeding.high;
+      const open = Array.from({ length: N / 2 }, (_, i) => Array.from({ length: N / 2 }, (_, j) => ({ m: 2 * i, f: 2 * j + 1 }))).flat().filter(x => x.f >= N - 4 && A[x.m][x.f] / 2 < high).sort((x, y) => A[x.m][x.f] - A[y.m][y.f]);
+      const mid = plan.generations.find(g => g.genNumber === 2).pairings, final = plan.generations.find(g => g.genNumber === 1).pairings[0], note = mid.find(x => x.isWarning);
+      const name = x => 'n' + x.m + ' × n' + x.f, best = Math.min(...open.slice(1).map(x => expected(open[0], x))), second = open.slice(1).find(x => expected(open[0], x) === best);
+      check(`${mid[0].male.name} × ${mid[0].female.name}` === name(open[0]) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
+        `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(open[0])}・${name(second)}、${best}）`);
+      const n2 = (open[0].m === second.m) + (open[0].f === second.f);
+      check(best > 0 ? !!note && mid[2] === note && note.recommendation.includes(`F=${+(best * 100).toFixed(2)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
+      check(mid.filter(x => x.male).length === (note ? 2 : 3), `計画の組の数 ${round}: ${mid.length}`);
       if (note) warned++;
     }
-    check(P.estimateFinalInbreeding([{ genNumber: 2, pairings: [] }]) === null, '計画の近交係数: 組が無いのに値を出している（0 と書かない）');
+    // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入する計画では、相手が決まらないので近交係数を出さない
     db = {}; mk('p', null, null); mk('q', null, null);
-    check(P.estimateFinalInbreeding([{ genNumber: 2, pairings: [{ male: db.p, female: db.q }] }], true) === null, '計画の近交係数: 片方を外から導入する計画なのに値を出している');
+    Object.assign(db.p, { sex: 'male', name: 'p', observed: {}, genotype: G.colorGenotype('green', 'male') }); Object.assign(db.q, { sex: 'female', name: 'q', observed: {}, genotype: G.colorGenotype('aqua', 'female') });
+    B.getAllBirds = () => Object.values(db);
+    const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0].inbreedingCoef;
+    check(near(lone, 0.25) && half === null, `計画の近交係数: 組が1つの計画 ${lone}（0.25）、片方を外から導入する計画 ${half}（出さない）`);
+    B.getAllBirds = keepAll;
     check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10, `計画の近交係数: 照合の対象が足りない（組 ${plans}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
   }
   // (f) 途中の個体が空欄の血統: 分かる祖先だけを書いた2羽の F は、空欄に仮の個体を置いた血統と一致する。曾祖父母だけでもつながる
@@ -508,7 +587,6 @@ else {
     }
     check(blanks > 1000 && related > 200, `近交係数 空欄の血統: 照合の対象が足りない（空欄 ${blanks}、血縁あり ${related}）`);
   }
-  B.getBird = keep;
 }
 // 12b. 保因の数え方（健康チェックの多重スプリット）: 見た目に出ていない変異を持つ座位は、どの座位でも1と数える
 {
@@ -516,24 +594,24 @@ else {
   let carriers = 0;
   for (const [l, info] of Object.entries(D.loci)) for (const [g, x] of Object.entries(info.genotypes)) {
     if (x.canonical !== g || (info.sexLinked && x.alleles.length === 1)) continue;
-    const want = !x.wild && !G.isExpressed(l, g) ? 1 : 0, got = ctx.$H._countSplits({ ...wild, [l]: g });
+    const want = !x.wild && !G.isExpressed(l, g) ? 1 : 0, got = ask({ action: 'traits', birds: [{ sex: 'male', genotype: { ...wild, [l]: g } }] })[0].splits;
     carriers += want;
     check(got === want, `保因の数 ${l} ${g}: ${got}（${want}）`);
   }
   check(carriers >= 11, `保因の数: 照合の対象が足りない（${carriers}）`);
   const trio = l3 => ({ genotype: { ...wild, ...Object.fromEntries(l3.map(l => [l, Object.keys(D.loci[l].genotypes).find(g => !G.isWild(l, g) && !G.isExpressed(l, g))])) } });
   for (const l3 of [['dilute', 'edged', 'orangeface'], ['dilute', 'pied_rec', 'fallow_pale']]) {
-    const r = ctx.$H.evaluateHealth({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'female' }, 0);
-    check(r.warnings.some(w => w.type === 'MULTI_SPLIT_CROSS'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
+    const r = healthOf({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'male' });
+    check(codes(r.warnings) === 'many_splits' && ctx.$J._health(r).warnings[0].message.includes('3'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
   }
 }
 // 12c0. 羽色だけで登録した組（全座位が「不明」）: 計画の確率が、交配計算（PHP）と全色で一致する。片方が出ると言い、もう片方が出ないと言わない
 {
-  const B = ctx.$B, P = ctx.$P, loci = Object.keys(D.loci), n = { all: 0, open: 0 };
-  const bird = (c, sex) => B.calcView({ id: sex, name: sex, sex, pedigree: {}, ...B.recordFromForm({}, loci, sex, c) });
+  const B = ctx.$B, loci = Object.keys(D.loci), n = { all: 0, open: 0 };
+  const bird = (c, sex) => ({ sex, ...B.recordFromForm({}, loci, sex, c) });
   for (const [c, mate, want] of consts.COLOUR_ONLY) {
     if (!D.targets[c]) continue;
-    const got = P.calculateTargetProbability(bird(c, 'male'), bird(mate, 'female'), D.targets[c]);
+    const got = two(bird(c, 'male'), bird(mate, 'female'), c).mean;
     n.all++; if (want > 0 && want < 1) n.open++;
     check(Math.abs(got - want) < 1e-9, `planner 羽色だけの組 ${c} × ${mate} → ${c}: 計画 ${got}、交配計算 ${want}`);
   }
@@ -546,11 +624,13 @@ else {
   let plans = 0, varied = 0;
   const near0 = x => Math.abs(x) < 1e-12;
   for (const key of ['darkgreen', 'olive', 'aqua', 'seagreen', 'seagreen_dark', 'turquoise', 'lutino', 'opaline_green', 'cinnamon_aqua', 'violet_aqua', 'dilute_aqua', 'edged_seagreen']) {
-    const plan = P.plan(key), top = plan.topPairings || [];
-    if (!top.length) continue;
+    const plan = await P.planMultiGeneration(key);
+    if (plan.error || !plan.analysis.canProduceInOneGen) continue;
+    const top = plan.generations[0].pairings;
     plans++;
     if (new Set(top.map(p => p.probability)).size > 1) varied++;
-    const open = plan.allPairings.filter(p => p.probability > 0), allowed = open.filter(p => p.canBreed), best = Math.max(...(allowed.length ? allowed : open).map(p => p.probability));
+    const parts = birds.filter(b => b.sex === 'male').flatMap(m => birds.filter(b => b.sex === 'female').map(f => { const a = ask({ action: 'plan', targetKey: key, birds: [m, f] }); return a.oneGeneration ? a.pairs[0] : null; })).filter(Boolean);
+    const open = parts.filter(p => p.health.canBreed), best = Math.max(...(open.length ? open : parts).map(p => p.probability));
     check(near0(top[0].probability - best) && top.every((p, i) => !i || top[i - 1].probability > p.probability - 1e-12 && (!near0(top[i - 1].probability - p.probability) || top[i - 1].inbreedingCoef <= p.inbreedingCoef + 1e-12)),
       `planner ${key}: 組が確率の順でない（${top.map(p => p.probability + '/F' + p.inbreedingCoef).join('、')}、最高は ${best}）`);
   }
@@ -642,10 +722,9 @@ else {
   const moved = ctx.$B.migrateBird({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
   check(moved.ino === split('ino', 'lutino') && moved.cinnamon === wild('cinnamon') && moved.parblue === wild('parblue') && moved.opaline === undefined, `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
 }
-// 14. 連鎖の助言は、確率の計算と同じ相を言う
+// 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える
 {
   const G = ctx.$G, B = ctx.$B, P = ctx.$P, zLoci = G.linkageLoci('Z_linked');
-  const mark = { cis: '✓', trans: '⚠', unknown: '?' };
   let targets = 0, cases = 0;
   for (const [t, target] of Object.entries(D.targets)) {
     const need = zLoci.filter(l => target.allowed[l] && !target.allowed[l].includes(G.wildGenotype(l, 'male')));
@@ -663,23 +742,18 @@ else {
       const got = {};
       for (const [name, choice] of [['cis', arr.findIndex(isCis)], ['trans', arr.findIndex(a => !isCis(a))], ['unknown', null]]) {
         const male = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base }, 'male', { Z_linked: choice }) };
-        const d = P.calculateTargetProbabilityDetail(male, hen, target), rec = P.generateLinkageRecommendation(male, hen, t);
+        const d = two(male, hen, t);
         got[name] = d.mean; cases++;
-        check(typeof rec === 'string' && rec.startsWith(mark[name]) && d.phaseUnknown === (name === 'unknown'),
-          `planner 連鎖の助言 ${t}（${need[i]}・${need[j]} が ${name}）: 「${rec}」、確率に幅 ${d.phaseUnknown}`);
+        check(!!d.range === (name === 'unknown'), `計画の相 ${t}（${need[i]}・${need[j]} が ${name}）: 確率の幅 ${d.range}`);
       }
-      check(arr.length === 2 && got.cis > got.trans && got.unknown > got.trans && got.unknown < got.cis, `planner 連鎖の助言 ${t}: cis ${got.cis}・不明 ${got.unknown}・trans ${got.trans} の順でない`);
-      // 相が結果を変えない個体（ヘテロが1座位だけ）には何も言わない
+      check(arr.length === 2 && got.cis > got.trans && got.unknown > got.trans && got.unknown < got.cis, `計画の相 ${t}: cis ${got.cis}・不明 ${got.unknown}・trans ${got.trans} の順でない`);
+      // 並べ方が1通りの個体（ヘテロが1座位だけ）には、幅を付けない
       const one = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base, [need[j]]: homo(need[j]) }, 'male', {}) };
-      check(P.generateLinkageRecommendation(one, hen, t) === null, `planner 連鎖の助言 ${t}: ヘテロが1座位のオスに相の助言「${P.generateLinkageRecommendation(one, hen, t)}」`);
+      check(two(one, hen, t).range === null, `計画の相 ${t}: ヘテロが1座位のオスに確率の幅`);
     }
   }
-  check(targets >= 3 && cases >= 9, `planner 連鎖の助言: 照合の対象が足りない（目標 ${targets}、場面 ${cases}）`);
+  check(targets >= 3 && cases >= 9, `計画の相: 照合の対象が足りない（目標 ${targets}、場面 ${cases}）`);
 }
-// 15. 確率の表示: 丸めで「ありえない」「確実」に見せない（PHP の displayPercent と同じ文字列）
-for (const [p, expected] of consts.PCT_CASES) check(ctx.$P._pct(p) === expected, `planner._pct(${p}): ${ctx.$P._pct(p)}（PHP ${expected}）`);
-check(consts.PCT_CASES.length >= 10 && consts.PCT_CASES.some(c => c[1] === '<0.1') && consts.PCT_CASES.some(c => c[1] === '>99.9') && consts.PCT_CASES.some(c => c[1] === '0.0') && consts.PCT_CASES.some(c => c[1] === '100.0'),
-  `確率の表示: 照合の対象が足りない（${JSON.stringify(consts.PCT_CASES.map(c => c[1]))}）`);
 for (const [geno, expected] of consts.KEY_CASES) {
   const got = ctx.$B.colorKeyOf(geno);
   check(got === expected, `birds.colorKeyOf ${JSON.stringify(geno)}: ${got} (PHP ${expected})`);
@@ -735,4 +809,6 @@ const pinMessage = (key, actual) => {
 if (ng.length) { console.log(ng.slice(0, 20).map(m => 'NG   js-check: ' + m).join('\n')); console.log(`NG   js-check: ${ng.length} 件不一致 / ${n} 件`); process.exit(1); }
 if (n === 0) { console.log('NG   js-check: 照合が1件も走らなかった'); process.exit(1); }
 console.log(`OK   js-check: ${n} 件すべて正本どおり`);
+process.exit(0);
+})().catch(e => { console.log('NG   js-check: 検査が途中で止まった: ' + (e.stack || e)); process.exit(1); });
 JS

@@ -125,10 +125,12 @@ genetics.php (SSOT)
     ├─ GeneticsCalculator::crossTable() (per-locus offspring distributions for the planner)
     ├─ GeneticsCalculator::linkedCrossTable() (offspring per parental haplotype pair, with recombination)
     │
+    ├─ PairEvaluator / BreedingPlan (inbreeding, health rules, breeding plan) ← infer.php ← JS asks over HTTP
+    │
     └─→ index.php → JS constant injection → genodata.js (lookup helper) → JS files
 ```
 
-Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`, `CROSS_TABLE`, `LINKED_CROSS_TABLE`). JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
+Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`), or JS asks the server (`infer.php`: genotype inference, pair evaluation, breeding plan). The health check and the planner therefore need the server; when it cannot be reached the page says so and shows no result. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
@@ -144,28 +146,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,119 lines)
+### File List (18 files, 30,477 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 6,152 | Genetics calculation engine (SSOT) |
+| genetics.php | 6,788 | Genetics calculation engine (SSOT) |
 | style.css | 2,879 | All styles |
-| debug_test.php | 5,353 | Debug test suite |
-| index.php | 1,947 | Main UI + JS constant injection |
-| birds.js | 2,776 | Bird DB + 72 demo specimens |
+| debug_test.php | 5,270 | Debug test suite |
+| index.php | 1,943 | Main UI + JS constant injection |
+| birds.js | 2,712 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
-| planner.js | 1,294 | Breeding planner + linkage evaluation |
+| planner.js | 580 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,070 | README i18n (11 languages) |
-| family.js | 1,612 | Family tree UI + Auto Populate |
+| family.js | 1,616 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,335 | Main application logic |
+| app.js | 1,338 | Main application logic |
 | pedigree.js | 543 | Pedigree chart rendering |
-| guardian.js | 571 | Health assessment engine |
+| guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 390 | README page |
-| infer.php | 193 | Genotype inference logic |
+| infer.php | 219 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
 | lang.php | 228 | Base i18n (11 languages) |
-| genodata.js | 191 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
+| genodata.js | 142 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -177,11 +179,8 @@ GenotypeEstimator::estimate()             // Phenotype → Genotype estimation
 FamilyEstimatorV3::estimate()             // Batch inference from pedigree
 PathFinder::findPath()                    // Route finding to target color
 GametesGenerator::generateZLinkedMale()   // v7 linkage gamete generation
-```
-
-```js
-// guardian.js
-BreedingValidator.calcInbreedingCoefficient()  // Inbreeding coefficient (Wright's F)
+PairEvaluator::evaluate()                 // Inbreeding coefficient (Wright's F), permission and health rules for a pair
+BreedingPlan::make()                      // Breeding plan from the registered birds
 ```
 
 ---
@@ -428,11 +427,11 @@ For targets with two or more mutations, the pathfinder page now reproduces the c
 
 Limits: only sequential chains with a sib mating at the end are compared. Parallel lines, back-crosses and plans that start from birds already carrying two mutations are not. A single sex-linked mutation is not evaluated; its template takes 2 generations although an expressing cock × any hen gives expressing daughters in 1. The evaluation is computed on request only (`findPath($target)` without the flag returns `evaluation: null`).
 
-### Breeding planner probability (`planner.js` + `CROSS_TABLE` + `LINKED_CROSS_TABLE`)
+### Breeding planner probability (`BreedingPlan`)
 
-The planner does not apply its own Mendelian ratios. `GeneticsCalculator::crossTable()` runs `calculateOffspring()` for every locus and every male × female genotype pair (156 pairs), and records the offspring distribution for each sex. `index.php` injects it as `CROSS_TABLE`; `GenoData.cross()` / `GenoData.crossProbability()` look it up.
+The planner does not apply its own Mendelian ratios. `GeneticsCalculator::crossTable()` runs `calculateOffspring()` for every locus and every male × female genotype pair (156 pairs), and records the offspring distribution for each sex.
 
-Linked loci are not split into separate loci. `GeneticsCalculator::linkedCrossTable()` takes every pair of parental haplotypes for each linkage group (cinnamon–ino–opaline on Z: 78 male pairs × 12 female haplotypes; dark–parblue: 21 × 21) and runs the same gamete calculation as `calculateOffspring()` (`calcZLinkedV7` / `calcAutosomal1V7`, with the recombination rates). It records the offspring genotypes per sex. `index.php` injects it as `LINKED_CROSS_TABLE` (about 240 KB); `GenoData.linkedProbability()` looks it up.
+Linked loci are not split into separate loci. `GeneticsCalculator::linkedCrossTable()` takes every pair of parental haplotypes for each linkage group (cinnamon–ino–opaline on Z: 78 male pairs × 12 female haplotypes; dark–parblue: 21 × 21) and runs the same gamete calculation as `calculateOffspring()` (`calcZLinkedV7` / `calcAutosomal1V7`, with the recombination rates). It records the offspring genotypes per sex. Both tables stay on the server.
 
 ```
 P(target) = ½ · Π_groups P_male(group in target) + ½ · Π_groups P_female(group in target)
@@ -457,7 +456,7 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 The registration form shows the estimate under the phase field and selects the arrangement when it is certain. If the field is left "Unknown", the probabilities are saved in `genotype.phase_weights` (`AgapornisLoci::RECORD_PHASE_WEIGHTS`), and the offspring calculator (assumption `phase_estimated`) and the breeding planner average the arrangements with them instead of with equal weights. Family inference reports the target's phase in the same way (`FamilyEstimatorV3::inferLinkagePhase`). Before, family inference guessed cis / trans from colour-name strings such as "lacewing" (not a colour key any more) and offspring ratios against fixed thresholds, and the result was not shown.
 
-**What the multi-generation plan states (December 2026).** Every statement of the plan comes from the cross tables and the records. "Can be produced in 1 generation" appears only when some registered male × female pair has a probability above 0 for the target colour. Otherwise the plan says "2+" generations (a lower bound, not an estimate) and lists, per locus, why the target does not appear: the needed allele is in no bird whose genotype at that locus is known (`absent`), it is in stock but no current pair can produce the wanted genotype (`needs_generation`), or it is not in any known bird and some bird has the locus recorded as unknown (`unknown`). A pairing between birds that do not exist yet shows no probability, because it depends on which offspring are kept. A probability that was computed by reading an unknown locus as wild type carries the note "genotype unknown — this probability assumes wild type". The linkage advice (cis / trans / phase unknown) reads the phase the same way the probability does (`BirdDB.linkedPairs`): a record whose phase is not confirmed is reported as "phase unknown" even though its haplotype fields hold a provisional arrangement.
+**What the multi-generation plan states (December 2026).** Every statement of the plan comes from the cross tables and the records. "Can be produced in 1 generation" appears only when some registered male × female pair has a probability above 0 for the target colour. Otherwise the plan says "2+" generations (a lower bound, not an estimate) and lists, per locus, why the target does not appear: the needed allele is in no bird whose genotype at that locus is known (`absent`), it is in stock but no current pair can produce the wanted genotype (`needs_generation`), or it is not in any known bird and some bird has the locus recorded as unknown (`unknown`). A pairing between birds that do not exist yet shows no probability, because it depends on which offspring are kept. A probability that was computed by reading an unknown locus as wild type carries the note "genotype unknown — this probability assumes wild type".
 
 **Migration keeps genotypes (December 2026).** `BirdDB.migrateGenotypeToV7` reads an old record under locus keys (`opaline`, `pied_rec`, …) as well as under form keys (`op`, `pi`, …), for every locus. Before this, values written under locus keys, and all values of loci without a form key (dominant pied, edged, orangeface, pale headed, bronze fallow), were replaced by wild type.
 
@@ -519,7 +518,7 @@ The 🧮 Inference Logic section explains the rules above in all 11 languages. U
 
 ## 🛡️ Health Assessment
 
-**Wright's inbreeding coefficient (F)** of the planned offspring, i.e. the kinship coefficient of the sire and the dam (`BreedingValidator.calcInbreedingCoefficient`, the only place that computes it). The pedigree is the two birds' own pedigree fields (up to great-grandparents) joined with the records of every registered ancestor, as deep as the records go. If a bird in between is blank (an unknown sire whose parents are entered), an unnamed bird is placed there, so the grandparents still count; two unknown sires are treated as two different birds. A registered bird's own record takes precedence over the copy of its parents in a descendant's pedigree fields. Each common ancestor is counted once per path, a common ancestor's own inbreeding is included, and a pair where one bird is an ancestor of the other is counted. Reference values: full siblings 25%, half siblings 12.5%, first cousins 6.25%, parent × offspring 25%, grandparent × grandchild 12.5%. `scripts/js-check` compares the function with these values and, on random pedigrees, with the tabular method (numerator relationship matrix). Before December 2026 the function added one term per shared ancestor ID, so the ancestors of a common ancestor were counted again (full siblings with known grandparents came out above 25%), and the pairing health check always used F = 0.
+**Wright's inbreeding coefficient (F)** of the planned offspring, i.e. the kinship coefficient of the sire and the dam (`PairEvaluator::inbreeding()` in `genetics.php`, the only place that computes it). The pedigree is the two birds' own pedigree fields (up to great-grandparents) joined with the records of every registered ancestor, as deep as the records go. If a bird in between is blank (an unknown sire whose parents are entered), an unnamed bird is placed there, so the grandparents still count; two unknown sires are treated as two different birds. A registered bird's own record takes precedence over the copy of its parents in a descendant's pedigree fields. Each common ancestor is counted once per path, a common ancestor's own inbreeding is included, and a pair where one bird is an ancestor of the other is counted. Reference values: full siblings 25%, half siblings 12.5%, first cousins 6.25%, parent × offspring 25%, grandparent × grandchild 12.5%. `scripts/js-check` compares the function with these values and, on random pedigrees, with the tabular method (numerator relationship matrix). Before December 2026 the function added one term per shared ancestor ID, so the ancestors of a common ancestor were counted again (full siblings with known grandparents came out above 25%), and the pairing health check always used F = 0.
 
 | Threshold | Judgment |
 |-----------|----------|
@@ -548,7 +547,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 169 (PHP 139 + JS 30) |
+| Total Tests | 166 (PHP 143 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
@@ -556,11 +555,11 @@ Comprehensive test suite covering all genetic calculations and integrations.
 - PHP Unit tests: Core classes, calculations, color definitions
 - PHP Integration tests: UI/API compatibility, SSOT integrity, i18n coverage
 - PHP Regression tests: cin-op recombination rate, family inference (sex-linked dam, Mendelian weights, non-expression, dark factor), minGenerations, phenotype confidence and alternatives, darkness input (sf/df, INO), Edged inheritance mode, in-app README i18n and `lang` whitelist, pedigree data built from SSOT, genotype data (canonical forms, colour signatures, planner targets, INO types), planner cross table, linked cross table (cis/trans), colour key by phenotype, planner targets by phenotype, ALBS classes / AOC / international names, unknown colour is not wild type, sex-linked input validation, phase input, exact family posterior and the two confidence numbers, plan check, SF/DF violet rows, genotype grammar (all 14 loci), signature / name / international name over all 221,184 phenotype forms, missing information is not confirmed wild type, genotype → colour → estimate round trip (380 colours × 2 sexes × 12 genotypes), default calculation: listed + omitted = 1, dark–blue tables of the source, dark vs violet in the green series, eumelanin combinations, opaline / SL ino cis and trans tables (independent values; the source has a misprint on p.429), pale headed as incomplete dominant, a parblue split does not change the colour name, non-penetrance note at dominant pied, genetic numbers quoted in the UI text match the calculator in all 11 languages, unknown loci in bird records (recorded wild type vs unknown, calculator fill-in), the registration draft for offspring, the linkage phase estimated from parents and offspring, what shows on INO birds (opaline, cinnamon, pale headed) and what INO hides, the prior-sensitivity flag
-- JS Tests (30): BreedingValidator, HealthGuardian, BreedingPlanner
+- JS Tests (23): pair evaluation through `infer.php` (inbreeding, permission, health rules), BreedingPlanner
 
 The PHP count went down from 138 to 131 on 22 December 2026: seven entries, among them "Parent-child F coefficient (25%)" and the other inbreeding coefficients, were written as passed without calculating anything. The inbreeding coefficients themselves are checked by `scripts/js-check` (textbook values and random pedigrees) and by the JS tests. Three more PHP tests passed on any answer or on an exception and now have a fixed expectation, and a rule in `.claude/rule-lint.tsv` refuses a test that is written as passed.
 
-Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check (`scripts/route-check`), the rule table (`scripts/rule-lint`), the PHP tests (`scripts/php-test`), the pedigree PHP/JS match check (`scripts/pedigree-check`), the independent reference check (`scripts/ref-check`, below), the SSOT literal check (`scripts/ssot-literal-check`), the JS/PHP match check (`scripts/js-check`), the core-contract check (`scripts/contract-check`: every promise in `docs/core-contract.md` names at least one check, and every named check exists), the rule ledger (`scripts/rule-ledger`: every section of the documents that carry rules — `CLAUDE.md`, the Skills and `docs/ssot.md` — is listed in `.claude/rule-ledger.tsv` with how it is kept, either named checks or a stated reason why it is left to judgment, and with a fingerprint of its text, so a section that is added or edited fails until the ledger is reviewed), the harness mutation (`scripts/harness-mutation`: breaks each harness promise on purpose in a scratch copy — a rule with no matching file, a genotype string outside `genetics.php`, a wrong README number, an unregistered Skill or doc, a check unwired from `agent-check`, … — and fails unless the named check catches it), the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `guardian.js`; the commercial-use wording is the same everywhere; it also checks that this list and the one in `CLAUDE.md` name exactly the checks `scripts/agent-check` runs), the browser test (`scripts/browser-test`), the randomised UI test (`scripts/ui-fuzz`, above), the mutation test on the key rules (`scripts/mutation-test --targets`, below) and the ledger of generated mutants (`scripts/auto-mutation --list`, below). The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check (`scripts/route-check`), the rule table (`scripts/rule-lint`), the PHP tests (`scripts/php-test`), the pedigree PHP/JS match check (`scripts/pedigree-check`), the independent reference check (`scripts/ref-check`, below), the SSOT literal check (`scripts/ssot-literal-check`), the JS/PHP match check (`scripts/js-check`), the core-contract check (`scripts/contract-check`: every promise in `docs/core-contract.md` names at least one check, and every named check exists), the rule ledger (`scripts/rule-ledger`: every section of the documents that carry rules — `CLAUDE.md`, the Skills and `docs/ssot.md` — is listed in `.claude/rule-ledger.tsv` with how it is kept, either named checks or a stated reason why it is left to judgment, and with a fingerprint of its text, so a section that is added or edited fails until the ledger is reviewed), the harness mutation (`scripts/harness-mutation`: breaks each harness promise on purpose in a scratch copy — a rule with no matching file, a genotype string outside `genetics.php`, a wrong README number, an unregistered Skill or doc, a check unwired from `agent-check`, … — and fails unless the named check catches it), the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `HEALTH_RULES`; the commercial-use wording is the same everywhere; it also checks that this list and the one in `CLAUDE.md` name exactly the checks `scripts/agent-check` runs), the browser test (`scripts/browser-test`), the randomised UI test (`scripts/ui-fuzz`, above), the mutation test on the key rules (`scripts/mutation-test --targets`, below) and the ledger of generated mutants (`scripts/auto-mutation --list`, below). The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
 **Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 14%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
 

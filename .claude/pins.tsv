@@ -1,16 +1,16 @@
 # 件数の固定（メソッド v1.7 §5-4）。key<TAB>値<TAB>何の件数か。検査が自分の件数をここと照合する。
 # 件数が変わる変更（検査を足す・色を足す・例外を足す）では、同じ変更でここの値も直す。値の変更が差分に現れるので、検査の対象と例外は
 # 誰にも見られずに縮まない・増えない。食い違いの文面が「実際」の値を出す。
-js-check.total	43924	JS の一致検査の照合の件数（節が消えると減る）
+js-check.total	43948	JS の一致検査の照合の件数（節が消えると減る）
 pedigree-check.total	53200	血統書の確信度の照合の件数（全色 × 性別 × 濃さ欄 × 座位）
-rule-lint.rules	71	規則表の規則の本数
+rule-lint.rules	70	規則表の規則の本数
 rule-lint.lint-allow	0	規則表の例外の印（lint-allow）で通した箇所
 ssot-literal-check.allowed	0	遺伝子型リテラルの例外の印で通した箇所
 ref-check.total.full	1076111	独立検算の照合の件数（全量）
 ref-check.total.quick	305278	独立検算の照合の件数（--quick）
 ref-check.too-careful.full	violet=64	見た目からの推定で、本番が「決められない」とし参照では1つに決まる座位（許している例外）の件数（全量）
 ref-check.too-careful.quick	violet=21	同（--quick）
-auto-mutation.candidates	910	機械的に作れる誤りの総数（誤りの型を減らすと減る）
-auto-mutation.equivalent	77	台帳: 意味が変わらない書き換え
+auto-mutation.candidates	1059	機械的に作れる誤りの総数（誤りの型を減らすと減る）
+auto-mutation.equivalent	83	台帳: 意味が変わらない書き換え
 auto-mutation.unused	10	台帳: 使っていないコード
 auto-mutation.gap	0	台帳: 試験の穴（まだ塞いでいない）
