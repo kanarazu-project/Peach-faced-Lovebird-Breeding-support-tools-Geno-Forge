@@ -51,6 +51,19 @@
     --danger-glow: #ff5252;
     --warning-glow: #ffab40;
     --success-glow: #69f0ae;
+
+    /* 画面の部品が使う名前（以前は定義が無く、フォーカスの枠や、選んだ推定対象の色が出なかった） */
+    --accent-cyan: var(--cyan-glow);
+    --accent-pink: var(--pink-glow);
+    --accent-turquoise: #4ecdc4;
+    --accent-blue: #64b5f6;
+    --bg-primary: var(--bg-base);
+    --bg-secondary: var(--bg-elevated);
+    --bg-tertiary: #1e2a3a;
+    --bg-card: var(--bg-surface);
+    --border-color: #34465a;
+    --success: var(--success-glow);
+    --warning: var(--warning-glow);
     
     /* v6.7.4: モード関連カラー */
     --fact-mode-color: #8b5cf6;
@@ -1814,8 +1827,8 @@ footer p {
     transform: scale(1.02);
 }
 
-.target-select-btn.active {
-    background: var(--accent-pink);
+.target-select-btn.active, .child-target-btn.active {
+    background: #c2185b;
     color: white;
     box-shadow: 0 0 15px rgba(255, 0, 128, 0.5);
     animation: pulse-pink 1.5s infinite;
@@ -2463,7 +2476,7 @@ footer p {
 
 /* 個体ID表示 */
 .bird-id-badge{font-size:.7rem;color:#00e5ff;background:rgba(0,229,255,.1);padding:.1rem .4rem;border-radius:4px;font-family:monospace;margin-right:.3rem}
-.bird-id{font-size:.65rem;color:#666;font-family:monospace;margin-top:.2rem}
+.bird-id{font-size:.7rem;color:#a5b0bb;font-family:monospace;margin-top:.2rem}
 
 /* 一族マップ専用ボタン */
 .family-map-header{text-align:center;margin-bottom:1.5rem}
@@ -2812,6 +2825,15 @@ footer p {
 .inference-panel .btn-infer { min-height: 48px; width: auto; }
 .btn-infer:disabled { opacity: .5; cursor: not-allowed; }
 #inferenceResult { scroll-margin-top: 1rem; }
+#feasibility-result, #pathfinder-result, #estimator-result { scroll-margin-top: 45px; }   /* 画面を開く動き（30px）の途中で位置を測るので、その分の余裕 */
+#family :is(button, summary, select, [tabindex]) { scroll-margin-bottom: 7rem; }   /* キーボードで移った欄を、下に固定した帯の後ろに隠さない */
+.inference-panel button { scroll-margin-bottom: 0 !important; }
+.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }
+.fmap-chart .card-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; flex: 1 1 auto; }
+.fmap-chart .card-actions { flex: none; margin-left: auto; }
+.fmap-stale { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
+.result-parents { margin: 0 0 .75rem; font-weight: 600; overflow-wrap: anywhere; }
+#toasts .toast { white-space: pre-line; }
 @media (max-width: 768px) {
     .fmap-ancestors { grid-template-columns: 1fr; }
     .inference-panel { justify-content: space-between; padding: .55rem .7rem; }

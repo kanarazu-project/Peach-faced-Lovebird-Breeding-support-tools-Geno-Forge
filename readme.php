@@ -216,7 +216,7 @@ php -S localhost:8000</code></pre>
 <tr><td>Orangeface</td><td>12</td><td>Orangeface Green, Yellowface Aqua, …</td></tr>
 <tr><td>Pale Headed</td><td>12</td><td>Pale Headed Green, Pale Headed Aqua, …</td></tr>
 <tr><td><strong>Tier 2</strong></td><td>150+</td><td>Opaline Cinnamon, Opaline Violet, …</td></tr>
-<tr><td><strong>Tier 3</strong></td><td>∞</td><td>Dynamic generation</td></tr>
+<tr><td><strong>Tier 3</strong></td><td>∞</td><td>Opaline Cinnamon Violet Aqua, …</td></tr>
 </table>
 
 <hr>
@@ -271,7 +271,7 @@ php -S localhost:8000</code></pre>
 <h3><?= rt('logic_mingen_h') ?></h3>
 <p><?= rt('logic_mingen') ?></p>
 <table>
-<tr><th>Target</th><th>minGenerations</th></tr>
+<tr><th><?= rt('col_example') ?></th><th><?= rt('logic_mingen_h') ?></th></tr>
 <tr><td>Green</td><td>0</td></tr>
 <tr><td>Dominant Pied Green / Olive</td><td>1</td></tr>
 <tr><td>Lutino / Dilute Green / Pure White</td><td>2</td></tr>

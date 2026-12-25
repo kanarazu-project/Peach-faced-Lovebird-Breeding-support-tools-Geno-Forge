@@ -146,3 +146,22 @@ hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds
 hm-version-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis Gene-Forge v${APP_VERSION}	<div class="subtitle">Agapornis Gene-Forge v7.0	版の数字を直に書いている
 hm-version-readme	H7	bash scripts/doc-check	version.php	APP_VERSION = '8.0'	APP_VERSION = '8.1'	README\.md の題名の版
 hm-css-stale	H7	bash scripts/doc-check	index.php	style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>	style.css?v=674	style\.css の番号が固定
+hm-ui-tab-overwrite	C25	bash scripts/browser-test --flow '別のタブ'	app.js	else if ((now.updatedAt || '') !== editedVersion && !await	else if (false && !await	Timeout
+hm-ui-tab-gone	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (!now) { if (!await customConfirm(t('edit_gone'))) return; editing = null; }	if (!now) return;	Timeout
+hm-ui-parent-sex	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (young && !await	if (false && !await	Timeout
+hm-ui-broken-store	C25	bash scripts/browser-test --flow '読めない'	birds.js	if (raw) this.keepBroken(this.STORAGE_KEY, raw);		読めない保存データを
+hm-ui-csv-date	C25	bash scripts/browser-test --flow '読めない'	birds.js	else if (b > 12) [mo, d] = [a, b];	else [mo, d] = [a, b];	生年月日の読み方
+hm-ui-import-diff	C25	bash scripts/browser-test --flow '読めない'	app.js	    if (result.changed) {	    if (false) {	Timeout
+hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	this.initDemoData(added);	this.initDemoData();	デモに足した個体が消える
+hm-ui-work-tabs	C25	bash scripts/browser-test --flow 'デモに'	family.js	if (this._kept[mode] === now || (this	if ((this	作業を消す
+hm-ui-stale-result	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (result) checkCalcResult();	if (false) checkCalcResult();	前の結果だと分からない
+hm-ui-form-kept	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (ran !== key && Array.isArray(drafts[key])) {	if (false) {	入力が消える
+hm-ui-eye-conflict	C25	bash scripts/browser-test --flow '計算の画面'	genetics.php	if ($eye !== '' && ($eye === 'red')	if (false && ($eye === 'red')	黙って捨てる
+hm-ui-lang-carry	C25	bash scripts/browser-test --flow '計算の画面'	app.js	a.hash = location.hash; keepForLanguage();	a.hash = location.hash;	言語を替えると
+hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css	    --accent-cyan: var(--cyan-glow);		定義の無い色の名前
+hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	app.js	setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, key); }, 0);		フォーカスが落ちる
+hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.css	.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }	.fmap-chart .card-actions { margin-right: -60px; }	はみ出す
+hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	app.js	${registerFirstButton()}</div>`;\n        return;	</div>`;\n        return;	登録へ進めない
+hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['locus' => strtoupper($gene['locus'])],\n                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	locus
+hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	app.js	return BirdDB.phenotypeLabel(bird) || '?';	return bird.phenotype || '?';	前の言語の羽色名が残る
+hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	parents() !== crossed));	true));	残りの子を登録できない

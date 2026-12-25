@@ -33,7 +33,7 @@ function getPhenotypeDisplay(bird) {
         return keyToLabel(bird.observed.baseColor);
     }
     // フォールバック: 保存済みのphenotypeを使用
-    return bird.phenotype || '?';
+    return BirdDB.phenotypeLabel(bird) || '?';
 }
 
 // ========================================
@@ -50,6 +50,7 @@ function showTab(tabId, fromHistory = false) {
     shownUrl = location.href;
     // v7.3.11: スクロールを復元
     if (!fromHistory) setTimeout(() => tab.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    if (tabId === 'family' && typeof FamilyMap !== 'undefined' && FamilyMap.showStale) FamilyMap.showStale();
     if (tabId === 'birddb') {
         refreshBirdList();
         refreshDBSelectors();
@@ -103,12 +104,34 @@ function showToast(msg, type = 'info') {
     setTimeout(() => {
         toast.classList.remove('show');
         setTimeout(() => toast.remove(), 300);
-    }, type === 'error' ? 6000 : 2000);   // 直し方を書いたエラーは、読み終わる前に消さない
+    }, type === 'error' ? 6000 : msg.includes('\n') ? 5000 : 2000);   // 直し方を書いたエラーは、読み終わる前に消さない
 }
 
 // ========================================
 // モーダル（登録・血統書・家系図の入力）のキーボード操作
 // ========================================
+/**
+ * フォーカスの場所の目印。一覧や家系図は描き直すと要素が入れ替わるので、同じ欄・同じボタンを探し直して戻す
+ * （以前はページの先頭に落ち、キーボードでは最初からやり直しだった）
+ */
+function focusKey(el) {
+    if (!el || el === document.body) return null;
+    if (el.id) return '#' + CSS.escape(el.id);
+    const place = el.closest('[data-position], [data-id]'), attr = place && (place.dataset.position ? 'position' : 'id');
+    const at = place ? `[data-${attr}="${CSS.escape(place.dataset[attr])}"]` : '';
+    if (place === el) return at;
+    if (at && el.dataset.act) return `${at} [data-act="${el.dataset.act}"]`;
+    const cls = ['card-body', 'child-body', 'del', 'act-btn', 'target-select-btn', 'child-target-btn'].find(c => el.classList.contains(c));
+    if (cls && at) return `${at} .${cls}`;
+    return el.getAttribute('onclick') ? `[onclick="${CSS.escape(el.getAttribute('onclick'))}"]` : null;
+}
+function restoreFocus(opener, key) {
+    const el = opener?.isConnected ? opener : (key && document.querySelector(key)) || document.querySelector('.tab-content.active');
+    if (!el) return;
+    if (el.classList.contains('tab-content')) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+}
+
 /** 開いたモーダルへフォーカスを移す（最初の欄ではなく枠に当てる: スマホで開くたびにキーボードを出さない）。閉じたときに戻す場所も覚える */
 function focusModal(modal) {
     const box = modal.querySelector('.modal-content');
@@ -116,7 +139,9 @@ function focusModal(modal) {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.tabIndex = -1;
-    if (!modal.contains(document.activeElement)) modal._opener = document.activeElement;
+    if (!modal.contains(document.activeElement)) { modal._opener = document.activeElement; modal._openerKey = focusKey(document.activeElement); }
+    const title = box.querySelector('.modal-header h2, .modal-header h3');
+    if (title) { if (!title.id) title.id = modal.id + 'Heading'; box.setAttribute('aria-labelledby', title.id); }
     box.focus({ preventScroll: true });
 }
 
@@ -134,9 +159,10 @@ function linkLabels(root) {
 
 /** 閉じたモーダルを開いた場所へ、フォーカスを戻す */
 function releaseModal(modal) {
-    const opener = modal._opener;
+    const opener = modal._opener, key = modal._openerKey;
     modal._opener = null;
-    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    // 閉じたあとに一覧や家系図が描き直されることもあるので、描き終わってから戻す
+    if (opener) { restoreFocus(opener, key); setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, key); }, 0); }
 }
 
 /** Tab で、開いている画面（確認の窓・モーダル）の外へ出ない */
@@ -163,12 +189,16 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !e.isComposing && !document.querySelector('.custom-confirm-overlay')) {
         const open = [...document.querySelectorAll('.modal.active')].pop();
         if (open) open.querySelector('.modal-close')?.click();
+        const more = !open && document.activeElement?.closest?.('details.fmap-more[open]');
+        if (more) { more.open = false; more.querySelector('summary').focus(); }
     }
     if (e.key === 'Tab') keepFocusInDialog(e);
     // 機能のカード・家系図の個体の欄: Enter・Space でも開く
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][tabindex]')) {
         e.preventDefault();
         e.target.click();
+        // 機能のカード: 開いた画面の先頭へ移る
+        if (e.target.matches('.guide-item[data-tab]')) restoreFocus(null, '#' + e.target.dataset.tab);
     }
 });
 
@@ -176,6 +206,7 @@ document.addEventListener('keydown', e => {
 // 個体DB管理
 // ========================================
 let currentEditBirdId = null;
+let editedVersion = '';   // 編集を始めたときの記録の版（updatedAt）。保存のときに違えば、別のタブで変わっている
 
 /** 個体の一覧。登録・編集・削除のあとも、絞り込みを保つ */
 function refreshBirdList() {
@@ -255,6 +286,7 @@ document.addEventListener('click', e => {
 
 function openBirdForm(birdId = null) {
     currentEditBirdId = birdId;
+    editedVersion = (birdId && BirdDB.getBird(birdId)?.updatedAt) || '';
     const modal = document.getElementById('birdModal');
     const title = document.getElementById('birdModalTitle');
     const form = document.getElementById('birdForm');
@@ -372,8 +404,9 @@ function refreshPedigreeFields(stored) {
         const el = document.getElementById('pedigree_' + k);
         if (!el) return;
         const bird = merged[k] ? BirdDB.getBird(merged[k]) : null;
-        el.value = bird ? birdTag(bird) : merged[k] || '';
-        el.dataset.id = bird ? bird.id : '';
+        const kept = !bird && merged[k] ? BirdDB.keptRef(merged[k]) : null;   // 登録から消した祖先は、内部の ID ではなく残っている名前で出す
+        el.value = bird ? birdTag(bird) : kept ? birdTag(kept) : merged[k] || '';
+        el.dataset.id = bird ? bird.id : kept ? merged[k] : '';
         el.dataset.shown = el.value;
         el.readOnly = !!derived[k];
         el.style.opacity = derived[k] ? '0.6' : '';
@@ -673,7 +706,7 @@ function parentRef(id, side) {
     return { id, name, code };
 }
 
-function saveBird(event) {
+async function saveBird(event) {
     event.preventDefault();
     
     const name = document.getElementById('birdName').value.trim();
@@ -733,7 +766,17 @@ function saveBird(event) {
     };
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
-    const editing = currentEditBirdId;
+    let editing = currentEditBirdId;
+    if (editing) {
+        const now = BirdDB.getBird(editing);
+        // 編集を始めたあとに、別のタブで消された・直された: 黙って捨てず、上書きもせず、聞く
+        if (!now) { if (!await customConfirm(t('edit_gone'))) return; editing = null; }
+        else if ((now.updatedAt || '') !== editedVersion && !await customConfirm(t('edit_conflict'))) return;
+        else if (now.sex !== sex) {
+            const side = now.sex === 'male' ? 'sire' : 'dam', young = BirdDB.getAllBirds().filter(b => (b.pedigree?.[side] || b[side]?.id) === now.id).length;
+            if (young && !await customConfirm(t('parent_sex').replace('{n}', young))) return;
+        }
+    }
     if (!(editing ? BirdDB.updateBird(editing, birdData) : BirdDB.addBird(birdData))) return;
     showToast(t(editing ? 'updated' : 'registered'), 'success');
     
@@ -742,13 +785,22 @@ function saveBird(event) {
     refreshDBSelectors();
 }
 
+/** 一覧に出ているが、もう登録に無い個体（別のタブで消した）を押したとき */
+function birdGone() {
+    showToast(t('bird_not_found'), 'error');
+    refreshBirdList();
+    refreshDBSelectors();
+}
+
 function editBird(id) {
+    if (!BirdDB.getBird(id)) { birdGone(); return; }
     openBirdForm(id);
 }
 
 async function deleteBird(id) {
     const bird = BirdDB.getBird(id);
-    if (!bird || !await customConfirm(`${bird.name || bird.code}\n${t('confirm_delete')}`)) return;
+    if (!bird) { birdGone(); return; }
+    if (!await customConfirm(`${bird.name || bird.code}\n${t('confirm_delete')}`)) return;
     if (!BirdDB.deleteBird(id)) return;
     showToast(t('deleted'), 'success');
     refreshBirdList();
@@ -774,7 +826,7 @@ function showPedigree(birdId) {
     
     const html = PedigreeGenerator.generateHTML(birdId, { generations: pedigreeGenerations() });
     
-    if (!html) return;
+    if (!html) { closePedigreeModal(); birdGone(); return; }
     preview.innerHTML = `<iframe srcdoc="${escapeHtml(html)}" title="${escapeHtml(t('pedigree_preview'))}"></iframe>`;
     // 血統書の中を押したあとも、Esc で閉じる（キーの入力が枠の中へ行くので、中でも受ける）
     const frame = preview.firstElementChild;
@@ -828,11 +880,26 @@ async function importBirdDB(input) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch (e) { text = new TextDecoder(LANG === 'ja' ? 'shift_jis' : 'windows-1252').decode(bytes); }
-    const result = /\.csv$/i.test(file.name) ? BirdDB.importCSV(text) : BirdDB.importJSON(text, 'merge');
+    let result = /\.csv$/i.test(file.name) ? BirdDB.importCSV(text) : BirdDB.importJSON(text, 'merge');
     if (!result.success) { showToast(t('error') + ': ' + result.error, 'error'); return; }
-    const skipped = result.skipped || [];
-    showToast(`${result.count} ${t('imported_count')}` + (skipped.length ? ' / ' + t('import_skipped').replace('{n}', skipped.length).replace('{rows}', skipped.slice(0, 10).join(', ') + (skipped.length > 10 ? '…' : '')) : ''),
-        skipped.length ? 'error' : 'success');
+    // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
+    const added = result.count;
+    let left = result.existing || 0;
+    if (result.changed) {
+        refreshBirdList();
+        if (await customConfirm(t('import_changed').replace('{n}', result.changed))) {
+            const replaced = BirdDB.importJSON(text, 'update');
+            if (!replaced.success) { showToast(t('error') + ': ' + replaced.error, 'error'); return; }
+            left -= result.changed;
+            showToast(t('import_replaced').replace('{n}', result.changed), 'success');
+        }
+    }
+    const rows = list => list.slice(0, 10).join(', ') + (list.length > 10 ? '…' : ''), skipped = result.skipped || [], badDates = result.badDates || [];
+    const notes = [];
+    if (left + (result.repeated || 0)) notes.push(t('import_existing').replace('{n}', left + (result.repeated || 0)));
+    if (skipped.length) notes.push(t('import_skipped').replace('{n}', skipped.length).replace('{rows}', rows(skipped)));
+    if (badDates.length) notes.push(t('import_bad_dates').replace('{rows}', rows(badDates)));
+    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), skipped.length || badDates.length ? 'error' : notes.length ? 'info' : 'success');
     refreshBirdList();
     refreshDBSelectors();
 }
@@ -872,7 +939,7 @@ function exportBirdsCSV() {
     a.click();
     
     URL.revokeObjectURL(url);
-    showToast(t('csv_exported'));
+    showToast(t('csv_exported') + '\n' + t('csv_no_genotype'));
 }
 
 /**
@@ -1018,6 +1085,7 @@ function refreshDBSelectors() {
         if (plan) { plan.innerHTML = ''; plan.style.display = 'none'; }
         if (empty) empty.style.display = '';
         if (health) health.innerHTML = '';
+        checkCalcResult();   // 配合結果: DB から選んだ親の記録が変わったとき（ほかの個体の登録では、結果は古くならない）
     }
     resultsFor = now;
 }
@@ -1030,6 +1098,13 @@ function checkPairingHealth() {
     const damId = document.getElementById('healthDam').value;
     const resultEl = document.getElementById('healthCheckResult');
     const T = window.T || {};
+
+    // 選べる個体が居ないときは、選べと言わずに、登録が要ることを伝える
+    const lacks = ['male', 'female'].filter(sex => !BirdDB.getAllBirds().some(b => b.sex === sex));
+    if (lacks.length) {
+        resultEl.innerHTML = `<div class="warning-box"><p>${escapeHtml(T.bp_no_birds)} (${lacks.map(s => (s === 'male' ? '♂' : '♀')).join(' ')})</p><p>${escapeHtml(T.bp_register_hint)}</p>${registerFirstButton()}</div>`;
+        return;
+    }
     
     if (!sireId || !damId) {
         resultEl.innerHTML = '<div class="warning-box">' + (T.select_both_parents || 'Please select both sire and dam') + '</div>';
@@ -1062,7 +1137,7 @@ function checkPairingHealth() {
     if (evaluation.blocks && evaluation.blocks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + (T.risk_critical || 'Breeding Prohibited') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.blocks.forEach(function(b) {
-            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#888;">' + b.detail + '</span></li>';
+            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + b.detail + '</span></li>';
         });
         html += '</ul></div>';
     }
@@ -1070,7 +1145,7 @@ function checkPairingHealth() {
     if (evaluation.warnings && evaluation.warnings.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#f59e0b;">⚠️ ' + (T.risk_high || 'Warning') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.warnings.forEach(function(w) {
-            html += '<li style="color:#fcd34d;margin:0.25rem 0;">' + w.message + '<br><span style="font-size:0.85rem;color:#888;">' + w.detail + '</span></li>';
+            html += '<li style="color:#fcd34d;margin:0.25rem 0;">' + w.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + w.detail + '</span></li>';
         });
         html += '</ul></div>';
     }
@@ -1078,7 +1153,7 @@ function checkPairingHealth() {
     if (evaluation.risks && evaluation.risks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#eab308;">⚡ ' + (T.risk_moderate || 'Caution') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.risks.forEach(function(r) {
-            html += '<li style="color:#fef08a;margin:0.25rem 0;">' + r.message + '<br><span style="font-size:0.85rem;color:#888;">' + r.detail + '</span></li>';
+            html += '<li style="color:#fef08a;margin:0.25rem 0;">' + r.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + r.detail + '</span></li>';
         });
         html += '</ul></div>';
     }
@@ -1089,6 +1164,90 @@ function checkPairingHealth() {
     
     html += '</div>';
     resultEl.innerHTML = html;
+}
+
+/** 登録が1羽も無いときに、登録の画面へ進むボタン */
+function registerFirstButton() {
+    return `<p><button type="button" class="btn btn-small btn-outline" onclick="showTab('birddb')">📁 ${escapeHtml(t('tab0'))}</button></p>`;
+}
+
+// ========================================
+// 計算の3つの画面（配合結果・育成経路・遺伝子型推定）: 入力の控えと、結果との食い違い
+// ========================================
+const CALC_DRAFTS = 'geneforge_calc_forms';   // このブラウザのタブの中だけの控え { calculate: [[名前, 値], …], pathfind: …, estimate: … }
+const readSession = key => { try { return JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; } };
+const writeSession = (key, value) => { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn('[App] draft not kept:', e.message); } };
+
+let checkCalcResult = () => {};   // 出ている結果が、いまの入力・親の記録と合うかを見直す
+
+/** どれかを計算するとページが読み直される。ほかの画面の入力は控えから戻し、計算した画面は URL の値のまま（結果と食い違わせない） */
+function setupCalcForms() {
+    const ran = new URLSearchParams(location.search).get('action'), drafts = readSession(CALC_DRAFTS);
+    document.querySelectorAll('form input[name="action"]').forEach(action => {
+        const form = action.form, key = action.value;
+        const entries = () => [...new FormData(form)].filter(([name]) => !/_db_(genotype|baseColor|eyeColor|darkness)$/.test(name));
+        if (ran !== key && Array.isArray(drafts[key])) {
+            drafts[key].forEach(([name, value]) => {
+                if (typeof dbSelected !== 'undefined' && /^[fm]_db_id$/.test(name)) dbSelected[name[0]] = value;
+                form.querySelectorAll(`[name="${name}"]`).forEach(el => {
+                    if (el.type === 'radio') el.checked = el.value === value;
+                    else if (el.type !== 'hidden' && (el.tagName !== 'SELECT' || [...el.options].some(o => o.value === value))) el.value = value;
+                });
+            });
+            if (key === 'calculate') ['f', 'm'].forEach(toggleInputMode);
+        }
+        const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null, calculated = JSON.stringify(entries());
+        const parents = () => JSON.stringify([...document.querySelectorAll('#resultParents [data-bird]')].map(el => (el.dataset.bird ? BirdDB.getBird(el.dataset.bird)?.updatedAt || 'gone' : ''))), crossed = parents();
+        if (result) checkCalcResult = () => markStale(result, JSON.stringify(entries()) !== calculated || (key === 'calculate' && parents() !== crossed));
+        const changed = () => {
+            writeSession(CALC_DRAFTS, { ...readSession(CALC_DRAFTS), [key]: entries() });
+            if (result) checkCalcResult();
+        };
+        form.addEventListener('change', changed);
+        form.addEventListener('submit', changed);
+        // 羽色を選んだら、眼の色と濃さを、その色の定義に合わせる（違う組を選ぶと、結果の「前提」に出る）
+        form.querySelectorAll('select[name$="_baseColor"]').forEach(select => select.addEventListener('change', () => {
+            const def = COLOR_MASTER[select.value], prefix = select.name.replace('baseColor', '');
+            const set = (field, value) => { const el = form.querySelector(`select[name="${prefix}${field}"]`); if (el) el.value = value; };
+            if (!def) return;
+            set('eyeColor', def.eye || 'black');
+            const dark = (def.genotype || {}).dark;
+            set('darkness', dark ? GenoData.data().darknessByDark[GenoData.canonical('dark', dark)] || 'none' : 'unknown');
+            changed();
+        }));
+    });
+    // 結果の見出し: DB から選んだ親は、登録の名前で出す
+    document.querySelectorAll('#resultParents [data-bird]').forEach(el => {
+        const bird = el.dataset.bird && BirdDB.getBird(el.dataset.bird);
+        if (bird) el.textContent = `${bird.name || bird.code} (${el.textContent})`;
+    });
+}
+
+/** 計算のあとに入力を変えた: 前の入力の結果だと示し、その結果からの登録を止める */
+function markStale(result, stale) {
+    let note = result.querySelector('.stale-note');
+    if (stale && !note && result.firstElementChild) {
+        note = document.createElement('div');
+        note.className = 'warning-box stale-note';
+        note.setAttribute('role', 'status');
+        note.textContent = '⚠️ ' + t('result_stale');
+        result.prepend(note);
+    } else if (!stale && note) note.remove();
+    result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });
+}
+
+/** 言語の切り替えで読み直しても、健康評価と繁殖計画の選択・結果を戻す（どちらも URL に無い） */
+const LANG_CARRY = 'geneforge_lang_carry';
+function carryOverLanguage() {
+    const carry = readSession(LANG_CARRY);
+    try { sessionStorage.removeItem(LANG_CARRY); } catch (e) { return; }
+    Object.entries(carry.values || {}).forEach(([id, value]) => { const el = document.getElementById(id); if (el && [...el.options].some(o => o.value === value)) el.value = value; });
+    if (carry.health) checkPairingHealth();
+    if (carry.plan) runPlanner();
+}
+function keepForLanguage() {
+    const values = Object.fromEntries(['healthSire', 'healthDam', 'plannerTarget'].map(id => [id, document.getElementById(id)?.value || '']));
+    writeSession(LANG_CARRY, { values, health: !!document.getElementById('healthCheckResult')?.innerHTML.trim(), plan: !!document.getElementById('plannerResult')?.innerHTML.trim() });
 }
 
 // ========================================
@@ -1112,13 +1271,19 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshBirdList();
     refreshDBSelectors();
     if (typeof updatePhaseUI === 'function') updatePhaseUI(BirdDB.getBird(document.getElementById('f_db_select')?.value || ''));
+    setupCalcForms();
+    carryOverLanguage();
     initialTab = document.querySelector('.tab-content.active')?.id;
     showTabFromUrl();
     // 計算・推定の結果を開いたとき: 結果の位置まで動かす
     const target = location.hash && document.getElementById(location.hash.slice(1));
     if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
     // 言語の切り替え: いまの画面・計算結果のまま、言語だけを替える
-    document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; }));
+    document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
+    // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）
+    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); if (!document.querySelector('#birdModal.active')) refreshDBSelectors(); } });
+    // 読めなかった保存データ: 元の中身を残したことを知らせる
+    if (BirdDB.brokenKeys.length) showToast(t('storage_broken').replace('{key}', BirdDB.brokenKeys.join(', ')), 'error');
     
     // 健康評価: 父・母を選び直したら、前の組の結果は消す
     ['healthSire', 'healthDam'].forEach(id => document.getElementById(id)?.addEventListener('change', () => { document.getElementById('healthCheckResult').innerHTML = ''; }));

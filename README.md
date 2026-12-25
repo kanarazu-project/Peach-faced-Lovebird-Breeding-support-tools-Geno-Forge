@@ -17,7 +17,7 @@ Supports 14 loci with 380 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** (by design) |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -120,22 +120,22 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,273 lines)
+### File List (18 files, 30,662 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 6,047 | Genetics calculation engine (SSOT) |
-| style.css | 2,822 | All styles |
-| debug_test.php | 5,311 | Debug test suite |
-| index.php | 1,876 | Main UI + JS constant injection |
-| birds.js | 2,576 | Bird DB + 72 demo specimens |
+| genetics.php | 6,073 | Genetics calculation engine (SSOT) |
+| style.css | 2,844 | All styles |
+| debug_test.php | 5,325 | Debug test suite |
+| index.php | 1,903 | Main UI + JS constant injection |
+| birds.js | 2,655 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
-| planner.js | 1,262 | Breeding planner + linkage evaluation |
+| planner.js | 1,263 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,070 | README i18n (11 languages) |
-| family.js | 1,494 | Family tree UI + Auto Populate |
+| family.js | 1,545 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,133 | Main application logic |
-| pedigree.js | 518 | Pedigree chart rendering |
+| app.js | 1,298 | Main application logic |
+| pedigree.js | 522 | Pedigree chart rendering |
 | guardian.js | 572 | Health assessment engine |
 | readme.php | 400 | README page |
 | infer.php | 193 | Genotype inference logic |
@@ -524,7 +524,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 168 (PHP 138 + JS 30) |
+| Total Tests | 169 (PHP 139 + JS 30) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

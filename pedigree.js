@@ -313,7 +313,7 @@ const PedigreeGenerator = {
 
     /** 羽色の名前。色のキーがあれば、いまの言語の名前（保存済みの phenotype は、登録したときの言語の名前） */
     colourOf(bird, lang) {
-        return (bird.observed?.baseColor ? this.getColorLabel(bird.observed.baseColor, lang) : bird.phenotype) || '';
+        return (bird.observed?.baseColor ? this.getColorLabel(bird.observed.baseColor, lang) : BirdDB.phenotypeLabel(bird)) || '';
     },
 
     /**
@@ -432,6 +432,10 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .footer-grid { display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-bottom: 8px; }
 .disclaimer { font-size: 10px; color: #a0aec0; font-style: italic; }
 .no-data { text-align: center; color: #a0aec0; padding: 20px; }
+@media screen and (max-width: 340px) {
+  .cert-header h1 { overflow-wrap: anywhere; }
+  .genotype-table td, .genotype-table th { overflow-wrap: anywhere; }
+}
 @media screen and (max-width: 600px) {
   body { padding: 6px; }
   .certificate { padding: 14px 10px; border-width: 2px; }

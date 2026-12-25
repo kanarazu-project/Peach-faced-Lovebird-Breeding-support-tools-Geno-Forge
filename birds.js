@@ -48,7 +48,7 @@ const BirdDB = {
         }
 
         this._currentMode = mode;
-        localStorage.setItem(this.MODE_KEY, mode);
+        this._rememberMode(mode);
 
         if (mode === 'demo') {
             const demoData = this.load();
@@ -74,7 +74,7 @@ const BirdDB = {
     setModeFromFamilyMap(mode) {
         if (mode !== 'demo' && mode !== 'user') return;
         this._currentMode = mode;
-        localStorage.setItem(this.MODE_KEY, mode);
+        this._rememberMode(mode);
         
         if (mode === 'demo') {
             const demoData = this.load();
@@ -104,8 +104,16 @@ const BirdDB = {
         }
     },
 
+    /** 選んだモードを残す。このタブの選択（sessionStorage）を優先して読む: 別のタブで切り替えても、再読み込みでこのタブのモードが替わらない */
+    _rememberMode(mode) {
+        try { sessionStorage.setItem(this.MODE_KEY, mode); localStorage.setItem(this.MODE_KEY, mode); } catch (e) { console.warn('[BirdDB] mode not kept:', e.message); }
+    },
+    _savedMode() {
+        try { return sessionStorage.getItem(this.MODE_KEY) || localStorage.getItem(this.MODE_KEY); } catch (e) { return null; }
+    },
+
     init() {
-        const savedMode = localStorage.getItem(this.MODE_KEY);
+        const savedMode = this._savedMode();
         if (savedMode === 'demo' || savedMode === 'user') {
             this._currentMode = savedMode;
         }
@@ -124,10 +132,11 @@ const BirdDB = {
                 }
             });
         } else if (needsVersionUpdate) {
-            // v7.3.12: デモモードではバージョン変更時にデータを完全再生成
+            // v7.3.12: デモモードではバージョン変更時にデータを再生成。利用者がデモに足した個体（generateId の ID）は残す
             if (this._currentMode === 'demo') {
                 console.log('[BirdDB] Version changed, regenerating demo data');
-                this.initDemoData();
+                const added = (data.birds || []).filter(b => /^(demo|bird)_\d{13}_/.test(b.id)).map(b => this.migrateBird(b));
+                this.initDemoData(added);
             } else {
                 // ユーザーモードでは移行のみ
                 data.version = this.VERSION;
@@ -140,7 +149,7 @@ const BirdDB = {
 
         if (this._currentMode === 'demo') {
             const demoData = this.load();
-            if (!demoData.birds || demoData.birds.length === 0) {
+            if (!demoData?.birds || demoData.birds.length === 0) {
                 this.initDemoData();
             }
         }
@@ -153,7 +162,7 @@ const BirdDB = {
         return this;
     },
 
-    initDemoData() {
+    initDemoData(added = []) {
         try {
             const demoBirds = this.generateDemoBirds();
             if (!demoBirds || demoBirds.length === 0) {
@@ -162,7 +171,7 @@ const BirdDB = {
             }
             const data = {
                 version: this.VERSION,
-                birds: demoBirds,
+                birds: [...demoBirds, ...added],
                 breedingResults: [],
                 settings: {
                     defaultLineage: '',
@@ -191,7 +200,7 @@ const BirdDB = {
         // ============================================================
         // colorKey は物語の上での呼び名（遺伝子型と食い違うものがあった）。記録の羽色は遺伝子型から導く（登録画面と同じ observedFromGenotype）。
         // 以前は colorKey をそのまま羽色にしていて、72 羽のうち 26 羽で羽色が遺伝子型と合わず、8 種類は色の定義に無い名前だった
-        const createBird = (id, name, sex, colorKey, genotype, pedigree = null, generation = 0, lineage = 'Demo familyA') => {
+        const createBird = (id, name, sex, colorKey, genotype, pedigree = null, generation = 0, lineage = 'Demo A') => {
             const isMale = sex === 'male';
             const derived = this.observedFromGenotype(genotype, sex);
             const flat = {};
@@ -697,7 +706,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: '+' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Bella: Dilute Aqua - ダイリュートアクア
         const bella = createBird('b0_f1', 'Bella', 'female', 'dilute_aqua', {
@@ -713,7 +722,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Couple 2: Carl × Daisy (Fallow Pale導入)
         // Carl: Fallow Pale Green /aq - フォローペール+アクア潜性
@@ -730,7 +739,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: '+' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Daisy: Fallow Pale Turquoise - フォローペールターコイズ
         const daisy = createBird('b0_f2', 'Daisy', 'female', 'fallow_pale_turquoise', {
@@ -746,7 +755,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'tq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Couple 3: Edward × Flora (Edged + Bronze Fallow導入)
         // Edward: Edged Green /aq /fallow_bronze - エッジド+ブロンズフォロー潜性
@@ -763,7 +772,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: '+' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Flora: Edged Aqua - エッジドアクア
         const flora = createBird('b0_f3', 'Flora', 'female', 'edged_aqua', {
@@ -779,7 +788,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Couple 4: Gary × Holly (Orangeface + Pale Headed導入)
         // Gary: Orangeface Green /aq /pale_headed - オレンジフェイス+ペールヘッド潜性
@@ -796,7 +805,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: '+' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Holly: Pale Headed Aqua - ペールヘッドアクア
         const holly = createBird('b0_f4', 'Holly', 'female', 'pale_headed_aqua', {
@@ -812,7 +821,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, null, 0, 'Demo familyB');
+        }, null, 0, 'Demo B');
 
         // Family B G0を追加
         birds.push(aaron, bella, carl, daisy, edward, flora, gary, holly);
@@ -838,7 +847,7 @@ const BirdDB = {
         }, {
             ...this.createEmptyPedigree(),
             sire: 'b0_m1', dam: 'b0_f1'
-        }, 1, 'Demo familyB');
+        }, 1, 'Demo B');
 
         // Jane: Carl × Daisy の娘 → Fallow Seagreen
         const jane = createBird('b1_f1', 'Jane', 'female', 'fallow_seagreen', {
@@ -857,7 +866,7 @@ const BirdDB = {
         }, {
             ...this.createEmptyPedigree(),
             sire: 'b0_m2', dam: 'b0_f2'
-        }, 1, 'Demo familyB');
+        }, 1, 'Demo B');
 
         // Kyle: Edward × Flora の息子 → Edged Aqua /fallow_bronze
         const kyle = createBird('b1_m2', 'Kyle', 'male', 'edged_aqua', {
@@ -876,7 +885,7 @@ const BirdDB = {
         }, {
             ...this.createEmptyPedigree(),
             sire: 'b0_m3', dam: 'b0_f3'
-        }, 1, 'Demo familyB');
+        }, 1, 'Demo B');
 
         // Lisa: Gary × Holly の娘 → Orangeface Pale Headed Aqua
         const lisa = createBird('b1_f2', 'Lisa', 'female', 'orangeface_pale_headed_aqua', {
@@ -895,7 +904,7 @@ const BirdDB = {
         }, {
             ...this.createEmptyPedigree(),
             sire: 'b0_m4', dam: 'b0_f4'
-        }, 1, 'Demo familyB');
+        }, 1, 'Demo B');
 
         // Family B G1を追加
         birds.push(ian, jane, kyle, lisa);
@@ -923,7 +932,7 @@ const BirdDB = {
             sire: 'b1_m1', dam: 'b1_f1',
             sire_sire: 'b0_m1', sire_dam: 'b0_f1',
             dam_sire: 'b0_m2', dam_dam: 'b0_f2'
-        }, 2, 'Demo familyB');
+        }, 2, 'Demo B');
 
         // Nina: Kyle × Lisa の娘 → Edged Aqua /orangeface /pale_headed
         const nina = createBird('b2_f1', 'Nina', 'female', 'edged_aqua', {
@@ -944,7 +953,7 @@ const BirdDB = {
             sire: 'b1_m2', dam: 'b1_f2',
             sire_sire: 'b0_m3', sire_dam: 'b0_f3',
             dam_sire: 'b0_m4', dam_dam: 'b0_f4'
-        }, 2, 'Demo familyB');
+        }, 2, 'Demo B');
 
         // Family B G2を追加
         birds.push(mike, nina);
@@ -978,7 +987,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 2: Bonnie ♀ Fallow Aqua /dilute
         const bonnie = createBird('b3_02', 'Bonnie', 'female', 'fallow_aqua', {
@@ -994,7 +1003,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 3: Cody ♂ Edged Seagreen /dilute /fallow
         const cody = createBird('b3_03', 'Cody', 'male', 'edged_seagreen', {
@@ -1010,7 +1019,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 4: Dawn ♀ Dilute Aqua /fallow /edged
         const dawn = createBird('b3_04', 'Dawn', 'female', 'dilute_aqua', {
@@ -1026,7 +1035,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 5: Ethan ♂ Seagreen /dilute /fallow /edged /orangeface
         const ethan = createBird('b3_05', 'Ethan', 'male', 'seagreen', {
@@ -1042,7 +1051,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 6: Grace ♀ Orangeface Aqua /dilute /fallow
         const grace = createBird('b3_06', 'Grace', 'female', 'orangeface_aqua', {
@@ -1058,7 +1067,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 7: Henry ♂ Seagreen（母 Nina は aqaq なので、ターコイズの子は生まれない） /dilute /fallow /edged
         const henry = createBird('b3_07', 'Henry', 'male', 'seagreen', {
@@ -1074,7 +1083,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 8: Iris ♀ Pale Headed Seagreen /dilute /fallow
         const iris = createBird('b3_08', 'Iris', 'female', 'pale_headed_seagreen', {
@@ -1090,7 +1099,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'tq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 9: Jake ♂ Aqua /dilute /fallow /edged /pale_headed
         const jake = createBird('b3_09', 'Jake', 'male', 'aqua', {
@@ -1106,7 +1115,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Child 10: Kate ♀ Bronze Fallow Aqua /dilute /edged
         const kate = createBird('b3_10', 'Kate', 'female', 'fallow_bronze_aqua', {
@@ -1122,7 +1131,7 @@ const BirdDB = {
                 chr1: { dark: 'd', parblue: 'aq' },
                 chr2: { dark: 'd', parblue: 'aq' }
             }
-        }, fullPedigreeB, 3, 'Demo familyB');
+        }, fullPedigreeB, 3, 'Demo B');
 
         // Family B G3を追加
         birds.push(andy, bonnie, cody, dawn, ethan, grace, henry, iris, jake, kate);
@@ -1173,7 +1182,7 @@ const BirdDB = {
                 birthDate: `202${generation}-01-01`,
                 sire: null,
                 dam: null,
-                lineage: 'Demo familyC',
+                lineage: 'Demo C',
                 observed: {
                     baseColor: colorKey,
                     eyeColor: eyeColor,
@@ -1386,6 +1395,7 @@ const BirdDB = {
             return {
                 id: bird.id,
                 dbId: bird.id,
+                dbUpdated: bird.updatedAt || '',
                 name: bird.name,
                 sex: bird.sex,
                 phenotype: bird.observed || {},
@@ -2023,13 +2033,29 @@ const BirdDB = {
 
     load() {
         if (this._snapshot) return this._snapshot;
+        let raw = null;
         try {
-            const raw = localStorage.getItem(this.STORAGE_KEY);
-            return raw ? JSON.parse(raw) : null;
+            raw = localStorage.getItem(this.STORAGE_KEY);
+            const data = raw ? JSON.parse(raw) : null;
+            if (data && !Array.isArray(data.birds)) throw new Error('no birds list');
+            return data;
         } catch (e) {
             console.error('BirdDB load error:', e);
+            if (raw) this.keepBroken(this.STORAGE_KEY, raw);
             return null;
         }
+    },
+
+    /** 読めない保存データは、空で上書きする前に、元の文字列を別の名前で残す。知らせは画面の用意ができてから app.js が出す */
+    brokenKeys: [],
+    keepBroken(key, raw) {
+        const kept = key + '_broken';
+        try {
+            const before = localStorage.getItem(kept);
+            const name = before && before !== raw ? `${kept}_${Date.now()}` : kept;
+            localStorage.setItem(name, raw);
+            if (!this.brokenKeys.includes(name)) this.brokenKeys.push(name);
+        } catch (e) { console.error('BirdDB: could not keep the unreadable data:', e); }
     },
 
     save(data) {
@@ -2055,7 +2081,8 @@ const BirdDB = {
         const year = new Date().getFullYear().toString().slice(-2);
         const sexCode = sex === 'male' ? 'M' : 'F';
         // その年の番号の最大の次（以前は羽数 + 1 で、1羽消したあとの登録が、残っている個体と同じコードになった）
-        const head = prefix + year, numbers = (data?.birds || []).filter(b => b.code?.startsWith(head)).map(b => Number((/^[MF](\d+)$/.exec(b.code.slice(head.length)) || [])[1]) || 0);
+        const head = prefix + year, used = (data?.birds || []).flatMap(b => [b.code, b.sire?.code, b.dam?.code]).filter(c => typeof c === 'string' && c.startsWith(head));   // 消した親のコードは、子の記録に残っている
+        const numbers = used.map(c => Number((/^[MF](\d+)$/.exec(c.slice(head.length)) || [])[1]) || 0);
         return `${head}${sexCode}${String(Math.max(0, ...numbers) + 1).padStart(3, '0')}`;
     },
 
@@ -2067,6 +2094,12 @@ const BirdDB = {
     getBird(id) {
         const birds = this.getAllBirds();
         return birds.find(b => b.id === id) || null;
+    },
+
+    /** 登録に無い個体の名前とコード（子の記録に残っているもの）。無ければ null */
+    keptRef(id) {
+        for (const b of this.getAllBirds()) for (const side of ['sire', 'dam']) if (b[side]?.id === id && (b[side].name || b[side].code)) return b[side];
+        return null;
     },
 
     addBird(bird) {
@@ -2213,6 +2246,20 @@ const BirdDB = {
                 || (typeof getPhenotypeDisplay === 'function' && getPhenotypeDisplay(b).toLowerCase().includes(q)));
         }
         return birds;
+    },
+
+    /**
+     * 個体の羽色の名前（いまの言語）。色のキーがあればその名前。定義に無い組み合わせは、保存されている名前が登録したときの言語のままなので、
+     * 遺伝子型から作った名前と同じものだけ、いまの言語で作り直す（取り込んだ記録に書かれていた独自の名前は変えない）
+     */
+    phenotypeLabel(bird) {
+        if (bird.observed?.baseColor) return this.getColorLabel(bird.observed.baseColor);
+        const stored = bird.phenotype || '', data = GenoData.data() || {};
+        if (!stored || !data.colorKey || !bird.genotype) return stored;
+        const flat = {};
+        Object.keys(data.loci || {}).forEach(l => { flat[l] = this.locusGenotype(bird.genotype, l, bird.sex); });
+        const [ja, en] = ['ja', 'en'].map(l => this.composeColorName(flat, l));
+        return stored === ja || stored === en ? (typeof LANG !== 'undefined' && LANG === 'ja' ? ja : en) : stored;
     },
 
     calculatePhenotype(geno, sex, observed) {
@@ -2456,7 +2503,17 @@ const BirdDB = {
             const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
             const bad = imported.birds.findIndex(b => !isRecord(b) || !isRecord(b.genotype) || !['male', 'female', 'unknown'].includes(b.sex));
             if (bad >= 0) return { success: false, error: `${window.T?.import_invalid || 'Invalid data format'} (birds #${bad + 1})` };
-            imported.birds.forEach(b => { if (!b.id) b.id = this.generateId(); });
+            // ID は文字列にそろえる（数字のままだと、画面から渡る ID と一致せず、編集も削除もできない）。同じファイルの中の重複は、先のものだけ読む
+            const text = v => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? v : String(v)), inFile = new Set();
+            let repeated = 0;
+            imported.birds = imported.birds.filter(b => {
+                b.id = text(b.id) || this.generateId();
+                if (isRecord(b.pedigree)) Object.keys(b.pedigree).forEach(k => { b.pedigree[k] = text(b.pedigree[k]); });
+                ['sire', 'dam'].forEach(side => { if (isRecord(b[side])) b[side].id = text(b[side].id); else if (b[side]) b[side] = text(b[side]); });
+                if (inFile.has(b.id)) { repeated++; return false; }
+                inFile.add(b.id);
+                return true;
+            });
             const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
             imported.birds = imported.birds.map(bird => this.migrateBird(bird));
 
@@ -2467,6 +2524,11 @@ const BirdDB = {
             } else {
                 const existingIds = new Set(currentData.birds.map(b => b.id));
                 const newBirds = imported.birds.filter(b => !existingIds.has(b.id));
+                // 登録済みの個体: 中身が違うものは changed に数え、mode が 'update' のときだけファイルの中身に替える
+                const same = (a, b) => { const c = ({ updatedAt, createdAt, ...rest }) => JSON.stringify(Object.entries(rest).sort()); return c(a) === c(b); };
+                const incoming = new Map(imported.birds.filter(b => existingIds.has(b.id)).map(b => [b.id, b]));
+                const changed = currentData.birds.filter(b => incoming.has(b.id) && !same(this.migrateBird(JSON.parse(JSON.stringify(b))), incoming.get(b.id))).map(b => b.id);
+                if (mode === 'update') currentData.birds = currentData.birds.map(b => (changed.includes(b.id) ? incoming.get(b.id) : b));
                 currentData.birds = [...currentData.birds, ...newBirds];
                 if (imported.breedingResults) {
                     const existingResultIds = new Set((currentData.breedingResults || []).map(r => r.id));
@@ -2474,7 +2536,7 @@ const BirdDB = {
                     currentData.breedingResults = [...(currentData.breedingResults || []), ...newResults];
                 }
                 if (!this.save(currentData)) return { success: false, error: window.T?.storage_full || 'Could not save' };
-                return { success: true, count: newBirds.length, mode: 'merge' };
+                return { success: true, count: newBirds.length, mode, existing: incoming.size, changed: changed.length, repeated };
             }
         } catch (e) {
             // JSON の文法の誤りは、利用者に分かる文で返す
@@ -2517,31 +2579,48 @@ const BirdDB = {
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
         const lower = v => String(v || '').trim().toLowerCase();
         const sexes = { male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
-        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [];
-        let count = 0;
+        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [];
+        let count = 0, existing = 0;
         const data = this.withSnapshot(() => {
             const d = this.load(), ids = new Set(d.birds.map(b => b.id));
             rows.slice(1).forEach((cells, i) => {
                 if (cells.every(c => c.trim() === '')) return;
                 const row = {};
                 columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim(); });
-                if (row.id && ids.has(row.id)) return;
+                if (row.id && ids.has(row.id)) { existing++; return; }
                 const sex = sexes[lower(row.sex)];
                 const colour = COLOR_MASTER[row.colour] ? row.colour : LABEL_TO_KEY[row.colour];
                 const record = row.name && sex && colour ? this.recordFromForm({}, loci, sex, colour) : { error: true };
                 if (record.error) { skipped.push(i + 2); return; }
                 if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
                 if (['none', 'sf', 'df', 'unknown'].includes(row.darkness)) record.observed.darkness = row.darkness;
-                const day = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(row.birthDate || '');
+                const birthDate = this.parseDate(row.birthDate);
+                if (row.birthDate && !birthDate) badDates.push(i + 2);
                 const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
-                    birthDate: day ? `${day[1]}-${day[2].padStart(2, '0')}-${day[3].padStart(2, '0')}` : '',
+                    birthDate,
                     genotype: record.genotype, observed: record.observed }, row.id || this.generateId());
                 d.birds.push(bird); ids.add(bird.id); count++;
             });
             return d;
         });
         if (count && !this.save(data)) return { success: false, error: T.storage_full };
-        return { success: true, count, skipped };
+        return { success: true, count, skipped, existing, badDates };
+    },
+
+    /** 表の生年月日を YYYY-MM-DD にする。年が先のもの・点で区切った日.月.年・どちらが日か決まるものだけを読み、決まらない（3/4/2024）・無い日付は空 */
+    parseDate(value) {
+        const s = String(value || '').trim();
+        let m = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?(?:[ T].*)?$/.exec(s), y, mo, d;
+        if (m) [y, mo, d] = m.slice(1).map(Number);
+        else if ((m = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/.exec(s))) {
+            const a = Number(m[1]), b = Number(m[3]);
+            y = Number(m[4]);
+            if (m[2] === '.' || a > 12 || a === b) [d, mo] = [a, b];
+            else if (b > 12) [mo, d] = [a, b];
+        }
+        if (!y || !mo || !d) return '';
+        const real = new Date(Date.UTC(y, mo - 1, d));
+        return real.getUTCMonth() === mo - 1 && real.getUTCDate() === d ? real.toISOString().slice(0, 10) : '';
     },
 
     clear() {

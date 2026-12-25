@@ -1948,6 +1948,20 @@ if ($runTests) {
     });
 
     // Test 22-6: 最短世代数がプランの交配モデルと一致する
+    $reg('Eye and darkness that contradict the colour are reported', function () {
+        // 以前は、羽色と合わない眼の色・濃さを、何も言わずに捨てて計算した
+        $of = fn($c, $e, $d) => array_map(fn($x) => $x['code'] . ':' . $x['to'], AgapornisLoci::phenotypeConflicts(['baseColor' => $c, 'eyeColor' => $e, 'darkness' => $d]));
+        $bad = [];
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {   // 定義どおりの組は、どの色でも食い違いにしない
+            $dark = AgapornisLoci::genotypeData()['darknessByDark'][$def['genotype']['dark'] ?? 'dd'];
+            if ($of($key, $def['eye'] ?? 'black', $dark)) $bad[] = $key;
+        }
+        $lutino = $of('lutino', 'black', 'none'); $olive = $of('olive', 'black', 'none');
+        $res = (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'phenotype', 'm_mode' => 'phenotype', 'f_baseColor' => 'lutino', 'f_eyeColor' => 'black', 'f_darkness' => 'none', 'm_baseColor' => 'green', 'm_eyeColor' => 'black', 'm_darkness' => 'none']);
+        $notice = array_map(fn($n) => ($n['code'] ?? '') . '/' . ($n['parent'] ?? ''), $res['notices'] ?? []);
+        $ok = !$bad && $lutino === ['eye_conflict:red'] && count($olive) === 1 && !$of('nosuch', 'red', 'df') && !$of('lutino', '', '') && !$of('olive', '', 'unknown') && in_array('eye_conflict/f', $notice, true) && !in_array('eye_conflict/m', $notice, true);
+        return [$ok, $ok ? 'reported for lutino with black eyes and olive without dark factors; none for any colour as defined' : 'NG: ' . json_encode([$bad, $lutino, $olive, $notice])];
+    });
     $reg('PathFinder: minGenerations follows breeding model', function () {
         $pf = new PathFinder();
         // 計画の画面に出す手順の世代数（野生型は 0）。どの色でも計画（scenario）の世代数と同じ（以前は別の式で、ピュアホワイトは 3）

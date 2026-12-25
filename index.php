@@ -73,6 +73,12 @@ function calcMessage(array $item, string $lang): string {
         '{loci}' => implode(' – ', array_map($locusName, $item['loci'] ?? [])),
         '{n}' => (string)($item['arrangements'] ?? ''),
     ];
+    // 眼の色・濃さ欄が羽色と合わない: 欄の選択肢と同じ言葉で出す
+    if (in_array($item['code'] ?? '', ['eye_conflict', 'dark_conflict'], true)) {
+        $word = fn($v) => t(($item['code'] === 'eye_conflict' ? 'eye_' : 'dark_') . $v);
+        $params = ['{colour}' => AgapornisLoci::COLOR_DEFINITIONS[$item['colour']][$nameKey] ?? $item['colour'], '{value}' => $word($item['value']), '{to}' => $word($item['to'])];
+        return (isset($item['parent']) ? t($item['parent'] === 'f' ? 'father' : 'mother') . ': ' : '') . strtr(t('calc_' . $item['code']), $params);
+    }
     return strtr(t('calc_' . ($item['code'] ?? '')), $params);
 }
 
@@ -364,7 +370,7 @@ if ($action === 'calculate') {
         .health-recommendations li.urgency-high{border-left-color:#f59e0b}
         .health-recommendations li.urgency-moderate{border-left-color:#eab308}
         .health-recommendations strong{color:#fff}
-        .rec-detail{display:block;font-size:.85rem;color:#888;margin-top:.25rem}
+        .rec-detail{display:block;font-size:.85rem;color:#a5b0bb;margin-top:.25rem}
         
         /* 個体管理 */
         .header-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
@@ -393,7 +399,7 @@ if ($action === 'calculate') {
         
         /* 言語切り替え - 左上固定 */
         .lang-switch{position:absolute;top:1rem;left:1rem;display:flex;gap:1px;background:var(--bg-surface);border-radius:8px;padding:3px;border:1px solid var(--border-subtle);z-index:10}
-        .lang-switch a{color:#888;text-decoration:none;padding:.3rem .4rem;border-radius:4px;font-size:.7rem}
+        .lang-switch a{color:#a5b0bb;text-decoration:none;min-width:26px;text-align:center;padding:.35rem .3rem;border-radius:4px;font-size:.7rem}
         .lang-switch a:hover{color:#4ecdc4;background:rgba(78,205,196,.1)}
         .lang-switch a.active{color:#000;background:linear-gradient(135deg,#00e5ff,#00ffc8)}
         header{position:relative;padding-top:4.5rem}
@@ -421,7 +427,7 @@ if ($action === 'calculate') {
         .custom-select-option:focus-visible,.custom-confirm-buttons button:focus-visible{outline:3px solid #00e5ff;outline-offset:2px}
         .pedigree-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;margin-bottom:.4rem}
         .custom-select-option:hover{background:rgba(0,229,255,.15);color:#00e5ff}
-        .version-tag{position:absolute;top:1rem;right:1rem;font-size:.75rem;color:#888;font-family:'JetBrains Mono',monospace}
+        .version-tag{position:absolute;top:1rem;right:1rem;font-size:.75rem;color:#a5b0bb;font-family:'JetBrains Mono',monospace}
     </style>
     <script>
     /**
@@ -432,7 +438,7 @@ if ($action === 'calculate') {
     function openDialog(message, cls, bodyHtml, buttonsHtml, cancelled, setup) {
         return new Promise((resolve) => {
             document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.());
-            const opener = document.activeElement;
+            const opener = document.activeElement, openerKey = typeof focusKey === 'function' ? focusKey(opener) : null;
             const overlay = document.createElement('div');
             overlay.className = 'custom-confirm-overlay';
             overlay.innerHTML = `<div class="custom-confirm-modal ${cls}" role="dialog" aria-modal="true">
@@ -447,6 +453,8 @@ if ($action === 'calculate') {
                 overlay.remove();
                 if (opener && opener.isConnected) opener.focus({ preventScroll: true });
                 resolve(result);
+                // 答えのあとに一覧や家系図が描き直されて、元のボタンが無くなったとき
+                setTimeout(() => { if (document.activeElement === document.body && typeof restoreFocus === 'function') restoreFocus(opener, openerKey); }, 0);
             };
             const onEscape = (e) => { if (e.key === 'Escape' && !e.isComposing) finish(cancelled); };
             overlay.dismiss = () => finish(cancelled);
@@ -585,7 +593,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
     <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + $_GET)) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
     <?php endforeach; ?>
 </div>
-                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="color:#666;font-size:.65rem;text-decoration:none;">README</a></span>
+                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#a5b0bb;font-size:.7rem;text-decoration:none;">README</a></span>
             <h1 class="logo">🦜 GENE-FORGE</h1>
 <p class="app-subtitle"><?= t('subtitle') ?></p>
 <span class="version-badge"><?= t('coming_soon') ?> | ALBS / AOC</span>
@@ -666,7 +674,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <div style="font-size:.85rem;color:#aaa;margin-bottom:.3rem;"><?= t('determination_by_offspring') ?>:</div>
                             <div style="font-size:.85rem;color:#ddd;padding:.2rem 0;"><?= htmlspecialchars(strtr(t($tb['expectedResultKey'] ?? ''), $tbVars)) ?></div>
                             <?php if (!empty($tb['minOffspring'])): ?>
-                            <div style="font-size:.8rem;color:#888;margin-top:.3rem;">
+                            <div style="font-size:.8rem;color:#a5b0bb;margin-top:.3rem;">
                                 (<?= htmlspecialchars(strtr(t('tb_min_offspring'), $tbVars)) ?>)
                             </div>
                             <?php endif; ?>
@@ -884,8 +892,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <button type="button" class="modal-close" onclick="closePedigreeModal()" aria-label="<?= t('close') ?>">×</button>
                         </div>
                         <div class="pedigree-options">
-                            <label><input type="radio" name="pedigreeGen" value="3" checked> 3<?= t('generation') ?></label>
-                            <label><input type="radio" name="pedigreeGen" value="5"> 5<?= t('generation') ?></label>
+                            <label><input type="radio" name="pedigreeGen" value="3" checked> 3<?= $lang === 'ja' ? '' : ' ' ?><?= t('generation') ?></label>
+                            <label><input type="radio" name="pedigreeGen" value="5"> 5<?= $lang === 'ja' ? '' : ' ' ?><?= t('generation') ?></label>
                         </div>
                         <div id="pedigreePreview"></div>
                         <div class="btn-group">
@@ -919,7 +927,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     </div>
                     <button type="button" class="btn btn-primary" onclick="checkPairingHealth()"><?= t('btn_health_check') ?></button>
                     
-                    <div id="healthCheckResult" style="margin-top:1.5rem"></div>
+                    <div id="healthCheckResult" aria-live="polite" style="margin-top:1.5rem"></div>
                     <div id="healthEvalResult"></div>
                 </div>
 
@@ -951,7 +959,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <button type="button" class="btn btn-primary" onclick="runPlanner()">🔍 <?= t('btn_plan') ?></button>
                                     </div>
                 </div>
-                <div id="plannerResult" class="output-panel" style="display:none;"></div>
+                <div id="plannerResult" aria-live="polite" class="output-panel" style="display:none;"></div>
                 <div id="plannerEmpty" class="output-panel">
                     <div class="empty-state"><div class="empty-icon">🗺️</div><p><?= t('empty_planner') ?></p></div>
                 </div>
@@ -959,7 +967,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 
             <section id="pathfinder" class="tab-content<?= $activeTab === 'pathfinder' ? ' active' : '' ?>">
                 <?php $pathTarget = $_REQUEST['target'] ?? ''; ?>
-                <form method="GET" action="#pathfinder-result" class="card"><input type="hidden" name="action" value="pathfind">
+                <form method="GET" action="#pathfinder-result" class="card" autocomplete="off"><input type="hidden" name="action" value="pathfind">
                     <h3>🧭 <?= t('target_trait') ?></h3>
                     <select name="target" required aria-label="<?= t('target_trait') ?>" style="width:100%;padding:.5rem;margin-bottom:1rem;">
                         <option value=""><?= t('select_placeholder') ?></option>
@@ -1379,7 +1387,7 @@ $mEd = genotypeInput('m_ed', 'edged', 'female');
 $mOf = genotypeInput('m_of', 'orangeface', 'female');
 $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 ?>
-                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" onsubmit="return prepareFeasibility();"><input type="hidden" name="action" value="calculate">
+                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility();"><input type="hidden" name="action" value="calculate">
 
                     
                     <!-- ♂ Father -->
@@ -1532,7 +1540,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         if (document.querySelector(`input[name="${parent}_mode"]:checked`).value !== 'fromdb') continue;
                         const select = document.getElementById(`${parent}_db_select`);
                         if (!loadBirdToForm(parent, select.value)) {
-                            showToast(T.select_placeholder + ': ' + (parent === 'f' ? T.registered_males : T.registered_females), 'error');
+                            // その性別の登録が1羽も無ければ、選べと言わずに、登録が要ることを伝える
+                            showToast(select.options.length < 2 ? T.bp_no_birds + ' (' + (parent === 'f' ? '♂' : '♀') + ')\n' + T.bp_register_hint : T.select_placeholder + ': ' + (parent === 'f' ? T.registered_males : T.registered_females), 'error');
                             select.scrollIntoView({ block: 'center' });
                             select.focus({ preventScroll: true });
                             return false;
@@ -1550,7 +1559,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     const current = select.value || dbSelected[parent];
                     dbSelected[parent] = '';
                     select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    birds.forEach(b => select.add(new Option(`${b.name || b.id} - ${b.observed?.baseColor ? keyToLabel(b.observed.baseColor) : (b.phenotype || '?')}`, b.id)));
+                    birds.forEach(b => select.add(new Option(`${b.name || b.id} - ${getPhenotypeDisplay(b)}`, b.id)));
                     select.value = birds.some(b => b.id === current) ? current : '';
                 }
                 /**
@@ -1686,8 +1695,20 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     </ul>
                 </div>
                 <?php endif; ?>
-                <?php if (empty($calcErrors)): ?>
-                <div class="output-panel" style="margin-top:1rem;"><div class="offspring-grid">
+                <?php if (empty($calcErrors)):
+                    // どの親の組の結果か（スマホでは入力の欄が画面の外にある）
+                    $parentText = function (string $side, string $mode) use ($lang, $locusName): string {
+                        $label = fn($c) => AgapornisLoci::COLOR_DEFINITIONS[$c][$lang === 'ja' ? 'ja' : 'en'] ?? '';
+                        if ($mode !== 'genotype') return $label((string)($_REQUEST[$side . ($mode === 'fromdb' ? '_db' : '') . '_baseColor'] ?? 'green'));
+                        $sex = $side === 'f' ? 'male' : 'female'; $parts = [];
+                        foreach (GeneticsCalculator::LOCUS_FIELDS as $l => $field) {
+                            $v = genotypeInput($side . '_' . $field, $l, $sex);
+                            if ($v !== AgapornisLoci::wildGenotype($l, $sex)) $parts[] = $locusName($l) . ' ' . $v;
+                        }
+                        return $parts ? implode(', ', $parts) : $label('green');
+                    };
+                ?>
+                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fMode === 'fromdb' ? $fDbId : '') ?>"><?= htmlspecialchars($parentText('f', $fMode)) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($mMode === 'fromdb' ? $mDbId : '') ?>"><?= htmlspecialchars($parentText('m', $mMode)) ?></span></p><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
                     // v7は'probability'、旧形式は'prob'を使用
@@ -1730,7 +1751,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 $estEyeColor = $_REQUEST['est_eyeColor'] ?? 'black';
                 $estDarkness = $_REQUEST['est_darkness'] ?? 'none';
                 ?>
-                <form method="GET" action="#estimator-result" class="card"><input type="hidden" name="action" value="estimate">
+                <form method="GET" action="#estimator-result" class="card" autocomplete="off"><input type="hidden" name="action" value="estimate">
                     <h3>🔬 <?= t('estimate_title') ?></h3>
                     <p class="card-subtitle"><?= t('estimate_desc') ?></p>
                     
@@ -1764,6 +1785,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     <?php if ($result && !empty($result['loci'])): ?>
                     <div class="output-panel" style="margin-top:1rem;">
                         <div class="output-header"><span class="output-title">🧬 <?= t('estimation_result') ?></span></div>
+                        <?php foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $estBaseColor, 'eyeColor' => $estEyeColor, 'darkness' => $estDarkness]) as $c): ?>
+                        <div class="warning-box est-conflict" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(calcMessage($c, $lang)) ?></div>
+                        <?php endforeach; ?>
                         <?php if (!empty($result['eumelaninCombination'])): ?>
                         <div class="warning-box" id="est-eumelanin" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('est_eumelanin_combination'), ['{loci}' => implode(' + ', array_map(fn($x) => AgapornisLoci::LOCI[$x]['name'][$lang === 'ja' ? 'ja' : 'en'], $result['eumelaninCombination']))])) ?></div>
                         <?php endif; ?>
@@ -1780,9 +1804,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     $confidenceLabel = $isConfirmed ? '✓ ' . t('confirmed') : ($isNarrowed ? t('two_possible') : t('unknown'));
 ?>
 <div style="padding:0.5rem;margin:0.25rem 0;background:<?= $bgColor ?>;border-radius:4px;border-left:<?= $borderLeft ?>;">
-    <strong style="color:<?= $isConfirmed ? '#4ecdc4' : '#888' ?>;"><?= htmlspecialchars($l['locusName'] ?? $l['locusKey'] ?? '?') ?>:</strong>
-    <span style="color:<?= ($isConfirmed || $isNarrowed) ? '#e0e0e0' : '#666' ?>;"><?= $displayGenotype ?></span>
-    <span style="font-size:0.75rem;color:#888;margin-left:0.5rem;"><?= $confidenceLabel ?></span>
+    <strong style="color:<?= $isConfirmed ? '#4ecdc4' : '#a5b0bb' ?>;"><?= htmlspecialchars($l['locusName'] ?? $l['locusKey'] ?? '?') ?>:</strong>
+    <span style="color:<?= ($isConfirmed || $isNarrowed) ? '#e0e0e0' : '#a5b0bb' ?>;"><?= $displayGenotype ?></span>
+    <span style="font-size:0.75rem;color:#a5b0bb;margin-left:0.5rem;"><?= $confidenceLabel ?></span>
 </div>
 <?php endforeach; ?>
 
@@ -1848,7 +1872,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
  * v7.3.15: 全件CSV出力（確率フィルタリングなし）
  * 表示中の計算と同じ条件で計算し、CSVをダウンロード
  */
-function downloadFullCSV() {
+async function downloadFullCSV() {
     // 画面に出ている結果と同じ条件（URL）で書き出す。計算のあとに欄を変えても、結果と CSV が食い違わない
     const params = new URLSearchParams(location.search);
     params.set('action', 'calculate_csv');
@@ -1856,13 +1880,16 @@ function downloadFullCSV() {
     // CSVダウンロードURL生成
     const url = 'index.php?' + params.toString();
 
-    // ダウンロード実行
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'breeding_results_full.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    // 受け取ってから保存する（リンクを押すだけだと、つながらないときに何も出ない）
+    try {
+        const response = await fetch(url);
+        if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(String(response.status));
+        const href = URL.createObjectURL(await response.blob()), a = document.createElement('a');
+        a.href = href;
+        a.download = 'breeding_results_full.csv';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (e) { showToast(T.download_failed, 'error'); }
 }
 
 </script>

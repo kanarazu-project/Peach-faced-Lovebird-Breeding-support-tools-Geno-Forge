@@ -301,6 +301,28 @@ final class AgapornisLoci
     }
 
     /**
+     * 眼の色・濃さ欄が、選んだ羽色の定義と合わないところ（計算の「前提」と推定の結果に出す。判定は変えない）。
+     * - eye_conflict: 赤目かどうかが定義と違う（計算と推定は羽色を使う）。黒とプラムの違いは数えない（パリッドは雛のあいだプラム色）
+     * - dark_conflict: 濃さ欄が定義のダーク因子と違う。to は resolveDarkGenotype が採る方。INO の色はダークを定義に持たないので数えない
+     * @return array [['code' => ..., 'colour' => 色キー, 'value' => 入力, 'to' => 採った値], ...]
+     */
+    public static function phenotypeConflicts(array $phenotype): array
+    {
+        $colour = strtolower((string)($phenotype['baseColor'] ?? ''));
+        $def = self::COLOR_DEFINITIONS[$colour] ?? null;
+        if ($def === null) return [];
+        $out = [];
+        $eye = strtolower((string)($phenotype['eyeColor'] ?? '')); $defined = $def['eye'] ?? 'black';
+        if ($eye !== '' && ($eye === 'red') !== ($defined === 'red')) $out[] = ['code' => 'eye_conflict', 'colour' => $colour, 'value' => $eye, 'to' => $defined];
+        $darkness = strtolower((string)($phenotype['darkness'] ?? '')); $dark = $def['genotype']['dark'] ?? null;
+        if ($dark !== null && in_array($darkness, ['none', 'sf', 'df'], true)) {
+            $of = fn($g) => array_search($g, self::DARKNESS_TO_DARK, true) ?: 'none';
+            if ($of($dark) !== $darkness) $out[] = ['code' => 'dark_conflict', 'colour' => $colour, 'value' => $darkness, 'to' => $of(self::resolveDarkGenotype($phenotype))];
+        }
+        return $out;
+    }
+
+    /**
      * 表現型から、ありうるダーク因子の遺伝子型の一覧を返す（逆推定用。分からなければ null）。
      * グリーン系で、色名がダーク1因子（Dd）の色のうち VIOLET_LOOKALIKES にあたる色は、見た目だけでは Dd と決まらない
      * （バイオレット1因子のグリーンがダーク1因子のグリーンと、バイオレット2因子のグリーンがバイオレット1因子のダークグリーンと紛れる。
@@ -1708,23 +1730,23 @@ final class AgapornisLoci
         public static function categoryLabel(string $category, bool $isJa = true): string
     {
         $labels = [
-            'green' => ['ja' => 'グリーン系', 'en' => 'Green Series'],
-            'aqua' => ['ja' => 'アクア系', 'en' => 'Aqua Series'],
-            'turquoise' => ['ja' => 'ターコイズ系', 'en' => 'Turquoise Series'],
-            'seagreen' => ['ja' => 'シーグリーン系', 'en' => 'Seagreen Series'],
-            'ino' => ['ja' => 'INO系', 'en' => 'INO Series'],
-            'pallid' => ['ja' => 'パリッド系', 'en' => 'Pallid Series'],
-            'cinnamon' => ['ja' => 'シナモン系', 'en' => 'Cinnamon Series'],
-            'opaline' => ['ja' => 'オパーリン系', 'en' => 'Opaline Series'],
-            'violet' => ['ja' => 'バイオレット系', 'en' => 'Violet Series'],
-            'fallow_pale' => ['ja' => 'ペールファロー系', 'en' => 'Pale Fallow Series'],
-            'fallow_bronze' => ['ja' => 'ブロンズファロー系', 'en' => 'Bronze Fallow Series'],
-            'pied_dom' => ['ja' => 'ドミナントパイド系', 'en' => 'Dominant Pied Series'],
-            'pied_rec' => ['ja' => 'レセッシブパイド系', 'en' => 'Recessive Pied Series'],
-            'dilute' => ['ja' => 'ダイリュート系', 'en' => 'Dilute Series'],
-            'orangeface' => ['ja' => 'オレンジ/イエローフェイス系', 'en' => 'Orange/Yellowfaced Series'],
-            'edged' => ['ja' => 'エッジド系', 'en' => 'Edged Series'],
-            'pale_headed' => ['ja' => 'ペールヘッド系', 'en' => 'Pale Headed Series'],
+            'green' => ['ja' => 'グリーン系', 'en' => 'Green'],
+            'aqua' => ['ja' => 'アクア系', 'en' => 'Aqua'],
+            'turquoise' => ['ja' => 'ターコイズ系', 'en' => 'Turquoise'],
+            'seagreen' => ['ja' => 'シーグリーン系', 'en' => 'Seagreen'],
+            'ino' => ['ja' => 'INO系', 'en' => 'INO'],
+            'pallid' => ['ja' => 'パリッド系', 'en' => 'Pallid'],
+            'cinnamon' => ['ja' => 'シナモン系', 'en' => 'Cinnamon'],
+            'opaline' => ['ja' => 'オパーリン系', 'en' => 'Opaline'],
+            'violet' => ['ja' => 'バイオレット系', 'en' => 'Violet'],
+            'fallow_pale' => ['ja' => 'ペールファロー系', 'en' => 'Pale Fallow'],
+            'fallow_bronze' => ['ja' => 'ブロンズファロー系', 'en' => 'Bronze Fallow'],
+            'pied_dom' => ['ja' => 'ドミナントパイド系', 'en' => 'Dominant Pied'],
+            'pied_rec' => ['ja' => 'レセッシブパイド系', 'en' => 'Recessive Pied'],
+            'dilute' => ['ja' => 'ダイリュート系', 'en' => 'Dilute'],
+            'orangeface' => ['ja' => 'オレンジ/イエローフェイス系', 'en' => 'Orange/Yellowfaced'],
+            'edged' => ['ja' => 'エッジド系', 'en' => 'Edged'],
+            'pale_headed' => ['ja' => 'ペールヘッド系', 'en' => 'Pale Headed'],
             'tier2_opaline_ino' => ['ja' => 'オパーリン+INO系', 'en' => 'Opaline + INO'],
             'tier2_opaline_cinnamon' => ['ja' => 'オパーリン+シナモン系', 'en' => 'Opaline + Cinnamon'],
             'tier2_opaline_pallid' => ['ja' => 'オパーリン+パリッド系', 'en' => 'Opaline + Pallid'],
@@ -4036,6 +4058,9 @@ class GeneticsCalculator
             $raw = $this->phenotypeToGenotype(
                 (string)($input[$side . '_baseColor'] ?? ''), (string)($input[$side . '_darkness'] ?? ''), $side, $sex, $errors, $assumptions, $alternatives);
             if ($raw === null) return null;
+            foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $input[$side . '_baseColor'] ?? '', 'eyeColor' => $input[$side . '_eyeColor'] ?? '', 'darkness' => $input[$side . '_darkness'] ?? '']) as $c) {
+                $notices[] = $c + ['parent' => $side];
+            }
         } elseif ($mode === 'fromdb') {
             $record = json_decode((string)($input[$side . '_db_genotype'] ?? ''), true);
             if (is_array($record) && $record) {
@@ -5207,6 +5232,7 @@ class PathFinder
                 [
                     'phase' => 2,
                     'title_key' => 'pf_scenario_ar_phase2',
+                    'title_params' => ['locus' => strtoupper($gene['locus'])],
                     'pairings' => [
                         [
                             'male_key' => 'split_from_g1',

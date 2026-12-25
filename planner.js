@@ -1065,8 +1065,9 @@ function runPlanner() {
     const multiGenPlan = BirdDB.withSnapshot(() => BreedingPlanner.planMultiGeneration(targetKey));
 
     if (multiGenPlan.error) {
-        let errorHtml = `<div class="empty-state" style="color: #333 !important;"><p style="color: #333 !important;">⚠️ ${multiGenPlan.error}</p>`;
-        if (multiGenPlan.suggestion) errorHtml += `<p style="color: #333 !important;">${multiGenPlan.suggestion}</p>`;
+        let errorHtml = `<div class="empty-state"><p>⚠️ ${multiGenPlan.error}</p>`;
+        if (multiGenPlan.suggestion) errorHtml += `<p>${multiGenPlan.suggestion}</p>`;
+        if (!BirdDB.getAllBirds().length) errorHtml += registerFirstButton();
         errorHtml += '</div>';
         resultPanel.innerHTML = errorHtml;
         resultPanel.style.display = 'block';
@@ -1122,7 +1123,7 @@ function runPlanner() {
             html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_goal', 'Goal')}:</strong> ${gen.goal}</p>`;
 
             if (gen.note) {
-                html += `<p style="color: #666 !important; font-style: italic;">${gen.note}</p>`;
+                html += `<p style="color: #a5b0bb !important; font-style: italic;">${gen.note}</p>`;
             }
 
             if (gen.pairings && gen.pairings.length > 0) {
