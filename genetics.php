@@ -3609,6 +3609,7 @@ class GeneticsCalculator
 
         // 結果を集約
         $withRecords = !empty($input['offspring_records']);
+        $crosses = $withRecords ? $this->openCrosses($sire, $dam, $assumptions) : [];
         $phenotypeAggregated = [];
         $genotypeAggregated = [];
 
@@ -3655,7 +3656,7 @@ class GeneticsCalculator
         // 見た目 × 性別ごとの「登録の下書き」: その組の子すべてで同じ座位は記録し、ばらつく座位は「不明」にする。
         // 画面から頼まれたときだけ作る（繁殖計画の検算は計算結果を何百も溜めるので、そこでは作らない）
         if ($withRecords) foreach ($phenotypeAggregated as &$agg) {
-            $agg['record'] = $this->offspringRecordTemplate($agg);
+            $agg['record'] = $this->offspringRecordTemplate($agg, $crosses);
             unset($agg['_values'], $agg['_haps']);
         }
         unset($agg);
@@ -3678,7 +3679,7 @@ class GeneticsCalculator
         // 以前は省いた残りの遺伝子型だけを羽色ごとに足していて、9 座位のヘテロで羽色の確率の 7 割が消え、12 座位では 1 色も出なかった）
         $listed = array_sum(array_column($genotypeResults, 'probability'));
         if (!$noFilter && $listed < 1 - 1e-9) {
-            [$colours, $colourCut] = $this->phenotypeTable($parts, self::COLOUR_LIMIT, $withRecords);
+            [$colours, $colourCut] = $this->phenotypeTable($parts, self::COLOUR_LIMIT, $withRecords, true, $crosses);
             $result['phenotype'] = $colours;
             $result['omitted'] = ['probability' => 1 - $listed, 'threshold' => self::LIST_THRESHOLD, 'combinations' => $combos,
                 'phenotypeProbability' => $colourCut > 0 ? 1 - array_sum(array_column($colours, 'probability')) : 0.0];
@@ -3716,22 +3717,67 @@ class GeneticsCalculator
     }
 
     /**
+     * 親の値が仮定（assumptions の no_hidden_splits・record_unknown_loci）の座位ごとに、子に出うる遺伝子型を並べる。
+     * 仮定した座位の親は、その羽色のまま取りうる遺伝子型のどれでもよいものとして、1座位の交配表を引く。
+     * @return array [座位 => ['male' => [遺伝子型, ...], 'female' => [...]]]
+     */
+    private function openCrosses(array $sire, array $dam, array $assumptions): array
+    {
+        $assumed = ['f' => [], 'm' => []];
+        foreach ($assumptions as $a) {
+            if ($a['code'] === 'no_hidden_splits') $assumed[$a['parent']] = array_keys(AgapornisLoci::LOCI);
+            if ($a['code'] === 'record_unknown_loci') $assumed[$a['parent']] = $a['loci'];
+        }
+        $values = ['f' => [], 'm' => []];
+        foreach ([['f', 'male', $sire], ['m', 'female', $dam]] as [$side, $sex, $parent]) {
+            foreach ($parent['alternatives'] ?? [[1.0, $parent]] as [, $reading]) {
+                $g = array_map(fn($field) => $reading['loci'][$field], self::LOCUS_FIELDS);
+                $look = AgapornisLoci::resolveColor($g)['ja'] ?? '';
+                foreach ($g as $locus => $value) {
+                    $values[$side][$locus][$value] = true;
+                    if (!in_array($locus, $assumed[$side], true)) continue;
+                    foreach (AgapornisLoci::canonicalGenotypes($locus)[$sex] as $other) {
+                        if ((AgapornisLoci::resolveColor([$locus => $other] + $g)['ja'] ?? '') === $look) $values[$side][$locus][$other] = true;
+                    }
+                }
+            }
+        }
+        $out = [];
+        foreach (array_unique(array_merge($assumed['f'], $assumed['m'])) as $locus) {
+            $seen = ['male' => [], 'female' => []];
+            foreach (array_keys($values['f'][$locus]) as $f) foreach (array_keys($values['m'][$locus]) as $m) {
+                foreach ($this->locusCross($locus, (string)$f, (string)$m) as $sex => $dist) $seen[$sex] += $dist;
+            }
+            $out[$locus] = array_map(fn($d) => array_map('strval', array_keys($d)), $seen);
+        }
+        return $out;
+    }
+
+    /**
      * 交配結果の「見た目 × 性別」の組から、子を個体として登録するときの下書きを作る。
      * 組の子すべてで同じ遺伝子型の座位は記録し、子によって違う座位（スプリットかどうかが見た目で分からない）は「不明」にする。
+     * 親の値が仮定（羽色から補った・記録で「不明」）の座位は、親がその羽色のほかの遺伝子型でも子の値が変わらないときだけ記録する。
+     * （以前は仮定のまま「野生型と確かめた」と記録し、その子で親を推定すると、仮定が証拠になって確信度が上がった）
      * 連鎖する組は、組の子すべてで同じハプロタイプの対なら相が確定（haplotypes に入れる）、違えば入れない（相は不明）。
+     * @param array $crosses openCrosses の値（親の値が仮定の座位 → 性別ごとの、子に出うる遺伝子型）
      * @return array ['genotype' => [座位 → 正規の遺伝子型（記録する座位だけ）], 'unknown' => [座位, ...],
      *                'haplotypes' => [組 → [染色体1, 染色体2|null]]]
      */
-    private function offspringRecordTemplate(array $agg): array
+    private function offspringRecordTemplate(array $agg, array $crosses = []): array
     {
         $genotype = []; $unknown = []; $haplotypes = [];
+        $child = array_map(fn($values) => (string)array_key_first($values), $agg['_values']);
+        $look = fn(array $g) => AgapornisLoci::resolveColor($g)['ja'] ?? '';
+        $comparable = $crosses && $look($child) === $agg['phenotype_ja'];
         foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
             $values = $agg['_values'][$locus];
-            if (count($values) === 1) $genotype[$locus] = (string)array_key_first($values);
+            // 仮定した座位: 子に出うる遺伝子型のうち、この見た目になるもの
+            $open = array_filter($crosses[$locus][$agg['sex']] ?? [], fn($g) => !$comparable || $look([$locus => $g] + $child) === $agg['phenotype_ja']);
+            if (count($values) === 1 && !array_diff($open, [(string)array_key_first($values)])) $genotype[$locus] = (string)array_key_first($values);
             else $unknown[] = $locus;
         }
         foreach ($agg['_haps'] ?? [] as $group => $pairs) {
-            if (count($pairs) !== 1) continue;
+            if (count($pairs) !== 1 || array_intersect(AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], $unknown)) continue;
             $h = array_values($pairs)[0];
             $haplotypes[$group] = [$h[0], $h[1] ?? null];
         }
@@ -3748,7 +3794,7 @@ class GeneticsCalculator
      * @param int $limit 羽色 × 性別の数がこれ以下なら全部を返し、超えるときだけ LIST_THRESHOLD 未満を省く
      * @return array [羽色 × 性別の行（calculateOffspring の phenotype と同じ形。確率の高い順）, 省く基準（省いていなければ 0）]
      */
-    private function phenotypeTable(array $parts, int $limit, bool $withRecords, bool $withSplits = true): array
+    private function phenotypeTable(array $parts, int $limit, bool $withRecords, bool $withSplits = true, array $crosses = []): array
     {
         // 性別・Z の類ごとに、掛け合わせる単位の並びを作る
         $jobs = []; $count = 0;
@@ -3776,7 +3822,7 @@ class GeneticsCalculator
         }
         if ($withRecords) {
             foreach ($rows as &$row) {
-                $row['record'] = $this->offspringRecordTemplate($row);
+                $row['record'] = $this->offspringRecordTemplate($row, $crosses);
                 unset($row['_values'], $row['_haps']);
             }
             unset($row);
@@ -5052,7 +5098,7 @@ class PathFinder
                 [
                     'phase' => 1,
                     'title_key' => 'pf_scenario_slr_phase1',
-                    'title_params' => ['locus' => strtoupper($gene['locus'])],
+                    'title_params' => ['locus' => $this->geneName($gene)],
                     'pairings' => [
                         [
                             'male_key' => 'green',
@@ -5060,14 +5106,14 @@ class PathFinder
                             'female_key' => $gene['colorKey'],
                             'female_note_key' => 'pf_expressing_female',
                             'result_key' => 'pf_scenario_slr_result1',
-                            'result_params' => ['locus' => strtoupper($gene['locus'])],
+                            'result_params' => ['locus' => $this->geneName($gene)],
                         ]
                     ],
                 ],
                 [
                     'phase' => 2,
                     'title_key' => 'pf_scenario_slr_phase2',
-                    'title_params' => ['locus' => strtoupper($gene['locus'])],
+                    'title_params' => ['locus' => $this->geneName($gene)],
                     'pairings' => [
                         [
                             'male_key' => 'split_male',
@@ -5118,7 +5164,7 @@ class PathFinder
                     [
                         'phase' => 1,
                         'title_key' => 'pf_scenario_dom_phase1',
-                        'title_params' => ['locus' => strtoupper($gene['locus'])],
+                        'title_params' => ['locus' => $this->geneName($gene)],
                         'pairings' => [
                             [
                                 'male_key' => $sfKey,
@@ -5126,7 +5172,7 @@ class PathFinder
                                 'female_key' => $sfKey,
                                 'female_note_key' => $isIncomplete ? 'pf_sf_individual' : 'pf_expressing',
                                 'result_key' => 'pf_scenario_dom_result1',
-                                'result_params' => ['locus' => strtoupper($gene['locus'])],
+                                'result_params' => ['locus' => $this->geneName($gene)],
                             ]
                         ],
                     ],
@@ -5217,7 +5263,7 @@ class PathFinder
                 [
                     'phase' => 1,
                     'title_key' => 'pf_scenario_ar_phase1',
-                    'title_params' => ['locus' => strtoupper($gene['locus'])],
+                    'title_params' => ['locus' => $this->geneName($gene)],
                     'pairings' => [
                         [
                             'male_key' => $gene['colorKey'],
@@ -5225,14 +5271,14 @@ class PathFinder
                             'female_key' => 'green',
                             'female_note_key' => 'pf_wildtype',
                             'result_key' => 'pf_scenario_ar_result1',
-                            'result_params' => ['locus' => strtoupper($gene['locus'])],
+                            'result_params' => ['locus' => $this->geneName($gene)],
                         ]
                     ],
                 ],
                 [
                     'phase' => 2,
                     'title_key' => 'pf_scenario_ar_phase2',
-                    'title_params' => ['locus' => strtoupper($gene['locus'])],
+                    'title_params' => ['locus' => $this->geneName($gene)],
                     'pairings' => [
                         [
                             'male_key' => 'split_from_g1',
@@ -5245,7 +5291,15 @@ class PathFinder
             ],
             'summary_key' => 'pf_scenario_ar_summary',
             'summary_params' => ['target' => $targetKey],
+            'lineage_advice_key' => 'pf_lineage_advice',   // 2世代目のスプリットどうしが兄弟にならないように
         ];
+    }
+
+    /** 計画に書く遺伝子の名前（座位名）。INO 座位のパリッドは、ルチノーと取り違えないよう PALLID と書く */
+    private function geneName(array $gene): string
+    {
+        $value = (string)(AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'][$gene['locus']] ?? '');
+        return $gene['locus'] === 'ino' && strpos($value, 'pld') !== false ? 'PALLID' : strtoupper($gene['locus']);
     }
 
     /**
@@ -5318,7 +5372,7 @@ class PathFinder
         $colorKeys = [];
         $availabilities = [];
         foreach ($allGenes as $g) {
-            $geneList[] = strtoupper($g['locus']);
+            $geneList[] = $this->geneName($g);
             $colorKeys[] = $g['colorKey'];
             $availabilities[] = $this->getGeneAvailability($g['locus'], $g['colorKey']);
         }

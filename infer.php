@@ -104,7 +104,7 @@ try {
     
     foreach ($birds as $bird) {
         $position = $bird['position'] ?? null;
-        if (!$position) continue;
+        if (!is_string($position) || $position === '') continue;
         
         // phenotypeを正規化
         $phenotype = $bird['phenotype'] ?? [];
@@ -149,9 +149,9 @@ try {
     $estimator = new FamilyEstimatorV3();
     $result = $estimator->estimate($familyMap, $targetPosition);
     
-    // 成功フラグを追加（既にある場合は上書きしない）
+    // 推定できなかった理由（error）があるときは失敗として返す（以前は成功と返し、画面に数字の無い「推論結果」が出た）
     if (!isset($result['success'])) {
-        $result['success'] = true;
+        $result['success'] = empty($result['error']);
     }
     
     // 結果を整形して返す
@@ -184,7 +184,7 @@ try {
     
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     
-} catch (Exception $e) {
+} catch (Throwable $e) {
     http_response_code(400);
     echo json_encode([
         'success' => false,

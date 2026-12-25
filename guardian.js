@@ -136,18 +136,44 @@ const BreedingValidator = {
         if (!snapshot || !registered(sire) || !registered(dam)) return this._kinship(sire, dam);
         if (!this._pairs.has(snapshot)) this._pairs.set(snapshot, new Map());
         const known = this._pairs.get(snapshot), pair = JSON.stringify([sire.id, dam.id]);
-        if (!known.has(pair)) known.set(pair, this._kinship(sire, dam));
+        if (!known.has(pair)) known.set(pair, this._sharedKinship(snapshot, sire, dam));
         return known.get(pair);
     },
 
     _pairs: new WeakMap(),
+    _shared: new WeakMap(),
+
+    /**
+     * まとめて読むあいだの血縁係数。個体ごとの親子の表を1つにまとめ、世代の深さと途中の値を全部の組で使い回す
+     * （以前は組ごとに表を作り直し、200羽の繁殖計画に十数秒かかった）。表が食い違う個体・仮の祖先を置いた個体は、組ごとの計算（_kinship）に回す
+     */
+    _sharedKinship(snapshot, sire, dam) {
+        if (!this._shared.has(snapshot)) this._shared.set(snapshot, { rows: {}, depth: {}, kin: {}, clean: new Map() });
+        const all = this._shared.get(snapshot);
+        const clean = bird => {
+            const id = String(bird.id);
+            if (!all.clean.has(id)) {
+                const own = this._parentTable([bird]), rows = { [id]: [null, null] };
+                Object.values(own).forEach(row => row.forEach(p => { if (p) rows[p] = [null, null]; }));
+                Object.assign(rows, own);
+                const ids = Object.keys(rows), ok = ids.every(x => x[0] !== '(' && (!all.rows[x] || (all.rows[x][0] === rows[x][0] && all.rows[x][1] === rows[x][1])));
+                if (ok) ids.forEach(x => { all.rows[x] = rows[x]; });
+                all.clean.set(id, ok);
+            }
+            return all.clean.get(id);
+        };
+        return clean(sire) && clean(dam) ? this._kin(all.rows, all.depth, all.kin, String(sire.id), String(dam.id)) : this._kinship(sire, dam);
+    },
 
     _kinship(sire, dam) {
         // ID の無い個体（手で入力した個体）は、ほかのどの個体とも別の個体として扱う
         const own = (bird, id) => (bird.id == null ? { ...bird, id } : bird);
         sire = own(sire, '(sire)'); dam = own(dam, '(dam)');
-        const parents = this._parentTable([sire, dam]);
-        const depthMemo = {}, kinMemo = {};
+        return this._kin(this._parentTable([sire, dam]), {}, {}, String(sire.id), String(dam.id));
+    },
+
+    /** 親子の表 parents の上での、a と b の血縁係数。depthMemo・kinMemo は途中の値の控え */
+    _kin(parents, depthMemo, kinMemo, one, other) {
         // 世代の深さ（始祖 0）。血統の循環は 0 で打ち切る
         const depth = (id, seen = new Set()) => {
             if (id in depthMemo) return depthMemo[id];
@@ -175,7 +201,7 @@ const BreedingValidator = {
             }
             return (kinMemo[key] = v);
         };
-        return kin(String(sire.id), String(dam.id));
+        return kin(one, other);
     },
 
     /**
@@ -445,7 +471,7 @@ const HealthGuardian = {
             action: this._t('dark_df_action', 'Recommend introducing SF/Light individuals') });
     },
     _checkInbreedingCoefficient(F, blocks, warnings, risks) {
-        const pct = (F * 100).toFixed(1);
+        const pct = (F * 100).toFixed(2);
         // v7.0: プレースホルダーを{f}に統一（lang_guardian.phpと一致）
         if (F >= this.F_THRESHOLDS.critical) blocks.push({ type: 'F_CRITICAL', severity: 'critical',
             message: this._tp('f_critical_message', { f: pct }, `Inbreeding coefficient F=${pct}% - Breeding prohibited`),

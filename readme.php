@@ -8,6 +8,7 @@ $lang = getReadmeLang();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦜</text></svg>">
 <title>README - <?= rt('title') ?></title>
 <style>
 body{background:#0a0e14;color:#c8d0dc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
@@ -50,6 +51,8 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <a href="?lang=th" class="<?= $lang==='th'?'active':'' ?>">TH</a>
 <a href="?lang=tl" class="<?= $lang==='tl'?'active':'' ?>">TL</a>
 </div>
+
+<p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← 🦜 Gene-Forge</a></p>
 
 <h1>🦜 <?= rt('title') ?></h1>
 <p><strong><?= rt('subtitle') ?></strong></p>
@@ -200,23 +203,10 @@ php -S localhost:8000</code></pre>
 <h2>🎨 <?= rt('colors') ?></h2>
 <table>
 <tr><th><?= rt('col_category') ?></th><th><?= rt('col_count') ?></th><th><?= rt('col_example') ?></th></tr>
-<tr><td>Green</td><td>3</td><td>Green, Dark Green, Olive</td></tr>
-<tr><td>Aqua</td><td>3</td><td>Aqua, Aqua Dark, Aqua DD</td></tr>
-<tr><td>Turquoise</td><td>3</td><td>Turquoise, Turquoise Dark, Turquoise DD</td></tr>
-<tr><td>Seagreen</td><td>3</td><td>Seagreen, Seagreen Dark, Seagreen DD</td></tr>
-<tr><td>INO</td><td>4</td><td>Lutino, Creamino, Creamino Seagreen, Pure White</td></tr>
-<tr><td>Opaline</td><td>12</td><td>Opaline Green, Opaline Aqua, …</td></tr>
-<tr><td>Cinnamon</td><td>12</td><td>Cinnamon Green, Cinnamon Aqua, …</td></tr>
-<tr><td>Pallid</td><td>12</td><td>Pallid Green, Pallid Aqua, …</td></tr>
-<tr><td>Violet</td><td>9</td><td>Violet Aqua, Violet Turquoise, …</td></tr>
-<tr><td>Fallow</td><td>24</td><td>Pale Fallow Green, Bronze Fallow Aqua, …</td></tr>
-<tr><td>Pied</td><td>24</td><td>Dominant Pied Green, Recessive Pied Aqua, …</td></tr>
-<tr><td>Dilute</td><td>12</td><td>Dilute Green, Dilute Aqua, …</td></tr>
-<tr><td>Edged</td><td>12</td><td>Edged Green, Edged Aqua, …</td></tr>
-<tr><td>Orangeface</td><td>12</td><td>Orangeface Green, Yellowface Aqua, …</td></tr>
-<tr><td>Pale Headed</td><td>12</td><td>Pale Headed Green, Pale Headed Aqua, …</td></tr>
-<tr><td><strong>Tier 2</strong></td><td>150+</td><td>Opaline Cinnamon, Opaline Violet, …</td></tr>
-<tr><td><strong>Tier 3</strong></td><td>∞</td><td>Opaline Cinnamon Violet Aqua, …</td></tr>
+<?php // 分類・色数・例は、色の定義（genetics.php）から数える
+foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => $d[$lang === 'ja' ? 'ja' : 'en'], array_values($defs)), 0, 3); ?>
+<tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(', ', $example)) . (count($defs) > 3 ? ', …' : '') ?></td></tr>
+<?php endforeach; ?>
 </table>
 
 <hr>

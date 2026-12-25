@@ -215,6 +215,13 @@ const BreedingPlanner = {
         return routes.filter(route => this.validateRoute(route));
     },
     
+    /** 健康評価の画面と同じ判定。cautions は札に出す理由（禁止・注意） */
+    _health(male, female, ic) {
+        if (typeof HealthGuardian === 'undefined') return { canBreed: true, riskLevel: 'safe', cautions: [] };
+        const h = HealthGuardian.evaluateHealth(male, female, ic);
+        return { ...h, cautions: [...h.blocks.map(b => '🚫 ' + b.message), ...h.warnings.map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)] };
+    },
+
     evaluatePairing(male, female, target, targetKey) {
         let score = this.calculateGeneScore(male, target) + this.calculateGeneScore(female, target);
         // 確率は連鎖の相まで含めて計算する（相が不明なら相の並べ方の平均。幅は probabilityRange）
@@ -235,7 +242,7 @@ const BreedingPlanner = {
             warningLevel = result.warningLevel;
         }
         
-        let canBreed = true, healthRisk = 'safe', warnings = [];
+        let canBreed = true, healthRisk = 'safe', warnings = [], cautions = [];
         
         // v6.7.4: BreedingValidator による検証
         if (typeof BreedingValidator !== 'undefined') {
@@ -250,15 +257,15 @@ const BreedingPlanner = {
         }
         
         // HealthGuardian による追加チェック
-        if (canBreed && typeof HealthGuardian !== 'undefined') {
-            const health = HealthGuardian.evaluateHealth(male, female, inbreedingCoef);
+        if (canBreed) {
+            const health = this._health(male, female, inbreedingCoef);
             if (!health.canBreed) {
                 canBreed = false;
                 score = -1000;
             }
             healthRisk = health.riskLevel;
-            health.blocks.forEach(b => warnings.push('🚫 ' + b.message));
-            health.warnings.forEach(w => warnings.push('⚠️ ' + w.message));
+            cautions = health.cautions;
+            warnings.push(...cautions);
         }
         
         // v7.0: 翻訳対応推奨メッセージ
@@ -267,7 +274,7 @@ const BreedingPlanner = {
             recommendation = '🚫 ' + this._t('bp_breeding_prohibited', 'Breeding prohibited');
         } else if (inbreedingCoef >= this.INBREEDING_THRESHOLD) {
             recommendation = '⚠️ ' + this._t('bp_ethics_warning', 'Prohibited in thoroughbred breeding');
-        } else if (prob >= 0.5) {
+        } else if (prob >= 0.5 && !cautions.length) {   // 健康評価で注意の付く組を「最適」とは言わない
             recommendation = '🌟 ' + this._t('bp_optimal_pair', 'Optimal pair');
         } else if (prob > 0) {
             recommendation = '✓ ' + this._t('bp_possible', 'Possible');
@@ -283,6 +290,10 @@ const BreedingPlanner = {
             warnings.push(note);
             recommendation = (canBreed && prob > 0 ? '✓ ' + this._t('bp_possible', 'Possible') : recommendation) + ' / ' + note;
         }
+
+        // 羽色の名前どおりに読んだ座位（因子の数は確かめていない）
+        const named = Object.keys(this._want(target)).filter(l => [male, female].some(b => (b.readAsNamed || []).includes(l)));
+        if (named.length) recommendation += ' / ℹ️ ' + this._tp('bp_read_from_colour', { loci: named.map(l => this._locusName(l)).join(', ') }, `${named.join(', ')}: read from the colour name`);
 
         // v7.0: 連鎖遺伝に関する推奨
         const linkageRec = this.generateLinkageRecommendation(male, female, targetKey);
@@ -300,6 +311,7 @@ const BreedingPlanner = {
             canBreed,
             healthRisk,
             warnings,
+            cautions,
             recommendation,
             targetKey,  // v6.7.5: targetKeyを保持
             probabilityRange: detail.phaseUnknown ? { min: detail.min, max: detail.max } : null,
@@ -386,6 +398,10 @@ const BreedingPlanner = {
      * 親の相が記録に無い組は、相の並べ方を等しい重みで並べ、平均を mean、最小・最大を min・max とする。
      */
     calculateTargetProbabilityDetail(male, female, target) {
+        if (male.readings || female.readings) {
+            const parts = this._readings(male).flatMap(m => this._readings(female).map(f => this.calculateTargetProbabilityDetail(m, f, target)));
+            return { mean: parts.reduce((a, p) => a + p.mean, 0) / parts.length, min: Math.min(...parts.map(p => p.min)), max: Math.max(...parts.map(p => p.max)), phaseUnknown: true };
+        }
         const mGeno = male.genotype || {}, fGeno = female.genotype || {};
         // 目標の色は見た目の完全一致（target.allowed: 座位ごとに目標と同じ見た目の遺伝子型。genetics.php が作る）。
         // allowed が無い目標（旧い形）だけ、必要な座位（required / slr）で判定する
@@ -435,8 +451,11 @@ const BreedingPlanner = {
         return want;
     },
 
-    /** 計画に使う個体（見た目から確定する座位は読む） */
-    _birds() { return typeof BirdDB === 'undefined' ? [] : BirdDB.getAllBirds().map(b => BirdDB.withSeenLoci(b)); },
+    /** 計画に使う個体（「不明」の座位は、羽色の名前どおりに読む） */
+    _birds() { return typeof BirdDB === 'undefined' ? [] : BirdDB.getAllBirds().map(b => BirdDB.calcView(b)); },
+
+    /** 個体の読み方（2通りあるときは等しい重みの2羽、ふつうは1羽） */
+    _readings(bird) { return bird.readings || [bird]; },
 
     /** 目標の色に関わる座位のうち、個体のどれかで遺伝子型が「不明」と記録されている座位（正本の座位の順） */
     _unknownWantLoci(birds, want) {
@@ -603,17 +622,17 @@ const BreedingPlanner = {
         const want = this._want(target);
         const males = birds.filter(b => b.sex === 'male');
         const females = birds.filter(b => b.sex === 'female');
-        const read = (b, locus) => this._locusGenotype(b.genotype || {}, locus, b.sex === 'female' ? 'female' : 'male');
+        const reads = (b, locus) => this._readings(b).map(r => this._locusGenotype(r.genotype || {}, locus, b.sex === 'female' ? 'female' : 'male'));
         const allelesOf = (locus, g) => (GenoData.alleles(locus, g) || []).filter(a => a !== 'W');
 
         const missing = [];
         for (const [locus, vals] of Object.entries(want)) {
             const ready = males.some(m => females.some(f => ['male', 'female'].some(sex =>
-                GenoData.crossProbability(locus, read(m, locus), read(f, locus), vals, sex) > 0)));
+                reads(m, locus).some(mv => reads(f, locus).some(fv => GenoData.crossProbability(locus, mv, fv, vals, sex) > 0)))));
             if (ready) continue;
             // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
             const isUnknown = b => (BirdDB.unknownLoci(b) || []).includes(locus);
-            const pool = new Set(birds.filter(b => !isUnknown(b)).flatMap(b => allelesOf(locus, read(b, locus))));
+            const pool = new Set(birds.filter(b => !isUnknown(b)).flatMap(b => reads(b, locus).flatMap(g => allelesOf(locus, g))));
             const reachable = vals.filter(v => allelesOf(locus, v).every(a => pool.has(a)));
             // 要るアレル: 手持ちで組める目標の遺伝子型があればそのアレル、無ければ目標の遺伝子型のうち手持ちに無いアレル
             const needed = [...new Set((reachable.length ? reachable : vals).flatMap(v => allelesOf(locus, v)))]
@@ -744,6 +763,12 @@ const BreedingPlanner = {
         return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(', ')})` : '');
     },
 
+    /** 目標の色に、野生型でない遺伝子型が要る座位と、そのアレル */
+    _wantedLoci(gap) {
+        return Object.entries(gap.want).filter(([locus, vals]) => !vals.includes(GenoData.wildGenotype(locus, 'male')))
+            .map(([locus, vals]) => ({ locus, alleles: [...new Set(vals.flatMap(v => GenoData.mutantAlleles(locus, v)))] }));
+    },
+
     /**
      * 間の世代の目標。手持ちに無いアレルは導入、手持ちにあるアレルは「そのアレルを持つ子を残す」。
      * 座位ごとには出るのに1ペアでそろわないときは、組み合わせを1つの目標にする
@@ -762,7 +787,7 @@ const BreedingPlanner = {
                     description: this._tp('bp_raise_carriers', { gene: label }, `Keep offspring that carry ${label}`) };
         });
         if (gap.combinationOnly) {
-            goals.push({ locus: null, label: this._t('bp_combination_needed', 'Gene combination needed'), strategy: 'combine',
+            goals.push({ locus: null, label: this._wantedLoci(gap).map(t => this._geneLabel(t)).join(' + '), strategy: 'combine',
                 needsNewBlood: false, description: this._t('bp_combination_needed', 'Gene combination needed') });
         }
         return goals;
@@ -795,7 +820,7 @@ const BreedingPlanner = {
     findBestPairingsForGene(gap, birds) {
         const males = birds.filter(b => b.sex === 'male');
         const females = birds.filter(b => b.sex === 'female');
-        const read = (b, locus, sex) => this._locusGenotype(b.genotype || {}, locus, sex);
+        const reads = (b, locus, sex) => this._readings(b).map(r => this._locusGenotype(r.genotype || {}, locus, sex));
         // 手持ちにアレルがあるのに、いまのペアからは出ない座位
         const loci = gap.missing.filter(m => m.status === 'needs_generation');
         const pairings = [];
@@ -808,27 +833,28 @@ const BreedingPlanner = {
                 ic = BreedingValidator.calcInbreedingCoefficient(m, f);
             }
             if (ic >= this.INBREEDING_THRESHOLD) return;
+            // 健康評価が禁止する組は、間の世代でも勧めない
+            const health = this._health(m, f, ic);
+            if (!health.canBreed) return;
+            const cautions = health.cautions;
             // 子がその座位の要るアレルを1つ以上持つ確率（1座位の交配表の実計算。雌雄の平均）
             const carry = mis => {
-                const c = GenoData.cross(mis.locus, read(m, mis.locus, 'male'), read(f, mis.locus, 'female'));
-                if (!c) return 0;
-                const p = sex => Object.entries(c[sex] || {}).reduce((a, [g, q]) =>
+                const tables = reads(m, mis.locus, 'male').flatMap(mv => reads(f, mis.locus, 'female').map(fv => GenoData.cross(mis.locus, mv, fv) || {}));
+                const p = (c, sex) => Object.entries(c[sex] || {}).reduce((a, [g, q]) =>
                     a + ((GenoData.alleles(mis.locus, g) || []).some(x => mis.alleles.includes(x)) ? q : 0), 0);
-                return (p('male') + p('female')) / 2;
+                return tables.reduce((a, c) => a + (p(c, 'male') + p(c, 'female')) / 2, 0) / tables.length;
             };
             if (loci.length === 1) {
                 const prob = carry(loci[0]);
-                if (prob > 0) pairings.push({ male: m, female: f, probability: prob, inbreedingCoef: ic,
+                if (prob > 0) pairings.push({ male: m, female: f, probability: prob, inbreedingCoef: ic, cautions,
                     recommendation: `${m.name} × ${f.name} → ${this._pct(prob)}% ${this._geneLabel(loci[0])}` });
                 return;
             }
             // 2座位以上・組み合わせだけが足りないとき: 連鎖があるので座位ごとの確率を掛けず、確率は出さない。
             // 子が持ち得る座位の数で並べる（組み合わせだけのときは、目標の色に野生型でない遺伝子型が要る座位）
-            const targets = loci.length ? loci : Object.entries(gap.want)
-                .filter(([locus, vals]) => !vals.includes(GenoData.wildGenotype(locus, 'male')))
-                .map(([locus, vals]) => ({ locus, alleles: [...new Set(vals.flatMap(v => GenoData.mutantAlleles(locus, v)))] }));
+            const targets = loci.length ? loci : this._wantedLoci(gap);
             const covered = targets.filter(t => carry(t) > 0);
-            if (covered.length) pairings.push({ male: m, female: f, probability: null, coverage: covered.length, inbreedingCoef: ic,
+            if (covered.length) pairings.push({ male: m, female: f, probability: null, coverage: covered.length, inbreedingCoef: ic, cautions,
                 recommendation: `${m.name} × ${f.name} → ${covered.map(t => this._geneLabel(t)).join(' + ')}` });
         }));
 
@@ -1080,28 +1106,31 @@ function runPlanner() {
     let html = `<div class="output-header"><span class="output-title" style="color: #4fc3f7 !important;">🎯 ${targetName} ${_t('bp_production_plan', 'Production Plan')}</span></div>`;
 
     // 目標との差（実計算）。1世代で出るときだけ「1世代で作出可能」を出す
-    if (analysis && analysis.canProduceInOneGen) {
-        html += `<div style="background: #d4edda !important; border: 1px solid #28a745 !important; padding: 10px; border-radius: 8px; margin-bottom: 15px;">`;
-        html += `<p style="margin:0; color: #155724 !important;">✅ ${_t('bp_one_gen_possible', 'Can be produced in 1 generation!')}</p>`;
+    const finalPairs = ((multiGenPlan.generations || []).find(g => g.genNumber === 1) || {}).pairings || [];
+    if (analysis && analysis.canProduceInOneGen && finalPairs.every(p => p.canBreed === false)) {
+        html += `<div class="warning-box" id="planBlocked">🚫 ${escapeHtml(_t('bp_only_blocked', 'The target colour can appear in one generation, but none of the current pairs may be bred for health reasons'))}</div>`;
+    } else if (analysis && analysis.canProduceInOneGen) {
+        html += `<div style="background: rgba(40,167,69,.12) !important; border: 1px solid #28a745 !important; padding: 10px; border-radius: 8px; margin-bottom: 15px;">`;
+        html += `<p style="margin:0; color: #8ee6b0 !important;">✅ ${_t('bp_one_gen_possible', 'Can be produced in 1 generation!')}</p>`;
         html += `</div>`;
     } else if (analysis) {
-        html += `<div class="gene-gap-analysis" style="background: #fff3cd !important; border: 1px solid #ffc107 !important; padding: 12px; border-radius: 8px; margin-bottom: 15px; color: #333 !important;">`;
-        html += `<h4 style="margin-top:0; color: #856404 !important;">📊 ${_t('bp_gene_analysis', 'Gene Analysis')}</h4>`;
-        html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_generations_needed', 'Generations needed')}:</strong> ${multiGenPlan.totalGenerations}+</p>`;
+        html += `<div class="gene-gap-analysis" style="background: rgba(255,171,64,.1) !important; border: 1px solid #ffc107 !important; padding: 12px; border-radius: 8px; margin-bottom: 15px; color: #e0e0e0 !important;">`;
+        html += `<h4 style="margin-top:0; color: #ffd27a !important;">📊 ${_t('bp_gene_analysis', 'Gene Analysis')}</h4>`;
+        html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_generations_needed', 'Generations needed')}:</strong> ${multiGenPlan.totalGenerations}+</p>`;
         if (analysis.missing.length > 0) {
-            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #333 !important;">`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #e0e0e0 !important;">`;
             analysis.missing.forEach(m => {
                 const statusText = m.status === 'unknown'
                     ? _t('bp_gene_unknown', 'not known — some birds have this locus recorded as unknown (check by test mating or records)')
                     : m.status === 'absent'
                     ? _t('bp_gene_absent', 'absent (need to introduce)')
                     : _t('bp_in_stock_needs_gen', 'in stock, but no current pair can produce it (needs a generation in between)');
-                html += `<li style="color: #333 !important;"><strong style="color: #333 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
+                html += `<li style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
             });
             html += `</ul>`;
         }
         if (analysis.combinationOnly) {
-            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">🔗 ${_t('bp_combination_needed', 'Gene combination needed')}</strong></p>`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">🔗 ${_t('bp_combination_needed', 'Gene combination needed')}</strong></p>`;
         }
         html += `</div>`;
     }
@@ -1118,12 +1147,12 @@ function runPlanner() {
                 ? _t('bp_final_generation', 'Final Generation')
                 : _t('bp_generation_n', `Generation ${gen.genNumber}`).replace('{n}', gen.genNumber);
 
-            html += `<div class="generation-card" style="border: 1px solid #dee2e6 !important; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff !important; color: #333 !important;">`;
-            html += `<h4 style="margin-top: 0; border-bottom: 1px solid #eee !important; padding-bottom: 8px; color: #333 !important;">📅 ${genLabel}</h4>`;
-            html += `<p style="color: #333 !important;"><strong style="color: #333 !important;">${_t('bp_goal', 'Goal')}:</strong> ${gen.goal}</p>`;
+            html += `<div class="generation-card" style="border: 1px solid var(--border-subtle) !important; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: var(--bg-elevated) !important; color: #e0e0e0 !important;">`;
+            html += `<h4 style="margin-top: 0; border-bottom: 1px solid var(--border-subtle) !important; padding-bottom: 8px; color: #e0e0e0 !important;">📅 ${genLabel}</h4>`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_goal', 'Goal')}:</strong> ${escapeHtml(gen.goal)}</p>`;
 
             if (gen.note) {
-                html += `<p style="color: #a5b0bb !important; font-style: italic;">${gen.note}</p>`;
+                html += `<p style="color: #a5b0bb !important; font-style: italic;">${escapeHtml(gen.note)}</p>`;
             }
 
             if (gen.pairings && gen.pairings.length > 0) {
@@ -1132,19 +1161,20 @@ function runPlanner() {
                     if (p.male && p.female) {
                         const icPercent = p.inbreedingCoef == null ? '—' : (p.inbreedingCoef * 100).toFixed(2) + '%';
                         // インラインスタイルでIC値の色を設定（CSSクラスに依存しない）
-                        const icColor = p.inbreedingCoef == null ? '#6c757d' : (p.inbreedingCoef || 0) >= 0.125 ? '#d32f2f' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#f57c00' : '#388e3c');
+                        const icColor = p.inbreedingCoef == null ? '#a5b0bb' : (p.inbreedingCoef || 0) >= 0.125 ? '#ff8a80' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#ffb74d' : '#7ee2a8');
 
-                        html += `<div class="pairing-card" style="background: #f8f9fa !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
-                        html += `<div class="pairing-header" style="color: #333 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.name)} × ♀${escapeHtml(p.female.name)}</div>`;
+                        html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
+                        html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.name)} × ♀${escapeHtml(p.female.name)}</div>`;
                         const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent} (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}`;
-                        html += `<div class="pairing-stats" style="color: #333 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : BreedingPlanner._pct(p.probability) + '%'}${p.probabilityRange ? ` (? ${BreedingPlanner._pct(p.probabilityRange.min)}–${BreedingPlanner._pct(p.probabilityRange.max)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
+                        html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${_t('bp_probability', 'Probability')}: ${p.probability == null ? '—' : BreedingPlanner._pct(p.probability) + '%'}${p.probabilityRange ? ` (? ${BreedingPlanner._pct(p.probabilityRange.min)}–${BreedingPlanner._pct(p.probabilityRange.max)}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
-                            html += `<div class="pairing-recommendation" style="color: #495057 !important;">${p.recommendation}</div>`;
+                            html += `<div class="pairing-recommendation" style="color: #d5dbe2 !important;">${escapeHtml(p.recommendation)}</div>`;
                         }
+                        (p.cautions || []).forEach(c => { html += `<div class="pairing-caution" style="color: #ffb4ab !important; overflow-wrap: anywhere;">${escapeHtml(c)}</div>`; });
                         html += '</div>';
                     } else if (p.recommendation) {
-                        html += `<div class="pairing-card" style="background: #f8d7da !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #333 !important;">`;
-                        html += `<p style="margin: 0; color: #333 !important;">${p.recommendation}</p>`;
+                        html += `<div class="pairing-card" style="background: rgba(244,67,54,.12) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
+                        html += `<p style="margin: 0; color: #e0e0e0 !important;">${escapeHtml(p.recommendation)}</p>`;
                         html += '</div>';
                     }
                 });
@@ -1159,7 +1189,7 @@ function runPlanner() {
     // v7.1: FamilyMapで開くボタン
     if (multiGenPlan.familyMapData) {
         html += `<div style="margin-top: 15px; text-align: center;">`;
-        html += `<button type="button" onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; background: #1565c0 !important; color: #fff !important; border: none;">`;
+        html += `<button type="button" onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; ">`;
         html += `📊 ${_t('bp_open_in_familymap', 'Open in FamilyMap')}</button>`;
         html += `</div>`;
 
@@ -1184,16 +1214,16 @@ function runPlanner() {
     }
 
     if (hasHighInbreeding) {
-        html += `<div class="ethics-note" style="margin-top: 15px; padding: 10px; background: #f8d7da !important; border-radius: 5px; font-size: 0.85em; border: 1px solid #f5c6cb !important; color: #721c24 !important;">`;
-        html += `<p style="margin: 0; color: #721c24 !important;"><strong>${_t('bp_ethics_standard', '⚠️ Warning')}:</strong> ${_t('bp_ethics_description', 'Contains pairs violating ethical standards (IC ≥12.5% prohibited). High risk of deformity, weakness, and cognitive impairment')}</p>`;
+        html += `<div class="ethics-note" style="margin-top: 15px; padding: 10px; background: rgba(244,67,54,.12) !important; border-radius: 5px; font-size: 0.85em; border: 1px solid #a33 !important; color: #ffb4ab !important;">`;
+        html += `<p style="margin: 0; color: #ffb4ab !important;"><strong>${_t('bp_ethics_standard', '⚠️ Warning')}:</strong> ${_t('bp_ethics_description', 'Contains pairs violating ethical standards (IC ≥12.5% prohibited). High risk of deformity, weakness, and cognitive impairment')}</p>`;
         html += `</div>`;
     }
 
     // v7.3.19: 多世代計画（2世代以上）では2系統維持のアドバイスを表示
     // 兄弟婚・従兄弟婚を避けるため、最終世代直前で合流させる戦略を推奨
     if (multiGenPlan.totalGenerations >= 2) {
-        html += `<div class="lineage-advice" style="margin-top: 15px; padding: 12px; background: #e3f2fd !important; border-radius: 8px; font-size: 0.9em; border: 1px solid #90caf9 !important; color: #1565c0 !important;">`;
-        html += `<p style="margin: 0; color: #0d47a1 !important;">${_t('pf_lineage_advice', '💡 Inbreeding avoidance tip: Create 2 separate lineages (sire-line and dam-line) in Phase 1-2, then merge them in Phase 3 to avoid sibling/cousin mating.')}</p>`;
+        html += `<div class="lineage-advice" style="margin-top: 15px; padding: 12px; background: rgba(0,229,255,.08) !important; border-radius: 8px; font-size: 0.9em; border: 1px solid #2a6f8f !important; color: #9fd8ff !important;">`;
+        html += `<p style="margin: 0; color: #9fd8ff !important;">${_t('pf_lineage_advice', '💡 Inbreeding avoidance tip: Create 2 separate lineages (sire-line and dam-line) in Phase 1-2, then merge them in Phase 3 to avoid sibling/cousin mating.')}</p>`;
         html += `</div>`;
     }
 

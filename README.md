@@ -18,7 +18,7 @@ Supports 14 loci with 380 defined phenotypes.
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
 | Codebase Size | ~31,000 lines (PHP + JS + CSS) |
-| External Dependencies | **Zero** (by design) |
+| External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
 | Phenotype Definitions | 380 (185 with an ALBS show class, 195 AOC) |
@@ -48,7 +48,31 @@ cd Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge
 php -S localhost:8000
 ```
 
-Requires PHP 7.4 or higher.
+Requires PHP 7.4 or higher. No PHP extension beyond the standard ones (`mbstring` is not needed).
+
+### Publishing on a web server
+
+Upload only these files; the rest (`scripts/`, `.claude/`, `docs/`, `debug_test.php`, `*.md`, `*.txt`) is for development:
+
+`index.php` `infer.php` `genetics.php` `lang.php` `lang_guardian.php` `lang_pathfinder.php` `version.php` `readme.php` `readme_lang.php` `style.css` `genodata.js` `guardian.js` `birds.js` `pedigree.js` `planner.js` `family.js` `app.js`
+
+`debug_test.php` runs heavy calculations, so over the web it answers only requests from the same machine. If you publish the whole repository, block the development files as well:
+
+```apache
+# Apache (.htaccess)
+<FilesMatch "^(debug_test\.php|.*\.(md|txt|tsv))$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 "/(\.git|\.github|\.claude|scripts|docs)(/|$)"
+```
+
+```nginx
+# Nginx
+location ~ (^|/)(\.git|\.github|\.claude|scripts|docs)(/|$) { return 404; }
+location ~ (^|/)(debug_test\.php|[^/]*\.(md|txt|tsv))$ { return 404; }
+```
+
+**Where the data lives:** bird records and family maps stay in the visitor's browser (`localStorage`); the server stores nothing. The family inference and the breeding results send genotypes, sexes and colours to the server for calculation, without names or codes. Clearing the browser's data deletes the records, so export a JSON backup.
 
 ---
 
@@ -120,24 +144,24 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,687 lines)
+### File List (18 files, 31,099 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 6,073 | Genetics calculation engine (SSOT) |
-| style.css | 2,844 | All styles |
-| debug_test.php | 5,325 | Debug test suite |
-| index.php | 1,913 | Main UI + JS constant injection |
-| birds.js | 2,667 | Bird DB + 72 demo specimens |
+| genetics.php | 6,127 | Genetics calculation engine (SSOT) |
+| style.css | 2,879 | All styles |
+| debug_test.php | 5,338 | Debug test suite |
+| index.php | 1,946 | Main UI + JS constant injection |
+| birds.js | 2,776 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
-| planner.js | 1,263 | Breeding planner + linkage evaluation |
+| planner.js | 1,293 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,070 | README i18n (11 languages) |
-| family.js | 1,546 | Family tree UI + Auto Populate |
+| family.js | 1,612 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,300 | Main application logic |
-| pedigree.js | 522 | Pedigree chart rendering |
-| guardian.js | 572 | Health assessment engine |
-| readme.php | 400 | README page |
+| app.js | 1,335 | Main application logic |
+| pedigree.js | 543 | Pedigree chart rendering |
+| guardian.js | 598 | Health assessment engine |
+| readme.php | 390 | README page |
 | infer.php | 193 | Genotype inference logic |
 | version.php | 6 | App version (single source) |
 | lang.php | 228 | Base i18n (11 languages) |

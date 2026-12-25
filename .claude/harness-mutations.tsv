@@ -168,3 +168,21 @@ hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app
 hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	app.js	document.getElementById('storageBlocked').hidden = BirdDB.canStore();		登録しても残らないことを知らせない
 hm-ui-no-storage-loop	C25	bash scripts/browser-test --flow '保存できない'	birds.js	if (this.load()) return this.addBird(bird);	return this.addBird(bird);	保存できない
 hm-ui-csv-languages	C25	bash scripts/browser-test --flow '別の言語'	birds.js	if (!names[label]) names[label] = field;	void field;	別の言語の画面で読めない
+hm-ui-stale-inference	C25	bash scripts/browser-test --flow '待つ間に'	family.js	if (asked !== JSON.stringify(	if (false && asked !== JSON.stringify(	前の対象の結果が出る
+hm-ui-save-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	        if (closed()) return;		あとから家系図に加わる
+hm-ui-offline-silent	C25	bash scripts/browser-test --flow '待つ間に'	family.js	            showToast(T.fam_check_skipped, 'info');		確かめていないことを知らせない
+hm-ui-doubleclick-delete	C25	bash scripts/browser-test --flow '待つ間に'	index.php	if (e.detail > 1 &&	if (e.detail > 9 &&	確認を飛ばして消える
+hm-ui-stale-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (now.error || phaseRequestSignature(now, nowSex) !== sig)	if (false)	前の個体の相が入る
+hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }		親から決めた相が残る
+hm-ui-demo-family	C25	bash scripts/browser-test --flow 'デモの家系'	birds.js	`Demo ${family}`	`Demo family${family}`	が空（父
+hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	...(found || []).filter(b => !placed.has(b.dbId))		登録済みの兄弟が入らない
+hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	BirdDB.getAllBirds().map(b => BirdDB.calcView(b))	BirdDB.getAllBirds().map(b => BirdDB.withSeenLoci(b))	交配計算の 25% と違う
+hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	prob >= 0.5 && !cautions.length	prob >= 0.5	「最適ペア」と勧める
+hm-ui-calcview-lookalike	C25	bash scripts/js-check	birds.js	other ? [named, { ...named, ...other }] : [named]	[named]	planner 羽色だけの組
+hm-ui-export-maps	C25	bash scripts/browser-test --flow '書き出しの名前'	birds.js	familyMaps: maps 	familyMaps: []	保存した家系図が入らない
+hm-ui-migrate-switch	C25	bash scripts/browser-test --flow '版の古い'	birds.js	        this._rememberMode(mode);\n        this._migrateStored();\n\n	        this._rememberMode(mode);\n\n	古い記録が直らない
+hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '版の古い'	birds.js	return this.withSnapshot(() => Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null);	return Object.values(pedigree || {}).map(id => this.checkPedigreeLoop(currentBirdId, id)).find(Boolean) || null;	何度も読み直す
+hm-ui-fonts-block	C25	bash scripts/browser-test --flow '低い画面'	index.php	 media="print" onload="this.media='all'"		書体のサーバーが応えない
+hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.css	@keyframes tabIn { from { opacity: 0; } }	@keyframes tabIn { from { opacity: 0; transform: translateY(400px); } }	画面の外に出る
+hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.act-btn { width: 40px; height: 40px;	.act-btn { width: 24px; height: 24px;	40px より小さい
+hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]

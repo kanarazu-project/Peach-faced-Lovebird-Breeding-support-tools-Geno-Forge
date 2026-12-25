@@ -197,6 +197,11 @@ const PedigreeGenerator = {
     // HTML生成
     // ========================================
 
+    /** 発行日。生年月日と同じ YYYY-MM-DD（以前は言語の書き方で、タイ語だけ仏暦になった）。端末の地域の日付 */
+    localDate(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
     generateHTML(birdId, options = {}) {
         if (typeof BirdDB === 'undefined') {
             console.error('BirdDB not available');
@@ -209,7 +214,7 @@ const PedigreeGenerator = {
         const generations = options.generations || 4;
         const ancestors = BirdDB.getAncestors ? BirdDB.getAncestors(birdId, generations) : null;
         const lang = options.lang || (typeof LANG !== 'undefined' ? LANG : 'ja');
-        const issueDate = new Date().toLocaleDateString(lang === 'tl' ? 'fil' : lang);
+        const issueDate = this.localDate(new Date());
         const labels = this.getLabels(lang);
         const loci = this.getLoci();
 
@@ -279,7 +284,7 @@ const PedigreeGenerator = {
                                          lc.confidence >= 50 ? 'estimated' : 'unknown';
                         return `<tr class="${confClass}">
                             <td>${this.getLocusLabel(locus, lang)}</td>
-                            <td class="mono">${lc.academic}</td>
+                            <td class="mono">${this.escapeHtml(lc.academic)}</td>
                             <td class="confidence ${confClass}">${lc.display}</td>
                         </tr>`;
                     }).join('')}
@@ -322,8 +327,10 @@ const PedigreeGenerator = {
     renderPedigreeTree(tree, maxGen, labels, lang) {
         if (!tree) return `<div class="no-data">${labels.noAncestors}</div>`;
 
-        const renderNode = (node) => {
-            if (!node || node.blank) return `<div class="pedigree-node empty">-</div>`;
+        // 性別は枠の色だけでなく ♂♀ でも出す（白黒の印刷では色が同じ灰色になる）。祖先の性別は、父・母の位置で決まる
+        const renderNode = (node, at, generation) => {
+            const sex = generation ? (at % 2 ? 'female' : 'male') : (node?.bird || node)?.sex, mark = { male: '♂ ', female: '♀ ' }[sex] || '';
+            if (!node || node.blank) return `<div class="pedigree-node empty">${mark}-</div>`;
             const data = node.bird || node;
             const name = data.name || labels.unknown;
             const code = data.code || data.id || '';
@@ -331,7 +338,7 @@ const PedigreeGenerator = {
             const sexClass = data.sex || '';
             
             return `<div class="pedigree-node ${sexClass}">
-                <div class="node-name">${this.escapeHtml(name)}</div>
+                <div class="node-name">${mark}${this.escapeHtml(name)}</div>
                 <div class="node-code">${this.escapeHtml(code)}</div>
                 <div class="node-pheno">${this.escapeHtml(pheno)}</div>
             </div>`;
@@ -344,7 +351,7 @@ const PedigreeGenerator = {
         return `<div class="pedigree-${columns.length}gen">${columns.map((nodes, i) => `
             <div class="gen-col gen-${i}">
                 <div class="gen-label">${titles[i]}</div>
-                <div class="gen-nodes">${nodes.map(renderNode).join('')}</div>
+                <div class="gen-nodes">${nodes.map((n, at) => renderNode(n, at, i)).join('')}</div>
             </div>`).join('')}
         </div>`;
     },
@@ -427,7 +434,8 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .node-name { font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-code { font-size: 9px; color: #4a5568; font-family: monospace; }
 .node-pheno { font-size: 9px; color: #718096; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.notes-section p { font-size: 13px; color: #4a5568; line-height: 1.6; }
+.notes-section p { font-size: 13px; color: #4a5568; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.info-value { overflow-wrap: anywhere; }
 .cert-footer { margin-top: 24px; padding-top: 16px; border-top: 2px solid #e2e8f0; text-align: center; }
 .footer-grid { display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-bottom: 8px; }
 .disclaimer { font-size: 10px; color: #a0aec0; font-style: italic; }
@@ -448,7 +456,20 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
   .footer-grid { flex-direction: column; gap: 4px; }
   .pedigree-5gen .gen-nodes { grid-auto-rows: auto; align-content: start; }
 }
-@media print { .pedigree-section { break-inside: avoid; } body { background: #fff; padding: 0; } .certificate { border: 1px solid #000; box-shadow: none; } }
+@media print {
+  body { background: #fff; padding: 0; }
+  .certificate { border: 1px solid #000; box-shadow: none; padding: 12px 14px; }
+  .pedigree-section, .cert-footer, .genotype-table tr, .pedigree-node { break-inside: avoid; }
+  section { margin-bottom: 12px; }
+  section h3 { break-after: avoid; padding-bottom: 4px; margin-bottom: 6px; }
+  .cert-header { margin-bottom: 10px; padding-bottom: 6px; }
+  .cert-header .logo { font-size: 26px; margin: 0; }
+  .genotype-table th, .genotype-table td { padding: 2px 10px; }
+  .pedigree-node { min-height: 0; padding: 1px 4px; margin: 1px 0; border-width: 1.5px; line-height: 1.15; }
+  .node-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .notes-section { break-inside: avoid; }
+  .cert-footer { break-before: avoid; margin-top: 8px; padding-top: 6px; }
+}
 `;
     },
 

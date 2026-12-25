@@ -26,7 +26,7 @@ const README_LANG = [
     'ja' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>14座位・310色以上に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を11言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
+        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>14座位・380色に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を11言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
         
         'features' => '機能一覧',
         
@@ -64,13 +64,13 @@ const README_LANG = [
         'feat_estimate' => '遺伝推計（親型逆推）',
         'feat_estimate_1' => '表現型→遺伝子型: 観察された色から可能な遺伝子型を推定',
         'feat_estimate_2' => '確定/推定の区別: 確実に判定できる座位と推定の座位を明示',
-        'feat_estimate_3' => 'テスト交配提案: 不確定な座位を確定するための交配提案',
+        'feat_estimate_3' => '隠れた保因の可能性: 見た目から決まらない座位は、保因しうる変異を並べて示す',
         
         'feat_family' => '一族推計（血統導出）',
         'feat_family_1' => 'FamilyEstimator V3: 家系図ベースの遺伝子型推論エンジン',
         'feat_family_2' => '多世代推論: 祖父母まで遡った遺伝子型推論',
         'feat_family_3' => '証拠ベース確率: 家系図全体（親・祖父母・配偶者・兄弟・子）からの事後確率。「座位ごとの確信度の平均」と「全座位が同時に正しい確率」を分けて表示し、矛盾した入力は矛盾として知らせる。ドミナントパイドの矛盾には、見た目に出ない親（不完全浸透）の可能性を添える',
-        'feat_family_4' => '家系図UI: ドラッグ&ドロップで血縁関係を構築',
+        'feat_family_4' => '家系図UI: 枠を押して個体を入力するか、登録済みの個体を選んで血縁を組み立てる',
         
         'feat_lang' => '多言語対応',
         'feat_lang_list' => '日本語 / English / Deutsch / Français / Italiano / Español / Bahasa Indonesia / ไทย / Português / Nederlands / Tagalog',
@@ -104,7 +104,7 @@ const README_LANG = [
         'demo_desc' => 'デモモードには72羽（3家系×24羽）のサンプル個体が含まれており、以下の検証が可能：',
         'demo_health' => '健康評価テスト',
         'demo_health_1' => '父娘交配 → 危険判定（F=25%）',
-        'demo_health_2' => '半兄妹交配 → 高リスク判定（F=12.5%）',
+        'demo_health_2' => '祖父 × 孫娘 → 高リスク判定（F=12.5%）',
         'demo_health_3' => '無関係個体 → 安全判定（F=0%）',
         'demo_genetics' => '遺伝計算テスト',
         'demo_genetics_1' => '伴性遺伝（INO/Opaline/Cinnamon）',
@@ -112,7 +112,7 @@ const README_LANG = [
         'demo_genetics_3' => '不完全優性（Dark/Violet）',
         'demo_family' => '家系図推論テスト',
         'demo_family_1' => '子の表現型から親の遺伝子型を逆算',
-        'demo_family_2' => 'テスト交配提案の生成',
+        'demo_family_2' => '連鎖する座位の並び（相）を家系から推定',
         
         'license' => 'ライセンス',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0)',
@@ -177,7 +177,7 @@ const README_LANG = [
         'feat_demo_selector_2' => '即時切替: 選択した家系図がFamilyMapに即座に反映',
         'feat_demo_selector_3' => 'Lineageベース: IDハードコードではなくlineageフィールドでフィルタリング',
         'feat_ui_reorg' => 'コマンドUI整理（v7.3.22）',
-        'feat_ui_reorg_1' => 'セクション分割: 「家系図のクリア」「家系図スナップショット」で整理',
+        'feat_ui_reorg_1' => '「その他」の中に、見本の JSON と、すべてを消して最初から始める操作をまとめた',
         'feat_ui_reorg_2' => 'デモモード制限: クリア・セーブ・ロード・インポートはデモモードで無効（横線表示）',
 
         // 推定ロジック（v7.3）
@@ -213,7 +213,7 @@ const README_LANG = [
     'en' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports 14 loci and 310+ colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in 11 languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
+        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports 14 loci and 380 colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in 11 languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
         
         'features' => 'Features',
         
@@ -251,13 +251,13 @@ const README_LANG = [
         'feat_estimate' => 'Genotype Estimator',
         'feat_estimate_1' => 'Phenotype→Genotype: Estimate possible genotypes from observed colors',
         'feat_estimate_2' => 'Confirmed/Estimated: Distinguish certain loci from inferred ones',
-        'feat_estimate_3' => 'Test Breeding Proposals: Suggestions to confirm uncertain loci',
+        'feat_estimate_3' => 'Hidden carriers: loci the appearance cannot settle are listed with the mutations the bird may carry',
         
         'feat_family' => 'Family Estimator',
         'feat_family_1' => 'FamilyEstimator V3: Pedigree-based genotype inference engine',
         'feat_family_2' => 'Multi-Generation Inference: Trace back to grandparents',
         'feat_family_3' => 'Evidence-Based Probability: Posterior probability from the whole pedigree (parents, grandparents, mates, siblings, offspring). "Mean confidence per locus" and "probability that all loci are correct" are shown separately; contradictory input is reported as such; a contradiction at dominant pied comes with a note that a parent may carry it without showing it (non-penetrance)',
-        'feat_family_4' => 'Family Tree UI: Build relationships with drag & drop',
+        'feat_family_4' => 'Family tree: press a slot to enter a bird, or pick a registered one',
         
         'feat_lang' => 'Multilingual Support',
         'feat_lang_list' => 'Japanese / English / German / French / Italian / Spanish / Indonesian / Thai / Portuguese / Dutch / Tagalog',
@@ -291,7 +291,7 @@ const README_LANG = [
         'demo_desc' => 'Demo mode includes 72 sample birds (3 families × 24 birds) for the following tests:',
         'demo_health' => 'Health Evaluation Tests',
         'demo_health_1' => 'Father-daughter pairing → Critical (F=25%)',
-        'demo_health_2' => 'Half-sibling pairing → High risk (F=12.5%)',
+        'demo_health_2' => 'Grandsire × granddaughter → High risk (F=12.5%)',
         'demo_health_3' => 'Unrelated birds → Safe (F=0%)',
         'demo_genetics' => 'Genetics Calculation Tests',
         'demo_genetics_1' => 'Sex-linked inheritance (INO/Opaline/Cinnamon)',
@@ -299,7 +299,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Incomplete dominance (Dark/Violet)',
         'demo_family' => 'Family Inference Tests',
         'demo_family_1' => 'Reverse-calculate parental genotypes from offspring phenotypes',
-        'demo_family_2' => 'Generate test breeding proposals',
+        'demo_family_2' => 'Linkage phase estimated from the family',
         
         'license' => 'License',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0)',
@@ -364,7 +364,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Instant Switch: Selected family immediately reflects in FamilyMap',
         'feat_demo_selector_3' => 'Lineage-Based: Filter by lineage field instead of hardcoded IDs',
         'feat_ui_reorg' => 'Command UI Reorganization (v7.3.22)',
-        'feat_ui_reorg_1' => 'Section Layout: Organized into "Clear Family Map" and "Family Map Snapshot" sections',
+        'feat_ui_reorg_1' => '“More” holds the sample JSON and “clear all”',
         'feat_ui_reorg_2' => 'Demo Mode Restrictions: Clear, Save, Load, Import disabled in demo mode (shown with strikethrough)',
 
         // 推定ロジック（v7.3）
@@ -400,7 +400,7 @@ const README_LANG = [
     'de' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetik-Rechner — ALBS-Klassen / internationale Namen',
-        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt 14 Loci und 310+ Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in 11 Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
+        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt 14 Loci und 380 Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in 11 Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
         
         'features' => 'Funktionen',
         
@@ -438,13 +438,13 @@ const README_LANG = [
         'feat_estimate' => 'Genotyp-Schätzer',
         'feat_estimate_1' => 'Phänotyp→Genotyp: Genotypen aus beobachteten Farben schätzen',
         'feat_estimate_2' => 'Bestätigt/Geschätzt: Sichere und vermutete Loci unterscheiden',
-        'feat_estimate_3' => 'Testverpaarungsvorschläge: Unsichere Loci bestätigen',
+        'feat_estimate_3' => 'Verborgene Träger: Loci, die das Aussehen nicht klärt, mit möglichen Mutationen',
         
         'feat_family' => 'Familienschätzer',
         'feat_family_1' => 'FamilyEstimator V3: Stammbaum-basierte Genotyp-Inferenz',
         'feat_family_2' => 'Mehrgenerationen-Inferenz: Bis zu Großeltern',
         'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: A-posteriori-Wahrscheinlichkeit aus dem ganzen Stammbaum (Eltern, Großeltern, Partner, Geschwister, Nachkommen). „Mittlere Sicherheit pro Locus“ und „Wahrscheinlichkeit, dass alle Loci zugleich stimmen“ werden getrennt angezeigt; widersprüchliche Eingaben werden als solche gemeldet; bei einem Widerspruch am dominanten Schecken wird darauf hingewiesen, dass ein Elternteil es tragen kann, ohne es zu zeigen (unvollständige Penetranz)',
-        'feat_family_4' => 'Stammbaum-UI: Beziehungen per Drag & Drop aufbauen',
+        'feat_family_4' => 'Stammbaum: Feld antippen und Vogel eingeben oder einen registrierten auswählen',
         
         'feat_lang' => 'Mehrsprachig',
         'feat_lang_list' => 'Japanisch / Englisch / Deutsch / Französisch / Italienisch / Spanisch / Indonesisch / Thailändisch / Portugiesisch / Niederländisch / Tagalog',
@@ -478,7 +478,7 @@ const README_LANG = [
         'demo_desc' => 'Demo-Modus enthält 72 Testvögel (3 Familien × 24 Vögel):',
         'demo_health' => 'Gesundheitstests',
         'demo_health_1' => 'Vater-Tochter → Kritisch (F=25%)',
-        'demo_health_2' => 'Halbgeschwister → Hohes Risiko (F=12.5%)',
+        'demo_health_2' => 'Großvater × Enkelin → Hohes Risiko (F=12,5 %)',
         'demo_health_3' => 'Nicht verwandt → Sicher (F=0%)',
         'demo_genetics' => 'Genetik-Tests',
         'demo_genetics_1' => 'Geschlechtsgebundene Vererbung (INO/Opaline/Cinnamon)',
@@ -486,7 +486,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Unvollständige Dominanz (Dark/Violet)',
         'demo_family' => 'Familien-Inferenz-Tests',
         'demo_family_1' => 'Eltern-Genotypen aus Nachkommen-Phänotypen',
-        'demo_family_2' => 'Testverpaarungsvorschläge generieren',
+        'demo_family_2' => 'Kopplungsphase aus der Familie geschätzt',
         
         'license' => 'Lizenz',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0)',
@@ -551,7 +551,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Sofortwechsel: Ausgewählte Familie wird sofort in FamilyMap angezeigt',
         'feat_demo_selector_3' => 'Linienbasiert: Filterung nach dem Feld „Linie“ statt fest codierter IDs',
         'feat_ui_reorg' => 'Befehl-UI-Reorganisation (v7.3.22)',
-        'feat_ui_reorg_1' => 'Abschnitts-Layout: Gegliedert in die Bereiche „Familienkarte löschen“ und „Familienkarten-Snapshot“',
+        'feat_ui_reorg_1' => '„Mehr“ enthält die JSON-Vorlage und „Alles löschen“',
         'feat_ui_reorg_2' => 'Demo-Modus-Einschränkungen: Löschen, Speichern, Laden, Import im Demo-Modus deaktiviert (durchgestrichen)',
 
         // 推定ロジック（v7.3）
@@ -587,7 +587,7 @@ const README_LANG = [
     'fr' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculateur Génétique Agapornis — Classes ALBS / noms internationaux',
-        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte 14 loci et 310+ couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en 11 langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
+        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte 14 loci et 380 couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en 11 langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
         
         'features' => 'Fonctionnalités',
         
@@ -625,13 +625,13 @@ const README_LANG = [
         'feat_estimate' => 'Estimateur génotype',
         'feat_estimate_1' => 'Phénotype→Génotype: Estimer génotypes depuis couleurs observées',
         'feat_estimate_2' => 'Confirmé/Estimé: Distinguer loci certains et inférés',
-        'feat_estimate_3' => 'Propositions test: Confirmer loci incertains',
+        'feat_estimate_3' => 'Porteurs cachés : pour les loci que l’apparence ne tranche pas, les mutations possibles',
         
         'feat_family' => 'Estimateur famille',
         'feat_family_1' => 'FamilyEstimator V3: Moteur inférence basé pédigrée',
         'feat_family_2' => 'Inférence multi-génération: Jusqu\'aux grands-parents',
         'feat_family_3' => 'Probabilité basée preuves: probabilité a posteriori d\'après tout le pedigree (parents, grands-parents, partenaires, fratrie, descendants). « Confiance moyenne par locus » et « probabilité que tous les loci soient corrects » sont affichées séparément; les contradictions sont signalées ; une contradiction au panaché dominant est accompagnée d\'une note : un parent peut le porter sans l\'exprimer (pénétrance incomplète)',
-        'feat_family_4' => 'UI arbre: Glisser-déposer',
+        'feat_family_4' => 'Arbre : appuyez sur une case pour saisir un oiseau ou en choisir un déjà enregistré',
         
         'feat_lang' => 'Multilingue',
         'feat_lang_list' => 'Japonais / Anglais / Allemand / Français / Italien / Espagnol / Indonésien / Thaï / Portugais / Néerlandais / Tagalog',
@@ -665,7 +665,7 @@ const README_LANG = [
         'demo_desc' => 'Mode démo inclut 72 oiseaux (3 familles × 24 oiseaux) pour tests:',
         'demo_health' => 'Tests santé',
         'demo_health_1' => 'Père-fille → Critique (F=25%)',
-        'demo_health_2' => 'Demi-fratrie → Risque élevé (F=12.5%)',
+        'demo_health_2' => 'Grand-père × petite-fille → Risque élevé (F=12,5 %)',
         'demo_health_3' => 'Non apparentés → Sûr (F=0%)',
         'demo_genetics' => 'Tests génétique',
         'demo_genetics_1' => 'Hérédité liée au sexe (INO/Opaline/Cinnamon)',
@@ -673,7 +673,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Dominance incomplète (Dark/Violet)',
         'demo_family' => 'Tests inférence famille',
         'demo_family_1' => 'Génotypes parents depuis phénotypes descendants',
-        'demo_family_2' => 'Générer propositions test',
+        'demo_family_2' => 'Phase de liaison estimée à partir de la famille',
         
         'license' => 'Licence',
         'license_desc' => 'CC BY-NC-SA 4.0',
@@ -738,7 +738,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Basculement instantané: La famille sélectionnée s\'affiche immédiatement dans FamilyMap',
         'feat_demo_selector_3' => 'Basé sur la lignée: Filtrage par champ lignée au lieu d\'IDs codés en dur',
         'feat_ui_reorg' => 'Réorganisation UI des commandes (v7.3.22)',
-        'feat_ui_reorg_1' => 'Mise en page par sections: Organisé en sections « Effacer la carte familiale » et « Instantané de la carte familiale »',
+        'feat_ui_reorg_1' => '« Plus » regroupe le modèle JSON et « tout effacer »',
         'feat_ui_reorg_2' => 'Restrictions mode démo: Effacer, Sauvegarder, Charger, Importer désactivés en mode démo (barrés)',
 
         // 推定ロジック（v7.3）
@@ -774,7 +774,7 @@ const README_LANG = [
     'it' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calcolatore Genetico Agapornis — Classi ALBS / nomi internazionali',
-        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta 14 loci e 310+ colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in 11 lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
+        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta 14 loci e 380 colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in 11 lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
         
         'features' => 'Funzionalità',
         
@@ -812,13 +812,13 @@ const README_LANG = [
         'feat_estimate' => 'Stimatore genotipo',
         'feat_estimate_1' => 'Fenotipo→Genotipo: Stimare genotipi da colori osservati',
         'feat_estimate_2' => 'Confermato/Stimato: Distinguere loci certi e inferiti',
-        'feat_estimate_3' => 'Proposte test: Confermare loci incerti',
+        'feat_estimate_3' => 'Portatori nascosti: per i loci non decisi dall’aspetto, le mutazioni possibili',
         
         'feat_family' => 'Stimatore famiglia',
         'feat_family_1' => 'FamilyEstimator V3: Motore di inferenza dei genotipi basato sul pedigree',
         'feat_family_2' => 'Inferenza multi-generazione: Fino ai nonni',
         'feat_family_3' => 'Probabilità basata su prove: probabilità a posteriori dall\'intero pedigree (genitori, nonni, partner, fratelli, discendenti). «Confidenza media per locus» e «probabilità che tutti i loci siano corretti» sono mostrate separatamente; le contraddizioni vengono segnalate; una contraddizione al pezzato dominante è accompagnata da una nota: un genitore può portarlo senza mostrarlo (penetranza incompleta)',
-        'feat_family_4' => 'UI albero genealogico: Costruisci le relazioni con drag & drop',
+        'feat_family_4' => 'Albero: premi una casella per inserire un uccello o sceglierne uno registrato',
         
         'feat_lang' => 'Multilingue',
         'feat_lang_list' => 'Giapponese / Inglese / Tedesco / Francese / Italiano / Spagnolo / Indonesiano / Thailandese / Portoghese / Olandese / Tagalog',
@@ -852,7 +852,7 @@ const README_LANG = [
         'demo_desc' => 'Modalità demo include 72 uccelli (3 famiglie × 24 uccelli) per test:',
         'demo_health' => 'Test salute',
         'demo_health_1' => 'Padre-figlia → Critico (F=25%)',
-        'demo_health_2' => 'Mezzi fratelli → Alto rischio (F=12.5%)',
+        'demo_health_2' => 'Nonno × nipote → Alto rischio (F=12,5%)',
         'demo_health_3' => 'Non imparentati → Sicuro (F=0%)',
         'demo_genetics' => 'Test genetica',
         'demo_genetics_1' => 'Ereditarietà legata al sesso (INO/Opaline/Cinnamon)',
@@ -860,7 +860,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Dominanza incompleta (Dark/Violet)',
         'demo_family' => 'Test inferenza famiglia',
         'demo_family_1' => 'Genotipi genitori da fenotipi prole',
-        'demo_family_2' => 'Generare proposte test',
+        'demo_family_2' => 'Fase di linkage stimata dalla famiglia',
         
         'license' => 'Licenza',
         'license_desc' => 'CC BY-NC-SA 4.0',
@@ -925,7 +925,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Cambio istantaneo: La famiglia selezionata viene visualizzata immediatamente in FamilyMap',
         'feat_demo_selector_3' => 'Basato sulla linea: Filtraggio per campo linea invece di ID fissi nel codice',
         'feat_ui_reorg' => 'Riorganizzazione UI comandi (v7.3.22)',
-        'feat_ui_reorg_1' => 'Layout a sezioni: Organizzato in sezioni "Cancella mappa familiare" e "Snapshot mappa familiare"',
+        'feat_ui_reorg_1' => '“Altro” contiene il modello JSON e “cancella tutto”',
         'feat_ui_reorg_2' => 'Restrizioni modalità demo: Cancella, Salva, Carica, Importa disabilitati in modalità demo (barrati)',
 
         // 推定ロジック（v7.3）
@@ -961,7 +961,7 @@ const README_LANG = [
     'es' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculadora Genética Agapornis — Clases ALBS / nombres internacionales',
-        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta 14 loci y 310+ colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en 11 idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
+        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta 14 loci y 380 colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en 11 idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
         
         'features' => 'Funcionalidades',
         
@@ -999,13 +999,13 @@ const README_LANG = [
         'feat_estimate' => 'Estimador genotipo',
         'feat_estimate_1' => 'Fenotipo→Genotipo: Estimar genotipos desde colores observados',
         'feat_estimate_2' => 'Confirmado/Estimado: Distinguir loci seguros e inferidos',
-        'feat_estimate_3' => 'Propuestas de apareamiento de prueba: Sugerencias para confirmar loci inciertos',
+        'feat_estimate_3' => 'Portadores ocultos: en los loci que la apariencia no decide, las mutaciones posibles',
         
         'feat_family' => 'Estimador familia',
         'feat_family_1' => 'FamilyEstimator V3: Motor inferencia basado en pedigrí',
         'feat_family_2' => 'Inferencia multi-generación: Hasta abuelos',
         'feat_family_3' => 'Probabilidad basada en evidencia: probabilidad a posteriori de todo el pedigrí (padres, abuelos, parejas, hermanos, descendientes). «Confianza media por locus» y «probabilidad de que todos los loci sean correctos» se muestran por separado; las contradicciones se señalan; una contradicción en el arlequín dominante lleva una nota: un progenitor puede portarlo sin mostrarlo (penetrancia incompleta)',
-        'feat_family_4' => 'UI árbol: Arrastrar y soltar',
+        'feat_family_4' => 'Árbol: pulse una casilla para introducir un ave o elegir una registrada',
         
         'feat_lang' => 'Multilingüe',
         'feat_lang_list' => 'Japonés / Inglés / Alemán / Francés / Italiano / Español / Indonesio / Tailandés / Portugués / Neerlandés / Tagalo',
@@ -1039,7 +1039,7 @@ const README_LANG = [
         'demo_desc' => 'Modo demo incluye 72 aves (3 familias × 24 aves) para pruebas:',
         'demo_health' => 'Pruebas salud',
         'demo_health_1' => 'Padre-hija → Crítico (F=25%)',
-        'demo_health_2' => 'Medios hermanos → Alto riesgo (F=12.5%)',
+        'demo_health_2' => 'Abuelo × nieta → Alto riesgo (F=12,5 %)',
         'demo_health_3' => 'No emparentados → Seguro (F=0%)',
         'demo_genetics' => 'Pruebas genética',
         'demo_genetics_1' => 'Herencia ligada al sexo (INO/Opaline/Cinnamon)',
@@ -1047,7 +1047,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Dominancia incompleta (Dark/Violet)',
         'demo_family' => 'Pruebas inferencia familia',
         'demo_family_1' => 'Genotipos padres desde fenotipos descendencia',
-        'demo_family_2' => 'Generar propuestas de apareamiento de prueba',
+        'demo_family_2' => 'Fase de ligamiento estimada a partir de la familia',
         
         'license' => 'Licencia',
         'license_desc' => 'CC BY-NC-SA 4.0',
@@ -1112,7 +1112,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Cambio instantáneo: La familia seleccionada se muestra inmediatamente en FamilyMap',
         'feat_demo_selector_3' => 'Basado en la línea: Filtrado por el campo Línea en lugar de IDs fijos en el código',
         'feat_ui_reorg' => 'Reorganización UI de comandos (v7.3.22)',
-        'feat_ui_reorg_1' => 'Diseño por secciones: Organizado en secciones "Borrar mapa familiar" e "Instantánea del mapa familiar"',
+        'feat_ui_reorg_1' => '«Más» reúne la plantilla JSON y «borrar todo»',
         'feat_ui_reorg_2' => 'Restricciones modo demo: Borrar, Guardar, Cargar, Importar deshabilitados en modo demo (tachados)',
 
         // 推定ロジック（v7.3）
@@ -1148,7 +1148,7 @@ const README_LANG = [
     'id' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Kalkulator Genetika Agapornis — Kelas ALBS / Nama Internasional',
-        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung 14 lokus dan 310+ warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam 11 bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
+        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung 14 lokus dan 380 warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam 11 bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
 
         'features' => 'Fitur',
 
@@ -1186,13 +1186,13 @@ const README_LANG = [
         'feat_estimate' => 'Estimator Genotipe',
         'feat_estimate_1' => 'Fenotipe→Genotipe: Memperkirakan genotipe yang mungkin dari warna yang diamati',
         'feat_estimate_2' => 'Terkonfirmasi/Diperkirakan: Membedakan lokus yang pasti dari yang disimpulkan',
-        'feat_estimate_3' => 'Proposal Perkawinan Uji: Saran untuk mengkonfirmasi lokus yang tidak pasti',
+        'feat_estimate_3' => 'Pembawa tersembunyi: untuk lokus yang tidak dapat ditentukan dari penampilan, ditampilkan mutasi yang mungkin dibawa',
 
         'feat_family' => 'Estimator Keluarga',
         'feat_family_1' => 'FamilyEstimator V3: Mesin inferensi genotipe berbasis silsilah',
         'feat_family_2' => 'Inferensi Multi-Generasi: Menelusuri kembali ke kakek-nenek',
         'feat_family_3' => 'Probabilitas Berbasis Bukti: Probabilitas posterior dari seluruh silsilah (orang tua, kakek-nenek, pasangan, saudara, keturunan). "Rata-rata keyakinan per lokus" dan "peluang semua lokus benar sekaligus" ditampilkan terpisah; masukan yang bertentangan dilaporkan; pertentangan pada dominant pied disertai catatan bahwa salah satu induk mungkin membawanya tanpa tampak (penetrans tidak lengkap)',
-        'feat_family_4' => 'UI Pohon Keluarga: Membangun hubungan dengan drag & drop',
+        'feat_family_4' => 'Silsilah: tekan kotak untuk mengisi burung, atau pilih yang sudah terdaftar',
 
         'feat_lang' => 'Dukungan Multibahasa',
         'feat_lang_list' => 'Jepang / Inggris / Jerman / Prancis / Italia / Spanyol / Indonesia / Thai / Portugis / Belanda / Tagalog',
@@ -1226,7 +1226,7 @@ const README_LANG = [
         'demo_desc' => 'Mode demo mencakup 72 burung sampel (3 keluarga × 24 burung) untuk pengujian berikut:',
         'demo_health' => 'Pengujian Evaluasi Kesehatan',
         'demo_health_1' => 'Pasangan ayah-anak betina → Kritis (F=25%)',
-        'demo_health_2' => 'Pasangan saudara seayah/seibu → Risiko tinggi (F=12,5%)',
+        'demo_health_2' => 'Kakek × cucu betina → Risiko tinggi (F=12,5%)',
         'demo_health_3' => 'Burung tidak berkerabat → Aman (F=0%)',
         'demo_genetics' => 'Pengujian Perhitungan Genetika',
         'demo_genetics_1' => 'Pewarisan terpaut kelamin (INO/Opaline/Cinnamon)',
@@ -1234,7 +1234,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Dominansi tidak lengkap (Dark/Violet)',
         'demo_family' => 'Pengujian Inferensi Keluarga',
         'demo_family_1' => 'Menghitung balik genotipe orang tua dari fenotipe keturunan',
-        'demo_family_2' => 'Menghasilkan proposal perkawinan uji',
+        'demo_family_2' => 'Fase linkage diperkirakan dari keluarga',
 
         'license' => 'Lisensi',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0)',
@@ -1299,7 +1299,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Pergantian Instan: Keluarga yang dipilih langsung tercermin di FamilyMap',
         'feat_demo_selector_3' => 'Berbasis Garis Keturunan: Filter berdasarkan kolom garis keturunan, bukan ID yang ditulis tetap (hardcode)',
         'feat_ui_reorg' => 'Reorganisasi UI Perintah (v7.3.22)',
-        'feat_ui_reorg_1' => 'Tata Letak Bagian: Diorganisir menjadi bagian "Hapus Peta Keluarga" dan "Snapshot Peta Keluarga"',
+        'feat_ui_reorg_1' => '“Lainnya” berisi contoh JSON dan “hapus semua”',
         'feat_ui_reorg_2' => 'Pembatasan Mode Demo: Hapus, Simpan, Muat, Impor dinonaktifkan dalam mode demo (ditampilkan dengan coretan)',
 
         // 推定ロジック（v7.3）
@@ -1335,7 +1335,7 @@ const README_LANG = [
     'th' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'เครื่องคำนวณพันธุกรรม Agapornis — คลาส ALBS / ชื่อสากล',
-        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ 14 โลคัสและ 310+ สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ 11 ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
+        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ 14 โลคัสและ 380 สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ 11 ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
 
         'features' => 'คุณสมบัติ',
 
@@ -1391,7 +1391,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'สลับทันที: ครอบครัวที่เลือกจะสะท้อนใน FamilyMap ทันที',
         'feat_demo_selector_3' => 'ตามสายพันธุ์: กรองตามฟิลด์สายพันธุ์ ไม่ใช่ ID ที่เขียนตายตัว',
         'feat_ui_reorg' => 'การจัดระเบียบ UI คำสั่ง (v7.3.22)',
-        'feat_ui_reorg_1' => 'เลย์เอาต์แบ่งส่วน: จัดเป็นส่วน "ล้างแผนผังครอบครัว" และ "สแนปช็อตแผนผังครอบครัว"',
+        'feat_ui_reorg_1' => '“เพิ่มเติม” รวมตัวอย่าง JSON และการล้างทั้งหมด',
         'feat_ui_reorg_2' => 'ข้อจำกัดโหมดสาธิต: ล้าง, บันทึก, โหลด, นำเข้า ถูกปิดใช้งานในโหมดสาธิต (แสดงแบบขีดฆ่า)',
 
         // 推定ロジック（v7.3）
@@ -1439,8 +1439,8 @@ const README_LANG = [
         'feat_estimate' => 'ตัวประมาณจีโนไทป์',
         'feat_estimate_1' => 'ฟีโนไทป์ → จีโนไทป์: ประมาณจีโนไทป์ที่เป็นไปได้จากสีที่เห็น',
         'feat_estimate_2' => 'ยืนยันแล้ว/ประมาณ: แยกโลคัสที่แน่นอนออกจากที่อนุมาน',
-        'feat_estimate_3' => 'ข้อเสนอการผสมทดสอบ: คำแนะนำเพื่อยืนยันโลคัสที่ยังไม่แน่นอน',
-        'feat_family_4' => 'UI แผนผังครอบครัว: สร้างความสัมพันธ์ด้วยการลากแล้ววาง',
+        'feat_estimate_3' => 'พาหะแฝง: โลคัสที่ดูจากลักษณะภายนอกไม่ได้ จะแสดงการกลายพันธุ์ที่อาจมี',
+        'feat_family_4' => 'ผังครอบครัว: กดช่องเพื่อกรอกข้อมูลนก หรือเลือกนกที่ลงทะเบียนแล้ว',
         'feat_lang' => 'รองรับหลายภาษา',
         'feat_lang_list' => 'ญี่ปุ่น / อังกฤษ / เยอรมัน / ฝรั่งเศส / อิตาลี / สเปน / อินโดนีเซีย / ไทย / โปรตุเกส / ดัตช์ / ตากาล็อก',
         'files' => 'โครงสร้างไฟล์',
@@ -1467,7 +1467,7 @@ const README_LANG = [
         'demo_desc' => 'โหมดสาธิตมีนกตัวอย่าง 72 ตัว (3 ครอบครัว × 24 ตัว) สำหรับการทดสอบต่อไปนี้:',
         'demo_health' => 'การทดสอบการประเมินสุขภาพ',
         'demo_health_1' => 'ผสมพ่อ × ลูกสาว → วิกฤต (F=25%)',
-        'demo_health_2' => 'ผสมพี่น้องต่างพ่อหรือต่างแม่ → เสี่ยงสูง (F=12.5%)',
+        'demo_health_2' => 'ปู่/ตา × หลานสาว → เสี่ยงสูง (F=12.5%)',
         'demo_health_3' => 'นกที่ไม่เป็นญาติกัน → ปลอดภัย (F=0%)',
         'demo_genetics' => 'การทดสอบการคำนวณทางพันธุกรรม',
         'demo_genetics_1' => 'การถ่ายทอดแบบเกาะเพศ (INO/Opaline/Cinnamon)',
@@ -1475,7 +1475,7 @@ const README_LANG = [
         'demo_genetics_3' => 'การข่มไม่สมบูรณ์ (Dark/Violet)',
         'demo_family' => 'การทดสอบการอนุมานครอบครัว',
         'demo_family_1' => 'คำนวณย้อนกลับหาจีโนไทป์ของพ่อแม่จากฟีโนไทป์ของลูก',
-        'demo_family_2' => 'สร้างข้อเสนอการผสมทดสอบ',
+        'demo_family_2' => 'ประมาณเฟสการเชื่อมโยงจากครอบครัว',
         'license_desc' => 'CC BY-NC-SA 4.0 (ครีเอทีฟคอมมอนส์ แสดงที่มา-ไม่ใช้เพื่อการค้า-อนุญาตแบบเดียวกัน 4.0)',
         'license_1' => '✅ ใช้ส่วนตัว/ไม่ใช่เชิงพาณิชย์ได้',
         'license_2' => '✅ แก้ไข/เผยแพร่ต่อได้ (สัญญาอนุญาตเดียวกัน ต้องแสดงที่มา)',
@@ -1514,7 +1514,7 @@ const README_LANG = [
     'pt' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculadora de Genética Agapornis — Classes ALBS / Nomes Internacionais',
-        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta 14 loci e 310+ cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em 11 idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
+        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta 14 loci e 380 cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em 11 idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
 
         'features' => 'Funcionalidades',
 
@@ -1570,7 +1570,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Alternância instantânea: a família selecionada é refletida imediatamente no FamilyMap',
         'feat_demo_selector_3' => 'Baseado em linhagem: Filtra pelo campo de linhagem, não por ID codificado',
         'feat_ui_reorg' => 'Reorganização de UI de Comandos (v7.3.22)',
-        'feat_ui_reorg_1' => 'Layout por seções: Organizado em seções "Limpar Mapa Familiar" e "Snapshot do Mapa Familiar"',
+        'feat_ui_reorg_1' => '“Mais” reúne o modelo JSON e “limpar tudo”',
         'feat_ui_reorg_2' => 'Restrições do modo demo: Limpar, Salvar, Carregar, Importar desabilitados no modo demo (mostrados riscados)',
 
         // 推定ロジック（v7.3）
@@ -1618,8 +1618,8 @@ const README_LANG = [
         'feat_estimate' => 'Estimador de genótipo',
         'feat_estimate_1' => 'Fenótipo → genótipo: estima os genótipos possíveis a partir da cor observada',
         'feat_estimate_2' => 'Confirmado/estimado: distingue os loci certos dos inferidos',
-        'feat_estimate_3' => 'Propostas de acasalamento-teste: sugestões para confirmar loci incertos',
-        'feat_family_4' => 'Interface da árvore genealógica: monte as relações arrastando e soltando',
+        'feat_estimate_3' => 'Portadores ocultos: nos loci que a aparência não decide, as mutações possíveis',
+        'feat_family_4' => 'Árvore: pressione um espaço para inserir uma ave ou escolher uma já registrada',
         'feat_lang' => 'Suporte multilíngue',
         'feat_lang_list' => 'Japonês / Inglês / Alemão / Francês / Italiano / Espanhol / Indonésio / Tailandês / Português / Holandês / Tagalo',
         'files' => 'Estrutura de arquivos',
@@ -1646,7 +1646,7 @@ const README_LANG = [
         'demo_desc' => 'O modo de demonstração inclui 72 aves de exemplo (3 famílias × 24 aves) para os seguintes testes:',
         'demo_health' => 'Testes de avaliação de saúde',
         'demo_health_1' => 'Acasalamento pai × filha → crítico (F=25%)',
-        'demo_health_2' => 'Acasalamento entre meios-irmãos → alto risco (F=12,5%)',
+        'demo_health_2' => 'Avô × neta → alto risco (F=12,5%)',
         'demo_health_3' => 'Aves sem parentesco → seguro (F=0%)',
         'demo_genetics' => 'Testes de cálculo genético',
         'demo_genetics_1' => 'Herança ligada ao sexo (INO/Opaline/Cinnamon)',
@@ -1654,7 +1654,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Dominância incompleta (Dark/Violet)',
         'demo_family' => 'Testes de inferência familiar',
         'demo_family_1' => 'Calcular os genótipos dos pais a partir dos fenótipos da prole',
-        'demo_family_2' => 'Gerar propostas de acasalamento-teste',
+        'demo_family_2' => 'Fase de ligação estimada a partir da família',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Atribuição-NãoComercial-CompartilhaIgual 4.0)',
         'license_1' => '✅ Uso pessoal/não comercial permitido',
         'license_2' => '✅ Modificação/redistribuição permitidas (mesma licença, crédito obrigatório)',
@@ -1730,7 +1730,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Direct wisselen: de gekozen familie wordt onmiddellijk in FamilyMap getoond',
         'feat_demo_selector_3' => 'Op basis van lijn: filtert op het veld Lijn in plaats van op vast ingeprogrammeerde ID\'s',
         'feat_ui_reorg' => 'Herindeling van de commando-UI (v7.3.22)',
-        'feat_ui_reorg_1' => 'Indeling in secties: ingedeeld in de secties "Familiekaart wissen" en "Momentopname van de familiekaart"',
+        'feat_ui_reorg_1' => '“Meer” bevat het JSON-voorbeeld en “alles wissen”',
         'feat_ui_reorg_2' => 'Beperkingen in de demomodus: Wissen, Opslaan, Laden en Importeren zijn in de demomodus uitgeschakeld (doorgestreept weergegeven)',
 
         // 推定ロジック（v7.3）
@@ -1764,7 +1764,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis-genetica-calculator — ALBS-klassen / internationale namen',
-        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt 14 loci en 310+ kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in 11 talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
+        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt 14 loci en 380 kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in 11 talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
         'features' => 'Functies',
         'feat_db' => 'Vogelbeheer',
         'feat_db_1' => 'Vogeldatabase: centraal beheer van naam, geslacht, geboortedatum, lijn en genotype (een locus kan als onbekend worden vastgelegd; dan wordt de kleur vastgelegd)',
@@ -1794,12 +1794,12 @@ const README_LANG = [
         'feat_estimate' => 'Genotypeschatter',
         'feat_estimate_1' => 'Fenotype → genotype: schat mogelijke genotypen uit de waargenomen kleur',
         'feat_estimate_2' => 'Zeker/geschat: onderscheidt zekere loci van afgeleide',
-        'feat_estimate_3' => 'Voorstellen voor testparingen: suggesties om onzekere loci te bevestigen',
+        'feat_estimate_3' => 'Verborgen dragers: bij loci die het uiterlijk niet beslist, de mogelijke mutaties',
         'feat_family' => 'Familieschatter',
         'feat_family_1' => 'FamilyEstimator V3: afleiding van genotypen op basis van de stamboom',
         'feat_family_2' => 'Afleiding over meerdere generaties: tot aan de grootouders',
         'feat_family_3' => 'Kans op basis van bewijs: a-posteriorikans uit de hele stamboom (ouders, grootouders, partners, broers en zussen, nakomelingen). „Gemiddelde zekerheid per locus” en „kans dat alle loci kloppen” worden apart getoond; tegenstrijdige invoer wordt als zodanig gemeld; een tegenstrijdigheid bij dominant bont krijgt een opmerking dat een ouder het kan dragen zonder het te tonen (onvolledige penetrantie)',
-        'feat_family_4' => 'Stamboom-UI: relaties opbouwen met slepen en neerzetten',
+        'feat_family_4' => 'Stamboom: druk op een vak om een vogel in te voeren of een geregistreerde te kiezen',
         'feat_lang' => 'Meertalige ondersteuning',
         'feat_lang_list' => 'Japans / Engels / Duits / Frans / Italiaans / Spaans / Indonesisch / Thai / Portugees / Nederlands / Tagalog',
         'files' => 'Bestandsstructuur',
@@ -1827,7 +1827,7 @@ const README_LANG = [
         'demo_desc' => 'De demomodus bevat 72 voorbeeldvogels (3 families × 24 vogels) voor de volgende tests:',
         'demo_health' => 'Tests voor gezondheidsbeoordeling',
         'demo_health_1' => 'Paring vader × dochter → kritiek (F=25%)',
-        'demo_health_2' => 'Paring van halfbroer en halfzus → hoog risico (F=12,5%)',
+        'demo_health_2' => 'Grootvader × kleindochter → hoog risico (F=12,5%)',
         'demo_health_3' => 'Onverwante vogels → veilig (F=0%)',
         'demo_genetics' => 'Tests voor genetische berekening',
         'demo_genetics_1' => 'Geslachtsgebonden vererving (INO/opaline/cinnamon)',
@@ -1835,7 +1835,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Onvolledige dominantie (dark/violet)',
         'demo_family' => 'Tests voor familie-analyse',
         'demo_family_1' => 'Genotypen van de ouders terugrekenen uit de fenotypen van de jongen',
-        'demo_family_2' => 'Voorstellen voor testparingen genereren',
+        'demo_family_2' => 'Koppelingsfase geschat uit de familie',
         'license' => 'Licentie',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Naamsvermelding-NietCommercieel-GelijkDelen 4.0)',
         'license_1' => '✅ Persoonlijk/niet-commercieel gebruik toegestaan',
@@ -1919,7 +1919,7 @@ const README_LANG = [
         'feat_demo_selector_2' => 'Agarang paglipat: Agad na makikita sa FamilyMap ang napiling family',
         'feat_demo_selector_3' => 'Batay sa lahi: Nagfi-filter ayon sa lineage field, hindi sa hardcoded ID',
         'feat_ui_reorg' => 'Muling Pagsasaayos ng Command UI (v7.3.22)',
-        'feat_ui_reorg_1' => 'Section layout: Inayos sa "Clear Family Map" at "Family Map Snapshot" na mga seksyon',
+        'feat_ui_reorg_1' => 'Nasa “Iba pa” ang halimbawang JSON at ang “burahin lahat”',
         'feat_ui_reorg_2' => 'Mga paghihigpit sa demo mode: Hindi pinagana ang Clear, Save, Load, Import sa demo mode (ipinapakita na may guhit sa gitna ng teksto)',
 
         // 推定ロジック（v7.3）
@@ -1953,7 +1953,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — Mga Klase ng ALBS / Pandaigdigang Pangalan',
-        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa 14 na locus at 310+ na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa 11 wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
+        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa 14 na locus at 380 na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa 11 wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
         'features' => 'Mga Tampok',
         'feat_db' => 'Pamamahala ng Ibon',
         'feat_db_1' => 'Database ng Ibon: Sentralisadong pamamahala ng pangalan, kasarian, petsa ng kapanganakan, lahi at genotype (maaaring itala ang isang locus bilang hindi alam; itatala naman ang kulay)',
@@ -1983,12 +1983,12 @@ const README_LANG = [
         'feat_estimate' => 'Tagatantiya ng Genotype',
         'feat_estimate_1' => 'Phenotype → Genotype: Tinatantiya ang mga posibleng genotype mula sa nakitang kulay',
         'feat_estimate_2' => 'Nakumpirma/Tinatantya: Pinag-iiba ang mga tiyak na locus sa mga hinuha',
-        'feat_estimate_3' => 'Mga Mungkahing Test Breeding: Mga suhestiyon para tiyakin ang mga hindi tiyak na locus',
+        'feat_estimate_3' => 'Mga nakatagong tagadala: sa mga locus na hindi matukoy sa itsura, ipinapakita ang posibleng mutation',
         'feat_family' => 'Tagatantiya ng Pamilya',
         'feat_family_1' => 'FamilyEstimator V3: Makina ng paghinuha ng genotype batay sa pedigree',
         'feat_family_2' => 'Paghinuha sa Maraming Henerasyon: Hanggang sa mga lolo at lola',
         'feat_family_3' => 'Probabilidad Batay sa Ebidensiya: Posterior na probabilidad mula sa buong pedigree (magulang, lolo at lola, kapareha, kapatid, supling). Hiwalay na ipinapakita ang "average na kumpiyansa bawat locus" at ang "tsansang tama ang lahat ng locus"; iniuulat ang magkasalungat na input; ang salungatan sa dominant pied ay may tala na maaaring taglay ito ng isang magulang nang hindi ipinapakita (hindi ganap na penetrance)',
-        'feat_family_4' => 'UI ng Family Tree: Buuin ang mga ugnayan sa drag & drop',
+        'feat_family_4' => 'Family tree: pindutin ang kahon para maglagay ng ibon o pumili ng nakarehistro na',
         'feat_lang' => 'Suporta sa Maraming Wika',
         'feat_lang_list' => 'Hapones / Ingles / Aleman / Pranses / Italyano / Espanyol / Indonesian / Thai / Portuges / Dutch / Tagalog',
         'files' => 'Istruktura ng File',
@@ -2016,7 +2016,7 @@ const README_LANG = [
         'demo_desc' => 'May 72 halimbawang ibon (3 pamilya × 24 ibon) ang demo mode para sa mga sumusunod na pagsubok:',
         'demo_health' => 'Mga Pagsubok sa Pagsusuri ng Kalusugan',
         'demo_health_1' => 'Pagpapares ng ama at anak na babae → Kritikal (F=25%)',
-        'demo_health_2' => 'Pagpapares ng magkapatid sa isang magulang → Mataas na panganib (F=12.5%)',
+        'demo_health_2' => 'Lolo × apong babae → Mataas na panganib (F=12.5%)',
         'demo_health_3' => 'Mga ibong walang kaugnayan → Ligtas (F=0%)',
         'demo_genetics' => 'Mga Pagsubok sa Kalkulasyon ng Genetika',
         'demo_genetics_1' => 'Sex-linked na pagmamana (INO/Opaline/Cinnamon)',
@@ -2024,7 +2024,7 @@ const README_LANG = [
         'demo_genetics_3' => 'Hindi ganap na dominance (Dark/Violet)',
         'demo_family' => 'Mga Pagsubok sa Paghinuha ng Pamilya',
         'demo_family_1' => 'Kalkulahin pabalik ang genotype ng mga magulang mula sa phenotype ng supling',
-        'demo_family_2' => 'Bumuo ng mga mungkahing test breeding',
+        'demo_family_2' => 'Tantiya ng linkage phase mula sa pamilya',
         'license' => 'Lisensiya',
         'license_desc' => 'CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike 4.0)',
         'license_1' => '✅ Pinapayagan ang personal/di-komersiyal na paggamit',

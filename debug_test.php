@@ -10,6 +10,12 @@
  */
 declare(strict_types=1);
 
+// 試験は重い計算なので、公開サーバーでは外から走らせない（同じ機械からと、コマンドラインだけ）
+if (!in_array(PHP_SAPI, ['cli', 'phpdbg'], true) && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+    http_response_code(403);
+    exit('debug_test.php: local access only');
+}
+
 require_once 'genetics.php';
 
 // テスト実行フラグ
@@ -1906,7 +1912,7 @@ if ($runTests) {
         $ok = $run('trans') == $trans && $run('cis') == $cis;
         $linkage = json_encode((new PathFinder())->findPath('opaline_cinnamon_green')['linkage'] ?? [], JSON_UNESCAPED_UNICODE);
         $ok = $ok && strpos($linkage, '33.0%') !== false && strpos($linkage, '31.2%') === false;
-        return [$ok, $ok ? 'trans and cis tables match pp.230-231; PathFinder note says 33%' : 'NG: ' . json_encode($run('trans')) . ' / ' . mb_substr($linkage, 0, 160)];
+        return [$ok, $ok ? 'trans and cis tables match pp.230-231; PathFinder note says 33%' : 'NG: ' . json_encode($run('trans')) . ' / ' . substr($linkage, 0, 480)];
     });
 
     // Test 22-3: 表現メスの息子は母のZアレルを必ず持つ（×0.5 ではなく 0）
@@ -2689,7 +2695,7 @@ if ($runTests) {
                         : ($l === 'dark' ? ($d['loci'][$l]['genotypes'][$g[$l]]['dose'] === 2 ? 'dark_df' : 'dark_sf')
                         : ($l === 'ino' ? (in_array($inoA, $m, true) ? 'ino' : 'pallid') : $l));
                     $level = $market[$key] ?? 'unknown';   // 表に無い変異は「容易」ではなく「不明」（以前はこの期待値も 'easy' としていた）
-                    if (isset($wantAv[$level])) $wantAv[$level][] = strtoupper($l);
+                    if (isset($wantAv[$level])) $wantAv[$level][] = $key === 'pallid' ? 'PALLID' : strtoupper($l);   // パリッドは、同じ座位のルチノーと取り違えないよう座位名で書かない
                 }
                 $gotAv = array_map(function ($list) { $x = array_column($list, 'gene'); sort($x); return $x; }, $r['scenario']['availability']);
                 sort($wantAv['difficult']); sort($wantAv['normal']); sort($wantAv['unknown']);
@@ -4132,6 +4138,8 @@ if ($runTests) {
         $r = $rows($calc->calculateOffspring($in + ['offspring_records' => 1]));
         $plain = $calc->calculateOffspring($in);
         $son = $r['male:green'] ?? null; $dau = $r['female:cinnamon_ino_green'] ?? null;
+        $byLook = $rows($calc->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'green', 'm_mode' => 'phenotype', 'm_baseColor' => 'aqua', 'offspring_records' => 1]));
+        $guess = $byLook['male:green'] ?? null; $hen = $byLook['female:green'] ?? null;
         $sorted = function (array $x) { sort($x); return $x; };
         $checks = [
             'green son: ino and cinnamon unknown (split or not is not visible)' => $son && $sorted($son['unknown']) === ['cinnamon', 'ino'],
@@ -4139,6 +4147,11 @@ if ($runTests) {
             'green son: no fixed Z haplotypes' => $son && !isset($son['haplotypes']['Z_linked']),
             'cinnamon ino daughter: every locus recorded, Z haplotype fixed' => $dau && $dau['unknown'] === [] && isset($dau['haplotypes']['Z_linked'])
                 && $dau['haplotypes']['Z_linked'][1] === null,
+            // 親を羽色だけで入れた交配: 仮定した「隠れたスプリットなし」を、子の事実として記録しない。必ず受け継ぐ遺伝子と、見た目で決まる座位は記録する
+            'colour-only parents: assumed loci stay unknown in the son' => $guess && !array_diff(['ino', 'opaline', 'cinnamon', 'dilute', 'pied_rec', 'fallow_pale'], $guess['unknown']),
+            'colour-only parents: the obligate split is recorded' => $guess && ($guess['genotype']['parblue'] ?? null) === $carrier('parblue', 'aqua'),
+            'colour-only parents: a hen shows her single Z' => $hen && !array_intersect(['ino', 'opaline', 'cinnamon'], $hen['unknown']) && isset($hen['haplotypes']['Z_linked']),
+            'colour-only parents: no Z phase for the son' => $guess && !isset($guess['haplotypes']['Z_linked']),
             'without the request there is no draft' => !array_key_exists('record', $plain['phenotype'][0] ?? []),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));

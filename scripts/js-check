@@ -35,6 +35,15 @@ php -r 'require "version.php"; require "genetics.php"; echo json_encode(["APP_VE
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false),
   "PCT_CASES" => array_map(fn($p) => [$p, GeneticsCalculator::displayPercent($p * 100)], [0, 1e-13, 0.000488, 0.0004999, 0.0005, 0.00051, 0.1194, 0.5, 0.9994, 0.9995, 0.99999, 1 - 1e-13, 1]),
+  "COLOUR_ONLY" => (function () {
+    $calc = new GeneticsCalculator(); $unknown = json_encode([AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]); $out = [];
+    foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach ([$c, "green"] as $mate) {
+      $in = ["f_mode" => "fromdb", "f_db_genotype" => $unknown, "f_db_baseColor" => (string)$c, "m_mode" => "fromdb", "m_db_genotype" => $unknown, "m_db_baseColor" => (string)$mate, "phenotype_only" => 1];
+      $p = 0; foreach ($calc->calculateOffspring($in)["phenotype"] as $r) if ($r["colorKey"] === (string)$c) $p += $r["probability"];
+      $out[] = [(string)$c, (string)$mate, $p];
+    }
+    return $out;
+  })(),
   "CROSS_TABLE" => GeneticsCalculator::crossTable(), "LINKED_CROSS_TABLE" => GeneticsCalculator::linkedCrossTable(),
   "LINK_CASES" => array_map(function ($c) {
     [$name, $target, $male, $female] = $c; $in = ["no_filter" => 1];
@@ -359,7 +368,7 @@ else {
   check(near(F(flat('x', sib), flat('y', sib)), 0.25), `近交係数 血統欄だけの全兄弟: ${F(flat('x', sib), flat('y', sib))}（0.25）`);
   check(near(F(flat('u', { sire: 'q1', dam: 'q5', sire_sire: 'g1', sire_dam: 'g2' }), flat('w', { sire: 'q6', dam: 'q7', sire_sire: 'g1', sire_dam: 'g2' })), 0.0625), '近交係数 血統欄だけのいとこ: 0.0625 でない');
   // (c) 乱数の血統: 血縁行列を生まれた順に埋める表の方法（別の算法）と一致する
-  let seed = 20240607, pairs = 0, positive = 0, inbredAncestor = 0;
+  let seed = 20240607, pairs = 0, positive = 0, inbredAncestor = 0, shared = 0, sharedClean = 0;
   const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   for (let round = 0; round < 12; round++) {
     db = {};
@@ -377,7 +386,20 @@ else {
       pairs++; if (A[i][j] > 0) positive++;
       check(near(F(db['n' + i], db['n' + j]), A[i][j] / 2), `近交係数 乱数の血統 ${round}: n${i} × n${j} = ${F(db['n' + i], db['n' + j])}（表の方法 ${A[i][j] / 2}）`);
     }
+    // まとめて読むあいだ（繁殖計画）の使い回しの計算は、1組ずつの計算と同じ値。登録から抜けた祖先・祖先だけ書いた記録・食い違う写しを混ぜる
+    const plain = [], ids = Object.keys(db);
+    ids.forEach(id => { const p = db[id].pedigree, own = x => (db[x] || { pedigree: {} }).pedigree;
+      if (rnd(3) === 0) for (const side of ['sire', 'dam']) for (const x of ['sire', 'dam']) p[side + '_' + x] = own(p[side])[x] || null;
+      if (rnd(8) === 0) p.sire = null; });
+    ids.filter(() => rnd(6) === 0).forEach(id => { delete db[id]; });
+    const left = Object.values(db);
+    left.forEach((x, i) => left.slice(0, i).forEach(y => plain.push([x, y, F(x, y)])));
+    B._snapshot = { birds: left };
+    plain.forEach(([x, y, want]) => { shared++; check(near(F(x, y), want), `近交係数 使い回しの計算 ${round}: ${x.id} × ${y.id} = ${F(x, y)}（1組ずつ ${want}）`); });
+    const memo = V._shared.get(B._snapshot); if (memo) sharedClean += [...memo.clean.values()].filter(Boolean).length;
+    B._snapshot = null;
   }
+  check(shared > 1500 && sharedClean > 100, `近交係数 使い回しの計算: 照合の対象が足りない（組 ${shared}、使い回せた個体 ${sharedClean}）`);
   check(pairs > 3000 && positive > 1000 && inbredAncestor > 20, `近交係数: 照合の対象が足りない（組 ${pairs}、血縁あり ${positive}、近交の個体 ${inbredAncestor}）`);
   // (d) 交配の判定: 一方だけが他方の祖先である組は「血統の矛盾」ではなく、近交係数の基準で判定する。矛盾は互いが互いの祖先のときだけ
   db = {};
@@ -486,6 +508,18 @@ else {
     const r = ctx.$H.evaluateHealth({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'female' }, 0);
     check(r.warnings.some(w => w.type === 'MULTI_SPLIT_CROSS'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
   }
+}
+// 12c0. 羽色だけで登録した組（全座位が「不明」）: 計画の確率が、交配計算（PHP）と全色で一致する。片方が出ると言い、もう片方が出ないと言わない
+{
+  const B = ctx.$B, P = ctx.$P, loci = Object.keys(D.loci), n = { all: 0, open: 0 };
+  const bird = (c, sex) => B.calcView({ id: sex, name: sex, sex, pedigree: {}, ...B.recordFromForm({}, loci, sex, c) });
+  for (const [c, mate, want] of consts.COLOUR_ONLY) {
+    if (!D.targets[c]) continue;
+    const got = P.calculateTargetProbability(bird(c, 'male'), bird(mate, 'female'), D.targets[c]);
+    n.all++; if (want > 0 && want < 1) n.open++;
+    check(Math.abs(got - want) < 1e-9, `planner 羽色だけの組 ${c} × ${mate} → ${c}: 計画 ${got}、交配計算 ${want}`);
+  }
+  check(n.all >= 700 && n.open >= 100, `planner 羽色だけの組: 照合の対象が足りない（${n.all}、確率が 0 と 1 の間 ${n.open}）`);
 }
 // 12c. 繁殖計画の組の順: 目標の子が出る確率の高い順（同じ確率なら近交係数の低い順）
 {

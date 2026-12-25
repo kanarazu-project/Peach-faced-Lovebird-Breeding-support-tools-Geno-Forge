@@ -256,7 +256,13 @@ if ($action === 'calculate') {
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>🦜 Gene-Forge v<?= APP_VERSION ?></title>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    <?php /* 書体は飾り: 届かなくても画面を止めない（以前は、書体のサーバーが応えないと真っ白のまま待った） */ ?><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦜</text></svg>">
+    <meta name="description" content="<?= htmlspecialchars(t('subtitle')) ?>">
+    <script>
+    /** プログラムの読み込みに失敗した: 押しても何も起きない画面にせず、読み直しを勧める */
+    function scriptMissing() { document.getElementById('scriptMissing').hidden = false; }
+    </script>
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
     <style>
         /* ロービジ対策：明るい文字色 */
@@ -272,7 +278,7 @@ if ($action === 'calculate') {
         
         /* グローバルモード切替（アプリ全体のヘッダー直下） */
         .global-mode-switch{display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem 1.5rem;background:#1a1f26;border-radius:10px;margin:0 auto 1.5rem;max-width:400px;border:2px solid #444}
-        .global-mode-switch .mode-label{font-size:1.1rem;color:#fff;font-weight:bold}
+        .global-mode-switch .mode-label{white-space:nowrap;font-size:1.1rem;color:#fff;font-weight:bold}
         .global-mode-switch .mode-btn{padding:.7rem 1.5rem;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid #666;transition:all .2s;background:#2d333b;color:#fff}
         .global-mode-switch .mode-btn:hover{background:#3d444d;border-color:#888}
         .global-mode-switch .mode-btn.active{background:linear-gradient(135deg,#00ffcc,#00d4aa);color:#000;border-color:#00ffcc;box-shadow:0 0 12px rgba(0,255,204,.5);font-weight:900}
@@ -348,7 +354,7 @@ if ($action === 'calculate') {
         /* 親型配合結果推論用 */
         .parent-block{margin-bottom:1.5rem;padding:1rem;background:rgba(255,255,255,.03);border-radius:8px}
         .parent-block h3{margin:0 0 .75rem 0;color:#fff}
-        .input-mode-toggle{display:flex;gap:1.5rem;margin-bottom:1rem}
+        .input-mode-toggle{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:1rem}
         .input-mode-toggle label{display:flex;align-items:center;gap:.4rem;color:#ccc;cursor:pointer;font-size:.9rem}
         .input-mode-toggle input[type="radio"]{accent-color:var(--accent-turquoise)}
         .input-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
@@ -410,7 +416,7 @@ if ($action === 'calculate') {
         
         /* カスタム確認ダイアログ */
         .custom-confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:center;z-index:10000}
-        .custom-confirm-modal{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:1.5rem;max-width:90%;width:320px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+        .custom-confirm-modal{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:1.5rem;max-width:90%;width:320px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5)}
         .custom-confirm-message{color:var(--text-primary);margin-bottom:1.5rem;line-height:1.5;white-space:pre-line}
         .custom-confirm-buttons{display:flex;gap:.75rem;justify-content:flex-end}
         .custom-confirm-buttons button{padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;cursor:pointer;border:none;transition:all .2s}
@@ -420,8 +426,8 @@ if ($action === 'calculate') {
         .btn-confirm-cancel:hover{background:var(--bg-surface)}
         .custom-prompt-input{width:100%;padding:.75rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:1rem;margin-bottom:1rem}
         .custom-prompt-input:focus{outline:none;border-color:#00e5ff}
-        .custom-select-modal{width:360px}
-        .custom-select-options{max-height:300px;overflow-y:auto;margin-bottom:1rem}
+        .custom-select-modal{width:360px;display:flex;flex-direction:column;max-height:calc(100dvh - 2rem)}
+        .custom-select-options{flex:0 1 auto;min-height:4rem;max-height:60vh;overflow-y:auto;margin-bottom:1rem}
         .custom-select-option{display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--text-primary)}
         .custom-confirm-message{overflow-wrap:anywhere}
         .custom-select-option:focus-visible,.custom-confirm-buttons button:focus-visible{outline:3px solid #00e5ff;outline-offset:2px}
@@ -460,6 +466,9 @@ if ($action === 'calculate') {
             overlay.dismiss = () => finish(cancelled);
             overlay.querySelector('.btn-confirm-cancel').addEventListener('click', () => finish(cancelled));
             overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(cancelled); });
+            // 開くボタンのダブルクリックの2回目が、窓の「OK」に当たって確認を飛ばさないように
+            const openedAt = performance.now();
+            overlay.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - openedAt < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
             document.addEventListener('keydown', onEscape);
             document.body.appendChild(overlay);
             setup(overlay, finish).focus();
@@ -491,9 +500,10 @@ if ($action === 'calculate') {
         });
     }
 
-    /** 一覧から1つ選ぶ。結果は番号（0 から）か、取り消しなら null */
-    function customSelect(message, options) {
-        return openDialog(message, 'custom-select-modal', '<div class="custom-select-options"></div>', '', null, (overlay, finish) => {
+    /** 一覧から1つ選ぶ。結果は番号（0 から）か、取り消しなら null。多ければ絞り込みの欄を出す。removable なら、各行の 🗑 で { remove: 番号 } */
+    function customSelect(message, options, removable = false) {
+        const many = options.length > 12;
+        return openDialog(message, 'custom-select-modal', (many ? '<input type="search" class="custom-prompt-input">' : '') + '<div class="custom-select-options"></div>', '', null, (overlay, finish) => {
             const list = overlay.querySelector('.custom-select-options');
             options.forEach((opt, i) => {
                 const button = document.createElement('button');
@@ -501,9 +511,28 @@ if ($action === 'calculate') {
                 button.className = 'custom-select-option';
                 button.textContent = `${i + 1}. ${opt.label || opt}`;
                 button.addEventListener('click', () => finish(i));
-                list.appendChild(button);
+                const row = document.createElement('div');
+                row.className = 'custom-select-row';
+                row.appendChild(button);
+                if (removable) {
+                    const del = document.createElement('button');
+                    del.type = 'button'; del.className = 'btn btn-small btn-outline'; del.textContent = '🗑';
+                    del.title = T.delete; del.setAttribute('aria-label', `${T.delete}: ${opt.label || opt}`);
+                    del.addEventListener('click', () => finish({ remove: i }));
+                    row.appendChild(del);
+                }
+                list.appendChild(row);
             });
-            return list.firstElementChild || overlay.querySelector('.btn-confirm-cancel');
+            const search = overlay.querySelector('input[type="search"]');
+            if (search) {
+                search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    [...list.children].forEach((row, i) => { row.hidden = !!q && !String(options[i].label || options[i]).toLowerCase().includes(q); });
+                });
+                return search;
+            }
+            return list.querySelector('button') || overlay.querySelector('.btn-confirm-cancel');
         });
     }
     </script>
@@ -528,8 +557,8 @@ if ($action === 'calculate') {
     const CSV_WORDS = <?php
         $csvWords = ['columns' => [], 'sexes' => []];
         foreach ($translations as $dict) {
-            foreach (['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birth_date' => 'birthDate', 'lineage' => 'lineage', 'reg_color' => 'colour', 'notes' => 'notes'] as $key => $field) $csvWords['columns'][mb_strtolower($dict[$key])] = $field;
-            foreach (['male', 'female'] as $key) $csvWords['sexes'][mb_strtolower($dict[$key])] = $key;
+            foreach (['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birth_date' => 'birthDate', 'lineage' => 'lineage', 'reg_color' => 'colour', 'notes' => 'notes'] as $key => $field) $csvWords['columns'][$dict[$key]] = $field;
+            foreach (['male', 'female'] as $key) $csvWords['sexes'][$dict[$key]] = $key;
         }
         echo json_encode($csvWords);
     ?>;
@@ -602,12 +631,13 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
     <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + $_GET)) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
     <?php endforeach; ?>
 </div>
-                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="https://kanarazu-project.com/gene-forge/Rosy-faced-Lovebird/readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#a5b0bb;font-size:.7rem;text-decoration:none;">README</a></span>
+                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#a5b0bb;font-size:.7rem;text-decoration:none;">README</a></span>
             <h1 class="logo">🦜 GENE-FORGE</h1>
 <p class="app-subtitle"><?= t('subtitle') ?></p>
-<span class="version-badge"><?= t('coming_soon') ?> | ALBS / AOC</span>
+<span class="version-badge">v<?= APP_VERSION ?> | ALBS / AOC</span>
         </header>
         <!-- アプリ全体のモード切替（アカウント相当） -->
+        <div id="scriptMissing" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('script_missing')) ?> <button type="button" class="btn btn-small btn-outline" onclick="location.reload()">↻</button></div>
         <div id="storageBlocked" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('storage_blocked')) ?></div>
         <div id="globalModeSwitch" class="global-mode-switch">
             <span class="mode-label"><?= t('mode') ?>:</span>
@@ -707,6 +737,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                         <div>
                             <h2 class="card-title"><?= t('bird_management') ?></h2>
                             <p class="card-subtitle"><?= t('bird_management_desc') ?></p>
+                            <p class="card-subtitle" id="dataWhere">💾 <?= htmlspecialchars(t('data_where')) ?></p>
                         </div>
                     </div>
                     <div class="header-actions">
@@ -759,11 +790,11 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <div class="form-grid">
                                 <div class="form-group">
                                     <label class="form-label"><?= t('name') ?> *</label>
-                                    <input type="text" id="birdName" required>
+                                    <input type="text" id="birdName" maxlength="80" required>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label"><?= t('code') ?></label>
-                                    <input type="text" id="birdCode" placeholder="<?= t('auto_generate') ?>">
+                                    <input type="text" id="birdCode" maxlength="60" placeholder="<?= t('auto_generate') ?>">
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label"><?= t('sex') ?> *</label>
@@ -778,7 +809,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label"><?= t('lineage') ?></label>
-                                    <input type="text" id="birdLineage" list="lineageList">
+                                    <input type="text" id="birdLineage" maxlength="80" list="lineageList">
                                     <datalist id="lineageList"></datalist>
                                 </div>
                                 <div class="form-group">
@@ -920,7 +951,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <div class="card-header">
                         <div class="card-icon">🛡️</div>
                         <div>
-                            <h2 class="card-title">Health Guardian</h2>
+                            <h2 class="card-title"><?= t('tab6') ?></h2>
                             <p class="card-subtitle"><?= t('health_guardian_desc') ?></p>
                         </div>
                     </div>
@@ -978,7 +1009,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
             <section id="pathfinder" class="tab-content<?= $activeTab === 'pathfinder' ? ' active' : '' ?>">
                 <?php $pathTarget = $_REQUEST['target'] ?? ''; ?>
                 <form method="GET" action="#pathfinder-result" class="card" autocomplete="off"><input type="hidden" name="action" value="pathfind">
-                    <h3>🧭 <?= t('target_trait') ?></h3>
+                    <h3 style="margin-bottom:.75rem;">🧭 <?= t('target_trait') ?></h3>
                     <select name="target" required aria-label="<?= t('target_trait') ?>" style="width:100%;padding:.5rem;margin-bottom:1rem;">
                         <option value=""><?= t('select_placeholder') ?></option>
                         <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
@@ -1034,9 +1065,9 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <?php if(!empty($result['scenario'])): ?>
                     <?php $scenario = $result['scenario']; ?>
 
-                    <div style="background:#2a3441;color:#fff;padding:.75rem 1rem;border-radius:8px 8px 0 0;margin-top:1rem;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;background:#2a3441;color:#fff;padding:.75rem 1rem;border-radius:8px 8px 0 0;margin-top:1rem;">
                         <strong>📋 <?= t_pf('pf_breeding_scenario') ?></strong>
-                        <span style="float:right;"><?= t_pf('pf_estimated_gen') ?>: <?= $scenario['totalGenerations'] ?? count($result['steps']) ?></span>
+                        <span><?= t_pf('pf_estimated_gen') ?>: <?= $scenario['totalGenerations'] ?? count($result['steps']) ?></span>
                     </div>
 
                     <div style="border:2px solid #3a4451;border-top:none;border-radius:0 0 8px 8px;padding:1rem;background:#1a2332;color:#e0e0e0;">
@@ -1561,7 +1592,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 }
 
                 /** 登録した個体の一覧。選んであった個体は選んだままにする（最初の1回は、計算に使った個体） */
-                const dbSelected = { f: <?= json_encode($fDbId) ?>, m: <?= json_encode($mDbId) ?> };
+                const dbSelected = { f: <?= json_encode($fDbId, JSON_HEX_TAG) ?>, m: <?= json_encode($mDbId, JSON_HEX_TAG) ?> };
                 function populateDbSelect(parent) {
                     const select = document.getElementById(`${parent}_db_select`);
                     if (!select || typeof BirdDB === 'undefined') return;
@@ -1569,7 +1600,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     const current = select.value || dbSelected[parent];
                     dbSelected[parent] = '';
                     select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    birds.forEach(b => select.add(new Option(`${b.name || b.id} - ${getPhenotypeDisplay(b)}`, b.id)));
+                    birds.forEach(b => select.add(new Option(`${birdTag(b)} - ${getPhenotypeDisplay(b)}`, b.id)));
                     select.value = birds.some(b => b.id === current) ? current : '';
                 }
                 /**
@@ -1743,7 +1774,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     <span style="font-size:.85rem;color:var(--text-muted);">
                         <?= htmlspecialchars(strtr(t(($result['omitted']['phenotypeProbability'] ?? 0) > 0 ? 'calc_shown_cut' : 'calc_shown_all'), ['{n}' => (string)count($offspring)])) ?>
                     </span>
-                    <button type="button" class="btn btn-small btn-outline" onclick="downloadFullCSV()" title="<?= htmlspecialchars(t('calc_csv_hint')) ?>">📊 <?= t('calc_csv') ?></button>
+                    <button type="button" class="btn btn-small btn-outline" onclick="downloadFullCSV(this)" title="<?= htmlspecialchars(t('calc_csv_hint')) ?>">📊 <?= t('calc_csv') ?></button>
                 </div>
                 </div>
                 <?php endif; ?>
@@ -1763,7 +1794,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 ?>
                 <form method="GET" action="#estimator-result" class="card" autocomplete="off"><input type="hidden" name="action" value="estimate">
                     <h3>🔬 <?= t('estimate_title') ?></h3>
-                    <p class="card-subtitle"><?= t('estimate_desc') ?></p>
+                    <p class="card-subtitle" style="margin:.5rem 0 1rem;"><?= t('estimate_desc') ?></p>
                     
                     <div class="form-group">
                         <label class="form-label"><?= t('sex') ?></label>
@@ -1872,17 +1903,18 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
             </details>
         </footer>
     </div>
-    <script src="genodata.js?v=<?= time() ?>"></script>
-    <script src="guardian.js?v=<?= time() ?>"></script>
-    <script src="birds.js?v=<?= time() ?>"></script>
-    <script src="pedigree.js?v=<?= time() ?>"></script>
-    <script src="planner.js?v=<?= time() ?>"></script>
+    <script src="genodata.js?v=<?= filemtime(__DIR__ . '/genodata.js') ?>" onerror="scriptMissing()"></script>
+    <script src="guardian.js?v=<?= filemtime(__DIR__ . '/guardian.js') ?>" onerror="scriptMissing()"></script>
+    <script src="birds.js?v=<?= filemtime(__DIR__ . '/birds.js') ?>" onerror="scriptMissing()"></script>
+    <script src="pedigree.js?v=<?= filemtime(__DIR__ . '/pedigree.js') ?>" onerror="scriptMissing()"></script>
+    <script src="planner.js?v=<?= filemtime(__DIR__ . '/planner.js') ?>" onerror="scriptMissing()"></script>
 <script>
 /**
  * v7.3.15: 全件CSV出力（確率フィルタリングなし）
  * 表示中の計算と同じ条件で計算し、CSVをダウンロード
  */
-async function downloadFullCSV() {
+async function downloadFullCSV(button) {
+    button.disabled = true;   // 待つ間に押しても、同じファイルを何度も作らない
     // 画面に出ている結果と同じ条件（URL）で書き出す。計算のあとに欄を変えても、結果と CSV が食い違わない
     const params = new URLSearchParams(location.search);
     params.set('action', 'calculate_csv');
@@ -1896,18 +1928,19 @@ async function downloadFullCSV() {
         if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(String(response.status));
         const href = URL.createObjectURL(await response.blob()), a = document.createElement('a');
         a.href = href;
-        a.download = 'breeding_results_full.csv';
+        a.download = `breeding_${[fileWord(document.getElementById('resultParents')?.textContent.replace(/\s+/g, '')), fileStamp()].filter(Boolean).join('_')}.csv`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (e) { showToast(T.download_failed, 'error'); }
+    finally { button.disabled = false; }
 }
 
 </script>
 
 
     <!-- v7.3.11: showTab()はapp.jsに統合 -->
-<script src="family.js?v=<?= time() ?>"></script>
-<script src="app.js?v=<?= time() ?>"></script>
+<script src="family.js?v=<?= filemtime(__DIR__ . '/family.js') ?>" onerror="scriptMissing()"></script>
+<script src="app.js?v=<?= filemtime(__DIR__ . '/app.js') ?>" onerror="scriptMissing()"></script>
 <script>if(typeof initLang==='function')initLang(T);</script>
 </body>
 </html>
