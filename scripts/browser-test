@@ -12,8 +12,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 required="${BROWSER_TEST_REQUIRED:-0}"
 # --flow <流れの名前の一部>: 名前の合う「実際のクリックで通す操作」だけを走らせる。変異表（harness-mutation）が、その流れの効き目を確かめるためのもの。
 # 検証入口と CI の検査は、引数なし（全項目）で走らせる
-flow=""
+# --index: index.php を直接操作する検査（下の 3〜5）だけを走らせる。同じく変異表のためのもの。debug_test.php（PHP の全テストを走らせる重いページ）と操作の流れは開かない
+flow=""; index=""
 if [ "${1:-}" = --flow ]; then flow="${2:-}"; [ -n "$flow" ] || { echo "NG   browser-test: --flow に流れの名前が無い"; exit 1; }
+elif [ "${1:-}" = --index ]; then index=1
 elif [ "$#" -gt 0 ]; then echo "NG   browser-test: 知らない引数 $1"; exit 1; fi
 skip() { if [ "$required" = 1 ]; then echo "NG   browser-test: $1"; exit 1; fi; echo "SKIP browser-test: $1"; exit 0; }
 command -v php >/dev/null 2>&1 || skip "php が無い"
@@ -36,7 +38,7 @@ done
 # 名前の規則を変えたときに検査のほうが古くなる。2026-12-09 に語順を変えたとき、直書きの期待値で NG になった）
 probe='{"parblue":"aqaq","dark":"Dd","pied_dom":"Pi+","fallow_bronze":"flbflb"}'
 expect_name="$(PROBE="$probe" php -r 'require "genetics.php"; echo AgapornisLoci::generateColorName(json_decode(getenv("PROBE"), true), false)["en"];')"
-FLOW="$flow" BASE="http://127.0.0.1:$port" PROBE="$probe" EXPECT_NAME="$expect_name" node - <<'JS'
+FLOW="$flow" INDEX="$index" BASE="http://127.0.0.1:$port" PROBE="$probe" EXPECT_NAME="$expect_name" node - <<'JS'
 const { chromium } = require('playwright');
 const base = process.env.BASE, ng = [];
 (async () => {
@@ -52,7 +54,8 @@ const base = process.env.BASE, ng = [];
     return { page, errors };
   };
   // ── 実際のクリックで通す操作 ── 各項目は新しい（保存データの無い）ブラウザで、独立に走らせる。ほかの項目とも独立なので、同時に始める
-  const clicks = (async () => {
+  const indexOnly = !!process.env.INDEX;
+  const clicks = indexOnly ? Promise.resolve() : (async () => {
   const at = (p, tab) => p.click(`.guide-item[data-tab="${tab}"]`);
   const must = (ok, what) => { if (!ok) throw new Error(what); };
   const register = (p, name, sex, colour, extra = {}) => p.evaluate(([name, sex, colour, extra]) => {
@@ -394,6 +397,8 @@ const base = process.env.BASE, ng = [];
     process.exit(ng.length ? 1 : 0);
   }
   // 1・2. debug_test の JS テスト
+  let total = 0;
+  if (!indexOnly) {
   const t = await open('/debug_test.php?run_tests=1');
   await t.page.waitForFunction(() => ['bv-tests', 'hg-tests', 'bp-tests'].every(id => {
     const el = document.getElementById(id); return el && el.children.length > 0;
@@ -404,13 +409,14 @@ const base = process.env.BASE, ng = [];
     return { id, total: items.length,
              failed: items.filter(li => li.classList.contains('failed')).map(li => li.textContent.trim().replace(/\s+/g, ' ').slice(0, 160)) };
   }));
-  let total = 0;
   for (const r of js) {
     total += r.total;
     if (r.total === 0) ng.push(`${r.id}: テストが 0 件`);
     for (const f of r.failed) ng.push(`${r.id}: ${f}`);
   }
   for (const e of t.errors) ng.push('debug_test.php ' + e);
+  await t.page.close();
+  }
   // 2・3. index.php
   const ix = await open('/index.php');
   await ix.page.waitForTimeout(1500);
@@ -939,8 +945,9 @@ const base = process.env.BASE, ng = [];
   // README の「Total Tests … JS N」は、ここで実際に走った JS テストの数と同じ（数えられるのはブラウザで走らせたこの検査だけ。
   // doc-check は PHP の数しか確かめられず、JS の数は手で書いたままだった）
   const readme = require('fs').readFileSync('README.md', 'utf8').match(/Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)/);
-  if (!readme || Number(readme[1]) !== total) ng.push(`README の JS テストの数 ${readme ? readme[1] : 'なし'}（実際に走ったのは ${total} 件）`);
+  if (!indexOnly && (!readme || Number(readme[1]) !== total)) ng.push(`README の JS テストの数 ${readme ? readme[1] : 'なし'}（実際に走ったのは ${total} 件）`);
   if (ng.length) { console.log(ng.slice(0, 30).map(m => 'NG   browser-test: ' + m).join('\n')); console.log(`NG   browser-test: ${ng.length} 件`); process.exit(1); }
+  if (indexOnly) { console.log('OK   browser-test: index.php の検査だけを走らせて合格（全項目の検査ではない）'); return; }
   console.log(`OK   browser-test: JS テスト ${total} 件すべて合格、debug_test.php・index.php にページのエラーなし`);
 })().catch(e => { console.log('NG   browser-test: ' + e.message.split('\n')[0]); process.exit(1); });
 JS

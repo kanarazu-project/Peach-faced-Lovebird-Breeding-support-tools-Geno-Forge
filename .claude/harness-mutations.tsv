@@ -35,11 +35,11 @@ hm-ci-shallow	H14	bash scripts/rule-lint	.github/workflows/verify.yml	          
 hm-ui-fuzz-shallow	H14	UI_FUZZ_STEPS=60 UI_FUZZ_SEEDS=1 bash scripts/ui-fuzz 2>&1 | grep -q '既定（種 4 つ・操作 60 回）より浅い' || { echo 'SHALLOW-OPEN: 浅くする指定が通った'; exit 1; }	scripts/ui-fuzz	|| [ "$steps" -lt 60 ] || [ "$nseeds" -lt 4 ]; then	; then	SHALLOW-OPEN
 hm-doc-check-warning	H15	bash scripts/doc-check	scripts/doc-check	(string)file_get_contents("scripts/agent-check"), $runLines);	$agentZZ, $runLines);	検査の中で PHP の警告
 hm-test-count-drop	H9	sed -i 's/(PHP \([0-9]*\) + JS/(PHP 9\1 + JS/' README.md; bash scripts/doc-check --fix >/dev/null 2>&1; bash scripts/doc-check >/dev/null 2>&1; test $? -ne 0 || { echo 'DROP-HIDDEN: テストの減少を自己修復が書き直した'; exit 1; }	scripts/doc-check	if old and p < int(old.group(1)):	if False:	DROP-HIDDEN
-hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; bash scripts/browser-test >/dev/null 2>&1; test $? -ne 0 || { echo 'JS-COUNT-OPEN: README の JS テストの数の違いが合格した'; exit 1; }	scripts/browser-test	if (!readme || Number(readme[1]) !== total)	if (false)	JS-COUNT-OPEN
+hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; bash scripts/browser-test >/dev/null 2>&1; test $? -ne 0 || { echo 'JS-COUNT-OPEN: README の JS テストの数の違いが合格した'; exit 1; }	scripts/browser-test	if (!indexOnly && (!readme || Number(readme[1]) !== total))	if (false)	JS-COUNT-OPEN
 hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	本文が、台帳に載せたときから変わっている
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
-hm-darkness-from-colour	C13	bash scripts/browser-test	birds.js	                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }	                darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }	ダークグリーンの羽色の照合
+hm-darkness-from-colour	C13	bash scripts/browser-test --index	birds.js	                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }	                darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }	ダークグリーンの羽色の照合
 hm-guardian-record-shape	C16	bash scripts/js-check	guardian.js	        const mGeno = this._flatGenotype(male), fGeno = this._flatGenotype(female);	        const mGeno = male.genotype || {}, fGeno = female.genotype || {};	guardian\.evaluateHealth
 hm-planner-one-gen	C17	bash scripts/js-check	planner.js	        const canProduceInOneGen = males.some(m => females.some(f => this.calculateTargetProbability(m, f, target) > 0));	        const canProduceInOneGen = missing.length === 0;	planner 計画
 hm-planner-final-prob	C17	bash scripts/js-check	planner.js	                probability: null,	                probability: 1,	まだ居ない個体どうしの組に確率
@@ -101,26 +101,26 @@ hm-inbreeding-blank-parent	C18	bash scripts/js-check	guardian.js	               
 hm-inbreeding-stale-copy	C18	bash scripts/js-check	guardian.js	real = own(id)[side] || copy;	real = copy || own(id)[side];	近交係数 古い写し
 hm-planner-rank	C17	bash scripts/js-check	planner.js	        viablePairings.sort(byProbability);	        viablePairings.sort((a, b) => b.score - a.score);	組が確率の順でない
 hm-linked-locus-conflict	C16	bash scripts/js-check	birds.js	        bird.genotype = this.alignLinkedLoci(bird.genotype, bird.sex);\n		食い違う記録の取り込み
-hm-family-unchanged	C23	bash scripts/browser-test	family.js	        const changed = name => !prev || now[name] !== shown[name];	        const changed = name => true;	開いて無変更で保存すると記録が変わる
-hm-family-child-sex	C23	bash scripts/browser-test	family.js	child: asRecord(bird, bird.sex)	child: asRecord(bird, 'male')	生まれうるメスの子を拒む
-hm-family-target	C23	bash scripts/browser-test	family.js	            else if (t && Number(t[1]) > idx) this.targetPosition	            else if (false) this.targetPosition	推定対象が別の個体に替わる
-hm-pedigree-propagate	C23	bash scripts/browser-test	birds.js	            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);\n		子の写しが古いまま
+hm-family-unchanged	C23	bash scripts/browser-test --index	family.js	        const changed = name => !prev || now[name] !== shown[name];	        const changed = name => true;	開いて無変更で保存すると記録が変わる
+hm-family-child-sex	C23	bash scripts/browser-test --index	family.js	child: asRecord(bird, bird.sex)	child: asRecord(bird, 'male')	生まれうるメスの子を拒む
+hm-family-target	C23	bash scripts/browser-test --index	family.js	            else if (t && Number(t[1]) > idx) this.targetPosition	            else if (false) this.targetPosition	推定対象が別の個体に替わる
+hm-pedigree-propagate	C23	bash scripts/browser-test --index	birds.js	            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);\n		子の写しが古いまま
 hm-cert-record	C24	bash scripts/js-check	pedigree.js	const recorded = BirdDB.recordedGenotype(bird, locus),	const recorded = (bird.genotype || {})[locus] || this.getDefaultAllele(locus, bird.sex),	血統書 デモ
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	        if (byDarkness) return	        if (false) return	確定する遺伝子型
 hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...(ref?.name || ref?.code ? { name: ref.name, code: ref.code } : {}), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
-hm-cert-generations	C24	bash scripts/browser-test	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
+hm-cert-generations	C24	bash scripts/browser-test --index	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
 hm-colour-name-haplotype	C16	bash scripts/js-check	birds.js	        return this.composeColorName(flat,	        return this.composeColorName(geno,	色名 Fiona
-hm-ui-sex-keeps	C25	bash scripts/browser-test	app.js	        if (el && [...el.options].some(o => o.value === value)) el.value = value;\n		性別を変えると、選んだ羽色か
-hm-ui-cancel-chick	C25	bash scripts/browser-test	family.js	        this.openInputModal(`offspring_${this.data.offspring.length}`, true);	        this.data.offspring.push({ sex: 'male', phenotype: {} }); this.openInputModal(`offspring_${this.data.offspring.length - 1}`, true);	空の子が残る
-hm-ui-error-field	C25	bash scripts/browser-test	app.js	        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }\n		羽色の欄が見える位置に来ない
-hm-ui-escape	C25	bash scripts/browser-test	app.js	        if (open) open.querySelector('.modal-close')?.click();\n		Esc で閉じない
-hm-ui-card-keys	C25	bash scripts/browser-test	app.js	        e.preventDefault();\n        e.target.click();\n	        e.preventDefault();\n	で開かない
-hm-ui-parent-nest	C25	bash scripts/browser-test	index.php	                        </div>\n                    </div>\n\n                    <!-- ♀ Mother -->	                        </div>\n\n                    <!-- ♀ Mother -->	父母の欄の入れ子
-hm-ui-infer-bar	C25	bash scripts/browser-test	style.css	.inference-panel { position: sticky;	.inference-panel { position: static;	推論実行が見える
-hm-ui-toast-cover	C25	bash scripts/browser-test	style.css	    bottom: 6.5rem;   /*	    bottom: 1rem;   /*	通知が推論実行に重ならない
-hm-ui-target-name	C25	bash scripts/browser-test	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
-hm-ui-ancestor-fold	C25	bash scripts/browser-test	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
-hm-ui-field-names	C25	bash scripts/browser-test	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
+hm-ui-sex-keeps	C25	bash scripts/browser-test --index	app.js	        if (el && [...el.options].some(o => o.value === value)) el.value = value;\n		性別を変えると、選んだ羽色か
+hm-ui-cancel-chick	C25	bash scripts/browser-test --index	family.js	        this.openInputModal(`offspring_${this.data.offspring.length}`, true);	        this.data.offspring.push({ sex: 'male', phenotype: {} }); this.openInputModal(`offspring_${this.data.offspring.length - 1}`, true);	空の子が残る
+hm-ui-error-field	C25	bash scripts/browser-test --index	app.js	        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }\n		羽色の欄が見える位置に来ない
+hm-ui-escape	C25	bash scripts/browser-test --index	app.js	        if (open) open.querySelector('.modal-close')?.click();\n		Esc で閉じない
+hm-ui-card-keys	C25	bash scripts/browser-test --index	app.js	        e.preventDefault();\n        e.target.click();\n	        e.preventDefault();\n	で開かない
+hm-ui-parent-nest	C25	bash scripts/browser-test --index	index.php	                        </div>\n                    </div>\n\n                    <!-- ♀ Mother -->	                        </div>\n\n                    <!-- ♀ Mother -->	父母の欄の入れ子
+hm-ui-infer-bar	C25	bash scripts/browser-test --index	style.css	.inference-panel { position: sticky;	.inference-panel { position: static;	推論実行が見える
+hm-ui-toast-cover	C25	bash scripts/browser-test --index	style.css	    bottom: 6.5rem;   /*	    bottom: 1rem;   /*	通知が推論実行に重ならない
+hm-ui-target-name	C25	bash scripts/browser-test --index	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
+hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
+hm-ui-field-names	C25	bash scripts/browser-test --index	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
 hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && !this.restoreAfterInference	if (!this.restoreAfterInference	再読み込みで家系図が消える
 hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
 hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
