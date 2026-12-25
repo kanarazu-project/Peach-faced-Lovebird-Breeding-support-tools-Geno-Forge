@@ -63,6 +63,12 @@ const base = process.env.BASE, ng = [];
     const bird = BirdDB.addBird({ name, sex, genotype: r.genotype, observed: r.observed, ...extra });
     refreshBirdList(); refreshDBSelectors();
     return bird.id; }, [name, sex, colour, extra]);
+  // サーバーの答えを止めておき、放したら届くまで待つ（決まった時間だけ待つと、遅い計算機では答えの前に見てしまい、壊れた画面も合格する）
+  const holdAnswers = async p => { const h = { on: false, sent: '', held: [], done: 0 }, until = async ok => { for (let i = 0; !ok(); i++) { must(i < 600, '止めた問い合わせが来ない・答えが届かない'); await p.waitForTimeout(50); } };
+    await p.route('**/infer.php', async r => { h.sent = r.request().postData(); if (h.on) await new Promise(go => h.held.push(go));
+      try { const a = await r.fetch(); await r.fulfill({ response: a }); } catch (e) { /* 画面が問い合わせをやめた */ } h.done++; });
+    h.release = async () => { await until(() => h.held.length); h.on = false; const want = h.done + h.held.length; h.held.splice(0).forEach(go => go()); await until(() => h.done >= want); await p.waitForTimeout(200); };
+    return h; };
   const names = p => p.evaluate(() => BirdDB.getAllBirds().map(b => b.name).join());
   const cards = p => p.locator('#birdList .bird-card[data-id]').count();
   const lang = async (p, code) => { await p.click(`.lang-switch a:text-is("${code}")`); await p.waitForLoadState(); };
@@ -390,18 +396,16 @@ const base = process.env.BASE, ng = [];
       await p.click('#plannerResult button');
       must(await p.isVisible('#birddb'), '「個体管理」のボタンで登録の画面へ移らない'); },
     '待つ間に別の操作をしたとき': async p => {
-      const held = []; let hold = false;
-      await p.route('**/infer.php', async r => { if (hold) await new Promise(go => held.push(go)); await r.continue().catch(() => {}); });
-      const release = async () => { hold = false; held.splice(0).forEach(go => go()); await p.waitForTimeout(400); };
+      const wait = await holdAnswers(p);
       // 推論を待つ間に、対象を替える
       await register(p, '青', 'male', 'aqua'); await at(p, 'family'); await p.evaluate(() => FamilyMap.setDemoMode(false));
       await p.evaluate(() => { const w = (n, sex, c) => ({ name: n, sex, phenotype: { baseColor: c }, genotype: {} }); FamilyMap.data = { sire: w('父', 'male', 'green'), dam: w('母', 'female', 'aqua'), offspring: [w('子', 'male', 'green')] }; FamilyMap.setAsTarget('sire'); });
-      hold = true; await p.click('#inferBtn'); await p.evaluate(() => FamilyMap.setAsTarget('dam')); await release();
+      wait.on = true; await p.click('#inferBtn'); await p.evaluate(() => FamilyMap.setAsTarget('dam')); await wait.release();
       must(!await p.locator('.inference-success').count(), '推論を待つ間に対象を替えると、前の対象の結果が出る');
       await p.click('#inferBtn'); await p.waitForSelector('.inference-success');
       // 保存の確かめを待つ間に、窓を閉じる
-      hold = true; await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '捨てた子'); await p.click('#birdInputModal [type=submit]');
-      await p.click('#birdInputModal .modal-close'); await p.click('.btn-confirm-ok'); await release();
+      wait.on = true; await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '捨てた子'); await p.click('#birdInputModal [type=submit]');
+      await p.click('#birdInputModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release();
       must(await p.evaluate(() => FamilyMap.data.offspring.length) === 1, '保存を待つ間に閉じて捨てた子が、あとから家系図に加わる');
       // つながらないとき: 確かめていないことを知らせる
       await p.route('**/infer.php', r => r.abort());
@@ -418,14 +422,14 @@ const base = process.env.BASE, ng = [];
         const split = { ...w('male'), cinnamon: GenoData.carrier('cinnamon', both.cinnamon), opaline: GenoData.carrier('opaline', both.opaline) };
         const son = BirdDB.addBird({ name: '息子', sex: 'male', genotype: split, sire: { id: sire.id, name: '相の父' }, dam: { id: dam.id, name: '相の母' }, pedigree: { sire: sire.id, dam: dam.id } }), other = BirdDB.addBird({ name: '別', sex: 'male', genotype: split });
         refreshBirdList(); return { son: son.id, other: other.id }; });
-      const phase = () => p.inputValue('#phaseFields select[data-group=Z_linked]');
-      await p.evaluate(i => openBirdForm(i), ids.son); await p.waitForTimeout(400);
+      const phase = () => p.inputValue('#phaseFields select[data-group=Z_linked]'), settled = async filled => { for (let i = 0; i < 100 && (await phase() !== '') !== filled; i++) await p.waitForTimeout(100); };
+      await p.evaluate(i => openBirdForm(i), ids.son); await settled(true);
       must(await phase() !== '', '親から決まる相が選ばれない');
-      await p.selectOption('#birdSire', ''); await p.selectOption('#birdDam', ''); await p.waitForTimeout(500);
+      await p.selectOption('#birdSire', ''); await p.selectOption('#birdDam', ''); await settled(false);
       must(await phase() === '', '親を外しても、親から決めた相が残る');
       await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok');
-      let go; await p.route('**/infer.php', async r => { if (!go) await new Promise(f => { go = f; }); await r.continue().catch(() => {}); });
-      await p.evaluate(i => openBirdForm(i), ids.son); await p.waitForTimeout(100); await p.evaluate(i => { closeBirdForm(); openBirdForm(i); }, ids.other); go(); await p.waitForTimeout(500);
+      const wait = await holdAnswers(p); wait.on = true;
+      await p.evaluate(i => openBirdForm(i), ids.son); await p.waitForTimeout(100); await p.evaluate(i => { closeBirdForm(); openBirdForm(i); }, ids.other); await wait.release();
       must(await phase() === '', '推定を待つ間に別の個体を開くと、前の個体の相が入る'); },
     'デモの家系・保存した家系図・自動配置': async p => {
       await p.click('#modeBtnDemo'); await at(p, 'family');
