@@ -143,3 +143,6 @@ hm-ui-code-unique	C25	bash scripts/browser-test --flow '戻る・知らせ'	bird
 hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	String(cell).replace(/"/g, '""')	String(cell)	CSV を読み戻せない
 hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
 hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
+hm-version-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis Gene-Forge v${APP_VERSION}	<div class="subtitle">Agapornis Gene-Forge v7.0	版の数字を直に書いている
+hm-version-readme	H7	bash scripts/doc-check	version.php	APP_VERSION = '8.0'	APP_VERSION = '8.1'	README\.md の題名の版
+hm-css-stale	H7	bash scripts/doc-check	index.php	style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>	style.css?v=674	style\.css の番号が固定

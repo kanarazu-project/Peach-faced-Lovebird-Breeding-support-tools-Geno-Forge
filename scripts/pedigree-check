@@ -7,7 +7,7 @@ command -v php >/dev/null 2>&1 || { echo "NG   pedigree-check: php が無い"; e
 command -v node >/dev/null 2>&1 || { echo "NG   pedigree-check: node が無い"; exit 1; }
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r '
-require "genetics.php";
+require "version.php"; require "genetics.php";
 $e = new GenotypeEstimator(); $expect = [];
 foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     foreach (["male", "female"] as $sex) {
@@ -19,12 +19,12 @@ foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     }
 }
 echo json_encode(["PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(), "LOCI_MASTER" => AgapornisLoci::LOCI,
-                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "expect" => $expect]);
+                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "expect" => $expect]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
 exec node - "$tmp" "$root/pedigree.js" <<'JS'
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const ctx = { PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
+const ctx = { APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
               window: { T: {} }, document: {}, console: { warn() {}, log() {} } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);

@@ -21,6 +21,7 @@ error_reporting(E_ALL);
  * - 全ハードコードをt()関数呼び出しに統一
  * - 多言語対応基盤整備
  */
+require_once 'version.php';
 require_once 'genetics.php';
 require_once 'lang.php';
 
@@ -248,9 +249,9 @@ if ($action === 'calculate') {
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>🦜 Gene-Forge v7.0</title>
+    <title>🦜 Gene-Forge v<?= APP_VERSION ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=674">
+    <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
     <style>
         /* ロービジ対策：明るい文字色 */
         .guide-item p{color:#b8c0cc !important}
@@ -513,6 +514,7 @@ if ($action === 'calculate') {
 
     // SSOT: genetics.php から注入
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
+    const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey($lang === 'ja')) ?>;
 const COLOR_GROUPED = <?= json_encode(AgapornisLoci::groupedKeys()) ?>;
@@ -900,7 +902,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     <div class="card-header">
                         <div class="card-icon">🛡️</div>
                         <div>
-                            <h2 class="card-title">Health Guardian v7.0</h2>
+                            <h2 class="card-title">Health Guardian</h2>
                             <p class="card-subtitle"><?= t('health_guardian_desc') ?></p>
                         </div>
                     </div>

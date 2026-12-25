@@ -153,6 +153,7 @@ $readmeFiles = [
     'index.php' => 'Main UI + JS constant injection',
     'genetics.php' => 'Genetics Engine - SSOT',
     'infer.php' => 'Family Inference API',
+    'version.php' => 'App version (single source)',
     'lang.php' => 'Multilingual Dictionary (core)',
     'lang_guardian.php' => 'Health Evaluation Dictionary',
     'lang_pathfinder.php' => 'PathFinder Dictionary',

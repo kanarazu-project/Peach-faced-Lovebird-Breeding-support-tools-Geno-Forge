@@ -1,4 +1,4 @@
-# 🦜 Gene-Forge v7.3
+# 🦜 Gene-Forge v8.0
 
 **Agapornis Genetics Calculator — ALBS show-class names, international names for AOC colours**
 
@@ -120,25 +120,26 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (17 files, 30,261 lines)
+### File List (18 files, 30,273 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 6,047 | Genetics calculation engine (SSOT) |
 | style.css | 2,822 | All styles |
-| debug_test.php | 5,310 | Debug test suite |
-| index.php | 1,874 | Main UI + JS constant injection |
+| debug_test.php | 5,311 | Debug test suite |
+| index.php | 1,876 | Main UI + JS constant injection |
 | birds.js | 2,576 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
 | planner.js | 1,262 | Breeding planner + linkage evaluation |
-| readme_lang.php | 2,068 | README i18n (11 languages) |
+| readme_lang.php | 2,070 | README i18n (11 languages) |
 | family.js | 1,494 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
 | app.js | 1,133 | Main application logic |
 | pedigree.js | 518 | Pedigree chart rendering |
 | guardian.js | 572 | Health assessment engine |
-| readme.php | 399 | README page |
+| readme.php | 400 | README page |
 | infer.php | 193 | Genotype inference logic |
+| version.php | 6 | App version (single source) |
 | lang.php | 228 | Base i18n (11 languages) |
 | genodata.js | 186 | Genetic fact lookups (reads GENOTYPE_DATA, CROSS_TABLE and LINKED_CROSS_TABLE injected from genetics.php) |
 
@@ -436,7 +437,7 @@ The registration form shows the estimate under the phase field and selects the a
 
 **Migration keeps genotypes (December 2026).** `BirdDB.migrateGenotypeToV7` reads an old record under locus keys (`opaline`, `pied_rec`, …) as well as under form keys (`op`, `pi`, …), for every locus. Before this, values written under locus keys, and all values of loci without a form key (dominant pied, edged, orangeface, pale headed, bronze fallow), were replaced by wild type.
 
-**Stored records (data version 7.3.15).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated. From 7.3.15, a registered bird's colour (`observed`) is derived from the entered genotype instead of defaulting to green; records whose colour was defaulted to green although the genotype is not green are re-derived (`migrateDefaultedColour`). The registration form also records fallow bronze, dominant pied, edged, orangeface and pale headed.
+**Stored records (data version 7.3.15; the data version is separate from the app version).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated. From 7.3.15, a registered bird's colour (`observed`) is derived from the entered genotype instead of defaulting to green; records whose colour was defaulted to green although the genotype is not green are re-derived (`migrateDefaultedColour`). The registration form also records fallow bronze, dominant pied, edged, orangeface and pale headed.
 
 ### Colour of a genotype (`AgapornisLoci::findColorKey()`)
 

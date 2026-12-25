@@ -24,6 +24,7 @@
 #  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
 #  15. 生成物 docs/compendium-errata.en.md が、scripts/errata-en でソースから作り直した結果と一致する
 #  16. docs/ssot.md に書いた mutation-test の誤りの数が、本番と同じ（README の数は 2 で確かめる）
+#  17. アプリの版: version.php の APP_VERSION と README.md の題名が同じ。画面・血統書・アプリ内 README に版の数字を直に書かず、style.css の番号を固定しない
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
@@ -162,6 +163,13 @@ $check(strpos($guardian, "dark_df: {") === false && !preg_match("/^- Dark DF.*\\
 $files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
 $strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));
 $check(!$strict, "商用利用を「禁止」と書いているファイルがある（「要相談」で統一）: " . implode(",", $strict));
+// 17. アプリの版: version.php が正本。README.md の題名が同じで、画面に出る文に版の数字を直に書かない（コメントの行は除く）
+$check((bool)preg_match("/^# .*Gene-Forge v" . preg_quote(APP_VERSION, "/") . "$/mu", $readme), "README.md の題名の版が version.php の " . APP_VERSION . " と違う");
+foreach (["index.php", "pedigree.js", "readme.php", "readme_lang.php"] as $f) {
+    $lit = preg_grep("/Gene-Forge v\\d/", preg_grep("#^\\s*(\\*|//|/\\*)#", file($f), PREG_GREP_INVERT));
+    $check(!$lit, "{$f} に版の数字を直に書いている（APP_VERSION から引く）: " . trim((string)reset($lit)));
+}
+$check(!preg_match("/style\\.css\\?v=\\d/", file_get_contents("index.php")), "style.css の番号が固定されている（変えても、前に来た人のブラウザは古い見た目を使い続ける）");
 // 9. リポジトリの名前（クローンの手順と GitHub へのリンク）
 $repo = (string)getenv("REPO_NAME");
 if ($repo !== "") {

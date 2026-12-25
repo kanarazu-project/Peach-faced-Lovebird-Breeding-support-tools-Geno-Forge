@@ -4908,6 +4908,7 @@ if ($runTests) {
     <!-- 正本（genetics.php）から注入する定数（index.php と同じ。JS は表を引くだけ） -->
     <script>
     const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
+    const APP_VERSION = <?= json_encode((require_once __DIR__ . '/version.php') ? APP_VERSION : '') ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) ?>;
     const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
