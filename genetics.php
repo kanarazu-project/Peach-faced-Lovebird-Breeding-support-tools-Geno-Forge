@@ -3768,7 +3768,7 @@ class GeneticsCalculator
         $genotype = []; $unknown = []; $haplotypes = [];
         $child = array_map(fn($values) => (string)array_key_first($values), $agg['_values']);
         $look = fn(array $g) => AgapornisLoci::resolveColor($g)['ja'] ?? '';
-        $comparable = $crosses && $look($child) === $agg['phenotype_ja'];
+        $comparable = $look($child) === $agg['phenotype_ja'];
         foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
             $values = $agg['_values'][$locus];
             // 仮定した座位: 子に出うる遺伝子型のうち、この見た目になるもの
@@ -5299,7 +5299,7 @@ class PathFinder
     private function geneName(array $gene): string
     {
         $value = (string)(AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'][$gene['locus']] ?? '');
-        return $gene['locus'] === 'ino' && strpos($value, 'pld') !== false ? 'PALLID' : strtoupper($gene['locus']);
+        return strpos($value, 'pld') !== false ? 'PALLID' : strtoupper($gene['locus']);
     }
 
     /**
