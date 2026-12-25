@@ -11,7 +11,7 @@
 # 変異の健全性: 壊していない写しで検査が通る・書き換えでファイルが実際に変わる・目印が出る、の3つを判定の前に確かめる。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
-import os, re, sys, shutil, subprocess, tempfile, concurrent.futures
+import atexit, os, re, sys, time, shutil, subprocess, tempfile, concurrent.futures
 root = sys.argv[1]; os.chdir(root)
 table = '.claude/harness-mutations.tsv'
 if not os.path.isfile(table):
@@ -46,6 +46,10 @@ if not rows and not ng:
 # 作業ツリーのとおりに写す: 追跡しているファイルと、まだ追跡していない（無視もしていない）ファイル。追跡しているものだけを写すと、
 # 新しく足してまだコミットしていないファイル（変異の表そのものなど）が写しに無く、壊していない写しでも検査が落ちる（2026-12-19）
 tracked = [p for p in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if p and os.path.isfile(p)]
+LIMIT = 600   # 1個の検査の上限（秒）
+counts = tempfile.mkdtemp(prefix='hmut-counts-')   # doc-check が、中身の同じ写しで数えた PHP テストの件数を使い回す場所
+atexit.register(shutil.rmtree, counts, True)
+took = {}     # 検査にかかった秒数（上限に近づいたことに、落ちる前に気づくため、最後に遅いものを出す）
 def run(row):
     # 書き換える前の文字列が空のときは、書き換えずに走らせる（対照: 壊していない写しで検査が通ることの確かめ）
     mid, cid, cmd, path, old, new, expect = row
@@ -60,8 +64,14 @@ def run(row):
         if old:
             s = open(os.path.join(tmp, path), encoding='utf-8').read()
             open(os.path.join(tmp, path), 'w', encoding='utf-8').write(s.replace(old, new))
-        r = subprocess.run(['bash', '-c', cmd], cwd=tmp, capture_output=True, text=True, timeout=600,
-                           env=dict(os.environ, GIT_DIR=os.path.join(tmp, '.git')))
+        start = time.time()
+        try:
+            r = subprocess.run(['bash', '-c', cmd], cwd=tmp, capture_output=True, text=True, timeout=LIMIT,
+                               env=dict(os.environ, GIT_DIR=os.path.join(tmp, '.git'), DOC_COUNT_CACHE=counts))
+        except subprocess.TimeoutExpired:
+            return mid, cid, cmd, 124, f'NG   harness-mutation: {LIMIT} 秒で終わらない（時間切れ）', '(?!)'   # 時間切れは、目印がどれでも捕まえたことにしない
+        finally:
+            took[f'{mid} {cmd}'] = time.time() - start
         return mid, cid, cmd, r.returncode, r.stdout + r.stderr, expect
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -90,6 +100,8 @@ if ng:
 lost = sorted(set(ids) - set(caught))
 if lost:
     print(f'NG   harness-mutation: 表にあるのに結果が記録されなかった変異: {", ".join(lost)}'); sys.exit(1)
+slow = sorted(took.items(), key=lambda x: -x[1])[:3]
 plain = sum(1 for r in rows if r[6] == '-')
 print(f'OK   harness-mutation: 壊していない写しで検査 {len(cmds)} 種が合格し、変異 {len(rows)} 個すべてを名指しの検査が捕まえた（目印つき {len(rows) - plain} 個・挙動で確かめるもの {plain} 個）')
+print(f'     遅いもの（上限 {LIMIT} 秒）: ' + ' / '.join(f'{s:.0f}秒 {n[:70]}' for n, s in slow))
 PY

@@ -30,8 +30,21 @@
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   doc-check: php が無い"; exit 1; }
+# PHP テストの件数は、全テストを実際に走らせて数える（約30秒）。DOC_COUNT_CACHE にフォルダを渡されたときだけ、PHP・JS の中身が
+# まったく同じ写しで数えた件数を使い回す（変異の検査が、README だけを変えた写しなどで同じ計算を何度も繰り返さないため。ふだんは渡さない）
+count_php_tests() {
+  local n kept=""
+  if [ -n "${DOC_COUNT_CACHE:-}" ]; then
+    kept="$DOC_COUNT_CACHE/$(for f in *.php *.js; do echo "== $f"; cat "$f"; done | sha256sum | cut -c1-64)"
+    [ -s "$kept" ] && { cat "$kept"; return; }
+  fi
+  n=$(php -r '$_GET["run_tests"] = 1; ob_start(); include "debug_test.php"; ob_end_clean(); echo $totalTests;')
+  case "$n" in ''|*[!0-9]*) echo 0; return;; esac   # 数えられなかったときは残さず、0 件として落とす
+  [ -n "$kept" ] && { echo "$n" > "$kept.$$" && mv "$kept.$$" "$kept"; }
+  echo "$n"
+}
+php_tests="$(count_php_tests)"
 if [ "${1:-}" = "--fix" ]; then
-  php_tests=$(php -r '$_GET["run_tests"] = 1; ob_start(); include "debug_test.php"; ob_end_clean(); echo $totalTests;')
   PHP_TESTS="$php_tests" python3 -I - <<'PY' || exit 1
 import os, re, subprocess
 s = open('README.md', encoding='utf-8').read(); orig = s
@@ -61,9 +74,9 @@ top_files=$(git ls-files '*.php' '*.js' '*.css' | grep -v / | tr '\n' ' ')
 repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
 total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
 errata_check="$(python3 scripts/errata-en --check 2>&1)"
-exec env ERRATA_CHECK="$errata_check" TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
-$_GET["run_tests"] = 1;
+exec env PHP_TESTS="$php_tests" ERRATA_CHECK="$errata_check" TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
 ob_start(); include "debug_test.php"; ob_end_clean();
+$totalTests = (int)getenv("PHP_TESTS");
 $readme = file_get_contents("README.md");
 // この検査の中で PHP の警告・注意が出たら不合格（未定義の変数などで照合が空振りしても「一致」と出ていた）
 set_error_handler(function ($no, $msg, $file, $line) { echo "NG   doc-check: 検査の中で PHP の警告: {$msg}（{$line} 行目）\n"; exit(1); });
