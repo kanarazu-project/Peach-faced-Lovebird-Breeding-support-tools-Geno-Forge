@@ -802,7 +802,7 @@ final class AgapornisLoci
         $pathFinder = new PathFinder();
         $targets = [];
         foreach (self::COLOR_DEFINITIONS as $color => $def) {
-            $required = []; $slr = []; $count = 0; $limit = false;
+            $required = []; $slr = []; $count = 0; $limits = [];
             foreach (($def['genotype'] ?? []) as $l => $g) {
                 $i = $loci[$l]['genotypes'][$g] ?? null;
                 if ($i === null) continue;
@@ -812,8 +812,8 @@ final class AgapornisLoci
                     $required[$l] = [$i['canonical']];
                     if (!$i['wild']) $count++;
                 }
-                // INO・パリッド・ファローの発現は近親交配の世代制限（2世代）の対象
-                if (!$i['wild'] && $i['expressed'] && in_array($l, ['ino', 'fallow_pale', 'fallow_bronze'], true)) $limit = true;
+                // INO・パリッド・ファローの発現は、近親交配の世代の上限（HEALTH_RULES）の対象
+                if ($i['expressed']) foreach (self::HEALTH_RULES['lineages'] as $rule) if (array_intersect($i['mutant'], $rule['genes'][$l] ?? [])) $limits[] = $rule['limit'];
             }
             $difficulty = ['none', 'low', 'mid', 'high'][$count] ?? 'extreme';
             // 子がこの色になる条件（見た目の完全一致）: 座位ごとに、色の定義と見た目（phenoForm）が同じ遺伝子型。
@@ -835,7 +835,7 @@ final class AgapornisLoci
                 'tier' => $def['tier'] ?? 1,
                 'minGen' => $pathFinder->findPath((string)$color)['minGenerations'] ?? 0,
                 'difficulty' => $difficulty,
-                'inbreedingLimit' => $limit ? 2 : null,
+                'inbreedingLimit' => $limits ? min($limits) : null,
             ];
         }
 
@@ -936,6 +936,7 @@ final class AgapornisLoci
             'linkageGroups' => array_map(fn($g) => $g['loci'], self::LINKAGE_GROUPS),
             'uiKeys' => array_column(self::UI_GENOTYPE_LOCI, 'source', 'key'),
             'darknessByDark' => $darknessByDark,
+            'health' => self::HEALTH_RULES,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
             'maxOffspring' => self::MAX_OFFSPRING,
             'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
@@ -992,6 +993,29 @@ final class AgapornisLoci
         'edged',
         'orangeface',
         'pale_headed',
+    ];
+
+    /**
+     * HEALTH_RULES - 健康と近交の規則（guardian.js・planner.js・画面の説明が、genotypeData()['health'] から引く）
+     *
+     * - inbreeding: 近交係数の区切り。critical 以上は禁止（親子・全兄弟）、high 以上は計画では禁止（半兄弟・祖父母と孫）、moderate 以上は注意（いとこ）
+     * - lineages[系統]: 両親とも genes（座位 → アレル）のどれかを持つ系統の、近親交配の世代の上限。
+     *     limit を超えたら over、limit ちょうどなら at の重さ。score は健康スコアから1世代ごとに引く点
+     * - general: 系統によらない世代の上限と点
+     * - doubleFactor: 両親ともこの因子の数なら注意する座位
+     * - manySplits: 両親とも、隠れた変異のある座位がこの数以上なら注意
+     * 上限・点の数字に、出典の記録は無い（ダーク2因子どうしを避けることだけは Lovebirds Compendium による）
+     */
+    public const HEALTH_RULES = [
+        'inbreeding' => ['critical' => 0.25, 'high' => 0.125, 'moderate' => 0.0625],
+        'lineages' => [
+            'ino' => ['limit' => 2, 'genes' => ['ino' => ['ino']], 'over' => 'critical', 'at' => 'high', 'score' => 15],
+            'pallid' => ['limit' => 2, 'genes' => ['ino' => ['pld']], 'over' => 'critical', 'at' => 'high', 'score' => 12],
+            'fallow' => ['limit' => 2, 'genes' => ['fallow_pale' => ['flp'], 'fallow_bronze' => ['flb']], 'over' => 'high', 'at' => 'moderate', 'score' => 10],
+        ],
+        'general' => ['limit' => 4, 'over' => 'moderate', 'at' => 'low', 'score' => 3],
+        'doubleFactor' => ['locus' => 'dark', 'dose' => 2, 'at' => 'moderate', 'score' => 5],
+        'manySplits' => ['count' => 3, 'at' => 'moderate'],
     ];
 
     /**

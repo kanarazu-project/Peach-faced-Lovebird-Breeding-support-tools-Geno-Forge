@@ -41,8 +41,8 @@ const BreedingPlanner = {
         return text;
     },
 
-    // v6.7.4: 近交係数閾値
-    INBREEDING_THRESHOLD: 0.125,  // 12.5%
+    // 計画に出さない近交係数の区切り（正本は genetics.php の AgapornisLoci::HEALTH_RULES）
+    get INBREEDING_THRESHOLD() { return GenoData.health().inbreeding.high; },
     
     // SSOT: 繁殖計画の目標（必要な遺伝子型・世代数・難易度・近交制限）は genetics.php が色の定義から作る
     // （AgapornisLoci::genotypeData()['targets']。index.php が GENOTYPE_DATA として注入）
@@ -1161,7 +1161,7 @@ function runPlanner() {
                     if (p.male && p.female) {
                         const icPercent = p.inbreedingCoef == null ? '—' : (p.inbreedingCoef * 100).toFixed(2) + '%';
                         // インラインスタイルでIC値の色を設定（CSSクラスに依存しない）
-                        const icColor = p.inbreedingCoef == null ? '#a5b0bb' : (p.inbreedingCoef || 0) >= 0.125 ? '#ff8a80' : ((p.inbreedingCoef || 0) >= 0.0625 ? '#ffb74d' : '#7ee2a8');
+                        const icColor = p.inbreedingCoef == null ? '#a5b0bb' : p.inbreedingCoef >= GenoData.health().inbreeding.high ? '#ff8a80' : (p.inbreedingCoef >= GenoData.health().inbreeding.moderate ? '#ffb74d' : '#7ee2a8');
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
                         html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.name)} × ♀${escapeHtml(p.female.name)}</div>`;
@@ -1203,7 +1203,7 @@ function runPlanner() {
         for (const gen of multiGenPlan.generations) {
             if (gen.pairings && gen.pairings.length > 0) {
                 for (const p of gen.pairings) {
-                    if ((p.inbreedingCoef || 0) >= 0.125) {
+                    if ((p.inbreedingCoef || 0) >= BreedingPlanner.INBREEDING_THRESHOLD) {
                         hasHighInbreeding = true;
                         break;
                     }
@@ -1240,21 +1240,22 @@ function runPlanner() {
  * @returns {string} HTML文字列
  */
 function renderInbreedingLimitSectionJS(_t) {
+    const limits = GenoData.health().lineages;
     return `
     <div class="card inbreeding-limit-section" style="margin-top: 1.5rem; background: #1a2332 !important; border-radius: 8px; padding: 1rem;">
         <h3 class="card-title" style="color: #fff !important; margin-bottom: 1rem;">${_t('inbreeding_limit', 'Inbreeding Limits')}</h3>
         <div class="health-recommendations">
             <ul style="list-style: none; padding: 0; margin: 0;">
                 <li class="urgency-critical" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #f44336; background: rgba(244, 67, 54, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">INO (${_t('lutino', 'Lutino')}/${_t('creamino', 'Creamino')}/${_t('pure_white', 'Pure White')}): 2 ${_t('generation', 'gen')}</strong>
+                    <strong style="color: #fff !important;">INO (${_t('lutino', 'Lutino')}/${_t('creamino', 'Creamino')}/${_t('pure_white', 'Pure White')}): ${limits.ino.limit} ${_t('generation', 'gen')}</strong>
                     <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_ino_limit_desc', 'INO: Immune weakness risk after 2 generations of inbreeding')}</span>
                 </li>
                 <li class="urgency-critical" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #f44336; background: rgba(244, 67, 54, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('pallid', 'Pallid')}: 2 ${_t('generation', 'gen')}</strong>
+                    <strong style="color: #fff !important;">${_t('pallid', 'Pallid')}: ${limits.pallid.limit} ${_t('generation', 'gen')}</strong>
                     <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_pallid_limit_desc', 'Pallid: 2 generation limit')}</span>
                 </li>
                 <li class="urgency-high" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #ff9800; background: rgba(255, 152, 0, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('fallow', 'Fallow')}: 2 ${_t('generation', 'gen')}</strong>
+                    <strong style="color: #fff !important;">${_t('fallow', 'Fallow')}: ${limits.fallow.limit} ${_t('generation', 'gen')}</strong>
                     <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_fallow_limit_desc', 'Fallow: Watch for vision problems')}</span>
                 </li>
                 <li class="urgency-moderate" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #ffc107; background: rgba(255, 193, 7, 0.1); border-radius: 4px;">

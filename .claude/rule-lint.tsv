@@ -5,6 +5,7 @@
 # SSOT（docs/ssot.md・genetics-change Skill）: 遺伝の規則は genetics.php にだけ置き、JS は注入された定数を引く。
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
 js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]
+js-health-numbers	forbid	*.js	\b0\.(25|125|0625)\b|\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]
 inject-recombination	require	index.php	const RECOMBINATION_RATES = <\?= json_encode\(AgapornisLoci::RECOMBINATION_RATES\) \?>
 inject-pedigree-data	require	index.php	const PEDIGREE_DATA = <\?= json_encode\(GenotypeEstimator::pedigreeData\(\)\) \?>
 inject-genotype-data	require	index.php	const GENOTYPE_DATA = <\?= json_encode\(AgapornisLoci::genotypeData\(\)\) \?>

@@ -18,10 +18,10 @@
 
 const BreedingValidator = {
     
-    // 閾値定義
-    THRESHOLDS: {
-        ABSOLUTE: 0.25,    // 親子・全兄弟（絶対禁止）
-        HIGH_RISK: 0.125   // 半兄弟・祖父孫（計画モードで禁止）
+    // 近交係数の区切り（正本は genetics.php の AgapornisLoci::HEALTH_RULES）: ABSOLUTE 以上は禁止、HIGH_RISK 以上は計画モードで禁止
+    get THRESHOLDS() {
+        const { critical, high } = GenoData.health().inbreeding;
+        return { ABSOLUTE: critical, HIGH_RISK: high };
     },
     
     // v7.0: 翻訳対応メッセージ取得
@@ -89,12 +89,12 @@ const BreedingValidator = {
         
         const ic = this.calcInbreedingCoefficient(sire, dam);
         
-        // 25%以上（計算で検出された場合）
+        // 禁止の区切り以上（計算で検出された場合）
         if (ic >= this.THRESHOLDS.ABSOLUTE) {
             return { allowed: false, reason: this.MESSAGES.DANGER, type: 'absolute' };
         }
         
-        // 12.5%以上
+        // 計画では禁止する区切り以上
         if (ic >= this.THRESHOLDS.HIGH_RISK) {
             if (mode === 'fact') {
                 return { allowed: true, warning: '⚠️ ' + this.MESSAGES.WARNING };
@@ -384,16 +384,17 @@ const HealthGuardian = {
         return text;
     },
 
-    // v7.0: 翻訳対応 INBREEDING_LIMITS
-    get INBREEDING_LIMITS() {
-        return {
-            ino: { limit: 2, risk: 'critical', reason: this._t('hg_ino_reason', 'Immune vulnerability due to melanin deficiency (Lutino/Creamino/Pure White)'), icon: '🧬' },
-            pallid: { limit: 2, risk: 'critical', reason: this._t('hg_pallid_reason', 'Immune vulnerability due to reduced melanin'), icon: '🧬' },
-            fallow: { limit: 2, risk: 'high', reason: this._t('hg_fallow_reason', 'Weakness due to melanin synthesis disorder'), icon: '⚗️' },
-            general: { limit: 4, risk: 'low', reason: this._t('hg_general_reason', 'Reduced vitality'), icon: '💪' }
-        };
+    // 規則（どの遺伝子を、何世代まで、近交係数がいくつから、どの重さで）は genetics.php の AgapornisLoci::HEALTH_RULES から引く。
+    // ここに持つのは、系統ごとの文言の項目と、訳が無いときの英文だけ
+    get F_THRESHOLDS() { return { ...GenoData.health().inbreeding, safe: 0 }; },
+    LINEAGE_TEXT: {
+        ino: { code: 'INO', reason: 'Immune vulnerability due to melanin deficiency (Lutino/Creamino/Pure White)', over: 'Immune collapse risk',
+            detail: 'Different bloodline required for next generation', refresh: 'INO lineage (Lutino/Creamino/Pure White) reached its generation limit' },
+        pallid: { code: 'PALLID', name: 'Pallid', reason: 'Immune vulnerability due to reduced melanin', over: 'Weakness risk',
+            detail: 'Different bloodline required for next generation', refresh: 'Pallid lineage reached its generation limit' },
+        fallow: { code: 'FALLOW', name: 'Fallow', reason: 'Weakness due to melanin synthesis disorder', over: 'Weakness fixation risk',
+            detail: 'Risk of weakness becoming fixed', refresh: 'Fallow lineage reached its generation limit' }
     },
-    F_THRESHOLDS: { critical: 0.25, high: 0.125, moderate: 0.0625, safe: 0 },
     // v7.0: 翻訳対応 RISK_LEVELS
     get RISK_LEVELS() {
         return {
@@ -410,9 +411,7 @@ const HealthGuardian = {
         const risks = [], warnings = [], blocks = [];
         const mGeno = this._flatGenotype(male), fGeno = this._flatGenotype(female);
         const mGen = male.inbreedingGen || 0, fGen = female.inbreedingGen || 0;
-        this._checkINOLimit(mGeno, fGeno, mGen, fGen, blocks, warnings);
-        this._checkPallidLimit(mGeno, fGeno, mGen, fGen, blocks, warnings);
-        this._checkFallowLimit(mGeno, fGeno, mGen, fGen, blocks, warnings);
+        this._checkLineages(mGeno, fGeno, mGen, fGen, blocks, warnings);
         this._checkDarkDFAccumulation(mGeno, fGeno, warnings);
         this._checkInbreedingCoefficient(inbreedingCoef, blocks, warnings, risks);
         this._checkMultiSplitCross(mGeno, fGeno, warnings);
@@ -423,49 +422,25 @@ const HealthGuardian = {
             summary: this._generateSummary(blocks.length === 0, riskLevel, blocks, warnings) };
     },
 
-    // v7.0: 翻訳対応チェック関数
-    _checkINOLimit(mGeno, fGeno, mGen, fGen, blocks, warnings) {
-        if (!this._hasINOGenes(mGeno) || !this._hasINOGenes(fGeno)) return;
-        const nextGen = Math.max(mGen, fGen) + 1, limit = this.INBREEDING_LIMITS.ino.limit;
-        const inoType = this._getINOTypeName(mGeno, fGeno);
-        const p = { type: inoType, gen: nextGen };
-        if (nextGen > limit) blocks.push({ type: 'INO_LIMIT_EXCEEDED', severity: 'critical',
-            message: this._tp('ino_limit_exceeded', p, `${inoType} lineage generation ${nextGen} - Immune collapse risk`),
-            detail: this.INBREEDING_LIMITS.ino.reason,
-            action: this._tp('ino_limit_action', p, `Please introduce ${inoType} from a different bloodline`) });
-        else if (nextGen === limit) warnings.push({ type: 'INO_LIMIT_WARNING', severity: 'high',
-            message: this._tp('ino_limit_warning', p, `${inoType} lineage generation ${nextGen} - Limit reached next generation`),
-            detail: this._t('ino_limit_detail', 'Different bloodline required for next generation'),
-            action: this._tp('ino_limit_action_plan', p, `Plan to acquire ${inoType} from different bloodline before next breeding`) });
-    },
-    _checkPallidLimit(mGeno, fGeno, mGen, fGen, blocks, warnings) {
-        if (!this._hasPallidGenes(mGeno) || !this._hasPallidGenes(fGeno)) return;
-        const nextGen = Math.max(mGen, fGen) + 1, limit = this.INBREEDING_LIMITS.pallid.limit;
-        const p = { gen: nextGen };
-        if (nextGen > limit) blocks.push({ type: 'PALLID_LIMIT_EXCEEDED', severity: 'critical',
-            message: this._tp('pallid_limit_exceeded', p, `Pallid lineage generation ${nextGen} - Weakness risk`),
-            detail: this.INBREEDING_LIMITS.pallid.reason,
-            action: this._t('pallid_limit_action', 'Please introduce Pallid from a different bloodline') });
-        else if (nextGen === limit) warnings.push({ type: 'PALLID_LIMIT_WARNING', severity: 'high',
-            message: this._tp('pallid_limit_warning', p, `Pallid lineage generation ${nextGen} - Limit reached next generation`),
-            detail: this._t('pallid_limit_detail', 'Different bloodline required for next generation'),
-            action: this._t('pallid_limit_action_plan', 'Plan to acquire Pallid from different bloodline before next breeding') });
-    },
-    _checkFallowLimit(mGeno, fGeno, mGen, fGen, blocks, warnings) {
-        if (!this._hasFallowGenes(mGeno) || !this._hasFallowGenes(fGeno)) return;
-        const nextGen = Math.max(mGen, fGen) + 1, limit = this.INBREEDING_LIMITS.fallow.limit;
-        const p = { gen: nextGen };
-        if (nextGen > limit) blocks.push({ type: 'FALLOW_LIMIT_EXCEEDED', severity: 'high',
-            message: this._tp('fallow_limit_exceeded', p, `Fallow lineage generation ${nextGen} - Weakness fixation risk`),
-            detail: this.INBREEDING_LIMITS.fallow.reason,
-            action: this._t('fallow_limit_action', 'Please introduce Fallow from a different bloodline') });
-        else if (nextGen === limit) warnings.push({ type: 'FALLOW_LIMIT_WARNING', severity: 'moderate',
-            message: this._tp('fallow_limit_warning', p, `Fallow lineage generation ${nextGen} - Limit reached next generation`),
-            detail: this._t('fallow_limit_detail', 'Risk of weakness becoming fixed'),
-            action: this._t('fallow_limit_action_plan', 'Consider acquiring Fallow from different bloodline') });
+    /** 両親とも同じ系統（INO・パリッド・ファロー）の遺伝子を持つとき、次の世代の数を上限と比べる */
+    _checkLineages(mGeno, fGeno, mGen, fGen, blocks, warnings) {
+        const nextGen = Math.max(mGen, fGen) + 1;
+        for (const [key, rule] of Object.entries(GenoData.health().lineages)) {
+            if (!this._hasLineage(key, mGeno) || !this._hasLineage(key, fGeno) || nextGen < rule.limit) continue;
+            const text = this.LINEAGE_TEXT[key], type = key === 'ino' ? this._getINOTypeName(mGeno, fGeno) : text.name;
+            const p = { type, gen: nextGen };
+            if (nextGen > rule.limit) blocks.push({ type: `${text.code}_LIMIT_EXCEEDED`, severity: rule.over,
+                message: this._tp(`${key}_limit_exceeded`, p, `${type} lineage generation ${nextGen} - ${text.over}`),
+                detail: this._t(`hg_${key}_reason`, text.reason),
+                action: this._tp(`${key}_limit_action`, p, `Please introduce ${type} from a different bloodline`) });
+            else warnings.push({ type: `${text.code}_LIMIT_WARNING`, severity: rule.at,
+                message: this._tp(`${key}_limit_warning`, p, `${type} lineage generation ${nextGen} - Limit reached next generation`),
+                detail: this._t(`${key}_limit_detail`, text.detail),
+                action: this._tp(`${key}_limit_action_plan`, p, `Plan to acquire ${type} from different bloodline before next breeding`) });
+        }
     },
     _checkDarkDFAccumulation(mGeno, fGeno, warnings) {
-        if (this._hasDarkDF(mGeno) && this._hasDarkDF(fGeno)) warnings.push({ type: 'DARK_DF_ACCUMULATION', severity: 'moderate',
+        if (this._hasDarkDF(mGeno) && this._hasDarkDF(fGeno)) warnings.push({ type: 'DARK_DF_ACCUMULATION', severity: GenoData.health().doubleFactor.at,
             message: this._t('dark_df_message', 'DF×DF pairing - Reduced body size risk'),
             detail: this._t('dark_df_detail', 'All offspring will be DF(D/D) with tendency for reduced body size'),
             action: this._t('dark_df_action', 'Recommend introducing SF/Light individuals') });
@@ -488,14 +463,15 @@ const HealthGuardian = {
     },
     _checkMultiSplitCross(mGeno, fGeno, warnings) {
         const mSplits = this._countSplits(mGeno), fSplits = this._countSplits(fGeno);
-        if (mSplits >= 3 && fSplits >= 3) warnings.push({ type: 'MULTI_SPLIT_CROSS', severity: 'moderate',
+        const rule = GenoData.health().manySplits;
+        if (mSplits >= rule.count && fSplits >= rule.count) warnings.push({ type: 'MULTI_SPLIT_CROSS', severity: rule.at,
             message: this._tp('multi_split_message', { m: mSplits, f: fSplits }, `Multi-split pairing (${mSplits}×${fSplits})`),
             detail: this._t('multi_split_detail', 'Risk of unpredictable results or weak offspring'),
             action: this._t('multi_split_action', 'Narrow target traits and fix gradually') });
     },
     _checkGeneralLimit(mGen, fGen, risks) {
-        const nextGen = Math.max(mGen, fGen) + 1;
-        if (nextGen >= this.INBREEDING_LIMITS.general.limit) risks.push({ type: 'GENERAL_LIMIT', severity: 'low',
+        const nextGen = Math.max(mGen, fGen) + 1, rule = GenoData.health().general;
+        if (nextGen >= rule.limit) risks.push({ type: 'GENERAL_LIMIT', severity: rule.at,
             message: this._tp('general_limit_message', { gen: nextGen }, `General trait generation ${nextGen}`),
             detail: this._t('general_limit_detail', 'Possible reduced vitality'),
             action: this._t('general_limit_action', 'Consider refreshing entire bloodline') });
@@ -516,13 +492,16 @@ const HealthGuardian = {
     },
 
     // SSOT: 遺伝子型の中身は genodata.js（GENOTYPE_DATA）で引く。座位名・アレル名で問い合わせる
-    _hasINOGenes(geno) { return GenoData.mutantAlleles('ino', geno.ino).includes('ino'); },
-    _hasPallidGenes(geno) { return GenoData.mutantAlleles('ino', geno.ino).includes('pld'); },
-    _hasFallowGenes(geno) {
-        return GenoData.dose('fallow_pale', geno.fallow_pale) > 0 || GenoData.dose('fallow_bronze', geno.fallow_bronze) > 0;
+    /** 系統の遺伝子（HEALTH_RULES の genes: 座位 → アレル）を1つでも持つか */
+    _hasLineage(key, geno) {
+        return Object.entries(GenoData.health().lineages[key].genes)
+            .some(([locus, alleles]) => GenoData.mutantAlleles(locus, geno[locus]).some(a => alleles.includes(a)));
     },
-    _hasDarkDF(geno) { return GenoData.dose('dark', geno.dark) === 2; },
-    
+    _hasINOGenes(geno) { return this._hasLineage('ino', geno); },
+    _hasPallidGenes(geno) { return this._hasLineage('pallid', geno); },
+    _hasFallowGenes(geno) { return this._hasLineage('fallow', geno); },
+    _hasDarkDF(geno) { const { locus, dose } = GenoData.health().doubleFactor; return GenoData.dose(locus, geno[locus]) === dose; },
+
     /**
      * v6.7.5: INO系色名取得（SSOT対応）
      * COLOR_LABELSから色名を取得、フォールバックあり
@@ -571,22 +550,16 @@ const HealthGuardian = {
 
     // v7.0: 翻訳対応リフレッシュ判定
     needsRefresh(bird) {
-        const gen = bird.inbreedingGen || 0, geno = this._flatGenotype(bird);
-        if (this._hasINOGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_ino', 'INO lineage (Lutino/Creamino/Pure White) reached 2 generations'), urgency: 'critical' };
-        if (this._hasPallidGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_pallid', 'Pallid lineage reached 2 generations'), urgency: 'critical' };
-        if (this._hasFallowGenes(geno) && gen >= 2) return { needed: true, reason: this._t('refresh_fallow', 'Fallow lineage reached 2 generations'), urgency: 'high' };
-        if (gen >= 4) return { needed: true, reason: this._t('refresh_general', 'General trait reached 4 generations'), urgency: 'moderate' };
+        const gen = bird.inbreedingGen || 0, geno = this._flatGenotype(bird), { lineages, general } = GenoData.health();
+        const hit = Object.keys(lineages).find(key => this._hasLineage(key, geno) && gen >= lineages[key].limit);
+        if (hit) return { needed: true, reason: this._t(`refresh_${hit}`, this.LINEAGE_TEXT[hit].refresh), urgency: lineages[hit].over };
+        if (gen >= general.limit) return { needed: true, reason: this._t('refresh_general', `General trait reached ${general.limit} generations`), urgency: general.over };
         return { needed: false };
     },
     calculateHealthScore(bird) {
-        let score = 100;
-        const geno = this._flatGenotype(bird), gen = bird.inbreedingGen || 0;
-        if (this._hasINOGenes(geno)) score -= gen * 15;
-        if (this._hasPallidGenes(geno)) score -= gen * 12;
-        if (this._hasFallowGenes(geno)) score -= gen * 10;
-        if (this._hasDarkDF(geno)) score -= 5;
-        score -= gen * 3;
-        return Math.max(0, Math.min(100, score));
+        const geno = this._flatGenotype(bird), gen = bird.inbreedingGen || 0, { lineages, general, doubleFactor } = GenoData.health();
+        const perGeneration = Object.keys(lineages).filter(key => this._hasLineage(key, geno)).reduce((a, key) => a + lineages[key].score, general.score);
+        return Math.max(0, Math.min(100, 100 - gen * perGeneration - (this._hasDarkDF(geno) ? doubleFactor.score : 0)));
     },
     getRiskStyle(level) { return this.RISK_LEVELS[level] || this.RISK_LEVELS.safe; },
     generateWarningHTML(evaluation) { return ''; },

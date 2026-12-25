@@ -12,6 +12,11 @@ const GenoData = {
         return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA : null;
     },
 
+    /** 健康と近交の規則（genetics.php の AgapornisLoci::HEALTH_RULES） */
+    health() {
+        return this.data().health;
+    },
+
     locus(locusKey) {
         const d = this.data();
         return d ? (d.loci[locusKey] || null) : null;

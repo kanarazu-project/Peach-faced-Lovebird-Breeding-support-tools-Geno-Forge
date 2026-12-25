@@ -187,3 +187,5 @@ hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.
 hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.act-btn { width: 40px; height: 40px;	.act-btn { width: 24px; height: 24px;	40px より小さい
 hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]
 hm-ui-csv-twice	C25	bash scripts/browser-test --flow '健康評価・推定'	index.php	    button.disabled = true;   // 待つ間に押しても	    // 待つ間に押しても	全件 CSV を何度も作る
+hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return 0.125;	\[js-health-numbers\]
+hm-health-copy	C13	bash scripts/js-check	guardian.js	if (nextGen > rule.limit) blocks.push	if (nextGen > 2) blocks.push	正本の上限を変えても、判定が変わらない

@@ -9,7 +9,7 @@
 #   6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本。源ごと・統合後のどちらでも全言語が英語版と
 #      同じ項目を持ち、値が空でなく、差し込み記号 {…} と HTML タグが英語版と同じ。コードが引く項目と、計算が返す符号の項目が
 #      英語版にある。言語の切り替えは辞書の全言語を扱う
-#   7. 世代の上限の文言（general_limit など）の数字が guardian.js の INBREEDING_LIMITS と同じ
+#   7. 世代の上限の文言（general_limit など）の数字が genetics.php の HEALTH_RULES と同じ
 #   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
 #   9. リポジトリの名前: README.md・readme.php・readme_lang.php・index.php の github.com/kanarazu-project/〈名前〉と、クローンの直後の
 #      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
@@ -152,20 +152,20 @@ $check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号
 $index = file_get_contents("index.php");
 $check(strpos($index, "foreach (array_keys(\$translations) as \$code)") !== false, "index.php の言語の切り替えリンクが、辞書の全言語から作られていない");
 $check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.php が言語の一覧を自前で持っている（辞書の言語から決めること）");
-// 7. 世代の上限: 文言の数字は guardian.js の INBREEDING_LIMITS と同じ
+// 7. 世代の上限: 文言の数字は genetics.php の HEALTH_RULES と同じ
 $guardian = file_get_contents("guardian.js");
-$limit = function (string $trait) use ($guardian) { return preg_match("/\\b" . $trait . ": \\{ limit: (\\d+)/", $guardian, $m) ? $m[1] : null; };
+$rules = AgapornisLoci::HEALTH_RULES;
+$limit = fn(string $trait) => (string)($rules["lineages"][$trait]["limit"] ?? $rules[$trait]["limit"] ?? "") ?: null;
 $needs = ["general" => ["general_limit", "static_general_limit", "refresh_general"], "ino" => ["static_ino_limit_desc"], "pallid" => ["static_pallid_limit_desc"]];
 foreach ($needs as $trait => $keys) {
     $n1 = $limit($trait);
-    $check($n1 !== null, "guardian.js の INBREEDING_LIMITS に $trait の上限が無い");
+    $check($n1 !== null, "genetics.php の HEALTH_RULES に $trait の上限が無い");
     foreach ($keys as $key) {
         $off = array_keys(array_filter($translations, fn($d) => !preg_match("/(?<!\\d)" . $n1 . "(?!\\d)/", $d[$key] ?? "")));
-        $check(!$off, "文言 $key の世代数が guardian.js の上限（{$n1}）と違う: " . $short($off));
+        $check(!$off, "文言 $key の世代数が genetics.php の上限（{$n1}）と違う: " . $short($off));
     }
 }
-$check(strpos($index, "INO (") !== false && preg_match_all("/: (\\d) \\x27 \\. t\\(\\x27generation\\x27\\)/", $index, $gm) === 3 && $gm[1] === [$limit("ino"), $limit("pallid"), $limit("fallow")],
-    "index.php の近親交配制限の世代数が guardian.js の上限と違う: " . implode(",", $gm[1] ?? []));
+$check(preg_match_all("/\\) \\. \\x27\\)?: \\x27 \\. \\$(ino|pallid|fallow) \\. /", $index, $gm) === 3, "index.php の近親交配制限の世代数が、genetics.php の HEALTH_RULES から出ていない");
 // ダーク2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
 foreach (["dark_df_warning", "static_dark_df_title", "static_dark_df_desc"] as $key) {
     $off = array_keys(array_filter($translations, fn($d) => ($d[$key] ?? "") === "" || preg_match("/\\d(?!因子)/u", $d[$key])));

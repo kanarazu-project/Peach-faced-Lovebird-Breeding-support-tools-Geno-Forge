@@ -147,14 +147,15 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
  * 全ての結果セクションで共通使用
  */
 function renderInbreedingLimitSection(): string {
+    ['ino' => $ino, 'pallid' => $pallid, 'fallow' => $fallow] = array_map(fn($rule) => $rule['limit'], AgapornisLoci::HEALTH_RULES['lineages']);
     return '
     <div class="card inbreeding-limit-section" style="margin-top: 1.5rem;">
         <h3 class="card-title">' . t('inbreeding_limit') . '</h3>
         <div class="health-recommendations">
             <ul>
-                <li class="urgency-critical"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
-                <li class="urgency-critical"><strong>' . t('pallid') . ': 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
-                <li class="urgency-high"><strong>' . t('fallow') . ': 2 ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
+                <li class="urgency-critical"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): ' . $ino . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
+                <li class="urgency-critical"><strong>' . t('pallid') . ': ' . $pallid . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
+                <li class="urgency-high"><strong>' . t('fallow') . ': ' . $fallow . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
                 <li class="urgency-moderate"><strong>' . t('static_dark_df_title') . '</strong><span class="rec-detail">' . t('static_dark_df_desc') . '</span></li>
                 <li><strong>' . t('static_general_limit') . '</strong></li>
             </ul>

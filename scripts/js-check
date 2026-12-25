@@ -156,6 +156,24 @@ for (const [pb, color] of D.inoTypes) check(ctx.$H._getINOTypeName({ parblue: pb
   }
   check(storeOnly > 0 && inoPairs > 0 && pairs > 100, `guardian: 照合の対象が足りない（Z の中にだけ ino を持つ個体 ${storeOnly}、INO どうしの組 ${inoPairs}、組 ${pairs}）`);
 }
+// 健康と近交の規則は正本（genetics.php の HEALTH_RULES）から引く: 渡す表の値を変えると、判定も同じだけ動く（JS に数字の写しが無い）
+{
+  const H = vm.runInContext('HealthGuardian', ctx), V = vm.runInContext('BreedingValidator', ctx), keep = D.health;
+  const bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: vm.runInContext('GenoData', ctx).colorGenotype(colour, sex) });
+  const blocked = (colour, gen, F = 0) => H.evaluateHealth(bird(colour, 'male', gen), bird(colour, 'female', gen), F).blocks.map(b => b.type).join();
+  for (const [key, colour, code] of [['ino', 'lutino', 'INO'], ['pallid', 'pallid_green', 'PALLID'], ['fallow', 'fallow_pale_green', 'FALLOW'], ['fallow', 'fallow_bronze_green', 'FALLOW']]) {
+    const limit = keep.lineages[key].limit;
+    check(blocked(colour, limit) === `${code}_LIMIT_EXCEEDED` && blocked(colour, limit - 1) === '', `健康の規則 ${colour}: ${limit} 世代の上限で止まらない`);
+    D.health = { ...keep, lineages: { ...keep.lineages, [key]: { ...keep.lineages[key], limit: limit + 2 } } };
+    check(blocked(colour, limit) === '' && blocked(colour, limit + 1) === '' && blocked(colour, limit + 2) === `${code}_LIMIT_EXCEEDED`, `健康の規則 ${colour}: 正本の上限を変えても、判定が変わらない`);
+    D.health = keep;
+  }
+  const levels = () => [0.05, 0.1, 0.2, 0.3].map(f => V.evaluateInbreeding(f).level + ':' + H.evaluateHealth(bird('green', 'male', 0), bird('green', 'female', 0), f).riskLevel).join();
+  check(levels() === 'ok:safe,ok:moderate,warning:high,danger:critical' && ctx.$P.INBREEDING_THRESHOLD === keep.inbreeding.high, `近交係数の区切り: ${levels()}`);
+  D.health = { ...keep, inbreeding: { critical: 0.9, high: 0.8, moderate: 0.7 } };
+  check(levels() === 'ok:safe,ok:safe,ok:safe,ok:safe' && ctx.$P.INBREEDING_THRESHOLD === 0.8, `近交係数の区切り: 正本を変えても、判定が変わらない（${levels()}）`);
+  D.health = keep;
+}
 check(ctx.$P.TARGET_REQUIREMENTS === D.targets, 'planner.TARGET_REQUIREMENTS is not GENOTYPE_DATA.targets');
 check(ctx.$P.isCompatibleSplit('+pld', ['pldpld', 'pldW'], 'ino') === true, 'planner.isCompatibleSplit +pld vs pallid');
 check(ctx.$P.isCompatibleSplit('+ino', ['pldpld', 'pldW'], 'ino') === false, 'planner.isCompatibleSplit +ino vs pallid');

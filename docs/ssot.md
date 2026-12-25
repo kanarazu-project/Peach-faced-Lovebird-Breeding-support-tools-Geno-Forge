@@ -47,6 +47,7 @@ genetics.php（正本）
 | inoTypes | パーブルー → INO 色（表示の優先順） | guardian.js |
 | colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | birds.js（colorKeyOf）, genetics.php |
 | colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOR_DEFINITIONS）。PHP の generateColorName も同じ表を使う | birds.js（composeColorName）, genetics.php |
+| health | 健康と近交の規則（AgapornisLoci::HEALTH_RULES: 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ、点）。JS は GenoData.health() で引く | guardian.js, planner.js |
 | darknessByDark | ダーク因子の遺伝子型 → 濃さ欄の値 | birds.js |
 
 ## 2. JS・他の PHP に置いてよいもの
@@ -90,6 +91,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 
 | 箇所 | 中身 | 見立て |
 |---|---|---|
+| JS にある計算の写し | 正本の表を引いて、PHP と同じ手順を JS でも行っている: 色キーと色名の組み立て（birds.js colorKeyOf・composeColorName）、羽色だけの記録の読み方（withSeenLoci・calcView）、記録の座位の読み方（locusGenotype）、登録の羽色と遺伝子型の照合（recordFromForm）、計画の確率の掛け合わせ（planner.js calculateTargetProbabilityDetail）、確率の表示の丸め（_pct）。近交係数（guardian.js calcInbreedingCoefficient）は JS にしか無い | 利用者の決定（2026-12-25）: 判定は genetics.php に全部置く。PHP へ移す。それまでは scripts/js-check が一致を縛る |
 | 不完全浸透（優性の変異が見た目に出ない個体） | 確率としては扱っていない（家系図がドミナントパイドで矛盾したときに、ありうる説明として知らせるだけ。`AgapornisLoci::NON_PENETRANCE_REPORTED`、Test 22-37）。優性・不完全優性の変異が色に出ていない個体は「持っていない」と確定する（確信度 100）。著者の 2026 年の eBook に、見た目に出ない SF ドミナントパイドの 1 例がある（docs/evidence.md 7 節、水準 C） | 頻度の資料が得られたら、確信度と家系推定の観察の扱いを見直す |
 | AGASSCOM に載るが扱っていない変異 | AGASSCOM Group 1 には pale（伴性、SL ino の対立遺伝子。OGVZW 2017）、gray、quartz（gray winged）がある | 座位・アレルを足すかは未判断 |
 | 交配計算画面の相の入力 | Z の連鎖群（父）だけ cis / trans を選べる。dark–parblue は欄が無い（エンジンは `f_a1_phase` / `m_a1_phase` を受ける）。3座位ヘテロは cis / trans では並べ方が決まらない | 欄が無い組は「相が不明」として平均で計算し、前提に出る。欄を足すかは未判断 |
