@@ -67,6 +67,8 @@ const base = process.env.BASE, ng = [];
   const holdAnswers = async p => { const h = { on: false, sent: '', held: [], done: 0 }, until = async ok => { for (let i = 0; !ok(); i++) { must(i < 600, '止めた問い合わせが来ない・答えが届かない'); await p.waitForTimeout(50); } };
     await p.route('**/infer.php', async r => { h.sent = r.request().postData(); if (h.on) await new Promise(go => h.held.push(go));
       try { const a = await r.fetch(); await r.fulfill({ response: a }); } catch (e) { /* 画面が問い合わせをやめた */ } h.done++; });
+    h.only = async () => { await until(() => h.held.length); h.on = false; };   // いま止めた1つだけを止めたまま、あとの問い合わせは通す
+    h.answered = async n => { await until(() => h.done >= n); await p.waitForTimeout(200); };
     h.release = async () => { await until(() => h.held.length); h.on = false; const want = h.done + h.held.length; h.held.splice(0).forEach(go => go()); await until(() => h.done >= want); await p.waitForTimeout(200); };
     return h; };
   const names = p => p.evaluate(() => BirdDB.getAllBirds().map(b => b.name).join());
@@ -429,7 +431,9 @@ const base = process.env.BASE, ng = [];
       must(await phase() === '', '親を外しても、親から決めた相が残る');
       await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok');
       const wait = await holdAnswers(p); wait.on = true;
-      await p.evaluate(i => openBirdForm(i), ids.son); await p.waitForTimeout(100); await p.evaluate(i => { closeBirdForm(); openBirdForm(i); }, ids.other); await wait.release();
+      await p.evaluate(i => openBirdForm(i), ids.son); await wait.only();
+      // 前の個体の答えが、いまの個体の答えよりあとに届く順にする（先に届くと、いまの個体の答えが消すので、壊れた画面でも正しく見える）
+      await p.evaluate(i => { closeBirdForm(); openBirdForm(i); }, ids.other); await wait.answered(1); await wait.release();
       must(await phase() === '', '推定を待つ間に別の個体を開くと、前の個体の相が入る'); },
     'デモの家系・保存した家系図・自動配置': async p => {
       await p.click('#modeBtnDemo'); await at(p, 'family');
