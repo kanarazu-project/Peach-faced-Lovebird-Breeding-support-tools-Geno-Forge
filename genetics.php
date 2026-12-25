@@ -3718,7 +3718,7 @@ class GeneticsCalculator
 
     /**
      * 親の値が仮定（assumptions の no_hidden_splits・record_unknown_loci）の座位ごとに、子に出うる遺伝子型を並べる。
-     * 仮定した座位の親は、その羽色のまま取りうる遺伝子型のどれでもよいものとして、1座位の交配表を引く。
+     * 仮定した座位の親は、その羽色のまま取りうる遺伝子型のどれでもよいものとして、1座位の交配表を引く。計算に使った値どうしの組は含めない。
      * @return array [座位 => ['male' => [遺伝子型, ...], 'female' => [...]]]
      */
     private function openCrosses(array $sire, array $dam, array $assumptions): array
@@ -3734,10 +3734,10 @@ class GeneticsCalculator
                 $g = array_map(fn($field) => $reading['loci'][$field], self::LOCUS_FIELDS);
                 $look = AgapornisLoci::resolveColor($g)['ja'] ?? '';
                 foreach ($g as $locus => $value) {
-                    $values[$side][$locus][$value] = true;
+                    $values[$side][$locus][$value] ??= true;   // true = 計算に使った読み方の値、false = ほかに取りうる値
                     if (!in_array($locus, $assumed[$side], true)) continue;
                     foreach (AgapornisLoci::canonicalGenotypes($locus)[$sex] as $other) {
-                        if ((AgapornisLoci::resolveColor([$locus => $other] + $g)['ja'] ?? '') === $look) $values[$side][$locus][$other] = true;
+                        if ((AgapornisLoci::resolveColor([$locus => $other] + $g)['ja'] ?? '') === $look && $other !== $value) $values[$side][$locus][$other] = false;
                     }
                 }
             }
@@ -3745,7 +3745,8 @@ class GeneticsCalculator
         $out = [];
         foreach (array_unique(array_merge($assumed['f'], $assumed['m'])) as $locus) {
             $seen = ['male' => [], 'female' => []];
-            foreach (array_keys($values['f'][$locus]) as $f) foreach (array_keys($values['m'][$locus]) as $m) {
+            foreach ($values['f'][$locus] as $f => $usedF) foreach ($values['m'][$locus] as $m => $usedM) {
+                if ($usedF && $usedM) continue;   // 計算に使った値どうしの子は、組の子の値に入っている（読み方が2通りあるときは、その読み方で生まれる子の分だけ）
                 foreach ($this->locusCross($locus, (string)$f, (string)$m) as $sex => $dist) $seen[$sex] += $dist;
             }
             $out[$locus] = array_map(fn($d) => array_map('strval', array_keys($d)), $seen);

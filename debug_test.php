@@ -3075,6 +3075,7 @@ if ($runTests) {
         //     父にはダークを入れない: INO でバイオレット2因子の娘は「dd・Vv」の母からしか生まれず、ダークは無いと決まる（もう一方の読み方の Dd を混ぜない）
         $noDark = array_diff_key($twoSmall, ['f_dark' => 1]);
         $ndCut = $light($noDark + ['offspring_records' => 1]); $ndFull = $light($noDark + ['offspring_records' => 1, 'no_filter' => 1]);
+        $wantDd = [AgapornisLoci::wildGenotype('dark'), (function () { foreach (AgapornisLoci::genotypeData()['loci']['violet']['genotypes'] as $g => $d) if (($d['dose'] ?? 0) === 2) return $d['canonical']; return null; })()];
         // 記録の下書きを頼まないときも、スプリットの一覧は同じ
         $splitsOf = function (array $r) { $o = []; foreach ($r['phenotype'] as $p) { $s = $p['splits']; sort($s); $o[$p['sex'] . '|' . $p['phenotype']] = $s; } ksort($o); return $o; };
         $plain = $light($big);
@@ -3113,6 +3114,10 @@ if ($runTests) {
             'the table is sorted by probability' => (function ($p) { $s = $p; rsort($s); return $p === $s; })(array_column($page['phenotype'], 'probability')),
             'two readings of the mother: the cut is applied after adding them up' => count($twoWant) > 100 && count($twoWant) < $twoCsv['n'] && $same($rows($twoPage, false), $twoWant) && abs($twoCsv['sum'] - 1) < 1e-9,
             'two readings, no dark factor in the father: the record drafts hold only what that reading can give' => isset($ndCut['omitted']) && !isset($ndFull['omitted']) && $same($rows($ndCut, true), $rows($ndFull, true)),
+            'two readings: an INO daughter with two violet factors is recorded without the dark factor' => (function ($rowsIn) use ($wantDd) {
+                $x = array_filter($rowsIn, fn($p) => $p['sex'] === 'female' && ($p['record']['genotype']['violet'] ?? '') === $wantDd[1] && !in_array($p['record']['genotype']['ino'] ?? null, [null, AgapornisLoci::wildGenotype('ino', 'female')], true));
+                return $x && !array_filter($x, fn($p) => ($p['record']['genotype']['dark'] ?? null) !== $wantDd[0]);
+            })($ndCut['phenotype']),
             'splits are the same without record drafts' => $splitsOf($plain) === $splitsOf($cutRows),
             'CSV beyond its limit reports the share left out' => isset($hugeCsv['omitted']) && $hugeCsv['omitted']['phenotypeProbability'] > 0 && $hugeCsv['omitted']['phenotypeProbability'] < 1
                 && abs($sum($hugeCsv) + $hugeCsv['omitted']['phenotypeProbability'] - 1) < 1e-9 && $hugeCsv['omitted']['threshold'] === 0.0001,
