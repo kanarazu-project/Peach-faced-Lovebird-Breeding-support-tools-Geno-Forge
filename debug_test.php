@@ -4145,6 +4145,12 @@ if ($runTests) {
         $son = $r['male:green'] ?? null; $dau = $r['female:cinnamon_ino_green'] ?? null;
         $byLook = $rows($calc->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'green', 'm_mode' => 'phenotype', 'm_baseColor' => 'aqua', 'offspring_records' => 1]));
         $guess = $byLook['male:green'] ?? null; $hen = $byLook['female:green'] ?? null;
+        // 父は遺伝子型で「全座位とも野生型」、母は羽色だけ: 母が隠し持つかもしれない座位は、息子では不明のまま
+        $oneSide = $rows($calc->calculateOffspring(['f_mode' => 'genotype', 'm_mode' => 'phenotype', 'm_baseColor' => 'green', 'offspring_records' => 1]))['male:green'] ?? null;
+        // シーグリーンダークどうし: 同じ見た目の子は全座位の遺伝子型が同じでも、パーブルーとダークの並び方は2通りある
+        $pd = fn(string $side, string $colour) => [$side . '_mode' => 'genotype', $side . '_parblue' => $byColour[$colour][$side === 'f' ? 'male' : 'female']['parblue'], $side . '_dark' => $byColour[$colour][$side === 'f' ? 'male' : 'female']['dark']];
+        $mixed = $rows($calc->calculateOffspring($pd('f', 'seagreen_dark') + $pd('m', 'seagreen_dark') + ['offspring_records' => 1]))['male:seagreen_dark'] ?? null;
+        $fixed = $rows($calc->calculateOffspring($pd('f', 'aqua_olive') + $pd('m', 'turquoise') + ['offspring_records' => 1]))['male:seagreen_dark'] ?? null;
         $sorted = function (array $x) { sort($x); return $x; };
         $checks = [
             'green son: ino and cinnamon unknown (split or not is not visible)' => $son && $sorted($son['unknown']) === ['cinnamon', 'ino'],
@@ -4157,6 +4163,10 @@ if ($runTests) {
             'colour-only parents: the obligate split is recorded' => $guess && ($guess['genotype']['parblue'] ?? null) === $carrier('parblue', 'aqua'),
             'colour-only parents: a hen shows her single Z' => $hen && !array_intersect(['ino', 'opaline', 'cinnamon'], $hen['unknown']) && isset($hen['haplotypes']['Z_linked']),
             'colour-only parents: no Z phase for the son' => $guess && !isset($guess['haplotypes']['Z_linked']),
+            'known father, colour-only mother: what she may carry stays unknown, her visible Z loci are recorded' => $oneSide && !array_diff(['parblue', 'dilute', 'pied_rec', 'fallow_pale'], $oneSide['unknown'])
+                && !array_intersect(['ino', 'opaline', 'cinnamon', 'dark'], $oneSide['unknown']),
+            'seagreen dark x seagreen dark: every locus is recorded, the phase is not (two arrangements are possible)' => $mixed && $mixed['unknown'] === [] && !isset($mixed['haplotypes']['autosomal_1']),
+            'aqua olive x turquoise: the only possible arrangement is recorded' => $fixed && $fixed['unknown'] === [] && isset($fixed['haplotypes']['autosomal_1']),
             'without the request there is no draft' => !array_key_exists('record', $plain['phenotype'][0] ?? []),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
