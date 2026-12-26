@@ -64,12 +64,18 @@ const base = process.env.BASE, ng = [];
     refreshBirdList(); refreshDBSelectors();
     return bird.id; }, [name, sex, colour, extra]);
   // サーバーの答えを止めておき、放したら届くまで待つ（決まった時間だけ待つと、遅い計算機では答えの前に見てしまい、壊れた画面も合格する）
+  // 「届いた」は、画面が答えの中身を読み終えて、続きの処理をしたところまで（通信が終わってから決まった時間だけ待つと、混んだ計算機では壊れた画面も合格する）
+  const countAsks = () => { if ('_asks' in window) return; window._asks = 0; const real = window.fetch;
+    window.fetch = async (...a) => { window._asks++; let open = true; const end = () => { if (open) { open = false; window._asks--; } };
+      try { const r = await real(...a), json = r.json.bind(r); r.json = () => json().finally(end); return r; } catch (e) { end(); throw e; } }; };
   const holdAnswers = async p => { const h = { on: false, sent: '', held: [], done: 0 }, until = async ok => { for (let i = 0; !ok(); i++) { must(i < 600, '止めた問い合わせが来ない・答えが届かない'); await p.waitForTimeout(50); } };
+    await p.addInitScript(countAsks); await p.evaluate(countAsks);
+    const used = async () => { await p.waitForFunction(n => window._asks <= n, h.held.length); await p.evaluate(() => new Promise(go => setTimeout(go, 50))); await p.waitForFunction(n => window._asks <= n, h.held.length); };
     await p.route('**/infer.php', async r => { h.sent += r.request().postData() + '\n'; if (h.on) await new Promise(go => h.held.push(go));
       try { const a = await r.fetch(); await r.fulfill({ response: a }); } catch (e) { /* 画面が問い合わせをやめた */ } h.done++; });
     h.only = async () => { await until(() => h.held.length); h.on = false; };   // いま止めた1つだけを止めたまま、あとの問い合わせは通す
-    h.answered = async n => { await until(() => h.done >= n); await p.waitForTimeout(200); };
-    h.release = async () => { await until(() => h.held.length); h.on = false; const want = h.done + h.held.length; h.held.splice(0).forEach(go => go()); await until(() => h.done >= want); await p.waitForTimeout(200); };
+    h.answered = async n => { await until(() => h.done >= n); await used(); };
+    h.release = async () => { await until(() => h.held.length); h.on = false; const want = h.done + h.held.length; h.held.splice(0).forEach(go => go()); await until(() => h.done >= want); await used(); };
     return h; };
   const names = p => p.evaluate(() => BirdDB.getAllBirds().map(b => b.name).join());
   const cards = p => p.locator('#birdList .bird-card[data-id]').count();
