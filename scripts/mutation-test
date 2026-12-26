@@ -5,6 +5,8 @@
 # 全量を4つのジョブに分けて（--shard 1/4〜4/4）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
+# --only <名前の一部>: 名前の合う誤りだけを当てる。誤りを足した・約束の印や名指しを変えたときは、コミットの前に、その誤りをこれで当てて「OK」が2行出ることを確かめる
+#   （agent-check は書き換える箇所しか見ないので、名指しの漏れは週1回の CI まで見えない。2026-12-27）
 # 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
@@ -146,6 +148,10 @@ try:
     assert jobs >= 1
 except Exception:
     print('NG   mutation-test: -j は 1 以上の整数で指定する'); sys.exit(1)
+if '--only' in args:
+    word = args[args.index('--only') + 1] if args.index('--only') + 1 < len(args) else ''
+    MUTANTS = [m for m in MUTANTS if word and word in m[0]]
+    if not MUTANTS: print(f'NG   mutation-test: --only「{word}」に合う誤りが無い'); sys.exit(1)
 # --shard i/n: 誤りを並びの順に n 組へ順番に振り分け（0 番目は組 1、1 番目は組 2、…）、i 組目だけを走らせる。
 # CI はこれで全量を n 個のジョブに分けて並行に走らせる（.github/workflows/mutation.yml の matrix）。どの誤りもちょうど1つの組に入る
 shard = ''
