@@ -318,7 +318,7 @@ const FamilyMap = {
 
     init() {
         this.demoMode = typeof BirdDB !== 'undefined' && !!BirdDB.getMode && BirdDB.getMode() === 'demo';
-        if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty()) this.loadDemoPedigree();
+        if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty() && BirdDB.getAllBirds().length) this.loadDemoPedigree();
         this.renderUI();
         this.loadSavedMaps();
         this.bindEvents();
@@ -569,16 +569,18 @@ const FamilyMap = {
         this.renderUI();
     },
 
-    setDemoMode(isDemo) {
+    async setDemoMode(isDemo) {
         if (this.demoMode === isDemo) return;
         const newMode = isDemo ? 'demo' : 'user';
-        if (typeof BirdDB !== 'undefined' && BirdDB.setModeFromFamilyMap) BirdDB.setModeFromFamilyMap(newMode);
-        this.onModeChange(newMode);
+        await BirdDB.setModeFromFamilyMap(newMode);
+        if (BirdDB.getMode() === newMode) this.onModeChange(newMode);
     },
 
     renderUI() {
         const container = document.getElementById('familyMapContainer');
         if (!container) return;
+        // 入力画面に出す読みを、先にまとめて聞いておく
+        Object.values(this.data).flat().filter(b => b && typeof b === 'object').forEach(b => BirdDB.view(this._asBird(b)));
         const isFact = this.familyMode === this.FAMILY_MODES.FACT;
         const familyModeLabel = isFact ? '📝 ' + fmT('fact_mode') : '🎯 ' + fmT('plan_mode');
         const familyModeClass = this.familyMode === this.FAMILY_MODES.FACT ? 'fact-mode' : 'plan-mode';
@@ -760,6 +762,10 @@ const FamilyMap = {
     /** 画面に出す番号: 登録画面と同じ識別コード（登録から消えていれば内部の ID） */
     _codeOf(bird) { return BirdDB.getBird(bird.dbId)?.code || bird.dbId; },
 
+    /** 家系図の個体を、登録の個体と同じ形（羽色は observed）で読む */
+    _asBird: bird => ({ sex: bird.sex, genotype: bird.genotype || {}, observed: bird.phenotype || {} }),
+    _colourOf(bird) { return BirdDB.phenotypeLabel(this._asBird(bird)) || '?'; },
+
     renderCard(position, label, defaultSex, isParent = false) {
         const bird = this.data[position];
         const isTarget = this.targetPosition === position;
@@ -770,12 +776,7 @@ const FamilyMap = {
         if (isEmpty) {
             content = `<div class="card-empty"><span class="sex-icon">${sexSymbol}</span><span class="empty-text">${T.click_to_input}</span></div>`;
         } else {
-            const pheno = bird.phenotype || {}, geno = bird.genotype || {};
-            let colorLabel;
-            // v7.3.17: phenotype.baseColorを優先（v7ハプロタイプ形式の遺伝子型はcalculatePhenotypeが未対応のため）
-            if (pheno.baseColor) colorLabel = this.getColorLabel(pheno.baseColor);
-            else if (Object.keys(geno).length > 0 && typeof BirdDB !== 'undefined' && BirdDB.calculatePhenotype) colorLabel = BirdDB.calculatePhenotype(geno, bird.sex);
-            else colorLabel = '?';
+            const colorLabel = this._colourOf(bird);
             const idDisplay = bird.dbId ? `<span class="bird-id">#${escapeHtml(this._codeOf(bird))}</span>` : '';
             spoken = [colorLabel, bird.name, bird.dbId ? '#' + this._codeOf(bird) : ''].filter(Boolean).join(' ');
             content = `<div class="card-filled"><span class="sex-icon">${bird.sex === 'male' ? '♂' : '♀'}</span><span class="pheno-color">${escapeHtml(colorLabel)}</span>${bird.name ? `<span class="bird-name">${escapeHtml(bird.name)}</span>` : ''}${idDisplay}</div>`;
@@ -805,12 +806,7 @@ const FamilyMap = {
         const targetBtnClass = !canSetTarget ? 'target-btn-disabled' : '';
         offspring.forEach((bird, idx) => {
             const isTarget = this.targetPosition === `offspring_${idx}`;
-            const pheno = bird.phenotype || {}, geno = bird.genotype || {};
-            let colorLabel;
-            // v7.3.17: phenotype.baseColorを優先（v7ハプロタイプ形式の遺伝子型はcalculatePhenotypeが未対応のため）
-            if (pheno.baseColor) colorLabel = this.getColorLabel(pheno.baseColor);
-            else if (Object.keys(geno).length > 0 && typeof BirdDB !== 'undefined' && BirdDB.calculatePhenotype) colorLabel = BirdDB.calculatePhenotype(geno, bird.sex);
-            else colorLabel = '?';
+            const colorLabel = this._colourOf(bird);
             const idDisplay = bird.dbId ? `<span class="bird-id">#${escapeHtml(this._codeOf(bird))}</span>` : '';
             // v7.3.18: readOnlyモード時は編集ボタンを非表示
             const delBtnHtml = this.readOnly ? '' : `<button class="act-btn del" onclick="event.stopPropagation(); FamilyMap.removeOffspring(${idx})" title="${T.clear}" aria-label="${T.child}${idx + 1}: ${T.clear}">×</button>`;
@@ -886,9 +882,14 @@ const FamilyMap = {
         return Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.value]));
     },
 
-    openInputModal(position, isNew = false) {
-        this._inputSeq = (this._inputSeq || 0) + 1;
+    async openInputModal(position, isNew = false) {
+        const opened = this._inputSeq = (this._inputSeq || 0) + 1;
         const bird = isNew ? null : this._birdAt(position);
+        let view = bird && BirdDB.knownView(this._asBird(bird));
+        if (bird && !view) {
+            try { [view] = await BirdDB.views([this._asBird(bird)]); } catch (e) { showToast(T.server_unreachable, 'error'); return; }
+            if (opened !== this._inputSeq) return;   // 待つ間に別の個体を開いた
+        }
         let modal = document.getElementById('birdInputModal');
         if (!modal) { modal = this.createInputModal(); document.body.appendChild(modal); }
         modal.dataset.position = position;
@@ -920,7 +921,7 @@ const FamilyMap = {
         setSelect(form.elements['bird_eyeColor'], pheno.eyeColor || 'black', pheno.eyeColor);
         // SSOT: genetics.phpのLOCI定義に準拠
         UI_GENOTYPE_LOCI.map(c => c.source).forEach(locus => {
-            const el = form.elements['geno_' + locus], v = bird ? BirdDB.recordedGenotype(bird, locus) : '';
+            const el = form.elements['geno_' + locus], v = view ? view.recorded[locus] : '';
             if (el) el.value = [...el.options].some(o => o.value === v) ? v : '';
         });
         this._shownValues = isNew ? null : this._formValues(form);
@@ -1014,12 +1015,11 @@ const FamilyMap = {
     /**
      * 入力欄から個体の記録を作る。元の記録（prev）があれば、開いたときの値から変わった欄だけを反映し、ほかは元のまま残す
      * （ID・羽色の出どころ・ハプロタイプ・「不明」の一覧など、画面に欄の無い記録を消さない）。
-     * 遺伝子型を直したら、直した座位を含む連鎖群のハプロタイプ・相・相の確率は、直した値と食い違うので捨てる
+     * 遺伝子型は、直した座位だけを genetics.php の BirdRecord が記録に反映する。つながらないときは例外
      */
-    _birdFromForm(form, prev, sex) {
+    async _birdFromForm(form, prev, sex) {
         const shown = this._shownValues || {}, now = this._formValues(form);
         const changed = name => !prev || now[name] !== shown[name];
-        const loci = UI_GENOTYPE_LOCI.map(c => c.source), d = GenoData.data() || {};
         const bird = prev ? { ...prev } : { tentativeGeno: {} };
         if (changed('bird_sex') || ['male', 'female'].includes(sex)) bird.sex = sex;   // 性別不明の記録を無変更で保存したら、元の値のまま
         if (changed('bird_name')) bird.name = now['bird_name'].trim();
@@ -1027,32 +1027,13 @@ const FamilyMap = {
         ['baseColor', 'darkness', 'eyeColor'].filter(k => changed('bird_' + k)).forEach(k => { phenotype[k] = now['bird_' + k]; });
         if (!prev || JSON.stringify(phenotype) !== JSON.stringify(prev.phenotype || {})) bird.phenotype = phenotype;
 
-        const sexChanged = !!prev && bird.sex !== prev.sex;
-        const isSexLinked = l => !!(GenoData.locus(l) || {}).sexLinked;
-        const touched = loci.filter(l => changed('geno_' + l) || (sexChanged && isSexLinked(l)));
-        if (prev && !touched.length) return bird;
-        const old = (prev && prev.genotype) || {}, genotype = { ...old };
-        const uiKeysOf = l => Object.keys(d.uiKeys || {}).filter(k => d.uiKeys[k] === l);
-        // 連鎖群の値をハプロタイプにだけ持つ記録は、捨てる前に、触っていない座位の値を座位の欄へ写す
-        const groups = [...new Set(touched.map(l => GenoData.linkageGroupOf(l)).filter(Boolean))];
-        groups.forEach(g => (GenoData.linkageLoci(g) || []).filter(l => !touched.includes(l)).forEach(l => {
-            const v = BirdDB.recordedGenotype(prev, l);
-            if (v) genotype[l] = v;
-        }));
-        touched.forEach(l => { uiKeysOf(l).forEach(k => { delete genotype[k]; }); delete genotype[l]; if (now['geno_' + l]) genotype[l] = now['geno_' + l]; });
-        const weights = d.recordPhaseWeights;
-        groups.forEach(g => {
-            delete genotype[g]; delete genotype[BirdDB.PHASE_FLAGS[g]];
-            if (genotype[weights]) { genotype[weights] = { ...genotype[weights] }; delete genotype[weights][g]; }
-        });
-        // 「不明」の一覧: 値を入れた座位は外し、空にした座位は足す。一覧の無い旧い登録データは、触っていない野生型の座位が
-        // 「確かめた野生型」とは限らないので（家族推定も羽色から読む）、その座位を不明として一覧を作る
-        const key = d.recordUnknownLoci;
-        if (Array.isArray(old[key]) || (prev && prev.fromDB)) {
-            const was = Array.isArray(old[key]) ? old[key] : loci.filter(l => GenoData.isWild(l, BirdDB.recordedGenotype(prev, l)));
-            genotype[key] = loci.filter(l => (touched.includes(l) ? !now['geno_' + l] : was.includes(l)));
-        }
-        bird.genotype = genotype;
+        const loci = UI_GENOTYPE_LOCI.map(c => c.source), touched = loci.filter(l => changed('geno_' + l));
+        if (prev && !touched.length && bird.sex === prev.sex) return bird;
+        if (!prev && !loci.some(l => now['geno_' + l])) { bird.genotype = {}; return bird; }   // 遺伝子型を何も入れていない新しい個体
+        const answer = await askServer(JSON.stringify({ action: 'genotype', bird: { sex: (prev || bird).sex, genotype: (prev && prev.genotype) || {} },
+            values: Object.fromEntries(loci.map(l => [l, now['geno_' + l]])), changed: touched, sex: bird.sex, registered: !!(prev && prev.fromDB) }));
+        if (!answer.success) throw new Error(answer.error);
+        bird.genotype = answer.genotype;
         return bird;
     },
 
@@ -1073,7 +1054,10 @@ const FamilyMap = {
         let sex;
         if (position.startsWith('offspring_')) sex = form.elements['bird_sex'].value;
         else sex = this.getDefaultSex(position);
-        const bird = this._birdFromForm(form, this._shownValues ? this._birdAt(position) : null, sex);
+        let bird;
+        try { bird = await this._birdFromForm(form, this._shownValues ? this._birdAt(position) : null, sex); }
+        catch (e) { if (!closed()) showToast(T.server_unreachable, 'error'); return; }
+        if (closed()) return;
         const geneticError = await this.checkGeneticConsistency(position, bird);
         if (closed()) return;
         if (geneticError) { showToast(geneticError, 'error'); return; }

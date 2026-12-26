@@ -28,11 +28,6 @@ function t(key) {
  * キャッシュされたphenotypeではなく、常に現在の言語設定を使用
  */
 function getPhenotypeDisplay(bird) {
-    // observed.baseColorがあれば、それを動的に翻訳
-    if (bird.observed?.baseColor && typeof keyToLabel === 'function') {
-        return keyToLabel(bird.observed.baseColor);
-    }
-    // フォールバック: 保存済みのphenotypeを使用
     return BirdDB.phenotypeLabel(bird) || '?';
 }
 
@@ -284,8 +279,13 @@ document.addEventListener('click', e => {
     ({ edit: editBird, pedigree: showPedigree, delete: deleteBird })[button.dataset.act](id);
 });
 
-function openBirdForm(birdId = null) {
-    formOpened++;
+async function openBirdForm(birdId = null) {
+    const screen = ++formOpened, editing = birdId ? BirdDB.getBird(birdId) : null;
+    let view = editing && BirdDB.knownView(editing);   // 欄に入れる遺伝子型の読み。まだなら聞いてから開く
+    if (editing && !view) {
+        try { [view] = await BirdDB.views([editing]); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+        if (screen !== formOpened) return;
+    }
     currentEditBirdId = birdId;
     editedVersion = (birdId && BirdDB.getBird(birdId)?.updatedAt) || '';
     const modal = document.getElementById('birdModal');
@@ -325,11 +325,11 @@ function openBirdForm(birdId = null) {
             // 欄は、記録の性別の選択肢で作り直してから値を入れる
             generateGenotypeFields();
             if (bird.genotype) {
-                // 欄ごとに座位の遺伝子型を読む（ハプロタイプ・旧キーも BirdDB.locusGenotype が読む）。「不明」と記録した座位は空欄
-                const unknown = BirdDB.unknownLoci(bird) || [];
+                // 「不明」と記録した座位は空欄。一覧の無い旧い記録の、書かれていない座位は野生型として出す
+                const unknown = bird.genotype[GenoData.data().recordUnknownLoci] || [];
                 UI_GENOTYPE_LOCI.forEach(config => {
                     const el = document.getElementById('geno_' + config.key);
-                    if (el) el.value = unknown.includes(config.source) ? '' : BirdDB.locusGenotype(bird.genotype, config.source, bird.sex);
+                    if (el) el.value = unknown.includes(config.source) ? '' : view.loci[config.source];
                 });
                 phaseStored = bird.genotype;
                 refreshPhaseFields();
@@ -444,12 +444,7 @@ function registerOffspring(btn) {
     });
     refreshPedigreeFields();
     // 確定した相: 下書きのハプロタイプが示す並べ方を選ぶ
-    phaseStored = {};
-    Object.entries(rec.haplotypes || {}).forEach(([group, haps]) => {
-        const [f1, f2] = BirdDB.HAPLOTYPE_FIELDS[group] || [];
-        if (!f1) return;
-        phaseStored[group] = { [f1]: haps[0], [f2]: haps[1] || null };
-    });
+    phaseStored = rec.haplotypes || {};
     refreshPhaseFields();
 }
 
@@ -520,12 +515,6 @@ function formUnknownLoci() {
         const el = document.getElementById('geno_' + config.key);
         return el && !el.value;
     }).map(config => config.source);
-}
-
-/** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
-async function askServer(body, wait = 20000) {
-    const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) });
-    return response.json();
 }
 
 /** 相を選ぶ欄: 開いた個体の記録（ハプロタイプが示す相を、選ばれた状態で出す）と、最後の問い合わせの番号 */
@@ -687,7 +676,7 @@ async function saveBird(event) {
         if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }
         return;
     }
-    Object.assign(birdData, { genotype: record.genotype, observed: record.observed });
+    Object.assign(birdData, { genotype: record.genotype, observed: record.observed, phenotype: BirdDB._nameOf(record.observed, record.name) });
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
     let editing = currentEditBirdId;
@@ -741,8 +730,13 @@ function pedigreeGenerations() {
     return parseInt(document.querySelector('input[name="pedigreeGen"]:checked')?.value || '3', 10);
 }
 
-function showPedigree(birdId) {
+async function showPedigree(birdId) {
     currentPedigreeBirdId = birdId;
+    const bird = BirdDB.getBird(birdId);
+    if (bird && !BirdDB.knownView(bird)) {
+        try { await BirdDB.views([bird]); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+        if (currentPedigreeBirdId !== birdId) return;   // 待つ間に別の個体を開いた・閉じた
+    }
     const modal = document.getElementById('pedigreeModal');
     const preview = document.getElementById('pedigreePreview');
     
@@ -813,7 +807,7 @@ async function importBirdDB(input) {
     try { bytes = await reading; } catch (e) { showToast(t('import_invalid'), 'error'); return; }
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch (e) { text = new TextDecoder(LANG === 'ja' ? 'shift_jis' : 'windows-1252').decode(bytes); }
-    let result = /\.csv$/i.test(file.name) ? await BirdDB.importCSV(text) : BirdDB.importJSON(text, 'merge');
+    let result = /\.csv$/i.test(file.name) ? await BirdDB.importCSV(text) : await BirdDB.importJSON(text, 'merge');
     if (!result.success) { showToast(t('error') + ': ' + result.error, 'error'); return; }
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
     const added = result.count;
@@ -821,7 +815,7 @@ async function importBirdDB(input) {
     if (result.changed) {
         refreshBirdList();
         if (await customConfirm(t('import_changed').replace('{n}', result.changed))) {
-            const replaced = BirdDB.importJSON(text, 'update');
+            const replaced = await BirdDB.importJSON(text, 'update');
             if (!replaced.success) { showToast(t('error') + ': ' + replaced.error, 'error'); return; }
             left -= result.changed;
             showToast(t('import_replaced').replace('{n}', result.changed), 'success');
@@ -1002,6 +996,15 @@ function downloadImportTemplate(format) {
 // ========================================
 // DB連携セレクタ更新
 // ========================================
+/** サーバーが読んだ記録（定義に無い羽色の名前・デモの個体・移行した記録）が届いた: 個体の出ているところを描き直す */
+function recordsRead() {
+    refreshBirdList();
+    refreshDBSelectors();
+    if (typeof FamilyMap === 'undefined' || !document.getElementById('familyMapContainer')) return;
+    if (FamilyMap.demoMode && FamilyMap.isDataEmpty()) FamilyMap.loadDemoPedigree();
+    else FamilyMap.renderUI();
+}
+
 /** 健康評価の父・母の欄。選んであった個体は、まだ登録にあれば選んだまま */
 function refreshHealthSelectors() {
     const birds = BirdDB.getAllBirds();

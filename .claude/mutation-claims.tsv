@@ -142,3 +142,6 @@ C2	ref-check: 2・3. 遺伝子型の一覧を省く交配でも、羽色ごと�
 C5	php-test: Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered	性別不明の子の性別の証拠を、1羽ずつ書き込みながら求める（子を書く順で結果が変わる）
 C16	php-test: Colour names of old records become defined colour keys; an empty or unknown name is never read as green	旧い色名の pale-headed を、正本に無い色キーへ変える
 C3	php-test: BirdForm: the record made from the registration form	登録の記録に、「不明」の座位の一覧を残さない（仮の野生型が、確かめた野生型に見える）
+C16	php-test: BirdRecord: reading a stored bird	記録の読みで、ハプロタイプより座位の欄を先にする
+C3	php-test: BirdRecord: old records, imported files	取り込みで、読めない遺伝子型を野生型に読み替える
+C24	php-test: BirdRecord: reading a stored bird	血統書で、見た目と違う記録を見た目で上書きする

@@ -88,6 +88,28 @@ try {
     }
 
     // =========================================
+    // 個体の記録 API (action: records): 記録を読む・旧い記録を直す・外部のファイルの記録を受け入れる。計算は BirdRecord
+    // 入力: items（[{do, bird: {sex, genotype, observed, phenotype, phase}}]。名前・コード・メモは受け取らない）
+    // =========================================
+    if ($action === 'records') {
+        $items = array_map(fn($in) => BirdRecord::answer(is_array($in) ? $in : []), is_array($input['items'] ?? null) ? array_values($input['items']) : []);
+        echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
+    // 家系図の入力画面 API (action: genotype): 直した座位だけを記録の遺伝子型に反映する。計算は BirdRecord::edit
+    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）
+    // =========================================
+    if ($action === 'genotype') {
+        $list = fn($v): array => is_array($v) ? $v : [];
+        $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
+            is_string($input['sex'] ?? null) ? $input['sex'] : '', !empty($input['registered']));
+        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype)], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
     // 組の評価 API (action: pair): 近交係数・交配の可否・健康の規則。計算は PairEvaluator
     // 入力: sire・dam（記録。登録済みなら番号だけでもよい）、birds（2羽の祖先の記録）、mode（plan か fact）
     // =========================================

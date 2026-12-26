@@ -19,6 +19,8 @@ genetics.php（正本）
   FamilyEstimatorV3    家系推定
   GenotypeEstimator    表現型からの推定・確信度（phenotypeConfidence）・ACADEMIC_NOTATION・pedigreeData()
   PathFinder           目標までの経路・最短世代数
+  PairEvaluator / BreedingPlan  近交係数・交配の可否・健康の規則／繁殖計画
+  BirdForm / BirdRecord         登録の記録と相／保存した記録の読み・旧い記録の移行・取り込み・家系図の入力
       │
       └─ index.php（const X = <?= json_encode(...) ?>）→ JS 定数 → genodata.js（引き出し）→ *.js
 ```
@@ -30,7 +32,7 @@ genetics.php（正本）
 | COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS / COLOR_PART_LABELS | AgapornisLoci の各メソッド・定数 |
 | GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI | AgapornisLoci::GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI |
 | LINKAGE_GROUPS / RECOMBINATION_RATES / INDEPENDENT_LOCI | AgapornisLoci の同名定数 |
-| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・野生型・学術表記・確信度表・見た目から確定する遺伝子型） |
+| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・学術表記） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData()（下記） |
 | LINKED_CROSS_TABLE | GeneticsCalculator::linkedCrossTable()（連鎖する組 → 父のハプロタイプの組 → 母のハプロタイプ（伴性は1本）→ 性別ごとの子の遺伝子型の組。calcZLinkedV7 / calcAutosomal1V7 で組換え率込み。JS は GenoData.linkedProbability で引く） |
 | CROSS_TABLE | GeneticsCalculator::crossTable()（座位 → 父の遺伝子型 → 母の遺伝子型 → 性別ごとの子の分布。calculateOffspring を1座位ずつ走らせて集計。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
@@ -45,8 +47,8 @@ genetics.php（正本）
 | targets[色] | 繁殖計画の目標（required / slr / tier / minGen は PathFinder / difficulty / inbreedingLimit）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない） | planner.js |
 | plannerSlrKeys | 繁殖計画の伴性キー（ino / cin / op）→ 座位 | planner.js |
 | inoTypes | パーブルー → INO 色（表示の優先順） | genetics.php（PairEvaluator） |
-| colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | birds.js（colorKeyOf）, genetics.php |
-| colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOR_DEFINITIONS）。PHP の generateColorName も同じ表を使う | birds.js（composeColorName）, genetics.php |
+| colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | genetics.php（BirdRecord ほか） |
+| colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOR_DEFINITIONS）。PHP の generateColorName も同じ表を使う | genetics.php（BirdRecord ほか） |
 | health | 健康と近交の規則（AgapornisLoci::HEALTH_RULES: 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ）。判定は PHP（PairEvaluator）。JS は表示の色分けと説明の数字だけを GenoData.health() で引く | genetics.php, planner.js |
 | darknessByDark | ダーク因子の遺伝子型 → 濃さ欄の値 | birds.js |
 
@@ -69,7 +71,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり。ダークとバイオレットが紛れる見た目の個体がいる家系は、2座位を1組で数え上げる。子のいない家系図で対象のいない側の記録が矛盾する例と、性別不明の個体（オス・メスの家系図を半々で混ぜ、記録のアレルの数で性別を決める）の例を含む）・繁殖計画の再現（全目標）・座位ごとの遺伝様式（出典の本文から書いた表 `REF_MODES` と、本番が遺伝子型に当てた見た目の突き合わせ）・連鎖の相の推定（乱数 500 例。親と子の記録から、順序つきの染色体の組を数え上げる）・記録の種類（手入力・「不明」の一覧つきの登録データ・一覧なしの旧い登録データ）を混ぜた家系推定・相の確率を記録した親の交配（連鎖する組の中の不明の座位をホモで埋め、記録の確率を残りの座位の並べ方へまとめ直す例を含む）・記録の「不明」の座位を羽色から読む交配（約 70 色。参照は出典の様式の表から「同じ見た目で変異アレルが最も少ない遺伝子型」を作り、本番からは色キーだけを受け取る。INO が隠すダーク（REF_HIDDEN_BY_INO）と、グリーン系で紛れるダーク・バイオレットの組（REF_LOOKALIKES、pp.554–555）は出典から書いた規則で、読み方と前提の申告を照合する）・見た目からの推定（GenotypeEstimator。参照は座位ごとに同じ見た目の遺伝子型の集合を作り、確信度 100 は候補1つ、50 は候補2つと一致することを確かめる。0 は候補2つ以上なら可。候補1つなのに 0 の座位は数えて表示する） |
-| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。genetics.php・テスト・検証系を変えて main に push すると CI（.github/workflows/mutation.yml）が全量を4つのジョブ（--shard 1/4〜4/4）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check は `--targets` で、書き換える箇所がちょうど1つずつあるかだけを確かめる） | genetics.php の写しに誤りを108種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
+| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。genetics.php・テスト・検証系を変えて main に push すると CI（.github/workflows/mutation.yml）が全量を4つのジョブ（--shard 1/4〜4/4）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check は `--targets` で、書き換える箇所がちょうど1つずつあるかだけを確かめる） | genetics.php の写しに誤りを111種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、genodata.js の引き方、組の評価（PairEvaluator: 近交係数は教科書の値と血縁行列、可否、健康の規則）、繁殖計画（BreedingPlan の確率・組の順・足りない座位を calculateOffspring と手持ちの記録に照合し、planner.js が画面の計画にしたものを見る）。検査の間 PHP を1つ動かし、infer.php と同じ計算を1件ずつ聞く |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（23件）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
 | 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。約 4 分。CI の `fresh-seeds.yml` が push ごとに新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件 |
@@ -91,7 +93,6 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 
 | 箇所 | 中身 | 見立て |
 |---|---|---|
-| JS にある計算の写し | 正本の表を引いて、PHP と同じ手順を JS でも行っている: 色キーと色名の組み立て（birds.js colorKeyOf・composeColorName）、記録の座位の読み方（locusGenotype）と旧い記録の移行（migrateBird） | 利用者の決定（2026-12-25）: 判定は genetics.php に全部置く。PHP へ移す。それまでは scripts/js-check が一致を縛る |
 | 不完全浸透（優性の変異が見た目に出ない個体） | 確率としては扱っていない（家系図がドミナントパイドで矛盾したときに、ありうる説明として知らせるだけ。`AgapornisLoci::NON_PENETRANCE_REPORTED`、Test 22-37）。優性・不完全優性の変異が色に出ていない個体は「持っていない」と確定する（確信度 100）。著者の 2026 年の eBook に、見た目に出ない SF ドミナントパイドの 1 例がある（docs/evidence.md 7 節、水準 C） | 頻度の資料が得られたら、確信度と家系推定の観察の扱いを見直す |
 | AGASSCOM に載るが扱っていない変異 | AGASSCOM Group 1 には pale（伴性、SL ino の対立遺伝子。OGVZW 2017）、gray、quartz（gray winged）がある | 座位・アレルを足すかは未判断 |
 | 交配計算画面の相の入力 | Z の連鎖群（父）だけ cis / trans を選べる。dark–parblue は欄が無い（エンジンは `f_a1_phase` / `m_a1_phase` を受ける）。3座位ヘテロは cis / trans では並べ方が決まらない | 欄が無い組は「相が不明」として平均で計算し、前提に出る。欄を足すかは未判断 |
@@ -109,16 +110,17 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
 登録画面の相 → 連鎖する組でヘテロが2座位以上のとき並べ方を選ぶ欄（app.js refreshPhaseFields）。並べ方・選ばれている相・ハプロタイプと相の印は genetics.php の BirdForm が決める。
 解決済み（2026-12-26）: 登録の羽色と遺伝子型の照合・相の並べ方と推定の選択 → genetics.php の BirdForm（infer.php の action: form）。登録画面と CSV の取り込みは、入力（性別・遺伝子型・羽色・親子の遺伝子型）を送り、返った記録を保存する。つながらなければ保存せずに知らせる。
+解決済み（2026-12-26）: 保存した記録の読み方・短い表示・血統書の行・羽色のキーと名前・旧い記録の移行・外部のファイルの記録の受け入れ・家系図の入力の反映 → genetics.php の BirdRecord（infer.php の action: records・genotype）。JS は性別・遺伝子型・羽色・旧い相だけをまとめて送り、答えを覚えておいて表示する（BirdDB.view・views）。つながらなければ知らせ、読めていない個体の編集・血統書・家系図の入力は開かない。旧い記録の移行は、次に開いたときにもう一度行う。
 解決済み（2026-12-25）: 近交係数・交配の可否・健康の評価・繁殖計画 → genetics.php の PairEvaluator・BreedingPlan（infer.php の action: pair・plan）。JS は番号・遺伝子型・羽色・血統欄の番号を送り、返った符号と数値を文にする。注入していた CROSS_TABLE・LINKED_CROSS_TABLE は外した。通信できないときは、その旨を出して止まる（利用者の決定）。
-保存済みの記録 → データ版 7.3.14 の移行（BirdDB.migratePhaseAndKeys）で、欄のキーを座位キーへ、相の印を付け直し、旧い cis/trans の指定を反映。
+保存済みの記録 → データ版 7.3.14 の移行（BirdRecord::migrate）で、欄のキーを座位キーへ、相の印を付け直し、旧い cis/trans の指定を反映。
 
 旧い記録・外部のファイルの色名 → `AgapornisLoci::colorKeyFromName()`（書き方をそろえ、旧称は LEGACY_COLOR_NAMES で引く）。infer.php が呼ぶ。
 
-連鎖する座位の、座位の欄とハプロタイプの食い違い → 登録と取り込みのとき、BirdDB.alignLinkedLoci が座位の欄をハプロタイプにそろえる。
+連鎖する座位の、座位の欄とハプロタイプの食い違い → 登録と取り込みのとき、BirdRecord::alignLinkedLoci が座位の欄をハプロタイプにそろえる。
 
 血統欄の祖父母・曾祖父母 → 登録済みの親は、その親自身の記録が正本。子孫の欄はその写し（BirdDB.mergePedigree・_propagatePedigree が合わせる）。親の記録に無い祖先だけ、手で入力した値を持つ。
 
-breeding.js → 削除。定義に無い組み合わせの色名 → generateColorName と birds.js が同じ表。ブラウザ用 JS テスト → scripts/browser-test。
+breeding.js → 削除。定義に無い組み合わせの色名 → generateColorName だけが作る（画面へは BirdRecord::view）。ブラウザ用 JS テスト → scripts/browser-test。
 レースウィング → シナモンイノ（cinnamon ino）として色の定義に追加（ALBS に区分が無く AOC）。
 解決済み（2026-12-04）: 交配計算の入力 → 未知の羽色・無効な遺伝子型・性別と両立しない伴性遺伝子型はエラー（resolveParent）。相の指定を計算に通し、不明なら平均と前提。
 家系推定 → 家系図全体からの厳密な事後確率（locusPosterior）。overallConfidence は廃止し、meanLocus と allLoci に分けた。矛盾は inconsistent。

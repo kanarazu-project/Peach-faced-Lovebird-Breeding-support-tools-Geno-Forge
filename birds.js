@@ -12,7 +12,9 @@
  * - 全個体にv7.0 Z_linkedハプロタイプ形式を適用（Family C除く）
  * - 全世代に血統情報（pedigree）を完備（近親交配リスク検証用）
  * - i18n対応強化（デモデータ、エラーメッセージ）
- * - inferObservedFromPhenotype を COLOR_MASTER 参照に変更（SSOT）
+ *
+ * 記録の読み方（座位の遺伝子型・羽色の名前・旧い記録の移行）は genetics.php の BirdRecord にある。
+ * ここは記録を infer.php の records に送り、返った読みを覚えて表示に渡し、返った記録を保存するだけ
  */
 
 /** 個体の呼び名（名前とコード）。同じ名前の個体を見分けられるようにする */
@@ -44,24 +46,13 @@ const BirdDB = {
         return this._currentMode;
     },
 
-    setMode(mode) {
+    async setMode(mode) {
         if (mode !== 'demo' && mode !== 'user') {
             console.error('Invalid mode:', mode);
             return;
         }
 
-        this._currentMode = mode;
-        this._rememberMode(mode);
-        this._migrateStored();
-
-        if (mode === 'demo') {
-            const demoData = this.load();
-            if (!demoData || !demoData.birds || demoData.birds.length === 0) {
-                this.initDemoData();
-            }
-        }
-
-        this.updateModeUI();
+        if (!await this._switchTo(mode)) return;
 
         if (typeof refreshBirdList === 'function') refreshBirdList();
         if (typeof refreshDBSelectors === 'function') refreshDBSelectors();
@@ -75,20 +66,18 @@ const BirdDB = {
         console.log('[BirdDB] Mode switched to:', mode);
     },
 
-    setModeFromFamilyMap(mode) {
-        if (mode !== 'demo' && mode !== 'user') return;
+    /** モードを替え、記録の用意（デモの作成・旧い記録の移行）を待つ。待つ間に別のモードへ替わったら false */
+    async _switchTo(mode) {
         this._currentMode = mode;
         this._rememberMode(mode);
-        this._migrateStored();
-        
-        if (mode === 'demo') {
-            const demoData = this.load();
-            if (!demoData || !demoData.birds || demoData.birds.length === 0) {
-                this.initDemoData();
-            }
-        }
-        
         this.updateModeUI();
+        if (this._needsServer()) await (this.ready = this._prepare());   // 用意が済んでいれば、待たずに進む
+        return this._currentMode === mode;
+    },
+
+    async setModeFromFamilyMap(mode) {
+        if (mode !== 'demo' && mode !== 'user') return;
+        if (!await this._switchTo(mode)) return;
         if (typeof refreshBirdList === 'function') refreshBirdList();
         if (typeof refreshDBSelectors === 'function') refreshDBSelectors();
         if (typeof refreshHealthSelectors === 'function') refreshHealthSelectors();
@@ -138,15 +127,9 @@ const BirdDB = {
                     codePrefix: this._currentMode === 'demo' ? 'DEMO' : 'GF'
                 }
             });
-        } else this._migrateStored();
-
-        if (this._currentMode === 'demo') {
-            const demoData = this.load();
-            if (!demoData?.birds || demoData.birds.length === 0) {
-                this.initDemoData();
-            }
         }
 
+        this.ready = this._needsServer() ? this._prepare().then(() => recordsRead()) : Promise.resolve();
         this.updateModeUI();
         this._initialized = true;
 
@@ -155,52 +138,49 @@ const BirdDB = {
         return this;
     },
 
-    /**
-     * 古い版の保存データを、いまの形に直す。開いたときと、モードを切り替えたときに呼ぶ
-     * （以前は開いたときのモードだけを直していて、デモで開いてから利用者に切り替えると、父と娘の組が F = 0% と出た）
-     */
-    _migrateStored() {
+    /** いまのモードの保存データに、サーバーで作る・直すところがあるか */
+    _needsServer() {
         const data = this.load();
-        if (data && data.version !== this.VERSION) {
-            // v7.3.12: デモモードではバージョン変更時にデータを再生成。利用者がデモに足した個体（generateId の ID）は残す
-            if (this._currentMode === 'demo') {
-                console.log('[BirdDB] Version changed, regenerating demo data');
-                const added = (data.birds || []).filter(b => b && /^(demo|bird)_\d{13}_/.test(b.id)).map(b => this._migrateOne(b));
-                this.initDemoData(added);
-            } else {
-                // ユーザーモードでは移行のみ
-                data.version = this.VERSION;
-                if (data.birds) {
-                    data.birds = data.birds.filter(Boolean).map(bird => this._migrateOne(bird));
-                }
-                this.save(data);
-            }
-        }
+        return this._currentMode === 'demo' ? !data?.birds?.length || data.version !== this.VERSION : !!data && data.version !== this.VERSION;
     },
 
-    initDemoData(added = []) {
-        try {
-            const demoBirds = this.generateDemoBirds();
-            if (!demoBirds || demoBirds.length === 0) {
-                console.error('[BirdDB] generateDemoBirds returned empty array');
-                return;
-            }
-            const data = {
-                version: this.VERSION,
-                birds: [...demoBirds, ...added],
-                breedingResults: [],
-                settings: {
-                    defaultLineage: '',
-                    codePrefix: 'DEMO'
-                }
-            };
+    /**
+     * 保存データの用意: デモの個体を作る・古い版の記録をいまの形に直す。開いたときと、モードを切り替えたときに呼ぶ。
+     * つながらなければ、知らせて何も変えない（次に開いたときに、もう一度行う）
+     */
+    async _prepare() {
+        if (typeof askServer !== 'function' || document.readyState === 'loading') await new Promise(go => document.addEventListener('DOMContentLoaded', go));
+        try { await (this._currentMode === 'demo' ? this.initDemoData() : this._migrateStored()); }
+        catch (e) { console.warn('[BirdDB] not prepared:', e.message); showToast(T.server_unreachable, 'error'); }
+    },
 
-            localStorage.setItem(this.STORAGE_KEY_DEMO, JSON.stringify(data));
-            console.log('[BirdDB] Demo data initialized:', demoBirds.length, 'birds');
-        } catch (e) {
-            console.error('[BirdDB] Failed to init demo data:', e);
-            if (typeof showToast === 'function') showToast(T.storage_full, 'error');
-        }
+    async _migrateStored() {
+        const key = this.STORAGE_KEY, old = this.load().birds.filter(Boolean).map(b => this._shape(b)), sent = new Map(old.map(b => [b.id, JSON.stringify(this._sent(b))]));
+        const answers = await this._askRecords(old.map(bird => ({ do: 'migrate', bird }))), read = new Map(old.map((b, i) => [b.id, answers[i]]));
+        // 待つ間に登録が変わっていてもよいように、いまの保存データを読み直してから、送ったときのままの個体だけを替える
+        const data = JSON.parse(localStorage.getItem(key));
+        data.birds = data.birds.filter(Boolean).map(b => this._shape(b)).map(b => (sent.get(b.id) === JSON.stringify(this._sent(b)) ? this._take(b, read.get(b.id)) : b));
+        data.version = this.VERSION;
+        this._store(key, data);
+    },
+
+    /** デモの個体。遺伝子型のある個体の羽色は、サーバーが遺伝子型から導く */
+    async demoBirds() {
+        const demo = this.generateDemoBirds(), derived = demo.filter(b => !b.observed);
+        (await this._askRecords(derived.map(bird => ({ do: 'colour', bird })))).forEach((answer, i) => this._take(derived[i], answer));
+        return demo;
+    },
+
+    /** デモの登録を作り直す。利用者がデモに足した個体（generateId の ID）は、版が変わっても残す */
+    async initDemoData() {
+        const key = this.STORAGE_KEY_DEMO;
+        const isAdded = b => b && /^(demo|bird)_\d{13}_/.test(b.id), keep = data => (data?.birds || []).filter(isAdded).map(b => this._shape(b));
+        const read = () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+        const added = keep(read());
+        const [demo, answers] = await Promise.all([this.demoBirds(), this._askRecords(added.map(bird => ({ do: 'migrate', bird })))]);
+        added.forEach((b, i) => this._take(b, answers[i]));
+        const ids = new Set(added.map(b => b.id)), late = keep(read()).filter(b => !ids.has(b.id));   // 待つ間に足された個体
+        this._store(key, { version: this.VERSION, birds: [...demo, ...added, ...late], breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
     },
 
     /**
@@ -215,14 +195,9 @@ const BirdDB = {
         // ============================================================
         // v7.0 ヘルパー: 個体生成関数
         // ============================================================
-        // colorKey は物語の上での呼び名（遺伝子型と食い違うものがあった）。記録の羽色は遺伝子型から導く（登録画面と同じ observedFromGenotype）。
+        // colorKey は物語の上での呼び名（遺伝子型と食い違うものがあった）。記録の羽色（observed）は、initDemoData が遺伝子型から導いて入れる。
         // 以前は colorKey をそのまま羽色にしていて、72 羽のうち 26 羽で羽色が遺伝子型と合わず、8 種類は色の定義に無い名前だった
         const createBird = (id, name, sex, colorKey, genotype, pedigree = null, generation = 0, lineage = 'Demo A') => {
-            const isMale = sex === 'male';
-            const derived = this.observedFromGenotype(genotype, sex);
-            const flat = {};
-            Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(genotype, l, sex); });
-
             return {
                 id: id,
                 name: name,
@@ -232,15 +207,11 @@ const BirdDB = {
                 sire: null,
                 dam: null,
                 lineage: lineage,
-                observed: {
-                    baseColor: derived.baseColor,
-                    eyeColor: derived.eyeColor,
-                    darkness: derived.darkness
-                },
+                observed: null,
                 genotype: genotype,
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: genotype.Z_linked ? 'v7_haplotype' : 'independent',
-                phenotype: this.calculatePhenotype(flat, sex, derived.baseColor ? derived : null),
+                phenotype: '',
                 inbreedingGen: generation > 0 ? generation - 1 : 0,
                 notes: `Demo G${generation}`,
                 createdAt: now,
@@ -1572,127 +1543,87 @@ const BirdDB = {
         });
     },
 
-    /** 直せない1羽があっても、ほかの個体の移行は続ける */
-    _migrateOne(bird) {
-        try { return this.migrateBird(bird); } catch (e) { console.warn('[BirdDB] not migrated:', bird.id, e.message); return bird; }
-    },
+    // ========================================
+    // 記録の読み（genetics.php の BirdRecord の答え）
+    // ========================================
 
-    migrateBird(bird) {
+    /** 遺伝によらない欄の形をそろえる。親は ID・名前・コードだけ持つ（7.3 までの記録は親の記録を丸ごと写していて、12世代で保存容量を使い切った） */
+    _shape(bird) {
         if (!bird.genotype || typeof bird.genotype !== 'object') bird.genotype = {};
-        // 親は ID・名前・コードだけ持つ。7.3 までの記録は親の記録を丸ごと写していて、世代ごとに倍になり、12世代で保存容量を使い切った
         ['sire', 'dam'].forEach(side => { const p = bird[side]; if (p && typeof p === 'object') bird[side] = { id: p.id ?? null, name: p.name || '', code: p.code || '' }; });
-        if (!bird.observed) {
-            bird.observed = this.inferObservedFromPhenotype(bird.phenotype, bird.genotype);
-        }
-        // 保存済みの記録の修復: ダークが「不明」なのに濃さ欄が sf / df の個体は、以前の登録画面が色名から書き込んだもの。申告なしに戻す
-        const unknownList = bird.genotype && bird.genotype[(GenoData.data() || {}).recordUnknownLoci];
-        if (Array.isArray(unknownList) && unknownList.includes('dark') && bird.observed && ['sf', 'df'].includes(bird.observed.darkness)) {
-            bird.observed.darkness = 'none';
-        }
-
-        if (!bird.pedigree) {
-            bird.pedigree = this.createEmptyPedigree();
-            if (bird.sire?.id || bird.dam?.id) {
-                bird.pedigree.sire = bird.sire?.id || null;
-                bird.pedigree.dam = bird.dam?.id || null;
-            }
-        }
-
-        // v7.0: 連鎖遺伝子座のハプロタイプ形式への移行。「不明」の一覧を持つ記録は新しい形式なので作り直さない
-        // （以前は作り直して全座位を野生型で埋め、不明の一覧を消していた: 書き出し → 読み込みで「不明」が「野生型」に変わった）
-        if (!bird.genotype.Z_linked && !Array.isArray(bird.genotype[(GenoData.data() || {}).recordUnknownLoci])) {
-            bird.genotype = this.migrateGenotypeToV7(bird.genotype, bird.sex, bird.observed?.baseColor);
-        }
-        this.migratePhaseAndKeys(bird);
-        bird.genotype = this.alignLinkedLoci(bird.genotype, bird.sex);
-
+        if (!bird.pedigree) bird.pedigree = { ...this.createEmptyPedigree(), sire: bird.sire?.id || null, dam: bird.dam?.id || null };
         return bird;
     },
 
-    /**
-     * v7.3.15: 登録画面は羽色の欄を持たず、羽色の記録（observed.baseColor）に常に green を入れていた。
-     * 記録が green で、遺伝子型から導いた色が green でない個体は、その green は入力ではなく既定値なので、遺伝子型から導き直す。
-     * （遺伝子型がグリーンの見た目の個体と、green 以外の羽色が記録された個体は変えない）
-     */
-    migrateDefaultedColour(bird) {
-        const o = bird.observed;
-        if (!o || o.source || o.baseColor !== 'green' || !bird.genotype) return bird;
-        const derived = this.observedFromGenotype(bird.genotype, bird.sex);
-        if (derived.baseColor !== 'green') {
-            bird.observed = derived;
-            bird.phenotype = this.calculatePhenotype(bird.genotype, bird.sex, bird.observed);
-        }
+    /** サーバーに送るもの: 性別・遺伝子型・羽色・旧い相だけ（名前・コード・メモは送らない） */
+    _sent({ sex, genotype, observed, phenotype, phase }) { return { sex, genotype, observed, phenotype, phase }; },
+
+    /** 記録をまとめて1回で聞く。つながらない・答えが読めないときは例外 */
+    async _askRecords(items) {
+        if (!items.length) return [];
+        const answer = await askServer(JSON.stringify({ action: 'records', items: items.map(i => ({ do: i.do, bird: this._sent(i.bird) })) }), 60000);
+        if (!answer.success) throw new Error(answer.error);
+        return answer.items;
+    },
+
+    /** サーバーが直した記録を、個体に入れる */
+    _take(bird, { record, view }) {
+        bird.genotype = record.genotype;
+        bird.observed = record.observed;
+        if (record.renamed) bird.phenotype = this._nameOf(record.observed, view.name);
         return bird;
     },
 
-    /**
-     * v7.3.14: 記録の正規化（何度走らせても同じ結果）
-     * 1. 登録画面の欄のキー（op・cin・vio など）で保存された値を座位キーへ移す
-     * 2. 旧形式から変換した記録（_legacy あり）の相の印を、ヘテロの座位の数で付け直す（2座位以上なら未確定）
-     * 3. 旧い登録画面の相（bird.phase が cis_〜 / trans_〜）は、Z 上のヘテロがちょうど2座位のオスに限って
-     *    ハプロタイプへ反映し、確定とする（3座位以上は cis / trans だけでは並べ方が決まらないので未確定のまま）
-     */
-    migratePhaseAndKeys(bird) {
-        const g = bird.genotype || (bird.genotype = {});
-        this.migrateDefaultedColour(bird);
-        const uiKeys = (GenoData.data() || {}).uiKeys || {};
-        for (const [key, locus] of Object.entries(uiKeys)) {
-            if (key === locus || g[key] === undefined) continue;
-            if (!g[locus] || GenoData.isWild(locus, g[locus])) g[locus] = GenoData.canonical(locus, g[key]);
-            delete g[key];
-        }
-        if (!g._legacy) return bird;
-        for (const group of Object.keys(this.HAPLOTYPE_FIELDS)) {
-            const { pairs } = this.linkedPairs({ ...g, [this.PHASE_FLAGS[group]]: undefined }, group, bird.sex);
-            if (pairs[0] && pairs[0].length === 1) continue;
-            g[this.PHASE_FLAGS[group]] = pairs.filter(p => p[0] !== p[1]).length < 2;
-        }
-        const legacyPhase = typeof bird.phase === 'string' ? bird.phase : '';
-        const wantCis = legacyPhase.startsWith('cis_'), wantTrans = legacyPhase.startsWith('trans_');
-        if ((wantCis || wantTrans) && bird.sex === 'male' && g.phase_known === false) {
-            const group = 'Z_linked';
-            const loci = GenoData.linkageLoci(group);
-            const { pairs } = this.linkedPairs(g, group, bird.sex);
-            const het = pairs.filter(p => p[0] !== p[1]).length;
-            if (het === 2) {
-                const wild = l => (GenoData.alleles(l, GenoData.wildGenotype(l, 'male')) || [])[0];
-                const arr = GenoData.phaseArrangements(group, pairs);
-                const idx = arr.findIndex(a => {
-                    const onFirst = loci.filter(l => a.haps[0][l] !== wild(l)).length;
-                    const onSecond = loci.filter(l => a.haps[1][l] !== wild(l)).length;
-                    return wantCis ? (onFirst === 0 || onSecond === 0) : (onFirst > 0 && onSecond > 0);
-                });
-                if (idx >= 0) {
-                    const [f1, f2] = this.HAPLOTYPE_FIELDS[group];
-                    g[group] = { [f1]: arr[idx].haps[0], [f2]: arr[idx].haps[1] };
-                    g[this.PHASE_FLAGS[group]] = true;
-                }
-            }
-        }
-        return bird;
+    /** 羽色の名前（いまの言語）。定義に無い組み合わせは、サーバーが作った名前 {ja, en} */
+    _nameOf(observed, name) {
+        return observed?.baseColor ? this.getColorLabel(observed.baseColor) : name ? name[LANG === 'ja' ? 'ja' : 'en'] : '';
     },
 
-    /**
-     * 記録で遺伝子型が「不明」の座位の一覧（欄の名前は GENOTYPE_DATA.recordUnknownLoci）。
-     * 欄が無い旧い記録は null（入力しなかった座位が野生型で保存されていて、確かめた野生型と区別できない）。
-     */
-    unknownLoci(bird) {
-        const key = (GenoData.data() || {}).recordUnknownLoci;
-        const list = key && bird && bird.genotype ? bird.genotype[key] : null;
-        return Array.isArray(list) ? list : null;
-    },
+    _views: new Map(),
+    _asking: new Map(),
+    _wanted: new Map(),
+    _redraw: new Set(),
+    _viewKey(bird) { const { baseColor, darkness } = bird.observed || {}; return JSON.stringify([bird.sex, bird.genotype, baseColor, darkness]); },
 
     /**
-     * 記録に書かれている座位の遺伝子型（正規の表記）。書かれていない・「不明」の座位は ''（野生型と読み替えない）。
-     * 欄名・ハプロタイプ・旧形式の読み方は locusGenotype と同じ。家系図の入力欄と血統書が使う
+     * 個体の記録の読み（BirdRecord::view の答え）。まだ聞いていなければ null を返し、ほかの個体の分とまとめて聞く。
+     * redraw を渡すと、答えが届いたあとに呼ぶ
      */
-    recordedGenotype(bird, locus) {
-        const g = (bird && bird.genotype) || {}, d = GenoData.data() || {};
-        if ((this.unknownLoci(bird) || []).includes(locus)) return '';
-        const group = GenoData.linkageGroupOf(locus), store = group ? g[group] : null;
-        const keys = [locus, ...[d.uiKeys, d.plannerSlrKeys].flatMap(m => Object.keys(m || {}).filter(k => m[k] === locus))];
-        const written = keys.some(k => g[k] || (g._legacy || {})[k]) || (store && Object.values(store).some(h => h && h[locus]));
-        return written ? this.locusGenotype(g, locus, bird.sex) : '';
+    view(bird, redraw = null) {
+        const key = this._viewKey(bird), view = this._views.get(key);
+        if (view) return view;
+        if (redraw) this._redraw.add(redraw);
+        if (!this._wanted.size) setTimeout(() => this._readWanted());
+        this._wanted.set(key, bird);
+        return null;
+    },
+
+    /** もう聞いてある読み（無ければ undefined。聞きには行かない） */
+    knownView(bird) { return this._views.get(this._viewKey(bird)); },
+
+    async _readWanted() {
+        const birds = [...this._wanted.values()], redraw = [...this._redraw];
+        this._wanted.clear(); this._redraw.clear();
+        try { await this.views(birds); }
+        catch (e) { showToast(T.server_unreachable, 'error'); return; }   // 描き直さない（描き直すと、また聞く）
+        redraw.forEach(draw => draw());
+    },
+
+    /** 個体の記録の読みを、聞いていないものだけ聞いてから返す。つながらないときは例外 */
+    async views(birds) {
+        const keyed = new Map(birds.map(b => [this._viewKey(b), b])), missing = [...keyed].filter(([key]) => !this._views.has(key) && !this._asking.has(key));
+        if (missing.length) {
+            const asked = this._askRecords(missing.map(([, { sex, genotype, observed }]) => ({ do: 'view', bird: { sex, genotype, observed: { baseColor: observed?.baseColor, darkness: observed?.darkness } } })))
+                .then(answers => missing.forEach(([key], i) => this._views.set(key, answers[i].view))).finally(() => missing.forEach(([key]) => this._asking.delete(key)));
+            missing.forEach(([key]) => this._asking.set(key, asked));
+        }
+        await Promise.all([...keyed.keys()].map(key => this._asking.get(key)));   // 聞いている途中の個体は、同じ答えを待つ
+        return birds.map(b => this._views.get(this._viewKey(b)));
+    },
+
+    /** 遺伝子型の短い表示（健康チェックの親の一覧など）。まだ聞いていなければ '?' */
+    shortGenotype(bird) {
+        return this.view(bird, refreshHealthSelectors)?.short || '?';
     },
 
     /**
@@ -1704,247 +1635,6 @@ const BirdDB = {
         const answer = items.length ? await askServer(JSON.stringify({ action: 'form', items }), 60000) : { success: true, items: [] };
         if (!answer.success) throw new Error(answer.error);
         return answer.items;
-    },
-
-    /**
-     * 連鎖する座位の、座位の欄をハプロタイプに合わせる（欄が無い座位は足さない）。食い違ったままだと、
-     * この画面（locusGenotype）はハプロタイプを、PHP（recordLocusGenotype）は座位の欄を読み、同じ個体の計算結果が画面で変わる
-     */
-    alignLinkedLoci(genotype, sex) {
-        const out = { ...genotype }, unknown = out[(GenoData.data() || {}).recordUnknownLoci] || [];
-        Object.keys(this.HAPLOTYPE_FIELDS).filter(g => out[g] && out[g][this.HAPLOTYPE_FIELDS[g][0]]).forEach(g => {
-            (GenoData.linkageLoci(g) || []).filter(l => out[l] && !unknown.includes(l)).forEach(l => { out[l] = this.locusGenotype(out, l, sex); });
-        });
-        return out;
-    },
-
-    /** 記録のハプロタイプの欄名（連鎖する組 → [1本目, 2本目]）と、相の確定の印 */
-    HAPLOTYPE_FIELDS: { Z_linked: ['Z1', 'Z2'], autosomal_1: ['chr1', 'chr2'] },
-    PHASE_FLAGS: { Z_linked: 'phase_known', autosomal_1: 'phase_known_autosomal_1' },
-
-    /**
-     * 記録から座位の遺伝子型（正規の表記）を読む。連鎖する座位はハプロタイプを優先し、
-     * 無ければ登録画面の欄のキー（op・cin など）、座位キー、繁殖計画の伴性キー、旧形式の _legacy の順に探す。無ければ野生型。
-     */
-    locusGenotype(genotype, locus, sex) {
-        const g = genotype || {};
-        const hemi = !!(GenoData.locus(locus) || {}).sexLinked && sex === 'female';
-        const wild = (GenoData.alleles(locus, GenoData.wildGenotype(locus, 'male')) || [])[0];
-        const group = GenoData.linkageGroupOf(locus);
-        const [f1, f2] = group ? this.HAPLOTYPE_FIELDS[group] : [];
-        const store = group ? g[group] : null;
-        if (store && store[f1]) {
-            const a1 = store[f1][locus] || wild;
-            const alleles = hemi ? [a1] : [a1, (store[f2] && store[f2][locus]) || wild];
-            return GenoData.fromAlleles(locus, alleles) || GenoData.wildGenotype(locus, sex);
-        }
-        const uiKeys = (GenoData.data() || {}).uiKeys || {};
-        const slrKeys = (GenoData.data() || {}).plannerSlrKeys || {};
-        const keys = [...Object.keys(uiKeys).filter(k => uiKeys[k] === locus && k !== locus), locus,
-                      ...Object.keys(slrKeys).filter(k => slrKeys[k] === locus && k !== locus)];
-        const legacy = g._legacy || {};
-        const raw = keys.map(k => g[k]).find(v => v) || keys.map(k => legacy[k]).find(v => v);
-        return GenoData.canonical(locus, raw || GenoData.wildGenotype(locus, sex));
-    },
-
-    /**
-     * 個体の遺伝子型の短い表示（健康チェックの親の一覧など）: 野生型でない座位の遺伝子型を、正本の座位の順に / でつなぐ。
-     * 全座位が野生型と記録されていれば WT。「不明」の座位は数えて ?N を付け、遺伝子型の記録が無い個体は ?（野生型と言い切らない）。
-     * 以前は座位の並びを手で書いていて、バイオレット・ダイリュート・エッジド・オレンジフェイス・ペールヘッドの変異を持つ個体が WT と出ていた
-     */
-    shortGenotype(bird) {
-        const g = (bird && bird.genotype) || {};
-        if (!Object.keys(g).length) return '?';
-        const unknown = this.unknownLoci(bird) || [];
-        const parts = Object.keys((GenoData.data() || {}).loci || {})
-            .filter(l => !unknown.includes(l))
-            .map(l => [l, this.locusGenotype(g, l, bird.sex)])
-            .filter(([l, v]) => !GenoData.isWild(l, v))
-            .map(([, v]) => v);
-        if (unknown.length) return (parts.length ? parts.join('/') + ' ' : '') + '?' + unknown.length;
-        return parts.length ? parts.join('/') : 'WT';
-    },
-
-    /**
-     * 連鎖する組のアレルの組（座位の順に [アレル, アレル]、伴性のメスは [アレル]）と、相が確定しているか。
-     * ハプロタイプがあれば相の印（無ければ確定）に従い、無ければヘテロが2座位以上のとき未確定。
-     */
-    linkedPairs(genotype, group, sex) {
-        const g = genotype || {};
-        const loci = GenoData.linkageLoci(group) || [];
-        const hemi = loci.length > 0 && !!(GenoData.locus(loci[0]) || {}).sexLinked && sex === 'female';
-        const pairs = loci.map(l => {
-            const a = GenoData.alleles(l, this.locusGenotype(g, l, sex)) || [];
-            return hemi ? [a[0]] : [a[0], a.length > 1 ? a[1] : a[0]];
-        });
-        if (hemi) return { pairs, known: true };
-        const store = g[group], f1 = this.HAPLOTYPE_FIELDS[group][0];
-        const hetCount = pairs.filter(p => p[0] !== p[1]).length;
-        const known = (store && store[f1]) ? g[this.PHASE_FLAGS[group]] !== false : hetCount < 2;
-        if (store && store[f1]) {
-            // ハプロタイプの向きをそのまま残す（1本目のアレルを先に）
-            const [, f2] = this.HAPLOTYPE_FIELDS[group];
-            const wild = l => (GenoData.alleles(l, GenoData.wildGenotype(l, 'male')) || [])[0];
-            return { pairs: loci.map(l => [store[f1][l] || wild(l), (store[f2] && store[f2][l]) || wild(l)]), known };
-        }
-        return { pairs, known };
-    },
-
-    /**
-     * v7.0: 遺伝型をハプロタイプベース形式に変換
-     * @param {Object} oldGenotype - 旧形式の遺伝型
-     * @param {string} sex - 'male' | 'female'
-     * @param {string} baseColor - 表現型（相の推論に使用）
-     * @returns {Object} 新形式の遺伝型
-     */
-    migrateGenotypeToV7(oldGenotype, sex, baseColor) {
-        const isMale = sex === 'male';
-
-        // 旧形式の値 → アレルの組（SSOT: GENOTYPE_DATA で引く。変異アレルを a1 に置き、伴性メスは a2 なし）
-        const wildAlleleOf = (locusKey) => (GenoData.alleles(locusKey, GenoData.wildGenotype(locusKey, 'male')) || [])[0];
-        const toPair = (locusKey, value) => {
-            const hemizygous = !!(GenoData.locus(locusKey) || {}).sexLinked && !isMale;
-            const alleles = GenoData.alleles(locusKey, value)
-                || GenoData.alleles(locusKey, GenoData.wildGenotype(locusKey, hemizygous ? 'female' : 'male')) || [];
-            const w = wildAlleleOf(locusKey);
-            const ordered = (alleles.length === 2 && alleles[0] === w && alleles[1] !== w) ? [alleles[1], alleles[0]] : alleles;
-            return { a1: ordered[0], a2: ordered.length === 2 ? ordered[1] : null };
-        };
-
-        // 旧い記録の値は、座位キー（opaline・pied_rec など）でも、登録画面の欄のキー（op・pi など。GENOTYPE_DATA.uiKeys）でも読む。
-        // （以前は欄のキーだけを読み、座位キーで書かれた記録の変異を野生型に落としていた）
-        const uiKeys = (GenoData.data() || {}).uiKeys || {};
-        const oldValue = (locusKey) => {
-            if (oldGenotype[locusKey] !== undefined && oldGenotype[locusKey] !== null && oldGenotype[locusKey] !== '') return oldGenotype[locusKey];
-            const key = Object.keys(uiKeys).find(k => uiKeys[k] === locusKey && oldGenotype[k]);
-            return key ? oldGenotype[key] : undefined;
-        };
-
-        // Z連鎖座位
-        const cin = toPair('cinnamon', oldValue('cinnamon'));
-        const ino = toPair('ino', oldValue('ino'));
-        const op = toPair('opaline', oldValue('opaline'));
-
-        // 常染色体連鎖座位
-        const dark = toPair('dark', oldValue('dark'));
-        const parblue = toPair('parblue', oldValue('parblue'));
-
-        // 相の推論（表現型から）
-        // Lacewing (cinnamon + ino) → cin-ino は Cis
-        const isLacewing = baseColor && (
-            baseColor.includes('lacewing') ||
-            (baseColor.includes('cinnamon') && baseColor.includes('ino'))
-        );
-
-        // ハプロタイプ構築
-        // デフォルト: 変異アレルをZ1に配置
-        // 相が推論可能な場合はそれに従う
-        let Z_linked;
-        if (isMale) {
-            Z_linked = {
-                Z1: { cinnamon: cin.a1, ino: ino.a1, opaline: op.a1 },
-                Z2: { cinnamon: cin.a2, ino: ino.a2, opaline: op.a2 }
-            };
-        } else {
-            Z_linked = {
-                Z1: { cinnamon: cin.a1, ino: ino.a1, opaline: op.a1 },
-                Z2: null
-            };
-        }
-
-        const autosomal_1 = {
-            chr1: { dark: dark.a1, parblue: parblue.a1 },
-            chr2: { dark: dark.a2, parblue: parblue.a2 }
-        };
-
-        // 相の確定状態を記録（旧形式は相を持たないので、ヘテロの座位が2つ以上ある組は未確定。繁殖計画は並べ方の平均を使う）
-        const isHet = pair => !!pair.a2 && pair.a1 !== pair.a2;
-        const zHet = [cin, ino, op].filter(isHet).length;
-        const aHet = [dark, parblue].filter(isHet).length;
-
-        const phaseKnown = isLacewing || zHet < 2;
-        const phaseKnownAutosomal1 = aHet < 2;
-
-        // 新形式の遺伝型を構築
-        // 独立座位は旧形式を維持（キー名を正規化）
-        // 独立座位（連鎖する組に入らない座位すべて。値が無い座位だけ野生型）
-        const linkedLoci = new Set(Object.keys(this.HAPLOTYPE_FIELDS).flatMap(group => GenoData.linkageLoci(group) || []));
-        const independent = {};
-        for (const locusKey of Object.keys((GenoData.data() || {}).loci || {})) {
-            if (linkedLoci.has(locusKey)) continue;
-            const v = oldValue(locusKey);
-            independent[locusKey] = v ? (GenoData.canonical(locusKey, v) || v) : GenoData.wildGenotype(locusKey);
-        }
-
-        return {
-            ...independent,
-
-            // Z染色体連鎖グループ（v7新形式）
-            Z_linked: Z_linked,
-
-            // 常染色体連鎖グループ（v7新形式）
-            autosomal_1: autosomal_1,
-
-            // 相の確定状態
-            phase_known: phaseKnown,
-            phase_known_autosomal_1: phaseKnownAutosomal1,
-
-            // 後方互換性のため旧キーも維持（読み取り専用）
-            _legacy: {
-                parblue: oldGenotype.parblue,
-                ino: oldGenotype.ino,
-                op: oldGenotype.op,
-                cin: oldGenotype.cin,
-                dark: oldGenotype.dark,
-                vio: oldGenotype.vio,
-                fl: oldGenotype.fl,
-                dil: oldGenotype.dil,
-                pi: oldGenotype.pi
-            }
-        };
-    },
-
-    /**
-     * 表現型文字列から観察情報を推定（SSOT: COLOR_MASTER使用）
-     * COLOR_MASTERが利用可能な場合、ja/en両方の名前でマッチング
-     */
-    inferObservedFromPhenotype(phenotype, genotype) {
-        // 羽色名から決められなければ baseColor は空（不明）のまま返す。グリーンとみなさない
-        const observed = { baseColor: '', eyeColor: 'black', darkness: 'none' };
-        if (!phenotype) return observed;
-
-        const p = phenotype.toLowerCase();
-
-        // SSOT: COLOR_MASTERからマッチング（利用可能な場合）
-        if (typeof COLOR_MASTER !== 'undefined') {
-            // 長い名前を先にチェック（部分一致対策）
-            const sortedKeys = Object.keys(COLOR_MASTER).sort((a, b) => {
-                const aLen = Math.max((COLOR_MASTER[a].ja || '').length, (COLOR_MASTER[a].en || '').length);
-                const bLen = Math.max((COLOR_MASTER[b].ja || '').length, (COLOR_MASTER[b].en || '').length);
-                return bLen - aLen;
-            });
-
-            for (const key of sortedKeys) {
-                const def = COLOR_MASTER[key];
-                const jaName = (def.ja || '').toLowerCase();
-                const enName = (def.en || '').toLowerCase();
-                if ((jaName && p.includes(jaName)) || (enName && p.includes(enName))) {
-                    observed.baseColor = key;
-                    observed.eyeColor = def.eye || 'black';
-                    // ダーク因子の推定
-                    const dark = (def.genotype || {}).dark;
-                    if (dark) observed.darkness = ((GenoData.data() || {}).darknessByDark || {})[GenoData.canonical('dark', dark)] || observed.darkness;
-                    break;
-                }
-            }
-        }
-        // COLOR_MASTER が無いときの色名の写しは持たない（SSOT: 色の定義は genetics.php → COLOR_MASTER だけ）
-
-        // ダーク因子の追加判定
-        if (p.includes('df') || p.includes('double')) { observed.darkness = 'df'; }
-        else if (p.includes('sf') || p.includes('single')) { observed.darkness = 'sf'; }
-
-        return observed;
     },
 
     /**
@@ -1984,9 +1674,11 @@ const BirdDB = {
         } catch (e) { console.error('BirdDB: could not keep the unreadable data:', e); }
     },
 
-    save(data) {
+    save(data) { return this._store(this.STORAGE_KEY, data); },
+
+    _store(key, data) {
         try {
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+            localStorage.setItem(key, JSON.stringify(data));
             this._revision = (this._revision || 0) + 1;   // 計画・健康評価の結果が、いまの登録と合っているかの目印
             return true;
         } catch (e) {
@@ -2042,23 +1734,14 @@ const BirdDB = {
         return this.save(data) ? newBird : null;
     },
 
-    /** 登録の入力から、保存する記録を作る（保存はしない） */
+    /** 登録の入力（遺伝子型と羽色は、サーバーの答え）から、保存する記録を作る（保存はしない） */
     _newRecord(bird, id) {
         const now = new Date().toISOString();
-
-        // v7.0: 正しい座位名を使用。既定値は野生型（SSOT: GENOTYPE_DATA から性別に応じて引く）
-        const defaultGenotype = {};
-        ['parblue', 'ino', 'opaline', 'cinnamon', 'dark', 'violet', 'fallow_pale', 'dilute', 'pied_rec'].forEach(locus => {
-            defaultGenotype[locus] = GenoData.wildGenotype(locus, bird.sex === 'female' ? 'female' : 'male');
-        });
-
-        // 羽色の記録: 入力があればそれを使う。無ければ遺伝子型から導く（グリーンを既定にしない）
-        const observed = bird.observed || this.observedFromInput(bird, { ...defaultGenotype, ...bird.genotype });
 
         const given = bird.pedigree || {};
         const pedigree = this.mergePedigree({ ...given, sire: given.sire || bird.sire?.id || bird.sire || null, dam: given.dam || bird.dam?.id || bird.dam || null });
 
-        const newBird = {
+        return {
             id,
             name: bird.name || '',
             code: bird.code || this.generateCode(bird.sex),
@@ -2067,68 +1750,22 @@ const BirdDB = {
             sire: bird.sire || null,
             dam: bird.dam || null,
             lineage: bird.lineage || '',
-            observed: observed,
-            genotype: this.alignLinkedLoci({ ...defaultGenotype, ...bird.genotype }, bird.sex),
+            observed: bird.observed || {},
+            genotype: bird.genotype || {},
             pedigree: pedigree,
             phase: bird.phase || 'independent',
-            phenotype: bird.phenotype || '',
+            phenotype: bird.phenotype || this._nameOf(bird.observed),
             inbreedingGen: bird.inbreedingGen || 0,
             notes: bird.notes || '',
             createdAt: now,
             updatedAt: now
         };
-
-        if (!newBird.phenotype) {
-            newBird.phenotype = this.calculatePhenotype(newBird.genotype, newBird.sex, newBird.observed);
-        }
-
-        return newBird;
-    },
-
-    /**
-     * 遺伝子型から導いた羽色の記録 {baseColor, eyeColor, darkness, source: 'genotype'}。
-     * 色の定義に無い組み合わせなら baseColor は空（不明ではなく「定義名なし」。表示名は calculatePhenotype が作る）。
-     */
-    observedFromGenotype(genotype, sex) {
-        const flat = {};
-        Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(genotype, l, sex); });
-        const key = this.colorKeyOf(flat) || '';
-        const def = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[key]) || {};
-        return {
-            baseColor: key,
-            eyeColor: def.eye || 'black',
-            darkness: ((GenoData.data() || {}).darknessByDark || {})[flat.dark] || 'none',
-            source: 'genotype'
-        };
-    },
-
-    /** 登録の入力から羽色の記録を作る。羽色の入力（baseColor）があればそれ、無ければ遺伝子型から導く */
-    observedFromInput(bird, genotype) {
-        if (bird.baseColor) {
-            return { baseColor: bird.baseColor, eyeColor: bird.eyeColor || 'black', darkness: bird.darkness || 'none' };
-        }
-        return this.observedFromGenotype(genotype, bird.sex);
     },
 
     updateBird(id, updates) {
         const data = this.load();
         const index = data.birds.findIndex(b => b.id === id);
         if (index === -1) return null;
-
-        // 羽色を遺伝子型から導いた個体は、遺伝子型を変えたら羽色も導き直す
-        const prevObserved = data.birds[index].observed;
-        if (updates.genotype && !updates.observed && !updates.baseColor && (!prevObserved || prevObserved.source === 'genotype')) {
-            updates.observed = this.observedFromGenotype(updates.genotype, updates.sex || data.birds[index].sex);
-        }
-
-        if (updates.baseColor || updates.eyeColor || updates.darkness) {
-            updates.observed = {
-                ...data.birds[index].observed,
-                baseColor: updates.baseColor || data.birds[index].observed?.baseColor,
-                eyeColor: updates.eyeColor || data.birds[index].observed?.eyeColor,
-                darkness: updates.darkness || data.birds[index].observed?.darkness
-            };
-        }
 
         const oldPedigree = data.birds[index].pedigree;
         if (updates.sire !== undefined || updates.dam !== undefined || updates.pedigree) {
@@ -2142,11 +1779,7 @@ const BirdDB = {
 
         data.birds[index] = { ...data.birds[index], ...updates, updatedAt: new Date().toISOString() };
 
-        if (updates.genotype || updates.observed) {
-            data.birds[index].phenotype = this.calculatePhenotype(
-                data.birds[index].genotype, data.birds[index].sex, data.birds[index].observed
-            );
-        }
+        if (updates.observed && !updates.phenotype) data.birds[index].phenotype = this._nameOf(updates.observed);
 
         return this.save(data) ? data.birds[index] : null;
     },
@@ -2178,78 +1811,13 @@ const BirdDB = {
 
     /**
      * 個体の羽色の名前（いまの言語）。色のキーがあればその名前。定義に無い組み合わせは、保存されている名前が登録したときの言語のままなので、
-     * 遺伝子型から作った名前と同じものだけ、いまの言語で作り直す（取り込んだ記録に書かれていた独自の名前は変えない）
+     * 遺伝子型から作った名前と同じものだけ、いまの言語に替える（取り込んだ記録に書かれていた独自の名前は変えない）
      */
     phenotypeLabel(bird) {
-        if (bird.observed?.baseColor) return this.getColorLabel(bird.observed.baseColor);
-        const stored = bird.phenotype || '', data = GenoData.data() || {};
-        if (!stored || !data.colorKey || !bird.genotype) return stored;
-        const flat = {};
-        Object.keys(data.loci || {}).forEach(l => { flat[l] = this.locusGenotype(bird.genotype, l, bird.sex); });
-        const [ja, en] = ['ja', 'en'].map(l => this.composeColorName(flat, l));
-        return stored === ja || stored === en ? (typeof LANG !== 'undefined' && LANG === 'ja' ? ja : en) : stored;
-    },
-
-    calculatePhenotype(geno, sex, observed) {
-        // v7.3.11: SSOT - 色キーを構築してkeyToLabelで変換（ハードコード排除）
-        if (observed?.baseColor) return this.getColorLabel(observed.baseColor);
-
-        // 色キーを組み立てる（SSOT: 規則は GENOTYPE_DATA.colorKey。genetics.php が色の定義から導く）
-        const rules = (GenoData.data() || {}).colorKey;
-        if (!rules) return this.getColorLabel('');
-        // 座位の値は locusGenotype で読む（以前は座位の欄だけを見ていて、ハプロタイプにだけ書かれたシナモンなどが色名から落ちた）
-        const flat = {};
-        Object.keys((GenoData.data() || {}).loci || {}).forEach(l => { flat[l] = this.locusGenotype(geno, l, sex); });
-        // 1. 定義済みの色: 署名（座位ごとの見た目、LOCI の順）で正本の色キーを引く
-        const key = this.colorKeyOf(flat);
-        if (key) return this.getColorLabel(key);
-        // 2. 定義に無い組み合わせ: PHP の generateColorName と同じ表（GENOTYPE_DATA.colorName）で名前を作る
-        return this.composeColorName(flat, (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en');
-    },
-
-    /**
-     * 遺伝子型の色キー（genetics.php の AgapornisLoci::findColorKey と同じ署名で引く）。定義に無ければ null。
-     * 署名は表現している座位の「座位=見た目（phenoForm）」を LOCI の順に ; でつなぐ。INO の発現時は hiddenByIno の座位を除く。
-     */
-    colorKeyOf(geno) {
-        const d = GenoData.data() || {};
-        const rules = d.colorKey, names = d.colorName;
-        if (!rules || !names) return null;
-        const form = locus => { const i = GenoData.info(locus, (geno || {})[locus]); return i ? i.phenoForm : null; };
-        const inoExpressed = names.inoGenotypes.includes(form('ino'));
-        const signature = Object.keys(d.loci)
-            .filter(locus => !(inoExpressed && rules.hiddenByIno.includes(locus)))
-            .map(locus => (form(locus) ? `${locus}=${form(locus)}` : null))
-            .filter(Boolean).join(';');
-        return rules.bySignature[signature] || null;
-    },
-
-    /**
-     * 定義に無い組み合わせの色名（genetics.php の AgapornisLoci::generateColorName と同じ規則・同じ表）
-     * @param {Object} geno - 座位 → 遺伝子型
-     * @param {string} lang - 'ja'（部品を詰めて並べる）か 'en'（空白で区切る）
-     */
-    composeColorName(geno, lang = 'ja') {
-        const r = (GenoData.data() || {}).colorName;
-        if (!r) return '';
-        const g = locus => GenoData.canonical(locus, geno[locus] || GenoData.wildGenotype(locus, 'male'));
-        // 基本色はパーブルーの見た目（phenoForm）で決める。スプリット（+tq・+aq）は野生型として扱う（genetics.php と同じ）
-        const parblue = (GenoData.info('parblue', g('parblue')) || {}).phenoForm || r.wildParblue;
-        const isParblue = parblue !== r.wildParblue;
-        const hasIno = r.inoGenotypes.includes(g('ino'));
-        const names = [];
-        for (const part of r.parts) {
-            if (!geno[part.locus] || !part.genotypes.includes(g(part.locus))) continue;
-            if (part.noIno && hasIno) continue;
-            if (part.parblueOnly && !isParblue) continue;
-            names.push(((isParblue && part.parblueName) ? part.parblueName : part.name)[lang]);
-        }
-        const cinnamonIno = hasIno && !!geno.cinnamon && r.cinnamonInoGenotypes.includes(g('cinnamon'));
-        const base = hasIno
-            ? (cinnamonIno ? (r.cinnamonInoNames[parblue] || r.cinnamonInoNames[r.wildParblue]) : (r.inoNames[parblue] || r.inoDefault))
-            : ((r.baseNames[parblue] || {})[g('dark')] || r.baseDefault);
-        names.push(base[lang]);
-        return names.join(lang === 'ja' ? '' : ' ');
+        const stored = bird.phenotype || '';
+        if (bird.observed?.baseColor || !bird.genotype) return this._nameOf(bird.observed) || stored;
+        const view = this.view(bird, recordsRead);
+        return view?.name && (!stored || [view.name.ja, view.name.en].includes(stored)) ? this._nameOf({ baseColor: view.colour }, view.name) : stored;
     },
 
     getColorLabel(colorKey, lang = 'ja') {
@@ -2421,38 +1989,7 @@ const BirdDB = {
         return fresh.length;
     },
 
-    /** 記録から、正本に無い表記の遺伝子型を外して返す（loci: 座位、written: 知らせに出す「座位: 値」）。以前は知らせずに野生型へ置き換えていた */
-    takeUnreadable(bird) {
-        const d = GenoData.data() || {}, g = bird.genotype, loci = new Set(), written = [];
-        const drop = (holder, key, locus, known) => {
-            const value = holder[key];
-            if (value === undefined || value === null || value === '' || known(value)) return;
-            loci.add(locus);
-            if (!['unknown', '?'].includes(value)) written.push(`${locus}: ${typeof value === 'object' ? '…' : String(value).slice(0, 20)}`);
-            delete holder[key];
-        };
-        const keys = { ...d.plannerSlrKeys, ...d.uiKeys, ...Object.fromEntries(Object.keys(d.loci || {}).map(l => [l, l])) };
-        for (const [key, locus] of Object.entries(keys)) drop(g, key, locus, v => typeof v === 'string' && !!GenoData.info(locus, v));
-        for (const group of Object.keys(this.HAPLOTYPE_FIELDS)) {
-            for (const hap of Object.values(g[group] || {})) {
-                if (!hap || typeof hap !== 'object') continue;
-                for (const locus of GenoData.linkageLoci(group) || []) {
-                    drop(hap, locus, locus, v => Object.values(GenoData.locus(locus).genotypes).some(x => x.alleles.includes(v)));
-                }
-            }
-        }
-        return { loci: [...loci], written };
-    },
-
-    /** 座位を「不明」にする。「不明」の一覧が無い記録では、野生型の座位も確かめた値か分からないので、一緒に不明にする */
-    markUnknown(bird, loci) {
-        const key = (GenoData.data() || {}).recordUnknownLoci;
-        const open = this.unknownLoci(bird) || Object.keys(GenoData.data().loci).filter(l => GenoData.isWild(l, this.recordedGenotype(bird, l)));
-        loci.forEach(l => { bird.genotype[l] = GenoData.wildGenotype(l, bird.sex); });
-        bird.genotype[key] = [...new Set([...open, ...loci])];
-    },
-
-    importJSON(jsonString, mode = 'merge') {
+    async importJSON(jsonString, mode = 'merge') {
         try {
             const imported = JSON.parse(jsonString);
             if (!imported || !imported.birds || !Array.isArray(imported.birds)) {
@@ -2477,15 +2014,16 @@ const BirdDB = {
                 inFile.add(b.id);
                 return true;
             });
-            const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
+            const ids = new Set(imported.birds.map(b => b.id)), key = this.STORAGE_KEY;
+            const known = mode === 'replace' ? [] : structuredClone(this.getAllBirds().filter(b => ids.has(b.id))).map(b => this._shape(b));
+            let answers;
+            try { answers = await this._askRecords([...imported.birds.map(bird => ({ do: 'import', bird: this._shape(bird) })), ...known.map(bird => ({ do: 'migrate', bird }))]); }
+            catch (e) { return { success: false, error: T.server_unreachable }; }
+            if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった
             const unreadable = [];
-            imported.birds = imported.birds.map(bird => {
-                const { loci, written } = this.takeUnreadable(bird);
-                const read = this.migrateBird(bird);
-                if (loci.length) this.markUnknown(read, loci);
-                if (written.length) unreadable.push(`${read.name} (${written.join(', ')})`);
-                return read;
-            });
+            imported.birds.forEach((bird, i) => { this._take(bird, answers[i]); if (answers[i].unreadable.length) unreadable.push(`${bird.name} (${answers[i].unreadable.join(', ')})`); });
+            const registered = new Map(known.map((b, i) => [b.id, this._take(b, answers[imported.birds.length + i])]));
+            const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
 
             const familyMaps = imported.familyMaps;
             delete imported.familyMaps;
@@ -2499,7 +2037,7 @@ const BirdDB = {
                 // 登録済みの個体: 中身が違うものは changed に数え、mode が 'update' のときだけファイルの中身に替える
                 const same = (a, b) => { const c = ({ updatedAt, createdAt, ...rest }) => JSON.stringify(Object.entries(rest).sort()); return c(a) === c(b); };
                 const incoming = new Map(imported.birds.filter(b => existingIds.has(b.id)).map(b => [b.id, b]));
-                const changed = currentData.birds.filter(b => incoming.has(b.id) && !same(this.migrateBird(JSON.parse(JSON.stringify(b))), incoming.get(b.id))).map(b => b.id);
+                const changed = currentData.birds.filter(b => incoming.has(b.id) && registered.has(b.id) && !same(registered.get(b.id), incoming.get(b.id))).map(b => b.id);
                 if (mode === 'update') currentData.birds = currentData.birds.map(b => (changed.includes(b.id) ? incoming.get(b.id) : b));
                 currentData.birds = [...currentData.birds, ...newBirds];
                 if (Array.isArray(imported.breedingResults)) {
@@ -2614,10 +2152,10 @@ const BirdDB = {
         this.init();
     },
 
-    resetDemoData() {
+    async resetDemoData() {
         if (this._currentMode === 'demo') {
             localStorage.removeItem(this.STORAGE_KEY_DEMO);
-            this.initDemoData();
+            await this._prepare();
             if (typeof refreshBirdList === 'function') refreshBirdList();
             if (typeof refreshDBSelectors === 'function') refreshDBSelectors();
             if (typeof refreshHealthSelectors === 'function') refreshHealthSelectors();

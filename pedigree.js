@@ -6,7 +6,7 @@
  * - 座位定義・色定義は genetics.php → index.php → JavaScript定数 から取得
  * - このファイルはレンダリングロジックのみを担当
  * - ハードコードされた遺伝情報は一切持たない
- * - 遺伝の判定（確信度・野生型・学術表記）は PEDIGREE_DATA（GenotypeEstimator::pedigreeData()）を引くだけにする
+ * - 座位ごとの遺伝子型と確度は BirdDB.view（genetics.php の BirdRecord）の答え、学術表記は PEDIGREE_DATA（GenotypeEstimator::pedigreeData()）を使うだけにする
  *   （規則表 .claude/rule-lint.tsv の ped-geno-literal が、このファイルの遺伝子型リテラルを検査する）
  */
 
@@ -92,12 +92,12 @@ const PedigreeGenerator = {
     // ========================================
 
     /**
-     * 形質ごとの確度を計算
+     * 座位ごとの遺伝子型と確度。記録と見た目の突き合わせは genetics.php の BirdRecord が行う（先に BirdDB.views で聞いておく）
      */
     calculateLocusConfidences(bird) {
-        const result = {};
+        const result = {}, rows = BirdDB.knownView(bird).certificate;
         for (const locus of this.getLoci()) {
-            const { alleles, confidence, source } = this.readLocus(bird, locus);
+            const [alleles, confidence, source] = rows[locus];
             result[locus] = {
                 alleles,
                 academic: this.toAcademicFormat(locus, alleles),
@@ -107,69 +107,6 @@ const PedigreeGenerator = {
             };
         }
         return result;
-    },
-
-    /**
-     * デフォルトアレル（野生型）
-     */
-    getDefaultAllele(locus, sex) {
-        const wild = this.data()?.wild[locus];
-        if (!wild) return '';
-        return sex === 'female' ? wild.female : wild.male;
-    },
-
-    /**
-     * 血統書に書く、その座位の遺伝子型と確度。記録（BirdDB.recordedGenotype。ハプロタイプにだけ書かれた値も読む）と見た目を突き合わせる:
-     *   見た目から確定し、記録と同じか、記録が無い → その遺伝子型・見た目から確定
-     *   記録がある（野生型は、「不明」の一覧を持つ記録のときだけ「確かめた野生型」）→ 記録の遺伝子型・80%。見た目と違うときも「確定」と書かない
-     *   どちらも無い → 遺伝子型は空（? と書く。野生型で埋めない）。見た目で2通りまで絞れれば 50
-     * 以前は座位の欄だけを読み、無ければ野生型で埋めていて、ルチノーのメスを「+/W・見た目から確定」と書いていた
-     */
-    readLocus(bird, locus) {
-        const recorded = BirdDB.recordedGenotype(bird, locus), observed = bird.observed || {};
-        const pheno = this.phenotypeConfidence(observed, locus, bird.sex);
-        const known = this.knownGenotype(observed, locus, bird.sex);
-        const definite = !!recorded && (!this.isWildType(locus, recorded) || !!BirdDB.unknownLoci(bird));
-        if (known && (known === recorded || !definite)) return { alleles: known, confidence: 100, source: 'phenotype' };
-        if (definite) return { alleles: recorded, confidence: 80, source: 'manual' };
-        if (pheno > 0 && !known) return { alleles: '', confidence: pheno, source: 'phenotype' };
-        return { alleles: recorded, confidence: 0, source: 'unknown' };
-    },
-
-    /** 見た目から確定する遺伝子型（確信度 100 のとき）。確定しなければ ''。表は PEDIGREE_DATA.known（genetics.php が作る） */
-    knownGenotype(observed, locus, sex) {
-        if (this.phenotypeConfidence(observed, locus, sex) !== 100) return '';
-        const row = this.data().known[observed.baseColor] || {};
-        const byDarkness = (row.darkness || {})[locus];
-        if (byDarkness) return byDarkness[String(observed.darkness || '').toLowerCase()] || byDarkness.none;
-        return (row[sex === 'female' ? 'female' : 'male'] || {})[locus] || this.getDefaultAllele(locus, sex);
-    },
-
-    /**
-     * 野生型かどうか判定
-     */
-    isWildType(locus, alleles) {
-        const wild = this.data()?.wild[locus];
-        return !!wild && (alleles === wild.male || alleles === wild.female);
-    },
-
-    /**
-     * 表現型だけから遺伝子型をどこまで確定できるか（100 確定 / 50 見た目が同じ2通り / 0 判別不能）
-     * 判定は genetics.php GenotypeEstimator::phenotypeConfidence() が行い、結果を PEDIGREE_DATA.confidence に持つ。
-     * ここでは色・性別・座位（と濃さ欄）で表を引くだけにする。
-     */
-    phenotypeConfidence(observed, locus, sex) {
-        const data = this.data();
-        const row = data ? data.confidence[observed.baseColor || ''] : null;
-        if (!row) return 0;
-        const byDarkness = row.darkness ? row.darkness[locus] : null;
-        if (byDarkness) {
-            const value = String(observed.darkness || '').toLowerCase();
-            return (value in byDarkness) ? byDarkness[value] : byDarkness.none;
-        }
-        const idx = data.loci.indexOf(locus);
-        const list = sex === 'female' ? row.female : row.male;
-        return (idx >= 0 && list) ? list[idx] : 0;
     },
 
     /**
@@ -209,7 +146,7 @@ const PedigreeGenerator = {
         }
         
         const bird = BirdDB.getBird(birdId);
-        if (!bird) return null;
+        if (!bird || !BirdDB.knownView(bird)) return null;
 
         const generations = options.generations || 4;
         const ancestors = BirdDB.getAncestors ? BirdDB.getAncestors(birdId, generations) : null;

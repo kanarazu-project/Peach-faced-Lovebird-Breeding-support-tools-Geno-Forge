@@ -103,6 +103,17 @@ def ask_case():
         side = lambda: rng.choice([record(1), record(2), None, 'x', []])
         return {'action': 'form', 'items': rng.choice([[{'sex': sex, 'known': rng.choice([good(sex), good(sex), good(sex), geno(1)]), 'unknown': rng.choice([[], list(V['loci']), 'x', [['a']], None]), 'colour': rng.choice(V['colours'] * 3 + ['', 'x', None, ['a']]),
             'choices': rng.choice([{}, {'Z_linked': None}, {'Z_linked': 'x'}, {'Z_linked': ['a']}, 'x']), 'stored': geno(2), 'sire': side(), 'dam': side(), 'children': rng.choice([[], 'x', [{'bird': side(), 'mate': side()}]])} for sex in rng.choices(['male', 'female', 'x', None], [5, 5, 1, 1], k=3)]] * 5 + ['x', [None], []])}
+    if rng.random() < 0.6:
+        def stored(i):   # 保存してある記録の形: 旧い欄のキー・ハプロタイプ・旧形式の _legacy と、壊れた値
+            r = record(i)
+            if not isinstance(r, dict): return r
+            g = dict(r['genotype']) if isinstance(r.get('genotype'), dict) else {}
+            for k in rng.sample(['op', 'cin', 'vio', 'dil', 'pi', 'ino_slr', '_legacy', 'Z_linked', 'autosomal_1', 'phase_known', 'phase_weights', 'unknown_loci'], rng.randint(0, 5)):
+                g[k] = rng.choice(JUNK + ['++', '+W', 'Vv', {'Z1': {'ino': 'ino'}, 'Z2': None}, {'Z1': None, 'Z2': {'ino': ['a']}}, {'chr1': {'dark': 'D', 'parblue': 'x'}, 'chr2': {}}, {'dark': 'Dd', 'vio': 5}])
+            return {**r, 'genotype': g, 'phenotype': rng.choice(['ダークグリーン SF', 'Lutino', 'x', None, ['a']]), 'phase': rng.choice(['cis_x', 'trans_x', 'x', None, 3])}
+        if rng.random() < 0.6: return {'action': 'records', 'items': rng.choice([[{'do': rng.choice(['view', 'migrate', 'import', 'colour', 'x', None]), 'bird': stored(i)} for i in range(6)]] * 6 + ['x', [None], []])}
+        return {'action': 'genotype', 'bird': stored(1), 'values': rng.choice([{l: rng.choice(g + ['', 'x', None]) for l, g in V['loci'].items()}, 'x', None]), 'changed': rng.choice([rng.sample(list(V['loci']), 3), ['x', None, ['a']], 'x', None]),
+                'sex': rng.choice(['male', 'female', 'x', None, 5]), 'registered': rng.choice([True, False, 'x'])}
     return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}
 bad = collections.OrderedDict()
 # 組の評価と繁殖計画（infer.php）には、画面の項目とは別に N 件送る。壊れた値は success: false で返してよい。PHP のエラー・警告と、JSON でない答えは問題
@@ -146,11 +157,13 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   {
     const page = await browser.newPage();
     await page.goto(base + '/index.php?lang=en', { waitUntil: 'load', timeout: 120000 });
-    const bad = await page.evaluate(() => {
-      localStorage.clear(); BirdDB.setMode('demo');
+    const bad = await page.evaluate(async () => {
+      localStorage.clear(); await BirdDB.setMode('demo');
       const D = GenoData.data(), out = [];
       const snap = () => JSON.stringify(BirdDB.getAllBirds().map(b => [b.id, b.genotype, b.observed]).sort());
-      for (const bird of BirdDB.getAllBirds()) {
+      const all = BirdDB.getAllBirds(), views = await BirdDB.views(all);
+      if (all.length < 72) out.push(`デモの個体が ${all.length} 羽しかいない`);
+      for (const [i, bird] of all.entries()) {
         const g = bird.genotype || {}, unk = g[D.recordUnknownLoci], k = bird.observed && bird.observed.baseColor;
         if (k && !COLOR_MASTER[k]) out.push(`デモ ${bird.name} の羽色 ${k} が色の定義に無い`);
         if (Array.isArray(unk) && unk.length === Object.keys(D.loci).length) {
@@ -160,10 +173,9 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
           continue;
         }
         if (!Object.keys(D.loci).some(l => g[l] !== undefined) && !g.Z_linked) out.push(`デモ ${bird.name} の遺伝子型が空で、不明の一覧も無い（交配計算で全座位が野生型になる）`);
-        const flat = {}; for (const l of Object.keys(D.loci)) flat[l] = BirdDB.locusGenotype(g, l, bird.sex);
-        if ((BirdDB.colorKeyOf(flat) || '') !== (k || '')) out.push(`デモ ${bird.name} の羽色 ${k} が遺伝子型（${BirdDB.colorKeyOf(flat)}）と合わない`);
+        if ((views[i].colour || '') !== (k || '')) out.push(`デモ ${bird.name} の羽色 ${k} が遺伝子型（${views[i].colour}）と合わない`);
       }
-      const before = snap(); BirdDB.importJSON(BirdDB.exportJSON(), 'replace');
+      const before = snap(); await BirdDB.importJSON(BirdDB.exportJSON(), 'replace');
       if (snap() !== before) out.push('デモの記録が、書き出し → 読み込みで変わる');
       localStorage.clear();
       return out;
@@ -183,7 +195,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
     page.on('console', m => { if (m.type() === 'error') errs.push('console.error: ' + m.text().slice(0, 200)); });
     page.on('dialog', d => d.accept().catch(() => {}));
     await page.goto(base + '/index.php?lang=' + ['ja', 'en', 'de', 'th'][seed % 4], { waitUntil: 'load', timeout: 120000 });
-    if (seed % 2 === 0) await page.evaluate(() => { try { BirdDB.setMode('demo'); } catch (e) {} });
+    if (seed % 2 === 0) await page.evaluate(() => BirdDB.setMode('demo'));
     const log = [], stats = [];
     for (let step = 0; step < STEPS; step++) {
       const before = errs.length;
@@ -197,7 +209,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
         try {
           if (act === 'add' || act === 'edit') {
             const id = act === 'edit' && birds().length ? pick(birds()).id : null;
-            openBirdForm(id);
+            await openBirdForm(id);
             const form = document.getElementById('birdForm');
             const sexEl = document.getElementById('birdSex');
             if (!id) { sexEl.value = pick(['male', 'female']); if (typeof updateGenotypeOptions === 'function') updateGenotypeOptions(); }
@@ -234,10 +246,10 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             if (so.length && dO.length) { s.value = pick(so); d.value = pick(dO); await checkPairingHealth();
               if (!document.querySelector('#healthCheckResult .health-result')) return { act, bad: '健康評価の結果が出ない: ' + document.getElementById('healthCheckResult').textContent.slice(0, 120) }; }
           } else if (act === 'pedigree' && birds().length) {
-            showPedigree(pick(birds()).id); if (typeof closePedigreeModal === 'function') closePedigreeModal();
+            await showPedigree(pick(birds()).id); if (!document.querySelector('#pedigreeModal.active')) return { act, bad: '血統書が開かない' }; if (typeof closePedigreeModal === 'function') closePedigreeModal();
           } else if (act === 'roundtrip') {
             const before = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
-            const json = BirdDB.exportJSON(); BirdDB.importJSON(json, 'replace');
+            const json = BirdDB.exportJSON(); await BirdDB.importJSON(json, 'replace');
             const after = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
             if (before !== after) {
               const A = JSON.parse(before), B = JSON.parse(after);

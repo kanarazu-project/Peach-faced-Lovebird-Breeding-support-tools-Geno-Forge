@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 血統書（pedigree.js）の確信度と、見た目から確定する遺伝子型が、正本（genetics.php GenotypeEstimator::estimate()）と全件一致するかを検査する。
-# pedigree.js は PEDIGREE_DATA を引くだけなので、表の作り方か引き方が崩れたらここで落ちる。
+# 血統書（pedigree.js）に出る確信度と、見た目から確定する遺伝子型が、正本（genetics.php GenotypeEstimator::estimate()）と全件一致するかを検査する。
+# 羽色だけを記録した個体を BirdRecord に読ませ、その答えを pedigree.js に渡す。読み方か、画面での使い方が崩れたらここで落ちる。
 # 対象: 全色 × オス/メス × 全座位 × 濃さ欄（none/sf/df/unknown/未入力）。1件でも食い違えば NG・終了コード 1。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   pedigree-check: php が無い"; exit 1; }
@@ -8,41 +8,41 @@ command -v node >/dev/null 2>&1 || { echo "NG   pedigree-check: node が無い";
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r '
 require "version.php"; require "genetics.php";
-$e = new GenotypeEstimator(); $expect = [];
+$e = new GenotypeEstimator(); $birds = [];
 foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     foreach (["male", "female"] as $sex) {
         foreach (["none", "sf", "df", "unknown", ""] as $dk) {
+            $bird = ["sex" => $sex, "genotype" => [], "observed" => ["baseColor" => (string)$color, "darkness" => $dk]]; $expect = [];
             foreach ($e->estimate($sex, (string)$color, $def["eye"] ?? "black", $dk === "" ? "none" : $dk)["loci"] ?? [] as $l) {
-                $expect[] = [(string)$color, $sex, $dk, $l["locusKey"], $l["confidence"], $l["confidence"] === 100 ? $l["genotype"] : ""];
+                $expect[] = [$l["locusKey"], $l["confidence"], $l["confidence"] === 100 ? $l["genotype"] : ""];
             }
+            $birds[] = [$bird, (new BirdRecord($bird))->view(), $expect];
         }
     }
 }
 echo json_encode(["PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(), "LOCI_MASTER" => AgapornisLoci::LOCI,
-                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "expect" => $expect]);
+                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "birds" => $birds]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
 exec node - "$tmp" "$root/pedigree.js" <<'JS'
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const ctx = { APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
-              window: { T: {} }, document: {}, console: { warn() {}, log() {} } };
+              window: { T: {} }, document: {}, console: { warn() {}, log() {} },
+              BirdDB: { knownView: bird => bird.view } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);
-let bad = 0;
-for (const [color, sex, darkness, locus, want, genotype] of d.expect) {
-  const got = ctx.PG.phenotypeConfidence({ baseColor: color, darkness }, locus, sex);
-  if (got !== want) {
-    if (bad < 20) console.log(`NG   pedigree-check: ${color}/${sex}/darkness=${darkness || '(未入力)'}/${locus}: php=${want} js=${got}`);
-    bad++;
-  }
-  // 見た目から確定する遺伝子型も、正本の推定と同じ（確定しなければ空）
-  const known = ctx.PG.knownGenotype({ baseColor: color, darkness }, locus, sex);
-  if (known !== genotype) {
-    if (bad < 20) console.log(`NG   pedigree-check: ${color}/${sex}/darkness=${darkness || '(未入力)'}/${locus}: 確定する遺伝子型 php=${genotype || 'なし'} js=${known || 'なし'}`);
+let bad = 0, total = 0;
+for (const [bird, view, expect] of d.birds) {
+  const { baseColor, darkness } = bird.observed, rows = ctx.PG.calculateLocusConfidences({ ...bird, view });
+  for (const [locus, want, genotype] of expect) {
+    total++;
+    const got = rows[locus] || {};
+    if (got.confidence === want && got.alleles === genotype) continue;
+    if (bad < 20) console.log(`NG   pedigree-check: ${baseColor}/${bird.sex}/darkness=${darkness || '(未入力)'}/${locus}: 確信度 php=${want} 血統書=${got.confidence}、確定する遺伝子型 php=${genotype || 'なし'} 血統書=${got.alleles || 'なし'}`);
     bad++;
   }
 }
-if (d.expect.length === 0) { console.log('NG   pedigree-check: 照合が1件も走らなかった（PHP 側の期待値が空）'); process.exit(1); }
+if (total === 0) { console.log('NG   pedigree-check: 照合が1件も走らなかった（PHP 側の期待値が空）'); process.exit(1); }
 // 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 照合の節が1つ消えても、残りが合格なら全体は合格のまま通る。
 // 件数を固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる
 const pinMessage = (key, actual) => {
@@ -50,7 +50,7 @@ const pinMessage = (key, actual) => {
   return rows[key] === String(actual) ? null
     : `件数の固定 ${key}: 固定 ${rows[key] === undefined ? '（表に無い）' : rows[key]}、実際 ${actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、照合の対象が黙って変わっている）`;
 };
-{ const msg = pinMessage('pedigree-check.total', d.expect.length); if (msg) { console.log('NG   pedigree-check: ' + msg); bad++; } }
-console.log(bad ? `NG   pedigree-check: ${bad} 件不一致 / ${d.expect.length} 件` : `OK   pedigree-check: ${d.expect.length} 件すべて一致`);
+{ const msg = pinMessage('pedigree-check.total', total); if (msg) { console.log('NG   pedigree-check: ' + msg); bad++; } }
+console.log(bad ? `NG   pedigree-check: ${bad} 件不一致 / ${total} 件` : `OK   pedigree-check: ${total} 件すべて一致`);
 process.exit(bad ? 1 : 0);
 JS
