@@ -288,8 +288,8 @@ const FamilyMap = {
 
     get darknessOptions() {
         return [
-            { value: 'none', label: T.dark_none }, { value: 'sf', label: T.dark_sf },
-            { value: 'df', label: T.dark_df }, { value: 'unknown', label: T.unknown },
+            { value: 'unknown', label: T.dark_auto }, { value: 'none', label: T.dark_none },
+            { value: 'sf', label: T.dark_sf }, { value: 'df', label: T.dark_df },
         ];
     },
 

@@ -1044,7 +1044,8 @@ function refreshHealthSelectors() {
     [['healthSire', 'male'], ['healthDam', 'female']].forEach(([id, sex]) => {
         const el = document.getElementById(id);
         if (!el) return;
-        const current = el.value;
+        const current = el.value || el.dataset.kept || '';
+        el.dataset.kept = birds.some(b => b.id === current) ? '' : current;   // いまの登録に居ない個体（デモと実運用を替えた）は、戻ったときに選び直す
         el.innerHTML = `<option value="">${escapeHtml(t('select_placeholder'))}</option>` + birds.filter(b => b.sex === sex).map(b =>
             `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name || b.id)} - ${escapeHtml(getPhenotypeDisplay(b))}${/^\?/.test(BirdDB.shortGenotype(b)) ? '' : ` (${escapeHtml(BirdDB.shortGenotype(b))})`}${b.lineage ? ` [${escapeHtml(b.lineage)}]` : ''}</option>`).join('');
         el.value = birds.some(b => b.id === current) ? current : '';
@@ -1155,17 +1156,17 @@ const writeSession = (key, value) => { try { sessionStorage.setItem(key, JSON.st
 
 let checkCalcResult = () => {};   // 出ている結果が、いまの入力・親の記録と合うかを見直す
 
-/** どれかを計算するとページが読み直される。ほかの画面の入力は控えから戻し、計算した画面は URL の値のまま（結果と食い違わせない） */
-/** 羽色を選んだら、同じ個体の眼の色と濃さの欄を、その色の定義に合わせる（配合結果と家系図の入力） */
+/** 羽色を選んだら、同じ個体の眼の色を、その色の定義に合わせる（配合結果・推定・家系図の入力）。
+ *  ダーク因子は「羽色から読む」に戻すだけ: 数を入れると利用者の申告になり、「バイオレットかもしれない」読みと断りが消える */
 function matchColour(select) {
     const def = COLOR_MASTER[select.value], prefix = select.name.replace('baseColor', '');
     if (!def) return;
     const set = (field, value) => { const el = select.form.querySelector(`select[name="${prefix}${field}"]`); if (el) el.value = value; };
     set('eyeColor', def.eye || 'black');
-    const dark = (def.genotype || {}).dark;
-    set('darkness', dark ? GenoData.data().darknessByDark[GenoData.canonical('dark', dark)] || 'none' : 'unknown');
+    set('darkness', 'unknown');
 }
 
+/** どれかを計算するとページが読み直される。ほかの画面の入力は控えから戻し、計算した画面は URL の値のまま（結果と食い違わせない） */
 function setupCalcForms() {
     const ran = new URLSearchParams(location.search).get('action'), drafts = readSession(CALC_DRAFTS);
     document.querySelectorAll('form input[name="action"]').forEach(action => {
@@ -1179,7 +1180,7 @@ function setupCalcForms() {
                     else if (el.type !== 'hidden' && (el.tagName !== 'SELECT' || [...el.options].some(o => o.value === value))) el.value = value;
                 });
             });
-            if (key === 'calculate') ['f', 'm'].forEach(toggleInputMode);
+            if (key === 'calculate') { ['f', 'm'].forEach(toggleInputMode); updatePhaseUI(); }
         }
         const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null, calculated = JSON.stringify(entries());
         const parents = () => JSON.stringify([...document.querySelectorAll('#resultParents [data-bird]')].map(el => (el.dataset.bird ? BirdDB.getBird(el.dataset.bird)?.updatedAt || 'gone' : '')));
@@ -1194,7 +1195,12 @@ function setupCalcForms() {
         };
         form.addEventListener('change', changed);
         form.addEventListener('submit', changed);
-        if (key === 'calculate') form.addEventListener('submit', () => writeSession(CALC_PARENTS, {}));
+        // 同じ条件をもう一度計算したら、その結果の親は、いまの版。ほかの結果の控えは残す（「戻る」で開き直したときに見比べる）
+        if (key === 'calculate') form.addEventListener('submit', () => {
+            const next = new URLSearchParams([...new FormData(form)].filter(([name]) => name !== 'lang')), kept = readSession(CALC_PARENTS);
+            delete kept[next];
+            writeSession(CALC_PARENTS, Object.fromEntries(Object.entries(kept).slice(-20)));
+        });
         // 羽色を選んだら、眼の色と濃さを、その色の定義に合わせる（違う組を選ぶと、結果の「前提」に出る）
         form.querySelectorAll('select[name$="_baseColor"]').forEach(select => select.addEventListener('change', () => { matchColour(select); changed(); }));
     });
@@ -1203,6 +1209,30 @@ function setupCalcForms() {
         const bird = el.dataset.bird && BirdDB.getBird(el.dataset.bird);
         if (bird) el.textContent = `${bird.name || bird.code} (${el.textContent})`;
     });
+    checkCalcResult();   // 開き直した結果が、もう古くなっているとき
+    showCalcKinship();
+}
+
+/** 配合結果: 登録した2羽の組なら、近い血縁・健康の規則に掛かる組だと、子の割合の上で知らせる（以前は、全兄弟でもふつうの結果に見えた） */
+async function showCalcKinship() {
+    const [sire, dam] = [...document.querySelectorAll('#resultParents [data-bird]')].map(el => el.dataset.bird && BirdDB.getBird(el.dataset.bird));
+    if (!sire || !dam) return;
+    let pair;
+    try { pair = await PairJudge.ask(sire, dam); } catch (e) { return; }   // 知らせだけなので、つながらなければ出さない（健康評価の画面で確かめられる）
+    const h = pair.health, items = [...h.blocks, ...h.warnings, ...h.risks];
+    if (!items.length) return;
+    const box = document.createElement('div');
+    box.id = 'calcKinship';
+    box.className = 'warning-box';
+    box.setAttribute('role', 'status');
+    box.innerHTML = `<strong>${h.riskStyle.icon} ${escapeHtml(h.riskStyle.label)}</strong><ul style="margin:.5rem 0;padding-left:1.5rem;">${items.map(x => `<li>${escapeHtml(x.message)}</li>`).join('')}</ul>
+        <button type="button" class="btn btn-small btn-outline">🩺 ${escapeHtml(t('health_check'))}</button>`;
+    box.querySelector('button').onclick = () => {
+        showTab('health');
+        document.getElementById('healthSire').value = sire.id; document.getElementById('healthDam').value = dam.id;
+        checkPairingHealth();
+    };
+    document.getElementById('resultParents').after(box);
 }
 
 /** 計算のあとに入力を変えた: 前の入力の結果だと示し、その結果からの登録を止める */
@@ -1252,7 +1282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     linkLabels(document);
     refreshBirdList();
     refreshDBSelectors();
-    if (typeof updatePhaseUI === 'function') updatePhaseUI(BirdDB.getBird(document.getElementById('f_db_select')?.value || ''));
+    if (typeof updatePhaseUI === 'function') updatePhaseUI();
     setupCalcForms();
     carryOverLanguage();
     initialTab = document.querySelector('.tab-content.active')?.id;

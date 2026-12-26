@@ -48,6 +48,12 @@ final class AgapornisLoci
         'cinnamon' => ['name'=>['ja'=>'シナモン','en'=>'Cinnamon'],'type'=>'SLR','sex_linked'=>true,'alleles'=>['+'=>0,'cin'=>1]],
     ];
 
+    /** 変異アレルが2つ以上ある座位の、アレルごとの名前（座位の名前だけでは、どの変異か分からない） */
+    public const ALLELE_NAMES = [
+        'parblue' => ['aq' => ['ja' => 'アクア', 'en' => 'Aqua'], 'tq' => ['ja' => 'ターコイズ', 'en' => 'Turquoise']],
+        'ino' => ['ino' => ['ja' => 'INO', 'en' => 'INO'], 'pld' => ['ja' => 'パリッド', 'en' => 'Pallid']],
+    ];
+
     /**
      * GENOTYPE_OPTIONS - UI用遺伝型選択オプション（SSOT）
      *
@@ -317,6 +323,8 @@ final class AgapornisLoci
         $darkness = strtolower((string)($phenotype['darkness'] ?? '')); $dark = $def['genotype']['dark'] ?? null;
         if ($dark !== null && in_array($darkness, ['none', 'sf', 'df'], true)) {
             $of = fn($g) => array_search($g, self::DARKNESS_TO_DARK, true) ?: 'none';
+            // 「なし」は「羽色のとおりに読む」と同じ扱い。2通りに読む色では1つに決めていないので、「…として計算」とは言わない（前提 dark_or_violet が知らせる）
+            if ($darkness === 'none' && self::violetLookalike($phenotype) !== null) return $out;
             if ($of($dark) !== $darkness) $out[] = ['code' => 'dark_conflict', 'colour' => $colour, 'value' => $darkness, 'to' => $of(self::resolveDarkGenotype($phenotype))];
         }
         return $out;
@@ -3916,6 +3924,23 @@ class GeneticsCalculator
         }
     }
 
+    /**
+     * 結果の1行（羽色 × 性別）の子が隠し持つ変異。all はその行の子すべてが持つもの、some は持つ子と持たない子がいるもの（offspring_records つきの計算の行を渡す）
+     * @return array ['all' => [[座位, アレル], ...], 'some' => [...]]
+     */
+    public static function hiddenCarriers(array $row): array
+    {
+        $out = ['all' => [], 'some' => []];
+        foreach ($row['splits'] ?? [] as $allele) {
+            foreach (AgapornisLoci::LOCI as $locus => $cfg) {
+                if (!isset($cfg['alleles'][$allele]) || $allele === AgapornisLoci::wildAllele($locus)) continue;
+                $known = $row['record']['genotype'][$locus] ?? null;
+                $out[$known !== null && in_array($allele, AgapornisLoci::splitGenotype($locus, $known) ?? [], true) ? 'all' : 'some'][] = [$locus, $allele];
+            }
+        }
+        return $out;
+    }
+
     /** 羽色 × 性別の行の鍵を返す。行が無ければ作る。色キーがあれば色キーで、無ければ名前でまとめる（同じ名前でも色キーが違うものを混ぜない） */
     private function phenotypeRow(array &$rows, array $colorInfo, string $sex): string
     {
@@ -4306,6 +4331,8 @@ class GeneticsCalculator
                         if (($onFirst !== 1) === ($phase === 'cis')) $pick = $a;
                     }
                 }
+                // 選んだ相で並べ方が決まらない組: 黙って平均せず、使っていないことを知らせる
+                if ($pick === null && ($phase === 'cis' || $phase === 'trans')) $notices[] = ['code' => 'phase_not_used', 'parent' => $side, 'group' => $group, 'loci' => $hetLoci, 'value' => $phase];
                 $weights = $this->recordedPhaseWeights($raw[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null, $arrangements);
                 if ($pick !== null) {
                     $options = [[$pick[0], $pick[1], 1.0]];
