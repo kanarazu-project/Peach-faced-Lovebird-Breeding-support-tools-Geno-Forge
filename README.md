@@ -146,13 +146,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,617 lines)
+### File List (18 files, 30,619 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 7,392 | Genetics calculation engine (SSOT) |
 | style.css | 2,885 | All styles |
-| debug_test.php | 5,385 | Debug test suite |
+| debug_test.php | 5,387 | Debug test suite |
 | index.php | 1,943 | Main UI + JS constant injection |
 | birds.js | 2,219 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |

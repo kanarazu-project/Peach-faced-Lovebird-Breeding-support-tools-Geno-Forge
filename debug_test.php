@@ -4783,6 +4783,8 @@ if ($runTests) {
             'メスの Z は1本' => $hen['phases'] === [] && $z($hen) === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => null] && $hen['genotype']['phase_known'] === true,
             '家系図の入力: 羽色と遺伝子型が合うか' => array_map(fn($x) => BirdForm::colourFits(...$x), [['male', ['parblue' => 'tqtq'], 'lutino'], ['male', ['ino' => 'inoino'], 'lutino'], ['male', ['ino' => 'inoino'], 'green'], ['unknown', ['ino' => 'inoW'], 'lutino'],
                 ['unknown', ['ino' => 'inoino'], 'lutino'], ['unknown', ['ino' => '++'], 'lutino'], ['male', ['parblue' => 'zz', 'x' => '++'], 'green'], ['male', ['parblue' => 'tqtq'], 'nope'], ['female', ['ino' => 'inoino'], 'green'], ['male', ['parblue' => '+aq'], 'green'], ['unknown', ['parblue' => 'zz'], 'green']]) === [false, true, false, true, true, false, true, true, true, true, true],
+            '定義に無い羽色だけ、名前を添える' => (fn($a, $b) => $a['observed']['baseColor'] === '' && ($a['name'] ?? null) !== null && $a['name'] === (new BirdRecord(['sex' => 'male'] + $a))->view()['name'] && $b['observed']['baseColor'] === 'aqua' && !isset($b['name']))(
+                $form('male', ['parblue' => 'aqaq', 'edged' => 'eded', 'dilute' => 'dildil', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'))->answer([], [], $kin), $form('male', ['parblue' => 'aqaq'] + $wild('male'))->answer([], [], $kin)),
             '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
         ]);
     });
