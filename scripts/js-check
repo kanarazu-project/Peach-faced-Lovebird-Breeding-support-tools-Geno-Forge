@@ -6,7 +6,7 @@
 #   3. planner.js  TARGET_REQUIREMENTS が GENOTYPE_DATA.targets そのものである
 #   4. genodata.js 全座位の全表記で、canonical / isWild / wildGenotype が PHP の表と一致する
 #   7. BreedingPlan  連鎖する組: 親のハプロタイプ（cis / trans）からの確率が PHP の calculateOffspring と一致し、相が不明なら cis と trans の平均になる
-#   8. birds.js  登録画面の相（applyPhase）と記録の移行（migrateBird）: 選んだ相・旧い cis/trans の指定がハプロタイプに入り、
+#   8. birds.js  登録画面の相（genetics.php の BirdForm）と記録の移行（migrateBird）: 選んだ相・旧い cis/trans の指定がハプロタイプに入り、
 #                 繁殖計画の確率が PHP と一致する。不明は未確定のまま。欄のキー（vio など）は座位キーへ移る
 #   9. birds.js  colorKeyOf: 遺伝子型（スプリット・表記違い・見た目が同じ遺伝子型を含む）の色キーが PHP の findColorKey と一致する
 #  10. BreedingPlan  目標は見た目の完全一致: 色の定義どおりの親（連鎖する組に二重ヘテロを持たない）のランダムな組で、
@@ -129,6 +129,7 @@ while (($line = fgets(STDIN)) !== false) {
     $of = array_column($birds, null, 'id');
     try {
         switch ($q['action']) {
+            case 'form': $a = array_map(fn($i) => (new BirdForm($i))->answer($i['choices'] ?? [], [], ['sire' => null, 'dam' => null, 'children' => []]), $q['items']); break;
             case 'pair': $a = ['success' => true] + (new PairEvaluator($birds))->evaluate($q['sire'], $q['dam'], $q['mode'] !== 'fact'); break;
             case 'plan': $a = ['success' => true] + (new BreedingPlan($birds, $q['targetKey']))->make(); break;
             case 'f': $e = new PairEvaluator($birds); $a = array_map(fn($p) => $e->inbreeding($p[0], $p[1]), $q['pairs']); break;
@@ -170,6 +171,10 @@ vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this
 // 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
 const two = (m, f, targetKey) => { const as = (b, id) => ({ observed: {}, pedigree: {}, ...b, id });
   const a = ask({ action: 'plan', targetKey, birds: [as(m, 'm'), as(f, 'f')] }), p = a.pairs[0]; return a.oneGeneration ? { mean: p.probability, range: p.range } : { mean: 0, range: null }; };
+// 登録画面の入力（1件）への答え
+const formOf = item => ask({ action: 'form', items: [item] })[0];
+// 全座位を入力したオス（書かない座位は確かめた野生型）
+const maleForm = (known, choices) => { const all = Object.keys(D.loci).map(l => [l, known[l] || D.loci[l].wild.male]); return { sex: 'male', ...formOf({ sex: 'male', known: Object.fromEntries(all), choices }) }; };
 const F1 = (birds, a, b) => ask({ action: 'f', birds, pairs: [[a, b]] })[0];
 const healthOf = (a, b, f = 0) => ask({ action: 'health', pairs: [[a, b, f]] })[0];
 const codes = list => list.map(x => (x.lineage ? x.lineage + ':' : '') + x.rule).join();
@@ -266,18 +271,15 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const cis = linkGot['cin-op cis'], trans = linkGot['cin-op trans'];
   const prob = g => two({ sex: 'male', genotype: g }, wildHen, oc);
   // 登録画面: 並べ方を選ぶと確定、不明なら未確定
-  const arr = G.phaseArrangements('Z_linked', B.linkedPairs({ cinnamon: cinC, opaline: opC }, 'Z_linked', 'male').pairs);
-  const label = i => B.phaseArrangementLabel('Z_linked', arr[i]);
-  const cisIdx = [0, 1].find(i => label(i).endsWith('/ +')), transIdx = 1 - cisIdx;
-  check(arr.length === 2 && cisIdx !== undefined, `applyPhase: two arrangements with one cis (${[0, 1].map(label)})`);
-  for (const [name, choice, expect] of [['cis', cisIdx, cis], ['trans', transIdx, trans]]) {
-    const g = B.applyPhase({ cinnamon: cinC, opaline: opC }, 'male', { Z_linked: choice });
-    const d = prob(g);
-    check(g.phase_known === true && !d.range && Math.abs(d.mean - expect) < 1e-9, `applyPhase ${name}: ${JSON.stringify(d)} (PHP ${expect})`);
+  const form = choice => maleForm({ cinnamon: cinC, opaline: opC }, { Z_linked: choice });
+  const labels = form(null).phases.Z_linked.labels, cisLabel = labels.find(l => l.endsWith('/ +')), transLabel = labels.find(l => l !== cisLabel);
+  check(labels.length === 2 && !!cisLabel, `BirdForm の相: cis が1つの2通りの並べ方（${labels}）`);
+  for (const [name, choice, expect] of [['cis', cisLabel, cis], ['trans', transLabel, trans]]) {
+    const { genotype: g, observed } = form(choice), d = two({ sex: 'male', genotype: g, observed }, wildHen, oc);
+    check(g.phase_known === true && !d.range && Math.abs(d.mean - expect) < 1e-9, `BirdForm の相 ${name}: ${JSON.stringify(d)} (PHP ${expect})`);
   }
-  const gu = B.applyPhase({ cinnamon: cinC, opaline: opC }, 'male', { Z_linked: null });
-  const du = prob(gu);
-  check(gu.phase_known === false && !!du.range && Math.abs(du.mean - (cis + trans) / 2) < 1e-9, `applyPhase unknown: ${JSON.stringify(du)}`);
+  const open = form(null), gu = open.genotype, du = two(open, wildHen, oc);
+  check(gu.phase_known === false && !!du.range && Math.abs(du.mean - (cis + trans) / 2) < 1e-9, `BirdForm の相が不明: ${JSON.stringify(du)}`);
   // 記録の移行: 旧形式（欄のキー op・cin）と旧い相の指定
   const legacy = phase => B.migrateBird({ sex: 'male', phase, observed: { baseColor: 'green' }, pedigree: {}, genotype: { cin: cinC, op: opC } });
   for (const [phase, expect, unknown] of [['cis_pld_cin', cis, false], ['trans_pld_cin', trans, false], ['independent', (cis + trans) / 2, true]]) {
@@ -608,7 +610,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
 // 12c0. 羽色だけで登録した組（全座位が「不明」）: 計画の確率が、交配計算（PHP）と全色で一致する。片方が出ると言い、もう片方が出ないと言わない
 {
   const B = ctx.$B, loci = Object.keys(D.loci), n = { all: 0, open: 0 };
-  const bird = (c, sex) => ({ sex, ...B.recordFromForm({}, loci, sex, c) });
+  const bird = (c, sex) => ({ sex, ...formOf({ sex, known: {}, unknown: loci, colour: c }) });
   for (const [c, mate, want] of consts.COLOUR_ONLY) {
     if (!D.targets[c]) continue;
     const got = two(bird(c, 'male'), bird(mate, 'female'), c).mean;
@@ -736,19 +738,18 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
       const base = { ...G.colorGenotype(t, 'male') };
       for (const l of need) base[l] = (l === need[i] || l === need[j]) ? G.carrier(l, homo(l)) : homo(l);
       const hen = { id: 'hen', sex: 'female', genotype: { ...G.colorGenotype(t, 'female') } };
-      const arr = G.phaseArrangements('Z_linked', B.linkedPairs(base, 'Z_linked', 'male').pairs);
-      const wild = l => (G.alleles(l, G.wildGenotype(l, 'male')) || [])[0];
-      const isCis = a => [0, 1].some(k => [need[i], need[j]].every(l => a.haps[k][l] !== wild(l)));
+      const labels = maleForm(base, {}).phases.Z_linked.labels;
+      const cis = labels.find(l => l.split(' / ').some(h => [need[i], need[j]].every(k => h.split('·').includes(G.mutantAlleles(k, homo(k))[0]))));
       const got = {};
-      for (const [name, choice] of [['cis', arr.findIndex(isCis)], ['trans', arr.findIndex(a => !isCis(a))], ['unknown', null]]) {
-        const male = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base }, 'male', { Z_linked: choice }) };
+      for (const [name, choice] of [['cis', cis], ['trans', labels.find(l => l !== cis)], ['unknown', null]]) {
+        const male = maleForm(base, { Z_linked: choice });
         const d = two(male, hen, t);
         got[name] = d.mean; cases++;
         check(!!d.range === (name === 'unknown'), `計画の相 ${t}（${need[i]}・${need[j]} が ${name}）: 確率の幅 ${d.range}`);
       }
-      check(arr.length === 2 && got.cis > got.trans && got.unknown > got.trans && got.unknown < got.cis, `計画の相 ${t}: cis ${got.cis}・不明 ${got.unknown}・trans ${got.trans} の順でない`);
+      check(labels.length === 2 && got.cis > got.trans && got.unknown > got.trans && got.unknown < got.cis, `計画の相 ${t}: cis ${got.cis}・不明 ${got.unknown}・trans ${got.trans} の順でない`);
       // 並べ方が1通りの個体（ヘテロが1座位だけ）には、幅を付けない
-      const one = { id: 'cock', sex: 'male', genotype: B.applyPhase({ ...base, [need[j]]: homo(need[j]) }, 'male', {}) };
+      const one = maleForm({ ...base, [need[j]]: homo(need[j]) }, {});
       check(two(one, hen, t).range === null, `計画の相 ${t}: ヘテロが1座位のオスに確率の幅`);
     }
   }

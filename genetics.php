@@ -4066,7 +4066,7 @@ class GeneticsCalculator
 
 
     /** 連鎖する組のハプロタイプの欄名と、記録上の相の印・入力の相の指定の鍵 */
-    private const LINKED_INPUT = [
+    public const LINKED_INPUT = [
         'Z_linked' => ['fields' => ['Z1', 'Z2'], 'flag' => 'phase_known', 'phase' => 'z_phase'],
         'autosomal_1' => ['fields' => ['chr1', 'chr2'], 'flag' => 'phase_known_autosomal_1', 'phase' => 'a1_phase'],
     ];
@@ -4282,7 +4282,7 @@ class GeneticsCalculator
                     $pairs[] = $al;
                 }
             }
-            $arrangements = $this->phaseArrangements($loci, $pairs);
+            $arrangements = self::phaseArrangements($loci, $pairs);
             if (count($arrangements) === 1 || $phaseKnown) {
                 $options = [[$arrangements[0][0], $arrangements[0][1], 1.0]];
             } else {
@@ -4525,7 +4525,7 @@ class GeneticsCalculator
      *   ただし見た目で遺伝子型が1つに決まる座位（メスの Z、ダークなど）は既知として使う（readRecord）。
      * ヘテロの座位が2つ以上ある組だけを返す。記録どうしが成り立たなければ consistent = false（確率は出さない）。
      *
-     * @return array [組 => ['loci' => [...], 'arrangements' => [['haps' => [染色体1, 染色体2], 'probability' => p], ...],
+     * @return array [組 => ['loci' => [...], 'arrangements' => [['haps' => [染色体1, 染色体2], 'label' => 表示, 'probability' => p], ...],
      *                       'informative' => bool, 'consistent' => bool, 'evidence' => ['parents' => n, 'children' => n]]]
      */
     public function phasePosterior(array $bird, ?array $sire, ?array $dam, array $children = []): array
@@ -4646,7 +4646,7 @@ class GeneticsCalculator
             $total = array_sum($scores);
             $arr = [];
             foreach ($options as $i => [$a, $b]) {
-                $arr[] = ['haps' => [$a, $b], 'probability' => $total > 0 ? $scores[$i] / $total : null];
+                $arr[] = ['haps' => [$a, $b], 'label' => BirdForm::phaseLabel([$a, $b]), 'probability' => $total > 0 ? $scores[$i] / $total : null];
             }
             $uniform = 1 / count($options);
             $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) > 1e-9)) > 0;
@@ -4758,7 +4758,7 @@ class GeneticsCalculator
      * 相の並べ方。$pairs は座位の順に [アレル, アレル]（伴性のメスは [アレル]）。ヘテロの座位のアレルを2本の染色体に
      * 振り分ける並べ方を、最初のヘテロの座位の向きを固定してすべて返す（各要素は [染色体1, 染色体2|null]）。
      */
-    private function phaseArrangements(array $loci, array $pairs): array
+    public static function phaseArrangements(array $loci, array $pairs): array
     {
         if (count($pairs[0]) === 1) {
             return [[array_combine($loci, array_map(fn($p) => $p[0], $pairs)), null]];
@@ -6784,5 +6784,182 @@ final class BreedingPlan
         $rest = array_slice($rows, 0, max(0, self::MIDDLE_PAIRS - 2 - ($f > 0 ? 1 : 0)));
         return ['pairs' => $show(array_merge([$first, $second], $rest)), 'finalF' => $f,
             'relatedness' => $f > 0 ? ['kind' => ['related', 'half_siblings', 'full_siblings'][$shared], 'f' => $f] : null];
+    }
+}
+
+/**
+ * BirdForm - 登録画面の入力から、保存する記録を作る（羽色と遺伝子型の照合・相の並べ方・相の推定）
+ *
+ * 画面（app.js）と CSV の取り込み（birds.js）は、入力を infer.php の form に送り、返った記録を保存するだけ。
+ */
+final class BirdForm
+{
+    private string $sex;
+    /** @var array<string, string> 入力した座位 → 遺伝子型（正規の表記） */
+    private array $known = [];
+    /** @var string[] 「不明」の座位 */
+    private array $unknown;
+    private string $colour;
+
+    /** @param array $in sex・known（座位 → 遺伝子型。入力した座位だけ）・unknown（「不明」の座位）・colour（色キー。空なら遺伝子型から導く） */
+    public function __construct(array $in)
+    {
+        $this->sex = ($in['sex'] ?? '') === 'female' ? 'female' : 'male';
+        foreach (is_array($in['known'] ?? null) ? $in['known'] : [] as $locus => $value) {
+            $canonical = is_string($value) ? (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$value]['canonical'] ?? null) : null;
+            if ($canonical === null || !in_array($canonical, AgapornisLoci::canonicalGenotypes($locus)[$this->sex], true)) throw new InvalidArgumentException('invalid genotype');
+            $this->known[$locus] = $canonical;
+        }
+        $this->unknown = array_values(array_intersect(array_keys(AgapornisLoci::LOCI), is_array($in['unknown'] ?? null) ? array_filter($in['unknown'], 'is_string') : []));
+        $this->colour = is_string($in['colour'] ?? null) ? $in['colour'] : '';
+    }
+
+    /**
+     * 保存する記録。不明の座位は野生型を仮に入れ、一覧に残す（記録を読む側は一覧で見分ける）。
+     * 羽色: 選んだならそれ（記録した遺伝子型と合わなければ reg_color_conflict）。選ばなければ遺伝子型から導く
+     * （不明の座位があると導けないので reg_color_required）。
+     * @return array ['genotype' => ..., 'observed' => ...] か ['error' => 符号]
+     */
+    public function record(): array
+    {
+        $genotype = $this->known;
+        foreach ($this->unknown as $l) $genotype[$l] = AgapornisLoci::wildGenotype($l, $this->sex);
+        $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = $this->unknown;
+        if ($this->colour === '') {
+            if ($this->unknown) return ['error' => 'reg_color_required'];
+            $flat = $this->overlay([], []);
+            $key = AgapornisLoci::findColorKey($flat) ?? '';
+            return ['genotype' => $genotype, 'observed' => ['baseColor' => $key, 'eyeColor' => AgapornisLoci::COLOR_DEFINITIONS[$key]['eye'] ?? 'black',
+                'darkness' => $this->darkness($flat), 'source' => 'genotype']];
+        }
+        $flat = $this->reading();
+        if ($flat === null) return ['error' => 'reg_color_conflict'];
+        // 濃さ欄（sf / df）は「利用者がダークの因子数を申告した」印。ダークを遺伝子型で入力したときだけ書く
+        return ['genotype' => $genotype, 'observed' => ['baseColor' => $this->colour, 'eyeColor' => AgapornisLoci::COLOR_DEFINITIONS[$this->colour]['eye'] ?? 'black',
+            'darkness' => isset($this->known['dark']) ? $this->darkness($flat) : 'none', 'source' => 'input']];
+    }
+
+    /**
+     * 選んだ羽色の遺伝子型（隠れたスプリットなし）に、入力した座位を重ねたもの。羽色が変わる入力なら null（スプリットは見た目を変えない）。
+     * 羽色がもう一方の読み方とも取れるとき（colourLookalikes: ダーク1因子のグリーン ↔ バイオレット1因子のグリーン）は、
+     * 入力したダーク・バイオレットがその読み方と合い、ほかの座位が羽色と合っていれば合っている
+     */
+    private function reading(): ?array
+    {
+        $data = AgapornisLoci::genotypeData();
+        $byColour = $data['byColor'][$this->colour][$this->sex] ?? null;
+        if ($byColour === null) return null;
+        $flat = $this->overlay($byColour, []);
+        if (AgapornisLoci::findColorKey($flat) === $this->colour) return $flat;
+        $reading = $data['colourLookalikes'][$this->colour] ?? null;
+        if ($reading === null) return null;
+        $others = $flat;
+        foreach ($reading as $l => $g) {
+            $others[$l] = $byColour[$l] ?? AgapornisLoci::wildGenotype($l, $this->sex);
+            if (isset($this->known[$l]) && $this->known[$l] !== AgapornisLoci::canonicalGenotype($l, $g)) return null;
+        }
+        return AgapornisLoci::findColorKey($others) === $this->colour ? $this->overlay($byColour, $reading) : null;
+    }
+
+    /** 全座位の遺伝子型: 入力した座位、読み方の座位、羽色の座位、野生型の順に採る */
+    private function overlay(array $byColour, array $reading): array
+    {
+        $flat = [];
+        foreach (array_keys(AgapornisLoci::LOCI) as $l) $flat[$l] = $this->known[$l] ?? $reading[$l] ?? $byColour[$l] ?? AgapornisLoci::wildGenotype($l, $this->sex);
+        return $flat;
+    }
+
+    private function darkness(array $flat): string
+    {
+        return AgapornisLoci::genotypeData()['darknessByDark'][$flat['dark']] ?? 'none';
+    }
+
+    /** 連鎖する組 → 相の並べ方（各要素は [染色体1, 染色体2|null]）。ヘテロが1座位以下なら1通り */
+    private function arrangements(): array
+    {
+        $data = AgapornisLoci::genotypeData(); $out = [];
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
+            $out[$group] = GeneticsCalculator::phaseArrangements($cfg['loci'], array_map(
+                fn($l) => $data['loci'][$l]['genotypes'][$this->known[$l] ?? AgapornisLoci::wildGenotype($l, $this->sex)]['alleles'], $cfg['loci']));
+        }
+        return $out;
+    }
+
+    /** 並べ方の表示で、選ぶときの名前でもある（各染色体が持つ変異アレル。無ければ +）。多い染色体を先に書く: cis は「a·b / +」、trans は「a / b」 */
+    public static function phaseLabel(array $haps): string
+    {
+        $loci = array_merge(...array_column(AgapornisLoci::LINKAGE_GROUPS, 'loci'));   // 記録に書かれた順ではなく、正本の座位の順
+        $mutants = array_map(fn($h) => array_values(array_filter(array_map(fn($l) => is_string($h[$l] ?? null) && $h[$l] !== AgapornisLoci::wildAllele($l) ? $h[$l] : null, $loci))), $haps);
+        usort($mutants, fn($a, $b) => count($b) - count($a) ?: strcmp(implode($a), implode($b)));
+        return implode(' / ', array_map(fn($m) => $m ? implode('·', $m) : '+', $mutants));
+    }
+
+    /**
+     * 相を選ぶ欄の中身。並べ方が2通り以上ある組だけ。
+     * selected は選ばれている並べ方（null は不明）: 利用者が選んだもの（choices。「不明」を選んだなら null）、
+     * 父・母と子の記録から1つに決まるもの（estimate は phasePosterior の答え）、保存済みの記録（stored）のハプロタイプが示すもの、の順。
+     * どれも、いまの入力の並べ方に無ければ採らない
+     */
+    public function phases(array $choices = [], array $stored = [], array $estimate = []): array
+    {
+        $out = [];
+        foreach ($this->arrangements() as $group => $arr) {
+            if (count($arr) < 2) continue;
+            $labels = array_map([self::class, 'phaseLabel'], $arr);
+            $row = ['loci' => AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], 'labels' => $labels, 'selected' => self::storedPhase($group, $stored)];
+            if (isset($estimate[$group])) {
+                ['consistent' => $consistent, 'informative' => $informative, 'arrangements' => $options] = $estimate[$group];
+                usort($options, fn($a, $b) => $b['probability'] <=> $a['probability']);
+                $row['estimate'] = ['consistent' => $consistent, 'informative' => $informative, 'fixed' => $informative && $options[0]['probability'] > 1 - 1e-9,
+                    'options' => array_map(fn($a) => [$a['label'], $a['probability']], $options)];
+                if ($row['estimate']['fixed']) $row['selected'] = $options[0]['label'];
+            }
+            if (array_key_exists($group, $choices) && ($choices[$group] === null || in_array($choices[$group], $labels, true))) $row['selected'] = $choices[$group];
+            if (!in_array($row['selected'], $labels, true)) $row['selected'] = null;
+            $out[$group] = $row;
+        }
+        return $out;
+    }
+
+    /** 保存済みの記録のハプロタイプが示す並べ方。無い・相が未確定なら null */
+    private static function storedPhase(string $group, array $stored): ?string
+    {
+        ['fields' => [$f1, $f2], 'flag' => $flag] = GeneticsCalculator::LINKED_INPUT[$group];
+        $haps = [$stored[$group][$f1] ?? null, $stored[$group][$f2] ?? null];
+        if (!is_array($haps[0]) || !is_array($haps[1]) || ($stored[$flag] ?? null) === false) return null;
+        return self::phaseLabel($haps);
+    }
+
+    /**
+     * 記録に、連鎖する組のハプロタイプと相の印を書き込む。$phases は phases() の答え。
+     * 不明の組には、推定に情報があれば並べ方ごとの確率も残す（交配計算と繁殖計画は、この確率で平均する）
+     */
+    public function withPhase(array $genotype, array $phases, array $estimate = []): array
+    {
+        $weights = [];
+        foreach ($this->arrangements() as $group => $arr) {
+            $pick = isset($phases[$group]) ? array_search($phases[$group]['selected'], $phases[$group]['labels'], true) : 0;
+            ['fields' => [$f1, $f2], 'flag' => $flag] = GeneticsCalculator::LINKED_INPUT[$group];
+            $genotype[$group] = [$f1 => $arr[(int)$pick][0], $f2 => $arr[(int)$pick][1]];
+            $genotype[$flag] = $pick !== false;
+            if ($pick === false && ($estimate[$group]['informative'] ?? false)) {
+                $weights[$group] = array_map(fn($a) => [$a['haps'][0], $a['haps'][1], $a['probability']], $estimate[$group]['arrangements']);
+            }
+        }
+        return $weights ? $genotype + [AgapornisLoci::RECORD_PHASE_WEIGHTS => $weights] : $genotype;
+    }
+
+    /**
+     * 1回の問い合わせの答え: 記録（相を書き込み済み）か、保存できない理由（error）と、相を選ぶ欄の中身
+     * @param array $kin sire・dam（記録か null）・children（[['bird' => 記録, 'mate' => 記録|null], ...]）
+     */
+    public function answer(array $choices, array $stored, array $kin): array
+    {
+        $record = $this->record();
+        $estimate = isset($record['error']) ? []
+            : (new GeneticsCalculator())->phasePosterior(['sex' => $this->sex, 'phenotype' => $record['observed'], 'genotype' => $record['genotype']], $kin['sire'], $kin['dam'], $kin['children']);
+        $phases = $this->phases($choices, $stored, $estimate);
+        if (!isset($record['error'])) $record['genotype'] = $this->withPhase($record['genotype'], $phases, $estimate);
+        return $record + ['phases' => $phases];
     }
 }

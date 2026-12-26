@@ -79,11 +79,6 @@ const GenoData = {
         return l.byAlleles[key] || null;
     },
 
-    /** ハプロタイプ {座位: アレル} の鍵（組の座位の順に | でつなぐ）。欠けたアレルは野生型 */
-    haplotypeKey(group, haplotype) {
-        return (this.linkageLoci(group) || []).map(l => (haplotype && haplotype[l]) || (this.alleles(l, this.wildGenotype(l, 'male')) || [])[0]).join('|');
-    },
-
     /** 連鎖する組の座位（LINKAGE_GROUPS の順）。group を省くと {組: [座位...]} */
     linkageLoci(group) {
         const d = this.data();

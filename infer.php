@@ -58,27 +58,32 @@ try {
     }
 
     // =========================================
-    // 連鎖の相の推定 API (action: phase)
-    // 入力: bird・sire・dam（記録: sex・phenotype・genotype）と children（[{bird, mate}]）。計算は GeneticsCalculator::phasePosterior
+    // 登録画面の入力 API (action: form): 羽色と遺伝子型の照合・相の並べ方・相の推定。計算は BirdForm
+    // 入力: items（[{sex, known, unknown, colour, choices, stored, sire, dam, children: [{bird, mate}]}]。CSV は多数、登録画面は1件）
     // =========================================
-    if ($action === 'phase') {
+    if ($action === 'form') {
         $rec = function ($b): ?array {
             if (!is_array($b)) return null;
-            $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
+            $ph = is_array($b['observed'] ?? null) ? $b['observed'] : [];
+            $text = fn($v): string => is_string($v) ? $v : '';
             return [
-                'sex' => (string)($b['sex'] ?? ''),
-                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'sex' => $text($b['sex'] ?? null),
+                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName($text($ph['baseColor'] ?? null)), 'darkness' => $text($ph['darkness'] ?? null)],
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
             ];
         };
-        $bird = $rec($input['bird'] ?? null);
-        if ($bird === null) throw new Exception('bird is required');
-        $children = [];
-        foreach (is_array($input['children'] ?? null) ? $input['children'] : [] as $c) {
-            if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null)];
+        $list = fn($v): array => is_array($v) ? $v : [];
+        $items = [];
+        foreach ($list($input['items'] ?? null) as $in) {
+            $in = $list($in);
+            $children = [];
+            foreach ($list($in['children'] ?? null) as $c) {
+                if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null)];
+            }
+            $items[] = (new BirdForm($in))->answer($list($in['choices'] ?? null), $list($in['stored'] ?? null),
+                ['sire' => $rec($in['sire'] ?? null), 'dam' => $rec($in['dam'] ?? null), 'children' => $children]);
         }
-        $groups = (new GeneticsCalculator())->phasePosterior($bird, $rec($input['sire'] ?? null), $rec($input['dam'] ?? null), $children);
-        echo json_encode(['success' => true, 'groups' => $groups], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

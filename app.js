@@ -285,6 +285,7 @@ document.addEventListener('click', e => {
 });
 
 function openBirdForm(birdId = null) {
+    formOpened++;
     currentEditBirdId = birdId;
     editedVersion = (birdId && BirdDB.getBird(birdId)?.updatedAt) || '';
     const modal = document.getElementById('birdModal');
@@ -296,10 +297,11 @@ function openBirdForm(birdId = null) {
     document.getElementById('birdBirthDate').max = PedigreeGenerator.localDate(new Date());   // まだ来ていない日は選べない
     updateParentSelectors();
     fillColourField();
+    phaseStored = null;
+    document.getElementById('phaseFields')?.replaceChildren();   // 前に開いた個体の相を残さない
     generateGenotypeFields();
-    phaseEstimate = null;
     // 親と羽色を変えたら相の推定をやり直す
-    ['birdSire', 'birdDam'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => { refreshPedigreeFields(); estimatePhase(); }; });
+    ['birdSire', 'birdDam'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => { refreshPedigreeFields(); refreshPhaseFields(); }; });
     
     if (birdId) {
         title.textContent = t('edit');
@@ -329,7 +331,8 @@ function openBirdForm(birdId = null) {
                     const el = document.getElementById('geno_' + config.key);
                     if (el) el.value = unknown.includes(config.source) ? '' : BirdDB.locusGenotype(bird.genotype, config.source, bird.sex);
                 });
-                refreshPhaseFields(currentPhaseChoices(bird.genotype, bird.sex));
+                phaseStored = bird.genotype;
+                refreshPhaseFields();
             }
             // 羽色の欄: 入力した羽色なら表示し、遺伝子型から導いた羽色なら「遺伝子型から導く」
             const colourEl = document.getElementById('birdColor');
@@ -339,7 +342,6 @@ function openBirdForm(birdId = null) {
         title.textContent = t('register');
         form.reset();
         generateGenotypeFields();   // 前に開いた個体の性別の選択肢を残さない
-        refreshPhaseFields({});
     }
     refreshPedigreeFields((birdId && BirdDB.getBird(birdId)?.pedigree) || BirdDB.createEmptyPedigree());
     
@@ -441,21 +443,22 @@ function registerOffspring(btn) {
         if (el && want && [...el.options].some(o => o.value === want)) el.value = want;
     });
     refreshPedigreeFields();
-    // 確定した相: 下書きのハプロタイプが、相の並べ方の何番目かを選ぶ
-    const genotype = formGenotype();
+    // 確定した相: 下書きのハプロタイプが示す並べ方を選ぶ
+    phaseStored = {};
     Object.entries(rec.haplotypes || {}).forEach(([group, haps]) => {
         const [f1, f2] = BirdDB.HAPLOTYPE_FIELDS[group] || [];
         if (!f1) return;
-        genotype[group] = { [f1]: haps[0], [f2]: haps[1] || null };
-        genotype[BirdDB.PHASE_FLAGS[group]] = true;
+        phaseStored[group] = { [f1]: haps[0], [f2]: haps[1] || null };
     });
-    refreshPhaseFields(currentPhaseChoices(genotype, d.sex));
+    refreshPhaseFields();
 }
 
 function closeBirdForm() {
     const modal = document.getElementById('birdModal');
     if (modal) { modal.classList.remove('active'); releaseModal(modal); }
     currentEditBirdId = null;
+    phaseAsk++;
+    formOpened++;
 }
 
 function generateGenotypeFields() {
@@ -519,155 +522,65 @@ function formUnknownLoci() {
     }).map(config => config.source);
 }
 
-/** 記録のハプロタイプが、相の並べ方の何番目にあたるか（相が未確定なら null） */
-function currentPhaseChoices(genotype, sex) {
-    const choices = {};
-    Object.keys(BirdDB.HAPLOTYPE_FIELDS).forEach(group => {
-        const [f1, f2] = BirdDB.HAPLOTYPE_FIELDS[group];
-        const store = (genotype || {})[group];
-        if (!store || !store[f1] || genotype[BirdDB.PHASE_FLAGS[group]] === false) { choices[group] = null; return; }
-        // 並べ方の番号は、相の欄（refreshPhaseFields）と同じ座位ごとの値から数える。座位の値をハプロタイプにだけ持つ記録
-        // （デモ・旧形式から移した記録）では、先に写さないと全座位が野生型に見え、確定した相が編集で「不明」に変わっていた
-        const base = { ...genotype };
-        (GenoData.linkageLoci(group) || []).forEach(l => { base[l] = BirdDB.locusGenotype(genotype, l, sex); });
-        delete base[group];
-        const { pairs } = BirdDB.linkedPairs(base, group, sex);
-        const key = h => GenoData.haplotypeKey(group, h);
-        const stored = [key(store[f1]), key(store[f2] || {})].sort().join('/');
-        const idx = GenoData.phaseArrangements(group, pairs).findIndex(a => a.haps.map(key).sort().join('/') === stored);
-        choices[group] = idx >= 0 ? idx : null;
-    });
-    return choices;
-}
-
-/**
- * 相の入力欄。連鎖する組でヘテロの座位が2つ以上あるときだけ、並べ方（各染色体が持つ変異アレル）を選ばせる。
- * 「不明」のまま保存すると、繁殖計画は並べ方の平均と幅を出す。
- */
-function refreshPhaseFields(selected) {
-    const container = document.getElementById('phaseFields');
-    if (!container) return;
-    const keep = selected || {}, marks = {};   // marks: 利用者が選んだ・推定が選んだ印（欄を作り直しても残す）
-    if (!selected) {
-        container.querySelectorAll('select[data-group]').forEach(el => { keep[el.dataset.group] = el.value === '' ? null : Number(el.value); marks[el.dataset.group] = { ...el.dataset }; });
-    }
-    const sex = document.getElementById('birdSex')?.value || 'male';
-    const genotype = formGenotype();
-    const lang = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
-    const html = Object.keys(BirdDB.HAPLOTYPE_FIELDS).map(group => {
-        const { pairs } = BirdDB.linkedPairs(genotype, group, sex);
-        if (!pairs[0] || pairs[0].length === 1) return '';
-        const arr = GenoData.phaseArrangements(group, pairs);
-        if (arr.length < 2) return '';
-        const loci = GenoData.linkageLoci(group);
-        const label = loci.map(l => (LOCI_MASTER[l]?.name || {})[lang] || l).join('–');
-        const sel = keep[group];
-        return `<div class="form-group">
-            <label class="form-label">${t('phase')}（${escapeHtml(label)}）</label>
-            <select data-group="${group}">
-                <option value=""${sel === null || sel === undefined ? ' selected' : ''}>${t('unknown')}</option>
-                ${arr.map((a, i) => `<option value="${i}"${sel === i ? ' selected' : ''}>${escapeHtml(BirdDB.phaseArrangementLabel(group, a))}</option>`).join('')}
-            </select>
-            <div class="phase-estimate" data-group="${group}" style="font-size:.8rem;color:var(--text-muted);margin-top:.25rem;"></div>
-        </div>`;
-    }).join('');
-    container.innerHTML = html;
-    linkLabels(container);
-    container.querySelectorAll('select[data-group]').forEach(sel => {
-        ['chosen', 'auto'].forEach(k => { if (marks[sel.dataset.group]?.[k]) sel.dataset[k] = '1'; });
-        sel.addEventListener('change', () => { sel.dataset.chosen = '1'; delete sel.dataset.auto; });
-    });
-    if (html) estimatePhase();
-}
-
 /** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
 async function askServer(body, wait = 20000) {
     const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) });
     return response.json();
 }
 
-/** 相の推定の結果（推定に使った入力の署名つき）。保存のときに、入力が変わっていなければ確率を記録に残す */
-let phaseEstimate = null;
+/** 相を選ぶ欄: 開いた個体の記録（ハプロタイプが示す相を、選ばれた状態で出す）と、最後の問い合わせの番号 */
+let phaseStored = null, phaseAsk = 0;
+/** 登録画面を開いた・閉じた回数（待つ間に画面が替わったかを見る）と、保存の答えを待っているか */
+let formOpened = 0, savingBird = false;
 
-/** 相の推定の要求（infer.php の phase）を JSON にしたもの: 登録画面の個体、選んだ父・母、編集中ならこの個体が親である子と相手 */
-function phaseRequestSignature(record, sex) {
-    const bird = { sex, phenotype: record.observed, genotype: record.genotype };
-    const sire = BirdDB.getBird(document.getElementById('birdSire')?.value || '');
-    const dam = BirdDB.getBird(document.getElementById('birdDam')?.value || '');
-    const children = [];
-    if (currentEditBirdId) {
-        BirdDB.getAllBirds().forEach(b => {
-            const ped = b.pedigree || {};
-            const s = ped.sire || (b.sire && b.sire.id), d = ped.dam || (b.dam && b.dam.id);
-            if (s === currentEditBirdId || d === currentEditBirdId) {
-                children.push({ bird: phaseRecordOf(b), mate: phaseRecordOf(BirdDB.getBird(s === currentEditBirdId ? d : s)) });
-            }
-        });
+/** 相を選ぶ欄で、利用者が選んだもの（組 → 並べ方の名前、「不明」は null） */
+function phaseChoices() {
+    return Object.fromEntries([...document.querySelectorAll('#phaseFields select[data-chosen]')].map(el => [el.dataset.group, el.value || null]));
+}
+
+/** 登録画面の入力（BirdDB.recordsFromForm に渡す形）。父・母と、編集中ならこの個体が親である子と相手は、相の推定に使う性別・羽色・遺伝子型だけ */
+function formRequest() {
+    const value = id => document.getElementById(id)?.value || '', rec = b => (b ? { sex: b.sex, observed: b.observed || {}, genotype: b.genotype || {} } : null);
+    const children = !currentEditBirdId ? [] : BirdDB.getAllBirds().flatMap(b => {
+        const s = b.pedigree?.sire || b.sire?.id, d = b.pedigree?.dam || b.dam?.id;
+        return s === currentEditBirdId || d === currentEditBirdId ? [{ bird: rec(b), mate: rec(BirdDB.getBird(s === currentEditBirdId ? d : s)) }] : [];
+    });
+    return { sex: value('birdSex') || 'male', known: formGenotype(), unknown: formUnknownLoci(), colour: value('birdColor'),
+        choices: phaseChoices(), stored: phaseStored, sire: rec(BirdDB.getBird(value('birdSire'))), dam: rec(BirdDB.getBird(value('birdDam'))), children };
+}
+
+/**
+ * 相の入力欄を、いまの入力に合わせて作り直す。並べ方・父母と子の記録からの推定・選ばれている相は、サーバー（genetics.php の BirdForm）が決める。
+ * 「不明」のまま保存すると、繁殖計画は並べ方の平均と幅を出す。
+ */
+async function refreshPhaseFields() {
+    const container = document.getElementById('phaseFields'), ask = ++phaseAsk;
+    if (!container) return;
+    await null;   // 続けて欄を直したとき（画面を開くときなど）は、最後の1回だけ聞く
+    if (ask !== phaseAsk) return;
+    // 連鎖する組の座位が2つ以上入力されていなければ、相は無い
+    const known = formGenotype();
+    let phases = {};
+    if (Object.values(GenoData.linkageLoci()).some(loci => loci.filter(l => known[l]).length > 1)) {
+        try { phases = (await BirdDB.recordsFromForm([formRequest()]))[0].phases; } catch (e) { /* 保存のときに、つながらないことを知らせる */ }
+        if (ask !== phaseAsk) return;   // 待つ間に、入力を変えた・別の個体を開いた: 前の答えは使わない
     }
-    return JSON.stringify({ action: 'phase', bird, sire: phaseRecordOf(sire), dam: phaseRecordOf(dam), children });
-}
-
-/** 推定に使う記録の形（性別・羽色・遺伝子型） */
-function phaseRecordOf(bird) {
-    return bird ? { sex: bird.sex, phenotype: bird.observed || {}, genotype: bird.genotype || {} } : null;
-}
-
-/**
- * 登録画面の個体の相（連鎖する組の並べ方）を、父・母と、この個体が親である子の記録から推定する（計算は infer.php の phase）。
- * 欄の下に並べ方ごとの確率を出す。1つに決まれば、欄が「不明」のときはその並べ方を選ぶ。
- */
-async function estimatePhase() {
-    const container = document.getElementById('phaseFields');
-    if (!container || !container.querySelector('select[data-group]')) return null;
-    const sex = document.getElementById('birdSex')?.value || 'male';
-    const record = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), sex, document.getElementById('birdColor')?.value || '');
-    if (record.error) return null;
-    const sig = phaseRequestSignature(record, sex);
-    let groups;
-    try {
-        groups = (await askServer(sig)).groups || {};
-    } catch (e) { return null; }
-    // 待つ間に、別の個体を開いた・入力を変えた: 前の入力の答えは使わず、いまの入力で推定し直す（以前は、別の個体の相が入って保存できた）
-    const nowSex = document.getElementById('birdSex')?.value || 'male';
-    const now = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), nowSex, document.getElementById('birdColor')?.value || '');
-    if (now.error || phaseRequestSignature(now, nowSex) !== sig) return document.querySelector('#birdModal.active') ? estimatePhase() : null;
-    phaseEstimate = { sig, groups };
-    const pct = p => (Math.round(p * 1000) / 10) + '%';
-    container.querySelectorAll('select[data-group]').forEach(sel => {
-        const group = sel.dataset.group, g = groups[group] || {}, out = container.querySelector(`.phase-estimate[data-group="${group}"]`);
-        if (!out) return;
-        // 前の推定で選んだ相は、根拠の親や子が替わったら取り消す（1つに決まれば、下でまた選ぶ）
-        if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }
-        if (g.consistent === false) { out.textContent = t('phase_estimate_conflict'); return; }
-        if (!g.informative) { out.textContent = ''; return; }
-        const { pairs } = BirdDB.linkedPairs(record.genotype, group, sex);
-        const arr = GenoData.phaseArrangements(group, pairs);
-        const key = (h1, h2) => [GenoData.haplotypeKey(group, h1), GenoData.haplotypeKey(group, h2 || {})].sort().join('/');
-        const rows = g.arrangements.map(a => ({ p: a.probability, i: arr.findIndex(x => key(x.haps[0], x.haps[1]) === key(a.haps[0], a.haps[1])) }))
-            .filter(r => r.i >= 0).sort((x, y) => y.p - x.p);
-        const fixed = rows.length && rows[0].p > 1 - 1e-9;
-        out.textContent = (fixed ? t('phase_estimate_fixed') : t('phase_estimate')) + ': '
-            + rows.map(r => `${BirdDB.phaseArrangementLabel(group, arr[r.i])} ${pct(r.p)}`).join(' / ');
-        // 親・子の記録から1つに決まる相は、この画面で利用者が選んだのでなければ、それに替える（以前は、親の取り違えを直しても前の親から決めた相が残った）
-        if (fixed && !sel.dataset.chosen) { sel.value = String(rows[0].i); sel.dataset.auto = '1'; }
-    });
-    return groups;
-}
-
-/**
- * 保存する記録に、相が「不明」の組の推定の確率を入れる（推定が入力と同じ状態で求めたもので、情報があるときだけ）。
- * 交配計算と繁殖計画は、相が不明な組の並べ方をこの確率で平均する。
- */
-function attachPhaseWeights(genotype, choices) {
-    const key = (GenoData.data() || {}).recordPhaseWeights;
-    delete genotype[key];
-    if (!phaseEstimate) return;
-    const weights = {};
-    Object.entries(phaseEstimate.groups || {}).forEach(([group, g]) => {
-        if (choices[group] !== null || !g.consistent || !g.informative) return;
-        weights[group] = g.arrangements.map(a => [a.haps[0], a.haps[1], a.probability]);
-    });
-    if (Object.keys(weights).length) genotype[key] = weights;
+    const chosen = phaseChoices(), focused = container.contains(document.activeElement) && document.activeElement.dataset.group;
+    const name = l => (LOCI_MASTER[l]?.name || {})[LANG === 'ja' ? 'ja' : 'en'] || l, pct = p => (Math.round(p * 1000) / 10) + '%';
+    container.innerHTML = Object.entries(phases).map(([group, g]) => {
+        const mine = group in chosen && (chosen[group] === null || g.labels.includes(chosen[group])), selected = mine ? chosen[group] : g.selected, e = g.estimate;
+        const note = !e ? '' : !e.consistent ? t('phase_estimate_conflict') : !e.informative ? ''
+            : t(e.fixed ? 'phase_estimate_fixed' : 'phase_estimate') + ': ' + e.options.map(([label, p]) => `${label} ${pct(p)}`).join(' / ');
+        return `<div class="form-group">
+            <label class="form-label">${t('phase')}（${escapeHtml(g.loci.map(name).join('–'))}）</label>
+            <select data-group="${group}"${mine ? ' data-chosen="1"' : ''}>
+                ${['', ...g.labels].map(l => `<option value="${escapeHtml(l)}"${l === (selected || '') ? ' selected' : ''}>${l ? escapeHtml(l) : t('unknown')}</option>`).join('')}
+            </select>
+            <div class="phase-estimate" data-group="${group}" style="font-size:.8rem;color:var(--text-muted);margin-top:.25rem;">${escapeHtml(note)}</div>
+        </div>`;
+    }).join('');
+    linkLabels(container);
+    container.querySelectorAll('select').forEach(sel => { sel.onchange = () => { sel.dataset.chosen = '1'; }; if (sel.dataset.group === focused) sel.focus(); });
 }
 
 /** 性別を変えたとき: 座位の欄を作り直し、羽色と、新しい性別の選択肢にある遺伝子型は残す（以前は入力が全部消えた） */
@@ -733,27 +646,6 @@ async function saveBird(event) {
         return;
     }
     
-    // 座位キーで保存し、連鎖する組のハプロタイプと相の印を書き込む（相の欄が「不明」なら未確定）。
-    // 「不明」の座位は一覧に残す。羽色は、選んだならそれ、「遺伝子型から導く」なら遺伝子型から（不明があれば羽色が要る）
-    const colour = document.getElementById('birdColor')?.value || '';
-    const record = BirdDB.recordFromForm(formGenotype(), formUnknownLoci(), sex, colour);
-    if (record.error) {
-        showToast(t(record.error), 'error');
-        // 登録画面は長いので、直す欄（羽色）まで動かす
-        const colourEl = document.getElementById('birdColor');
-        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }
-        return;
-    }
-    const genotype = record.genotype;
-    const phaseSig = phaseRequestSignature(record, sex);   // 相の推定と同じ入力か（ハプロタイプを書き込む前に取る）
-    const choices = {};
-    document.querySelectorAll('#phaseFields select[data-group]').forEach(el => {
-        choices[el.dataset.group] = el.value === '' ? null : Number(el.value);
-    });
-    BirdDB.applyPhase(genotype, sex, choices);
-    if (phaseEstimate && phaseEstimate.sig !== phaseSig) phaseEstimate = null;   // 推定の後に入力が変わった
-    attachPhaseWeights(genotype, choices);
-    
     const sireId = document.getElementById('birdSire').value;
     const damId = document.getElementById('birdDam').value;
 
@@ -770,8 +662,6 @@ async function saveBird(event) {
         sex,
         birthDate: document.getElementById('birdBirthDate').value,
         lineage: document.getElementById('birdLineage').value.trim(),
-        genotype,
-        observed: record.observed,
         notes: document.getElementById('birdNotes').value.trim(),
         inbreedingGen: Math.max(0, parseInt(document.getElementById('birdInbreedingGen').value, 10) || 0),
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
@@ -779,6 +669,25 @@ async function saveBird(event) {
         dam: parentRef(damId, 'dam'),
         pedigree
     };
+
+    // 記録（座位・羽色・相）はサーバー（genetics.php の BirdForm）が作る。「不明」の座位があれば羽色が要る
+    const screen = formOpened, button = event.submitter;
+    if (savingBird) return;
+    savingBird = true;
+    if (button) button.disabled = true;
+    let record;
+    try { [record] = await BirdDB.recordsFromForm([formRequest()]); }
+    catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+    finally { savingBird = false; if (button) button.disabled = false; }
+    if (screen !== formOpened) return;   // 待つ間に画面を閉じた・別の個体を開いた
+    if (record.error) {
+        showToast(t(record.error), 'error');
+        // 登録画面は長いので、直す欄（羽色）まで動かす
+        const colourEl = document.getElementById('birdColor');
+        if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }
+        return;
+    }
+    Object.assign(birdData, { genotype: record.genotype, observed: record.observed });
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
     let editing = currentEditBirdId;
@@ -904,7 +813,7 @@ async function importBirdDB(input) {
     try { bytes = await reading; } catch (e) { showToast(t('import_invalid'), 'error'); return; }
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
     catch (e) { text = new TextDecoder(LANG === 'ja' ? 'shift_jis' : 'windows-1252').decode(bytes); }
-    let result = /\.csv$/i.test(file.name) ? BirdDB.importCSV(text) : BirdDB.importJSON(text, 'merge');
+    let result = /\.csv$/i.test(file.name) ? await BirdDB.importCSV(text) : BirdDB.importJSON(text, 'merge');
     if (!result.success) { showToast(t('error') + ': ' + result.error, 'error'); return; }
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
     const added = result.count;

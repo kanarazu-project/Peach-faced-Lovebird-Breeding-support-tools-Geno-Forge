@@ -4745,6 +4745,52 @@ if ($runTests) {
             '目標に無い羽色' => $refused,
         ]);
     });
+    $reg('BirdForm: the record made from the registration form, and the phase', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI);
+        $wild = fn(string $sex) => array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci));
+        $kin = ['sire' => null, 'dam' => null, 'children' => []];
+        $form = fn(string $sex, array $known, string $colour = '', ?array $unknown = null) => new BirdForm(['sex' => $sex, 'known' => $known, 'colour' => $colour, 'unknown' => $unknown ?? array_values(array_diff($loci, array_keys($known)))]);
+        $seen = function (BirdForm $f) { $r = $f->record(); return $r['error'] ?? implode(' ', array_map('strval', $r['observed'])); };
+        $split = ['cinnamon' => '+cin', 'ino' => '+ino'] + $wild('male');
+        $ask = fn(array $choices = [], array $stored = [], array $more = []) => $form('male', $split)->answer($choices, $stored, $more + $kin);
+        $rec = fn(string $colour, string $sex) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => AgapornisLoci::genotypeData()['byColor'][$colour][$sex]];
+        $cis = 'cin·ino / +'; $trans = 'cin / ino'; $key = AgapornisLoci::RECORD_PHASE_WEIGHTS;
+        $z = fn(array $r) => $r['genotype']['Z_linked']; $haps = fn(array $h1, array $h2) => ['Z1' => $h1, 'Z2' => $h2];
+        $a = $haps(['ino' => 'ino', 'cinnamon' => 'cin'], ['cinnamon' => '+']); $sel = fn(array $r) => $r['phases']['Z_linked']['selected'];
+        $fixed = ['sire' => $rec('cinnamon_ino_green', 'male'), 'dam' => $rec('green', 'female')];
+        $near = $ask([], [], ['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => $ask(['Z_linked' => $cis])['genotype']]]);
+        $hen = $form('female', ['cinnamon' => 'cinW', 'ino' => 'inoW'] + $wild('female'))->answer([], [], $kin);
+        $refused = function (array $known, string $sex = 'male') { try { new BirdForm(['sex' => $sex, 'known' => $known]); return false; } catch (InvalidArgumentException $e) { return true; } };
+        $mixed = $form('male', ['parblue' => 'aq+'], 'green')->record()['genotype'];
+        return $bad([
+            '羽色だけ' => $seen($form('female', [], 'lutino')) === 'lutino red none input' && $form('female', [], 'lutino')->record()['genotype'] == $wild('female') + [AgapornisLoci::RECORD_UNKNOWN_LOCI => $loci],
+            '不明の座位は一覧に残し、入力した座位は正規の表記' => $mixed['parblue'] === '+aq' && $mixed[AgapornisLoci::RECORD_UNKNOWN_LOCI] === array_values(array_diff($loci, ['parblue'])),
+            '不明があるのに羽色が無い' => $seen($form('male', ['dark' => 'Dd'])) === 'reg_color_required',
+            '羽色を遺伝子型から導く' => $seen($form('male', ['dark' => 'DD', 'parblue' => 'aqaq'] + $wild('male'))) === 'aqua_olive black df genotype' && $seen($form('male', ['ino' => 'inoino'] + $wild('male'))) === 'lutino red none genotype',
+            '書かれなかった座位は野生型として導く' => $seen($form('male', [], '', [])) === 'green black none genotype',
+            '羽色と合わない・スプリットは合う・知らない羽色' => $seen($form('male', ['parblue' => 'aqaq'], 'green')) === 'reg_color_conflict' && $seen($form('male', ['parblue' => '+aq'], 'green')) === 'green black none input' && $seen($form('male', [], 'x')) === 'reg_color_conflict',
+            '濃さは、ダークを入力したときだけ' => $seen($form('male', [], 'darkgreen')) === 'darkgreen black none input' && $seen($form('male', ['dark' => 'Dd'], 'darkgreen')) === 'darkgreen black sf input',
+            'ダークグリーンのもう一方の読み方（バイオレット1因子）' => $seen($form('male', ['dark' => 'dd'], 'darkgreen')) === 'darkgreen black none input' && $seen($form('male', ['violet' => 'Vv'], 'darkgreen')) === 'darkgreen black none input'
+                && $seen($form('male', ['dark' => 'Dd', 'violet' => 'Vv'], 'darkgreen')) === 'reg_color_conflict' && $seen($form('male', ['dark' => 'dd', 'violet' => 'vv'], 'darkgreen')) === 'reg_color_conflict'
+                && $seen($form('male', ['dark' => 'dd', 'parblue' => 'aqaq'], 'darkgreen')) === 'reg_color_conflict',
+            '無効な遺伝子型・性別と両立しない遺伝子型・無い座位は断る' => $refused(['dark' => 'xx']) && $refused(['ino' => '+ino'], 'female') && $refused(['ino' => 'inoW']) && $refused(['zz' => '++']) && $refused(['dark' => ['Dd']]) && !$refused(['ino' => 'inoW'], 'female'),
+            '相の並べ方と、不明のときの記録' => $ask()['phases'] == ['Z_linked' => ['loci' => ['cinnamon', 'ino', 'opaline'], 'labels' => [$cis, $trans], 'selected' => null,
+                'estimate' => ['consistent' => true, 'informative' => false, 'fixed' => false, 'options' => [[$cis, 0.5], [$trans, 0.5]]]]]
+                && $ask()['genotype']['phase_known'] === false && !isset($ask()['genotype'][$key]) && $ask()['genotype']['phase_known_autosomal_1'] === true,
+            '選んだ相' => BirdForm::phaseLabel(array_values($z($ask(['Z_linked' => $cis])))) === $cis && BirdForm::phaseLabel(array_values($z($ask(['Z_linked' => $trans])))) === $trans && $ask(['Z_linked' => $trans])['genotype']['phase_known'] === true,
+            'いまの並べ方に無い名前は選ばない' => $sel($ask(['Z_linked' => 'op / +'])) === null && $sel($ask(['Z_linked' => 0])) === null,
+            '保存済みの相' => $sel($ask([], ['Z_linked' => $a])) === $cis && $sel($ask([], ['Z_linked' => $a, 'phase_known' => false])) === null && $sel($ask(['Z_linked' => null], ['Z_linked' => $a])) === null
+                && $sel($ask([], ['Z_linked' => $haps(['opaline' => 'op'], [])])) === null && $sel($ask([], ['Z_linked' => ['Z1' => $a['Z1'], 'Z2' => null]])) === null && $sel($ask([], ['Z_linked' => ['Z1' => null, 'Z2' => $a['Z1']]])) === null,
+            '親から1つに決まる相は、保存済みの相より先で、利用者の選択より後' => $sel($ask([], ['Z_linked' => $haps(['cinnamon' => 'cin'], ['ino' => 'ino'])], $fixed)) === $cis && $sel($ask(['Z_linked' => $trans], [], $fixed)) === $trans
+                && $ask([], [], $fixed)['phases']['Z_linked']['estimate']['fixed'] === true && !isset($ask([], [], $fixed)['genotype'][$key]),
+            '1つに決まらない推定は、確率の高い順に見せ、記録に残す' => $sel($near) === null && $near['phases']['Z_linked']['estimate']['options'][0] === [$cis, max(array_column($near['genotype'][$key]['Z_linked'], 2))]
+                && abs($near['phases']['Z_linked']['estimate']['options'][0][1] - 0.97) < 1e-9 && !$near['phases']['Z_linked']['estimate']['fixed'],
+            '相を「不明」と選んだら、決まる推定でも確率として残す' => array_column($ask(['Z_linked' => null], [], $fixed)['genotype'][$key]['Z_linked'], 2) == [1, 0],
+            'ダークとパーブルーだけがヘテロ' => array_map(fn($x) => $x['labels'], $form('male', ['dark' => 'Dd', 'parblue' => '+aq'] + $wild('male'))->answer([], [], $kin)['phases']) === ['autosomal_1' => ['D / aq', 'D·aq / +']],
+            'メスの Z は1本' => $hen['phases'] === [] && $z($hen) === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => null] && $hen['genotype']['phase_known'] === true,
+            '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
+        ]);
+    });
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();
         $greenMale = $est->estimate('male', 'green', 'black', 'none')['loci'];

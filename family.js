@@ -1266,7 +1266,7 @@ const FamilyMap = {
             if (!g.consistent) text = T.phase_estimate_conflict;
             else if (!g.informative) text = T.unknown;
             else text = g.arrangements.slice().sort((a, b) => b.probability - a.probability)
-                .map(a => `${BirdDB.phaseArrangementLabel(group, { haps: a.haps })} ${Math.round(a.probability * 1000) / 10}%`).join(' / ');
+                .map(a => `${a.label} ${Math.round(a.probability * 1000) / 10}%`).join(' / ');
             html += `<div class="fam-phase"><strong>${esc(T.phase)}${LANG === 'ja' ? `（${esc(label)}）` : ` (${esc(label)})`}:</strong> ${esc(text)}</div>`;
         });
         // 推定の結果は記録に入らない: 登録済みの個体なら、記録する画面へ進める

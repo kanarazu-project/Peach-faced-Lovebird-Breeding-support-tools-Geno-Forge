@@ -97,6 +97,12 @@ def record(i):
     return rng.choice([b] * 12 + JUNK)
 def ask_case():
     if rng.random() < 0.5: return {'action': 'pair', 'mode': rng.choice(['plan', 'fact', 'x', None]), 'sire': record(1), 'dam': record(2), 'birds': rng.choice([[record(i) for i in range(7)], 'x', None])}
+    if rng.random() < 0.3:
+        def geno(i): r = record(i); return r.get('genotype') if isinstance(r, dict) else r
+        good = lambda sex: {l: rng.choice([g for g in gs if g.endswith('W') == (sex == 'female' and any(x.endswith('W') for x in gs))]) for l, gs in rng.sample(list(V['loci'].items()), rng.randint(0, 14))}
+        side = lambda: rng.choice([record(1), record(2), None, 'x', []])
+        return {'action': 'form', 'items': rng.choice([[{'sex': sex, 'known': rng.choice([good(sex), good(sex), good(sex), geno(1)]), 'unknown': rng.choice([[], list(V['loci']), 'x', [['a']], None]), 'colour': rng.choice(V['colours'] * 3 + ['', 'x', None, ['a']]),
+            'choices': rng.choice([{}, {'Z_linked': None}, {'Z_linked': 'x'}, {'Z_linked': ['a']}, 'x']), 'stored': geno(2), 'sire': side(), 'dam': side(), 'children': rng.choice([[], 'x', [{'bird': side(), 'mate': side()}]])} for sex in rng.choices(['male', 'female', 'x', None], [5, 5, 1, 1], k=3)]] * 5 + ['x', [None], []])}
     return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}
 bad = collections.OrderedDict()
 # 組の評価と繁殖計画（infer.php）には、画面の項目とは別に N 件送る。壊れた値は success: false で返してよい。PHP のエラー・警告と、JSON でない答えは問題
@@ -210,7 +216,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
               else v = pick(opts);
               if (opts.includes(v)) { sel.value = v; sel.dispatchEvent(new Event('change')); }
             }
-            saveBird({ preventDefault() {} });
+            await saveBird({ preventDefault() {} });
             closeBirdForm && closeBirdForm();
           } else if (act === 'delete' && birds().length) {
             const b = pick(birds()), n = birds().length, deleting = deleteBird(b.id);

@@ -170,7 +170,7 @@ hm-ui-stale-inference	C25	bash scripts/browser-test --flow '待つ間に'	family
 hm-ui-save-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	        if (closed()) return;\n        if (geneticError)	        if (geneticError)	あとから家系図に加わる
 hm-ui-offline-silent	C25	bash scripts/browser-test --flow '待つ間に'	family.js	            showToast(T.fam_check_skipped, 'info');		確かめていないことを知らせない
 hm-ui-doubleclick-delete	C25	bash scripts/browser-test --flow '待つ間に'	index.php	if (e.detail > 1 &&	if (e.detail > 9 &&	確認を飛ばして消える
-hm-ui-stale-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (now.error || phaseRequestSignature(now, nowSex) !== sig)	if (false)	前の個体の相が入る
+hm-ui-stale-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (ask !== phaseAsk) return;   // 待つ間に、入力を変えた	// 待つ間に、入力を変えた	前の個体の相が入る
 hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }		親から決めた相が残る
 hm-ui-demo-family	C25	bash scripts/browser-test --flow 'デモの家系'	birds.js	`Demo ${family}`	`Demo family${family}`	が空（父
 hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	...(found || []).filter(b => !placed.has(b.dbId))		登録済みの兄弟が入らない
@@ -190,3 +190,6 @@ hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	guardian.js
 hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-js-calc-back	C13	bash scripts/rule-lint	planner.js	    /** 計画を立てられない理由の符号	    calculateTargetProbability(m, f) { return 0; },\n    /** 計画を立てられない理由の符号	\[js-no-genetic-calc\]
 hm-ui-pair-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	                if (closed()) return;\n	\n	捨てた母が、あとから家系図に入る
+hm-ui-form-after-close	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (screen !== formOpened) return;		閉じて捨てた個体が、あとから登録される
+hm-ui-form-names	C25	bash scripts/browser-test --flow '相の推定'	app.js	(b ? { sex: b.sex,	(b ? { name: b.name, sex: b.sex,	名前・コード・メモをサーバーへ送る
+hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (button) button.disabled = true;		もう一度押せる

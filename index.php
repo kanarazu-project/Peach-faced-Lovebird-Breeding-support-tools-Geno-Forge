@@ -819,7 +819,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <!-- 羽色の選択肢は app.js の fillColourField が入れる。眼の色・ダーク因子は、羽色と下の遺伝子型から決まる -->
                             <div class="form-group">
                                 <label class="form-label" for="birdColor"><?= t('reg_color') ?></label>
-                                <select id="birdColor" onchange="estimatePhase()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
+                                <select id="birdColor" onchange="refreshPhaseFields()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
                             </div>
                             
                             <h4 class="section-title"><?= t('parent_info') ?></h4>

@@ -95,3 +95,4 @@ f11e553a17	equivalent:使い回せるかの見分けだけが変わり、使い�
 b375a29ad9	equivalent:同じ個体どうしなら、どちらの並べ方でも同じ鍵になる	PairEvaluator::kinship: strcmp($a, $b) < 0 → <= 0
 19e8c0100c	equivalent:深さが同じ2羽は互いの祖先ではないので、どちらを親へ展開しても同じ値になる	PairEvaluator::kinship: $depth($a) >= $depth($b) → >
 73a3a8dba8	equivalent:連鎖する組は必ず2つとも掛けるので、両方の符号が負になって打ち消し合う	BreedingPlan::groupChance: $p += $q; → $p -= $q;
+77587d2219	equivalent:確率がちょうど 1 − 1e-9 になる並べ方は無い（組換え率から出る確率はこの幅に入らない）ので、等号の有無で結果は変わらない	BirdForm::phases: probability > 1 - 1e-9 → >=

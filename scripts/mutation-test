@@ -61,6 +61,7 @@ MUTANTS = [
     ('性別不明の子のメスだけの記録（inoW）を、オスとして読む側で捨てる（絞り込まない）', "if ($o['type'] === 'impossible') return 0.0;", "if ($o['type'] === 'impossible') return 1.0;", ['C5']),
     ('性別不明の子のホモ表記（オスの表記）を、メスとしても読む', "&& $sex !== (count($info['alleles']) === 1 ? 'female' : 'male')) return ['type' => 'impossible'];", "&& $sex === 'male' && count($info['alleles']) === 1) return ['type' => 'impossible'];", ['C5']),
     ('家系推定で、対象のいない側の記録の矛盾を見ない', "if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;", "", ['C9']),
+    ('登録の記録に、「不明」の座位の一覧を残さない（仮の野生型が、確かめた野生型に見える）', "$genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = $this->unknown;", "$genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = [];", ['C3']),
     ('「不明」の一覧を持つ記録で、値の書かれていない座位を野生型で埋める', "fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));", "fn($l) => in_array($l, $unknown, true)));", ['C3']),
     ('不明の座位をホモで埋めるとき、記録の相の確率を捨てる', "                $r = $this->collapsePhaseWeights($r, $group, $locus, $al[0]);\n", "", ['C6']),
     ('計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない', "        $scenario = $this->addLookalikeCautions($scenario);\n", "", ['C11']),

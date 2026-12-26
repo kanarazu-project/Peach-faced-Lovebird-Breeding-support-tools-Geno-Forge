@@ -1696,54 +1696,14 @@ const BirdDB = {
     },
 
     /**
-     * 登録画面の入力から記録を作る。known は座位 → 遺伝子型（入力した座位だけ）、unknown は「不明」の座位。
-     * 不明の座位は野生型を仮に入れ、一覧に残す（記録を読む側は一覧で見分ける）。
-     * 羽色: colour を選んだならそれ（記録した遺伝子型と合わなければ reg_color_conflict）。選ばなければ遺伝子型から導く
-     * （不明の座位があると導けないので reg_color_required）。
-     * @return {{genotype, observed}|{error}}
+     * 登録の入力（[{sex, known, unknown, colour, …}]）から、保存する記録を作る。羽色との照合・相は genetics.php の BirdForm（infer.php の form）が決める。
+     * つながらない・答えが読めないときは例外
+     * @return {Promise<Array<{genotype, observed, phases}|{error, phases}>>}
      */
-    recordFromForm(known, unknown, sex, colour) {
-        const d = GenoData.data() || {};
-        const s = sex === 'female' ? 'female' : 'male';
-        const loci = Object.keys(d.loci || {});
-        const genotype = {};
-        for (const [locus, value] of Object.entries(known || {})) genotype[locus] = GenoData.canonical(locus, value);
-        const list = [...new Set((unknown || []).filter(l => loci.includes(l)))];
-        list.forEach(l => { genotype[l] = GenoData.wildGenotype(l, s); });
-        genotype[d.recordUnknownLoci] = list;
-        if (!colour) {
-            if (list.length) return { error: 'reg_color_required' };
-            return { genotype, observed: this.observedFromGenotype(genotype, s) };
-        }
-        const def = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colour]) || null;
-        const byColour = GenoData.colorGenotype(colour, s);
-        if (!def || !byColour) return { error: 'reg_color_conflict' };
-        // 羽色の遺伝子型（隠れたスプリットなし）に、記録した座位を重ねても同じ羽色なら合っている（スプリットは見た目を変えない）。
-        // 羽色がもう一方の読み方とも取れるとき（GENOTYPE_DATA.colourLookalikes: ダーク1因子のグリーン ↔ バイオレット1因子のグリーン）は、
-        // 記録したダーク・バイオレットがその読み方と合い、ほかの座位が羽色と合っていれば合っている
-        const overlay = (extra) => {
-            const flat = {};
-            loci.forEach(l => { flat[l] = (extra || {})[l] || byColour[l] || GenoData.wildGenotype(l, s); });
-            Object.keys(known || {}).forEach(l => { flat[l] = genotype[l]; });
-            return flat;
-        };
-        let flat = overlay(null);
-        if (this.colorKeyOf(flat) !== colour) {
-            const reading = (d.colourLookalikes || {})[colour];
-            if (!reading) return { error: 'reg_color_conflict' };
-            const others = { ...flat };
-            Object.keys(reading).forEach(l => { others[l] = byColour[l] || GenoData.wildGenotype(l, s); });
-            const agrees = Object.keys(reading).every(l => !Object.prototype.hasOwnProperty.call(known || {}, l) || genotype[l] === GenoData.canonical(l, reading[l]));
-            if (!agrees || this.colorKeyOf(others) !== colour) return { error: 'reg_color_conflict' };
-            flat = overlay(reading);
-        }
-        return {
-            genotype,
-            // 濃さ欄（sf / df）は「利用者がダークの因子数を申告した」印。ダークを遺伝子型で入力したときだけ書く。ダークが不明なら 'none'
-            // （以前は色名から書き込み、ダークグリーンで登録した個体の「ダーク1因子かバイオレット1因子か」の紛れの扱いが外れていた）
-            observed: { baseColor: colour, eyeColor: def.eye || 'black',
-                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }
-        };
+    async recordsFromForm(items) {
+        const answer = items.length ? await askServer(JSON.stringify({ action: 'form', items }), 60000) : { success: true, items: [] };
+        if (!answer.success) throw new Error(answer.error);
+        return answer.items;
     },
 
     /**
@@ -1828,44 +1788,6 @@ const BirdDB = {
             return { pairs: loci.map(l => [store[f1][l] || wild(l), (store[f2] && store[f2][l]) || wild(l)]), known };
         }
         return { pairs, known };
-    },
-
-    /**
-     * 座位ごとの遺伝子型が入った genotype に、連鎖する組のハプロタイプと相の印を書き込む。
-     * choices[組] は GenoData.phaseArrangements の番号（相を選んだとき）か null（不明）。並べ方が1通りなら確定。
-     */
-    applyPhase(genotype, sex, choices = {}) {
-        for (const group of Object.keys(this.HAPLOTYPE_FIELDS)) {
-            const loci = GenoData.linkageLoci(group);
-            if (!loci) continue;
-            const base = { ...genotype };
-            delete base[group];
-            const { pairs } = this.linkedPairs(base, group, sex);
-            const [f1, f2] = this.HAPLOTYPE_FIELDS[group];
-            if (pairs[0] && pairs[0].length === 1) {
-                genotype[group] = { [f1]: Object.fromEntries(loci.map((l, i) => [l, pairs[i][0]])), [f2]: null };
-                genotype[this.PHASE_FLAGS[group]] = true;
-                continue;
-            }
-            const arr = GenoData.phaseArrangements(group, pairs);
-            const choice = choices[group];
-            const pick = (choice !== null && choice !== undefined && arr[choice]) ? arr[choice] : arr[0];
-            genotype[group] = { [f1]: pick.haps[0], [f2]: pick.haps[1] };
-            genotype[this.PHASE_FLAGS[group]] = arr.length === 1 || !!arr[choice];
-        }
-        return genotype;
-    },
-
-    /** 相の並べ方の表示（各染色体が持つ変異アレル。無ければ +） */
-    phaseArrangementLabel(group, arrangement) {
-        const loci = GenoData.linkageLoci(group) || [];
-        const wild = l => (GenoData.alleles(l, GenoData.wildGenotype(l, 'male')) || [])[0];
-        // 変異アレルの多い染色体を先に書く（cis は「a·b / +」、trans は「a / b」）
-        return arrangement.haps
-            .map(h => loci.filter(l => h[l] !== wild(l)).map(l => h[l]))
-            .sort((x, y) => y.length - x.length)
-            .map(mut => (mut.length ? mut.join('·') : '+'))
-            .join(' / ');
     },
 
     /**
@@ -2622,7 +2544,7 @@ const BirdDB = {
      * CSV の個体を足す（見本の CSV と、同じ言語で書き出した CSV を読む）。遺伝子型の欄は無いので、全座位を「不明」として記録する。
      * 登録済みの ID の行は足さない。名前・性別・羽色のどれかが読めない行は足さずに、行の番号を返す
      */
-    importCSV(text) {
+    async importCSV(text) {
         const T = window.T || {}, rows = this.parseCSV(text);
         const names = { id: 'id', name: 'name', code: 'code', sex: 'sex', birthdate: 'birthDate', lineage: 'lineage', basecolor: 'colour', phenotype: 'colour', eyecolor: 'eyeColor', darkness: 'darkness', notes: 'notes' };
         [['name', 'name'], ['code', 'code'], ['sex', 'sex'], ['birth_date', 'birthDate'], ['lineage', 'lineage'], ['reg_color', 'colour'], ['notes', 'notes']].forEach(([key, field]) => { if (T[key]) names[T[key].toLowerCase()] = field; });
@@ -2638,21 +2560,28 @@ const BirdDB = {
         const sexes = { ...Object.fromEntries(Object.entries(words.sexes).map(([k, v]) => [lower(k), v])), male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
         const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [];
         let count = 0, existing = 0;
+        const read = rows.slice(1).map((cells, i) => {
+            if (cells.every(c => c.trim() === '')) return null;
+            const row = { line: i + 2 };
+            columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim().replace(/^'(?='*[=+\-@\t\r])/, ''); });
+            const sex = own(sexes, lower(row.sex));
+            const colour = own(COLOR_MASTER, row.colour) ? row.colour : own(LABEL_TO_KEY, row.colour) || own(colourKeys, row.colour);
+            return { row, sex, colour, kind: row.name && sex && colour ? sex + ' ' + colour : '' };
+        }).filter(Boolean);
+        // 記録は性別と羽色だけで決まるので、組ごとに1回だけサーバーに聞く
+        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour }])), records = {};
+        try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
+        catch (e) { return { success: false, error: T.server_unreachable }; }
         const data = this.withSnapshot(() => {
             const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, ids = new Set(d.birds.map(b => b.id));
-            rows.slice(1).forEach((cells, i) => {
-                if (cells.every(c => c.trim() === '')) return;
-                const row = {};
-                columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim().replace(/^'(?='*[=+\-@\t\r])/, ''); });
+            read.forEach(({ row, sex, kind }) => {
                 if (row.id && ids.has(row.id)) { existing++; return; }
-                const sex = own(sexes, lower(row.sex));
-                const colour = own(COLOR_MASTER, row.colour) ? row.colour : own(LABEL_TO_KEY, row.colour) || own(colourKeys, row.colour);
-                const record = row.name && sex && colour ? this.recordFromForm({}, loci, sex, colour) : { error: true };
-                if (record.error) { skipped.push(i + 2); return; }
+                const record = structuredClone(own(records, kind) || { error: true });
+                if (record.error) { skipped.push(row.line); return; }
                 if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
                 if (['none', 'sf', 'df', 'unknown'].includes(row.darkness)) record.observed.darkness = row.darkness;
                 const birthDate = this.parseDate(row.birthDate);
-                if (row.birthDate && !birthDate) badDates.push(i + 2);
+                if (row.birthDate && !birthDate) badDates.push(row.line);
                 const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
                     birthDate,
                     genotype: record.genotype, observed: record.observed }, row.id || this.generateId());
