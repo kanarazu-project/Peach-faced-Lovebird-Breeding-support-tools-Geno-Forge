@@ -241,3 +241,7 @@ hm-ui-unrecorded	C25	bash scripts/browser-test --flow '言い切り'	genetics.ph
 hm-ui-pedigree-odd	C25	bash scripts/browser-test --flow 'ありえない'	app.js	loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old)	loopError	黙って登録する
 hm-ui-import-newer	C25	bash scripts/browser-test --flow '控えの読み込みと'	app.js	+ (result.newer ?	+ (0 ?	新しいことが出ない
 hm-ui-sex-restore	C25	bash scripts/browser-test --flow '性別の変更と'	app.js	else if (has((genotypeBySex[sex] || {})[id]) && !value) el.value	else if (false) el.value	.
+hm-ui-no-reason	C25	bash scripts/browser-test --flow '記号の見方'	index.php	<?php elseif ($rec !== null): ?>	<?php elseif (false): ?>	理由が出ない
+hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php	$percent(2 * $prob),	$percent($prob),	割合の分母が分からない
+hm-ui-notation-family	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML)	''	推論の結果に、記号の見方が無い
+hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}	return `⛔ ${this._t('health_danger', 'Danger')}	3世代続けても

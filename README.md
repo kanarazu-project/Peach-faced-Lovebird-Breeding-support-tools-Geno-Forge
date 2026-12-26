@@ -146,21 +146,21 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,146 lines)
+### File List (18 files, 31,158 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,515 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,536 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,457 | Debug test suite |
-| index.php | 1,974 | Main UI + JS constant injection |
+| debug_test.php | 5,468 | Debug test suite |
+| index.php | 1,986 | Main UI + JS constant injection |
 | birds.js | 2,316 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,507 | PathFinder i18n (11 languages) |
+| lang_pathfinder.php | 2,496 | PathFinder i18n (11 languages) |
 | planner.js | 586 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,081 | README i18n (11 languages) |
 | family.js | 1,646 | Family tree UI + Auto Populate |
-| lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,386 | Main application logic |
+| lang_guardian.php | 1,072 | Guardian i18n (11 languages) |
+| app.js | 1,387 | Main application logic |
 | pedigree.js | 475 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 391 | README page |
@@ -318,7 +318,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 
 **The colour table is exact even when the genotype list is cut** (`phenotypeTable()`, since 22 December 2026). It does not add up listed genotypes. Within each independent unit (the Z group, the dark–parblue group, every other locus) genotypes that look the same are merged first, and the merged classes are multiplied; loci hidden by INO are merged as well. Up to 3,000 colours × sex the page shows all of them; above that it shows the colours at or above 0.01%, each with its exact probability, and states the share left out (`omitted.phenotypeProbability`). Examples, both parents heterozygous at the same loci (Z loci: the cock only): 9 loci, all 1,296 colours × sex; 10 loci, all 2,592; 12 loci, 82.6% of the chicks; 14 loci, 48.2%. Before, colours were added up from the genotypes that survived the cut: at 10 loci 77–97% of the chicks were missing, and from about 12 loci the table was empty.
 
-**Full CSV export** (`phenotype_only`) uses the same table and contains every colour up to 90,000 colours × sex (62,208 for 14 loci with pallid, about 80 MB and 2 seconds); beyond that, the last line of the file gives the share left out. Before, it listed every genotype first and ran out of PHP's default 128 MB from 11 loci on. Probabilities below 0.01% are written with four significant digits instead of 0.0000.
+**Full CSV export** (`phenotype_only`) uses the same table and contains every colour up to 90,000 colours × sex (62,208 for 14 loci with pallid, about 80 MB and 2 seconds); beyond that, the last line of the file gives the share left out. Before, it listed every genotype first and ran out of PHP's default 128 MB from 11 loci on. Probabilities below 0.01% are written with four significant digits instead of 0.0000. The file has two percentage columns with the denominator in the heading: the share of all chicks (both sexes add up to 100%) and the share within that sex.
 
 Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Percentages are written by `GeneticsCalculator::displayPercent()` (and `BreedingPlanner._pct()` in the planner, checked against it by `scripts/js-check`): a probability above 0 that would round to 0.0 is shown as `<0.1%`, and one below 100 that would round to 100.0 as `>99.9%`, so rounding never says "impossible" or "certain" (before 20 December 2026 a 0.0488% chick was shown as 0.0%). Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
 
@@ -454,7 +454,9 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 **Unknown loci in a record (December 2026).** Every locus field in the registration form starts at "Unknown". The record keeps the list of unknown loci in `genotype.unknown_loci` (the field name is `AgapornisLoci::RECORD_UNKNOWN_LOCI`); a value outside the list, wild type included, is a recorded fact. The darkness field (single / double dark factor) is the breeder's statement, so registration writes it only when the dark locus was entered as a genotype; for a bird whose dark locus is unknown it stays `none`, and a stored `sf` / `df` on such a bird is not read as a statement (until 19 December 2026 registration filled it in from the colour name, which switched off the dark / violet look-alike handling: a bird registered as dark green gave 50% dark green instead of 25% dark green + 25% violet green, and family inference called it `Dd` for certain). A locus with no value anywhere in such a record is treated as unknown too, not as wild type (before 19 December 2026 the offspring calculator filled it with wild type: for a dark-green record with `dark` unknown and no `violet` field, the violet reading became plain green and the violet chicks disappeared). A bird with an unknown locus needs its colour as seen; the colour is checked against the recorded loci (a split does not change the colour, a different phenotype does) and saved as the observed colour. Family inference uses the recorded values and sends only the unknown loci to the colour observation. The offspring calculator fills unknown loci from the colour and says so (`record_unknown_loci`). Records without the list (made before this change, and the demo birds) keep their old meaning: a stored wild type is not known to be wild, so family inference does not use it as recorded. They are not migrated, because the stored values cannot tell which loci were entered. The bird list shows unknown loci as `?n`.
 
-**Registering offspring from a calculation (December 2026).** Each result card of the offspring calculator (one colour × one sex) has a "Register as a bird" button. It opens the registration form with the sex, the colour and the parents (when they were picked from the database). A locus is filled in when every chick in that card has the same genotype there; when the chicks differ (for example a green son that may or may not be split for ino), the locus is left "Unknown". A linkage group whose haplotypes are the same in every chick of the card gets its phase fixed. The draft is built in `GeneticsCalculator::offspringRecordTemplate()`, only when the page asks for it (`offspring_records`).
+**Registering offspring from a calculation (December 2026).** Each result card of the offspring calculator (one colour × one sex) has a "Register as a bird" button. It opens the registration form with the sex, the colour and the parents (when they were picked from the database). A locus is filled in when every chick in that card has the same genotype there; when the chicks differ (for example a green son that may or may not be split for ino), the locus is left "Unknown". A linkage group whose haplotypes are the same in every chick of the card gets its phase fixed. The draft is built in `GeneticsCalculator::offspringRecordTemplate()`, only when the page asks for it (`offspring_records`). A card whose colour is not in the colour table and whose genotype is partly open (for example pallid-ino) cannot be registered; since 27 December 2026 the card says so and names the open loci instead of only leaving the button out.
+
+**Key to the symbols (27 December 2026).** The results of the offspring calculator, the estimator and the family inference carry a fold-out "How to read the symbols" (`tqaq`, `dd`, `+W`, …). Its symbols, names and examples come from `AgapornisLoci::notation()`, which builds them from the locus table. The health check explains F below the figure.
 
 **Estimating the phase from relatives (December 2026).** When a linkage group of a bird has two or more heterozygous loci, `GeneticsCalculator::phasePosterior()` gives the probability of each arrangement from the records of its relatives. The parents give the prior: the sire's gametes (his own phase, or the average of his arrangements, with the recombination rates) and the dam's gametes (on Z, her single Z chromosome). Each offspring gives a likelihood: a daughter receives her sire's Z as it is; a son, or any chick for the autosomal group, must be made from one gamete of the bird and one of its mate. Loci that are unknown are left out of the comparison, except loci whose genotype the colour fixes (a hen's Z loci, the dark factor). Examples: a cinnamon-ino cock × green hen gives a split son in cis with probability 1; a cinnamon cock × lutino hen, trans with probability 1; a cock with two cinnamon-ino daughters and one green daughter is cis with 0.485³ / (0.485³ + 0.015³).
 
@@ -522,6 +524,8 @@ The 🧮 Inference Logic section explains the rules above in all 11 languages. U
 
 ## 🛡️ Health Assessment
 
+**One name per level (27 December 2026).** Every screen uses the same four words: *Breeding prohibited* (`critical`, exactly the pairs with `canBreed` = false), *High risk*, *Caution*, *Safe* (dictionary keys `risk_*`). Before, a prohibited pair was called "Critical", "Breeding not recommended" or "Breeding prohibited" depending on the place.
+
 **No pedigree is not "unrelated".** When a bird has no recorded parents, F cannot be known. The health check and the breeding plan then name the birds without a pedigree (`unrecorded` in the answer of `PairEvaluator::evaluate()` and of `BreedingPlan`) and do not call the pair safe. The number of consecutive generations of the same trait is counted from the recorded parents (`PairEvaluator::runsOf()`); the field on the page only raises it.
 
 **Wright's inbreeding coefficient (F)** of the planned offspring, i.e. the kinship coefficient of the sire and the dam (`PairEvaluator::inbreeding()` in `genetics.php`, the only place that computes it). The pedigree is the two birds' own pedigree fields (up to great-grandparents) joined with the records of every registered ancestor, as deep as the records go. If a bird in between is blank (an unknown sire whose parents are entered), an unnamed bird is placed there, so the grandparents still count; two unknown sires are treated as two different birds. A registered bird's own record takes precedence over the copy of its parents in a descendant's pedigree fields. Each common ancestor is counted once per path, a common ancestor's own inbreeding is included, and a pair where one bird is an ancestor of the other is counted. Reference values: full siblings 25%, half siblings 12.5%, first cousins 6.25%, parent × offspring 25%, grandparent × grandchild 12.5%. `scripts/js-check` compares the function with these values and, on random pedigrees, with the tabular method (numerator relationship matrix). Before December 2026 the function added one term per shared ancestor ID, so the ancestors of a common ancestor were counted again (full siblings with known grandparents came out above 25%), and the pairing health check always used F = 0.
@@ -553,7 +557,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 172 (PHP 149 + JS 23) |
+| Total Tests | 173 (PHP 150 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

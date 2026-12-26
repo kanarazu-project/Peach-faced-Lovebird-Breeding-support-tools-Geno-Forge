@@ -71,10 +71,10 @@ const HealthGuardian = {
         fallow: { name: 'Fallow', reason: 'Weakness due to melanin synthesis disorder', over: 'Weakness fixation risk',
             detail: 'Risk of weakness becoming fixed' }
     },
-    // v7.0: 翻訳対応 RISK_LEVELS
+    // 重さの呼び名はこの4つだけ（以前は同じ重さを「危険」「繁殖非推奨」「交配禁止」「繁殖禁止レベル」と呼んでいた）。critical は禁止（canBreed が false）と同じ
     get RISK_LEVELS() {
         return {
-            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', icon: '🚫', label: this._t('risk_critical', 'Critical') },
+            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', icon: '🚫', label: this._t('risk_critical', 'Breeding prohibited') },
             high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', icon: '⚠️', label: this._t('risk_high', 'High Risk') },
             moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', icon: '⚡', label: this._t('risk_moderate', 'Caution') },
             safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', icon: '✓', label: this._t('risk_safe', 'Safe') }
@@ -83,9 +83,9 @@ const HealthGuardian = {
 
     // v7.0: 翻訳対応サマリー
     _generateSummary(canBreed, riskLevel, blocks, warnings) {
-        if (!canBreed) return `⛔ ${this._t('summary_no_breed', 'Breeding not recommended')}: ${blocks[0].message}`;
+        if (!canBreed) return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}: ${blocks[0].message}`;
         if (riskLevel === 'high') return `⚠️ ${this._t('risk_high', 'High Risk')}: ${warnings[0].message}`;
-        if (riskLevel === 'moderate') return `⚡ ${this._t('summary_caution', 'Caution')}`;
+        if (riskLevel === 'moderate') return `⚡ ${this._t('risk_moderate', 'Caution')}`;
         return `✓ ${this._t('summary_safe', 'Health Risk: Low')}`;
     },
 

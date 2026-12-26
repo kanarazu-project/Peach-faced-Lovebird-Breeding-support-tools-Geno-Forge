@@ -55,6 +55,27 @@ final class AgapornisLoci
     ];
 
     /**
+     * 結果の近くに出す「記号の見方」の材料（index.php の renderNotation）。記号と例は LOCI から作るので、変異を足せば説明にも入る
+     * @return array ['alleles' => [変異アレルの記号 → 名前], 'wild' => [野生型アレルの記号, ...], 'sexLinked' => [伴性座位の名前, ...],
+     *                'pair' => [例の遺伝子型, [アレルの名前, ...]], 'hen' => [野生型の例, 変異の例]]
+     */
+    public static function notation(bool $isJa = true): array
+    {
+        $lang = $isJa ? 'ja' : 'en';
+        $alleles = []; $wild = []; $sexLinked = [];
+        foreach (self::LOCI as $locus => $cfg) {
+            $base = self::wildAllele($locus);
+            if (!in_array($base, $wild, true)) $wild[] = $base;
+            if ($cfg['sex_linked']) $sexLinked[] = $cfg['name'][$lang];
+            foreach (array_keys($cfg['alleles']) as $a) if ($a !== $base) $alleles[$a] = (self::ALLELE_NAMES[$locus][$a] ?? $cfg['name'])[$lang];
+        }
+        $pair = self::canonicalGenotype('parblue', 'aqtq');
+        return ['alleles' => $alleles, 'wild' => $wild, 'sexLinked' => $sexLinked,
+            'pair' => [$pair, array_map(fn($a) => $alleles[$a], self::splitGenotype('parblue', $pair))],
+            'hen' => [self::wildGenotype('ino', 'female'), self::canonicalGenotype('ino', 'inoW')]];
+    }
+
+    /**
      * GENOTYPE_OPTIONS - UI用遺伝型選択オプション（SSOT）
      *
      * 構造:

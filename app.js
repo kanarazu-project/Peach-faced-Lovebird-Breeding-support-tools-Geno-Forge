@@ -1174,6 +1174,7 @@ async function checkPairingHealth() {
     html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t('health_no_record')) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
     if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
     html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + (T.inbreeding_coefficient || 'Inbreeding Coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
+    html += `<div class="notation-f" style="font-size:.8rem;color:#a5b0bb;">${escapeHtml(t('notation_f'))}</div>`;
     if (unrecorded.length) html += `<div id="healthUnrecorded" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('health_unrecorded').replace('{names}', () => unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')))}</div>`;
     
     if (evaluation.blocks && evaluation.blocks.length > 0) {

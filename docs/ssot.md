@@ -104,6 +104,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | グリーン系のバイオレット | 出典（Compendium pp.551–555）で確認: 野生型のグリーンとは違って見えるが、ダーク1因子のグリーンとほとんど同じに見える。色の署名で別の色にする。逆推定は、「ただのグリーン」の見た目なら vv（バイオレットを持てばダークグリーンの見た目になるため。`AgapornisLoci::looksPlainGreen`、2026-12-20）、ダークグリーンに見える色は2通り、オリーブ・濃さ欄の申告あり・INO では結論しない | 解決（残りは上の「判断待ち」） |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
+解決済み（2026-12-27）: 記号の見方（tqaq・+W などの説明） → AgapornisLoci::notation が LOCI と ALLELE_NAMES から作り、index.php の renderNotation が配合結果・推定・家系推定の結果に出す。
 解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（親: 父の配偶子と組換え率・母の Z、子: 娘の Z・息子や常染色体の子の対）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のまま保存すると確率を genotype.phase_weights（AgapornisLoci::RECORD_PHASE_WEIGHTS）に残し、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
 解決済み（2026-12-07）: 計算結果からの個体登録 → 交配計算の結果の「見た目 × 性別」の組ごとに「個体として登録」（GeneticsCalculator::offspringRecordTemplate、offspring_records を頼んだときだけ作る）。組の子すべてで同じ座位は記録し、違う座位は「不明」。連鎖する組のハプロタイプが1つに決まれば相は確定。DB から選んだ親は父・母に入る。
 解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い旧い記録は移行しない（どの座位を入力したか記録から分からない）。

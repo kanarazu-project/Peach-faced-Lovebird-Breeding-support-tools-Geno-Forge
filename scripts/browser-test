@@ -205,6 +205,28 @@ const base = process.env.BASE, ng = [];
       must(n > 1, '計算結果が出ない');
       await lang(p, 'FR');
       must(await p.locator('.register-offspring').count() === n, '言語を替えると計算結果が消える'); },
+    '記号の見方・登録できない理由・割合の分母・フッター': async p => {
+      const url = 'index.php?action=calculate&f_mode=genotype&m_mode=genotype&f_parblue=tqaq&f_ino=pldino&f_opaline=%2Bop&m_ino=pldW';
+      await p.goto(new URL(url + '&lang=ja', p.url()).href); await ready(p);
+      const cards = await p.locator('#feasibility-result .offspring-grid > div').evaluateAll(x => x.map(d => [d.querySelectorAll('.register-offspring').length, d.querySelector('.register-offspring-no')?.textContent || '']));
+      must(cards.length && cards.every(([button, why]) => button ? !why : /登録できません: .*（.*パーブルー.*）/.test(why)) && cards.some(c => c[1]), '「個体として登録」が出ない子に、理由が出ない: ' + JSON.stringify(cards));
+      const key = p.locator('#feasibility-result .notation-help'); must(!await key.locator('ul').isVisible(), '記号の見方が、はじめから開いている');
+      await key.locator('summary').click(); must(await key.locator('ul').isVisible() && /tqaq = ターコイズ \+ アクア/.test(await key.innerText()) && /\+W = 変異なし/.test(await key.innerText()), '配合結果に、記号の見方が無い');
+      // 全件 CSV: 割合の分母を見出しに書き、画面と同じ2つを出す（子全体の和は 100%、性別ごとの和もそれぞれ 100%）
+      const csv = await saved(p, '[onclick^="downloadFullCSV"]'), rows = csv.trim().split('\n').map(l => l.match(/("[^"]*"|[^,]*)(,|$)/g).map(c => c.replace(/,$/, '').replace(/"/g, '')));
+      const sum = (i, sex) => Math.round(rows.slice(1).filter(r => !sex || r[0] === sex).reduce((a, r) => a + Number(r[i]), 0) * 100) / 100;
+      must(rows[0][3] === 'Share of all chicks, both sexes (%)' && rows[0][4] === 'Share within that sex (%)' && sum(3) === 100 && sum(4, 'Male') === 100 && sum(4, 'Female') === 100, '全件 CSV の割合の分母が分からない: ' + rows[0].join());
+      await p.goto(new URL('index.php?action=estimate&sex=female&est_baseColor=aqua&lang=ja', p.url()).href); await ready(p);
+      must(await p.isVisible('#estimator-result .notation-help summary'), '見た目からの推定に、記号の見方が無い');
+      // 家系推定の結果にも出る
+      await p.evaluate(() => showTab('family')); await p.click('#modeBtnDemo'); await ready(p); await p.evaluate(() => FamilyMap.loadDemoPedigree());
+      await p.click('[data-position=sire] .target-select-btn'); await p.click('#inferBtn'); await p.waitForSelector('#inferenceResult .locus-results'); must(await p.isVisible('#inferenceResult .notation-help summary'), '推論の結果に、記号の見方が無い');
+      // フッター: 日本語のほかの画面では、名前のほかに日本語の文を出さない
+      for (const l of ['en', 'de', 'fr', 'it', 'es', 'id', 'th', 'pt', 'nl', 'tl']) {
+        await p.goto(new URL('index.php?lang=' + l, p.url()).href); await ready(p); await p.click('.footer-credits summary');
+        const text = await p.evaluate(() => { const f = document.querySelector('footer').cloneNode(true); f.querySelectorAll('span[lang=ja]').forEach(x => x.remove()); return f.textContent; });
+        must(await p.locator('footer span[lang=ja]').count() === 6 && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(text), 'フッターに日本語の文が残る（' + l + '）: ' + text.trim().slice(0, 80));
+      } },
     '配合結果（登録した個体）': async p => {
       await register(p, 'S', 'male', 'lutino'); await register(p, 'D', 'female', 'green'); await at(p, 'feasibility');
       for (const x of ['f', 'm']) { await p.click(`input[name=${x}_mode][value=fromdb]`); await p.selectOption(`#${x}_db_select`, { index: 1 }); }
@@ -356,7 +378,7 @@ const base = process.env.BASE, ng = [];
       const first = await health(m0, f0);
       must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0, ♀ F0/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
       const third = await health(m2, f2);
-      must(/危険/.test(third) && /系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
+      must(/🚫 繁殖禁止/.test(third) && /⛔ 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
       // 目標を替えたら前の計画だと示す。ほかの画面の計算・言語の切り替えのあとも、選択と結果が残る
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.evaluate(() => runPlanner());
       const plan = () => p.innerText('#plannerResult');

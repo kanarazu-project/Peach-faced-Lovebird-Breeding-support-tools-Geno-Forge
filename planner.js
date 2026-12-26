@@ -110,7 +110,7 @@ const BreedingPlanner = {
     _recommendation(p, canBreed, cautions) {
         const possible = '✓ ' + this._t('bp_possible', 'Possible');
         // 健康評価で注意の付く組を「最適」とは言わない
-        let text = !canBreed ? '🚫 ' + this._t('bp_breeding_prohibited', 'Breeding prohibited')
+        let text = !canBreed ? '🚫 ' + this._t('risk_critical', 'Breeding prohibited')
             : p.probability >= 0.5 && !cautions.length ? '🌟 ' + this._t('bp_optimal_pair', 'Optimal pair') : possible;
         const names = loci => loci.map(l => this._locusName(l)).join(', ');
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）

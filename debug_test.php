@@ -4765,6 +4765,17 @@ if ($runTests) {
             '野生型アレルは隠した変異に数えず、記録の無い座位は一部として挙げる' => GeneticsCalculator::hiddenCarriers(['splits' => ['+', 'op']]) === ['all' => [], 'some' => [['opaline', 'op']]],
         ]);
     });
+    $reg('Notation: the key to the symbols names every allele of every locus', function () use ($bad) {
+        $n = AgapornisLoci::notation(true); $en = AgapornisLoci::notation(false);
+        $mutant = [];
+        foreach (AgapornisLoci::LOCI as $l => $c) foreach (array_keys($c['alleles']) as $a) if ($a !== AgapornisLoci::wildAllele($l)) $mutant[] = (string)$a;
+        return $bad([
+            '変異アレルが1つも欠けず、記号が重ならない' => array_map('strval', array_keys($n['alleles'])) === $mutant && count($mutant) === 16,
+            '1つの座位に変異が2つあれば、座位でなくアレルの名前' => [$n['alleles']['tq'], $n['alleles']['aq'], $n['alleles']['pld'], $en['alleles']['cin']] === ['ターコイズ', 'アクア', 'パリッド', 'Cinnamon'],
+            '野生型の記号と、伴性の座位' => $n['wild'] === ['+', 'd', 'v'] && $en['sexLinked'] === ['INO', 'Opaline', 'Cinnamon'],
+            '例' => $en['pair'] === ['tqaq', ['Turquoise', 'Aqua']] && $n['hen'] === ['+W', 'inoW'],
+        ]);
+    });
     $reg('BreedingPlan: chances, order and what is missing, worked out by hand', function () use ($bad, $bird, $of) {
         $plan = fn(string $target, array $birds) => (new BreedingPlan($birds, $target))->make();
         $list = fn(array $p) => array_map(fn($x) => $x['male'] . '×' . $x['female'] . ' ' . ($x['percent'] ?? '-') . ($x['range'] ? '(' . implode('–', $x['range']) . ')' : ''), $p['pairs']);

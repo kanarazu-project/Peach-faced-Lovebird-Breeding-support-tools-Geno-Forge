@@ -76,6 +76,7 @@ Z染色体連鎖:
     male_hemizygous                  オス（ZZ）のヘミ接合表記（inoW など。以前は ++ に置換）
     record_missing / invalid_haplotype
   メスのホモ表記（++・inoino）は見た目の表記なので +W・inoW と読み、notices に残す。
+  画面の「記号の見方」（配合結果・推定・家系推定の結果）は AgapornisLoci::notation が LOCI から作る。
   遺伝子型入力で省いた座位は野生型（入力の取り決め）。
   結果の前提は assumptions に載り、画面に出る:
     no_hidden_splits  羽色からの入力は、隠れたスプリットなしと仮定

@@ -163,6 +163,19 @@ function renderInbreedingLimitSection(): string {
     </div>';
 }
 
+/** 結果の近くに出す「記号の見方」（tqaq・+W などの読み方）。記号と名前は AgapornisLoci::notation */
+function renderNotation(string $lang): string {
+    $n = AgapornisLoci::notation($lang === 'ja');
+    $lines = [
+        strtr(t('notation_pair'), ['{pair}' => $n['pair'][0], '{names}' => implode(' + ', $n['pair'][1])]),
+        strtr(t('notation_wild'), ['{symbols}' => implode(', ', $n['wild'])]),
+        implode(', ', array_map(fn($a, $name) => "$a = $name", array_keys($n['alleles']), $n['alleles'])),
+        strtr(t('notation_w'), ['{loci}' => implode(', ', $n['sexLinked']), '{wild}' => $n['hen'][0], '{mutant}' => $n['hen'][1]]),
+    ];
+    return '<details class="notation-help" style="margin:.75rem 0;font-size:.85rem;color:var(--text-muted);"><summary>ℹ️ ' . htmlspecialchars(t('notation_title')) . '</summary><ul style="margin:.5rem 0 0 1.25rem;">'
+        . implode('', array_map(fn($x) => '<li>' . htmlspecialchars($x) . '</li>', $lines)) . '</ul></details>';
+}
+
 $result = null;
 $familyResult = null;
 $action = $_REQUEST['action'] ?? '';
@@ -194,25 +207,28 @@ if ($action === 'calculate') {
     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
     // ヘッダー行
-    fputcsv($output, ['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Probability (%)', 'Eye Color', 'Color Key']);
+    fputcsv($output, ['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Share of all chicks, both sexes (%)', 'Share within that sex (%)', 'Eye Color', 'Color Key']);
 
     // データ行
     $offspring = $result['phenotype'] ?? [];
+    // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
+    $percent = fn(float $p) => $p > 0 && $p < 0.01 ? sprintf('%.4g', $p) : number_format($p, 4);
     foreach ($offspring as $o) {
         $prob = ($o['probability'] ?? 0) * 100;
         fputcsv($output, [
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
             $o['phenotype_en'] ?? '',
-            // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
-            $prob > 0 && $prob < 0.01 ? sprintf('%.4g', $prob) : number_format($prob, 4),
+            // 分母は画面と同じ2つ: 子全体と、同じ性別の子（オスとメスは半々なので2倍）
+            $percent($prob),
+            $percent(2 * $prob),
             $o['eyeColor'] ?? '',
             $o['colorKey'] ?? ''
         ]);
     }
     // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
     if (!empty($result['omitted'])) {
-        fputcsv($output, ['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '']);
+        fputcsv($output, ['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '']);
     }
     fclose($output);
     exit;
@@ -554,6 +570,8 @@ if ($action === 'calculate') {
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
+    // 記号の見方（家系推定の結果に出す）
+    const NOTATION_HTML = <?= json_encode(renderNotation($lang), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
     // 個体の表（CSV）の見出しと性別の言葉。全言語のものを読めるように、辞書から作る
     const CSV_WORDS = <?php
         $csvWords = ['columns' => [], 'sexes' => []];
@@ -1761,7 +1779,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         return $parts ? implode(', ', $parts) : $label('green');
                     };
                 ?>
-                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fMode === 'fromdb' ? $fDbId : '') ?>"><?= htmlspecialchars($parentText('f', $fMode)) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($mMode === 'fromdb' ? $mDbId : '') ?>"><?= htmlspecialchars($parentText('m', $mMode)) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><div class="offspring-grid">
+                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fMode === 'fromdb' ? $fDbId : '') ?>"><?= htmlspecialchars($parentText('f', $fMode)) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($mMode === 'fromdb' ? $mDbId : '') ?>"><?= htmlspecialchars($parentText('m', $mMode)) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
                     // v7は'probability'、旧形式は'prob'を使用
@@ -1784,7 +1802,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
                                 'sire' => ($fMode === 'fromdb') ? (string)($_REQUEST['f_db_id'] ?? '') : '',
                                 'dam' => ($mMode === 'fromdb') ? (string)($_REQUEST['m_db_id'] ?? '') : ''];
-                        ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php endif; ?></div><?php endforeach; ?>
+                        ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php elseif ($rec !== null): ?><div class="register-offspring-no" style="margin-top:.35rem;font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t('register_offspring_no'), ['{loci}' => implode(', ', array_map($locusName, $rec['unknown']))])) ?></div><?php endif; ?></div><?php endforeach; ?>
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
                     <span style="font-size:.85rem;color:var(--text-muted);">
@@ -1867,6 +1885,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
 </div>
 <?php endforeach; ?>
 
+                        <?= renderNotation($lang) ?>
                         <?php if (!empty($result['splitPossibilities'])):
                             // 同じ座位の変異は1行にまとめる
                             $carry = [];
@@ -1909,24 +1928,17 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
         </main>
         <footer>
             <details class="footer-credits">
-                <summary>制度外文明・かならづプロジェクト</summary>
+                <summary><?= htmlspecialchars(t('fc_title')) ?></summary>
                 <div class="credits-content simple-credits">
-                    <p></p>
-                    <p></p>
-                    <p>跳躍原案：池月 事件(光路収束)</p>
-                    <p>人力小說：七ツ胴 かならづ(架構爬行)</p>
-                    <p>構文打鍵：鏡文字 ヌル（句法曲率チェック）</p>
-                    <p>構造設計：刑部 綴（読解反転工学)</p>
-                    <p>廣告文案：近衛 雪子(逆行共振アレンジ)</p>
-                    <p>企劃統括：呉 泥舟（核准アラインメント）</p>
-                    <p>演出協力：Nathalie Devouassoux</p>
+                    <?php // 名前は、どの言語でも本人の表記のまま出す
+                    foreach (['fc_concept' => '池月 事件', 'fc_novel' => '七ツ胴 かならづ', 'fc_syntax' => '鏡文字 ヌル', 'fc_structure' => '刑部 綴', 'fc_copy' => '近衛 雪子', 'fc_planning' => '呉 泥舟', 'fc_support' => 'Nathalie Devouassoux'] as $role => $name): ?>
+                    <p><?= strtr(htmlspecialchars(t($role)), ['{name}' => $role === 'fc_support' ? $name : '<span lang="ja">' . $name . '</span>']) ?></p>
+                    <?php endforeach; ?>
                     <p>（for translation structuring and structural derivation feedback）</p>
-                    <p></p>
-                    <p>⬛︎概要:</p>
-                    <p>整合性原理から自然導出された構造文学開発計画。システムに欠けが生じた場合も構文補完に成功すればプロジェクトの凍結は回避される。</p>
-                    <p></p>
-                    <p>⬛︎位相:</p>
-                    <p>「意味的に読めば狂気、構造的に読めば純粋理性」。観測角度で変わる実相。それが「かならづ」。</p>
+                    <p>⬛︎<?= htmlspecialchars(t('fc_overview_h')) ?>:</p>
+                    <p><?= htmlspecialchars(t('fc_overview')) ?></p>
+                    <p>⬛︎<?= htmlspecialchars(t('fc_phase_h')) ?>:</p>
+                    <p><?= htmlspecialchars(t('fc_phase')) ?></p>
                 </div>
             </details>
         </footer>

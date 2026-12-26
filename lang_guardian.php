@@ -34,7 +34,7 @@ $guardian_translations = [
     'hg_general_reason' => '活力低下',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => '危険',
+    'risk_critical' => '繁殖禁止',
     'risk_high' => '高リスク',
     'risk_moderate' => '注意',
     'risk_safe' => '安全',
@@ -66,7 +66,7 @@ $guardian_translations = [
     'dark_df_action' => 'SF/ライト個体の導入を推奨',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => '近交係数 F={f}% - 繁殖禁止レベル',
+    'f_critical_message' => '近交係数 F={f}% - 繁殖禁止',
     'f_critical_detail' => '親子または全兄弟間に相当',
     'f_critical_action' => '完全に異なる血統の個体を導入してください',
     'f_high_message' => '近交係数 F={f}% - 高リスク',
@@ -88,8 +88,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ 繁殖非推奨: {msg}',
-    'summary_no_breed' => '繁殖非推奨',
-    'summary_caution' => '注意',
     'summary_high' => '⚠️ 高リスク: {msg}',
     'summary_moderate' => '⚡ 注意事項あり',
     'summary_safe' => '健康リスク: 低',
@@ -131,7 +129,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Decreased vitality',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Critical',
+    'risk_critical' => 'Breeding prohibited',
     'risk_high' => 'High Risk',
     'risk_moderate' => 'Caution',
     'risk_safe' => 'Safe',
@@ -163,7 +161,7 @@ $guardian_translations = [
     'dark_df_action' => 'Recommend introducing SF/Light birds',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Inbreeding coefficient F={f}% - Breeding prohibited level',
+    'f_critical_message' => 'Inbreeding coefficient F={f}% - breeding prohibited',
     'f_critical_detail' => 'Equivalent to parent-child or full siblings',
     'f_critical_action' => 'Please introduce birds from completely different bloodline',
     'f_high_message' => 'Inbreeding coefficient F={f}% - High risk',
@@ -185,8 +183,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ Breeding not recommended: {msg}',
-    'summary_no_breed' => 'Breeding not recommended',
-    'summary_caution' => 'Caution',
     'summary_high' => '⚠️ High risk: {msg}',
     'summary_moderate' => '⚡ Caution required',
     'summary_safe' => 'Health risk: Low',
@@ -228,7 +224,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Verminderte Vitalität',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Kritisch',
+    'risk_critical' => 'Zucht verboten',
     'risk_high' => 'Hohes Risiko',
     'risk_moderate' => 'Vorsicht',
     'risk_safe' => 'Sicher',
@@ -260,7 +256,7 @@ $guardian_translations = [
     'dark_df_action' => 'Einführung von SF- oder hellen Vögeln empfohlen',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Inzuchtkoeffizient F={f}% - Zuchtverbot',
+    'f_critical_message' => 'Inzuchtkoeffizient F={f}% - Zucht verboten',
     'f_critical_detail' => 'Entspricht Eltern-Kind oder Vollgeschwistern',
     'f_critical_action' => 'Bitte führen Sie Vögel aus völlig anderer Blutlinie ein',
     'f_high_message' => 'Inzuchtkoeffizient F={f}% - Hohes Risiko',
@@ -282,8 +278,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ Zucht nicht empfohlen: {msg}',
-    'summary_no_breed' => 'Zucht nicht empfohlen',
-    'summary_caution' => 'Vorsicht',
     'summary_high' => '⚠️ Hohes Risiko: {msg}',
     'summary_moderate' => '⚡ Vorsicht erforderlich',
     'summary_safe' => 'Gesundheitsrisiko: Niedrig',
@@ -325,7 +319,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Diminution de la vitalité',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Critique',
+    'risk_critical' => 'Élevage interdit',
     'risk_high' => 'Risque élevé',
     'risk_moderate' => 'Prudence',
     'risk_safe' => 'Sûr',
@@ -357,7 +351,7 @@ $guardian_translations = [
     'dark_df_action' => 'Recommandé d\'introduire des oiseaux SF/Clair',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Coefficient de consanguinité F={f}% - Niveau d\'interdiction de reproduction',
+    'f_critical_message' => 'Coefficient de consanguinité F={f}% - élevage interdit',
     'f_critical_detail' => 'Équivalent à parent-enfant ou pleins frères/sœurs',
     'f_critical_action' => 'Veuillez introduire des oiseaux d\'une lignée complètement différente',
     'f_high_message' => 'Coefficient de consanguinité F={f}% - Risque élevé',
@@ -379,8 +373,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ Élevage non recommandé: {msg}',
-    'summary_no_breed' => 'Élevage non recommandé',
-    'summary_caution' => 'Prudence',
     'summary_high' => '⚠️ Risque élevé: {msg}',
     'summary_moderate' => '⚡ Prudence requise',
     'summary_safe' => 'Risque santé: Faible',
@@ -422,7 +414,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Diminuzione della vitalità',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Critico',
+    'risk_critical' => 'Allevamento vietato',
     'risk_high' => 'Alto rischio',
     'risk_moderate' => 'Cautela',
     'risk_safe' => 'Sicuro',
@@ -454,7 +446,7 @@ $guardian_translations = [
     'dark_df_action' => 'Raccomandato introdurre uccelli SF/Chiaro',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Coefficiente consanguineità F={f}% - Livello di divieto riproduzione',
+    'f_critical_message' => 'Coefficiente consanguineità F={f}% - allevamento vietato',
     'f_critical_detail' => 'Equivalente a genitore-figlio o fratelli pieni',
     'f_critical_action' => 'Per favore introduci uccelli da linea completamente diversa',
     'f_high_message' => 'Coefficiente consanguineità F={f}% - Alto rischio',
@@ -476,8 +468,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ Allevamento non raccomandato: {msg}',
-    'summary_no_breed' => 'Allevamento non raccomandato',
-    'summary_caution' => 'Cautela',
     'summary_high' => '⚠️ Alto rischio: {msg}',
     'summary_moderate' => '⚡ Cautela richiesta',
     'summary_safe' => 'Rischio salute: Basso',
@@ -519,7 +509,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Disminución de la vitalidad',
     
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Crítico',
+    'risk_critical' => 'Cría prohibida',
     'risk_high' => 'Alto riesgo',
     'risk_moderate' => 'Precaución',
     'risk_safe' => 'Seguro',
@@ -551,7 +541,7 @@ $guardian_translations = [
     'dark_df_action' => 'Recomendado introducir aves SF/Claro',
     
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Coeficiente consanguinidad F={f}% - Nivel de prohibición de cría',
+    'f_critical_message' => 'Coeficiente consanguinidad F={f}% - cría prohibida',
     'f_critical_detail' => 'Equivalente a padre-hijo o hermanos completos',
     'f_critical_action' => 'Por favor introduzca aves de línea completamente diferente',
     'f_high_message' => 'Coeficiente consanguinidad F={f}% - Alto riesgo',
@@ -573,8 +563,6 @@ $guardian_translations = [
     
     // --- サマリー ---
     'summary_blocked' => '⛔ Cría no recomendada: {msg}',
-    'summary_no_breed' => 'Cría no recomendada',
-    'summary_caution' => 'Precaución',
     'summary_high' => '⚠️ Alto riesgo: {msg}',
     'summary_moderate' => '⚡ Precaución requerida',
     'summary_safe' => 'Riesgo salud: Bajo',
@@ -616,7 +604,7 @@ $guardian_translations = [
     'hg_general_reason' => 'Penurunan vitalitas',
 
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'Kritis',
+    'risk_critical' => 'Perkawinan dilarang',
     'risk_high' => 'Risiko Tinggi',
     'risk_moderate' => 'Perhatian',
     'risk_safe' => 'Aman',
@@ -648,7 +636,7 @@ $guardian_translations = [
     'dark_df_action' => 'Disarankan memasukkan burung SF/Light',
 
     // --- 近交係数チェック ---
-    'f_critical_message' => 'Koefisien inbreeding F={f}% - Level larangan perkawinan',
+    'f_critical_message' => 'Koefisien inbreeding F={f}% - perkawinan dilarang',
     'f_critical_detail' => 'Setara dengan orang tua-anak atau saudara kandung penuh',
     'f_critical_action' => 'Silakan masukkan burung dari garis keturunan yang benar-benar berbeda',
     'f_high_message' => 'Koefisien inbreeding F={f}% - Risiko tinggi',
@@ -670,8 +658,6 @@ $guardian_translations = [
 
     // --- サマリー ---
     'summary_blocked' => '⛔ Perkawinan tidak disarankan: {msg}',
-    'summary_no_breed' => 'Perkawinan tidak disarankan',
-    'summary_caution' => 'Perhatian',
     'summary_high' => '⚠️ Risiko tinggi: {msg}',
     'summary_moderate' => '⚡ Perlu perhatian',
     'summary_safe' => 'Risiko kesehatan: Rendah',
@@ -713,7 +699,7 @@ $guardian_translations = [
     'hg_general_reason' => 'ความมีชีวิตชีวาลดลง',
 
     // --- HealthGuardian RISK_LEVELS label ---
-    'risk_critical' => 'วิกฤต',
+    'risk_critical' => 'ห้ามผสมพันธุ์',
     'risk_high' => 'ความเสี่ยงสูง',
     'risk_moderate' => 'ระวัง',
     'risk_safe' => 'ปลอดภัย',
@@ -745,7 +731,7 @@ $guardian_translations = [
     'dark_df_action' => 'แนะนำให้นำเข้านก SF/Light',
 
     // --- 近交係数チェック ---
-    'f_critical_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ระดับห้ามเพาะพันธุ์',
+    'f_critical_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ห้ามผสมพันธุ์',
     'f_critical_detail' => 'เทียบเท่าพ่อแม่-ลูกหรือพี่น้องร่วมบิดามารดา',
     'f_critical_action' => 'กรุณานำเข้านกจากสายพันธุ์ที่ไม่เกี่ยวข้องโดยสิ้นเชิง',
     'f_high_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ความเสี่ยงสูง',
@@ -767,8 +753,6 @@ $guardian_translations = [
 
     // --- サマリー ---
     'summary_blocked' => '⛔ ไม่แนะนำให้เพาะพันธุ์: {msg}',
-    'summary_no_breed' => 'ไม่แนะนำให้เพาะพันธุ์',
-    'summary_caution' => 'ระวัง',
     'summary_high' => '⚠️ ความเสี่ยงสูง: {msg}',
     'summary_moderate' => '⚡ ต้องการความระมัดระวัง',
     'summary_safe' => 'ความเสี่ยงสุขภาพ: ต่ำ',
@@ -836,7 +820,7 @@ $guardian_translations = [
     'status_estimated' => '?Estimado',
     'confirmed_phenotype' => '✓ Confirmado (fenótipo)',
     'hg_general_reason' => 'Diminuição da vitalidade',
-    'risk_critical' => 'Crítico',
+    'risk_critical' => 'Acasalamento proibido',
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
     'ino_limit_exceeded' => '{type} × mesmo caráter, geração {gen} - Risco de colapso imunológico',
@@ -857,7 +841,7 @@ $guardian_translations = [
     'dark_df_message' => 'Acasalamento DF×DF - Risco de redução do porte',
     'dark_df_detail' => 'Todos os filhotes serão DF (D/D), com tendência à redução do porte',
     'dark_df_action' => 'Recomenda-se introduzir aves SF/claras',
-    'f_critical_message' => 'Coeficiente de consanguinidade F={f}% - Nível de criação proibida',
+    'f_critical_message' => 'Coeficiente de consanguinidade F={f}% - acasalamento proibido',
     'f_critical_detail' => 'Equivale a pai-filho ou irmãos completos',
     'f_critical_action' => 'Introduza aves de uma linhagem completamente diferente',
     'f_high_message' => 'Coeficiente de consanguinidade F={f}% - Alto risco',
@@ -873,8 +857,6 @@ $guardian_translations = [
     'general_limit_detail' => 'Possível diminuição da vitalidade',
     'general_limit_action' => 'Considere renovar toda a linhagem',
     'summary_blocked' => '⛔ Criação não recomendada: {msg}',
-    'summary_no_breed' => 'Criação não recomendada',
-    'summary_caution' => 'Cautela',
     'summary_high' => '⚠️ Alto risco: {msg}',
     'summary_moderate' => '⚡ Requer cautela',
     'summary_safe' => 'Risco de saúde: baixo',
@@ -929,7 +911,7 @@ $guardian_translations = [
     'status_estimated' => '?Geschat',
     'confirmed_phenotype' => '✓ Bevestigd (fenotype)',
     'hg_general_reason' => 'Verminderde vitaliteit',
-    'risk_critical' => 'Kritiek',
+    'risk_critical' => 'Paring verboden',
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
     'ino_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - risico op instorting van het immuunsysteem',
@@ -950,7 +932,7 @@ $guardian_translations = [
     'dark_df_message' => 'DF×DF-paring - risico op kleiner formaat',
     'dark_df_detail' => 'Alle jongen worden DF (D/D), met een neiging tot kleiner formaat',
     'dark_df_action' => 'Inbrengen van SF/Light-vogels aanbevolen',
-    'f_critical_message' => 'Inteeltcoëfficiënt F={f}% - niveau waarop kweken verboden is',
+    'f_critical_message' => 'Inteeltcoëfficiënt F={f}% - paring verboden',
     'f_critical_detail' => 'Komt overeen met ouder × kind of volle broer × zus',
     'f_critical_action' => 'Breng vogels uit een volledig andere bloedlijn in',
     'f_high_message' => 'Inteeltcoëfficiënt F={f}% - hoog risico',
@@ -966,8 +948,6 @@ $guardian_translations = [
     'general_limit_detail' => 'Mogelijke afname van vitaliteit',
     'general_limit_action' => 'Overweeg de hele bloedlijn te verversen',
     'summary_blocked' => '⛔ Kweek afgeraden: {msg}',
-    'summary_no_breed' => 'Kweek afgeraden',
-    'summary_caution' => 'Let op',
     'summary_high' => '⚠️ Hoog risico: {msg}',
     'summary_moderate' => '⚡ Voorzichtigheid geboden',
     'summary_safe' => 'Gezondheidsrisico: laag',
@@ -1022,7 +1002,7 @@ $guardian_translations = [
     'status_estimated' => '?Tinatantya',
     'confirmed_phenotype' => '✓ Nakumpirma (phenotype)',
     'hg_general_reason' => 'Paghina ng sigla',
-    'risk_critical' => 'Kritikal',
+    'risk_critical' => 'Ipinagbabawal ang pagpapalahi',
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',
     'ino_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - Panganib ng pagbagsak ng immune system',
@@ -1043,7 +1023,7 @@ $guardian_translations = [
     'dark_df_message' => 'Pagpapares na DF×DF - Panganib ng pagliit ng katawan',
     'dark_df_detail' => 'Lahat ng anak ay magiging DF (D/D) at may tendensiyang lumiit ang katawan',
     'dark_df_action' => 'Inirerekomendang magpasok ng mga ibong SF/Light',
-    'f_critical_message' => 'Inbreeding coefficient F={f}% - Antas na ipinagbabawal ang pagpapalahi',
+    'f_critical_message' => 'Inbreeding coefficient F={f}% - ipinagbabawal ang pagpapalahi',
     'f_critical_detail' => 'Katumbas ng magulang-anak o buong magkapatid',
     'f_critical_action' => 'Magpasok ng mga ibon mula sa lubos na ibang lahi',
     'f_high_message' => 'Inbreeding coefficient F={f}% - Mataas ang panganib',
@@ -1059,8 +1039,6 @@ $guardian_translations = [
     'general_limit_detail' => 'Posibleng paghina ng sigla',
     'general_limit_action' => 'Pag-isipang i-refresh ang buong lahi',
     'summary_blocked' => '⛔ Hindi inirerekomenda ang pagpapalahi: {msg}',
-    'summary_no_breed' => 'Hindi inirerekomenda ang pagpapalahi',
-    'summary_caution' => 'Mag-ingat',
     'summary_high' => '⚠️ Mataas ang panganib: {msg}',
     'summary_moderate' => '⚡ Kailangang mag-ingat',
     'summary_safe' => 'Panganib sa kalusugan: Mababa',

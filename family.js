@@ -1289,7 +1289,7 @@ const FamilyMap = {
             const cands = (l.candidates || []).map(c => `${esc(c.genotype)} <span class="prob">(${esc(c.probability)}%)</span>`).join(', ');
             html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + esc(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small title="' + esc(T.fam_prior_sensitive) + '">※</small>' : ''}</li>`;
         });
-        html += '</ul>';
+        html += '</ul>' + (typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML);
         // 同じ注は、座位ごとに繰り返さず、1度だけ書く
         if ((result.loci || []).some(l => l.priorSensitive)) html += `<p><small>${esc(T.fam_prior_sensitive)}</small></p>`;
         // 連鎖の相（ヘテロが2座位以上の組）: 家系図の父・母と子から推定した並べ方の確率（genetics.php の phasePosterior）
