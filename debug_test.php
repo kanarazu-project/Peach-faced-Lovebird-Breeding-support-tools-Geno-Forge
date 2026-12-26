@@ -1965,7 +1965,9 @@ if ($runTests) {
         $lutino = $of('lutino', 'black', 'none'); $olive = $of('olive', 'black', 'none');
         $res = (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'phenotype', 'm_mode' => 'phenotype', 'f_baseColor' => 'lutino', 'f_eyeColor' => 'black', 'f_darkness' => 'none', 'm_baseColor' => 'green', 'm_eyeColor' => 'black', 'm_darkness' => 'none']);
         $notice = array_map(fn($n) => ($n['code'] ?? '') . '/' . ($n['parent'] ?? ''), $res['notices'] ?? []);
-        $ok = !$bad && $lutino === ['eye_conflict:red'] && count($olive) === 1 && !$of('nosuch', 'red', 'df') && !$of('lutino', '', '') && !$of('olive', '', 'unknown') && in_array('eye_conflict/f', $notice, true) && !in_array('eye_conflict/m', $notice, true);
+        $ok = !$bad && $lutino === ['eye_conflict:red'] && count($olive) === 1 && !$of('nosuch', 'red', 'df') && !$of('lutino', '', '') && !$of('olive', '', 'unknown') && in_array('eye_conflict/f', $notice, true) && !in_array('eye_conflict/m', $notice, true)
+            // ダークかバイオレットか見た目で決まらない色の「なし」は、食い違いにしない（前提 dark_or_violet が知らせる）。2因子の入力と、紛れない色の「なし」は食い違い
+            && !$of('darkgreen', 'black', 'none') && $of('darkgreen', 'black', 'df') === ['dark_conflict:df'] && $of('aqua_dark', 'black', 'none') === ['dark_conflict:sf'];
         return [$ok, $ok ? 'reported for lutino with black eyes and olive without dark factors; none for any colour as defined' : 'NG: ' . json_encode([$bad, $lutino, $olive, $notice])];
     });
     $reg('PathFinder: minGenerations follows breeding model', function () {
