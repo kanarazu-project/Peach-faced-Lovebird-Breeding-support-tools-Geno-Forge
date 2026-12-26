@@ -74,13 +74,18 @@ const base = process.env.BASE, ng = [];
   const names = p => p.evaluate(() => BirdDB.getAllBirds().map(b => b.name).join());
   const cards = p => p.locator('#birdList .bird-card[data-id]').count();
   const lang = async (p, code) => { await p.click(`.lang-switch a:text-is("${code}")`); await p.waitForLoadState(); };
-  const pickFile = async (p, name, text) => { await p.setInputFiles('#importFile', { name, mimeType: 'text/csv', buffer: Buffer.from(text) }); await p.waitForTimeout(300); };
+// 登録・取り込みは、記録をサーバーに聞いてから終わる。決まった時間ではなく、答えを使い終わるまで待つ
+  const submitBird = async p => { await p.click('#birdForm [type=submit]'); await p.waitForFunction(() => !savingBird); };
+  const pickFile = async (p, name, text) => {
+    await p.evaluate(() => { if (!window.toastCount) { const show = window.showToast; window.showToast = (...a) => { window.toastCount++; return show(...a); }; } window.toastCount = 1; });
+    await p.setInputFiles('#importFile', { name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+    await p.waitForFunction(() => window.toastCount > 1 || document.querySelector('.custom-confirm-overlay')); };
   const saved = async (p, selector) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(selector)]); return require('fs').readFileSync(await d.path(), 'utf8'); };
   const flows = {
     '登録・編集・削除': async p => {
       await p.click('[onclick="openBirdForm()"]');
       await p.fill('#birdName', '太郎<b>'); await p.selectOption('#birdColor', 'lutino'); await p.fill('#birdInbreedingGen', '2');
-      await p.click('#birdForm [type=submit]'); await p.waitForTimeout(100);
+      await submitBird(p); await p.waitForTimeout(100);
       const seen = await p.evaluate(() => [BirdDB.getAllBirds()[0]?.inbreedingGen, ...['healthSire', 'f_db_select'].map(i => document.getElementById(i).options.length), document.querySelectorAll('#birdList .bird-card').length].join());
       must(seen === '2,2,2,1', '登録しても、近親世代数・健康評価の選択欄・配合結果の選択欄・一覧のどれかに出ない: ' + seen);
       await p.click('[data-act=edit]');
@@ -190,13 +195,13 @@ const base = process.env.BASE, ng = [];
       must((await p.evaluate(() => document.getElementById('f_db_select').selectedOptions[0].text)).startsWith('S'), '計算すると、選んだ親が外れる');
       await p.locator('.register-offspring').first().click();
       must((await p.evaluate(() => document.getElementById('birdSire').selectedOptions[0].text)).startsWith('S'), '子の登録に父が入らない');
-      await p.fill('#birdName', 'K'); await p.click('#birdForm [type=submit]'); await p.waitForTimeout(150);
+      await p.fill('#birdName', 'K'); await submitBird(p); await p.waitForTimeout(150);
       must((await names(p)).includes('K') && await p.locator('.register-offspring').last().isEnabled() && !await p.locator('.stale-note').count(), '子を1羽登録すると、残りの子を登録できない');
       await p.evaluate(() => { BirdDB.updateBird(BirdDB.getAllBirds().find(b => b.name === 'S').id, { notes: 'x' }); refreshDBSelectors(); });
       must(await p.locator('.stale-note').count() === 1, '親の記録を直しても、結果が古いと分からない'); },
     '戻る・知らせ・血統の欄': async p => {
       const gp = await register(p, '祖父', 'male', 'green'), father = await register(p, '父A', 'male', 'green'), child = await register(p, '子"B', 'male', 'green', { sire: { id: father, name: '父A' } });
-      const code = await p.evaluate(i => BirdDB.getBird(i).code, gp), edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), submit = async () => { await p.click('#birdForm [type=submit]'); await p.waitForTimeout(50); };
+      const code = await p.evaluate(i => BirdDB.getBird(i).code, gp), edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), submit = async () => { await submitBird(p); await p.waitForTimeout(50); };
       await edit(father); await p.click('#extendedPedigreeSection summary'); await p.selectOption('#birdSire', child); await submit();
       must(await p.isVisible('#birdModal') && (await p.locator('.toast').last().textContent()).includes('子"B'), '自分の子を父にできる');
       await p.selectOption('#birdSire', ''); await p.fill('#pedigree_sire_sire', '子"B'); await submit();
@@ -291,20 +296,20 @@ const base = process.env.BASE, ng = [];
       const q = await p.context().newPage(); await q.goto(base + '/index.php?lang=ja');
       const edit = async (page, name) => { await page.click(`[data-id="${id}"] [data-act=edit]`); await page.fill('#birdName', name); };
       await edit(p, '一'); await edit(q, '二');
-      await q.click('#birdForm [type=submit]'); await q.waitForTimeout(150);
-      await p.click('#birdForm [type=submit]');
+      await submitBird(q); await q.waitForTimeout(150);
+      await submitBird(p);
       must((await p.textContent('.custom-confirm-message')).includes('別の画面'), '別のタブの変更を黙って上書きする');
       await p.click('.btn-confirm-cancel'); await p.waitForTimeout(50);
       must(await names(p) === '二,子' && await p.isVisible('#birdModal'), '上書きを断っても、書き換わるか入力が消える');
-      await p.click('#birdForm [type=submit]'); await p.click('.btn-confirm-ok'); await p.waitForTimeout(150);
+      await submitBird(p); await p.click('.btn-confirm-ok'); await p.waitForTimeout(150);
       must(await names(p) === '一,子', '上書きすると答えても保存されない');
       must((await q.textContent('#birdList')).includes('一'), '別のタブの変更が一覧に出ない');
       // 親の性別
-      await p.click(`[data-id="${id}"] [data-act=edit]`); await p.selectOption('#birdSex', 'female'); await p.click('#birdForm [type=submit]');
+      await p.click(`[data-id="${id}"] [data-act=edit]`); await p.selectOption('#birdSex', 'female'); await submitBird(p);
       must((await p.textContent('.custom-confirm-message')).includes('1羽の親'), '親として記録された個体の性別を黙って変える');
       await p.click('.btn-confirm-cancel'); await p.selectOption('#birdSex', 'male');
       // 消えた個体
-      await p.fill('#birdName', '三'); await q.evaluate(i => BirdDB.deleteBird(i), id); await p.click('#birdForm [type=submit]');
+      await p.fill('#birdName', '三'); await q.evaluate(i => BirdDB.deleteBird(i), id); await submitBird(p);
       must((await p.textContent('.custom-confirm-message')).includes('削除されています'), '別のタブで消えた個体の保存を、黙って捨てる');
       await p.click('.btn-confirm-ok'); await p.waitForTimeout(150);
       must((await names(p)).includes('三'), '消えた個体を登録し直せない');
@@ -374,7 +379,7 @@ const base = process.env.BASE, ng = [];
         const r = getComputedStyle(document.documentElement); return [...new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]))].filter(v => !r.getPropertyValue(v).trim()); });
       must(!vars.length, '定義の無い色の名前: ' + vars.join(', '));
       await register(p, 'K', 'male', 'green');
-      await p.focus('[data-act=edit]'); await p.keyboard.press('Enter'); await p.click('#birdForm [type=submit]'); await p.waitForTimeout(150);
+      await p.focus('[data-act=edit]'); await p.keyboard.press('Enter'); await submitBird(p); await p.waitForTimeout(150);
       must(await now() === 'edit', '編集を保存すると、フォーカスが落ちる: ' + await now());
       await at(p, 'family'); await p.click('#modeBtnDemo'); await p.focus('#demoFamilySelect'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(200);
       must(await now() === 'demoFamilySelect', '見本の家系を選ぶと、フォーカスが落ちる: ' + await now());
@@ -396,7 +401,7 @@ const base = process.env.BASE, ng = [];
           if (h === 'denied') ['localStorage', 'sessionStorage'].forEach(k => Object.defineProperty(window, k, { get: no })); else Storage.prototype.setItem = no; }, how);
         q.on('pageerror', e => errors.push(e.message)); await q.goto(base + '/index.php?lang=ja');
         must(await q.isVisible('#storageBlocked'), '保存できないブラウザで、登録しても残らないことを知らせない');
-        await q.click('[onclick="openBirdForm()"]'); await q.fill('#birdName', 'X'); await q.selectOption('#birdColor', 'aqua'); await q.click('#birdForm [type=submit]'); await q.waitForTimeout(200);
+        await q.click('[onclick="openBirdForm()"]'); await q.fill('#birdName', 'X'); await q.selectOption('#birdColor', 'aqua'); await submitBird(q); await q.waitForTimeout(200);
         must(await q.locator('.toast-error').count() && await q.inputValue('#birdName') === 'X', '保存できないのに、知らせないか入力が消える');
         await q.click('#birdModal .modal-close'); await q.click('.btn-confirm-ok');
         await pickFile(q, 'a.csv', 'name,sex,baseColor\nA,male,aqua\n'); await q.click('#modeBtnDemo');
@@ -473,9 +478,9 @@ const base = process.env.BASE, ng = [];
       must(/"action":"form"/.test(wait.sent) && !/秘密|ひみつ|相の父/.test(wait.sent), '登録で、名前・コード・メモをサーバーへ送る');
       must(await count() === n, '保存を待つ間に閉じて捨てた個体が、あとから登録される');
       await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort());
-      await p.evaluate(() => openBirdForm()); await p.fill('#birdName', '残る名前'); await p.selectOption('#birdColor', 'aqua'); await p.click(save); await p.waitForTimeout(300);
+      await p.evaluate(() => openBirdForm()); await p.fill('#birdName', '残る名前'); await p.selectOption('#birdColor', 'aqua'); await submitBird(p); await p.waitForTimeout(50);
       must(/サーバーにつながりません/.test((await p.locator('.toast').allTextContents()).join()) && await p.inputValue('#birdName') === '残る名前' && await count() === n, 'つながらないとき、登録が知らせずに終わるか、入力が消える');
-      await p.unroute('**/infer.php'); await p.click(save); await p.waitForSelector('#birdModal.active', { state: 'detached' }).catch(() => {});
+      await p.unroute('**/infer.php'); await submitBird(p);
       must(await count() === n + 1, 'つながり直しても、登録できない');
       // 選んだ相は、遺伝子型を直して並べ方が替わったら残さない（前の番号のまま、別の並べ方として確定していた）
       await p.evaluate(i => openBirdForm(i), ids.other); await p.waitForSelector('#phaseFields select'); await p.selectOption('#phaseFields select', { index: 1 }); const picked = await phase();
