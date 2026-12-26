@@ -2886,3 +2886,22 @@ footer p {
 /* 幅の狭い画面で、長い語（ドイツ語など）とボタンを枠からはみ出させない */
 .inference-success, .pedigree-certificate, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
 @media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
+
+/* 動きを減らす設定の人には、背景の動き・点滅・なめらかな移動を止める */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* 強制カラー（ハイコントラスト）: 背景色と影が消えるので、「いまここ」と主ボタンを枠で示す */
+@media (forced-colors: active) {
+    .guide-item.active, .mode-btn.active, .lang-switch a.active, .family-mode-toggle button.active, .target-select-btn.active, .child-target-btn.active { outline: 3px solid Highlight !important; outline-offset: -3px; }
+    .btn, .fmap-btn { border: 1px solid ButtonText !important; }
+}
+
+/* 画面の印刷: いま開いている機能だけを、白い紙に黒い字で出す（血統書は別の書式で印刷する） */
+@media print {
+    body, main, .card, .output-panel, .warning-box, .tab-content, .tab-content * { background: #fff !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
+    header h1 { color: #000 !important; background: none !important; -webkit-text-fill-color: #000 !important; }
+    .bg-glow, .bg-glow-1, .bg-glow-2, .lang-switch, .global-mode-switch, .guide-item, footer, #toasts, .btn, .tab-content:not(.active) { display: none !important; }
+    .bird-card, .child-card, .locus-card, .output-panel, tr { break-inside: avoid; }
+}

@@ -1789,7 +1789,8 @@ const BirdDB = {
         const now = new Date().toISOString();
 
         const given = bird.pedigree || {};
-        const pedigree = this.mergePedigree({ ...given, sire: given.sire || bird.sire?.id || bird.sire || null, dam: given.dam || bird.dam?.id || bird.dam || null });
+        const idOf = p => (typeof p === 'string' ? p : p?.id) || null;   // 名前だけの親（id 無し）は、番号の欄に入れない
+        const pedigree = this.mergePedigree({ ...given, sire: given.sire || idOf(bird.sire), dam: given.dam || idOf(bird.dam) });
 
         return {
             id,
@@ -1931,11 +1932,14 @@ const BirdDB = {
                 const parent = own[side] || hints[side] || null;
                 const inherited = !own[side] || !hints[side] || own[side] === hints[side] ? under(hints, side) : {};
                 const mine = Object.fromEntries(Object.entries(under(own, side)));
+                if (!parent && !Object.keys({ ...inherited, ...mine }).length && b?.[side]?.name && gen > 1) return { name: b[side].name, code: b[side].code || '', sex: side === 'sire' ? 'male' : 'female' };   // 名前だけ書いた親
                 return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1, b && b[side]?.id === parent ? b[side] : null);
             };
             const parents = { sire: next('sire'), dam: next('dam') };
             if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed }, ...parents };
-            return id ? { id, sex, ...(ref?.name || ref?.code ? { name: ref.name, code: ref.code } : {}), ...parents } : { blank: true, sex, ...parents };
+            // 登録に無い祖先: 消した個体は控えの名前とコード、手で書いた祖先は書いた文字を名前として出す（内部の番号は出さない）
+            const known = ref?.name || ref?.code ? ref : this.keptRef(id);
+            return id ? { id, sex, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };
         };
         return build(bird.id, bird.sex, {}, generations);
     },

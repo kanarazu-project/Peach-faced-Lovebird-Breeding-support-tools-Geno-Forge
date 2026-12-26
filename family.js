@@ -1359,7 +1359,7 @@ const FamilyMap = {
     async showLoadModal() {
         const maps = this._savedMaps();
         if (!maps.length) { showToast(fmT('no_maps'), 'error'); return; }
-        const pick = await customSelect(fmT('pick_map'), maps.map(m => ({ label: `${m.name || fmT('untitled')}${m.savedAt ? ' - ' + new Date(m.savedAt).toLocaleString() : ''}` })), true);
+        const pick = await customSelect(fmT('pick_map'), maps.map(m => ({ label: `${m.name || fmT('untitled')}${m.savedAt ? ' - ' + new Date(m.savedAt).toLocaleString(LANG) : ''}` })), true);
         if (pick && pick.remove !== undefined) {
             // 保存した家系図を消す（ブラウザの保存容量を空ける、ただ1つの手段）
             const gone = maps[pick.remove];

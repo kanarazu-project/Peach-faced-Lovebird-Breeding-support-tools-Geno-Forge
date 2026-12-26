@@ -34,6 +34,9 @@ function getPhenotypeDisplay(bird) {
 // ========================================
 // タブ切替
 // ========================================
+/** 画面の移動のしかた（動きを減らす設定なら、すぐ移る） */
+const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 /** 機能の画面を開く。開いた画面は URL の # に残すので、「戻る」・再読み込み・言語の切り替えで同じ画面に戻る */
 function showTab(tabId, fromHistory = false) {
     const tab = document.getElementById(tabId);
@@ -41,10 +44,12 @@ function showTab(tabId, fromHistory = false) {
     const changed = !tab.classList.contains('active');
     document.querySelectorAll('.tab-content').forEach(x => x.classList.toggle('active', x === tab));
     markActiveCard();
+    // 答えを待つ間に別の画面へ移ったら、頼んだ編集画面・血統書は開かない
+    if (changed && !document.querySelector('.modal.active')) { formOpened++; currentPedigreeBirdId = null; }
     if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);
     shownUrl = location.href;
     // v7.3.11: スクロールを復元
-    if (!fromHistory) setTimeout(() => tab.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    if (!fromHistory) setTimeout(() => tab.scrollIntoView({ behavior: smooth(), block: 'start' }), 50);
     if (tabId === 'family' && typeof FamilyMap !== 'undefined' && FamilyMap.showStale) FamilyMap.showStale();
     if (tabId === 'birddb') {
         refreshBirdList();
@@ -816,13 +821,14 @@ async function showPedigree(birdId) {
     const html = PedigreeGenerator.generateHTML(birdId, { generations: pedigreeGenerations() });
     
     if (!html) { closePedigreeModal(); birdGone(); return; }
+    const reopened = modal.classList.contains('active');
     preview.innerHTML = `<iframe srcdoc="${escapeHtml(html)}" title="${escapeHtml(t('pedigree_preview'))}"></iframe>`;
     // 血統書の中を押したあとも、Esc で閉じる（キーの入力が枠の中へ行くので、中でも受ける）
     const frame = preview.firstElementChild;
     frame.onload = () => frame.contentDocument.addEventListener('keydown', e => { if (e.key === 'Escape') closePedigreeModal(); });
     
     modal.classList.add('active');
-    focusModal(modal);
+    if (!reopened) focusModal(modal);   // 世代を替えただけなら、選んでいた欄に留まる
 }
 
 function closePedigreeModal() {
@@ -831,14 +837,21 @@ function closePedigreeModal() {
     currentPedigreeBirdId = null;
 }
 
+/** 血統書を開いている間に、別のタブでその個体が消された: 知らせて閉じる */
+function pedigreeGone() {
+    if (!currentPedigreeBirdId || BirdDB.getBird(currentPedigreeBirdId)) return false;
+    closePedigreeModal(); birdGone();
+    return true;
+}
+
 function printPedigree() {
-    if (currentPedigreeBirdId) {
+    if (!pedigreeGone() && currentPedigreeBirdId) {
         PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });
     }
 }
 
 function downloadPedigreeHTML() {
-    if (currentPedigreeBirdId) {
+    if (!pedigreeGone() && currentPedigreeBirdId) {
         PedigreeGenerator.downloadHTML(currentPedigreeBirdId, { generations: pedigreeGenerations() });
     }
 }
@@ -1346,7 +1359,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showTabFromUrl();
     // 計算・推定の結果を開いたとき: 結果の位置まで動かす
     const target = location.hash && document.getElementById(location.hash.slice(1));
-    if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    if (target) setTimeout(() => target.scrollIntoView({ behavior: smooth(), block: 'start' }), 100);
     // 言語の切り替え: いまの画面・計算結果のまま、言語だけを替える
     document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
     // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）

@@ -634,6 +634,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 <span class="version-badge">v<?= APP_VERSION ?> | ALBS / AOC</span>
         </header>
         <!-- アプリ全体のモード切替（アカウント相当） -->
+        <noscript><div class="warning-box" role="alert">⚠️ <?= htmlspecialchars(t('no_javascript')) ?></div></noscript>
         <div id="scriptMissing" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('script_missing')) ?> <button type="button" class="btn btn-small btn-outline" onclick="location.reload()">↻</button></div>
         <div id="storageBlocked" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('storage_blocked')) ?></div>
         <div id="globalModeSwitch" class="global-mode-switch">
@@ -1865,6 +1866,18 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     <span style="font-size:0.75rem;color:#a5b0bb;margin-left:0.5rem;"><?= $confidenceLabel ?></span>
 </div>
 <?php endforeach; ?>
+
+                        <?php if (!empty($result['splitPossibilities'])):
+                            // 同じ座位の変異は1行にまとめる
+                            $carry = [];
+                            foreach ($result['splitPossibilities'] as $s) $carry[$s['locus']][] = $s['allele']; ?>
+                        <details id="est-carry" style="margin-top:.75rem;">
+                            <summary><?= htmlspecialchars(t('est_carry')) ?> (<?= count($result['splitPossibilities']) ?>)</summary>
+                            <ul style="margin:.5rem 0 0 1.25rem;font-size:.85rem;">
+                            <?php foreach ($carry as $locus => $alleles): ?><li><?= htmlspecialchars($locus . ': ' . implode(', ', $alleles)) ?></li><?php endforeach; ?>
+                            </ul>
+                        </details>
+                        <?php endif; ?>
 
                         <!-- 一族推論への誘導 -->
                         <div style="margin-top:1rem;padding:1rem;background:rgba(100,150,255,0.1);border-radius:8px;border-left:3px solid #6496ff;">

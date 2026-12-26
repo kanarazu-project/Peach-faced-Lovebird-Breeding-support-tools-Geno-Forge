@@ -121,11 +121,9 @@ const PedigreeGenerator = {
         if (confidence === 100) {
             return T.confirmed || '✓ Confirmed';
         }
+        if (source === 'manual') return T.cert_recorded || 'As recorded (not verified)';   // 記録の写し。割合ではないので、数字は出さない
         if (confidence > 0) {
             return `${confidence}%`;
-        }
-        if (source === 'manual') {
-            return T.manual_input || 'Manual input';
         }
         return T.unknown || '? Unknown';
     },
@@ -270,7 +268,7 @@ const PedigreeGenerator = {
             if (!node || node.blank) return `<div class="pedigree-node empty">${mark}-</div>`;
             const data = node.bird || node;
             const name = data.name || labels.unknown;
-            const code = data.code || data.id || '';
+            const code = data.code || '';
             const pheno = this.colourOf(data, lang);
             const sexClass = data.sex || '';
             
@@ -451,10 +449,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
         const bird = BirdDB.getBird(birdId);
         if (!bird) return;
         const blob = new Blob([html], { type: 'text/html' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `pedigree_${bird.code || bird.id}.html`;
-        a.click();
+        saveFile(blob, `pedigree_${bird.code || bird.id}.html`);
     }
 };
 

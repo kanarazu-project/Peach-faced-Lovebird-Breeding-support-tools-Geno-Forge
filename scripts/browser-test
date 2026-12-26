@@ -415,6 +415,26 @@ const base = process.env.BASE, ng = [];
       await at(p, 'family'); const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]);
       await q.evaluate(i => BirdDB.updateBird(i, { notes: 'x' }), pa); await p.waitForSelector('.fmap-stale'); await q.evaluate(i => BirdDB.deleteBird(i), pa); await p.waitForSelector('#fmapGone:has-text("PA")'); await q.close();
       must(!/bird_\d/.test(await p.innerText('#familyMapContainer')), '消した個体の内部の番号が出る'); },
+    '血統書・印刷・見やすさの設定': async p => {
+      const gone = { name: '昔の父' }, id = await registerWith(p, '本鳥', 'male', 'green', { opaline: '+op' }, { sire: gone, pedigree: { dam_sire: '祖父の手書き' } });
+      const open = async () => { await p.click(`[data-id="${id}"] [data-act=pedigree]`); await p.waitForSelector('#pedigreeModal.active iframe'); await p.frameLocator('#pedigreePreview iframe').locator('.certificate').waitFor(); };
+      await open(); const paper = await p.frameLocator('#pedigreePreview iframe').locator('body').innerText();
+      must(!/80\s*%/.test(paper) && /登録した記録（未検証）/.test(paper) && /昔の父/.test(paper) && /祖父の手書き/.test(paper) && !/object|bird_/.test(paper), '血統書が、手入力の記録を割合で出す・名前だけの父を出さない: ' + JSON.stringify(paper));
+      await p.focus('input[name=pedigreeGen] >> nth=0'); await p.keyboard.press('ArrowRight'); await idle(p); await p.frameLocator('#pedigreePreview iframe').locator('.certificate').waitFor();
+      must(await p.evaluate(() => document.activeElement.name) === 'pedigreeGen', '血統書の世代を矢印キーで替えると、フォーカスが欄から離れる');
+      const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]); await q.evaluate(i => BirdDB.deleteBird(i), id); await q.close(); await p.waitForFunction(i => !BirdDB.getBird(i), id);
+      await p.click('[onclick="downloadPedigreeHTML()"]'); await p.waitForSelector('.toast-error'); must(!await p.isVisible('#pedigreeModal'), '別のタブで消した個体の血統書で、保存を押しても何も起きない');
+      // 答えを待つ間に別の画面へ移ったら、編集画面も血統書も開かない
+      const two = await register(p, '二', 'male', 'green'), h = await holdAnswers(p); await p.reload(); await ready(p);
+      for (const act of ['edit', 'pedigree']) { await p.evaluate(() => { BirdDB._views = new Map(); }); await p.evaluate(([i, a]) => { document.querySelector(`[data-id="${i}"] [data-act=${a}]`).click(); showTab('family'); }, [two, act]); await idle(p); await p.evaluate(() => new Promise(go => setTimeout(go, 50)));
+        must(!await p.locator('.modal.active').count(), '待つ間に画面を移っても、前の画面の窓が開く: ' + act); await p.evaluate(() => showTab('birddb')); }
+      // 強制カラー・動きを減らす設定・印刷
+      await p.emulateMedia({ forcedColors: 'active' }); must(await p.evaluate(() => ['.guide-item.active', '.mode-btn.active', '.lang-switch a.active'].every(s => getComputedStyle(document.querySelector(s)).outlineStyle === 'solid')), '強制カラーで「いまここ」が見分けられない');
+      await p.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' }); must(await p.evaluate(() => document.getAnimations().length === 0 && smooth() === 'auto'), '動きを減らす設定で、画面が動き続ける');
+      await p.emulateMedia({ reducedMotion: 'no-preference', media: 'print' }); must(await p.evaluate(() => { const c = document.querySelector('#birddb .card-title'), g = document.querySelector('.guide-item'); return getComputedStyle(c).color === 'rgb(0, 0, 0)' && !g.getClientRects().length; }), '画面の印刷が薄い字のまま・機能の一覧まで出る');
+      await p.emulateMedia({ media: 'screen' });
+      // 推定: 隠し持てる変異を並べる
+      await at(p, 'estimator'); await p.click('#estimator button[type=submit]'); await p.waitForSelector('#est-carry', { state: 'attached' }); await p.click('#est-carry summary'); must(/シナモン/.test(await p.innerText('#est-carry')), '推定の結果に、隠し持てる変異が出ない'); },
     '保存容量がいっぱいの家系図': async p => {
       await register(p, 'PA', 'male', 'aqua'); await register(p, 'MA', 'female', 'aqua'); await at(p, 'family');
       await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });

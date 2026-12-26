@@ -1291,7 +1291,7 @@ const README_LANG = [
         // v7.3.x Fitur Baru
         'new_features' => 'Fitur Baru v7.3.x',
         'feat_auto_populate' => 'Auto Populate (v7.3.23)',
-        'feat_auto_populate_1' => 'Pohon Keluarga Satu Klik: Atur 1 keturunan → klik "Auto Populate" untuk membangun seluruh pohon keluarga',
+        'feat_auto_populate_1' => 'Pohon Keluarga Satu Klik: Atur 1 keturunan → klik "Isi otomatis" untuk membangun seluruh pohon keluarga',
         'feat_auto_populate_2' => 'Penelusuran Silsilah: Secara otomatis menemukan orang tua, kakek-nenek, buyut melalui data silsilah',
         'feat_auto_populate_3' => 'Deteksi Saudara: Secara otomatis mendeteksi dan menempatkan burung yang berbagi orang tua yang sama',
         'feat_demo_selector' => 'Pemilih Keluarga Demo (v7.3.22)',
@@ -1383,7 +1383,7 @@ const README_LANG = [
         // v7.3.x คุณสมบัติใหม่
         'new_features' => 'คุณสมบัติใหม่ v7.3.x',
         'feat_auto_populate' => 'Auto Populate (v7.3.23)',
-        'feat_auto_populate_1' => 'แผนผังครอบครัวด้วยคลิกเดียว: กำหนดลูก 1 ตัว → คลิก "Auto Populate" เพื่อสร้างแผนผังครอบครัวทั้งหมด',
+        'feat_auto_populate_1' => 'แผนผังครอบครัวด้วยคลิกเดียว: กำหนดลูก 1 ตัว → คลิก "เติมอัตโนมัติ" เพื่อสร้างแผนผังครอบครัวทั้งหมด',
         'feat_auto_populate_2' => 'การสืบค้นพงศาวลี: ค้นหาพ่อแม่, ปู่ย่าตายาย, ทวดโดยอัตโนมัติจากข้อมูลพงศาวลี',
         'feat_auto_populate_3' => 'การตรวจจับพี่น้อง: ตรวจจับและจัดวางนกที่มีพ่อแม่ร่วมกันโดยอัตโนมัติ',
         'feat_demo_selector' => 'ตัวเลือกครอบครัวสาธิต (v7.3.22)',
@@ -1562,7 +1562,7 @@ const README_LANG = [
         // v7.3.x Novos Recursos
         'new_features' => 'Novos Recursos v7.3.x',
         'feat_auto_populate' => 'Auto Populate (v7.3.23)',
-        'feat_auto_populate_1' => 'Árvore Familiar com Um Clique: Configure 1 descendente → clique "Auto Populate" para construir árvore familiar inteira',
+        'feat_auto_populate_1' => 'Árvore Familiar com Um Clique: Configure 1 descendente → clique "Preenchimento automático" para construir árvore familiar inteira',
         'feat_auto_populate_2' => 'Rastreamento de pedigree: Encontra automaticamente pais, avós, bisavós através de dados de pedigree',
         'feat_auto_populate_3' => 'Detecção de irmãos: Detecta e posiciona automaticamente aves que compartilham os mesmos pais',
         'feat_demo_selector' => 'Seletor de Família Demo (v7.3.22)',
@@ -1722,7 +1722,7 @@ const README_LANG = [
         // v7.3.x Nieuwe Functies
         'new_features' => 'Nieuwe Functies v7.3.x',
         'feat_auto_populate' => 'Auto Populate (v7.3.23)',
-        'feat_auto_populate_1' => 'Stamboom in één klik: stel 1 nakomeling in → klik op "Auto Populate" om de hele stamboom op te bouwen',
+        'feat_auto_populate_1' => 'Stamboom in één klik: stel 1 nakomeling in → klik op "Automatisch invullen" om de hele stamboom op te bouwen',
         'feat_auto_populate_2' => 'Stamboom doorlopen: vindt automatisch ouders, grootouders en overgrootouders via de stamboomgegevens',
         'feat_auto_populate_3' => 'Broer/zus-detectie: detecteert en plaatst automatisch vogels met dezelfde ouders',
         'feat_demo_selector' => 'Keuze van demofamilie (v7.3.22)',
@@ -1911,7 +1911,7 @@ const README_LANG = [
         // v7.3.x New Features
         'new_features' => 'Mga Bagong Tampok v7.3.x',
         'feat_auto_populate' => 'Auto Populate (v7.3.23)',
-        'feat_auto_populate_1' => 'One-click Family Tree: I-set ang 1 offspring → i-click ang "Auto Populate" upang buuin ang buong family tree',
+        'feat_auto_populate_1' => 'One-click Family Tree: I-set ang 1 offspring → i-click ang "Awtomatikong punan" upang buuin ang buong family tree',
         'feat_auto_populate_2' => 'Pedigree tracking: Awtomatikong hinahanap ang mga magulang, lolo\'t lola, mga lolo\'t lola sa tuhod sa pamamagitan ng pedigree data',
         'feat_auto_populate_3' => 'Sibling detection: Awtomatikong nakikita at pinoposisyon ang mga ibon na may parehong magulang',
         'feat_demo_selector' => 'Tagapili ng Demo na Pamilya (v7.3.22)',
