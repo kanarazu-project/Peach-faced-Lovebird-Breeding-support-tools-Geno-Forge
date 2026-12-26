@@ -39,7 +39,7 @@ hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; bash scripts
 hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	本文が、台帳に載せたときから変わっている
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
-hm-darkness-from-colour	C13	bash scripts/browser-test --index	birds.js	                darkness: Object.prototype.hasOwnProperty.call(known || {}, 'dark') ? ((d.darknessByDark || {})[flat.dark] || 'none') : 'none', source: 'input' }	                darkness: (d.darknessByDark || {})[flat.dark] || 'none', source: 'input' }	ダークグリーンの羽色の照合
+hm-darkness-from-colour	C13	bash scripts/browser-test --index	genetics.php	isset($this->known['dark']) ? $this->darkness($flat) : 'none', 'source' => 'input'	$this->darkness($flat), 'source' => 'input'	ダークグリーンの羽色の照合
 hm-guardian-record-shape	C16	bash scripts/js-check	genetics.php	: GeneticsCalculator::recordLocusGenotype($raw, $locus);	: ($raw[$locus] ?? null);	記録の形で値が変わる
 hm-planner-one-gen	C17	bash scripts/js-check	genetics.php	'oneGeneration' => (bool)$chances,	'oneGeneration' => !$missing,	NG   js-check
 hm-planner-final-prob	C17	bash scripts/js-check	planner.js	female: planned('♀'), probability: null,	female: planned('♀'), probability: 1,	まだ居ない個体どうしの組に確率
@@ -171,7 +171,7 @@ hm-ui-save-after-close	C25	bash scripts/browser-test --flow '待つ間に'	famil
 hm-ui-offline-silent	C25	bash scripts/browser-test --flow '待つ間に'	family.js	            showToast(T.fam_check_skipped, 'info');		確かめていないことを知らせない
 hm-ui-doubleclick-delete	C25	bash scripts/browser-test --flow '待つ間に'	index.php	if (e.detail > 1 &&	if (e.detail > 9 &&	確認を飛ばして消える
 hm-ui-stale-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (ask !== phaseAsk) return;   // 待つ間に、入力を変えた	// 待つ間に、入力を変えた	前の個体の相が入る
-hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }		親から決めた相が残る
+hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	selected = mine ? chosen[group] : g.selected	selected = mine ? chosen[group] : container.querySelector('select')?.value || g.selected	親から決めた相が残る
 hm-ui-demo-family	C25	bash scripts/browser-test --flow 'デモの家系'	birds.js	`Demo ${family}`	`Demo family${family}`	が空（父
 hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	...(found || []).filter(b => !placed.has(b.dbId))		登録済みの兄弟が入らない
 hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	genetics.php	$calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex)	$calc->readRecord(['genotype' => $genotype, 'phenotype' => []], $sex)	交配計算の 25% と違う
