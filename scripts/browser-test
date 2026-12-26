@@ -499,6 +499,12 @@ const base = process.env.BASE, ng = [];
       must(!kana.test(await doc.locator('body').innerText()), '日本語以外の画面で、血統書に日本語が出る');
       const langs = await p.evaluate(() => { const L = PedigreeGenerator.LABEL_LANGS, ja = PedigreeGenerator.LABELS; return L.length + ':' + Object.values(ja).filter(v => v.length !== L.length || v.some(x => !x)).length + ':' + L.slice(1).filter(l => /[\u3041-\u30ff\u4e00-\u9fff]/.test(Object.values(PedigreeGenerator.getLabels(l)).join(''))).join(); });
       must(langs === '11:0:', '血統書の文言が11言語そろわない: ' + langs);
+      // 紙面の記号は、すべて紙の上で読める: 遺伝子型の欄に出た記号は、どれも「記号の読み方」にある
+      for (const card of await p.evaluate(() => BirdDB.getAllBirds().map(b => b.id))) {
+        const { cells, key } = await p.evaluate(i => { const d = new DOMParser().parseFromString(PedigreeGenerator.generateHTML(i), 'text/html'); return { cells: [...d.querySelectorAll('.genotype-table .mono')].map(x => x.textContent), key: d.querySelector('.symbol-key')?.textContent || '' }; }, card);
+        const lost = [...new Set(cells.flatMap(c => c.split('/')))].filter(a => !key.includes(a) || !['+', 'd', 'v'].includes(a) && !key.includes(` ${a} = `));
+        must(cells.length === 14 && /von jedem Elternteil/.test(key) && !lost.length, '血統書の記号に、読み方が無い: ' + lost.join() + ' / ' + key);
+      }
       await p.click('input[name=pedigreeGen][value="5"]');
       must(await doc.locator('.gen-label').count() === 5 || (await p.waitForTimeout(300), await doc.locator('.gen-label').count() === 5), '5世代に替わらない');
       const narrow = await doc.locator('.genotype-table td:first-child').evaluateAll(c => c.filter(x => x.getBoundingClientRect().height > 60).length);

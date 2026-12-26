@@ -3194,6 +3194,8 @@ if ($runTests) {
             'academic +W' => ($d['academic']['+W'] ?? null) === '+/W',
             'academic inoW' => ($d['academic']['inoW'] ?? null) === 'Z^ino/W',
             'academic covers GENOTYPE_OPTIONS' => !$missing,
+            'every symbol of the academic notation has a name on the sheet' => array_values(array_diff(array_unique(explode('/', implode('/', $d['academic']))), array_keys($d['symbols']), $d['wild'], ['W'])) === []
+                && count($d['symbols']) === 16 && $d['symbols']['b^tq'] === ['ja' => 'ターコイズ', 'en' => 'Turquoise'] && $d['symbols']['Z^ino']['en'] === 'INO',
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ($missing ? ' missing=' . implode(',', $missing) : '') : count($checks) . ' checks OK'];

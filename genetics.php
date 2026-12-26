@@ -6011,17 +6011,20 @@ class GenotypeEstimator
      * - loci:       座位の順序
      * - sexLinked:  伴性座位
      * - academic:   遺伝子型 → 学術表記（伴性メスのヘミ接合を含む）
+     * - symbols:    学術表記の変異アレルの記号 → 名前（紙面の「記号の読み方」）。wild は野生型の記号
      */
     public static function pedigreeData(): array
     {
         $sexLinked = [];
         $academic = self::ACADEMIC_NOTATION;
+        $symbols = []; $names = [AgapornisLoci::notation(true), AgapornisLoci::notation(false)];
+        foreach ($names[0]['alleles'] as $a => $name) $symbols[explode('/', $academic[$a . $a])[0]] = ['ja' => $name, 'en' => $names[1]['alleles'][$a]];
         foreach (AgapornisLoci::LOCI as $key => $config) {
             if (empty($config['sex_linked'])) continue;
             $sexLinked[] = $key;
             foreach (array_keys($config['alleles']) as $a) $academic[$a . 'W'] = $a === AgapornisLoci::wildAllele($key) ? $a . '/W' : 'Z^' . $a . '/W';
         }
-        return ['loci' => array_keys(AgapornisLoci::LOCI), 'sexLinked' => $sexLinked, 'academic' => $academic];
+        return ['loci' => array_keys(AgapornisLoci::LOCI), 'sexLinked' => $sexLinked, 'academic' => $academic, 'symbols' => $symbols, 'wild' => $names[0]['wild']];
     }
 
     /**

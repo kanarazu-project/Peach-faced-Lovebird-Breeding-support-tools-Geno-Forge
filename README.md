@@ -146,13 +146,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,158 lines)
+### File List (18 files, 31,173 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,536 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,539 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,468 | Debug test suite |
+| debug_test.php | 5,470 | Debug test suite |
 | index.php | 1,986 | Main UI + JS constant injection |
 | birds.js | 2,316 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,496 | PathFinder i18n (11 languages) |
@@ -161,7 +161,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | family.js | 1,646 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,072 | Guardian i18n (11 languages) |
 | app.js | 1,387 | Main application logic |
-| pedigree.js | 475 | Pedigree chart rendering |
+| pedigree.js | 485 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 391 | README page |
 | infer.php | 256 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
@@ -456,7 +456,7 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 **Registering offspring from a calculation (December 2026).** Each result card of the offspring calculator (one colour × one sex) has a "Register as a bird" button. It opens the registration form with the sex, the colour and the parents (when they were picked from the database). A locus is filled in when every chick in that card has the same genotype there; when the chicks differ (for example a green son that may or may not be split for ino), the locus is left "Unknown". A linkage group whose haplotypes are the same in every chick of the card gets its phase fixed. The draft is built in `GeneticsCalculator::offspringRecordTemplate()`, only when the page asks for it (`offspring_records`). A card whose colour is not in the colour table and whose genotype is partly open (for example pallid-ino) cannot be registered; since 27 December 2026 the card says so and names the open loci instead of only leaving the button out.
 
-**Key to the symbols (27 December 2026).** The results of the offspring calculator, the estimator and the family inference carry a fold-out "How to read the symbols" (`tqaq`, `dd`, `+W`, …). Its symbols, names and examples come from `AgapornisLoci::notation()`, which builds them from the locus table. The health check explains F below the figure.
+**Key to the symbols (27 December 2026).** The results of the offspring calculator, the estimator and the family inference carry a fold-out "How to read the symbols" (`tqaq`, `dd`, `+W`, …). Its symbols, names and examples come from `AgapornisLoci::notation()`, which builds them from the locus table. The printed pedigree explains its own academic notation (`b^tq/b^aq`, `Z^ino/W`) under the genotype table and names the mutant symbols that appear on that sheet (`pedigreeData()['symbols']`). The health check explains F below the figure.
 
 **Estimating the phase from relatives (December 2026).** When a linkage group of a bird has two or more heterozygous loci, `GeneticsCalculator::phasePosterior()` gives the probability of each arrangement from the records of its relatives. The parents give the prior: the sire's gametes (his own phase, or the average of his arrangements, with the recombination rates) and the dam's gametes (on Z, her single Z chromosome). Each offspring gives a likelihood: a daughter receives her sire's Z as it is; a son, or any chick for the autosomal group, must be made from one gamete of the bird and one of its mate. Loci that are unknown are left out of the comparison, except loci whose genotype the colour fixes (a hen's Z loci, the dark factor). Examples: a cinnamon-ino cock × green hen gives a split son in cis with probability 1; a cinnamon cock × lutino hen, trans with probability 1; a cock with two cinnamon-ino daughters and one green daughter is cis with 0.485³ / (0.485³ + 0.015³).
 

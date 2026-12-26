@@ -245,3 +245,4 @@ hm-ui-no-reason	C25	bash scripts/browser-test --flow '記号の見方'	index.php
 hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php	$percent(2 * $prob),	$percent($prob),	割合の分母が分からない
 hm-ui-notation-family	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML)	''	推論の結果に、記号の見方が無い
 hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}	return `⛔ ${this._t('health_danger', 'Danger')}	3世代続けても
+hm-ui-cert-symbols	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	flatMap(g => g.split('/')))].filter(a => symbols[a])	flatMap(g => g.split('/')))].filter(a => false)	血統書の記号に、読み方が無い

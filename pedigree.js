@@ -57,6 +57,13 @@ const PedigreeGenerator = {
         return false;
     },
     
+    /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
+    symbolKey(genotypes, labels, lang) {
+        const { symbols = {}, wild = [] } = this.data() || {};
+        const used = [...new Set(genotypes.flatMap(g => g.split('/')))].filter(a => symbols[a]);
+        return labels.symbolKey.replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
+    },
+
     /**
      * 色名を取得（v7.3: keyToLabel対応）
      */
@@ -225,6 +232,7 @@ const PedigreeGenerator = {
                     }).join('')}
                 </tbody>
             </table>
+            <p class="symbol-key">${this.escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), labels, lang))}</p>
         </section>
 
         <section class="pedigree-section">
@@ -308,6 +316,7 @@ const PedigreeGenerator = {
         birthDate: ['生年月日', 'Birth Date', 'Geburtsdatum', 'Date de naissance', 'Data di nascita', 'Fecha de nacimiento', 'Data de nascimento', 'Geboortedatum', 'Tanggal Lahir', 'วันเกิด', 'Petsa ng kapanganakan'],
         phenotype: ['羽色', 'Colour', 'Farbe', 'Couleur', 'Colore', 'Color', 'Cor', 'Kleur', 'Warna', 'สีขน', 'Kulay'],
         lineage: ['系統', 'Lineage', 'Linie', 'Lignée', 'Linea', 'Línea', 'Linhagem', 'Lijn', 'Garis keturunan', 'สายพันธุ์', 'Lahi'],
+        symbolKey: ['記号の読み方: 「/」の左右は、両親から1つずつ受け取ったアレル。{wild} = 変異なし、W = メスの性染色体（伴性の変異は乗らない）、? = 不明。', 'Symbols: the two alleles, one from each parent, stand on either side of "/". {wild} = no mutation, W = the hen’s sex chromosome (carries no sex-linked mutation), ? = unknown.', 'Symbole: links und rechts von „/“ steht je ein Allel von jedem Elternteil. {wild} = keine Mutation, W = Geschlechtschromosom der Henne (trägt keine geschlechtsgebundene Mutation), ? = unbekannt.', 'Symboles : de part et d’autre de « / », un allèle de chaque parent. {wild} = aucune mutation, W = chromosome sexuel de la femelle (ne porte aucune mutation liée au sexe), ? = inconnu.', 'Simboli: ai due lati di «/» un allele di ciascun genitore. {wild} = nessuna mutazione, W = cromosoma sessuale della femmina (non porta mutazioni legate al sesso), ? = sconosciuto.', 'Símbolos: a cada lado de «/», un alelo de cada progenitor. {wild} = sin mutación, W = cromosoma sexual de la hembra (no lleva mutaciones ligadas al sexo), ? = desconocido.', 'Símbolos: de cada lado de «/», um alelo de cada progenitor. {wild} = sem mutação, W = cromossoma sexual da fêmea (não leva mutações ligadas ao sexo), ? = desconhecido.', 'Symbolen: aan weerszijden van “/” staat één allel van elke ouder. {wild} = geen mutatie, W = geslachtschromosoom van de pop (draagt geen geslachtsgebonden mutatie), ? = onbekend.', 'Simbol: di kedua sisi “/” ada satu alel dari tiap induk. {wild} = tanpa mutasi, W = kromosom kelamin betina (tidak membawa mutasi terpaut kelamin), ? = tidak diketahui.', 'สัญลักษณ์: สองข้างของ “/” คืออัลลีลจากพ่อและแม่ฝ่ายละหนึ่งตัว {wild} = ไม่มีการกลายพันธุ์, W = โครโมโซมเพศของตัวเมีย (ไม่มีการกลายพันธุ์ที่เชื่อมโยงกับเพศ), ? = ไม่ทราบ', 'Mga simbolo: sa magkabilang panig ng “/” ang tig-isang allele mula sa bawat magulang. {wild} = walang mutation, W = sex chromosome ng babae (walang sex-linked na mutation), ? = hindi alam.'],
         genotypeDetail: ['遺伝子型詳細', 'Genotype Details', 'Genotyp im Detail', 'Détail du génotype', 'Dettagli del genotipo', 'Detalle del genotipo', 'Detalhes do genótipo', 'Genotype in detail', 'Rincian Genotipe', 'รายละเอียดจีโนไทป์', 'Detalye ng genotype'],
         locus: ['座位', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Lokus', 'โลคัส', 'Locus'],
         genotype: ['遺伝子型', 'Genotype', 'Genotyp', 'Génotype', 'Genotipo', 'Genotipo', 'Genótipo', 'Genotype', 'Genotipe', 'จีโนไทป์', 'Genotype'],
@@ -355,6 +364,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .genotype-table tr.confirmed { background: #f0fff4; }
 .genotype-table tr.estimated { background: #fffff0; }
 .genotype-table tr.unknown { background: #fff5f5; }
+.symbol-key { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #4a5568; }
 .confidence.confirmed { color: #276749; font-weight: 600; }
 .confidence.estimated { color: #975a16; }
 .confidence.unknown { color: #c53030; }
