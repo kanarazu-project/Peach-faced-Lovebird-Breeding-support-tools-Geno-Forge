@@ -465,19 +465,19 @@ const base = process.env.BASE, ng = [];
       // 取り込みを待つ間: 覆って、待っていることを出す。モードが替わっても、別の登録には入れない
       wait.on = true; await p.setInputFiles(picker, file); await asked(); await p.waitForFunction(() => /サーバーに/.test(document.getElementById('askingCover')?.textContent));
       must(await covered(), '取り込みを待つ間に、ほかの操作ができる');
-      await p.evaluate(() => { BirdDB._currentMode = 'demo'; }); await wait.release();
+      await p.evaluate(() => { BirdDB._currentMode = 'demo'; }); await wait.release(); await idle(p);
       must(await birds('user') === '一郎,二郎' && !/表の鳥/.test(await birds('demo')) && /エラー/.test(await toasts()), '取り込みを待つ間にモードが替わると、別の登録に入る');
       must(!await p.locator('#askingCover').count(), '答えが届いても、画面が覆われたまま');
       await reload();
       // 編集画面を待つ間に、別のタブで消された: 前の個体の内容や空の画面を開かない
       await idle(p); wait.on = true;
       await p.evaluate(i => { BirdDB._views.clear(); openBirdForm(i); }, own); await asked();
-      await p.evaluate(i => { const d = JSON.parse(localStorage.getItem('geneforge_birds_user')); d.birds = d.birds.filter(b => b.id !== i); localStorage.setItem('geneforge_birds_user', JSON.stringify(d)); }, own); await wait.release();
+      await p.evaluate(i => { const d = JSON.parse(localStorage.getItem('geneforge_birds_user')); d.birds = d.birds.filter(b => b.id !== i); localStorage.setItem('geneforge_birds_user', JSON.stringify(d)); }, own); await wait.release(); await idle(p);
       must(!await p.isVisible('#birdModal.active') && /見つかりません/.test(await toasts()), '編集画面を待つ間に消された個体の、編集画面が開く');
       // 保存を待つ間は欄を止める。終われば戻す。「破棄しますか」に答えるまで保存しない
       await p.evaluate(() => openBirdForm()); await p.fill('#birdName', '三郎'); await p.selectOption('#birdColor', 'aqua'); wait.on = true; await p.click('#birdForm [type=submit]');
       must(await p.isDisabled('#birdNotes') && await p.isDisabled('#birdName'), '保存を待つ間に書き足せる（書き足した分は保存されない）');
-      await p.keyboard.press('Escape'); await wait.release(); must(await birds('user') === '二郎', '破棄するかを聞いている間に保存する');
+      await p.keyboard.press('Escape'); await wait.release(); await p.waitForFunction(() => !savingBird); must(await birds('user') === '二郎', '破棄するかを聞いている間に保存する');
       await p.click('.btn-confirm-ok'); await p.waitForTimeout(200); must(await birds('user') === '二郎' && !await p.isVisible('#birdModal.active'), '「破棄」と答えたのに登録される');
       await p.evaluate(() => openBirdForm()); must(await p.isEnabled('#birdNotes'), '保存が終わっても、欄が止まったまま'); await p.evaluate(() => closeBirdForm());
       // 相の欄を聞けなかったら、もう一度聞けるボタンを出す
@@ -488,17 +488,19 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(() => { openBirdForm(); showToast('直してください', 'error'); }); await p.fill('#birdName', '四郎'); await p.selectOption('#birdColor', 'aqua'); await submitBird(p); must(!/直してください/.test(await toasts()) && await birds('user') === '二郎,四郎', '保存に成功しても、前のエラーの知らせが残る');
       // 健康評価を2回押す: 先の問い合わせが、あとから失敗しても、出ている結果を消さない
       const dam = await register(p, '花', 'female', 'green'); await at(p, 'health'); await p.evaluate(() => { document.getElementById('healthSire').selectedIndex = 1; document.getElementById('healthDam').selectedIndex = 1; });
-      let n = 0; await p.route('**/infer.php', async r => { if (!/"action":"pair"/.test(r.request().postData()) || n++) return r.continue(); await p.waitForSelector('.health-result'); await r.abort(); });
-      await p.evaluate(() => { checkPairingHealth(); checkPairingHealth(); }); await p.waitForSelector('.health-result'); await p.waitForTimeout(300);
-      must(await p.locator('.health-result').count(), '先に聞いた健康評価の失敗で、出ている結果が消える');
+      // 順番を固定する: 1つ目を止める → 2つ目の結果が出る → 1つ目を失敗させる → 両方の処理が終わる（決まった時間で待つと、壊れた画面が別の理由で落ちる）
+      const lateFailure = async (body, run, shown, what) => {
+        let n = 0, fail; const go = new Promise(ok => { fail = ok; });
+        await p.route('**/infer.php', async r => { if (!body.test(r.request().postData()) || n++) return r.continue(); await go; await r.abort(); });
+        await p.evaluate(run); await p.waitForSelector(shown); fail(); await p.evaluate(() => window._both);
+        must(await p.locator(shown).count(), what); await p.unroute('**/infer.php'); };
+      await lateFailure(/"action":"pair"/, () => { window._both = Promise.all([checkPairingHealth(), checkPairingHealth()]); }, '.health-result', '先に聞いた健康評価の失敗で、出ている結果が消える');
       // 家族推論も同じ
       await at(p, 'family'); await p.evaluate(() => { const w = (name, sex, c) => ({ name, sex, phenotype: { baseColor: c }, genotype: {} }); FamilyMap.data = { sire: w('父', 'male', 'green'), dam: w('母', 'female', 'aqua'), offspring: [w('子A', 'male', 'green'), w('子B', 'male', 'green'), w('子C', 'male', 'green')] }; FamilyMap.setAsTarget('sire'); });
-      n = 0; await p.unroute('**/infer.php'); await p.route('**/infer.php', async r => { if (!/"target":/.test(r.request().postData()) || n++) return r.continue(); await p.waitForSelector('.inference-success'); await r.abort(); });
-      await p.evaluate(() => { FamilyMap.runInference(); FamilyMap.runInference(); }); await p.waitForSelector('.inference-success'); await p.waitForTimeout(300);
-      must(await p.locator('.inference-success').count(), '先に聞いた推論の失敗で、出ている結果が消える'); await p.unroute('**/infer.php');
+      await lateFailure(/"target":/, () => { window._both = Promise.all([FamilyMap.runInference(), FamilyMap.runInference()]); }, '.inference-success', '先に聞いた推論の失敗で、出ている結果が消える');
       // 家系図の入力を待つ間に、その位置の個体が替わった: 隣の子の画面にしない
       await idle(p); const late = await holdAnswers(p); late.on = true;
-      await p.evaluate(() => { BirdDB._views.clear(); FamilyMap.openInputModal('offspring_1'); }); await p.evaluate(() => { FamilyMap.data.offspring.shift(); }); await late.release();
+      await p.evaluate(() => { BirdDB._views.clear(); FamilyMap.openInputModal('offspring_1'); }); await p.evaluate(() => { FamilyMap.data.offspring.shift(); }); await late.release(); await idle(p);
       must(!await p.isVisible('#birdInputModal.active'), '読みを待つ間に前の子を消すと、隣の子の位置で編集画面が開く');
       // 親子の照合が、できなかったという答えでも知らせる
       await p.route('**/infer.php', r => (/checkConsistency/.test(r.request().postData()) ? r.fulfill({ status: 400, contentType: 'application/json', body: '{"success":false,"error":"x"}' }) : r.continue()));
