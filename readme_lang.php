@@ -37,7 +37,7 @@ const README_LANG = [
         'feat_db_4' => 'インポート/エクスポート: JSON・CSV形式に対応',
         
         'feat_health' => '健康評価（交配リスク判定）',
-        'feat_health_1' => '近交係数計算: F値の自動計算',
+        'feat_health_1' => '近交係数計算: F値の自動計算。血統の記録が無い個体は「安全」とせず、名前を出す',
         'feat_health_2' => 'リスク評価: INO系・パリッド系の近親交配制限チェック',
         'feat_health_3' => '世代制限: 形質別の推奨世代制限を表示',
         
@@ -71,6 +71,7 @@ const README_LANG = [
         'feat_family_2' => '多世代推論: 祖父母まで遡った遺伝子型推論',
         'feat_family_3' => '証拠ベース確率: 家系図全体（親・祖父母・配偶者・兄弟・子）からの事後確率。「座位ごとの確信度の平均」と「全座位が同時に正しい確率」を分けて表示し、矛盾した入力は矛盾として知らせる。ドミナントパイドの矛盾には、見た目に出ない親（不完全浸透）の可能性を添える',
         'feat_family_4' => '家系図UI: 枠を押して個体を入力するか、登録済みの個体を選んで血縁を組み立てる',
+        'feat_family_5' => '親子の矛盾: 父・母・子がそろうと成り立つかを確かめ、合わない組を知らせる',
         
         'feat_lang' => '多言語対応',
         'feat_lang_list' => '日本語 / English / Deutsch / Français / Italiano / Español / Bahasa Indonesia / ไทย / Português / Nederlands / Tagalog',
@@ -224,7 +225,7 @@ const README_LANG = [
         'feat_db_4' => 'Import/Export: JSON and CSV format support',
         
         'feat_health' => 'Health Evaluation',
-        'feat_health_1' => 'Inbreeding Coefficient: Automatic F-value calculation',
+        'feat_health_1' => 'Inbreeding Coefficient: Automatic F-value calculation. Birds without a recorded pedigree are named, not called safe',
         'feat_health_2' => 'Risk Assessment: INO and Pallid inbreeding restriction checks',
         'feat_health_3' => 'Generation Limits: Recommended limits by trait',
         
@@ -258,6 +259,7 @@ const README_LANG = [
         'feat_family_2' => 'Multi-Generation Inference: Trace back to grandparents',
         'feat_family_3' => 'Evidence-Based Probability: Posterior probability from the whole pedigree (parents, grandparents, mates, siblings, offspring). "Mean confidence per locus" and "probability that all loci are correct" are shown separately; contradictory input is reported as such; a contradiction at dominant pied comes with a note that a parent may carry it without showing it (non-penetrance)',
         'feat_family_4' => 'Family tree: press a slot to enter a bird, or pick a registered one',
+        'feat_family_5' => 'Contradictions: once sire, dam and chick are entered, the map checks that they fit and shows the ones that do not',
         
         'feat_lang' => 'Multilingual Support',
         'feat_lang_list' => 'Japanese / English / German / French / Italian / Spanish / Indonesian / Thai / Portuguese / Dutch / Tagalog',
@@ -411,7 +413,7 @@ const README_LANG = [
         'feat_db_4' => 'Import/Export: JSON- und CSV-Format',
         
         'feat_health' => 'Gesundheitsbewertung',
-        'feat_health_1' => 'Inzuchtkoeffizient: Automatische F-Wert-Berechnung',
+        'feat_health_1' => 'Inzuchtkoeffizient: Automatische F-Wert-Berechnung. Vögel ohne erfassten Stammbaum werden genannt und nicht als sicher eingestuft',
         'feat_health_2' => 'Risikobewertung: INO- und Pallid-Inzuchtbeschränkungen',
         'feat_health_3' => 'Generationsgrenzen: Empfohlene Grenzen nach Merkmal',
         
@@ -445,6 +447,7 @@ const README_LANG = [
         'feat_family_2' => 'Mehrgenerationen-Inferenz: Bis zu Großeltern',
         'feat_family_3' => 'Evidenzbasierte Wahrscheinlichkeit: A-posteriori-Wahrscheinlichkeit aus dem ganzen Stammbaum (Eltern, Großeltern, Partner, Geschwister, Nachkommen). „Mittlere Sicherheit pro Locus“ und „Wahrscheinlichkeit, dass alle Loci zugleich stimmen“ werden getrennt angezeigt; widersprüchliche Eingaben werden als solche gemeldet; bei einem Widerspruch am dominanten Schecken wird darauf hingewiesen, dass ein Elternteil es tragen kann, ohne es zu zeigen (unvollständige Penetranz)',
         'feat_family_4' => 'Stammbaum: Feld antippen und Vogel eingeben oder einen registrierten auswählen',
+        'feat_family_5' => 'Widersprüche: Sobald Vater, Mutter und Jungvogel eingetragen sind, wird geprüft, ob sie zusammenpassen',
         
         'feat_lang' => 'Mehrsprachig',
         'feat_lang_list' => 'Japanisch / Englisch / Deutsch / Französisch / Italienisch / Spanisch / Indonesisch / Thailändisch / Portugiesisch / Niederländisch / Tagalog',
@@ -598,7 +601,7 @@ const README_LANG = [
         'feat_db_4' => 'Import/Export: Formats JSON et CSV',
         
         'feat_health' => 'Évaluation santé',
-        'feat_health_1' => 'Coefficient consanguinité: Calcul automatique F',
+        'feat_health_1' => 'Coefficient consanguinité: Calcul automatique F. Les oiseaux sans pedigree enregistré sont nommés, pas déclarés sûrs',
         'feat_health_2' => 'Évaluation risques: Restrictions INO et Pallid',
         'feat_health_3' => 'Limites générationnelles: Limites recommandées par trait',
         
@@ -632,6 +635,7 @@ const README_LANG = [
         'feat_family_2' => 'Inférence multi-génération: Jusqu\'aux grands-parents',
         'feat_family_3' => 'Probabilité basée preuves: probabilité a posteriori d\'après tout le pedigree (parents, grands-parents, partenaires, fratrie, descendants). « Confiance moyenne par locus » et « probabilité que tous les loci soient corrects » sont affichées séparément; les contradictions sont signalées ; une contradiction au panaché dominant est accompagnée d\'une note : un parent peut le porter sans l\'exprimer (pénétrance incomplète)',
         'feat_family_4' => 'Arbre : appuyez sur une case pour saisir un oiseau ou en choisir un déjà enregistré',
+        'feat_family_5' => 'Contradictions : dès que père, mère et jeune sont saisis, l’arbre vérifie qu’ils concordent',
         
         'feat_lang' => 'Multilingue',
         'feat_lang_list' => 'Japonais / Anglais / Allemand / Français / Italien / Espagnol / Indonésien / Thaï / Portugais / Néerlandais / Tagalog',
@@ -785,7 +789,7 @@ const README_LANG = [
         'feat_db_4' => 'Import/Export: Formati JSON e CSV',
         
         'feat_health' => 'Valutazione salute',
-        'feat_health_1' => 'Coefficiente consanguineità: Calcolo automatico F',
+        'feat_health_1' => 'Coefficiente consanguineità: Calcolo automatico F. Gli uccelli senza pedigree registrato vengono indicati, non dichiarati sicuri',
         'feat_health_2' => 'Valutazione rischi: Restrizioni INO e Pallid',
         'feat_health_3' => 'Limiti generazionali: Limiti raccomandati per tratto',
         
@@ -819,6 +823,7 @@ const README_LANG = [
         'feat_family_2' => 'Inferenza multi-generazione: Fino ai nonni',
         'feat_family_3' => 'Probabilità basata su prove: probabilità a posteriori dall\'intero pedigree (genitori, nonni, partner, fratelli, discendenti). «Confidenza media per locus» e «probabilità che tutti i loci siano corretti» sono mostrate separatamente; le contraddizioni vengono segnalate; una contraddizione al pezzato dominante è accompagnata da una nota: un genitore può portarlo senza mostrarlo (penetranza incompleta)',
         'feat_family_4' => 'Albero: premi una casella per inserire un uccello o sceglierne uno registrato',
+        'feat_family_5' => 'Contraddizioni: quando padre, madre e piccolo sono inseriti, l’albero verifica che siano compatibili',
         
         'feat_lang' => 'Multilingue',
         'feat_lang_list' => 'Giapponese / Inglese / Tedesco / Francese / Italiano / Spagnolo / Indonesiano / Thailandese / Portoghese / Olandese / Tagalog',
@@ -972,7 +977,7 @@ const README_LANG = [
         'feat_db_4' => 'Import/Export: Formatos JSON y CSV',
         
         'feat_health' => 'Evaluación salud',
-        'feat_health_1' => 'Coeficiente consanguinidad: Cálculo automático F',
+        'feat_health_1' => 'Coeficiente consanguinidad: Cálculo automático F. Las aves sin pedigrí registrado se nombran, no se dan por seguras',
         'feat_health_2' => 'Evaluación riesgos: Restricciones INO y Pallid',
         'feat_health_3' => 'Límites generacionales: Límites recomendados por rasgo',
         
@@ -1006,6 +1011,7 @@ const README_LANG = [
         'feat_family_2' => 'Inferencia multi-generación: Hasta abuelos',
         'feat_family_3' => 'Probabilidad basada en evidencia: probabilidad a posteriori de todo el pedigrí (padres, abuelos, parejas, hermanos, descendientes). «Confianza media por locus» y «probabilidad de que todos los loci sean correctos» se muestran por separado; las contradicciones se señalan; una contradicción en el arlequín dominante lleva una nota: un progenitor puede portarlo sin mostrarlo (penetrancia incompleta)',
         'feat_family_4' => 'Árbol: pulse una casilla para introducir un ave o elegir una registrada',
+        'feat_family_5' => 'Contradicciones: con padre, madre y cría, el árbol comprueba que encajen y muestra los que no',
         
         'feat_lang' => 'Multilingüe',
         'feat_lang_list' => 'Japonés / Inglés / Alemán / Francés / Italiano / Español / Indonesio / Tailandés / Portugués / Neerlandés / Tagalo',
@@ -1159,7 +1165,7 @@ const README_LANG = [
         'feat_db_4' => 'Impor/Ekspor: Dukungan format JSON dan CSV',
 
         'feat_health' => 'Evaluasi Kesehatan',
-        'feat_health_1' => 'Koefisien Inbreeding: Perhitungan nilai F otomatis',
+        'feat_health_1' => 'Koefisien Inbreeding: Perhitungan nilai F otomatis. Burung tanpa silsilah tercatat disebutkan, tidak dinyatakan aman',
         'feat_health_2' => 'Penilaian Risiko: Pemeriksaan pembatasan inbreeding INO dan Pallid',
         'feat_health_3' => 'Batas Generasi: Batas yang direkomendasikan berdasarkan sifat',
 
@@ -1193,6 +1199,7 @@ const README_LANG = [
         'feat_family_2' => 'Inferensi Multi-Generasi: Menelusuri kembali ke kakek-nenek',
         'feat_family_3' => 'Probabilitas Berbasis Bukti: Probabilitas posterior dari seluruh silsilah (orang tua, kakek-nenek, pasangan, saudara, keturunan). "Rata-rata keyakinan per lokus" dan "peluang semua lokus benar sekaligus" ditampilkan terpisah; masukan yang bertentangan dilaporkan; pertentangan pada dominant pied disertai catatan bahwa salah satu induk mungkin membawanya tanpa tampak (penetrans tidak lengkap)',
         'feat_family_4' => 'Silsilah: tekan kotak untuk mengisi burung, atau pilih yang sudah terdaftar',
+        'feat_family_5' => 'Pertentangan: setelah ayah, ibu, dan anak diisi, silsilah memeriksa kecocokannya',
 
         'feat_lang' => 'Dukungan Multibahasa',
         'feat_lang_list' => 'Jepang / Inggris / Jerman / Prancis / Italia / Spanyol / Indonesia / Thai / Portugis / Belanda / Tagalog',
@@ -1346,7 +1353,7 @@ const README_LANG = [
         'feat_db_4' => 'นำเข้า/ส่งออก: รองรับรูปแบบ JSON และ CSV',
 
         'feat_health' => 'การประเมินสุขภาพ',
-        'feat_health_1' => 'ค่าสัมประสิทธิ์การผสมเลือดชิด: คำนวณค่า F อัตโนมัติ',
+        'feat_health_1' => 'ค่าสัมประสิทธิ์การผสมเลือดชิด: คำนวณค่า F อัตโนมัติ. นกที่ไม่มีพงศาวลีจะถูกระบุชื่อ ไม่ถือว่าปลอดภัย',
         'feat_health_2' => 'การประเมินความเสี่ยง: ตรวจสอบข้อจำกัดการผสมเลือดชิดของ INO และ Pallid',
         'feat_health_3' => 'ขีดจำกัดจำนวนรุ่น: ขีดจำกัดที่แนะนำตามลักษณะ',
 
@@ -1441,6 +1448,7 @@ const README_LANG = [
         'feat_estimate_2' => 'ยืนยันแล้ว/ประมาณ: แยกโลคัสที่แน่นอนออกจากที่อนุมาน',
         'feat_estimate_3' => 'พาหะแฝง: โลคัสที่ดูจากลักษณะภายนอกไม่ได้ จะแสดงการกลายพันธุ์ที่อาจมี',
         'feat_family_4' => 'ผังครอบครัว: กดช่องเพื่อกรอกข้อมูลนก หรือเลือกนกที่ลงทะเบียนแล้ว',
+        'feat_family_5' => 'ความขัดแย้ง: เมื่อใส่พ่อ แม่ และลูกครบ ผังจะตรวจว่าสอดคล้องกันหรือไม่',
         'feat_lang' => 'รองรับหลายภาษา',
         'feat_lang_list' => 'ญี่ปุ่น / อังกฤษ / เยอรมัน / ฝรั่งเศส / อิตาลี / สเปน / อินโดนีเซีย / ไทย / โปรตุเกส / ดัตช์ / ตากาล็อก',
         'files' => 'โครงสร้างไฟล์',
@@ -1525,7 +1533,7 @@ const README_LANG = [
         'feat_db_4' => 'Importar/Exportar: Suporte para formatos JSON e CSV',
 
         'feat_health' => 'Avaliação de Saúde',
-        'feat_health_1' => 'Coeficiente de consanguinidade: Cálculo automático do valor F',
+        'feat_health_1' => 'Coeficiente de consanguinidade: Cálculo automático do valor F. Aves sem pedigree registado são indicadas, não dadas como seguras',
         'feat_health_2' => 'Avaliação de risco: verificação das restrições de consanguinidade para INO e Pallid',
         'feat_health_3' => 'Limites de gerações: limites recomendados por característica',
 
@@ -1620,6 +1628,7 @@ const README_LANG = [
         'feat_estimate_2' => 'Confirmado/estimado: distingue os loci certos dos inferidos',
         'feat_estimate_3' => 'Portadores ocultos: nos loci que a aparência não decide, as mutações possíveis',
         'feat_family_4' => 'Árvore: pressione um espaço para inserir uma ave ou escolher uma já registrada',
+        'feat_family_5' => 'Contradições: com pai, mãe e filhote inseridos, a árvore verifica se são compatíveis',
         'feat_lang' => 'Suporte multilíngue',
         'feat_lang_list' => 'Japonês / Inglês / Alemão / Francês / Italiano / Espanhol / Indonésio / Tailandês / Português / Holandês / Tagalo',
         'files' => 'Estrutura de arquivos',
@@ -1772,7 +1781,7 @@ const README_LANG = [
         'feat_db_3' => 'Stamboom maken: HTML-uitvoer voor stambomen van 3 of 5 generaties',
         'feat_db_4' => 'Import/export: ondersteuning voor JSON en CSV',
         'feat_health' => 'Gezondheidsbeoordeling',
-        'feat_health_1' => 'Inteeltcoëfficiënt: automatische berekening van de F-waarde',
+        'feat_health_1' => 'Inteeltcoëfficiënt: automatische berekening van de F-waarde. Vogels zonder vastgelegde stamboom worden genoemd, niet veilig verklaard',
         'feat_health_2' => 'Risicobeoordeling: controle op inteeltbeperkingen voor INO en pallid',
         'feat_health_3' => 'Generatielimieten: aanbevolen limieten per kenmerk',
         'feat_planner' => 'Doelplanner',
@@ -1800,6 +1809,7 @@ const README_LANG = [
         'feat_family_2' => 'Afleiding over meerdere generaties: tot aan de grootouders',
         'feat_family_3' => 'Kans op basis van bewijs: a-posteriorikans uit de hele stamboom (ouders, grootouders, partners, broers en zussen, nakomelingen). „Gemiddelde zekerheid per locus” en „kans dat alle loci kloppen” worden apart getoond; tegenstrijdige invoer wordt als zodanig gemeld; een tegenstrijdigheid bij dominant bont krijgt een opmerking dat een ouder het kan dragen zonder het te tonen (onvolledige penetrantie)',
         'feat_family_4' => 'Stamboom: druk op een vak om een vogel in te voeren of een geregistreerde te kiezen',
+        'feat_family_5' => 'Tegenstrijdigheden: zodra vader, moeder en jong zijn ingevuld, controleert de stamboom of ze passen',
         'feat_lang' => 'Meertalige ondersteuning',
         'feat_lang_list' => 'Japans / Engels / Duits / Frans / Italiaans / Spaans / Indonesisch / Thai / Portugees / Nederlands / Tagalog',
         'files' => 'Bestandsstructuur',
@@ -1961,7 +1971,7 @@ const README_LANG = [
         'feat_db_3' => 'Paggawa ng Pedigree: HTML output para sa pedigree na 3 o 5 henerasyon',
         'feat_db_4' => 'Import/Export: Suporta sa JSON at CSV',
         'feat_health' => 'Pagsusuri ng Kalusugan',
-        'feat_health_1' => 'Inbreeding Coefficient: Awtomatikong pagkalkula ng F-value',
+        'feat_health_1' => 'Inbreeding Coefficient: Awtomatikong pagkalkula ng F-value. Pinapangalanan ang mga ibong walang nakatalang pedigree at hindi sinasabing ligtas',
         'feat_health_2' => 'Pagtatasa ng Panganib: Pagsusuri sa limitasyon ng inbreeding para sa INO at Pallid',
         'feat_health_3' => 'Limitasyon ng Henerasyon: Mga inirerekomendang limitasyon ayon sa katangian',
         'feat_planner' => 'Tagaplano',
@@ -1989,6 +1999,7 @@ const README_LANG = [
         'feat_family_2' => 'Paghinuha sa Maraming Henerasyon: Hanggang sa mga lolo at lola',
         'feat_family_3' => 'Probabilidad Batay sa Ebidensiya: Posterior na probabilidad mula sa buong pedigree (magulang, lolo at lola, kapareha, kapatid, supling). Hiwalay na ipinapakita ang "average na kumpiyansa bawat locus" at ang "tsansang tama ang lahat ng locus"; iniuulat ang magkasalungat na input; ang salungatan sa dominant pied ay may tala na maaaring taglay ito ng isang magulang nang hindi ipinapakita (hindi ganap na penetrance)',
         'feat_family_4' => 'Family tree: pindutin ang kahon para maglagay ng ibon o pumili ng nakarehistro na',
+        'feat_family_5' => 'Salungatan: kapag may ama, ina at inakay na, sinusuri ng mapa kung nagtutugma ang mga ito',
         'feat_lang' => 'Suporta sa Maraming Wika',
         'feat_lang_list' => 'Hapones / Ingles / Aleman / Pranses / Italyano / Espanyol / Indonesian / Thai / Portuges / Dutch / Tagalog',
         'files' => 'Istruktura ng File',

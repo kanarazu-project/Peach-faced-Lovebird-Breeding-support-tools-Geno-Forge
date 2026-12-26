@@ -146,7 +146,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,110 lines)
+### File List (18 files, 31,122 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -157,13 +157,13 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | birds.js | 2,316 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,507 | PathFinder i18n (11 languages) |
 | planner.js | 586 | Breeding planner + linkage evaluation |
-| readme_lang.php | 2,070 | README i18n (11 languages) |
+| readme_lang.php | 2,081 | README i18n (11 languages) |
 | family.js | 1,646 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
 | app.js | 1,386 | Main application logic |
 | pedigree.js | 475 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
-| readme.php | 390 | README page |
+| readme.php | 391 | README page |
 | infer.php | 256 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
 | lang.php | 228 | Base i18n (11 languages) |
@@ -339,6 +339,8 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 
 **Blank positions and unknown sex.** A position left blank between recorded birds (e.g. a grandparent whose parents are recorded) is a bird with no observation: its genotypes are summed over, so the birds beyond it still count, and full siblings count even when both parents are blank. A target chick of unknown sex is computed as a cock and as a hen with equal weight at the sex-linked loci (the candidates list both, e.g. lutino `inoino` 50% / `inoW` 50% from two lutino parents); siblings of unknown sex are averaged the same way. For a bird of unknown sex, a recorded genotype at a sex-linked locus tells the sex by its number of alleles: one allele (`inoW`, `+W`) is a hen, two (`+ino`, `inoino`, `++`) is a cock; the other reading gets weight 0 and no input warning. (Until 19 December 2026 the reading that did not fit dropped the record instead: a chick of unknown sex recorded `inoW` came out 66.7% cock, and `opop` was read as a cock or a hen, half each.) The sex of such a bird is one across loci: the evidence at the other sex-linked loci weights the two readings (a lutino chick of a split-ino cock and a wild-type hen is a hen, so its opaline and cinnamon genotypes are a hen's; until 19 December 2026 each locus was averaged half and half on its own, and cock genotypes stayed at those loci). With two or more chicks of unknown sex, each is weighted with the others taken half and half. The rewriting of a hen's two-allele notation (`inoino` → `inoW`) applies only to birds recorded as hens. **Contradictions anywhere in the pedigree.** With no offspring entered, the sire's side and the dam's side are not connected; a locus is reported as contradictory when the records on either side cannot all be true (e.g. a wild-type cock × a recessive pied hen with a recessive pied son), even if the target is on the other side, because which record is wrong is not known. (Before, only contradictions connected to the target were reported.) (Before December 2026, a blank position cut the pedigree there, siblings were ignored when both parents were blank, and a target of unknown sex got the founder prior, ignoring its parents.)
 
+**Contradictions between parents and chicks.** The page asks `infer.php` (`checkConsistency`, with all parent–parent–chick trios of the map at once) every time the map changes. A hand-entered bird that contradicts its parents or its chicks is refused, whichever was entered first; a contradiction that came from the records, from automatic placement or from a file is shown above the map, because the record itself has to be checked. A hand-entered bird is also refused when its eye colour or dark factor does not fit its colour (`AgapornisLoci::phenotypeConflicts()`).
+
 **Offspring limit.** A family map holds at most `AgapornisLoci::MAX_OFFSPRING` (30) offspring; the page reads the same number from `GENOTYPE_DATA.maxOffspring`. `FamilyEstimatorV3::estimate()` returns an error for a larger family and computes nothing. The weight of a locus shrinks by a factor of 1/2 to 1/32 per chick, so several hundred chicks underflow double precision; before 20 December 2026 the limit existed only in the page, and a consistent family of 1,100 chicks sent to the estimator came back as a contradiction.
 
 **Test breeding.** For a recessive locus the proposal names the homozygous bird to use (`aqaq` for parblue); for a dominant or incompletely dominant locus it proposes a bird that does not show the factor (for violet, a parblue-series bird such as an aqua), because pairing with a homozygous bird makes every chick show it. (Before, every autosomal locus got the recessive advice.) For a dark-green-looking bird (one dark factor or one violet factor, see below) the two loci get one joint advice (`tb_dark_or_violet`, shown under "Dark / Violet"): pair with a parblue-series bird that shows neither dark nor violet (e.g. aqua). Green-series chicks cannot decide it — either way half look green and half look dark green — and only parblue-series chicks can: an aqua dark chick means one dark factor, a violet aqua chick means one violet factor. If no parblue-series chick appears, the bird does not carry parblue; a dark-green-looking chick of that pairing is split for parblue, and pairing it with a parblue-series bird again decides the grandparent. (Before 20 December 2026 the two loci got separate advice — "pair with a bird not showing dark" and "pair with a non-violet parblue-series bird" — which did not say that green-series chicks decide nothing or that a second generation may be needed.)
@@ -405,6 +407,8 @@ The number of generations of the plan the planner shows (`scenario.totalGenerati
 | Pure White (`tqtq` + `inoino`) | 2 | the evaluated two-generation chain (12.5% pure white in the second generation) |
 
 It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours, e.g. pure white 3 against the plan's 2.)
+
+A plan for a visible dominant colour starts from birds the reader can recognise (violet aqua: one generation, a violet bird × an aqua). A plan whose last step pairs siblings says so and states the 25% inbreeding coefficient; a target that needs two different alleles at one locus says that the two parents must carry one each.
 
 **Two dark factors.** The source advises against pairing two double dark factor birds (looser plumage; it says the mutation cannot be said to produce weaker young) and recommends single × single to produce them (*Lovebirds Compendium* p.277). The plan for a double dark target (olive, …) shows single factor × single factor (dark green × dark green) and a warning. Before, it labelled both birds with the target colour ("olive × olive") and added a second step that cannot produce the target. The full record of the collation of the source is `docs/audit-compendium.md`.
 
@@ -517,6 +521,8 @@ The 🧮 Inference Logic section explains the rules above in all 11 languages. U
 ---
 
 ## 🛡️ Health Assessment
+
+**No pedigree is not "unrelated".** When a bird has no recorded parents, F cannot be known. The health check and the breeding plan then name the birds without a pedigree (`unrecorded` in the answer of `PairEvaluator::evaluate()` and of `BreedingPlan`) and do not call the pair safe. The number of consecutive generations of the same trait is counted from the recorded parents (`PairEvaluator::runsOf()`); the field on the page only raises it.
 
 **Wright's inbreeding coefficient (F)** of the planned offspring, i.e. the kinship coefficient of the sire and the dam (`PairEvaluator::inbreeding()` in `genetics.php`, the only place that computes it). The pedigree is the two birds' own pedigree fields (up to great-grandparents) joined with the records of every registered ancestor, as deep as the records go. If a bird in between is blank (an unknown sire whose parents are entered), an unnamed bird is placed there, so the grandparents still count; two unknown sires are treated as two different birds. A registered bird's own record takes precedence over the copy of its parents in a descendant's pedigree fields. Each common ancestor is counted once per path, a common ancestor's own inbreeding is included, and a pair where one bird is an ancestor of the other is counted. Reference values: full siblings 25%, half siblings 12.5%, first cousins 6.25%, parent × offspring 25%, grandparent × grandchild 12.5%. `scripts/js-check` compares the function with these values and, on random pedigrees, with the tabular method (numerator relationship matrix). Before December 2026 the function added one term per shared ancestor ID, so the ancestors of a common ancestor were counted again (full siblings with known grandparents came out above 25%), and the pairing health check always used F = 0.
 
