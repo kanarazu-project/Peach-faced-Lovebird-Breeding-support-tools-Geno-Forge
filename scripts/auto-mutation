@@ -105,8 +105,8 @@ if '--show' in args: print(f'     選んだ誤り {len(pick)} 個（当ててい
 stage = opt('--stage', 'full')
 files = [f for f in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if f and os.path.isfile(f)]
 REAL = lambda out: [l for l in out.split('\n') if l.startswith('NG') and '件数の固定' not in l and not re.search(r'件不一致 / |件の照合', l)]
-def run(c):
-    i = c['line']; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:]
+def run(c):   # c が None なら、何も書き換えない写し（下の門）
+    i = c['line'] if c else 0; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:] if c else lines[0]
     tmp = tempfile.mkdtemp(prefix='amut-')
     try:
         for f in files:
@@ -120,8 +120,11 @@ def run(c):
                     r = subprocess.run(['bash', 'scripts/' + chk.split()[0]] + chk.split()[1:], cwd=tmp, capture_output=True, text=True, timeout=600)
                     if REAL(r.stdout) or (r.returncode != 0 and '件数の固定' not in r.stdout): res = 'killed:' + chk.split()[0]; break
                 except subprocess.TimeoutExpired: res = 'killed:timeout'; break
+        if not c: return res
         return dict(id=c['id'], where=c['where'], line=i + 1, old=lines[i].strip(), new=new.strip(), res=res)
     finally: shutil.rmtree(tmp, ignore_errors=True)
+# 誤りを入れる前から検査が落ちていると、どの誤りも「検出」に数えてしまう。先に、書き換えない写しが通ることを確かめる
+if (base := run(None)) != 'survived': print(f'NG   auto-mutation: 誤りを入れる前から検査が落ちている（{base}）。直してから当てる'); sys.exit(1)
 out = []
 with concurrent.futures.ThreadPoolExecutor(int(opt('-j', str(os.cpu_count() or 2)))) as ex:
     for r in ex.map(run, pick):

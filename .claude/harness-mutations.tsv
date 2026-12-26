@@ -87,6 +87,7 @@ hm-auto-ci-shards	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml
 hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates
 hm-auto-ledger-stale	H20	bash scripts/auto-mutation --list	.claude/auto-mutants.tsv	69c68682fb	0000000000	いまの genetics\.php から作れない
 hm-auto-unlisted-survivor	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	.claude/auto-mutants.tsv	69c68682fb	0000000000	どの検査も落ちない
+hm-auto-base-red	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	scripts/php-test	exit($bad ? 1 : 0);	echo "NG   php-test: planted", PHP_EOL; exit(1);	誤りを入れる前から検査が落ちている
 hm-auto-changed-blind	H20	bash scripts/auto-mutation --changed no-such-version --show && { echo 'CHANGED-BLIND: 読めない版を「変わっていない」にした'; exit 1; } || true	scripts/auto-mutation	if not opt('--changed') or old.returncode != 0:	if False:	CHANGED-BLIND
 hm-fresh-no-push	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	  push:	  schedule:	\[ci-fresh-on-push\]
 hm-fresh-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	bash scripts/ref-check --seed "$((16#${GITHUB_SHA:0:7}))"	bash scripts/ref-check --seed 1	\[ci-fresh-ref-check\]
