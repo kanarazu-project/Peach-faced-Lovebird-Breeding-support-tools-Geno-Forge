@@ -2877,3 +2877,9 @@ footer p {
     .btn-small, .bird-actions button { min-height: 40px; }
     .modal-close { min-width: 40px; min-height: 40px; }
 }
+/* 答えを待つ間、画面を覆って触れないようにする（genodata.js の whileAsking） */
+#askingCover { position: fixed; inset: 0; z-index: 10002; cursor: wait; display: flex; align-items: center; justify-content: center; }
+#askingCover.shown { background: rgba(0, 0, 0, .45); color: #fff; font-size: 1.05rem; }
+/* 幅の狭い画面で、長い語（ドイツ語など）とボタンを枠からはみ出させない */
+.inference-success, .pedigree-certificate, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }

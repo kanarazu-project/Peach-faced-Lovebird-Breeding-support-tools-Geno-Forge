@@ -4781,6 +4781,8 @@ if ($runTests) {
             '相を「不明」と選んだら、決まる推定でも確率として残す' => array_column($ask(['Z_linked' => null], [], $fixed)['genotype'][$key]['Z_linked'], 2) == [1, 0],
             'ダークとパーブルーだけがヘテロ' => array_map(fn($x) => $x['labels'], $form('male', ['dark' => 'Dd', 'parblue' => '+aq'] + $wild('male'))->answer([], [], $kin)['phases']) === ['autosomal_1' => ['D / aq', 'D·aq / +']],
             'メスの Z は1本' => $hen['phases'] === [] && $z($hen) === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => null] && $hen['genotype']['phase_known'] === true,
+            '家系図の入力: 羽色と遺伝子型が合うか' => array_map(fn($x) => BirdForm::colourFits(...$x), [['male', ['parblue' => 'tqtq'], 'lutino'], ['male', ['ino' => 'inoino'], 'lutino'], ['male', ['ino' => 'inoino'], 'green'], ['unknown', ['ino' => 'inoW'], 'lutino'],
+                ['unknown', ['ino' => 'inoino'], 'lutino'], ['unknown', ['ino' => '++'], 'lutino'], ['male', ['parblue' => 'zz', 'x' => '++'], 'green'], ['male', ['parblue' => 'tqtq'], 'nope'], ['female', ['ino' => 'inoino'], 'green'], ['male', ['parblue' => '+aq'], 'green'], ['unknown', ['parblue' => 'zz'], 'green']]) === [false, true, false, true, true, false, true, true, true, true, true],
             '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
         ]);
     });
@@ -4829,6 +4831,9 @@ if ($runTests) {
             'ヘテロ2座位の旧い記録の相は未確定・1座位なら確定' => $old['phase_known'] === false && $old['phase_known_autosomal_1'] === true && $mig(['ino' => '+ino'])['genotype']['phase_known'] === true && $mig(['dark' => 'Dd', 'parblue' => '+aq'])['genotype']['phase_known_autosomal_1'] === false && $mig(['dark' => 'Dd', 'parblue' => '+aq'], 'female')['genotype']['phase_known_autosomal_1'] === false,
             '旧い相' => array_map(fn($p) => (fn($g) => [$g['Z_linked']['Z1']['ino'] === $g['Z_linked']['Z2']['cinnamon'], $g['phase_known']])($mig($two, 'male', ['observed' => [], 'phase' => $p])['genotype']), ['cis_cin_ino', 'trans_cin_ino', 'x']) === [[false, true], [true, true], [false, false]]
                 && $mig($two + ['opaline' => '+op'], 'male', ['observed' => [], 'phase' => 'cis_x'])['genotype']['phase_known'] === false,
+            '性別不明の Z は、書かれた値のまま残す（2因子を1因子にしない）' => (fn($g) => $g['opaline'] === 'opop' && !isset($g['Z_linked']) && $g['autosomal_1']['chr1']['dark'] === 'D' && $mig($g, 'unknown')['genotype'] == $g)($mig(['opaline' => 'opop', 'dark' => 'Dd'], 'unknown')['genotype'])
+                && $mig(['op' => 'opW'], 'unknown')['genotype']['opaline'] === 'opW',
+            '旧い欄の控えの並び' => array_keys($mig(['dark' => 'Dd', 'ino' => '+ino', 'parblue' => '+aq'])['genotype']['_legacy']) === ['parblue', 'ino', 'dark'],
             'メスの Z は1本' => $hen['Z_linked']['Z2'] === null && $hen['Z_linked']['Z1']['ino'] === 'ino' && $hen['autosomal_1']['chr1']['dark'] === 'D' && $hen['autosomal_1']['chr2']['dark'] === 'd' && $hen['violet'] === 'Vv' && !isset($hen['vio']) && $hen['_legacy'] === ['ino' => 'inoW', 'dark' => 'Dd', 'vio' => 'Vv'],
             '新しい形の記録は作り直さない' => $mig(['dark' => 'Dd', $uk => ['ino']])['genotype'] === ['dark' => 'Dd', $uk => ['ino']] && $mig($old)['genotype'] == $old && !isset($mig($z)['genotype']['_legacy']),
             '欄のキーは座位名へ' => $mig($new + ['vio' => 'Vv', 'violet' => 'vv', 'dil' => 'dil+', 'pi' => 5])['genotype']['violet'] === 'Vv' && $mig($new + ['dil' => 'dil+'])['genotype']['dilute'] === '+dil' && $mig($new + ['vio' => 'vv', 'violet' => 'VV'])['genotype']['violet'] === 'VV' && !isset($mig($new + ['vio' => 'vv'])['genotype']['vio']),

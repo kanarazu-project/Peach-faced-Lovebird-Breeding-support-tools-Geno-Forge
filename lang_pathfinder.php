@@ -1373,7 +1373,7 @@ $pf_es = [
 // インドネシア語 (Indonesian)
 // ============================================================
 $pf_id = [
-    'pf_prev_gen_carrier' => 'Portador da geração anterior',
+    'pf_prev_gen_carrier' => 'Pembawa dari generasi sebelumnya',
     'pf_multi_carrier' => 'Burung yang membawa semua mutasi yang diperlukan',
     'pf_multi_carrier_or_expressing' => 'Burung yang membawa semua mutasi yang diperlukan (boleh yang tampak)',
     'pf_warning_dd_pairing' => '⚠️ Hindari memasangkan dua burung faktor gelap ganda (DD): bulu menjadi lebih longgar dan kurang rapat (ini soal kualitas bulu, bukan laporan kematian atau anakan lemah). Untuk menghasilkan DD, pasangkan dua burung satu faktor; pasangkan burung DD dengan burung tanpa faktor gelap.',
@@ -1592,7 +1592,7 @@ $pf_id = [
 // タイ語 (Thai)
 // ============================================================
 $pf_th = [
-    'pf_prev_gen_carrier' => 'Drager uit de vorige generatie',
+    'pf_prev_gen_carrier' => 'ตัวพาหะจากรุ่นก่อน',
     'pf_multi_carrier' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว',
     'pf_multi_carrier_or_expressing' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว (แสดงลักษณะก็ได้)',
     'pf_warning_dd_pairing' => '⚠️ หลีกเลี่ยงการจับคู่นกดาร์กแฟกเตอร์คู่ (DD) สองตัว: ขนจะหลวมขึ้นและเรียบแนบน้อยลง (เป็นเรื่องคุณภาพขน ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ) หากต้องการ DD ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DD กับนกที่ไม่มีดาร์กแฟกเตอร์',
@@ -1811,7 +1811,7 @@ $pf_th = [
 // ポルトガル語 (Portuguese)
 // ============================================================
 $pf_pt = [
-    'pf_prev_gen_carrier' => 'Pembawa dari generasi sebelumnya',
+    'pf_prev_gen_carrier' => 'Portador da geração anterior',
     'pf_multi_carrier' => 'Ave com todas as mutações necessárias',
     'pf_multi_carrier_or_expressing' => 'Ave com todas as mutações necessárias (visíveis ou não)',
     'pf_warning_dd_pairing' => '⚠️ Evite acasalar duas aves de duplo fator escuro (DD): as penas ficam mais soltas e a plumagem menos lisa (trata-se da qualidade das penas, não de letalidade nem de filhotes fracos). Para obter DD, acasale duas aves de fator simples; acasale uma ave DD com uma sem fator escuro.',
@@ -2038,7 +2038,7 @@ $pf_pt = [
 // オランダ語 (Dutch)
 // ============================================================
 $pf_nl = [
-    'pf_prev_gen_carrier' => 'ตัวพาหะจากรุ่นก่อน',
+    'pf_prev_gen_carrier' => 'Drager uit de vorige generatie',
     'pf_multi_carrier' => 'Vogel met alle benodigde mutaties',
     'pf_multi_carrier_or_expressing' => 'Vogel met alle benodigde mutaties (zichtbaar mag ook)',
     'pf_warning_dd_pairing' => '⚠️ Paar geen twee dubbelfactorige donkerfactorvogels (DD): de bevedering wordt losser en sluit minder strak aan (dit gaat over de veerkwaliteit, niet over letaliteit of zwakke jongen). Kweek DD uit twee enkelfactorige vogels; paar een DD-vogel met een vogel zonder donkerfactor.',

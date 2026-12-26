@@ -579,6 +579,7 @@ const FamilyMap = {
     renderUI() {
         const container = document.getElementById('familyMapContainer');
         if (!container) return;
+        if ((this.data.offspring || []).some(b => !b)) this.data.offspring = this.data.offspring.filter(Boolean);   // 壊れた保存データの空の子
         // 入力画面に出す読みを、先にまとめて聞いておく
         Object.values(this.data).flat().filter(b => b && typeof b === 'object').forEach(b => BirdDB.view(this._asBird(b)));
         const isFact = this.familyMode === this.FAMILY_MODES.FACT;
@@ -770,11 +771,12 @@ const FamilyMap = {
         const bird = this.data[position];
         const isTarget = this.targetPosition === position;
         const isEmpty = !bird, where = escapeHtml(this.getPositionLabel(position));   // 読み上げでどの欄か分かるように、ボタンの名前に位置を入れる
-        let spoken = T.click_to_input;
+        const emptyText = this.readOnly ? T.unknown : T.click_to_input;   // 見るだけの家系図では、押しても入力できない
+        let spoken = emptyText;
         const sexSymbol = defaultSex === 'male' ? '♂' : '♀';
         let content = '';
         if (isEmpty) {
-            content = `<div class="card-empty"><span class="sex-icon">${sexSymbol}</span><span class="empty-text">${T.click_to_input}</span></div>`;
+            content = `<div class="card-empty"><span class="sex-icon">${sexSymbol}</span><span class="empty-text">${emptyText}</span></div>`;
         } else {
             const colorLabel = this._colourOf(bird);
             const idDisplay = bird.dbId ? `<span class="bird-id">#${escapeHtml(this._codeOf(bird))}</span>` : '';
@@ -887,8 +889,8 @@ const FamilyMap = {
         const bird = isNew ? null : this._birdAt(position);
         let view = bird && BirdDB.knownView(this._asBird(bird));
         if (bird && !view) {
-            try { [view] = await BirdDB.views([this._asBird(bird)]); } catch (e) { showToast(T.server_unreachable, 'error'); return; }
-            if (opened !== this._inputSeq) return;   // 待つ間に別の個体を開いた
+            try { [view] = await whileAsking(BirdDB.views([this._asBird(bird)])); } catch (e) { showToast(T.server_unreachable, 'error'); return; }
+            if (opened !== this._inputSeq || this._birdAt(position) !== bird) return;   // 待つ間に別の個体を開いた・この位置の個体が替わった（隣の子に書き込まない）
         }
         let modal = document.getElementById('birdInputModal');
         if (!modal) { modal = this.createInputModal(); document.body.appendChild(modal); }
@@ -946,7 +948,7 @@ const FamilyMap = {
         const baseColorOptions = this.baseColorOptions;
         const groups = {};
         baseColorOptions.forEach(opt => { if (!groups[opt.group]) groups[opt.group] = []; groups[opt.group].push(opt); });
-        let baseColorHTML = '<select name="bird_baseColor" class="form-select">';
+        let baseColorHTML = '<select name="bird_baseColor" class="form-select" onchange="matchColour(this)">';
         for (const [groupName, opts] of Object.entries(groups)) {
             baseColorHTML += `<optgroup label="${groupName}">`;
             opts.forEach(opt => { baseColorHTML += `<option value="${opt.value}">${opt.label}</option>`; });
@@ -1028,12 +1030,13 @@ const FamilyMap = {
         if (!prev || JSON.stringify(phenotype) !== JSON.stringify(prev.phenotype || {})) bird.phenotype = phenotype;
 
         const loci = UI_GENOTYPE_LOCI.map(c => c.source), touched = loci.filter(l => changed('geno_' + l));
-        if (prev && !touched.length && bird.sex === prev.sex) return bird;
+        if (prev && !touched.length && bird.sex === prev.sex && !changed('bird_baseColor')) return bird;
         if (!prev && !loci.some(l => now['geno_' + l])) { bird.genotype = {}; return bird; }   // 遺伝子型を何も入れていない新しい個体
         const answer = await askServer(JSON.stringify({ action: 'genotype', bird: { sex: (prev || bird).sex, genotype: (prev && prev.genotype) || {} },
-            values: Object.fromEntries(loci.map(l => [l, now['geno_' + l]])), changed: touched, sex: bird.sex, registered: !!(prev && prev.fromDB) }));
+            values: Object.fromEntries(loci.map(l => [l, now['geno_' + l]])), changed: touched, sex: bird.sex, registered: !!(prev && prev.fromDB), colour: now['bird_baseColor'] }));
         if (!answer.success) throw new Error(answer.error);
-        bird.genotype = answer.genotype;
+        if (!answer.fits) return null;   // 羽色と遺伝子型が合わない
+        if (!prev || touched.length || bird.sex !== prev.sex) bird.genotype = answer.genotype;
         return bird;
     },
 
@@ -1042,7 +1045,8 @@ const FamilyMap = {
         const button = event.target.querySelector('[type="submit"]');
         if (button.disabled) return;
         button.disabled = true;
-        try { await this._saveInput(event); } finally { button.disabled = false; }
+        const unlock = lockInputs(event.target);
+        try { await this._saveInput(event); } finally { button.disabled = false; unlock(); }
     },
 
     async _saveInput(event) {
@@ -1058,6 +1062,7 @@ const FamilyMap = {
         try { bird = await this._birdFromForm(form, this._shownValues ? this._birdAt(position) : null, sex); }
         catch (e) { if (!closed()) showToast(T.server_unreachable, 'error'); return; }
         if (closed()) return;
+        if (!bird) { showToast(T.reg_color_conflict, 'error'); return; }
         const geneticError = await this.checkGeneticConsistency(position, bird);
         if (closed()) return;
         if (geneticError) { showToast(geneticError, 'error'); return; }
@@ -1080,6 +1085,8 @@ const FamilyMap = {
                 }
             }
         }
+        await confirmAnswered();
+        if (closed()) return;
         // 登録から入れた個体を家系図で直した: 登録は変わらないことを伝える
         const before = this._birdAt(position);
         if (before && bird.dbId && JSON.stringify(before) !== JSON.stringify(bird)) { bird.editedHere = true; showToast(T.fam_edited_here, 'info'); }
@@ -1189,7 +1196,7 @@ const FamilyMap = {
         if (!this.targetPosition) { showToast(T.select_target, 'error'); return; }
         const inferData = { target: this.targetPosition, birds: this.collectBirdsForInference() };
         if (inferData.birds.length < 2) { showToast(fmT('need_two'), 'error'); return; }
-        const asked = JSON.stringify(inferData);
+        const asked = JSON.stringify(inferData), turn = this._inferSeq = (this._inferSeq || 0) + 1;
         document.getElementById('inferenceResult').innerHTML = `<div class="loading">🔬 ${T.inferring}...</div>`;
         const show = html => { document.getElementById('inferenceResult').innerHTML = html; };
         let result = null;
@@ -1197,6 +1204,7 @@ const FamilyMap = {
             result = await askServer(asked);
             if (!result.success) console.error('Inference error:', result.error);
         } catch (e) { console.error('Inference failed:', e); }
+        if (turn !== this._inferSeq) return;   // もう一度押された: あとの問い合わせの答えを出す
         // 待つ間に対象か家系図が変わった: 前の対象の結果を、いまの対象の名前で出さない（以前は、メスの対象にオスの結果が出た）
         if (asked !== JSON.stringify({ target: this.targetPosition, birds: this.collectBirdsForInference() })) {
             if (document.querySelector('#inferenceResult .loading')) show('');
@@ -1248,9 +1256,11 @@ const FamilyMap = {
             const label = (g.loci || []).map(locusName).join('–');
             let text;
             if (!g.consistent) text = T.phase_estimate_conflict;
-            else if (!g.informative) text = T.unknown;
+            else if (!g.informative) text = g.recorded ? '' : T.unknown;
             else text = g.arrangements.slice().sort((a, b) => b.probability - a.probability)
                 .map(a => `${a.label} ${Math.round(a.probability * 1000) / 10}%`).join(' / ');
+            // 推定は、対象に記録した相を使わない。記録した相があれば、推定と分けて並べる
+            if (g.recorded) text = `${T.phase_recorded} ${g.recorded}` + (text ? ` ｜ ${g.consistent ? T.phase_estimate + ': ' : ''}${text}` : '');
             html += `<div class="fam-phase"><strong>${esc(T.phase)}${LANG === 'ja' ? `（${esc(label)}）` : ` (${esc(label)})`}:</strong> ${esc(text)}</div>`;
         });
         // 推定の結果は記録に入らない: 登録済みの個体なら、記録する画面へ進める
@@ -1580,7 +1590,8 @@ const FamilyMap = {
                 child: asRecord(bird, bird.sex)
             }));
 
-            if (result.success && result.consistent === false) {
+            if (!result.success) throw new Error(result.error);
+            if (result.consistent === false) {
                 const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
                 const names = (result.loci || []).map(l => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[l] && LOCI_MASTER[l].name) || {})[langKey] || l);
                 return `${T.fam_inconsistent}: ${names.join(', ')}` + ((result.nonPenetranceLoci || []).length ? ` (ℹ️ ${T.fam_non_penetrance})` : '');

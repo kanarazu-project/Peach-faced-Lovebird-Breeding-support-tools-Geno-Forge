@@ -146,28 +146,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,470 lines)
+### File List (18 files, 30,617 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,365 | Genetics calculation engine (SSOT) |
-| style.css | 2,879 | All styles |
-| debug_test.php | 5,380 | Debug test suite |
+| genetics.php | 7,392 | Genetics calculation engine (SSOT) |
+| style.css | 2,885 | All styles |
+| debug_test.php | 5,385 | Debug test suite |
 | index.php | 1,943 | Main UI + JS constant injection |
-| birds.js | 2,179 | Bird DB + 72 demo specimens |
+| birds.js | 2,219 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
 | planner.js | 580 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,070 | README i18n (11 languages) |
-| family.js | 1,600 | Family tree UI + Auto Populate |
+| family.js | 1,611 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,250 | Main application logic |
+| app.js | 1,286 | Main application logic |
 | pedigree.js | 480 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 390 | README page |
-| infer.php | 246 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 247 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
 | lang.php | 228 | Base i18n (11 languages) |
-| genodata.js | 121 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 142 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 

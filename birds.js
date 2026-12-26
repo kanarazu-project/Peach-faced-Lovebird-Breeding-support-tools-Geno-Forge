@@ -119,7 +119,7 @@ const BirdDB = {
 
         if (!this.load()) {
             this.save({
-                version: this.VERSION,
+                version: this._currentMode === 'demo' ? '' : this.VERSION,   // デモは、個体を作り終えたときに版を書く（作れないまま1羽足しても、次に作り直す）
                 birds: [],
                 breedingResults: [],
                 settings: {
@@ -129,7 +129,7 @@ const BirdDB = {
             });
         }
 
-        this.ready = this._needsServer() ? this._prepare().then(() => recordsRead()) : Promise.resolve();
+        this.ready = this._needsServer() ? this._prepare().then(() => recordsRead(true)) : Promise.resolve();
         this.updateModeUI();
         this._initialized = true;
 
@@ -148,18 +148,34 @@ const BirdDB = {
      * 保存データの用意: デモの個体を作る・古い版の記録をいまの形に直す。開いたときと、モードを切り替えたときに呼ぶ。
      * つながらなければ、知らせて何も変えない（次に開いたときに、もう一度行う）
      */
-    async _prepare() {
+    async _prepare(quiet = false) {
         if (typeof askServer !== 'function' || document.readyState === 'loading') await new Promise(go => document.addEventListener('DOMContentLoaded', go));
-        try { await (this._currentMode === 'demo' ? this.initDemoData() : this._migrateStored()); }
-        catch (e) { console.warn('[BirdDB] not prepared:', e.message); showToast(T.server_unreachable, 'error'); }
+        // 自分で繰り返すとき（quiet）は、作業のじゃまをしないように覆わない
+        const cover = quiet ? job => job : whileAsking;
+        try { await cover(this._currentMode === 'demo' ? this.initDemoData() : this._migrateStored()); }
+        catch (e) { console.warn('[BirdDB] not prepared:', e.message);
+            if (!quiet) showToast(T.server_unreachable, 'error');
+            clearTimeout(this._again);
+            this._again = setTimeout(() => this.prepared(true), 15000);   // つながるまで、自分で繰り返す
+        }
+    },
+
+    /** 保存データの用意ができているか。まだなら、もう一度行う（移行していない記録を編集すると、旧い相の記録が失われる） */
+    async prepared(quiet = false) {
+        if (!this._needsServer()) return true;
+        await (this.ready = this._prepare(quiet));
+        if (this._needsServer()) return false;
+        recordsRead(true);
+        return true;
     },
 
     async _migrateStored() {
-        const key = this.STORAGE_KEY, old = this.load().birds.filter(Boolean).map(b => this._shape(b)), sent = new Map(old.map(b => [b.id, JSON.stringify(this._sent(b))]));
-        const answers = await this._askRecords(old.map(bird => ({ do: 'migrate', bird }))), read = new Map(old.map((b, i) => [b.id, answers[i]]));
+        // 答えは、ID と送った内容で突き合わせる（ID が無い・重なる記録も、それぞれの答えを受け取る）
+        const key = this.STORAGE_KEY, old = this.load().birds.map(b => this._shape(b)), tags = old.map(b => this._tag(b));
+        const answers = await this._askRecords(old.map(bird => ({ do: 'migrate', bird }))), read = new Map(tags.map((k, i) => [k, answers[i]]));
         // 待つ間に登録が変わっていてもよいように、いまの保存データを読み直してから、送ったときのままの個体だけを替える
         const data = JSON.parse(localStorage.getItem(key));
-        data.birds = data.birds.filter(Boolean).map(b => this._shape(b)).map(b => (sent.get(b.id) === JSON.stringify(this._sent(b)) ? this._take(b, read.get(b.id)) : b));
+        data.birds = data.birds.filter(b => b && typeof b === 'object').map(b => this._shape(b)).map(b => (read.has(this._tag(b)) ? this._take(b, read.get(this._tag(b))) : b));
         data.version = this.VERSION;
         this._store(key, data);
     },
@@ -171,16 +187,19 @@ const BirdDB = {
         return demo;
     },
 
+    /** 送った内容と答えを突き合わせる目印（ID が無い・重なる記録や、待つ間に直した記録を見分ける） */
+    _tag(b) { return JSON.stringify([b.id, this._sent(b)]); },
+
     /** デモの登録を作り直す。利用者がデモに足した個体（generateId の ID）は、版が変わっても残す */
     async initDemoData() {
         const key = this.STORAGE_KEY_DEMO;
         const isAdded = b => b && /^(demo|bird)_\d{13}_/.test(b.id), keep = data => (data?.birds || []).filter(isAdded).map(b => this._shape(b));
         const read = () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-        const added = keep(read());
+        const added = keep(read()), tags = added.map(b => this._tag(b));   // _take が中身を書き替える前の目印
         const [demo, answers] = await Promise.all([this.demoBirds(), this._askRecords(added.map(bird => ({ do: 'migrate', bird })))]);
-        added.forEach((b, i) => this._take(b, answers[i]));
-        const ids = new Set(added.map(b => b.id)), late = keep(read()).filter(b => !ids.has(b.id));   // 待つ間に足された個体
-        this._store(key, { version: this.VERSION, birds: [...demo, ...added, ...late], breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
+        // 待つ間に足した・直した・消した個体を元に戻さないように、読み直して、送ったときのままの個体だけを替える
+        const done = new Map(tags.map((k, i) => [k, answers[i]])), mine = keep(read()).map(b => (done.has(this._tag(b)) ? this._take(b, done.get(this._tag(b))) : b));
+        this._store(key, { version: this.VERSION, birds: [...demo, ...mine], breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
     },
 
     /**
@@ -1562,7 +1581,7 @@ const BirdDB = {
     async _askRecords(items) {
         if (!items.length) return [];
         const answer = await askServer(JSON.stringify({ action: 'records', items: items.map(i => ({ do: i.do, bird: this._sent(i.bird) })) }), 60000);
-        if (!answer.success) throw new Error(answer.error);
+        if (!answer.success || answer.items.length !== items.length) throw new Error(answer.error || 'incomplete answer');
         return answer.items;
     },
 
@@ -1570,7 +1589,7 @@ const BirdDB = {
     _take(bird, { record, view }) {
         bird.genotype = record.genotype;
         bird.observed = record.observed;
-        if (record.renamed) bird.phenotype = this._nameOf(record.observed, view.name);
+        if (record.renamed) bird.phenotype = this._nameOf(record.observed, view.name) || bird.phenotype;   // 色が決まらなければ、書いてあった名前を残す
         return bird;
     },
 
@@ -1583,6 +1602,10 @@ const BirdDB = {
     _asking: new Map(),
     _wanted: new Map(),
     _redraw: new Set(),
+    _failed: new Map(),
+    _redrawLater: new Set(),
+    _later: 0,
+    _again: 0,
     _viewKey(bird) { const { baseColor, darkness } = bird.observed || {}; return JSON.stringify([bird.sex, bird.genotype, baseColor, darkness]); },
 
     /**
@@ -1601,11 +1624,26 @@ const BirdDB = {
     /** もう聞いてある読み（無ければ undefined。聞きには行かない） */
     knownView(bird) { return this._views.get(this._viewKey(bird)); },
 
-    async _readWanted() {
-        const birds = [...this._wanted.values()], redraw = [...this._redraw];
+    _retry() {
+        clearTimeout(this._later);
+        if (!this._failed.size) return;
+        this._failed.forEach((bird, key) => this._wanted.set(key, bird)); this._redrawLater.forEach(draw => this._redraw.add(draw));
+        this._failed.clear(); this._redrawLater.clear();
+        this._readWanted(true);
+    },
+
+    async _readWanted(again = false) {
+        const wanted = [...this._wanted], redraw = [...this._redraw];
         this._wanted.clear(); this._redraw.clear();
-        try { await this.views(birds); }
-        catch (e) { showToast(T.server_unreachable, 'error'); return; }   // 描き直さない（描き直すと、また聞く）
+        try { await this.views(wanted.map(([, bird]) => bird)); }
+        catch (e) {
+            if (!again) showToast(T.server_unreachable, 'error');
+            // つながり直したら、自分で読み直して描き直す（以前は「?」や前の言語の名前が、画面を開き直すまで残った）。続けて失敗した分も合わせて残す
+            wanted.forEach(([key, bird]) => this._failed.set(key, bird)); redraw.forEach(draw => this._redrawLater.add(draw));
+            clearTimeout(this._later);
+            this._later = setTimeout(() => this._retry(), 15000);
+            return;
+        }
         redraw.forEach(draw => draw());
     },
 
@@ -1633,7 +1671,7 @@ const BirdDB = {
      */
     async recordsFromForm(items) {
         const answer = items.length ? await askServer(JSON.stringify({ action: 'form', items }), 60000) : { success: true, items: [] };
-        if (!answer.success) throw new Error(answer.error);
+        if (!answer.success || answer.items.length !== items.length) throw new Error(answer.error || 'incomplete answer');
         return answer.items;
     },
 
@@ -1654,6 +1692,7 @@ const BirdDB = {
             raw = localStorage.getItem(this.STORAGE_KEY);
             const data = raw ? JSON.parse(raw) : null;
             if (data && !Array.isArray(data.birds)) throw new Error('no birds list');
+            if (data) data.birds = data.birds.filter(b => b && typeof b === 'object');   // 壊れた1件で、画面全体を止めない
             return data;
         } catch (e) {
             console.error('BirdDB load error:', e);
@@ -2107,9 +2146,10 @@ const BirdDB = {
             return { row, sex, colour, kind: row.name && sex && colour ? sex + ' ' + colour : '' };
         }).filter(Boolean);
         // 記録は性別と羽色だけで決まるので、組ごとに1回だけサーバーに聞く
-        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour }])), records = {};
+        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour }])), records = {}, key = this.STORAGE_KEY;
         try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
         catch (e) { return { success: false, error: T.server_unreachable }; }
+        if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ入れない
         const data = this.withSnapshot(() => {
             const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, ids = new Set(d.birds.map(b => b.id));
             read.forEach(({ row, sex, kind }) => {

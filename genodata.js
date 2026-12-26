@@ -112,8 +112,29 @@ const GenoData = {
 
 /** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
 async function askServer(body, wait = 20000) {
+    // 途中で切れた絵文字など（対にならないサロゲート）は PHP が JSON として読めず、1羽のために全羽の問い合わせが失敗する。置き換えて送る
+    body = body.replace(/\\(\\|ud[89a-f][0-9a-f]{2})/g, (whole, what) => (what === '\\' ? whole : '\ufffd'));
     const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) });
     return response.json();
+}
+
+/**
+ * 答えを待つ間、画面を触れないようにする（待つ間に消した・替えた個体へ、あとから書き込まない）。すぐ終わらなければ、待っていることを出す。
+ * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（app.js の lockInputs）
+ */
+let waitingJobs = 0;
+const holdKeys = e => { if (!e.ctrlKey && !e.metaKey && !/^F\d/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } };
+async function whileAsking(job) {
+    if (typeof document === 'undefined' || !document.body) return job;
+    if (!waitingJobs++) {
+        const cover = Object.assign(document.createElement('div'), { id: 'askingCover' });
+        cover.setAttribute('role', 'status');
+        document.body.appendChild(cover);
+        setTimeout(() => { cover.textContent = '⏳ ' + (window.T?.asking_server || ''); cover.className = 'shown'; }, 300);
+        document.addEventListener('keydown', holdKeys, true);
+    }
+    try { return await job; }
+    finally { if (!--waitingJobs) { document.getElementById('askingCover')?.remove(); document.removeEventListener('keydown', holdKeys, true); } }
 }
 
 if (typeof window !== 'undefined') {

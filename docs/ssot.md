@@ -109,7 +109,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い旧い記録は移行しない（どの座位を入力したか記録から分からない）。
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
 登録画面の相 → 連鎖する組でヘテロが2座位以上のとき並べ方を選ぶ欄（app.js refreshPhaseFields）。並べ方・選ばれている相・ハプロタイプと相の印は genetics.php の BirdForm が決める。
-解決済み（2026-12-26）: 登録の羽色と遺伝子型の照合・相の並べ方と推定の選択 → genetics.php の BirdForm（infer.php の action: form）。登録画面と CSV の取り込みは、入力（性別・遺伝子型・羽色・親子の遺伝子型）を送り、返った記録を保存する。つながらなければ保存せずに知らせる。
+解決済み（2026-12-26）: 登録の羽色と遺伝子型の照合・相の並べ方と推定の選択 → genetics.php の BirdForm（infer.php の action: form）。登録画面と CSV の取り込みは、入力（性別・遺伝子型・羽色・親子の遺伝子型）を送り、返った記録を保存する。家系図の入力の照合も同じ判定（BirdForm::colourFits。action: genotype の fits）。つながらなければ保存せずに知らせる。
 解決済み（2026-12-26）: 保存した記録の読み方・短い表示・血統書の行・羽色のキーと名前・旧い記録の移行・外部のファイルの記録の受け入れ・家系図の入力の反映 → genetics.php の BirdRecord（infer.php の action: records・genotype）。JS は性別・遺伝子型・羽色・旧い相だけをまとめて送り、答えを覚えておいて表示する（BirdDB.view・views）。つながらなければ知らせ、読めていない個体の編集・血統書・家系図の入力は開かない。旧い記録の移行は、次に開いたときにもう一度行う。
 解決済み（2026-12-25）: 近交係数・交配の可否・健康の評価・繁殖計画 → genetics.php の PairEvaluator・BreedingPlan（infer.php の action: pair・plan）。JS は番号・遺伝子型・羽色・血統欄の番号を送り、返った符号と数値を文にする。注入していた CROSS_TABLE・LINKED_CROSS_TABLE は外した。通信できないときは、その旨を出して止まる（利用者の決定）。
 保存済みの記録 → データ版 7.3.14 の移行（BirdRecord::migrate）で、欄のキーを座位キーへ、相の印を付け直し、旧い cis/trans の指定を反映。

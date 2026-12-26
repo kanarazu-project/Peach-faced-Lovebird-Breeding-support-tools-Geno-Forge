@@ -105,7 +105,8 @@ try {
         $list = fn($v): array => is_array($v) ? $v : [];
         $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
             is_string($input['sex'] ?? null) ? $input['sex'] : '', !empty($input['registered']));
-        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype)], JSON_UNESCAPED_UNICODE);
+        $fits = BirdForm::colourFits(is_string($input['sex'] ?? null) ? $input['sex'] : '', $list($input['values'] ?? null), is_string($input['colour'] ?? null) ? $input['colour'] : '');
+        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

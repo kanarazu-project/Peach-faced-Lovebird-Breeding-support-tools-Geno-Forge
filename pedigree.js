@@ -378,7 +378,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .disclaimer { font-size: 10px; color: #a0aec0; font-style: italic; }
 .no-data { text-align: center; color: #a0aec0; padding: 20px; }
 @media screen and (max-width: 340px) {
-  .cert-header h1 { overflow-wrap: anywhere; }
+  body .cert-header h1 { font-size: 14px; overflow-wrap: anywhere; }   /* 長い題（ドイツ語）も1語のまま入る大きさ */
   .genotype-table td, .genotype-table th { overflow-wrap: anywhere; }
 }
 @media screen and (max-width: 600px) {
