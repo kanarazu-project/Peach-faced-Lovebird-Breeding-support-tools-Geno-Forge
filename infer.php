@@ -46,11 +46,18 @@ try {
                 'fromDB' => !empty($b['fromDB']),
             ];
         };
-        if (!isset($input['sire'], $input['dam'], $input['child'])) {
-            throw new Exception('sire, dam and child are required');
-        }
         $calculator = new GeneticsCalculator();
-        $result = $calculator->checkOffspringConsistency($bird($input['sire']), $bird($input['dam']), $bird($input['child']));
+        $check = function ($trio) use ($calculator, $bird): array {
+            if (!is_array($trio) || !isset($trio['sire'], $trio['dam'], $trio['child'])) throw new Exception('sire, dam and child are required');
+            return $calculator->checkOffspringConsistency($bird($trio['sire']), $bird($trio['dam']), $bird($trio['child']));
+        };
+        // trios: 家系図の中の親子の組をまとめて確かめる（答えは同じ順の results）
+        if (isset($input['trios'])) {
+            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + 6) throw new Exception('too many trios');
+            $result = ['results' => array_map($check, array_values($input['trios']))];
+        } else {
+            $result = $check($input);
+        }
 
         $result['success'] = true;
         echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
@@ -99,14 +106,16 @@ try {
 
     // =========================================
     // 家系図の入力画面 API (action: genotype): 直した座位だけを記録の遺伝子型に反映する。計算は BirdRecord::edit
-    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）
+    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）・phenotype（羽色・眼の色・ダーク因子）
+    // 答えの fits は羽色と遺伝子型が合うか、conflicts は眼の色・ダーク因子が羽色と合わないところ
     // =========================================
     if ($action === 'genotype') {
         $list = fn($v): array => is_array($v) ? $v : [];
         $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
             is_string($input['sex'] ?? null) ? $input['sex'] : '', !empty($input['registered']));
         $fits = BirdForm::colourFits(is_string($input['sex'] ?? null) ? $input['sex'] : '', $list($input['values'] ?? null), is_string($input['colour'] ?? null) ? $input['colour'] : '');
-        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits,
+            'conflicts' => AgapornisLoci::phenotypeConflicts(array_filter($list($input['phenotype'] ?? null), 'is_string'))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

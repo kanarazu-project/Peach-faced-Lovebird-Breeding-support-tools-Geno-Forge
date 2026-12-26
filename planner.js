@@ -333,6 +333,7 @@ const BreedingPlanner = {
 
         return {
             id: bird.id,
+            dbUpdated: bird.updatedAt || '',
             name: bird.name,
             sex: bird.sex,
             phenotype: phenotype,

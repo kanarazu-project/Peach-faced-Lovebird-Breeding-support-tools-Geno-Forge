@@ -54,6 +54,7 @@ const BirdDB = {
             return;
         }
 
+        if (mode === this._currentMode) return;   // いまのモードをもう一度押した: 結果や作業を消さない
         if (!await this._switchTo(mode)) return;
 
         if (typeof refreshBirdList === 'function') refreshBirdList();

@@ -1303,13 +1303,17 @@ const LANG_CARRY = 'geneforge_lang_carry';
 function carryOverLanguage() {
     const carry = readSession(LANG_CARRY);
     try { sessionStorage.removeItem(LANG_CARRY); } catch (e) { return; }
-    Object.entries(carry.values || {}).forEach(([id, value]) => { const el = document.getElementById(id); if (el && [...el.options].some(o => o.value === value)) el.value = value; });
+    Object.entries(carry.values || {}).forEach(([id, value]) => { const el = document.getElementById(id); if (el && (!el.options || [...el.options].some(o => o.value === value))) el.value = value; });
     if (carry.health) checkPairingHealth();
-    if (carry.plan) runPlanner();
+    if (carry.filter) filterBirds();
+    // 計画を家系図で見ていたら、いまの言語で立て直してから開く
+    if (carry.plan) Promise.resolve(runPlanner()).then(() => { if (carry.planView) openPlanInFamilyMap(); });
+    if (carry.infer && !carry.planView) FamilyMap.runInference(false);
 }
 function keepForLanguage() {
-    const values = Object.fromEntries(['healthSire', 'healthDam', 'plannerTarget'].map(id => [id, document.getElementById(id)?.value || '']));
-    writeSession(LANG_CARRY, { values, health: !!document.getElementById('healthCheckResult')?.innerHTML.trim(), plan: !!document.getElementById('plannerResult')?.innerHTML.trim() });
+    const values = Object.fromEntries(['healthSire', 'healthDam', 'plannerTarget', 'birdSearch', 'birdFilterSex', 'birdFilterLineage'].map(id => [id, document.getElementById(id)?.value || '']));
+    writeSession(LANG_CARRY, { values, health: !!document.getElementById('healthCheckResult')?.innerHTML.trim(), plan: !!document.getElementById('plannerResult')?.innerHTML.trim(),
+        filter: !!(values.birdSearch || values.birdFilterSex || values.birdFilterLineage), planView: FamilyMap.readOnly, infer: !!document.querySelector('#inferenceResult .inference-success') });
 }
 
 // ========================================
@@ -1346,7 +1350,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 言語の切り替え: いまの画面・計算結果のまま、言語だけを替える
     document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
     // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）
-    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); if (!document.querySelector('#birdModal.active')) refreshDBSelectors(); } });
+    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); if (!document.querySelector('#birdModal.active')) refreshDBSelectors(); FamilyMap.showStale(); } });
     // 「戻る」でブラウザが前の画面をそのまま復元したとき: 保存データを読み直す
     window.addEventListener('pageshow', e => { if (e.persisted) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); refreshDBSelectors(); FamilyMap.reread(); } });
     // 入力の途中でページを離れるとき: ブラウザの確認を出す
