@@ -2887,6 +2887,11 @@ footer p {
 .inference-success, .pedigree-certificate, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
 @media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 
+/* 推論の結果: 試し交配の助言 */
+.fam-test-breeding { margin-top: 1rem; }
+.fam-test-breeding ul { padding-left: 1.25rem; margin-top: .5rem; }
+.fam-test-breeding li { margin-bottom: .4rem; }
+
 /* 動きを減らす設定の人には、背景の動き・点滅・なめらかな移動を止める */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
