@@ -230,7 +230,7 @@ hm-ui-map-look	C25	bash scripts/browser-test --flow '家系図の矛盾'	infer.p
 hm-ui-map-name	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.js	if (ownName) this.data.name = ownName;		付けた名前が替わる
 hm-ui-map-held	C25	bash scripts/browser-test --flow '保存容量'	family.js	            this._held[mode] = work;\n		作業が消える
 hm-ui-infer-mode	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.js	!this.canUseGeneticEstimation() || asked !==	asked !==	推論の結果が出る
-hm-ui-keep-filter	C25	bash scripts/browser-test --flow '家系図の矛盾'	app.js	    if (carry.filter) filterBirds();\n		検索と絞り込みが外れる
+hm-ui-keep-filter	C25	bash scripts/browser-test --flow '家系図の矛盾'	app.js	'plannerTarget', 'birdSearch',	'plannerTarget',	検索と絞り込みが外れる
 hm-ui-cert-percent	C25	bash scripts/browser-test --flow '血統書・印刷'	pedigree.js	if (source === 'manual') return T.cert_recorded	if (source === '') return T.cert_recorded	割合で出す
 hm-ui-cert-focus	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	if (!reopened) focusModal(modal);	focusModal(modal);	フォーカスが欄から離れる
 hm-ui-wait-tab	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	{ formOpened++; currentPedigreeBirdId = null; }	{}	前の画面の窓が開く
