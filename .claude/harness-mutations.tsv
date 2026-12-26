@@ -219,5 +219,5 @@ hm-ui-map-conflict	C25	bash scripts/browser-test --flow '家系図の入力の�
 hm-ui-map-eye	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	 onchange="matchColour(this)"		眼の色が変わらない
 hm-ui-phase-recorded	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	genetics.php	$out[$group]['recorded'] = 	$out[$group]['x'] = 	記録した相が出ない
 hm-ui-readonly-click	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	this.readOnly ? T.unknown : T.click_to_input;	T.click_to_input;	「クリックで入力」と出る
-hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	mine = keep(read()).map(b =>	mine = added.map(b =>	デモを作り直す間に直した・消した個体が元に戻る
+hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	mine = keep(read()).map(b =>	mine = added.map(b =>	デモを作り直す間に直した・消した個体が元に戻る|デモを作れなかったあとに1羽足すと、デモが二度と作られない
 hm-ui-old-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	document.querySelectorAll('#toasts .toast-error').forEach(el => el.remove());		保存に成功しても、前のエラーの知らせが残る
