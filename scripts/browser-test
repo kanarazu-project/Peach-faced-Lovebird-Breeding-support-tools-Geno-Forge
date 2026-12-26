@@ -79,6 +79,7 @@ const base = process.env.BASE, ng = [];
     await p.route('**/infer.php', async r => { h.sent += r.request().postData() + '\n'; if (h.on) await new Promise(go => h.held.push(go));
       try { const a = await r.fetch(); await r.fulfill({ response: a }); } catch (e) { /* 画面が問い合わせをやめた */ } h.done++; });
     h.only = async () => { await until(() => h.held.length); h.on = false; };   // いま止めた1つだけを止めたまま、あとの問い合わせは通す
+    h.through = re => until(() => { if (re.test(h.sent)) return true; h.held.splice(0).forEach(go => go()); return false; });   // re に当たる問い合わせが来るまで、前の問い合わせだけを通す（当たったものは止めたまま）
     h.answered = async n => { await until(() => h.done >= n); await used(); };
     h.release = async () => { await until(() => h.held.length); h.on = false; const want = h.done + h.held.length; h.held.splice(0).forEach(go => go()); await until(() => h.done >= want); await used(); };
     return h; };
@@ -136,6 +137,8 @@ const base = process.env.BASE, ng = [];
       must(await p.isVisible('#health') && await p.getAttribute('.guide-item[data-tab=health]', 'aria-current') === 'page', '戻るボタンで前の画面に戻らない');
       await lang(p, 'EN');
       must(await p.isVisible('#health'), '言語を替えると別の画面になる');
+      must(await p.inputValue('#birdFilterSex') === 'male' && await p.inputValue('#birdSearch') === 'アクア', '言語を替えると、検索・絞り込みが消える');
+      await at(p, 'birddb'); await p.selectOption('#birdFilterSex', ''); await p.fill('#birdSearch', '');
       await p.click('#modeBtnDemo'); await ready(p);   // 定義に無い組み合わせの名前は、英語で作られて保存される。日本語に替えたら日本語で出る（逆も）
       const kana = () => p.evaluate(() => BirdDB.getAllBirds().filter(b => !b.observed?.baseColor).map(b => /[ァ-ヶ]/.test(getPhenotypeDisplay(b))));
       const en = await kana(); await lang(p, 'JA'); await ready(p); const ja = await kana(); await p.waitForTimeout(300);
@@ -682,14 +685,17 @@ const base = process.env.BASE, ng = [];
       must(await p.evaluate(() => FamilyMap.data.offspring.length) === 1, '保存を待つ間に閉じて捨てた子が、あとから家系図に加わる');
       // 親を入れて交配の可否を待つ間に、窓を閉じる（子が居ないので、待つのは可否だけ）
       await p.evaluate(() => { FamilyMap._kept = FamilyMap.data; FamilyMap.data = { sire: FamilyMap.data.sire, offspring: [] }; FamilyMap.renderUI(); FamilyMap.openInputModal('dam'); });
-      wait.sent = ''; wait.on = true; await p.fill('#birdInputModal [name=bird_name]', '捨てた母'); await p.click('#birdInputModal [type=submit]');
+      wait.sent = ''; wait.on = true; await p.fill('#birdInputModal [name=bird_name]', '捨てた母'); await p.click('#birdInputModal [type=submit]'); await wait.through(/"action":"pair"/);
       await p.click('#birdInputModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release();
-      must(/"action":"pair"/.test(wait.sent) && await p.evaluate(() => !FamilyMap.data.dam), '交配の可否を待つ間に閉じて捨てた母が、あとから家系図に入る');
+      must(await p.evaluate(() => !FamilyMap.data.dam), '交配の可否を待つ間に閉じて捨てた母が、あとから家系図に入る');
       await p.evaluate(() => { FamilyMap.data = FamilyMap._kept; FamilyMap.renderUI(); });
-      // つながらないとき: 確かめていないことを知らせる
-      await p.route('**/infer.php', r => r.abort());
-      await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '次男'); await p.click('#birdInputModal [type=submit]'); await p.waitForSelector('#birdInputModal.active', { state: 'hidden' });
-      must(/確かめずに/.test(await p.locator('.toast').allTextContents().then(x => x.join())), 'つながらないとき、親子の矛盾を確かめていないことを知らせない');
+      // つながらないとき: 羽色と眼を確かめられないので保存を断る。入力は窓に残り、つながったら保存できる
+      const down = r => r.abort(); await p.route('**/infer.php', down);
+      await p.click('[onclick="FamilyMap.addOffspring()"]'); await p.fill('#birdInputModal [name=bird_name]', '次男'); await p.click('#birdInputModal [type=submit]'); await p.waitForSelector('.toast-error');
+      must(/サーバーにつながりません/.test(await p.locator('.toast-error').allTextContents().then(x => x.join())) && await p.inputValue('#birdInputModal [name=bird_name]') === '次男' && await p.evaluate(() => FamilyMap.data.offspring.length) === 1, 'つながらないとき、断ったことを知らせないか、入力した子を失う');
+      await p.unroute('**/infer.php', down); await p.click('#birdInputModal [type=submit]'); await p.waitForSelector('#birdInputModal.active', { state: 'hidden' });
+      must(await p.evaluate(() => FamilyMap.data.offspring[1]?.name) === '次男', 'つながり直しても、断った子を保存できない');
+      await p.route('**/infer.php', down);
       await p.click('#inferBtn'); await p.waitForSelector('#inferenceResult .error');
       must(/サーバーにつながりません/.test(await p.innerText('#inferenceResult')), 'つながらないときの推論の知らせが、画面の言語でない');
       // 削除のダブルクリック: 確認を飛ばさない
@@ -1258,7 +1264,7 @@ const base = process.env.BASE, ng = [];
         put('dam', { sex: 'female', name: 'd', phenotype: { baseColor: 'green' }, genotype: { ino: wildOf('female').ino } });
         FamilyMap.addOffspring();
         const f = form(); f.elements['bird_sex'].value = 'female'; FamilyMap.updateModalGenotypeOptions();
-        f.elements['bird_baseColor'].value = colour; await save();
+        f.elements['bird_baseColor'].value = colour; f.elements['bird_baseColor'].dispatchEvent(new Event('change', { bubbles: true })); await save();
         const c = FamilyMap.data.offspring[0];
         return c && c.sex === 'female' && c.phenotype.baseColor === colour;
       };

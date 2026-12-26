@@ -59,7 +59,7 @@ Gene-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H9 | 機械で決まるものはハーネスが自分で直す（README の機械的な数字、無効になった pre-commit）。 | `script: doc-check` `hook: .claude/hooks/session-check.sh` `mut: hm-readme-fix` `mut: hm-hookspath-repair` `mut: hm-test-count-drop` |
 | H10 | 確かめられなかった検査（SKIP）があれば、検証入口は不合格になる（明示の AGENT_CHECK_ALLOW_SKIP=1 のときだけ通す）。 | `script: agent-check` `rule-lint: agent-skip-gate` `mut: hm-skip-gate` `mut: hm-skip-gate-rule` |
 | H11 | コミット前の検査（pre-commit）は、コミットされる中身（ステージした内容）を検査する。作業ツリーだけを直しても、ステージした違反は通らない。 | `hook: .githooks/pre-commit` `mut: hm-precommit-index` |
-| H12 | ハーネスの変異は、壊していない写しで検査が通り、書き換えでファイルが変わり、その約束に固有の目印が出力に出たときだけ「捕まえた」と数える（別の理由の NG を数えない）。 | `script: harness-mutation` `mut: hm-marker-guard` |
+| H12 | ハーネスの変異は、壊していない写しで検査が通り、書き換えでファイルが変わり、その約束に固有の目印が出力に出たときだけ「捕まえた」と数える（別の理由の NG を数えない）。書き換え先の文字列は、いつもファイルにちょうど1つある（push ごとに照合する）。 | `script: harness-mutation` `script: contract-check` `mut: hm-marker-guard` `mut: hm-contract-lost-target` |
 | H13 | 対象が1件も無い検査・存在しないファイルを指定した検査は、合格にしない（空振りを「違反なし」にしない）。 | `script: php-test` `script: rule-lint` `mut: hm-zero-tests` `mut: hm-typo-file` |
 | H14 | 検証入口と CI は、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数）を使わない。ui-fuzz は既定より浅い指定を受け付けない。 | `rule-lint: agent-no-weakening` `rule-lint: ci-no-weakening` `script: ui-fuzz` `mut: hm-agent-quick` `mut: hm-ci-shallow` `mut: hm-ui-fuzz-shallow` |
 | H15 | 検査の中で PHP の警告が出たら、その検査は不合格になる（未定義の変数などで照合が空振りしても合格にしない）。 | `script: doc-check` `mut: hm-doc-check-warning` |

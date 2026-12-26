@@ -21,15 +21,21 @@ rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8
 hm_path = '.claude/harness-mutations.tsv'
 hmut = {}   # 変異 id → 約束 id
 hinfo = {}
+hedit = []   # (変異 id, ファイル, 書き換える前)
 if os.path.isfile(hm_path):
     for l in open(hm_path, encoding='utf-8'):
         if l.strip() and not l.startswith('#'):
             f = l.rstrip('\n').split('\t')
             if len(f) >= 2: hmut[f[0]] = f[1]
             if len(f) >= 7: hinfo[f[0]] = (f[2], f[6])   # 変異 id → (検査のコマンド, 目印)
+            if len(f) >= 7: hedit.append((f[0], f[3], f[4].replace('\\n', '\n').replace('\\t', '\t')))
 named_mut = {}   # 約束 id → 名指しした変異 id の一覧
 effect = {}      # 約束 id → 効き目の数（mut・self）
 ng = []; rows = 0; refs = 0; per_check = 0
+# 書き換える前の文字列は、いまのファイルにちょうど1つある（コードを直して書き換え先を失うと、harness-mutation を走らせる週1回まで、その検査の効き目が確かめられない）
+for hid, path, before in hedit:
+    n = open(path, encoding='utf-8').read().count(before) if os.path.isfile(path) else 0
+    if n != 1: ng.append(f'NG   {hm_path}: [{hid}] 書き換える前の文字列が {path} に {n} 個（1 個のはず）')
 for ln, line in enumerate(open(doc, encoding='utf-8'), 1):
     m = re.match(r'^\| ([CH]\d+) \| (.+?) \| (.*) \|\s*$', line)
     if not m:
