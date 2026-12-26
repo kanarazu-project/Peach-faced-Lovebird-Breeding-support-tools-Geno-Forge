@@ -11,8 +11,12 @@ hm-doc-unnamed	H3	bash scripts/route-check	CLAUDE.md	先に docs/harness-method.
 hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-test: Phase input`	`php-test: Phase inputs renamed`	名指しした php-test「Phase inputs renamed」が見つからない
 hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n	昇格先が空
 hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"	\[ci-browser-required\]
+hm-ci-push-shallow	H6	bash scripts/rule-lint	.github/workflows/verify.yml	run: bash scripts/agent-check --light	run: bash scripts/rule-lint	\[ci-runs-agent-check\]
+hm-ci-verify-no-schedule	H6	bash scripts/rule-lint	.github/workflows/verify.yml	  schedule:\n	  zz:\n	\[ci-verify-weekly\]
+hm-ci-weekly-light	H6	bash scripts/rule-lint	.github/workflows/verify.yml	run: bash scripts/agent-check\n	run: bash scripts/agent-check --light\n	\[ci-weekly-agent-check\]
 hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2, 3, 4]	shard: [1, 2, 3]	\[ci-mutation-shards\]
-hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	      - genetics.php\n		\[ci-mutation-on-genetics\]
+hm-ci-mutation-trigger	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	  schedule:\n	  zz:\n	\[ci-mutation-weekly\]
+hm-ci-heavy-on-push	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	  workflow_dispatch:\n	  workflow_dispatch:\n  push:\n    branches: [main]\n	\[ci-heavy-not-on-push\]
 hm-errata-edited	H7	bash scripts/doc-check	docs/compendium-errata.en.md	## Limits	## Limits (edited by hand)	compendium-errata\.en\.md が作り直した結果と違う
 hm-edit-hook	H8	printf '{"tool_input":{"file_path":"%s/genetics.php"}}' "$PWD" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/post-edit-check.sh	genetics.php	declare(strict_types=1);	declare(strict_types=1);\n$zzPlanted = match (1) { default => 1 };	\[php74-no-match\]
 hm-hookspath-repair	H9	git config --unset core.hooksPath; echo '{}' | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-check.sh >/dev/null; test "$(git config --get core.hooksPath)" = .githooks	.claude/hooks/session-check.sh	git -C "$root" config core.hooksPath .githooks &&	true &&	-
@@ -31,7 +35,7 @@ hm-typo-file	H13	bash scripts/rule-lint no_such_file.js >/dev/null 2>&1; test $?
 hm-path-missing	H3	bash scripts/route-check	CLAUDE.md	docs/evidence.md を読み	docs/evidense.md を読み	実在しないパス
 hm-wiring-unfixed	H2	bash scripts/doc-check	.claude/rule-lint.tsv	agent-wired-ui-fuzz\trequire\tscripts/agent-check	zz-unwired\trequire\tscripts/route-check	必須にする規則が \.claude/rule-lint\.tsv に無い
 hm-agent-quick	H14	bash scripts/rule-lint	scripts/agent-check	run scripts/ref-check\n	run scripts/ref-check --quick\n	\[agent-no-weakening\]
-hm-ci-shallow	H14	bash scripts/rule-lint	.github/workflows/verify.yml	          BROWSER_TEST_REQUIRED: "1"	          BROWSER_TEST_REQUIRED: "1"\n          UI_FUZZ_STEPS: "5"	\[ci-no-weakening\]
+hm-ci-shallow	H14	bash scripts/rule-lint	.github/workflows/verify.yml	      BROWSER_TEST_REQUIRED: "1"	      BROWSER_TEST_REQUIRED: "1"\n      UI_FUZZ_STEPS: "5"	\[ci-no-weakening\]
 hm-ui-fuzz-shallow	H14	UI_FUZZ_STEPS=60 UI_FUZZ_SEEDS=1 bash scripts/ui-fuzz 2>&1 | grep -q '既定（種 4 つ・操作 60 回）より浅い' || { echo 'SHALLOW-OPEN: 浅くする指定が通った'; exit 1; }	scripts/ui-fuzz	|| [ "$steps" -lt 60 ] || [ "$nseeds" -lt 4 ]; then	; then	SHALLOW-OPEN
 hm-doc-check-warning	H15	bash scripts/doc-check	scripts/doc-check	(string)file_get_contents("scripts/agent-check"), $runLines);	$agentZZ, $runLines);	検査の中で PHP の警告
 hm-test-count-drop	H9	sed -i 's/(PHP \([0-9]*\) + JS/(PHP 9\1 + JS/' README.md; bash scripts/doc-check --fix >/dev/null 2>&1; bash scripts/doc-check >/dev/null 2>&1; test $? -ne 0 || { echo 'DROP-HIDDEN: テストの減少を自己修復が書き直した'; exit 1; }	scripts/doc-check	if old and p < int(old.group(1)):	if False:	DROP-HIDDEN
@@ -69,21 +73,21 @@ hm-agent-exit-zero	H18	bash scripts/rule-lint	scripts/agent-check	exit "$rc"	exi
 hm-ci-no-pull-request	H18	bash scripts/rule-lint	.github/workflows/verify.yml	  pull_request:	  workflow_dispatch:	\[ci-on-pull-request\]
 hm-ci-mutation-short-timeout	H18	bash scripts/rule-lint	.github/workflows/mutation.yml	timeout-minutes: 90	timeout-minutes: 5	\[ci-mutation-timeout\]
 hm-agent-fail-swallowed	H18	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "NG   stub"; exit 1\\n' > scripts/js-check; bash scripts/agent-check >/dev/null 2>&1; test $? -ne 0 || { echo 'FAIL-SWALLOWED: 検査が落ちたのに agent-check が合格した'; exit 1; }	scripts/agent-check	out="$(bash "$@" 2>&1)" || rc=1	out="$(bash "$@" 2>&1)" || true	FAIL-SWALLOWED
+hm-agent-light-default	H18	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "NG   stub"; exit 1\\n' > scripts/harness-mutation; bash scripts/agent-check >/dev/null 2>&1; test $? -ne 0 || { echo 'LIGHT-DEFAULT: 指定が無いのに harness-mutation を外した'; exit 1; }	scripts/agent-check	light=0; if	light=1; if	LIGHT-DEFAULT
+hm-agent-light-skips-more	H18	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "NG   stub"; exit 1\\n' > scripts/js-check; bash scripts/agent-check --light >/dev/null 2>&1; test $? -ne 0 || { echo 'LIGHT-SKIPS: --light が、ほかの検査まで外した'; exit 1; }	scripts/agent-check	 && [ "${1##*/}" = "harness-mutation" ]; then	; then	LIGHT-SKIPS
 hm-pin-js-section	H19	bash scripts/js-check	scripts/js-check	for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {	for (const [target, mc, fc, expected] of []) {	件数の固定 js-check\.total
 hm-pin-pedigree-cases	H19	bash scripts/pedigree-check	scripts/pedigree-check	foreach (["none", "sf", "df", "unknown", ""] as $dk) {	foreach (["none", "sf"] as $dk) {	件数の固定 pedigree-check\.total
 hm-pin-lint-allow	H19	bash scripts/rule-lint	app.js	function checkPairingHealth() {	var _r = RECOMBINATION_RATES.x || .3; /* lint-allow:js-rate-fallback */ function checkPairingHealth() {	件数の固定 rule-lint\.lint-allow
 hm-pin-ref-cases	H19	bash scripts/ref-check --quick	scripts/ref-check	for i in range(70 if not quick else 20):	for i in range(7 if not quick else 2):	件数の固定 ref-check\.total
 hm-ledger-norule-rule	H16	bash scripts/rule-ledger	docs/ssot.md	| 箇所 | 中身 | 見立て |	| 箇所 | 中身（必ず全量を走らせよ） | 見立て |	「規則なし」と宣言しているが、規則らしい文がある
 hm-auto-unwired	H20	bash scripts/rule-lint	scripts/agent-check	run scripts/auto-mutation --list	# run scripts/auto-mutation --list	\[agent-wired-auto-mutation\]
-hm-auto-ci-no-push	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	  push:	  schedule:	\[ci-auto-mutation-on-push\]
-hm-auto-ci-fixed-seed	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	--seed "$((16#${GITHUB_SHA:0:7}))"	--seed 1	\[ci-auto-mutation-sample\]
+hm-auto-ci-no-schedule	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	  schedule:\n	  zz:\n	\[ci-auto-mutation-weekly\]
 hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	bash scripts/auto-mutation --all -j 4	bash scripts/auto-mutation --sample 1 -j 4	\[ci-auto-mutation-all\]
 hm-auto-ci-shards	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]	\[ci-auto-mutation-shards\]
 hm-auto-fewer-kinds	H20	bash scripts/auto-mutation --list	scripts/auto-mutation	       (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]	       (r'\+= ', '-= ')]	件数の固定 auto-mutation\.candidates
 hm-auto-ledger-stale	H20	bash scripts/auto-mutation --list	.claude/auto-mutants.tsv	69c68682fb	0000000000	いまの genetics\.php から作れない
 hm-auto-unlisted-survivor	H20	bash scripts/auto-mutation --only 69c68682fb --stage php	.claude/auto-mutants.tsv	69c68682fb	0000000000	どの検査も落ちない
-hm-auto-all-manual	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	needs.changed.outputs.genetics == 'true' || 		\[ci-auto-all-on-genetics\]
-hm-auto-changed-open	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	then r=false; else r=true; fi	then r=false; else r=false; fi	\[ci-auto-changed-diff\]
+hm-auto-changed-blind	H20	bash scripts/auto-mutation --changed no-such-version --show && { echo 'CHANGED-BLIND: 読めない版を「変わっていない」にした'; exit 1; } || true	scripts/auto-mutation	if not opt('--changed') or old.returncode != 0:	if False:	CHANGED-BLIND
 hm-fresh-no-push	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	  push:	  schedule:	\[ci-fresh-on-push\]
 hm-fresh-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	bash scripts/ref-check --seed "$((16#${GITHUB_SHA:0:7}))"	bash scripts/ref-check --seed 1	\[ci-fresh-ref-check\]
 hm-fresh-ui-fixed-seed	H21	bash scripts/rule-lint	.github/workflows/fresh-seeds.yml	bash scripts/ui-fuzz --seed "$((16#${GITHUB_SHA:0:7}))"	bash scripts/ui-fuzz	\[ci-fresh-ui-fuzz\]

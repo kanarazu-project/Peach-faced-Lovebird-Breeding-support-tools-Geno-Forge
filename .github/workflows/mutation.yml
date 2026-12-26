@@ -1,22 +1,11 @@
 # ミューテーションテストの全量（scripts/mutation-test）。わざと入れた誤りを検査が捕まえるか、核契約（docs/core-contract.md）の約束ごとに
-# 名指しした検査が効いているかを確かめる。1つのジョブだと約 50 分かかるので agent-check には入れず、判定・検査を変えたコミットで自動に走らせる
-# （「推定の仕組みを変えたら全量を走らせる」を人の記憶に頼らない。2026-12-09 に走らせ忘れて誤りを1つ見逃した）。
+# 名指しした検査が効いているかを確かめる。時間がかかるので agent-check には入れず、週1回と手動（workflow_dispatch）で走らせる
+# （2026-12-26 まで、判定・検査を変えた push のたびに走らせていた。58 回で見つけたのは、試験の抜け 2 件）。
 name: mutation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      # 起動する対象の一覧はここだけに書く（README・scripts/mutation-test はここを指す）。欠かせないものは規則表 ci-mutation-path-* が縛る
-      - genetics.php
-      - debug_test.php
-      - scripts/ref-check
-      - scripts/ref-dump.php
-      - scripts/mutation-test
-      - scripts/php-test
-      - .github/workflows/mutation.yml
-      - docs/core-contract.md
-      - .claude/mutation-claims.tsv
+  schedule:
+    - cron: '23 18 * * 6'   # 日曜 03:23（日本時間）
   workflow_dispatch:
 
 permissions:

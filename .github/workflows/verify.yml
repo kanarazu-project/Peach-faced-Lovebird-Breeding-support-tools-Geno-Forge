@@ -1,11 +1,16 @@
 # 全体の検査（scripts/agent-check）: Skill の照合・規則表・PHP テスト・PHP/JS 一致検査・ブラウザでの JS テスト。
-# pre-commit は変更ファイルだけを見るので、全量はここで必ず受ける。
+# pre-commit は変更ファイルだけを見るので、鳥の計算・画面・文書の検査は、ここで push ごとに必ず受ける（--light。約 12 分）。
+# 検査の効き目を確かめる検査（harness-mutation。約 44 分）まで含めた全部は、週1回と手動（workflow_dispatch）で走らせる。
+# main へ入れる前に、手元で全部（bash scripts/agent-check）を走らせておく。
 name: verify
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 17 * * 6'   # 日曜 02:23（日本時間）
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +18,8 @@ permissions:
 jobs:
   agent-check:
     runs-on: ubuntu-24.04
+    env:
+      BROWSER_TEST_REQUIRED: "1"
     steps:
       - uses: actions/checkout@v5
       - name: Tool versions
@@ -28,7 +35,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: scripts/agent-check --light
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        run: bash scripts/agent-check --light
       - name: scripts/agent-check
-        env:
-          BROWSER_TEST_REQUIRED: "1"
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: bash scripts/agent-check

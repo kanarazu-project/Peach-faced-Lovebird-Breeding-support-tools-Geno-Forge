@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # ハーネス自身の検証入口。CI（.github/workflows/verify.yml）と人は、この1本を呼ぶ。
+# --light: 「検査が効いているかを確かめる検査」（harness-mutation。全体の約8割の時間）だけを外す。CI が push ごとに使う。
+#   main へ入れる前の手元と、週1回の CI は、付けずに全部を走らせる。
 # 検査を足したら、ここに1行、CLAUDE.md と README の一覧（doc-check 13）、規則表の配線の行（agent-wired-*）を同じ変更で足せ。
 # fail-closed: 検査が SKIP（Playwright が無いなど、確かめられなかった）を出したら、全体を不合格にする。
 # 確かめられないことを承知で通すときだけ、AGENT_CHECK_ALLOW_SKIP=1 を明示する（CI では使わない）。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 rc=0; skipped=0
+light=0; if [ "${1:-}" = "--light" ]; then light=1; shift; fi
 run() {
   local out
+  if [ "$light" -eq 1 ] && [ "${1##*/}" = "harness-mutation" ]; then
+    echo "--   harness-mutation: --light なので走らせていない（手元の全検査と、週1回の CI が受け持つ）"; return 0
+  fi
   out="$(bash "$@" 2>&1)" || rc=1
   printf '%s\n' "$out"
   printf '%s\n' "$out" | grep -q '^SKIP' && skipped=1

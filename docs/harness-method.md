@@ -92,7 +92,7 @@
   証拠にならない。演算子・定数を機械的に 1 か所書き換えた誤りを無作為に 60 個当てたところ、18 個がすり抜けた。読んで3つに分ける：
   意味が変わらない書き換え（11 個）・使っていないコード（2 個）・試験の穴（3 個。回帰テストで固定し、その誤りを登録する）。
   道具（PHP なら Infection、JS なら Stryker、Python なら mutmut）は同じことを全箇所でやる。入れていない（依存を足さない方針のため）。
-  代わりに `scripts/auto-mutation` を常設した：全数を1度当ててすり抜けを台帳に分類し、以後は push のたびに、コミットから作った種で標本を当て、計算エンジンが変わった push では全数を自動で当てる。
+  代わりに `scripts/auto-mutation` を常設した：全数を1度当ててすり抜けを台帳に分類し、以後は、計算エンジンを変えたら main へ入れる前に変えたクラスの誤りを手元で当て（`--changed`）、全数は CI が週1回当てる（2026-12-26 まで、標本を push ごと、全数を変わった push ごとに当てていた。手元の検査とほぼ重なり、見つかった製品の不具合は 46 回で 1 件だった）。
   台帳に無いすり抜けは不合格。「全部検出」ではなく「すり抜けは全部、理由つきで名前が付いている」を保つ。
 
 ### A-5. 多観点・範囲分割の敵対レビュー
@@ -153,7 +153,7 @@
 
 ### B-6. 忘れうる手順は自動で起動する
 
-- 正本・テスト・検証系・核契約を変えて main に push すると、CI（`.github/workflows/mutation.yml`）が mutation-test の全量を走らせる。
+- CI（`.github/workflows/mutation.yml`）が、週1回、mutation-test の全量を走らせる（2026-12-26 まで、正本・検査を変えた push ごと）。
   「推定の仕組みを変えたら全量を走らせる」を走らせ忘れ、誤りを1つ見逃したことがある。
 - 全量（約 51 分）は `--shard i/n` で2つのジョブに分けて並行に走らせる（誤りを並びの順に交互に振り分け、どれもちょうど1回）。約 36 分になった。
   その後、誤りを増やして遅い機械で制限時間の 90 分に達したので、4つに分けた（2026-12-22）。
@@ -163,7 +163,7 @@
 
 - **編集直後**：PostToolUse hook が、編集したファイルだけに rule-lint と SSOT 検査を当て、違反は終了コード 2 で止める。
 - **コミット時**：pre-commit が Skill の照合・変更ファイルへの規則表と SSOT 検査・README の自己修復を行う。
-- **CI**：検証入口の全量（毎 push）と mutation の全量（正本・検査を変えた push）。
+- **CI**：毎 push は検証入口の `--light`（検査の効き目の検査を外す）と、新しい種の乱数の検査。検証入口の全部・mutation・機械的な誤りの全数は週1回。
 
 ### B-8. 振り返りを手順にし、記録の形を機械で確かめる
 
@@ -250,7 +250,7 @@
 | 単一入口 | `scripts/agent-check` |
 | 文書の数字・一覧の照合と自己修復 | `scripts/doc-check`（431 件）・`--fix` |
 | 関門 | `.claude/hooks/post-edit-check.sh`（編集直後）・`.githooks/pre-commit`・`.claude/hooks/session-check.sh`（開始時の自己修復） |
-| CI | `.github/workflows/verify.yml`（毎 push）・`.github/workflows/mutation.yml`（正本・検査の変更時、4 ジョブ並行） |
+| CI | `.github/workflows/verify.yml`（毎 push は `--light`、週1回は全部）・`.github/workflows/mutation.yml`（週1回、4 ジョブ並行） |
 | 典拠・誤植 | `docs/evidence.md`・`docs/compendium-errata.md`・`docs/audit-compendium.md` |
 | 訂正の記録 | `docs/harness-corrections.md`（40 行。形は doc-check が確かめる） |
 
@@ -272,7 +272,7 @@
 
 | v1.8 | Geno-Forge |
 |---|---|
-| §5-2 指紋は検査が読むものだけ・理由の言えない全件を回さない | 記録の指紋は持たない。重い検査は、対象が変わった push でだけ CI が自動で起動する（mutation は正本と検査、機械的な誤りの全数は genetics.php） |
+| §5-2 指紋は検査が読むものだけ・理由の言えない全件を回さない | 記録の指紋は持たない。重い検査（mutation・機械的な誤りの全数・検査の効き目）は、push ごとではなく週1回 CI が起動する |
 | §5-5 外への説明の網羅 | 送付する版が無いので対象外。README の数字・一覧は doc-check が照合するが、「変えた挙動が README に1つ残らず書かれているか」は機械では見ていない |
 | §5-6 確率で出る不備 | `fresh-seeds.yml` が push ごとに新しい種で `ref-check`・`ui-fuzz` を回す |
 | §4 回帰のケースは直す前に落ちる | 約束に名指しした検査は `mutation-test` が効き目を確かめる。名指ししていない試験は、機械的な誤りで落ちるかを一度測った（結果は `docs/harness-corrections.md`） |

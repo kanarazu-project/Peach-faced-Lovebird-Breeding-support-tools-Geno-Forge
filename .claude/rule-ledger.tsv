@@ -2,7 +2,7 @@
 # 守り方: check:<検査>[,<検査>…]（scripts/ の名前か規則表の規則の id）か judgment:<理由>（機械では確かめない）。
 # 節を足した・本文を変えたら、足した文の守り方を決めてから bash scripts/rule-ledger --accept で指紋を書き直す。
 CLAUDE.md	(冒頭)	judgment:設計と作業の進め方の心得。守られたかはレビュー（docs/llm-harness-review-rubric.md）が見る	ee5e59656b31
-CLAUDE.md	このプロジェクトの核（Geno-Forge・SSOT）	check:ssot-literal-check,js-check,pedigree-check,rule-lint,doc-check	cb162d28cd33
+CLAUDE.md	このプロジェクトの核（Geno-Forge・SSOT）	check:ssot-literal-check,js-check,pedigree-check,rule-lint,doc-check	b2b68bb67855
 CLAUDE.md	文書（docs）	check:route-check	58018f7c0eda
 CLAUDE.md	手順（Skill）	check:route-check	dcb0133be5cd
 CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger	60d7b7a72dee
@@ -20,7 +20,7 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/genetics-change/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/genetics-change/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	090114c06f60
 .claude/skills/genetics-change/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	15106b3fe81e
-.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	3f17524d84a0
+.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	2a0ca0c17c22
 .claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	8d7f3699b307
 .claude/skills/reflection/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/reflection/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	5daea1624697
@@ -34,5 +34,5 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 docs/ssot.md	(冒頭)	norule:この文書の位置づけの説明で、規則は各節にある	-
 docs/ssot.md	1. 正本と注入の経路	check:ssot-literal-check,rule-lint,js-check,pedigree-check	ca70a033fc96
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	414dbd385c75
-docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation	0a41ede9c1ce
+docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation	a8a30d0bf995
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	-

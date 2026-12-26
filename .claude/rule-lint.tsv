@@ -14,22 +14,17 @@ js-no-genetic-calc	forbid	*.js	calcInbreeding|calculateInbreeding|calculateTarge
 php74-no-match	forbid	**/*.php	\bmatch\s*\([^;{]*\)\s*\{
 # CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
 # （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
-ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+run: bash scripts/agent-check\s*$
+ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n\s+run: bash scripts/agent-check --light\s*$
+ci-weekly-agent-check	require	.github/workflows/verify.yml	^\s+if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\n\s+run: bash scripts/agent-check[ \t]*$
+ci-verify-weekly	require	.github/workflows/verify.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
 ci-browser-required	require	.github/workflows/verify.yml	^\s+BROWSER_TEST_REQUIRED: "1"\s*$
 ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main\]
-# 判定・検査を変えたコミットでは、CI が mutation-test の全量を自動で走らせる（.github/workflows/mutation.yml）
+# 重い検査（検査の効き目・手書きの誤り・機械的な誤りの全数）は、週1回の CI が走らせる。push ごとには走らせない（2026-12-26）
 ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/4\s*$
 # 組の数（--shard の /4）と matrix の組の一覧（1〜4）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
 ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2, 3, 4\]\s*$
-ci-mutation-on-genetics	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- genetics\.php\s*$
-ci-mutation-path-debug-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- debug_test\.php\s*$
-ci-mutation-path-php-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/php-test\s*$
-ci-mutation-path-ref-check	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/ref-check\s*$
-ci-mutation-path-ref-dump	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/ref-dump\.php\s*$
-ci-mutation-path-mutation-test	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- scripts/mutation-test\s*$
-ci-mutation-path-contract	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- docs/core-contract\.md\s*$
-ci-mutation-path-claims	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.claude/mutation-claims\.tsv\s*$
-ci-mutation-path-self	require	.github/workflows/mutation.yml	^\s+paths:\n(\s+(- .+|#.*)\n)*\s+- \.github/workflows/mutation\.yml\s*$
+ci-mutation-weekly	require	.github/workflows/mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
+ci-heavy-not-on-push	forbid	.github/workflows/*mutation.yml	^\s+(push|pull_request):
 # 検証入口と CI では、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
 agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed|flow)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
 ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|browser-test --flow|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
@@ -72,19 +67,16 @@ agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$
 ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$
 ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: (9\d|[1-9]\d\d)\s*$
-# 機械的に作った誤り（scripts/auto-mutation。核契約 H20）: 検証入口は台帳の照合を呼び、CI は push のたびに標本を当て、全数を分割で走らせる
+# 機械的に作った誤り（scripts/auto-mutation。核契約 H20）: 検証入口は台帳の照合を呼び、CI は週1回、全数を分割で走らせる
 agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$
-ci-auto-mutation-on-push	require	.github/workflows/auto-mutation.yml	^\s+push:\n\s+branches: \[main\]
-ci-auto-mutation-sample	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --sample 40 --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)" -j 4\s*$
+ci-auto-mutation-weekly	require	.github/workflows/auto-mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
 ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/10\s*$
 # 組の数（--shard の /10）と matrix の組の一覧（1〜10）を揃える
 ci-auto-mutation-shards	require	.github/workflows/auto-mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10\]\s*$
-# 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）。全数の起動は、コミット文の合言葉に頼らない（H20）
+# 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）
 ci-fresh-on-push	require	.github/workflows/fresh-seeds.yml	^\s+push:\n\s+branches: \[main\]
 ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ref-check --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
 ci-fresh-ui-fuzz	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ui-fuzz --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$
-ci-auto-all-on-genetics	require	.github/workflows/auto-mutation.yml	^\s+if: needs\.changed\.outputs\.genetics == 'true' \|\| 
-ci-auto-changed-diff	require	.github/workflows/auto-mutation.yml	^\s+if git diff --quiet "\$BEFORE" "\$GITHUB_SHA" -- genetics\.php; then r=false; else r=true; fi$
 # 計算せずに「合格」と書いた試験を置かない（核契約 H22。2026-12-22 に7件見つかった）。別の実装が確かめることは、試験の件数に数えず注釈に書く
 test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)
 # 画面・URL から届いた入力は、入力元の欠落を明示する fromRequest を通してから計算に渡す（核契約 C4。2026-12-22）

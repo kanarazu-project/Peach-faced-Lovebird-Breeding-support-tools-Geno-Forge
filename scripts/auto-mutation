@@ -8,10 +8,13 @@
 #     gap:<理由>         … 試験の穴と分かっていて、まだ塞いでいないもの（件数は .claude/pins.tsv が固定する）
 #   台帳にあるのに、今回は検出された誤り（塞がった・同じ意味でなくなった）も NG（台帳から消す）。
 #   誤りの id は「関数名・行の文字列・行の中の何番目の一致か・書き換え後」から作る（行番号がずれても変わらない）。
-# 使い方:  scripts/auto-mutation --sample 40 --seed <整数>    無作為に 40 個（CI は種をコミットから作る）
-#          scripts/auto-mutation --all [--shard i/n]          全部（数時間。分割して走らせる）
+# 使い方:  scripts/auto-mutation --sample 40 --seed <整数>    無作為に 40 個（手元で速く様子を見るとき）
+#          scripts/auto-mutation --all [--shard i/n]          全部（数時間。CI が週1回、分割して走らせる）
 #          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒。検証入口が呼ぶ）
 #          scripts/auto-mutation --only <id>[,<id>...]        名指しした誤りだけを当てる（台帳の当て直しに使う）
+#          scripts/auto-mutation --changed <版>               その版から中身の変わったクラスの誤りを、全部当てる（main へ入れる前に手元で。例: origin/main）
+#                                                             変えた行・関数だけでは足りない（2026-12-25: 変えていない関数の誤りがすり抜けて、本物のバグが分かった）
+#          --show を足すと、当てずに、選んだ誤りの数と id だけを出す（所要時間の見積もり。1個あたり数秒〜数十秒）
 #          [-j 並列数] [--stage php] （php-test までで止める。すり抜けの候補を速く数えるとき） [--out 結果.json]
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
@@ -77,12 +80,28 @@ if opt('--only'):
     want = opt('--only').split(','); pick = [c for c in cands if c['id'] in want]
     lost = [w for w in want if w not in {c['id'] for c in pick}]
     if lost: print(f'NG   auto-mutation: 誤り {", ".join(lost)} が、いまの genetics.php から作れない'); sys.exit(1)
+elif '--changed' in args:
+    # クラスごとの中身を、指定した版と比べる。版が読めないときは「変わっていない」にせず、不合格にする
+    old = subprocess.run(['git', 'show', f'{opt("--changed", "")}:genetics.php'], capture_output=True, text=True, encoding='utf-8')
+    if not opt('--changed') or old.returncode != 0: print(f'NG   auto-mutation: 版「{opt("--changed", "")}」の genetics.php が読めない'); sys.exit(1)
+    def classes(text):
+        body, name = {}, '?'
+        for l in text.split('\n'):
+            m = re.match(r'^(?:final |abstract )?class (\w+)', l)
+            if m: name = m.group(1)
+            body.setdefault(name, []).append(l)
+        return body
+    was, now = classes(old.stdout), classes(src)
+    moved = [k for k in now if now[k] != was.get(k)]
+    pick = [c for c in cands if c['where'].split('::')[0] in moved]
+    print(f'     変わったクラス: {", ".join(moved) or "なし"}。当てる誤り {len(pick)} 個')
 elif '--all' not in args:
     n = int(opt('--sample', '40')); rng = random.Random(int(opt('--seed', '1')))
     pick = rng.sample(cands, min(n, len(cands)))
 if opt('--shard'):
     i, n = (int(x) for x in opt('--shard').split('/'))
     pick = [c for k, c in enumerate(pick) if k % n == i - 1]
+if '--show' in args: print(f'     選んだ誤り {len(pick)} 個（当てていない）: ' + ','.join(c['id'] for c in pick)); sys.exit(0)
 stage = opt('--stage', 'full')
 files = [f for f in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if f and os.path.isfile(f)]
 REAL = lambda out: [l for l in out.split('\n') if l.startswith('NG') and '件数の固定' not in l and not re.search(r'件不一致 / |件の照合', l)]
