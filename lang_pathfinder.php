@@ -210,6 +210,8 @@ $pf_ja = [
     'pf_final_result' => '目標表現型が出現（確率は遺伝子数による）',
     'pf_final_note' => '劣性の変異は、父と母から1つずつ受け継いだ子に現れます。伴性の劣性の変異は、メスなら父からの1つで現れます。優性の変異は、どちらか一方からの1つで現れます',
     'pf_scenario_multi_summary' => '{target}の作出には約{gens}世代が必要です。必要遺伝子: {genes}',
+    'pf_caution_two_alleles' => '目標には、{a} と {b} が1つずつ要ります。前の世代の子はどちらか1つしか持たず、見た目では見分けられません。同じ側どうしの組からは目標が出ないので、{color_a}から始める系統と{color_b}から始める系統を別々に作り、最後に掛け合わせてください',
+    'pf_caution_siblings' => '1つの系統だけで進めると、この組は兄妹どうしになり、近交係数が {f}%（健康評価では繁殖禁止）になります。同じ手順を血縁の無い別の系統でも進め、それぞれの子を掛けてください',
     'pf_lineage_advice' => '💡 近親交配回避のヒント: 父方系統と母方系統の2系統を別々に作り、最後の交配で合流させると、兄弟婚・従兄弟婚を避けられます。',
 
     // v7.2追加: 計画済み個体
@@ -450,6 +452,8 @@ $pf_en = [
     'pf_final_result' => 'Target phenotype appears (probability depends on gene count)',
     'pf_final_note' => 'A recessive mutation shows when the bird receives it from both parents. A sex-linked recessive shows in a hen with one copy from her sire. A dominant mutation shows with one copy from either parent',
     'pf_scenario_multi_summary' => 'Producing {target} requires approximately {gens} generations. Required genes: {genes}',
+    'pf_caution_two_alleles' => 'The target needs one {a} and one {b}. Chicks of the previous generation carry only one of them and look alike, and two carriers of the same allele never give the target. Build one line from {color_a} and another from {color_b}, and join them in this pairing',
+    'pf_caution_siblings' => 'If you follow only one line, this pair will be siblings: inbreeding coefficient {f}%, which the health check prohibits. Run the same steps in a second, unrelated line and pair one chick from each',
     'pf_lineage_advice' => '💡 Inbreeding avoidance tip: Build 2 separate lineages (sire line and dam line) and join them only in the final pairing to avoid sibling/cousin mating.',
 
     // v7.2: Planned bird
@@ -647,6 +651,8 @@ $pf_de = [
     'pf_final_result' => 'Zielphänotyp erscheint (Wahrscheinlichkeit hängt von der Anzahl der Gene ab)',
     'pf_final_note' => 'Rezessive Mutationen zeigen sich, wenn beide Eltern sie vererben. Geschlechtsgebunden rezessive zeigen sich bei Hennen mit einer Kopie vom Vater. Dominante zeigen sich mit einer Kopie von einem Elternteil',
     'pf_scenario_multi_summary' => '{target} benötigt ca. {gens} Generationen. Benötigte Gene: {genes}',
+    'pf_caution_two_alleles' => 'Das Ziel braucht je ein {a} und ein {b}. Junge der vorigen Generation tragen nur eines davon und sehen gleich aus; zwei Träger desselben Allels ergeben das Ziel nie. Bauen Sie eine Linie aus {color_a} und eine aus {color_b} auf und verbinden Sie sie hier',
+    'pf_caution_siblings' => 'Mit nur einer Linie wären das Geschwister: Inzuchtkoeffizient {f}%, laut Gesundheitsprüfung verboten. Führen Sie dieselben Schritte in einer zweiten, nicht verwandten Linie durch und verpaaren Sie je ein Junges',
     'pf_lineage_advice' => '💡 Inzuchtvermeidung: Bauen Sie 2 getrennte Linien (Vater- und Mutterlinie) auf und führen Sie sie erst bei der letzten Verpaarung zusammen, um Geschwister-/Cousinenpaarung zu vermeiden.',
     'bp_planned_bird' => 'Geplant',
 
@@ -867,6 +873,8 @@ $pf_fr = [
     'pf_final_result' => 'Le phénotype cible apparaît (la probabilité dépend du nombre de gènes)',
     'pf_final_note' => 'Une mutation récessive apparaît si les deux parents la transmettent. Liée au sexe et récessive, elle apparaît chez la femelle avec une seule copie du père. Dominante, une copie d’un seul parent suffit',
     'pf_scenario_multi_summary' => '{target} nécessite environ {gens} générations. Gènes: {genes}',
+    'pf_caution_two_alleles' => 'L’objectif demande un {a} et un {b}. Les jeunes de la génération précédente n’en portent qu’un et se ressemblent ; deux porteurs du même allèle ne donnent jamais l’objectif. Formez une lignée à partir de {color_a} et une autre à partir de {color_b}, puis réunissez-les ici',
+    'pf_caution_siblings' => 'Avec une seule lignée, ce couple serait frère et sœur : consanguinité de {f}%, interdite par l’évaluation de santé. Suivez les mêmes étapes dans une seconde lignée non apparentée et accouplez un jeune de chacune',
     'pf_lineage_advice' => '💡 Évitement de la consanguinité : créez 2 lignées séparées (paternelle et maternelle) et ne les réunissez qu\'au dernier accouplement pour éviter l\'accouplement entre frères/sœurs/cousins.',
     'bp_planned_bird' => 'Planifié',
 
@@ -1087,6 +1095,8 @@ $pf_it = [
     'pf_final_result' => 'Appare il fenotipo obiettivo (la probabilità dipende dal numero di geni)',
     'pf_final_note' => 'Una mutazione recessiva appare se la trasmettono entrambi i genitori. Se è legata al sesso, nella femmina basta una copia dal padre. Se è dominante, basta una copia da un genitore',
     'pf_scenario_multi_summary' => '{target} richiede circa {gens} generazioni. Geni: {genes}',
+    'pf_caution_two_alleles' => 'L’obiettivo richiede un {a} e un {b}. I piccoli della generazione precedente ne portano solo uno e sono uguali alla vista; due portatori dello stesso allele non danno mai l’obiettivo. Crea una linea da {color_a} e una da {color_b} e uniscile qui',
+    'pf_caution_siblings' => 'Con una sola linea questa coppia sarebbe di fratelli: consanguineità {f}%, vietata dalla valutazione sanitaria. Ripeti i passi in una seconda linea non imparentata e accoppia un piccolo per linea',
     'pf_lineage_advice' => '💡 Evitare la consanguineità: crea 2 linee separate (paterna e materna) e uniscile solo nell\'ultimo accoppiamento per evitare accoppiamenti tra fratelli/cugini.',
     'bp_planned_bird' => 'Pianificato',
 
@@ -1307,6 +1317,8 @@ $pf_es = [
     'pf_final_result' => 'Aparece el fenotipo objetivo (la probabilidad depende del número de genes)',
     'pf_final_note' => 'Una mutación recesiva aparece si la transmiten ambos padres. Si está ligada al sexo, en la hembra basta una copia del padre. Si es dominante, basta una copia de uno de los padres',
     'pf_scenario_multi_summary' => '{target} requiere aproximadamente {gens} generaciones. Genes: {genes}',
+    'pf_caution_two_alleles' => 'El objetivo necesita un {a} y un {b}. Las crías de la generación anterior llevan solo uno y se ven iguales; dos portadores del mismo alelo nunca dan el objetivo. Forme una línea desde {color_a} y otra desde {color_b} y únalas aquí',
+    'pf_caution_siblings' => 'Con una sola línea, esta pareja sería de hermanos: consanguinidad {f}%, prohibida por la evaluación de salud. Repita los pasos en otra línea no emparentada y cruce una cría de cada una',
     'pf_lineage_advice' => '💡 Evitar endogamia: cree 2 líneas separadas (paterna y materna) y únalas solo en el último cruce para evitar el apareamiento entre hermanos/primos.',
     'bp_planned_bird' => 'Planificado',
 
@@ -1551,6 +1563,8 @@ $pf_id = [
     'pf_final_result' => 'Fenotipe target muncul (probabilitas tergantung pada jumlah gen)',
     'pf_final_note' => 'Mutasi resesif muncul bila diwarisi dari kedua induk. Mutasi resesif terpaut kelamin muncul pada betina dengan satu salinan dari ayah. Mutasi dominan muncul dengan satu salinan dari salah satu induk',
     'pf_scenario_multi_summary' => 'Menghasilkan {target} memerlukan sekitar {gens} generasi. Gen yang diperlukan: {genes}',
+    'pf_caution_two_alleles' => 'Target membutuhkan satu {a} dan satu {b}. Anak generasi sebelumnya hanya membawa salah satunya dan tampak sama; dua pembawa alel yang sama tidak akan menghasilkan target. Buat satu garis dari {color_a} dan satu dari {color_b}, lalu gabungkan di sini',
+    'pf_caution_siblings' => 'Jika hanya satu garis, pasangan ini adalah saudara: koefisien inbreeding {f}%, dilarang oleh evaluasi kesehatan. Jalankan langkah yang sama di garis kedua yang tidak berkerabat dan kawinkan satu anak dari masing-masing',
     'pf_lineage_advice' => '💡 Tips menghindari inbreeding: Buat 2 garis keturunan terpisah (garis ayah dan garis ibu), lalu gabungkan hanya pada perkawinan terakhir untuk menghindari perkawinan saudara/sepupu.',
     'bp_planned_bird' => 'Direncanakan',
 
@@ -1770,6 +1784,8 @@ $pf_th = [
     'pf_final_result' => 'ฟีโนไทป์เป้าหมายปรากฏ (ความน่าจะเป็นขึ้นอยู่กับจำนวนยีน)',
     'pf_final_note' => 'การกลายพันธุ์แบบด้อยจะแสดงเมื่อได้รับจากทั้งพ่อและแม่ แบบด้อยที่เชื่อมโยงกับเพศจะแสดงในตัวเมียเมื่อได้จากพ่อเพียงหนึ่งชุด แบบเด่นจะแสดงเมื่อได้หนึ่งชุดจากพ่อหรือแม่',
     'pf_scenario_multi_summary' => 'การผลิต {target} ต้องการประมาณ {gens} รุ่น ยีนที่ต้องการ: {genes}',
+    'pf_caution_two_alleles' => 'เป้าหมายต้องมี {a} หนึ่งและ {b} หนึ่ง ลูกรุ่นก่อนมีเพียงอย่างเดียวและดูเหมือนกัน คู่ที่มีอัลลีลเดียวกันจะไม่ให้เป้าหมาย ให้สร้างสายหนึ่งจาก {color_a} และอีกสายจาก {color_b} แล้วรวมกันในคู่นี้',
+    'pf_caution_siblings' => 'ถ้าใช้สายเดียว คู่นี้จะเป็นพี่น้องกัน ค่าเลือดชิด {f}% ซึ่งการประเมินสุขภาพห้าม ให้ทำขั้นตอนเดียวกันในอีกสายที่ไม่ใช่ญาติ แล้วผสมลูกจากแต่ละสาย',
     'pf_lineage_advice' => '💡 เคล็ดลับหลีกเลี่ยงการผสมเลือดชิด: สร้าง 2 สายแยกกัน (สายพ่อและสายแม่) แล้วรวมกันเฉพาะในการผสมครั้งสุดท้าย เพื่อหลีกเลี่ยงการผสมระหว่างพี่น้อง/ลูกพี่ลูกน้อง',
     'bp_planned_bird' => 'วางแผนแล้ว',
 
@@ -1852,6 +1868,8 @@ $pf_pt = [
     // v7.3.14: Phase estimation results
     'pf_final_note' => 'Uma mutação recessiva aparece quando vem de ambos os pais. Se for ligada ao sexo, na fêmea basta uma cópia do pai. Se for dominante, basta uma cópia de um dos pais',
     'pf_scenario_multi_summary' => 'Produzir {target} requer aproximadamente {gens} geração(ões). Genes necessários: {genes}',
+    'pf_caution_two_alleles' => 'O objetivo precisa de um {a} e um {b}. As crias da geração anterior têm só um deles e parecem iguais; dois portadores do mesmo alelo nunca dão o objetivo. Forme uma linhagem a partir de {color_a} e outra de {color_b} e una-as aqui',
+    'pf_caution_siblings' => 'Com uma só linhagem, este casal seria de irmãos: consanguinidade {f}%, proibida pela avaliação de saúde. Repita os passos noutra linhagem sem parentesco e acasale uma cria de cada',
     'pf_lineage_advice' => '💡 Dica para evitar consanguinidade: forme 2 linhagens separadas (paterna e materna) e una-as só no último acasalamento, para evitar acasalamento entre irmãos/primos.',
     'bp_planned_bird' => 'Planejado',
 
@@ -2245,6 +2263,8 @@ $pf_nl = [
     'pf_final_result' => 'Het doelfenotype verschijnt (de kans hangt af van het aantal genen)',
     'pf_final_note' => 'Een recessieve mutatie is zichtbaar als beide ouders haar doorgeven. Geslachtsgebonden recessief is bij de pop zichtbaar met één kopie van de vader. Dominant is zichtbaar met één kopie van één ouder',
     'pf_scenario_multi_summary' => 'Het kweken van {target} vergt ongeveer {gens} generaties. Benodigde genen: {genes}',
+    'pf_caution_two_alleles' => 'Het doel vraagt één {a} en één {b}. Jongen van de vorige generatie dragen er maar één en zien er gelijk uit; twee dragers van hetzelfde allel geven het doel nooit. Bouw één lijn op uit {color_a} en één uit {color_b} en breng ze hier samen',
+    'pf_caution_siblings' => 'Met maar één lijn zijn dit broer en zus: inteeltcoëfficiënt {f}%, verboden volgens de gezondheidscontrole. Doorloop dezelfde stappen in een tweede, niet-verwante lijn en koppel van elk een jong',
     'pf_lineage_advice' => '💡 Tip om inteelt te vermijden: bouw twee aparte lijnen op (vaderlijn en moederlijn) en voeg ze pas bij de laatste paring samen, zodat je paringen tussen broers/zussen of neven/nichten vermijdt.',
     'bp_planned_bird' => 'Gepland',
     'pf_avail_easy' => 'Makkelijk',
@@ -2470,6 +2490,8 @@ $pf_tl = [
     'pf_final_result' => 'Lalabas ang target na phenotype (nakadepende ang posibilidad sa bilang ng gene)',
     'pf_final_note' => 'Lumalabas ang recessive na mutation kapag minana sa parehong magulang. Kung sex-linked recessive, sapat sa babae ang isang kopya mula sa ama. Kung dominant, sapat ang isang kopya mula sa isang magulang',
     'pf_scenario_multi_summary' => 'Mga {gens} henerasyon ang kailangan para mabuo ang {target}. Mga kailangang gene: {genes}',
+    'pf_caution_two_alleles' => 'Kailangan ng target ng isang {a} at isang {b}. Isa lang ang dala ng mga inakay ng naunang henerasyon at magkamukha sila; hindi kailanman magbibigay ng target ang dalawang may parehong allele. Bumuo ng isang linya mula sa {color_a} at isa mula sa {color_b}, at pagsamahin dito',
+    'pf_caution_siblings' => 'Kung isang linya lang, magkapatid ang paresang ito: inbreeding {f}%, bawal sa health check. Gawin ang parehong hakbang sa ikalawang linyang hindi kamag-anak at ipares ang tig-isang inakay',
     'pf_lineage_advice' => '💡 Payo para maiwasan ang inbreeding: Bumuo ng 2 magkahiwalay na linya (linyang ama at linyang ina) at pagsamahin lamang sa huling pagpapares para maiwasan ang pagpapares ng magkapatid/magpinsan.',
     'bp_planned_bird' => 'Nakaplano',
     'pf_avail_easy' => 'Madali',

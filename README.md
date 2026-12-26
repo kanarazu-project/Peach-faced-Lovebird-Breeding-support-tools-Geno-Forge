@@ -146,27 +146,27 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,846 lines)
+### File List (18 files, 31,006 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,419 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,515 | Genetics calculation engine (SSOT) |
 | style.css | 2,888 | All styles |
-| debug_test.php | 5,387 | Debug test suite |
-| index.php | 1,960 | Main UI + JS constant injection |
+| debug_test.php | 5,438 | Debug test suite |
+| index.php | 1,961 | Main UI + JS constant injection |
 | birds.js | 2,311 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
-| planner.js | 580 | Breeding planner + linkage evaluation |
+| lang_pathfinder.php | 2,507 | PathFinder i18n (11 languages) |
+| planner.js | 585 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,070 | README i18n (11 languages) |
 | family.js | 1,601 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,094 | Guardian i18n (11 languages) |
-| app.js | 1,362 | Main application logic |
+| app.js | 1,369 | Main application logic |
 | pedigree.js | 480 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 390 | README page |
 | infer.php | 247 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
-| lang.php | 250 | Base i18n (11 languages) |
+| lang.php | 228 | Base i18n (11 languages) |
 | genodata.js | 142 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
@@ -547,7 +547,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 169 (PHP 146 + JS 23) |
+| Total Tests | 171 (PHP 148 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

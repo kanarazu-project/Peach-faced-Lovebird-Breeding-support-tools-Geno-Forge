@@ -345,6 +345,32 @@ const base = process.env.BASE, ng = [];
       const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]); await q.evaluate(i => BirdDB.deleteBird(i), s); await p.waitForFunction(i => !document.querySelector(`#birdList [data-id="${i}"]`), s); await q.close();
       await p.click('#birdModal .modal-close');
       must(await p.evaluate(() => !document.getElementById('healthCheckResult').innerHTML && !document.getElementById('healthSire').value), '登録画面を閉じても、消した父の健康評価が残る'); },
+    '健康評価・計画の言い切り': async p => {
+      // 血縁の無いルチノーを続けた組・血統の無い組・次にすること
+      const hen = (name, c = 'lutino', more = {}) => register(p, name, 'female', c, more), m0 = await register(p, 'M0', 'male', 'lutino'), f0 = await hen('F0');
+      const m1 = await register(p, 'M1', 'male', 'lutino', childOf(m0, f0)), f1 = await hen('F1'), m2 = await register(p, 'M2', 'male', 'lutino', childOf(m1, f1)), f2 = await hen('F2');
+      const health = async (s, d) => { await at(p, 'health'); await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForSelector('.health-result'); return p.innerText('#healthCheckResult'); };
+      const first = await health(m0, f0);
+      must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0, ♀ F0/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
+      const third = await health(m2, f2);
+      must(/危険/.test(third) && /系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
+      // 目標を替えたら前の計画だと示す。ほかの画面の計算・言語の切り替えのあとも、選択と結果が残る
+      await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.evaluate(() => runPlanner());
+      const plan = () => p.innerText('#plannerResult');
+      must(/父母の記録が無い/.test(await plan()) && /目標の色が出る割合/.test(await plan()), '計画が、血縁の仮定か、確率が何の割合かを言わない');
+      await p.selectOption('#plannerTarget', 'aqua'); must(await p.locator('#plannerResult .stale-note').count() === 1, '目標を替えても、前の計画に印が付かない');
+      await p.selectOption('#plannerTarget', 'lutino'); must(!await p.locator('#plannerResult .stale-note').count(), '目標を戻しても印が消えない');
+      await at(p, 'feasibility'); await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#feasibilityForm [type=submit]')]); await p.waitForSelector('.health-result', { state: 'attached' });
+      await p.waitForFunction(() => /父母の記録/.test(document.getElementById('plannerResult').textContent));
+      must(await p.inputValue('#healthSire') === m2 && await p.inputValue('#plannerTarget') === 'lutino', '配合計算をすると、健康評価と計画の選択が消える');
+      // 2世代の計画: 最後の近交係数がどの組の値か。家系図で開いた父母の羽色
+      await register(p, 'G1', 'male', 'green'); await register(p, 'G2', 'male', 'green'); await register(p, 'A1', 'female', 'aqua'); await register(p, 'A2', 'female', 'aqua');
+      await at(p, 'planner'); await p.selectOption('#plannerTarget', 'aqua'); await p.evaluate(() => runPlanner());
+      must(/#1 の子と #2 の子/.test(await plan()) && /25%/.test(await plan()), '最後の世代の近交係数が、どの組の子の値か分からない');
+      await p.click('[onclick="openPlanInFamilyMap()"]'); must(!/Unknown/.test(await p.innerText('#family')), '計画の個体の羽色が、日本語の画面で Unknown と出る');
+      const path = async k => { await p.goto(p.url().split(/[?#]/)[0] + '?lang=ja&action=pathfind&target=' + k); return p.innerText('#pathfinder'); };
+      await path('creamino_seagreen').then(x => must(/ターコイズから始める系統/.test(x) && /25%（健康評価では繁殖禁止）/.test(x), 'シーグリーン複合の経路が、組の条件か兄妹交配のことを言わない'));
+      must(/推定世代数: 0/.test(await path('green')) && /推定世代数: 1/.test(await path('violet_aqua')), 'グリーンか、バイオレットアクアの世代数が違う'); },
     '戻る・知らせ・血統の欄': async p => {
       const gp = await register(p, '祖父', 'male', 'green'), father = await register(p, '父A', 'male', 'green'), child = await register(p, '子"B', 'male', 'green', { sire: { id: father, name: '父A' } });
       const code = await p.evaluate(i => BirdDB.getBird(i).code, gp), edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), submit = async () => { await submitBird(p); await p.waitForTimeout(50); };

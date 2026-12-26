@@ -4339,7 +4339,7 @@ if ($runTests) {
                     $mk = $q['male_key'] ?? null; $fk = $q['female_key'] ?? null;
                     if (!is_string($mk) || !is_string($fk) || !isset($byColour[$mk], $byColour[$fk])) {
                         // 色のキーでない親（スプリットなど）は羽色で入れられないので、注意の対象にもならない
-                        if (!empty($q['cautions'])) { foreach ($q['cautions'] as $c) if (!in_array($c['params']['bird'] ?? '', [$mk, $fk], true)) { $allOk = false; $allBad[] = "$ck: caution names a bird outside the pairing"; } }
+                        if (!empty($q['cautions'])) { foreach ($q['cautions'] as $c) if ($c['key'] === 'pf_caution_lookalike' && !in_array($c['params']['bird'] ?? '', [$mk, $fk], true)) { $allOk = false; $allBad[] = "$ck: caution names a bird outside the pairing"; } }
                         continue;
                     }
                     $pk = $mk . '|' . $fk;
@@ -4693,6 +4693,57 @@ if ($runTests) {
             'スプリット3つどうし' => [$many['riskLevel'], $many['warnings'][0]['rule'] ?? '', $many['warnings'][0]['male'] ?? 0, $many['warnings'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
             '羽色だけのパリッドどうし' => (PairEvaluator::health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['blocks'][0]['lineage'] ?? '') === 'pallid',
             '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),
+        ]);
+    });
+    $reg('PairEvaluator: same-trait runs counted from the pedigree, and birds with no recorded parents', function () use ($bad, $bird, $of) {
+        // 血縁の無い始祖の組 g0 から、色ごとに1世代ずつ続けた個体。b(n) は続けがけ n 世代の子
+        $line = function (string $c, int $n, string $tag, ?string $mate = null) use ($bird, $of): array {
+            $out = [$bird("{$tag}m0", 'male', $c), $bird("{$tag}f0", 'female', $mate ?? $c), $bird("{$tag}z", 'female', $c)];
+            for ($i = 1; $i <= $n; $i++) {
+                $p = $i - 1;
+                $out[] = $bird("$tag{$i}w", 'female', $c, ['genotype' => AgapornisLoci::genotypeData()['byColor'][$c]['female']]);
+                $out[] = $bird("{$tag}m$i", 'male', $c, $of("{$tag}m$p", $i === 1 ? "{$tag}f0" : "$tag{$p}w"));
+            }
+            return $out;
+        };
+        $rule = function (array $birds, string $s, string $d): string {
+            $at = array_column($birds, null, 'id');
+            $h = (new PairEvaluator($birds))->evaluate($at[$s], $at[$d], true)['health'];
+            return implode(',', array_map(fn($x) => $x['rule'] . ($x['gen'] ?? ''), array_merge($h['blocks'], $h['warnings'])));
+        };
+        $a = $line('lutino', 2, 'a'); $x = $line('lutino', 1, 'x', 'green'); $p = $line('pallid_green', 2, 'p');
+        $e = new PairEvaluator($a); $at = array_column($a, null, 'id');
+        $loop = [$bird('m', 'male', 'lutino', $of('m', 'f')), $bird('f', 'female', 'lutino', $of('m', 'f'))];
+        $plan = (new BreedingPlan(array_map(fn($b) => (in_array($b['id'], ['am0', 'am1'], true) ? ['sex' => 'unknown'] : []) + $b, $a), 'lutino'))->make();   // 計画に使える雄は am2 だけ
+        return $bad([
+            '1組目（始祖どうし）は数えない' => $rule($a, 'am0', 'af0') === '',
+            '2世代目は上限' => $rule($a, 'am1', 'az') === 'lineage_limit2',
+            '3世代目は禁止' => $rule($a, 'am2', 'az') === 'lineage_exceeded3',
+            'パリッドも数える' => $rule($p, 'pm2', 'pz') === 'lineage_exceeded3',
+            '片方の親が持たなければ切れる' => $rule(array_merge($a, $x), 'xm1', 'az') === '',
+            '手で入れた世代数のほうが大きければ、それを使う' => $rule(array_map(fn($b) => ($b['id'] === 'am1' ? ['inbreedingGen' => 2] : []) + $b, $a), 'am1', 'az') === 'lineage_exceeded3',
+            '血統の循環でも止まる' => $rule($loop, 'm', 'f') !== 'x',
+            '番号だけ（家系図の個体）でも、登録済みの記録から数える' => $e->traits(array_diff_key($at['am2'], ['pedigree' => 1]))['runs']['ino'] === 2,
+            '父母の記録が無い側' => $e->evaluate($at['am1'], $at['af0'], true)['unrecorded'] === ['dam'] && $e->evaluate($at['am0'], $at['af0'], true)['unrecorded'] === ['sire', 'dam']
+                && $e->evaluate($at['am1'], $at['am2'], true)['unrecorded'] === [],
+            '計画も続けがけを数え、父母の記録が無い個体が居ることを言う' => $plan['unrecorded'] === true && $plan['pairs'] !== [] && array_filter($plan['pairs'], fn($q) => $q['health']['canBreed']) === [],
+            '父母の記録がある個体だけの計画では言わない' => (new BreedingPlan([$bird('m', 'male', 'aqua', $of('s', 't')), $bird('f', 'female', 'aqua', $of('u', 'v'))], 'aqua'))->make()['unrecorded'] === false,
+            '同じ組の子どうしの近交係数' => (new BreedingPlan([$bird('m1', 'male'), $bird('m2', 'male'), $bird('f1', 'female', 'aqua'), $bird('f2', 'female', 'aqua')], 'aqua'))->make()['siblingF'] === 0.25,
+        ]);
+    });
+    $reg('PathFinder: the last pairing says what the steps leave out', function () use ($bad) {
+        $path = fn(string $k) => (new PathFinder())->findPath($k, true);
+        $notes = fn(string $k) => (function ($r) { $p = $r['scenario']['phases']; return array_column(end($p)['pairings'][0]['cautions'] ?? [], 'params', 'key'); })($path($k));
+        $sg = $notes('creamino_seagreen'); $own = $path('violet_aqua');
+        $calc = (new GeneticsCalculator())->calculateOffspring(['f_parblue' => 'aqaq', 'm_parblue' => 'aqaq', 'f_violet' => 'Vv', 'm_violet' => 'vv', 'no_filter' => 1]);
+        $share = array_sum(array_column(array_filter($calc['genotype'], fn($r) => $r['phenotype_en'] === 'Violet Aqua'), 'probability'));
+        return $bad([
+            'シーグリーン複合: 要る2つのアレルと、系統ごとの始祖の色' => ($sg['pf_caution_two_alleles'] ?? null) == ['a' => 'tq', 'b' => 'aq', 'color_a' => 'turquoise', 'color_b' => 'aqua'],
+            '1つの系統だけなら兄妹になる' => ($sg['pf_caution_siblings']['f'] ?? '') === '25' && isset($notes('aqua')['pf_caution_siblings']) && !isset($notes('opaline_aqua')['pf_caution_two_alleles']),
+            '1世代で終わる計画・伴性の1座位には付けない' => $notes('seagreen') === [] && $notes('lutino') === [],
+            'バイオレットアクアは1世代（目標の個体 × アクア）' => $own['minGenerations'] === 1 && $own['scenarioChecked'] && $own['scenario']['phases'][0]['pairings'][0]['female_key'] === 'aqua' && $own['scenario']['phases'][0]['pairings'][0]['male_key'] === 'violet_aqua',
+            'その組の半分が目標になる（交配計算）' => abs($share / array_sum(array_column($calc['genotype'], 'probability')) - 0.5) < 1e-9,
+            '野生型は0世代' => $path('green')['minGenerations'] === 0,
         ]);
     });
     $reg('BreedingPlan: chances, order and what is missing, worked out by hand', function () use ($bad, $bird, $of) {

@@ -72,7 +72,7 @@ const BreedingPlanner = {
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
         const goal = this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`);
         const plan = {
-            targetKey, targetName, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
+            targetKey, targetName, unrecorded: answer.unrecorded, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -90,7 +90,8 @@ const BreedingPlanner = {
                 genNumber: 1, goal, probability: null,
                 note: this._tp('bp_final_breeding_note', { gene: label, gen: 2 }, `Breed ${label} individuals from Gen 2 together`),
                 pairings: [{ male: planned('♂'), female: planned('♀'), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true,
-                    recommendation: this._tp('bp_select_offspring', { gene: label, gen: 2 }, `Select ${label} offspring from Generation 2`) }]
+                    recommendation: this._tp('bp_select_offspring', { gene: label, gen: 2 }, `Select ${label} offspring from Generation 2`),
+                    cautions: answer.finalF === null ? [] : ['ℹ️ ' + this._tp(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) }, '')] }]
             });
         }
         plan.familyMapData = this.convertToFamilyMapFormat(plan);
@@ -301,7 +302,7 @@ const BreedingPlanner = {
             id: `plan_${position}`,
             name: `📋 ${this._t('bp_planned_bird', 'Planned')} (G${generation})`,
             sex: sexLabel,
-            phenotype: { baseColor: 'unknown' },
+            phenotype: {},   // 羽色は未定（以前は 'unknown' と書き、画面に英語のまま出た）
             genotype: {},
             position: position,
             isPlanned: true,
@@ -450,7 +451,7 @@ async function runPlanner() {
                         const icColor = p.inbreedingCoef == null ? '#a5b0bb' : p.inbreedingCoef >= GenoData.health().inbreeding.high ? '#ff8a80' : (p.inbreedingCoef >= GenoData.health().inbreeding.moderate ? '#ffb74d' : '#7ee2a8');
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
-                        html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.name)} × ♀${escapeHtml(p.female.name)}</div>`;
+                        html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))} × ♀${escapeHtml(p.female.isPlanned ? p.female.name : birdTag(p.female))}</div>`;
                         const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent} (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}`;
                         html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${_t('bp_probability', 'Probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
@@ -471,6 +472,9 @@ async function runPlanner() {
 
         html += '</div>';
     }
+
+    if (multiGenPlan.unrecorded) html += `<p id="planUnrecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.plan_unrecorded)}</p>`;
+    if (finalPairs.some(p => p.percent != null)) html += `<p style="font-size:.85rem;color:var(--text-muted);">${escapeHtml(T.plan_share_note)}</p>`;
 
     // v7.1: FamilyMapで開くボタン
     if (multiGenPlan.familyMapData) {
@@ -518,6 +522,7 @@ async function runPlanner() {
 
     resultPanel.innerHTML = html;
     resultPanel.style.display = 'block';
+    resultPanel.dataset.target = targetKey;
 }
 
 /**

@@ -1146,24 +1146,27 @@ async function checkPairingHealth() {
     const turn = ++healthAsked, asked = [sireId, damId, BirdDB.getMode(), BirdDB._revision || 0].join();
     const current = () => turn === healthAsked && asked === [document.getElementById('healthSire').value, document.getElementById('healthDam').value, BirdDB.getMode(), BirdDB._revision || 0].join();
     resultEl.innerHTML = `<div class="loading">⏳ ${escapeHtml(T.calculating)}</div>`;
-    let evaluation, ic;
+    let evaluation, ic, unrecorded;
     try {
-        ({ health: evaluation, f: ic } = await PairJudge.ask(sire, dam));
+        ({ health: evaluation, f: ic, unrecorded } = await PairJudge.ask(sire, dam));
     } catch (e) {
         if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(T.server_unreachable)}</div>`;
         return;
     }
     if (!current()) return;
     
+    // 父母の記録が無い個体は、血縁の無い始祖と仮定している。調べ済みのように「安全」とは言わない
+    const assumed = unrecorded.length && evaluation.riskLevel === 'safe';
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
-    html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label + '</div>';
-    html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
+    html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t('health_no_record')) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
+    if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
     html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + (T.inbreeding_coefficient || 'Inbreeding Coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
+    if (unrecorded.length) html += `<div id="healthUnrecorded" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('health_unrecorded').replace('{names}', () => unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')))}</div>`;
     
     if (evaluation.blocks && evaluation.blocks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + (T.risk_critical || 'Breeding Prohibited') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.blocks.forEach(function(b) {
-            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + b.detail + '</span></li>';
+            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + b.detail + '<br>→ ' + escapeHtml(b.action) + '</span></li>';
         });
         html += '</ul></div>';
     }
@@ -1173,11 +1176,11 @@ async function checkPairingHealth() {
     [['high', '⚠️', T.risk_high, '#f59e0b', '#fcd34d'], ['moderate', '⚡', T.risk_moderate, '#eab308', '#fef08a']].forEach(([level, icon, label, head, text]) => {
         const items = cautions.filter(w => (w.severity === 'high') === (level === 'high'));
         if (items.length) html += `<div style="margin-top:1rem;"><strong style="color:${head};">${icon} ${label}:</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">`
-            + items.map(w => `<li style="color:${text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}</span></li>`).join('') + '</ul></div>';
+            + items.map(w => `<li style="color:${text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}<br>→ ${escapeHtml(w.action)}</span></li>`).join('') + '</ul></div>';
     });
 
     if ((!evaluation.blocks || evaluation.blocks.length === 0) && (!evaluation.warnings || evaluation.warnings.length === 0) && (!evaluation.risks || evaluation.risks.length === 0)) {
-        html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + (T.low_health_risk || 'No health issues detected') + '</div>';
+        if (!assumed) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + (T.low_health_risk || 'No health issues detected') + '</div>';
     }
     
     html += '</div>';
@@ -1245,6 +1248,7 @@ function setupCalcForms() {
             delete kept[next];
             if (key === 'calculate') writeSession(CALC_PARENTS, Object.fromEntries(Object.entries(kept).slice(-20)));
             // 送る値がいまの URL と同じだと、ブラウザは結果の位置へ動くだけで計算し直さない（「もう一度計算してください」に従っても、何も起きなかった）
+            keepForLanguage();
             if (String(next) === String(query)) { e.preventDefault(); location.reload(); }
         });
         // 羽色を選んだら、眼の色と濃さを、その色の定義に合わせる（違う組を選ぶと、結果の「前提」に出る）
@@ -1294,7 +1298,7 @@ function markStale(result, stale) {
     result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });
 }
 
-/** 言語の切り替えで読み直しても、健康評価と繁殖計画の選択・結果を戻す（どちらも URL に無い） */
+/** 言語の切り替えや、ほかの画面の計算で読み直しても、健康評価と繁殖計画の選択・結果を戻す（どちらも URL に無い） */
 const LANG_CARRY = 'geneforge_lang_carry';
 function carryOverLanguage() {
     const carry = readSession(LANG_CARRY);
@@ -1326,6 +1330,9 @@ function escapeHtml(str) {
 // ========================================
 document.addEventListener('DOMContentLoaded', () => {
     linkLabels(document);
+    // 計画のあとで目標を替えた: 下の計画は前の目標のものだと示す
+    const goal = document.getElementById('plannerTarget'), plan = document.getElementById('plannerResult');
+    if (goal && plan) goal.addEventListener('change', () => markStale(plan, !!plan.querySelector('.output-header') && plan.dataset.target !== goal.value));
     refreshBirdList();
     refreshDBSelectors();
     if (typeof updatePhaseUI === 'function') updatePhaseUI();

@@ -812,7 +812,8 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">🛡️ <?= t('inbreeding_gen') ?></label>
-                                    <input type="number" id="birdInbreedingGen" min="0" max="10" value="0">
+                                    <input type="number" id="birdInbreedingGen" min="0" max="10" value="0" aria-describedby="inbreedingGenHint">
+                                    <p id="inbreedingGenHint" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 0;"><?= htmlspecialchars(t('inbreeding_gen_hint')) ?></p>
                                 </div>
                             </div>
                             
@@ -1066,7 +1067,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 
                     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;background:#2a3441;color:#fff;padding:.75rem 1rem;border-radius:8px 8px 0 0;margin-top:1rem;">
                         <strong>📋 <?= t_pf('pf_breeding_scenario') ?></strong>
-                        <span><?= t_pf('pf_estimated_gen') ?>: <?= $scenario['totalGenerations'] ?? count($result['steps']) ?></span>
+                        <span><?= t_pf('pf_estimated_gen') ?>: <?= (int)$result['minGenerations'] ?></span>
                     </div>
 
                     <div style="border:2px solid #3a4451;border-top:none;border-radius:0 0 8px 8px;padding:1rem;background:#1a2332;color:#e0e0e0;">
@@ -1239,7 +1240,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                                 <?php // 見た目だけでは決まらない親の注意（ダーク1因子とバイオレット1因子の紛れ。genetics.php PathFinder::addLookalikeCautions） ?>
                                 <?php foreach(($pairing['cautions'] ?? []) as $caution): ?>
                                 <div style="margin-top:.35rem;color:#ffd27a;font-size:.85em;">
-                                    ⚠️ <?= htmlspecialchars(t_pf($caution['key'], ['bird' => $getColorName($caution['params']['bird'])] + $caution['params'])) ?>
+                                    ⚠️ <?= htmlspecialchars(t_pf($caution['key'], array_map($getColorName, array_intersect_key($caution['params'], ['bird' => 1, 'color_a' => 1, 'color_b' => 1])) + $caution['params'])) ?>
                                 </div>
                                 <?php endforeach; ?>
 

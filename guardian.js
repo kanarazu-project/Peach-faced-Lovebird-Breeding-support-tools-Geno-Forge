@@ -102,14 +102,14 @@ window.HealthGuardian = HealthGuardian;
 
 const PairJudge = {
     /**
-     * 2羽の近交係数・交配の可否・健康の評価。送るのは、2羽と祖先の番号（その場かぎりの通し番号）・性別・羽色・遺伝子型・血統欄だけで、
+     * 2羽の近交係数・交配の可否・健康の評価。送るのは、2羽と祖先の番号（その場かぎりの通し番号）・性別・羽色・遺伝子型・血統欄・近親の世代数だけで、
      * 名前・コード・メモは送らない。つながらない・答えが読めないときは例外
      * @returns {Promise<{f: number, validation: Object, health: Object}>}
      */
     async ask(sire, dam, mode = 'plan') {
         const answer = await askServer(JSON.stringify(this.request(sire, dam, mode)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
-        return { f: answer.f, validation: this._validation(answer.validation), health: this._health(answer.health) };
+        return { f: answer.f, unrecorded: answer.unrecorded, validation: this._validation(answer.validation), health: this._health(answer.health) };
     },
 
     /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
@@ -123,7 +123,7 @@ const PairJudge = {
 
     request(sire, dam, mode) {
         const { of: number, pedigree, record } = this.numbering();
-        // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（番号と血統欄だけ）
+        // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
         const found = new Map(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id);
         BirdDB.withSnapshot(() => {
             [sire, dam].forEach(b => queue.push(...Object.values(b.pedigree || {})));
@@ -134,7 +134,7 @@ const PairJudge = {
                 queue.push(...Object.values(bird.pedigree || {}));
             }
         });
-        return { action: 'pair', mode, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ id: number(b.id), pedigree: pedigree(b) || {} })) };
+        return { action: 'pair', mode, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };
     },
 
     /** 可否の符号 → { allowed, type, reason?, warning? } */
