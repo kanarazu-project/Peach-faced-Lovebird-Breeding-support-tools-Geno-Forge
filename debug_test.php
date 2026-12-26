@@ -4741,11 +4741,28 @@ if ($runTests) {
         $share = array_sum(array_column(array_filter($calc['genotype'], fn($r) => $r['phenotype_en'] === 'Violet Aqua'), 'probability'));
         return $bad([
             'シーグリーン複合: 要る2つのアレルと、系統ごとの始祖の色' => ($sg['pf_caution_two_alleles'] ?? null) == ['a' => 'tq', 'b' => 'aq', 'color_a' => 'turquoise', 'color_b' => 'aqua'],
+            'バイオレット2因子のシーグリーン複合: 先にある VV の座位で打ち切らない' => ($notes('df_violet_seagreen')['pf_caution_two_alleles']['a'] ?? '') === 'tq',
             '1つの系統だけなら兄妹になる' => ($sg['pf_caution_siblings']['f'] ?? '') === '25' && isset($notes('aqua')['pf_caution_siblings']) && !isset($notes('opaline_aqua')['pf_caution_two_alleles']),
             '1世代で終わる計画・伴性の1座位には付けない' => $notes('seagreen') === [] && $notes('lutino') === [],
             'バイオレットアクアは1世代（目標の個体 × アクア）' => $own['minGenerations'] === 1 && $own['scenarioChecked'] && $own['scenario']['phases'][0]['pairings'][0]['female_key'] === 'aqua' && $own['scenario']['phases'][0]['pairings'][0]['male_key'] === 'violet_aqua',
             'その組の半分が目標になる（交配計算）' => abs($share / array_sum(array_column($calc['genotype'], 'probability')) - 0.5) < 1e-9,
             '野生型は0世代' => $path('green')['minGenerations'] === 0,
+        ]);
+    });
+    $reg('Calculator: a phase that cannot be used is reported, and what a chick hides is listed by locus', function () use ($bad) {
+        $calc = new GeneticsCalculator();
+        // 相の指定が使えるのは、ヘテロが2座位でどちらも野生型を持つときだけ。シーグリーン（tq/aq）は、どちらを「変異が同じ染色体」と読むか決まらない
+        $said = fn(string $parblue, string $phase) => array_column($calc->calculateOffspring(['f_dark' => 'Dd', 'f_parblue' => $parblue, 'f_a1_phase' => $phase, 'm_parblue' => 'aqaq'])['notices'] ?? [], 'value', 'code');
+        // 父 +aq・ino/ino × 母 野生型: 息子は全員 ino を隠し持ち、aq は半分だけが持つ。娘は見た目が ino なので、隠しているのは aq だけ
+        $rows = $calc->calculateOffspring(['f_parblue' => '+aq', 'f_ino' => 'inoino', 'offspring_records' => 1])['phenotype'];
+        $hidden = array_map([GeneticsCalculator::class, 'hiddenCarriers'], array_column($rows, null, 'sex'));
+        return $bad([
+            '使えない相を選んだら、選んだ相とともに知らせる' => $said('tqaq', 'cis') === ['phase_not_used' => 'cis'] && $said('tqaq', 'trans') === ['phase_not_used' => 'trans'],
+            '相を選んでいなければ知らせない' => $said('tqaq', '') === [],
+            '使えた相は知らせない' => $said('+aq', 'cis') === [] && $said('+aq', 'trans') === [],
+            '息子: 全員が持つ ino と、一部だけが持つ aq' => $hidden['male'] === ['all' => [['ino', 'ino']], 'some' => [['parblue', 'aq']]],
+            '娘: 一部だけが持つ aq' => $hidden['female'] === ['all' => [], 'some' => [['parblue', 'aq']]],
+            '野生型アレルは隠した変異に数えず、記録の無い座位は一部として挙げる' => GeneticsCalculator::hiddenCarriers(['splits' => ['+', 'op']]) === ['all' => [], 'some' => [['opaline', 'op']]],
         ]);
     });
     $reg('BreedingPlan: chances, order and what is missing, worked out by hand', function () use ($bad, $bird, $of) {
