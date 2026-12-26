@@ -739,6 +739,7 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     </div>
                     <div class="header-actions">
                         <button type="button" class="btn btn-small btn-primary" onclick="openBirdForm()">➕ <?= t('add_bird') ?></button>
+                        <button type="button" id="demoReset" class="btn btn-small btn-outline" onclick="resetDemo()" hidden>↺ <?= htmlspecialchars(t('demo_reset')) ?></button>
                     </div>
                     <div class="import-export-section">
                         <div class="import-export-group">
@@ -818,8 +819,9 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                             <h4 class="section-title">👁️ <?= t('observed_info') ?></h4>
                             <!-- 羽色の選択肢は app.js の fillColourField が入れる。眼の色・ダーク因子は、羽色と下の遺伝子型から決まる -->
                             <div class="form-group">
-                                <label class="form-label" for="birdColor"><?= t('reg_color') ?></label>
-                                <select id="birdColor" onchange="refreshPhaseFields()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
+                                <label class="form-label" for="birdColor"><?= t('reg_color') ?> *</label>
+                                <p id="birdColorHint" style="font-size:.8rem;color:var(--text-muted);margin:0 0 .35rem;">* <?= htmlspecialchars(t('reg_color_needed')) ?></p>
+                                <select id="birdColor" aria-describedby="birdColorHint" onchange="refreshPhaseFields()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
                             </div>
                             
                             <h4 class="section-title"><?= t('parent_info') ?></h4>

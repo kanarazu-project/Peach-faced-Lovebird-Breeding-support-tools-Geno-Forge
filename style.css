@@ -172,6 +172,9 @@
     box-sizing: border-box;
 }
 
+/* hidden を付けた要素は、ボタンなどの display の指定があっても出さない */
+[hidden] { display: none !important; }
+
 html {
     font-size: 16px;
     -webkit-font-smoothing: antialiased;

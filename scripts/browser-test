@@ -63,6 +63,11 @@ const base = process.env.BASE, ng = [];
     const bird = BirdDB.addBird({ name, sex, genotype: r.genotype, observed: r.observed, ...extra });
     refreshBirdList(); refreshDBSelectors();
     return bird.id; }, [name, sex, colour, extra]);
+  const registerWith = (p, name, sex, colour, known = {}, extra = {}) => p.evaluate(async ([name, sex, colour, known, extra]) => {
+    const [r] = await BirdDB.recordsFromForm([{ sex, known, unknown: Object.keys(GENOTYPE_DATA.loci).filter(l => !known[l]), colour }]);
+    const bird = BirdDB.addBird({ name, sex, genotype: r.genotype, observed: r.observed, ...extra });
+    refreshBirdList(); refreshDBSelectors(); return bird.id; }, [name, sex, colour, known, extra]);
+  const childOf = (sire, dam) => ({ sire: sire && { id: sire }, dam: dam && { id: dam }, pedigree: { sire, dam } });
   // サーバーの答えを止めておき、放したら届くまで待つ（決まった時間だけ待つと、遅い計算機では答えの前に見てしまい、壊れた画面も合格する）
   // 「届いた」は、画面が答えの中身を読み終えて、続きの処理をしたところまで（通信が終わってから決まった時間だけ待つと、混んだ計算機では壊れた画面も合格する）
   const countAsks = () => { if ('_asks' in window) return; window._asks = 0; const real = window.fetch;
@@ -209,9 +214,7 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(() => { BirdDB.updateBird(BirdDB.getAllBirds().find(b => b.name === 'S').id, { notes: 'x' }); refreshDBSelectors(); });
       must(await p.locator('.stale-note').count() === 1, '親の記録を直しても、結果が古いと分からない'); },
     '配合結果の相・割合・血縁': async p => {
-      const add = (name, sex, colour, known = {}, extra = {}) => p.evaluate(async ([name, sex, colour, known, extra]) => {
-        const [r] = await BirdDB.recordsFromForm([{ sex, known, unknown: Object.keys(GENOTYPE_DATA.loci).filter(l => !known[l]), colour }]);
-        const bird = BirdDB.addBird({ name, sex, genotype: r.genotype, observed: r.observed, ...extra }); refreshBirdList(); refreshDBSelectors(); return bird.id; }, [name, sex, colour, known, extra]);
+      const add = (...a) => registerWith(p, ...a);
       const calc = async () => { await p.click('#feasibilityForm [type=submit]'); await p.waitForLoadState(); }, text = () => p.innerText('#feasibility-result');
       const phase = () => p.evaluate(() => (getComputedStyle(document.getElementById('fatherPhaseUI')).display === 'none' ? '-' : document.querySelector('[name=f_z_phase]:checked').value));
       const from = (x, mode) => p.click(`input[name=${x}_mode][value=${mode}]`), stale = () => p.locator('.stale-note').count();
@@ -248,6 +251,100 @@ const base = process.env.BASE, ng = [];
       await p.selectOption('#f_db_select', odd[0]); await calc();
       must(odd[1] === '' && !/グリーン\)? ×/.test((await p.innerText('#resultParents')).replace(/ダークグリーン|ペールヘッド\S*グリーン/g, 'x')), '定義に無い色の親を「グリーン」と出す: ' + await p.innerText('#resultParents'));
       await lang(p, 'DE'); await p.context().clearCookies(); await calc(); must(await p.evaluate(() => LANG) === 'de', 'Cookie の無いブラウザで計算すると、日本語に戻る'); },
+    '性別の変更と、消した親': async p => {
+      const edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), card = id => p.innerText(`[data-id="${id}"]`), asked = () => p.textContent('.custom-confirm-message'), ok = () => p.click('.btn-confirm-ok');
+      const health = async (s, d) => { await at(p, 'health'); await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForSelector('.health-result'); const x = await p.innerText('#healthCheckResult'); await at(p, 'birddb'); return x; };
+      const taro = await registerWith(p, 'タロ', 'male', 'green', { opaline: '+op', cinnamon: '+cin' }), hana = await register(p, 'ハナ', 'female', 'green'), popo = await register(p, 'ポポ', 'female', 'green', childOf(taro, hana));
+      // 性別を押し間違えて戻す: 伴性の座位と相が戻る
+      await edit(taro); await p.waitForSelector('#phaseFields select'); await p.selectOption('#phaseFields select', { index: 1 });
+      const values = () => p.evaluate(() => [...document.querySelectorAll('#genotypeFields select, #phaseFields select')].map(x => x.value).join()), first = await values();
+      await p.selectOption('#birdSex', 'female');
+      must(/「不明」にしました/.test(await p.locator('.toast').last().textContent()), '性別を替えて遺伝子型が消えたことを知らせない');
+      await p.selectOption('#birdSex', 'male'); await p.waitForSelector('#phaseFields select');
+      must(await values() === first, '性別を往復すると、伴性の座位か相が消える'); await p.click('#birdModal .modal-close'); await ok();
+      // 子のいる親の性別: 入れ替えられるなら父母を入れ替え、だめなら一覧に印
+      await edit(taro); await p.selectOption('#birdSex', 'female'); await p.click('#birdForm [type=submit]'); await p.waitForSelector('.custom-confirm-overlay');
+      must(/ポポ/.test(await asked()), '親の性別を替える確認に、子の名前が出ない'); await ok(); await p.waitForSelector('#birdModal', { state: 'hidden' });
+      must(/父親: ⚠️ ♀ タロ/.test(await card(popo)), 'メスになった個体が、子の父のまま印なしで残る: ' + await card(popo));
+      await edit(hana); await p.selectOption('#birdSex', 'male'); await p.click('#birdForm [type=submit]'); await p.waitForSelector('.custom-confirm-overlay'); await ok(); await p.waitForSelector('#birdModal', { state: 'hidden' });
+      must(await p.evaluate(([c, s, d]) => { const x = BirdDB.getBird(c); return x.pedigree.sire === s && x.pedigree.dam === d && x.sire.id === s; }, [popo, hana, taro]) && !/⚠️/.test(await card(popo)), '父母とも性別を直しても、子の父母が入れ替わらない');
+      await p.evaluate(([h, t]) => { BirdDB.updateBird(h, { sex: 'female' }); BirdDB.updateBird(t, { sex: 'male' }); refreshBirdList(); refreshDBSelectors(); }, [hana, taro]);
+      // 親を消す: 子の名前を出す。同じ名前で登録し直すと、つなぎ直すかを聞く
+      const mago = await register(p, 'マゴ', 'male', 'green', childOf(null, popo));
+      must(/25\.00%/.test(await health(taro, popo)), '父と娘が危険にならない');
+      await p.click(`[data-id="${taro}"] [data-act=delete]`);
+      must(/ポポ/.test(await asked()) && /2羽/.test(await asked()), '親を消す確認に、子の羽数と名前が出ない: ' + await asked()); await ok(); await p.waitForTimeout(50);
+      await edit(mago); await p.click('#extendedPedigreeSection summary');
+      must(/タロ/.test(await p.inputValue('#pedigree_dam_sire')), '消した祖父が内部の番号で出る: ' + await p.inputValue('#pedigree_dam_sire')); await p.click('#birdModal .modal-close');
+      await p.click('[onclick="openBirdForm()"]'); await p.fill('#birdName', 'タロ'); await p.selectOption('#birdColor', 'green'); await p.click('#birdForm [type=submit]'); await p.waitForSelector('.custom-confirm-overlay');
+      must(/同じ個体/.test(await asked()) && /ポポ/.test(await asked()), '消した親と同じ名前の登録を、別の個体として黙って足す'); await ok(); await p.waitForSelector('#birdModal', { state: 'hidden' });
+      must(/25\.00%/.test(await health(taro, popo)), '登録し直した父と娘の血縁が切れたまま');
+      await p.click('[onclick="openBirdForm()"]'); await p.fill('#birdName', 'タロ'); await p.selectOption('#birdColor', 'green'); await p.click('#birdForm [type=submit]'); await p.waitForSelector('.custom-confirm-overlay');
+      must(/もう登録されています/.test(await asked()), '同じ名前の二重登録を知らせない'); await p.click('.btn-confirm-cancel');
+      must((await names(p)).split('タロ').length === 2, '二重登録を取り消しても登録される'); },
+    '血統の欄の、ありえない組み合わせ': async p => {
+      const edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), said = () => p.locator('.toast-error').last().textContent(), focused = () => p.evaluate(() => document.activeElement.id);
+      const old = await register(p, '年上', 'male', 'green', { birthDate: '2020-01-01' }), young = await register(p, '年下', 'male', 'green', { birthDate: '2024-01-01' }), hen = await register(p, '雌', 'female', 'green'), kid = await register(p, '子', 'male', 'green', { birthDate: '2022-01-01' });
+      const code = i => p.evaluate(i => BirdDB.getBird(i).code, i);
+      await edit(kid); await p.selectOption('#birdSire', young); await submitBird(p);
+      must(await p.isVisible('#birdModal') && /年下/.test(await said()) && await focused() === 'birdSire', '子より後に生まれた父を、黙って登録する');
+      await p.click('#extendedPedigreeSection summary'); await p.selectOption('#birdSire', old); await p.fill('#pedigree_dam_sire', await code(hen)); await submitBird(p);
+      must(await p.isVisible('#birdModal') && /母方祖父/.test(await said()) && await focused() === 'pedigree_dam_sire', 'メスを祖父として、黙って登録する: ' + await said());
+      await p.fill('#pedigree_dam_sire', ''); await p.fill('#pedigree_sire_sire', await code(old)); await submitBird(p);
+      must(await p.isVisible('#birdModal') && await focused() === 'pedigree_sire_sire', '父を、その父自身の父として登録する');
+      await p.fill('#pedigree_sire_sire', ''); await submitBird(p); await p.waitForSelector('#birdModal', { state: 'hidden' });
+      await edit(old); await p.fill('#birdBirthDate', '2023-01-01'); await submitBird(p);
+      must(await p.isVisible('#birdModal') && /「子/.test(await said()) && await focused() === 'birdBirthDate', '子より後の生年月日にできる');
+      await p.fill('#birdBirthDate', '0204-01-01'); await p.click('#birdForm [type=submit]'); must(await p.isVisible('#birdModal') && await p.evaluate(() => !document.getElementById('birdBirthDate').validity.valid), '年 0204 を受け付ける');
+      await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok');
+      await pickFile(p, 'd.csv', 'name,sex,baseColor,birthDate\nX,male,aqua,2999-01-01\nY,male,aqua,0204-01-01\n');
+      must(await p.evaluate(() => BirdDB.getAllBirds().filter(b => ['X', 'Y'].includes(b.name)).every(b => !b.birthDate)), 'CSV から、まだ来ていない日・古すぎる年が入る'); },
+    '控えの読み込みと、デモの控え': async p => {
+      const g1 = await register(p, 'G1', 'male', 'green'), g2 = await register(p, 'G2', 'male', 'green'), f = await register(p, 'F', 'male', 'green', childOf(g1)), json = await saved(p, '[onclick="exportBirdDB()"]');
+      await p.evaluate(([f, g]) => { BirdDB.updateBird(f, { sire: { id: g } }); refreshBirdList(); }, [f, g2]); const c = await register(p, 'C', 'male', 'green', childOf(f));
+      await pickFile(p, 'b.json', json);
+      must(/F \(/.test(await p.textContent('.custom-confirm-message')) && /新しい/.test(await p.textContent('.custom-confirm-message')), '上書きの確認に、個体の名前か、いまの登録のほうが新しいことが出ない');
+      await p.click('.btn-confirm-ok'); await p.waitForFunction(() => /羽をファイルの内容/.test(document.getElementById('toasts')?.textContent)); await idle(p);
+      must(await p.evaluate(i => BirdDB.getBird(i).pedigree.sire_sire, c) === g1, '控えに戻しても、控えに無い子の祖父が古いまま');
+      // 識別コードも日時も無いファイル
+      await pickFile(p, 'n.json', JSON.stringify({ birds: [{ id: 'n1', name: 'コード無し', sex: 'male', observed: { baseColor: 'green' }, genotype: {} }] })); await idle(p);
+      await p.click('[data-id=n1] [data-act=edit]'); await p.waitForSelector('#birdModal.active');
+      must(await p.inputValue('#birdCode') === '' && await p.evaluate(() => !!BirdDB.getBird('n1').updatedAt), 'コードの無い個体の欄に undefined が入るか、日時が付かない'); await p.click('#birdModal .modal-close');
+      // デモ: 自分の家系図を書き出しに入れない・読み込みで足さない。実運用へは聞いてから
+      const map = { name: '私の図', data: { sire: null }, familyMode: 'plan' };
+      await p.evaluate(m => localStorage.setItem('familyMaps', JSON.stringify([m])), map); const mine = await saved(p, '[onclick="exportBirdDB()"]');
+      must(/私の図/.test(mine), '自分の書き出しに家系図が入らない');
+      await p.click('#modeBtnDemo'); await ready(p); const demo = await saved(p, '[onclick="exportBirdDB()"]'), total = await p.evaluate(() => BirdDB.getAllBirds().length);
+      must(!/私の図/.test(demo), 'デモの書き出しに、自分の家系図が入る');
+      await p.evaluate(() => localStorage.setItem('familyMaps', '[]')); await pickFile(p, 'm.json', mine); await idle(p);
+      must(await p.evaluate(() => localStorage.getItem('familyMaps')) === '[]', 'デモでの読み込みが、自分の家系図に届く');
+      await p.locator('#birdList [data-act=delete]').first().click(); await p.click('.btn-confirm-ok'); await p.click('#demoReset'); await p.click('.btn-confirm-ok'); await p.waitForFunction(n => BirdDB.getAllBirds().length >= n, total).catch(() => {});
+      must(await p.evaluate(() => BirdDB.getAllBirds().length) >= total, 'デモを元に戻せない');
+      await p.click('#modeBtnUser'); await ready(p); must(await p.isHidden('#demoReset'), '実運用に、デモを戻すボタンが出る');
+      const before = await names(p); await pickFile(p, 'demo.json', demo);
+      must(await p.isVisible('.custom-confirm-overlay'), 'デモの控えを、聞かずに実運用へ混ぜる'); await p.click('.btn-confirm-cancel'); await p.waitForTimeout(100);
+      must(await names(p) === before, '断っても、デモの個体が入る');
+      // 同じ名前で中身の違う家系図は、別の名前で残す
+      await p.evaluate(m => localStorage.setItem('familyMaps', JSON.stringify([{ ...m, familyMode: 'fact' }])), map); await pickFile(p, 'm2.json', mine); await idle(p);
+      must(await p.evaluate(() => JSON.parse(localStorage.getItem('familyMaps')).map(m => m.name).join()) === '私の図,私の図 (2)', '同じ名前の家系図を、中身が違っても黙って捨てる');
+      // 性別の分からない個体の CSV・古いブラウザ
+      await p.evaluate(i => BirdDB.updateBird(i, { sex: 'unknown' }), g2); const said = saved(p, '[onclick="exportBirdsCSV()"]'); await said;
+      must(/性別が不明/.test(await p.locator('.toast').last().textContent()), '性別の分からない個体が CSV から戻らないと知らせない');
+      await p.evaluate(() => { delete Object.hasOwn; delete window.structuredClone; }); await pickFile(p, 'o.csv', 'name,sex,baseColor\n古い,male,aqua\n'); await idle(p);
+      must((await names(p)).includes('古い'), 'Object.hasOwn・structuredClone の無いブラウザで取り込めない'); },
+    '同じ条件の計算と、開いている間の変更': async (p, context) => {
+      const s = await register(p, '同名', 'male', 'green'), d = await register(p, 'D', 'female', 'aqua'), s2 = await register(p, '同名', 'male', 'green'), stale = () => p.locator('.stale-note').count();
+      await at(p, 'feasibility'); for (const [x, i] of [['f', s], ['m', d]]) { await p.click(`input[name=${x}_mode][value=fromdb]`); await p.selectOption(`#${x}_db_select`, i); }
+      const calc = async () => { await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#feasibilityForm [type=submit]')]); };
+      await calc(); await p.evaluate(i => { BirdDB.updateBird(i, { notes: 'x' }); refreshDBSelectors(); }, s); must(await stale() === 1, '親を直しても印が出ない');
+      await calc(); must(!await stale() && await p.locator('.register-offspring').first().isEnabled(), '「もう一度計算してください」に従っても、印が消えない');
+      // 登録画面を開いている間に、別のタブで父を消す
+      await at(p, 'health'); must(new Set(await p.evaluate(() => [...document.getElementById('healthSire').options].map(o => o.text))).size === 3, '健康評価の欄で、同じ名前の個体を見分けられない');
+      await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForSelector('.health-result');
+      await at(p, 'birddb'); await p.click(`[data-id="${d}"] [data-act=edit]`); await p.waitForSelector('#birdModal.active');
+      const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]); await q.evaluate(i => BirdDB.deleteBird(i), s); await p.waitForFunction(i => !document.querySelector(`#birdList [data-id="${i}"]`), s); await q.close();
+      await p.click('#birdModal .modal-close');
+      must(await p.evaluate(() => !document.getElementById('healthCheckResult').innerHTML && !document.getElementById('healthSire').value), '登録画面を閉じても、消した父の健康評価が残る'); },
     '戻る・知らせ・血統の欄': async p => {
       const gp = await register(p, '祖父', 'male', 'green'), father = await register(p, '父A', 'male', 'green'), child = await register(p, '子"B', 'male', 'green', { sire: { id: father, name: '父A' } });
       const code = await p.evaluate(i => BirdDB.getBird(i).code, gp), edit = id => p.click(`[data-id="${id}"] [data-act=edit]`), submit = async () => { await submitBird(p); await p.waitForTimeout(50); };

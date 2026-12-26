@@ -1338,12 +1338,7 @@ const FamilyMap = {
     exportJSON() {
         const json = JSON.stringify({ ...this.data, familyMode: this.familyMode }, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `family_map_${[fileWord(this.getCurrentMapDisplayName()), fileStamp()].filter(Boolean).join('_')}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveFile(blob, `family_map_${[fileWord(this.getCurrentMapDisplayName()), fileStamp()].filter(Boolean).join('_')}.json`);
     },
 
     /**
@@ -1515,12 +1510,7 @@ const FamilyMap = {
 
         const json = JSON.stringify(template, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'family_map_template.json';
-        a.click();
-        URL.revokeObjectURL(url);
+        saveFile(blob, 'family_map_template.json');
     },
 
     /** その個体が、位置 position の子孫か祖先の位置にすでに入っていれば、その知らせの文（自分の祖先や子孫にはなれない） */
