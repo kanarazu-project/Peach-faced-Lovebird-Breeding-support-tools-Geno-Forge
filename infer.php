@@ -6,6 +6,10 @@
  * FamilyEstimatorV3 を呼び出して遺伝子型を推論する
  */
 
+// エラーはサーバーの記録にだけ書く（内部の情報を答えに混ぜない。index.php と同じ）
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
@@ -25,7 +29,7 @@ try {
     $input = json_decode($rawInput, true);
 
     if (!$input) {
-        throw new Exception('Invalid JSON input');
+        throw new InvalidArgumentException('Invalid JSON input');
     }
 
     // アクション分岐
@@ -47,12 +51,12 @@ try {
         };
         $estimator = new FamilyEstimatorV3();
         $check = function ($trio) use ($estimator, $bird): array {
-            if (!is_array($trio) || !isset($trio['sire'], $trio['dam'], $trio['child'])) throw new Exception('sire, dam and child are required');
+            if (!is_array($trio) || !isset($trio['sire'], $trio['dam'], $trio['child'])) throw new InvalidArgumentException('sire, dam and child are required');
             return $estimator->checkOffspringConsistency($bird($trio['sire']), $bird($trio['dam']), $bird($trio['child']));
         };
         // trios: 家系図の中の親子の組をまとめて確かめる（答えは同じ順の results）
         if (isset($input['trios'])) {
-            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + count(AgapornisLoci::PEDIGREE_PARENTS)) throw new Exception('too many trios');
+            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + count(AgapornisLoci::PEDIGREE_PARENTS)) throw new InvalidArgumentException('too many trios');
             $result = ['results' => array_map($check, array_values($input['trios']))];
         } else {
             $result = $check($input);
@@ -127,7 +131,7 @@ try {
     };
     $records = fn($list): array => is_array($list) ? array_map($record, $list) : [];
     if ($action === 'pair') {
-        if (!is_array($input['sire'] ?? null) || !is_array($input['dam'] ?? null)) throw new Exception('sire and dam are required');
+        if (!is_array($input['sire'] ?? null) || !is_array($input['dam'] ?? null)) throw new InvalidArgumentException('sire and dam are required');
         $pairs = new PairEvaluator($records($input['birds'] ?? null));
         echo json_encode(['success' => true] + $pairs->evaluate($record($input['sire']), $record($input['dam']), ($input['mode'] ?? 'plan') !== 'fact'), JSON_UNESCAPED_UNICODE);
         exit;
@@ -149,11 +153,11 @@ try {
     $birds = $input['birds'] ?? [];
     
     if (!$targetPosition || !is_string($targetPosition)) {
-        throw new Exception('target position is required');
+        throw new InvalidArgumentException('target position is required');
     }
     
     if (empty($birds) || !is_array($birds)) {
-        throw new Exception('birds data is required');
+        throw new InvalidArgumentException('birds data is required');
     }
     
     // birds配列をfamilyMap形式に変換
@@ -196,10 +200,13 @@ try {
     
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     
-} catch (Throwable $e) {
+} catch (InvalidArgumentException $e) {
+    // 読めない入力: 断る理由を返す
     http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'error' => $e->getMessage(),
-    ], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    // 計算の途中の失敗: 詳しいことはサーバーの記録にだけ書く（index.php と同じ。送られた記録の中身は書かない）
+    error_log('infer: ' . get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'internal error'], JSON_UNESCAPED_UNICODE);
 }

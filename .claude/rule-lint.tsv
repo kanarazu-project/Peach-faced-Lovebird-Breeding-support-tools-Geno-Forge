@@ -97,3 +97,5 @@ js-text-fallback	forbid	*.js	\bT\??\.\w+ *(\|\||\?\?) *['"`][A-Za-z\u3040-\u9fff
 js-ancestor-list	forbid	*.js	sire_sire_dam: *null|'sire_sire_dam', *'
 # 優性かどうかの判定は AgapornisLoci::isDominant だけ（2026-12-27。同じ判定が6か所にあった）
 php-dominant-one-place	forbid	genetics.php	^(?!        return \$type === 'AD').*'AD'( \|\||, 'AID')
+# HTML に入れる文字を無害にする処理は genodata.js の escapeHtml だけ（2026-12-27。3か所にあり、血統書の写しは ' を無害にしていなかった）
+js-escape-one-place	forbid	*.js	^(?!.*String\(value \?\? '').*&amp;

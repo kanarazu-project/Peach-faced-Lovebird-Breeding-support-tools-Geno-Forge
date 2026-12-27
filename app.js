@@ -1334,15 +1334,6 @@ function keepForLanguage() {
 // ========================================
 // ユーティリティ
 // ========================================
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
 
 // ========================================
 // 初期化

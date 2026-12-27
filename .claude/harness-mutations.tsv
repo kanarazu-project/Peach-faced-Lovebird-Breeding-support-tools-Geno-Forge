@@ -290,3 +290,7 @@ hm-text-languages	C25	bash scripts/js-check	pedigree.js	LABEL_LANGS: ['ja', 'en'
 hm-text-demo	C25	bash scripts/js-check	readme_lang.php	'feat_db_2' => '72羽デモデータ	'feat_db_2' => '70羽デモデータ	デモの羽数が、実際
 hm-definition-eye	C25	bash scripts/php-test	genetics.php	'eyeDefault' => 'black',	'eyeDefault' => 'plum',	Colour definitions agree
 hm-class-loop	C13	bash scripts/php-test	genetics.php	    public const MAX_OFFSPRING = 30;	    public const MAX_OFFSPRING = GeneticsCalculator::LIST_THRESHOLD * 300000;	輪になっているクラス: .*AgapornisLoci
+hm-escape-copy	C25	bash scripts/rule-lint	pedigree.js	const PedigreeGenerator = {	const PedigreeGenerator = {\n    esc: s => s.replace(/&/g, '&amp;'),	\[js-escape-one-place\]
+hm-escape-quote	C25	bash scripts/js-check	genodata.js	/[&<>"']/g	/[&<>"]/g	escapeHtml が
+hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    error_log('infer: '	    strval('infer: '	計算の途中の失敗の扱いが違う.*理由が無い
+hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'internal error'	'error' => $e->getMessage()	計算の途中の失敗の扱いが違う.*secret-detail

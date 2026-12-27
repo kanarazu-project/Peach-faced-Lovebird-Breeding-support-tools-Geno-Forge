@@ -1192,27 +1192,26 @@ const FamilyMap = {
     /** 推論結果の表示。確率・確信度は genetics.php（FamilyEstimatorV3）の計算結果をそのまま出す */
     displayInferenceResult(result) {
         const resultEl = document.getElementById('inferenceResult');
-        const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const conf = result.confidence || {};
         const langKey = (typeof LANG !== 'undefined' && LANG === 'ja') ? 'ja' : 'en';
         const locusName = key => ((typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[key] && LOCI_MASTER[key].name) || {})[langKey] || key;
-        let html = `<div class="inference-success"><h3>🔬 ${esc(T.inference_result)}</h3><div class="target-info"><strong>${esc(T.target)}:</strong> ${esc(this.getPositionLabelDetailed(this.targetPosition))}</div>`;
+        let html = `<div class="inference-success"><h3>🔬 ${escapeHtml(T.inference_result)}</h3><div class="target-info"><strong>${escapeHtml(T.target)}:</strong> ${escapeHtml(this.getPositionLabelDetailed(this.targetPosition))}</div>`;
         if ((conf.inconsistentLoci || []).length) {
-            html += `<div class="error">⛔ ${esc(T.fam_inconsistent)}: ${conf.inconsistentLoci.map(l => esc(locusName(l))).join(', ')}</div>`;
+            html += `<div class="error">⛔ ${escapeHtml(T.fam_inconsistent)}: ${conf.inconsistentLoci.map(l => escapeHtml(locusName(l))).join(', ')}</div>`;
         } else {
-            html += `<div class="confidence-summary"><div>${esc(T.fam_mean_locus_conf)}: <strong>${esc(conf.meanLocus)}%</strong></div>`
-                + `<div>${esc(T.fam_all_loci_conf)}: <strong>${conf.allLoci < 0.1 ? '&lt; 0.1' : (conf.allLociExact ? '' : '≈ ') + esc(conf.allLoci)}%</strong>${conf.allLociExact ? '' : ' <small>(' + esc(T.fam_all_loci_approx) + ')</small>'}</div>`
-                + `<small>${esc(T.fam_conf_note)} ${esc(T.fam_assumptions)}</small></div>`;
+            html += `<div class="confidence-summary"><div>${escapeHtml(T.fam_mean_locus_conf)}: <strong>${escapeHtml(conf.meanLocus)}%</strong></div>`
+                + `<div>${escapeHtml(T.fam_all_loci_conf)}: <strong>${conf.allLoci < 0.1 ? '&lt; 0.1' : (conf.allLociExact ? '' : '≈ ') + escapeHtml(conf.allLoci)}%</strong>${conf.allLociExact ? '' : ' <small>(' + escapeHtml(T.fam_all_loci_approx) + ')</small>'}</div>`
+                + `<small>${escapeHtml(T.fam_conf_note)} ${escapeHtml(T.fam_assumptions)}</small></div>`;
         }
-        (result.inputIssues || []).forEach(i => { html += `<div class="warning">⚠️ ${esc(T.fam_input_issue.replace('{value}', `${i.position} / ${i.locus} = ${i.value}`))}</div>`; });
+        (result.inputIssues || []).forEach(i => { html += `<div class="warning">⚠️ ${escapeHtml(T.fam_input_issue.replace('{value}', `${i.position} / ${i.locus} = ${i.value}`))}</div>`; });
         html += '<ul class="locus-results">';
         (result.loci || []).forEach(l => {
-            const cands = (l.candidates || []).map(c => `${esc(c.genotype)} <span class="prob">(${esc(c.probability)}%)</span>`).join(', ');
-            html += `<li><strong>${esc(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + esc(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + esc(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small title="' + esc(T.fam_prior_sensitive) + '">※</small>' : ''}</li>`;
+            const cands = (l.candidates || []).map(c => `${escapeHtml(c.genotype)} <span class="prob">(${escapeHtml(c.probability)}%)</span>`).join(', ');
+            html += `<li><strong>${escapeHtml(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + escapeHtml(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + escapeHtml(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small title="' + escapeHtml(T.fam_prior_sensitive) + '">※</small>' : ''}</li>`;
         });
         html += '</ul>' + (typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML);
         // 同じ注は、座位ごとに繰り返さず、1度だけ書く
-        if ((result.loci || []).some(l => l.priorSensitive)) html += `<p><small>${esc(T.fam_prior_sensitive)}</small></p>`;
+        if ((result.loci || []).some(l => l.priorSensitive)) html += `<p><small>${escapeHtml(T.fam_prior_sensitive)}</small></p>`;
         // 連鎖の相（ヘテロが2座位以上の組）: 家系図の父・母と子から推定した並べ方の確率（genetics.php の phasePosterior）
         Object.entries(result.linkage || {}).forEach(([group, g]) => {
             if (!g || !Array.isArray(g.arrangements)) return;
@@ -1224,18 +1223,18 @@ const FamilyMap = {
                 .map(a => `${a.label} ${Math.round(a.probability * 1000) / 10}%`).join(' / ');
             // 推定は、対象に記録した相を使わない。記録した相があれば、推定と分けて並べる
             if (g.recorded) text = `${T.phase_recorded} ${g.recorded}` + (text ? ` ｜ ${g.consistent ? T.phase_estimate + ': ' : ''}${text}` : '');
-            html += `<div class="fam-phase"><strong>${esc(T.phase)}${LANG === 'ja' ? `（${esc(label)}）` : ` (${esc(label)})`}:</strong> ${esc(text)}</div>`;
+            html += `<div class="fam-phase"><strong>${escapeHtml(T.phase)}${LANG === 'ja' ? `（${escapeHtml(label)}）` : ` (${escapeHtml(label)})`}:</strong> ${escapeHtml(text)}</div>`;
         });
         // 決まらない座位を決める試し交配（genetics.php の generateTestBreedingProposals）
         if ((result.testBreedings || []).length) {
-            const fill = (key, x) => esc(Object.entries({ ...(x.params || {}), n: x.minOffspring ?? '' }).reduce((s, [k, v]) => s.replace(`{${k}}`, () => (k === 'locus' ? locusName(v) : v)), T[key] || ''));
-            html += `<details class="fam-test-breeding"><summary>🧪 ${esc(T.test_breeding_proposal)} (${result.testBreedings.length})</summary><ul>` + result.testBreedings.map(x => `<li><strong>${esc((x.loci || [x.locus]).map(locusName).join(' / '))}:</strong> ${fill(x.recommendationKey, x)}<br><small>${esc(T.determination_by_offspring)}: ${fill(x.expectedResultKey, x)}${x.minOffspring ? ` (${fill('tb_min_offspring', x)})` : ''}</small></li>`).join('') + '</ul></details>';
+            const fill = (key, x) => escapeHtml(Object.entries({ ...(x.params || {}), n: x.minOffspring ?? '' }).reduce((s, [k, v]) => s.replace(`{${k}}`, () => (k === 'locus' ? locusName(v) : v)), T[key] || ''));
+            html += `<details class="fam-test-breeding"><summary>🧪 ${escapeHtml(T.test_breeding_proposal)} (${result.testBreedings.length})</summary><ul>` + result.testBreedings.map(x => `<li><strong>${escapeHtml((x.loci || [x.locus]).map(locusName).join(' / '))}:</strong> ${fill(x.recommendationKey, x)}<br><small>${escapeHtml(T.determination_by_offspring)}: ${fill(x.expectedResultKey, x)}${x.minOffspring ? ` (${fill('tb_min_offspring', x)})` : ''}</small></li>`).join('') + '</ul></details>';
         }
         const plain = Object.entries(this.data).flatMap(([k, v]) => (k === 'offspring' ? v : [v])).filter(b => b && typeof b === 'object' && !b.phenotype?.baseColor);
-        if (plain.length) html += `<p class="fam-no-colour"><small>ℹ️ ${esc(T.fam_no_colour.replace('{names}', () => plain.map(b => b.name || '—').join(', ')))}</small></p>`;
+        if (plain.length) html += `<p class="fam-no-colour"><small>ℹ️ ${escapeHtml(T.fam_no_colour.replace('{names}', () => plain.map(b => b.name || '—').join(', ')))}</small></p>`;
         // 推定の結果は記録に入らない: 登録済みの個体なら、記録する画面へ進める
         const target = this._birdAt(this.targetPosition);
-        if (!this.demoMode && target?.dbId && BirdDB.getBird(target.dbId)) html += `<p class="fam-record">💡 ${esc(T.fam_record_result)} <button type="button" class="btn btn-small btn-outline" id="recordResult" data-bird="${esc(target.dbId)}" onclick="showTab('birddb'); editBird(this.dataset.bird)">✏️ ${esc(T.edit)}</button></p>`;
+        if (!this.demoMode && target?.dbId && BirdDB.getBird(target.dbId)) html += `<p class="fam-record">💡 ${escapeHtml(T.fam_record_result)} <button type="button" class="btn btn-small btn-outline" id="recordResult" data-bird="${escapeHtml(target.dbId)}" onclick="showTab('birddb'); editBird(this.dataset.bird)">✏️ ${escapeHtml(T.edit)}</button></p>`;
         html += '</div>';
         resultEl.innerHTML = html;
     },

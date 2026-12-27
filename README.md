@@ -149,7 +149,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,859 lines)
+### File List (18 files, 29,856 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -161,16 +161,16 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 499 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,083 | README i18n (11 languages) |
-| family.js | 1,509 | Family tree UI + Auto Populate |
+| family.js | 1,508 | Family tree UI + Auto Populate |
 | lang_guardian.php | 897 | Guardian i18n (11 languages) |
-| app.js | 1,388 | Main application logic |
-| pedigree.js | 445 | Pedigree chart rendering |
+| app.js | 1,379 | Main application logic |
+| pedigree.js | 440 | Pedigree chart rendering |
 | guardian.js | 145 | Asks the server about a pair and words the answer |
 | readme.php | 380 | README page |
-| infer.php | 205 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 212 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 152 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 157 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 

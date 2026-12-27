@@ -157,7 +157,7 @@ const PedigreeGenerator = {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${labels.title} - ${this.escapeHtml(bird.name)}</title>
+    <title>${labels.title} - ${escapeHtml(bird.name)}</title>
     <style>${this.getStyles()}</style>
 </head>
 <body>
@@ -173,11 +173,11 @@ const PedigreeGenerator = {
             <div class="info-grid">
                 <div class="info-item">
                     <span class="info-label">${labels.name}</span>
-                    <span class="info-value">${this.escapeHtml(bird.name)}</span>
+                    <span class="info-value">${escapeHtml(bird.name)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.code}</span>
-                    <span class="info-value">${this.escapeHtml(bird.code || bird.id || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.code || bird.id || '-')}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.sex}</span>
@@ -185,15 +185,15 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.birthDate}</span>
-                    <span class="info-value">${this.escapeHtml(bird.birthDate || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.birthDate || '-')}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.phenotype}</span>
-                    <span class="info-value">${this.escapeHtml(this.colourOf(bird, lang) || '-')}</span>
+                    <span class="info-value">${escapeHtml(this.colourOf(bird, lang) || '-')}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.lineage}</span>
-                    <span class="info-value">${this.escapeHtml(bird.lineage || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.lineage || '-')}</span>
                 </div>
             </div>
         </section>
@@ -215,13 +215,13 @@ const PedigreeGenerator = {
                                          lc.confidence >= 50 ? 'estimated' : 'unknown';
                         return `<tr class="${confClass}">
                             <td>${this.getLocusLabel(locus, lang)}</td>
-                            <td class="mono">${this.escapeHtml(lc.academic)}</td>
+                            <td class="mono">${escapeHtml(lc.academic)}</td>
                             <td class="confidence ${confClass}">${lc.display}</td>
                         </tr>`;
                     }).join('')}
                 </tbody>
             </table>
-            <p class="symbol-key">${this.escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), labels, lang))}</p>
+            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), labels, lang))}</p>
         </section>
 
         <section class="pedigree-section">
@@ -233,7 +233,7 @@ const PedigreeGenerator = {
 
         <section class="notes-section">
             <h3>${labels.notes}</h3>
-            <p>${this.escapeHtml(bird.notes || labels.noNotes)}</p>
+            <p>${escapeHtml(bird.notes || labels.noNotes)}</p>
         </section>
 
         <footer class="cert-footer">
@@ -270,9 +270,9 @@ const PedigreeGenerator = {
             const sexClass = data.sex || '';
             
             return `<div class="pedigree-node ${sexClass}">
-                <div class="node-name">${mark}${this.escapeHtml(name)}</div>
-                <div class="node-code">${this.escapeHtml(code)}</div>
-                <div class="node-pheno">${this.escapeHtml(pheno)}</div>
+                <div class="node-name">${mark}${escapeHtml(name)}</div>
+                <div class="node-code">${escapeHtml(code)}</div>
+                <div class="node-pheno">${escapeHtml(pheno)}</div>
             </div>`;
         };
 
@@ -405,11 +405,6 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
   .cert-footer { break-before: avoid; margin-top: 8px; padding-top: 6px; }
 }
 `;
-    },
-
-    escapeHtml(str) {
-        if (!str) return '';
-        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     },
 
     // ========================================

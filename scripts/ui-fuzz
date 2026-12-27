@@ -5,6 +5,7 @@
 #   2. ブラウザ: デモの 72 羽の記録の一貫性（羽色が色の定義にあり遺伝子型と合う。全座位不明の個体は羽色と濃さが合う。書き出し → 読み込みで変わらない）
 #   3. ブラウザ: 個体の登録・編集・削除、タブの切り替え、繁殖計画、健康チェック、血統書、書き出し → 読み込みを乱数で並べる。
 #      ページのエラー（pageerror・console.error）、記録の表記・不明の一覧・羽色の不正、書き出し → 読み込みでの変化を問題とする
+#   4. infer.php の計算の途中の失敗: 答えは 500 と決まった文だけにし、理由はサーバーの記録に残す
 #   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
 #   --seed <整数>: サーバーとブラウザの両方を、その種から作った場面で回す（ブラウザは 種・種+1・種+2・種+3）。CI（fresh-seeds.yml）が push ごとに使う
 # Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
@@ -145,6 +146,17 @@ print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件 +
 sys.exit(1 if bad else 0)
 PY
 BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" "$srvseed" || rc=1
+# 計算の途中の失敗: infer.php は 500 を返し、詳しいことをサーバーの記録にだけ書く。計算の側を、必ず失敗する代役に替えて確かめる
+broken="$work/broken"; mkdir "$broken"; cp "$root/infer.php" "$broken/"
+printf '%s\n' '<?php final class BreedingPlan { public function __construct() { throw new RuntimeException("secret-detail"); } }' > "$broken/genetics.php"
+bport="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
+php -S "127.0.0.1:$bport" -t "$broken" >"$work/broken.log" 2>&1 & bpid=$!
+trap 'kill "$pid" "$bpid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
+for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$bport/none" && break; sleep 0.1; done
+answer="$(curl -s -w ' %{http_code}' -H 'Content-Type: application/json' -d '{"action":"plan"}' "http://127.0.0.1:$bport/infer.php")"
+if [ "$answer" = '{"success":false,"error":"internal error"} 500' ] && grep -q 'infer: RuntimeException: secret-detail' "$work/broken.log"; then
+  echo "OK   ui-fuzz: 計算の途中の失敗は、サーバーの記録にだけ残る"
+else echo "NG   ui-fuzz: 計算の途中の失敗の扱いが違う（答え: $answer。サーバーの記録に理由が$(grep -q 'secret-detail' "$work/broken.log" && echo ある || echo 無い)）"; rc=1; fi
 if node -e "require('playwright')" >/dev/null 2>&1; then
   cat > "$work/ui.js" <<'JS'
 // ブラウザの中の操作を乱数で並べ、ページのエラーと記録の不変条件を確かめる（探り）
