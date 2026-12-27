@@ -2,6 +2,11 @@
 // エラーはサーバーの記録にだけ書く（内部の情報を画面に出さない）
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+// ブラウザに守らせる決まり: 部品は自分のサイトと書体だけから読む・ほかへ送らない・ほかのサイトの枠に入れさせない。
+// 文字の無害化（escapeHtml・htmlspecialchars）に漏れがあっても、記録を外へ送れないようにする二重の守り
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
+header('X-Content-Type-Options: nosniff');
+header_remove('X-Powered-By');   // PHP の版を外に見せない
 error_reporting(E_ALL);
 
 /**

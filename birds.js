@@ -2125,7 +2125,7 @@ const BirdDB = {
                 if (mode === 'update') currentData.birds = currentData.birds.map(b => (changed.includes(b.id) ? incoming.get(b.id) : b));
                 currentData.birds = [...currentData.birds, ...newBirds];
                 if (imported.gone) Object.values(imported.gone).filter(r => isRecord(r) && typeof r.id === 'string').forEach(({ id, name, code, sex }) => {
-                    if (!(currentData.gone || {})[id]) currentData.gone = { ...(currentData.gone || {}), [id]: { id, name: String(name || ''), code: String(code || ''), sex } };
+                    if (!(currentData.gone || {})[id]) currentData.gone = { ...(currentData.gone || {}), [id]: { id, name: String(name || ''), code: String(code || ''), sex: ['male', 'female'].includes(sex) ? sex : 'unknown' } };
                 });
                 if (Array.isArray(imported.breedingResults)) {
                     const existingResultIds = new Set((currentData.breedingResults || []).map(r => r.id));

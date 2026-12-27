@@ -879,6 +879,39 @@ const base = process.env.BASE, ng = [];
       // 答えを読めなくても計算だけ走らせる道: 許可を尋ねずに送れる形は、計算の前に断る（ブラウザは断られた番号を見せないので、同じ中身を直接送って見る）
       for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain; x=application/json']) {
         const r = await p.request.post(base + '/infer.php', { headers: { 'Content-Type': type }, data: Buffer.from('{"action":"pair"}') }); must(r.status() === 415, `ほかのサイトからの問い合わせを、断らずに計算する（${type}）: ${r.status()}`); } },
+    '悪意のある記録・URL・枠から守る': async p => {
+      const X = s => `"'></script><img data-xss="${s}" src="/xss-${s}" onerror="window.__x=1"><b x='`;
+      const clean = async where => { for (const pg of p.context().pages()) for (const f of pg.frames()) { const got = await f.evaluate(() => [...document.querySelectorAll('[data-xss]')].map(e => e.dataset.xss).concat(window.__x ? ['実行された'] : [])).catch(() => []); must(!got.length, `記録の文字が、画面の部品になる（${where}）: ${got.join()}`); } };
+      const shut = () => p.evaluate(() => document.querySelectorAll('.modal.active').forEach(m => m.classList.remove('active')));
+      // 取り込んだファイルと、保存データの両方から: すべての欄に、画面の部品を作る文字を入れる
+      const count = await p.evaluate(async ([v]) => { const x = s => v.split('@@').join(s), good = sex => ({ sex, observed: { baseColor: 'green' }, genotype: GenoData.colorGenotype('green', sex) });
+        const birds = ['male', 'female'].map(sex => ({ ...good(sex), id: x('id' + sex), name: x('name' + sex), code: x('code' + sex), lineage: x('lineage' + sex), notes: x('notes'), pedigree: { sire: sex === 'female' ? x('idmale') : x('sire'), dam: x('dam'), sire_sire: x('grand') } }));
+        const map = { name: x('map'), savedAt: x('at'), targetPosition: 'sire', familyMode: x('mode'), sire: { sex: 'male', name: x('mapname'), dbId: x('idmale'), phenotype: { baseColor: x('mapcolour'), eyeColor: x('eye'), darkness: x('dark') }, genotype: { [x('locus')]: x('value'), parblue: x('parblue') } }, offspring: [{ sex: x('sex'), name: x('chick'), phenotype: { baseColor: x('chickcolour') } }] };
+        // gone は、登録から消えた親の控え。血統書の祖先の欄に出る
+        const gone = { g: { id: 'g', name: x('gonename'), code: x('gonecode'), sex: x('gonesex') } }; birds[0].pedigree.sire = 'g';
+        await BirdDB.setMode('user'); for (const b of birds) await BirdDB.importJSON(JSON.stringify({ birds: [b], gone })); const taken = BirdDB.getAllBirds().length; BirdDB.storeFamilyMaps([map]);
+        const odd = { ...good('male'), id: x('odd'), name: x('odd'), code: 'odd', sex: x('oddsex'), birthDate: x('date'), observed: { baseColor: x('oddcolour'), eyeColor: x('oddeye'), darkness: x('odddark') }, genotype: { ino: x('oddino'), [x('oddkey')]: x('oddvalue') } };
+        const stored = JSON.parse(localStorage.getItem('genoforge_birds_user')); stored.birds.push(odd); localStorage.setItem('genoforge_birds_user', JSON.stringify(stored)); return taken; }, [X('@@')]);
+      must(count === 2, '悪い文字の名前の記録を取り込めず、場面を作れない: ' + count); await p.reload(); await ready(p); await idle(p);
+      await clean('一覧'); must((await p.textContent('#birdList')).includes('<img data-xss='), '悪い文字が、文字のまま一覧に出ていない');
+      for (const id of await p.evaluate(() => BirdDB.getAllBirds().map(b => b.id))) {
+        await p.evaluate(i => openBirdForm(i), id); await clean('登録画面'); await shut();
+        await p.evaluate(i => showPedigree(i), id); await idle(p); await clean('血統書'); await shut(); }
+      await at(p, 'family'); await p.evaluate(() => FamilyMap.loadSnapshot(0)); await idle(p); await clean('家系図');
+      await p.evaluate(() => FamilyMap.openInputModal('sire')); await clean('家系図の入力'); await shut();
+      await p.evaluate(() => { FamilyMap.showLoadModal(); }); await p.waitForTimeout(200); await clean('家系図の一覧'); await shut();
+      // URL から: どの項目に入れても、答えの HTML に部品として出ない
+      const names = await p.evaluate(() => [...new Set([...document.querySelectorAll('[name]')].map(e => e.name))]);
+      await Promise.all(['calculate', 'estimate', 'pathfinder', X('action')].flatMap(action => ['genotype', 'phenotype', 'fromdb'].map(async mode => {
+        const q = new URLSearchParams([...names, X('key'), 'target', 'f_db_id', 'm_db_id', 'f_db_genotype'].map(n => [n, X('url')])); for (const [k, v] of [['lang', 'en'], ['action', action], ['f_mode', mode], ['m_mode', mode]]) q.set(k, v);
+        must(!(await (await p.request.get(base + '/index.php?' + q)).text()).includes('<img data-xss'), `URL の文字が、画面の部品になる（${action.slice(0, 10)}・${mode}）`); })));
+      // 見出し: 枠に入れさせない・ほかへ送らせない・PHP の版を見せない
+      for (const path of ['/index.php', '/readme.php', '/infer.php']) { const h = (await p.request.get(base + path)).headers(), csp = h['content-security-policy'] || '';
+        must(h['x-content-type-options'] === 'nosniff' && !h['x-powered-by'] && (path === '/infer.php' || /frame-ancestors 'self'/.test(csp) && /base-uri 'none'/.test(csp)), `守りの見出しが足りない（${path}）`); }
+      const blocked = await p.evaluate(() => new Promise(done => { document.addEventListener('securitypolicyviolation', e => done(e.effectiveDirective)); fetch('https://example.invalid/').catch(() => 0); setTimeout(() => done('止まらない'), 3000); }));
+      must(blocked === 'connect-src', 'ほかのサイトへの送信を、ブラウザが止めない: ' + blocked);
+      // 試験のページは、中継サーバー越しの依頼を断る
+      const test = async headers => (await p.request.get(base + '/debug_test.php', { headers })).status(); must(await test({}) === 200 && await test({ 'X-Forwarded-For': '203.0.113.1' }) === 403, '試験のページが、中継サーバー越しの依頼に答える'); },
     '用意に失敗したあとの回復': async p => {
       await p.route('**/infer.php', r => r.abort());
       const bird = (id, more = {}) => ({ id, name: id, code: id, sex: 'male', observed: { baseColor: 'opaline_green' }, ...more });

@@ -267,7 +267,7 @@ const PedigreeGenerator = {
             const name = data.name || labels.unknown;
             const code = data.code || '';
             const pheno = this.colourOf(data, lang);
-            const sexClass = data.sex || '';
+            const sexClass = ['male', 'female'].includes(data.sex) ? data.sex : '';   // 記録の文字を、そのまま HTML に入れない
             
             return `<div class="pedigree-node ${sexClass}">
                 <div class="node-name">${mark}${escapeHtml(name)}</div>

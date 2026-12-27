@@ -56,7 +56,7 @@ Upload only these files; the rest (`scripts/`, `.claude/`, `docs/`, `debug_test.
 
 `index.php` `infer.php` `genetics.php` `lang.php` `lang_guardian.php` `lang_pathfinder.php` `version.php` `readme.php` `readme_lang.php` `style.css` `genodata.js` `guardian.js` `birds.js` `pedigree.js` `planner.js` `family.js` `app.js`
 
-`debug_test.php` runs heavy calculations, so over the web it answers only requests from the same machine. If you publish the whole repository, block the development files as well:
+`debug_test.php` runs heavy calculations, so over the web it answers only requests from the same machine, and refuses requests relayed by a proxy. If you publish the whole repository, block the development files as well:
 
 ```apache
 # Apache (.htaccess)
@@ -74,7 +74,17 @@ location ~ (^|/)(debug_test\.php|[^/]*\.(md|txt|tsv))$ { return 404; }
 
 **Where the data lives:** bird records and family maps stay in the visitor's browser (`localStorage`); the server stores nothing. The family inference and the breeding results send genotypes, sexes and colours to the server for calculation, without names or codes. Clearing the browser's data deletes the records, so export a JSON backup.
 
-**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so if you need to limit the load, set a rate limit on the web server.
+**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to 30 seconds of calculation. Nginx example:
+
+```nginx
+# in http { }
+limit_req_zone $binary_remote_addr zone=infer:10m rate=5r/s;
+# in server { }, inside the location that passes PHP to FastCGI for infer.php
+limit_req zone=infer burst=20 nodelay;
+client_max_body_size 8m;
+```
+
+**Security headers:** `index.php` and `readme.php` send a Content Security Policy. The browser loads parts only from the same site and Google Fonts, sends records nowhere else, and refuses to show the pages in a frame of another site. Serve the site over HTTPS; that is a setting of the web server.
 
 ---
 
@@ -151,14 +161,14 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,729 lines)
+### File List (18 files, 29,744 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 7,512 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,587 | Debug test suite |
-| index.php | 1,796 | Main UI + JS constant injection |
+| debug_test.php | 5,589 | Debug test suite |
+| index.php | 1,801 | Main UI + JS constant injection |
 | birds.js | 2,263 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 499 | Breeding planner + linkage evaluation |
@@ -168,8 +178,8 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | app.js | 1,378 | Main application logic |
 | pedigree.js | 440 | Pedigree chart rendering |
 | guardian.js | 145 | Asks the server about a pair and words the answer |
-| readme.php | 380 | README page |
-| infer.php | 212 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| readme.php | 384 | README page |
+| infer.php | 216 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 8 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
 | genodata.js | 157 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |

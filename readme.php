@@ -2,6 +2,10 @@
 require_once 'readme_lang.php';
 require_once 'genetics.php';   // 子の数の上限（AgapornisLoci::MAX_OFFSPRING）を正本から引く
 $lang = getReadmeLang();
+// 文章だけの画面: 書式と印の絵のほかは何も読まない（index.php と同じ守り）
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+header('X-Content-Type-Options: nosniff');
+header_remove('X-Powered-By');
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars($lang) ?>">

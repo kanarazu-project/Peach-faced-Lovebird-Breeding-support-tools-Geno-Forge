@@ -297,6 +297,13 @@ hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    error_log('in
 hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'internal error'	'error' => $e->getMessage()	計算の途中の失敗の扱いが違う.*secret-detail
 hm-infer-open	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	header('Content-Type: application/json; charset=utf-8');	header('Content-Type: application/json; charset=utf-8'); header('Access-Control-Allow-Origin: *');	ほかのサイトの画面が、計算の答えを読める
 hm-infer-any-type	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	if (!preg_match('~^application/json	if (false && !preg_match('~^application/json	ほかのサイトからの問い合わせを、断らずに計算する
+hm-infer-no-limit	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	ini_set('max_execution_time', '30')	strval('30')	計算の時間に上限が無い
+hm-safe-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	app.js	name = escapeHtml(bird.name || bird.code || '')	name = (bird.name || bird.code || '')	記録の文字が、画面の部品になる
+hm-safe-certificate	C25	bash scripts/browser-test --flow '悪意のある記録'	pedigree.js	['male', 'female'].includes(data.sex) ? data.sex : ''	data.sex || ''	記録の文字が、画面の部品になる（血統書）
+hm-safe-url	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	id="f_db_baseColor" value="<?= htmlspecialchars($_REQUEST['f_db_baseColor'] ?? '') ?>"	id="f_db_baseColor" value="<?= $_REQUEST['f_db_baseColor'] ?? '' ?>"	URL の文字が、画面の部品になる
+hm-safe-send	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	connect-src 'self';	connect-src *;	ほかのサイトへの送信を、ブラウザが止めない
+hm-safe-frame	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	; frame-ancestors 'self'"	"	守りの見出しが足りない
+hm-safe-relay	C25	bash scripts/browser-test --flow '悪意のある記録'	debug_test.php	&& ($relayed || 	&& (false || 	中継サーバー越しの依頼に答える
 hm-ci-twenty	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]	shard: [1, 2]	\[ci-always-twenty\]
 hm-scope-unknown	H23	bash scripts/agent-auto-test	scripts/agent-check	      *) return 1 ;;	      *) ;;	NG .*文書のほかも変わったら全部
 hm-scope-pins	H23	bash scripts/agent-auto-test	scripts/agent-check	 && return 1 ;;   # 計算	 && : ;;   # 計算	NG .*件数の固定が変わったら全部

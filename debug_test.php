@@ -11,7 +11,9 @@
 declare(strict_types=1);
 
 // 試験は重い計算なので、公開サーバーでは外から走らせない（同じ機械からと、コマンドラインだけ）
-if (!in_array(PHP_SAPI, ['cli', 'phpdbg'], true) && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+// 中継サーバーが同じ機械にあると、外からの依頼も 127.0.0.1 から来たように見える。中継の印（見出し）があれば断る
+$relayed = array_filter(['HTTP_X_FORWARDED_FOR', 'HTTP_FORWARDED', 'HTTP_X_REAL_IP', 'HTTP_CF_CONNECTING_IP', 'HTTP_VIA'], fn($h) => isset($_SERVER[$h]));
+if (!in_array(PHP_SAPI, ['cli', 'phpdbg'], true) && ($relayed || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true))) {
     http_response_code(403);
     exit('debug_test.php: local access only');
 }
