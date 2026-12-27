@@ -4983,6 +4983,18 @@ if ($runTests) {
                 return $g['Z_linked']['Z2'] === null && $g['Z_linked']['Z1']['ino'] === 'ino';
             })(),
             '組を外しても、両方のアレルが読めた座位は欄に残す' => ($fixed(['Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => ['ino' => 'ino']]])['ino'] ?? null) === 'inoino',
+            'ほかの組に書かれた座位は、書かれていない座位と同じ（不明として扱う）' => (function () use ($calc, $uk) {
+                $about = function (array $extra) use ($calc, $uk) {
+                    $g = ['autosomal_1' => ['chr1' => ['dark' => 'd', 'parblue' => '+'] + $extra, 'chr2' => ['dark' => 'd', 'parblue' => '+'] + $extra], $uk => []];
+                    $r = $calc($g); return [$r['phenotype'] ?? null, $r['assumptions'] ?? null];
+                };
+                return $about([])[0] !== null && $about(['ino' => 'ino']) === $about([]);
+            })(),
+            '2つ目の組だけがそろっていなくても外す（1つ目の組が無い・そろっている）' => (function () use ($fixed, $zw) {
+                $a1 = ['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => '+'], 'chr2' => ['dark' => 'd']]];
+                $without = $fixed($a1); $with = $fixed($a1 + ['Z_linked' => ['Z1' => $zw, 'Z2' => $zw]]);
+                return !isset($without['autosomal_1']) && !isset($with['autosomal_1']) && isset($with['Z_linked']) && $without['dark'] === 'Dd' && $with['dark'] === 'Dd';
+            })(),
             '配合計算の欄名の値は、座位の欄へ移す' => (function () use ($fixed) {
                 $g = $fixed(['vio' => 'Vv', 'cin' => 'cincin']);
                 return [$g['violet'] ?? null, $g['cinnamon'] ?? null] === ['Vv', 'cincin'] && !isset($g['vio']) && !isset($g['cin']);
