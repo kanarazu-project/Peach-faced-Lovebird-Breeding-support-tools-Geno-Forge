@@ -20,6 +20,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, hashlib, json, os, random, re, shutil, subprocess, sys, tempfile
 root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]
+KNOWN = ('--sample', '--seed', '--all', '--shard', '--only', '--changed', '--show', '--list', '-j', '--stage', '--out')
+stray = [a for a in args if a.startswith('-') and a not in KNOWN]
+if stray: print(f'NG   auto-mutation: 知らない指定 {" ".join(stray)}（何も当てていない）。使えるのは {" ".join(KNOWN)}'); sys.exit(2)
 def opt(name, default=None):
     return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
 src = open('genetics.php', encoding='utf-8').read(); lines = src.split('\n')
