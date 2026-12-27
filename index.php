@@ -178,6 +178,12 @@ function renderNotation(string $lang): string {
 
 $result = null;
 $familyResult = null;
+/** 見た目からの推定の入力。計算と入力の欄が同じ値を使う。羽色が無ければ空のまま（グリーンとみなさない） */
+function estimateInput(): array
+{
+    return ['sex' => $_REQUEST['sex'] ?? 'male', 'baseColor' => $_REQUEST['est_baseColor'] ?? '', 'eyeColor' => $_REQUEST['est_eyeColor'] ?? 'black', 'darkness' => $_REQUEST['est_darkness'] ?? 'unknown'];
+}
+
 $action = $_REQUEST['action'] ?? '';
 $activeTab = 'birddb';
 
@@ -239,11 +245,7 @@ if ($action === 'calculate') {
 } elseif ($action === 'estimate') {
     $estimator = new GenotypeEstimator();
     $result = $estimator->estimate(
-        $_REQUEST['sex'] ?? 'male',
-        $_REQUEST['est_baseColor'] ?? '',
-        $_REQUEST['est_eyeColor'] ?? 'black',
-        $_REQUEST['est_darkness'] ?? 'none',
-        $lang === 'ja'
+        ...[...array_values(estimateInput()), $lang === 'ja']
     );
     $activeTab = 'estimator';
 } elseif ($action === 'family_infer') {
@@ -1683,7 +1685,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 /**
                  * 父の Z 染色体の相（cis / trans）の選択欄を出すかどうか。
                  * 相を決めるのは計算エンジン（genetics.php）で、ここは「相が分からない入力か」を見て欄を出すだけ:
-                 * - DB から選んだ個体: 記録の相の印（phase_known）が false のとき
+                 * - DB から選んだ個体: 個体の読み（BirdRecord::view の phaseOpen）で、Z の並べ方が決まっていないとき
                  * - 遺伝子型を直接入力: 伴性3座位のうち2つ以上がヘテロのとき
                  * 欄で「不明」のままなら、エンジンは並べ方を平均し、結果の「前提」にそう表示する。
                  */
@@ -1696,7 +1698,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     let father = null;   // 相の分からない父の目印。相の欄が要らなければ null
                     if (mode === 'fromdb') {
                         const bird = typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
-                        if (bird && bird.sex === 'male' && bird.genotype && bird.genotype.phase_known === false) father = bird.id + '|' + (bird.updatedAt || '');
+                        if (bird && BirdDB.view(bird, updatePhaseUI)?.phaseOpen.includes('Z_linked')) father = bird.id + '|' + (bird.updatedAt || '');
                     } else if (mode === 'genotype' && typeof GenoData !== 'undefined') {
                         const het = GenoData.linkageLoci('Z_linked').map(locus => {
                             const el = document.querySelector(`#f_genotype_inputs select[name="f_${locus}"]`);
@@ -1821,10 +1823,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
             <section id="estimator" class="tab-content<?= $activeTab === 'estimator' ? ' active' : '' ?>">
                 <?php
                 // フォーム値を保持
-                $estSex = $_REQUEST['sex'] ?? 'male';
-                $estBaseColor = $_REQUEST['est_baseColor'] ?? 'green';
-                $estEyeColor = $_REQUEST['est_eyeColor'] ?? 'black';
-                $estDarkness = $_REQUEST['est_darkness'] ?? 'unknown';
+                ['sex' => $estSex, 'baseColor' => $estBaseColor, 'eyeColor' => $estEyeColor, 'darkness' => $estDarkness] = estimateInput();
                 ?>
                 <form method="GET" action="#estimator-result" class="card" autocomplete="off"><input type="hidden" name="action" value="estimate"><input type="hidden" name="lang" value="<?= $lang ?>">
                     <h3>🔬 <?= t('estimate_title') ?></h3>

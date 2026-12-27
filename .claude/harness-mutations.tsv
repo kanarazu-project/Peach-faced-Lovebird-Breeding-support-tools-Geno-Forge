@@ -48,7 +48,7 @@ hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.m
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
 hm-darkness-from-colour	C13	bash scripts/browser-test --index	genetics.php	isset($this->known['dark']) ? $this->darkness($flat) : 'none', 'source' => 'input'	$this->darkness($flat), 'source' => 'input'	ダークグリーンの羽色の照合
-hm-guardian-record-shape	C16	bash scripts/js-check	genetics.php	: GeneticsCalculator::recordLocusGenotype($raw, $locus);	: ($raw[$locus] ?? null);	記録の形で値が変わる
+hm-guardian-record-shape	C16	bash scripts/js-check	genetics.php	: GeneticsCalculator::recordLocusGenotype($raw, $locus, $sex);	: ($raw[$locus] ?? null);	記録の形で値が変わる
 hm-planner-one-gen	C17	bash scripts/js-check	genetics.php	'oneGeneration' => (bool)$chances,	'oneGeneration' => !$missing,	NG   js-check
 hm-planner-final-prob	C17	bash scripts/js-check	planner.js	female: planned('♀'), probability: null,	female: planned('♀'), probability: 1,	まだ居ない個体どうしの組に確率
 hm-planner-absent	C17	bash scripts/js-check	genetics.php	'status' => $reachable ? 'needs_generation' : (count($knownBirds) < count($birds) ? 'unknown' : 'absent'),	'status' => 'needs_generation',	「needs_generation」だが、遺伝子型の分かっている個体に無い
@@ -58,7 +58,7 @@ hm-inbreeding-own-record	C18	bash scripts/js-check	genetics.php	$start[$i] = $b 
 hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	genetics.php	in_array($s, $pd, true) && in_array($d, $ps, true)	(in_array($s, $pd, true) || in_array($d, $ps, true))	交配の判定 祖父 × 孫
 hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r))	$needsNew ? null : 0.0	計画の近交係数
 hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	            if ($f === null || $x < $f) {	            if ($f === null) {	計画の組の選択
-hm-migrate-locus-keys	C16	bash scripts/js-check	genetics.php	foreach ([$l, ...self::keysOf($l, 'uiKeys')] as $k) if	foreach (self::keysOf($l, 'uiKeys') as $k) if	migrateBird: 旧い記録の
+hm-migrate-locus-keys	C16	bash scripts/js-check	genetics.php	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), $locus, self::LOCUS_FIELDS	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), self::LOCUS_FIELDS	BirdRecord::view の色
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に
 hm-planner-unknown-status	C3	bash scripts/js-check	genetics.php	(count($knownBirds) < count($birds) ? 'unknown' : 'absent')	'absent'	「absent」だが
 hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (p.assumed.length) text	        if (false) text	の「不明」の座位
@@ -278,3 +278,8 @@ hm-dark-undeclared	C25	bash scripts/php-test	genetics.php	in_array('dark', $geno
 hm-eye-undefined	C25	bash scripts/php-test	genetics.php	return self::resolveColor($genotype)['eye'] ?? self::genotypeData()['colorName']['eyeDefault'];	return self::genotypeData()['colorName']['eyeDefault'];	定義に無い組み合わせの赤目
 hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en = [ 'cancel' => 'Cancel',	同じ項目が2つの辞書にある
 hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い
+hm-read-partial	C16	bash scripts/php-test	genetics.php	            if ($half) $this->markUnknown($half);		片方のアレルしか無い組は、不明にして外す
+hm-read-order	C16	bash scripts/php-test	genetics.php	            else return $v;\n        }\n        return $wild ??	            else $wild = $wild ?? $v;\n        }\n        return $wild ??	欄のキーと座位名が違う
+hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => $this->phaseOpen(),	'phaseOpen' => array_filter($this->phaseOpen(), fn() => ($this->genotype['phase_known'] ?? null) === false),	相の決まっていない組
+hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	index.php	BirdDB.view(bird, updatePhaseUI)?.phaseOpen.includes('Z_linked')	bird.genotype.phase_known === false	相の決まっていない父を選んでも
+hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが

@@ -50,7 +50,7 @@ INO の羽色のダークを、野生型ではなく1因子として読む	29cab
 性別不明の子のメスだけの記録（inoW）を、オスとして読む側で捨てる（絞り込まない）	158ab0f86e7a	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	php-test: Full review of genetics.php: fixed defects stay fixed	ref-check: 9. 家系推定の事後確率が総当たりと一致
 性別不明の子のホモ表記（オスの表記）を、メスとしても読む	f1dc4f99efea	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	php-test: Full review of genetics.php: fixed defects stay fixed	ref-check: 9. 家系推定の事後確率が総当たりと一致
 家系推定で、対象のいない側の記録の矛盾を見ない	a7979c80355e	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	php-test: Full review of genetics.php: fixed defects stay fixed	ref-check: 9. 矛盾した家系図は
-記録の読みで、ハプロタイプより座位の欄を先にする	f5734fab46c7	php-test: BirdRecord: old records, imported files	php-test: BirdRecord: reading a stored bird
+記録の読みで、ハプロタイプより座位の欄を先にする	ef3241d570ad	php-test: BirdRecord: old records, imported files	php-test: BirdRecord: reading a stored bird	php-test: One way to read a stored locus
 取り込みで、読めない遺伝子型を野生型に読み替える	9a25d3a1f006	php-test: BirdRecord: old records, imported files
 血統書で、見た目と違う記録を見た目で上書きする	687dcaf1f9ae	php-test: BirdRecord: reading a stored bird
 登録の記録に、「不明」の座位の一覧を残さない（仮の野生型が、確かめた野生型に見える）	72d7bc2ed5c5	php-test: BirdForm: the record made from the registration form

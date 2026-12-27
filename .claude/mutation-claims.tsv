@@ -146,3 +146,4 @@ C3	php-test: BirdForm: the record made from the registration form	登録の記�
 C16	php-test: BirdRecord: reading a stored bird	記録の読みで、ハプロタイプより座位の欄を先にする
 C3	php-test: BirdRecord: old records, imported files	取り込みで、読めない遺伝子型を野生型に読み替える
 C24	php-test: BirdRecord: reading a stored bird	血統書で、見た目と違う記録を見た目で上書きする
+C16	php-test: One way to read a stored locus	記録の読みで、ハプロタイプより座位の欄を先にする

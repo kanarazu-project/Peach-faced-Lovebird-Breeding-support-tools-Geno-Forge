@@ -4902,15 +4902,16 @@ if ($runTests) {
         $z = fn(array $h1, ?array $h2) => ['Z_linked' => ['Z1' => $h1, 'Z2' => $h2]];
         $diff = fn(array $v, string $sex = 'male') => array_diff_assoc($v['loci'], $wild($sex));
         $row = fn(string $l, array $g, string $colour, string $sex = 'male', string $dk = 'none') => $view($g, $sex, ['baseColor' => $colour, 'darkness' => $dk])['certificate'][$l];
-        $cin = $z(['cinnamon' => 'cin', 'ino' => 'ino'], ['cinnamon' => '+']);
+        $cin = $z(['cinnamon' => 'cin', 'ino' => 'ino'], ['cinnamon' => '+', 'ino' => '+']);
         $aqua = $view(['parblue' => 'aqaq', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'));
         $odd = $view(['parblue' => 'aqaq', 'edged' => 'eded', 'dilute' => 'dildil', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'));
         return $bad([
             '記録なし' => $diff($view([])) === [] && $view([])['short'] === '?' && $view([])['colour'] === null && $view([])['name'] === null && array_filter($view([])['recorded']) === [],
             'ハプロタイプは欄の値より先' => $diff($view($cin + ['cinnamon' => '++', 'ino' => 'inoino'])) == ['ino' => '+ino', 'cinnamon' => '+cin'],
-            '2本目が無ければ野生型・メスは1本目だけ' => $diff($view($z(['ino' => 'ino'], null))) === ['ino' => '+ino'] && $diff($view($z(['ino' => 'ino'], ['cinnamon' => 'cin']), 'female'), 'female') === ['ino' => 'inoW'],
-            '1本目が無ければ欄を読む・空の値は野生型' => $diff($view($z([], ['ino' => 'ino']) + ['ino' => 'inoino'])) === ['ino' => '+ino'] && $diff($view(['Z_linked' => ['Z1' => null, 'Z2' => ['ino' => 'ino']], 'ino' => 'inoino'])) === ['ino' => 'inoino'] && $diff($view($z(['ino' => ''], ['ino' => 5]))) === [],
-            '常染色体の組' => $diff($view(['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => 'aq'], 'chr2' => ['parblue' => 'tq']]])) == ['parblue' => 'tqaq', 'dark' => 'Dd'],
+            '片方のアレルしか無い座位は、野生型で埋めずに欄を読む' => array_filter($view($z(['ino' => 'ino'], null))['recorded']) === [] && $diff($view($z(['ino' => 'ino'], []) + ['ino' => '+ino'])) === ['ino' => '+ino'] && $view($z(['ino' => ''], ['ino' => 5]))['recorded']['ino'] === '',
+            'メスの Z は1本目だけ' => $diff($view($z(['ino' => 'ino'], ['cinnamon' => 'cin']), 'female'), 'female') === ['ino' => 'inoW'],
+            '1本目が無ければ欄を読む' => $diff($view(['Z_linked' => ['Z1' => null, 'Z2' => ['ino' => 'ino']], 'ino' => 'inoino'])) === ['ino' => 'inoino'],
+            '常染色体の組' => $diff($view(['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => 'aq'], 'chr2' => ['dark' => 'd', 'parblue' => 'tq']]])) == ['parblue' => 'tqaq', 'dark' => 'Dd'],
             '欄のキー・座位名・繁殖計画のキー・旧形式の順' => $diff($view(['vio' => 'VV', 'violet' => 'Vv'])) === ['violet' => 'VV'] && $diff($view(['cinnamon' => 'cincin', '_legacy' => ['cinnamon' => '+cin']])) === ['cinnamon' => 'cincin'] && $diff($view(['_legacy' => ['ino' => 'inoino'], 'ino' => ''])) === ['ino' => 'inoino'],
             '正規の表記にし、読めない値はそのまま' => $diff($view(['parblue' => 'aq+'])) === ['parblue' => '+aq'] && $diff($view(['parblue' => 'zz'])) === ['parblue' => 'zz'] && $view(['parblue' => 'zz'] + $wild('male'))['colour'] === null,
             '書かれた値だけを返す' => array_filter($view($cin + ['violet' => 'vv'])['recorded']) == ['ino' => '+ino', 'cinnamon' => '+cin', 'violet' => 'vv'],
@@ -4924,6 +4925,40 @@ if ($runTests) {
             '血統書: 濃さ欄' => $row('dark', [], 'green', 'male', 'SF')[0] === 'Dd' && $row('dark', [], 'green', 'male', 'df')[0] === 'DD' && $row('dark', [], 'green', 'male', 'x') === $row('dark', [], 'green'),
         ]);
     });
+    $reg('One way to read a stored locus: the screens, the cross calculator, the family estimator and the health rules agree', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $zw = ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+']; $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $asked = function (string $l, array $g, string $sex = 'male') use ($loci): array {
+            $bird = ['sex' => $sex, 'genotype' => $g + ['unknown_loci' => []], 'observed' => ['baseColor' => 'green', 'source' => 'input']];
+            $kept = json_decode(json_encode((new BirdRecord($bird))->migrate()->record()), true)['genotype'];
+            return ['画面' => (new BirdRecord($bird))->view()['recorded'][$l], '計算' => (string)GeneticsCalculator::recordLocusGenotype($g, $l, $sex), '健康' => PairEvaluator::genotypeOf($bird)[$l],
+                '直したあとの記録' => (string)GeneticsCalculator::recordLocusGenotype($kept, $l, $sex)];
+        };
+        $all = fn(string $want, string $l, array $g, string $sex = 'male') => array_diff($asked($l, $g, $sex), [$want]) === [];
+        $calc = fn(array $g) => (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($g), 'f_db_baseColor' => 'green', 'm_mode' => 'genotype']);
+        $partial = (new BirdRecord(['sex' => 'male', 'genotype' => ['Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => []], $uk => []], 'observed' => ['baseColor' => 'green', 'source' => 'input']]))->migrate();
+        $kept = json_decode(json_encode($partial->record()), true)['genotype'];
+        return $bad([
+            'ハプロタイプと欄が違う' => $all('+ino', 'ino', ['ino' => '++', 'Z_linked' => ['Z1' => ['ino' => 'ino'] + $zw, 'Z2' => $zw]]),
+            '欄のキーと座位名が違う' => $all('Vv', 'violet', ['violet' => 'vv', 'vio' => 'Vv']) && $all('VV', 'violet', ['violet' => 'VV', 'vio' => 'vv']) && $all('VV', 'violet', ['violet' => 'Vv', 'vio' => 'VV']),
+            '配合計算の欄名' => $all('flpflp', 'fallow_pale', ['flp' => 'flpflp']) && $all('Pi+', 'pied_dom', ['pied_dom' => '++', 'pidom' => 'Pi+']),
+            '旧形式の欄は、ほかに無いときだけ' => $all('Vv', 'violet', ['_legacy' => ['vio' => 'Vv']]) && $all('vv', 'violet', ['violet' => 'vv', '_legacy' => ['vio' => 'Vv']]),
+            'メスの Z' => $all('inoW', 'ino', ['Z_linked' => ['Z1' => ['ino' => 'ino'] + $zw, 'Z2' => null]], 'female'),
+            '相の決まっていない組: 配合計算が並べ方を平均する組と同じ' => (function () use ($calc, $zw) {
+                foreach ([['ino' => '+ino', 'cinnamon' => '+cin'], ['ino' => '+ino'], ['dark' => 'Dd', 'parblue' => '+aq'], ['Z_linked' => ['Z1' => ['ino' => 'ino', 'cinnamon' => 'cin'] + $zw, 'Z2' => $zw]],
+                    ['Z_linked' => ['Z1' => ['ino' => 'ino', 'cinnamon' => 'cin'] + $zw, 'Z2' => $zw], 'phase_known' => false]] as $i => $g) {
+                    $open = (new BirdRecord(['sex' => 'male', 'genotype' => $g]))->view()['phaseOpen'];
+                    $averaged = array_column(array_filter($calc($g)['assumptions'], fn($a) => $a['code'] === 'phase_unknown'), 'group');
+                    if ($open !== $averaged || (bool)$open !== in_array($i, [0, 2, 4], true)) return false;
+                }
+                return (new BirdRecord(['sex' => 'female', 'genotype' => ['ino' => 'inoW', 'cinnamon' => 'cinW']]))->view()['phaseOpen'] === [];
+            })(),
+            '食い違う・オスなのに1本しか無い座位も不明' => (function () use ($uk, $zw) {
+                $r = fn(array $g) => ((array)(new BirdRecord(['sex' => 'male', 'genotype' => $g + [$uk => []], 'observed' => []]))->migrate()->record()['genotype'])[$uk];
+                return $r(['ino' => '++', 'cinnamon' => '+cin', 'Z_linked' => ['Z1' => ['ino' => 'ino', 'cinnamon' => 'cin'], 'Z2' => []]]) === ['ino'] && $r(['ino' => 'inoW', 'Z_linked' => ['Z1' => ['ino' => 'ino'] + $zw, 'Z2' => null]]) === ['cinnamon', 'ino', 'opaline'];
+            })(),
+            '片方のアレルしか無い組は、不明にして外す（配合計算が止まらない）' => !isset($kept['Z_linked']) && in_array('ino', $kept[$uk], true) && isset($calc($kept)['phenotype']) && $partial->migrate()->record() == $partial->record(),
+        ]);
+    });
     $reg('BirdRecord: old records, imported files, and edits on the family map', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI; $pw = AgapornisLoci::RECORD_PHASE_WEIGHTS;
         $answer = fn(string $do, array $bird) => json_decode(json_encode(BirdRecord::answer(['do' => $do, 'bird' => $bird])), true);
@@ -4933,7 +4968,7 @@ if ($runTests) {
         $edit = fn(array $g, array $values, array $changed, string $to = 'male', bool $db = false, string $sex = 'male') => (new BirdRecord(['sex' => $sex, 'genotype' => $g]))->edit($values, $changed, $to, $db);
         $two = ['ino' => '+ino', 'cinnamon' => '+cin']; $new = ['Z_linked' => ['Z1' => [], 'Z2' => []]];
         $old = $mig($two)['genotype']; $hen = $mig(['ino' => 'inoW', 'dark' => 'Dd', 'vio' => 'Vv'], 'female')['genotype'];
-        $z = ['Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => ['cinnamon' => 'cin']], 'phase_known' => true, $pw => ['Z_linked' => [1], 'autosomal_1' => [2]], 'dark' => 'Dd'];
+        $z = ['Z_linked' => ['Z1' => ['ino' => 'ino', 'cinnamon' => '+', 'opaline' => '+'], 'Z2' => ['ino' => '+', 'cinnamon' => 'cin', 'opaline' => '+']], 'phase_known' => true, $pw => ['Z_linked' => [1], 'autosomal_1' => [2]], 'dark' => 'Dd'];
         $junk = $imp(['parblue' => 'zz', 'vio' => ['a'], 'dark' => 'unknown', 'edged' => true, 'ino' => '+ino', 'Z_linked' => ['Z1' => ['ino' => 'QQ', 'opaline' => 'op'], 'Z2' => []]]);
         return $bad([
             '旧い記録をハプロタイプにする' => $old['Z_linked'] === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+']],
@@ -4947,7 +4982,7 @@ if ($runTests) {
             '新しい形の記録は作り直さない' => $mig(['dark' => 'Dd', $uk => ['ino']])['genotype'] === ['dark' => 'Dd', $uk => ['ino']] && $mig($old)['genotype'] == $old && !isset($mig($z)['genotype']['_legacy']),
             '欄のキーは座位名へ' => $mig($new + ['vio' => 'Vv', 'violet' => 'vv', 'dil' => 'dil+', 'pi' => 5])['genotype']['violet'] === 'Vv' && $mig($new + ['dil' => 'dil+'])['genotype']['dilute'] === '+dil' && $mig($new + ['vio' => 'vv', 'violet' => 'VV'])['genotype']['violet'] === 'VV' && !isset($mig($new + ['vio' => 'vv'])['genotype']['vio']),
             '座位の欄をハプロタイプにそろえる' => $mig($z + ['ino' => 'inoino'])['genotype']['ino'] === '+ino' && !isset($mig($z)['genotype']['ino']) && $mig($z + ['ino' => '++', $uk => ['ino']])['genotype']['ino'] === '++'
-                && $mig(['autosomal_1' => ['chr1' => ['dark' => 'D'], 'chr2' => []], 'dark' => 'dd', $uk => []])['genotype']['dark'] === 'Dd',
+                && $mig(['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => '+'], 'chr2' => ['dark' => 'd', 'parblue' => '+']], 'dark' => 'dd', $uk => []])['genotype']['dark'] === 'Dd',
             '羽色の名前から' => $named('') === ' black none' && $named('だれも知らない色') === ' black none' && $named('ダークグリーン') === 'darkgreen black sf' && $named('LUTINO') === 'lutino red none' && $named('aqua df') === 'aqua black df' && $named('Green single') === 'green black sf' && $named('Green Double') === 'green black df',
             '既定の green は遺伝子型から導き直す' => (fn($r) => [$r['observed']['baseColor'], $r['observed']['source'], $r['renamed']])($mig($new + ['parblue' => 'aqaq', 'dark' => 'DD'], 'male', ['observed' => ['baseColor' => 'green']])) === ['aqua_olive', 'genotype', true]
                 && $mig($new + ['parblue' => 'aqaq'], 'male', ['observed' => ['baseColor' => 'green', 'source' => 'input']])['observed']['baseColor'] === 'green' && $mig($new, 'male', ['observed' => ['baseColor' => 'green']]) == ['genotype' => $mig($new)['genotype'], 'observed' => ['baseColor' => 'green'], 'renamed' => false]
@@ -4955,11 +4990,11 @@ if ($runTests) {
             '不明のダークの濃さは申告なしに' => $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'none' && $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'df']])['observed']['darkness'] === 'none' && $mig([$uk => ['ino']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'sf' && $mig([$uk => ['dark']], 'male', ['observed' => ['darkness' => 'unknown']])['observed']['darkness'] === 'unknown',
             '取り込み: 読めない値は不明に' => $junk['unreadable'] === ['parblue: zz', 'violet: …', 'edged: true', 'ino: QQ'],
             '取り込み: 2本目だけのハプロタイプ' => $imp(['Z_linked' => ['Z1' => null, 'Z2' => ['ino' => 'QQ']]])['unreadable'] === ['ino: QQ'],
-            '取り込み: 不明の一覧' => $junk['record']['genotype'][$uk] === array_values(array_diff($loci, ['opaline'])) && $junk['record']['genotype']['parblue'] === '++' && $junk['view']['loci']['opaline'] === '+op',
+            '取り込み: 不明の一覧（片方のアレルしか無い座位も）' => array_values(array_intersect($loci, $junk['record']['genotype'][$uk])) === $loci && $junk['record']['genotype']['parblue'] === '++' && $junk['view']['recorded']['opaline'] === '',
             '取り込み: 読める記録に一覧を足さない・長い値は切る' => !isset($imp(['parblue' => 'aq+'])['record']['genotype'][$uk]) && $imp(['parblue' => 'aq+'])['unreadable'] === [] && $imp(['parblue' => str_repeat('あ', 30)])['unreadable'] === ['parblue: ' . str_repeat('あ', 20)] && $imp(['ino' => '?', $uk => ['dark']], 'female')['record']['genotype'][$uk] === ['dark', 'ino'] && $imp(['ino' => '?'], 'female')['record']['genotype']['ino'] === '+W',
             '編集: 触らなければ元のまま' => $edit($z, ['ino' => 'x'], []) === $z && $edit($z, [], ['zz']) === $z,
-            '編集: 触った組の相を捨て、ほかの座位を写す' => $edit($z, ['ino' => 'inoino'], ['ino']) == [$pw => ['autosomal_1' => [2]], 'dark' => 'Dd', 'cinnamon' => '+cin', 'ino' => 'inoino'] && $edit($z, ['violet' => 'Vv'], ['violet']) == $z + ['violet' => 'Vv']
-                && $edit($z + ['autosomal_1' => ['chr1' => ['dark' => 'D'], 'chr2' => []]], ['dark' => 'DD'], ['dark']) == ['dark' => 'DD', $pw => ['Z_linked' => [1]]] + $z,
+            '編集: 触った組の相を捨て、ほかの座位を写す' => $edit($z, ['ino' => 'inoino'], ['ino']) == [$pw => ['autosomal_1' => [2]], 'dark' => 'Dd', 'cinnamon' => '+cin', 'opaline' => '++', 'ino' => 'inoino'] && $edit($z, ['violet' => 'Vv'], ['violet']) == $z + ['violet' => 'Vv']
+                && $edit($z + ['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => '+'], 'chr2' => ['dark' => 'd', 'parblue' => '+']]], ['dark' => 'DD'], ['dark']) == ['dark' => 'DD', 'parblue' => '++', $pw => ['Z_linked' => [1]]] + $z,
             '編集: 欄のキー・旧形式の値は残さない' => $edit(['vio' => 'VV', '_legacy' => ['vio' => 'VV', 'pi' => 1]], ['violet' => ''], ['violet']) === ['_legacy' => ['pi' => 1]] && $edit(['parblue' => '++'], ['parblue' => 'aq+'], ['parblue']) === ['parblue' => '+aq'],
             '編集: 性別を替えると伴性の座位も画面の値' => $edit(['ino' => '+ino', 'dark' => 'Dd'], ['ino' => 'inoW'], [], 'female') === ['dark' => 'Dd', 'ino' => 'inoW'],
             '編集: 不明の一覧' => $edit(['dark' => 'Dd', $uk => ['ino', 'violet']], ['violet' => 'Vv', 'dark' => ''], ['violet', 'dark'])[$uk] === ['dark', 'ino'],

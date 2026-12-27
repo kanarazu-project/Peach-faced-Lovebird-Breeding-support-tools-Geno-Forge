@@ -285,6 +285,16 @@ const base = process.env.BASE, ng = [];
       await p.selectOption('#f_db_select', b); await p.selectOption('#m_db_select', kid); await calc();
       await p.waitForSelector('#calcKinship', { timeout: 15000 });
       must(/25\.00%/.test(await p.innerText('#calcKinship')), '父と娘の組の結果に、近い血縁だと出ない');
+      // 祖先の記録を直すと、出ている血縁の知らせも変わる
+      const linked = await p.evaluate(i => { const b = BirdDB.getBird(i), was = b.pedigree; BirdDB.updateBird(i, { pedigree: { ...was, sire: null } }); return was; }, kid);
+      await p.waitForSelector('#calcKinship', { state: 'detached', timeout: 10000 }).catch(() => must(false, '祖先を直しても、結果に出ている血縁の知らせが前のまま'));
+      await p.evaluate(([i, was]) => { BirdDB.updateBird(i, { pedigree: was }); }, [kid, linked]); await p.waitForSelector('#calcKinship', { timeout: 15000 });
+      // 相の印の無い記録（取り込んだファイルなど）でも、並べ方が決まっていなければ相の欄を出す
+      const [open, shut] = await p.evaluate(async () => { const w = Object.fromEntries(Object.entries(GENOTYPE_DATA.loci).map(([l, x]) => [l, Object.keys(x.genotypes).find(g => x.genotypes[g].wild)]));
+        const add = (name, g) => BirdDB.addBird({ name, sex: 'male', genotype: { ...w, ...g, unknown_loci: [] }, observed: { baseColor: 'green', source: 'input' } }).id; return [add('相なし', { ino: '+ino', cinnamon: '+cin' }), add('1座位', { ino: '+ino' })]; });
+      await p.selectOption('#f_db_select', open); await p.waitForFunction(() => getComputedStyle(document.getElementById('fatherPhaseUI')).display !== 'none', null, { timeout: 10000 }).catch(() => must(false, '相の決まっていない父を選んでも、相の欄が出ない'));
+      await p.selectOption('#f_db_select', shut); await p.waitForTimeout(500); must(!await p.isVisible('#fatherPhaseUI'), '1座位だけの父に、相の欄が出る');
+      await p.selectOption('#f_db_select', b);
       await p.goBack(); await p.waitForLoadState(); must(await stale() === 1, '別の組を計算して戻ると、古い結果の印が消える');
       await p.reload(); await p.selectOption('#f_db_select', b); await calc();
       await p.click('#modeBtnDemo'); await ready(p); await p.click('#modeBtnUser'); await ready(p);

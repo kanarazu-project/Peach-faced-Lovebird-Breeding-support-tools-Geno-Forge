@@ -1124,6 +1124,7 @@ function refreshDBSelectors() {
         if (plan) { plan.innerHTML = ''; plan.style.display = 'none'; }
         if (empty) empty.style.display = '';
         if (health) health.innerHTML = '';
+        showCalcKinship();   // 血縁は祖先の記録でも変わる
         checkCalcResult();   // 配合結果: DB から選んだ親の記録が変わったとき（ほかの個体の登録では、結果は古くならない）
     }
     resultsFor = now;
@@ -1246,13 +1247,15 @@ function setupCalcForms() {
             });
             if (key === 'calculate') { ['f', 'm'].forEach(toggleInputMode); updatePhaseUI(); }
         }
-        const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null, calculated = JSON.stringify(entries());
+        const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null;
+        // 相の欄は、父の記録の読みが届いてから出る（それまでは送らない）ので、出ているかではなく、選んである値で比べる
+        const asked = () => JSON.stringify([entries().filter(([name]) => name !== 'f_z_phase'), form.querySelector('[name="f_z_phase"]:checked')?.value]), calculated = asked();
         const parents = () => JSON.stringify([...document.querySelectorAll('#resultParents [data-bird]')].map(el => (el.dataset.bird ? BirdDB.getBird(el.dataset.bird)?.updatedAt || 'gone' : '')));
         // 計算したときの親の版。読み直し・言語の切り替えでも引き継ぐ（以前は開き直すと「いまの版」と比べ、古い結果の印が消えた）
         const query = new URLSearchParams(location.search); query.delete('lang');
         const versions = readSession(CALC_PARENTS), crossed = versions[query] || parents();
         if (ran === key && key === 'calculate' && !versions[query]) writeSession(CALC_PARENTS, { ...versions, [query]: crossed });
-        if (result) checkCalcResult = () => markStale(result, JSON.stringify(entries()) !== calculated || (key === 'calculate' && parents() !== crossed));
+        if (result) checkCalcResult = () => markStale(result, asked() !== calculated || (key === 'calculate' && parents() !== crossed));
         const changed = () => {
             writeSession(CALC_DRAFTS, { ...readSession(CALC_DRAFTS), [key]: entries() });
             if (result) checkCalcResult();
@@ -1282,11 +1285,16 @@ function setupCalcForms() {
 }
 
 /** 配合結果: 登録した2羽の組なら、近い血縁・健康の規則に掛かる組だと、子の割合の上で知らせる（以前は、全兄弟でもふつうの結果に見えた） */
+let kinshipAsked = 0;
 async function showCalcKinship() {
     const [sire, dam] = [...document.querySelectorAll('#resultParents [data-bird]')].map(el => el.dataset.bird && BirdDB.getBird(el.dataset.bird));
-    if (!sire || !dam) return;
+    const asked = ++kinshipAsked;
+    if (!sire || !dam) { document.getElementById('calcKinship')?.remove(); return; }
     let pair;
-    try { pair = await PairJudge.ask(sire, dam); } catch (e) { return; }   // 知らせだけなので、つながらなければ出さない（健康評価の画面で確かめられる）
+    try { pair = await PairJudge.ask(sire, dam); } catch (e) { pair = null; }   // 知らせだけなので、つながらなければ出さない（健康評価の画面で確かめられる）
+    if (asked !== kinshipAsked) return;   // あとから聞いた分がある
+    document.getElementById('calcKinship')?.remove();
+    if (!pair) return;
     const h = pair.health, items = [...h.blocks, ...h.warnings, ...h.risks];
     if (!items.length) return;
     const box = document.createElement('div');

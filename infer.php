@@ -38,10 +38,9 @@ try {
         // 各個体は記録のまま受ける（sex・phenotype・genotype・fromDB）。羽色から遺伝子型を補わない
         $bird = function ($b): array {
             $b = is_array($b) ? $b : [];
-            $ph = is_array($b['phenotype'] ?? null) ? $b['phenotype'] : ['baseColor' => (string)($b['phenotype'] ?? '')];
             return [
                 'sex' => (string)($b['sex'] ?? ''),
-                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName((string)($ph['baseColor'] ?? '')), 'darkness' => (string)($ph['darkness'] ?? '')],
+                'phenotype' => AgapornisLoci::observedInput($b['phenotype'] ?? null),
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
                 'fromDB' => !empty($b['fromDB']),
             ];
@@ -71,11 +70,9 @@ try {
     if ($action === 'form') {
         $rec = function ($b): ?array {
             if (!is_array($b)) return null;
-            $ph = is_array($b['observed'] ?? null) ? $b['observed'] : [];
-            $text = fn($v): string => is_string($v) ? $v : '';
             return [
-                'sex' => $text($b['sex'] ?? null),
-                'phenotype' => ['baseColor' => AgapornisLoci::colorKeyFromName($text($ph['baseColor'] ?? null)), 'darkness' => $text($ph['darkness'] ?? null)],
+                'sex' => is_string($b['sex'] ?? null) ? $b['sex'] : '',
+                'phenotype' => AgapornisLoci::observedInput($b['observed'] ?? null),
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
             ];
         };
@@ -169,31 +166,11 @@ try {
         $position = $bird['position'] ?? null;
         if (!is_string($position) || $position === '') continue;
         
-        // phenotypeを正規化
-        $phenotype = $bird['phenotype'] ?? [];
-        if (is_array($phenotype)) {
-            $normalizedPhenotype = [
-                'baseColor' => (string)($phenotype['baseColor'] ?? ''),
-                'eyeColor' => (string)($phenotype['eyeColor'] ?? ''),
-                'darkness' => (string)($phenotype['darkness'] ?? ''),
-            ];
-        } else {
-            // 文字列の場合（後方互換）
-            $normalizedPhenotype = [
-                'baseColor' => (string)$phenotype,
-                'eyeColor' => '',
-                'darkness' => '',
-            ];
-        }
-        
-        // 後方互換マッピング適用
-        $normalizedPhenotype['baseColor'] = AgapornisLoci::colorKeyFromName($normalizedPhenotype['baseColor']);
-        
         $birdData = [
             'fromDB' => !empty($bird['fromDB']),
             'sex' => $bird['sex'] ?? 'unknown',
             'name' => $bird['name'] ?? '',
-            'phenotype' => $normalizedPhenotype,
+            'phenotype' => $bird['phenotype'] ?? [],
             'genotype' => $bird['genotype'] ?? [],
             'tentativeGeno' => $bird['tentativeGeno'] ?? [],
         ];

@@ -716,12 +716,12 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   }
   check(moved > 70 && mutant > 45, `migrateBird: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
 }
-// 13b. 座位の欄とハプロタイプが食い違う記録は、取り込みでハプロタイプにそろえる（PHP は座位の欄を先に読むので、そろえないと画面ごとに結果が変わる）
+// 13b. 片方のアレルしか無いハプロタイプと食い違う座位は、取り込みで「不明」にする（野生型と書いた欄を信じると、変異を消す）
 {
   const wild = l => ctx.$G.wildGenotype(l, 'male'), split = (l, c) => ctx.$G.carrier(l, ctx.$G.colorGenotype(c, 'male')[l]);
   const conflict = { ino: wild('ino'), cinnamon: split('cinnamon', 'cinnamon_green'), parblue: wild('parblue'), Z_linked: { Z1: { ino: 'ino' }, Z2: {} }, phase_known: true };
   const moved = migrated({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
-  check(moved.ino === split('ino', 'lutino') && moved.cinnamon === wild('cinnamon') && moved.parblue === wild('parblue') && moved.opaline === undefined, `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
+  check(moved.unknown_loci.includes('ino') && !moved.Z_linked && moved.cinnamon === conflict.cinnamon && moved.parblue === wild('parblue'), `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
 }
 // 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える
 {
@@ -782,7 +782,7 @@ for (const [locus, l] of Object.entries(D.loci)) {
   // ハプロタイプだけの記録・旧い記録（登録画面の欄のキー）も読む
   const carrier = (l, colour) => ctx.$G.carrier(l, ctx.$G.colorGenotype(colour, 'male')[l]), cin = carrier('cinnamon', 'cinnamon_green');
   const al = ctx.$G.mutantAlleles('cinnamon', cin)[0];
-  check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: {} } }, 'male') === cin, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: {} } }, 'male')}（${cin}）`);
+  check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male') === cin, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male')}（${cin}）`);
   check(short({ cin }, 'male') === cin, `shortGenotype 旧い欄のキーの記録: ${short({ cin }, 'male')}（${cin}）`);
   // デモの全個体: WT と出るのは、読み取った全座位が野生型の個体だけ
   for (const b of DEMO) {
