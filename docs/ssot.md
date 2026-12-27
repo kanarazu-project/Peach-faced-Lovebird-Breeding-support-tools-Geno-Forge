@@ -60,6 +60,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 |---|---|---|
 | モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
 | 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
+| 祖先と親の名前 | その親自身の記録。個体の記録が保存するのは、自分の父母の番号と、手で書いた祖先だけ（`BirdDB._ownOnly`）。登録から消した個体の名前は `gone` | `getBird`・`getAllBirds` が、読むたびに親の記録からたどって付ける（`BirdDB._resolved`） |
 
 ## 2. JS・他の PHP に置いてよいもの
 
@@ -128,7 +129,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 
 連鎖する座位の、座位の欄とハプロタイプの食い違い → 登録と取り込みのとき、BirdRecord::alignLinkedLoci が座位の欄をハプロタイプにそろえる。
 
-血統欄の祖父母・曾祖父母 → 登録済みの親は、その親自身の記録が正本。子孫の欄はその写し（BirdDB.mergePedigree・_propagatePedigree が合わせる）。親の記録に無い祖先だけ、手で入力した値を持つ。
+血統欄の祖父母・曾祖父母 → 登録済みの個体の親は、その個体の記録が正本で、子孫は写しを持たない（上の「画面と記録の状態」）。
 
 breeding.js → 削除。定義に無い組み合わせの色名 → generateColorName だけが作る（画面へは BirdRecord::view）。ブラウザ用 JS テスト → scripts/browser-test。
 レースウィング → シナモンイノ（cinnamon ino）として色の定義に追加（ALBS に区分が無く AOC）。

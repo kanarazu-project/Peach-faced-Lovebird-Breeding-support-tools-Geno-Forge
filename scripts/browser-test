@@ -343,6 +343,20 @@ const base = process.env.BASE, ng = [];
       await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok');
       await pickFile(p, 'd.csv', 'name,sex,baseColor,birthDate\nX,male,aqua,2999-01-01\nY,male,aqua,0204-01-01\n');
       must(await p.evaluate(() => BirdDB.getAllBirds().filter(b => ['X', 'Y'].includes(b.name)).every(b => !b.birthDate)), 'CSV から、まだ来ていない日・古すぎる年が入る'); },
+    '祖先と親の名前は、親の記録から出す': async p => {
+      const g1 = await register(p, '祖A', 'male', 'green'), g2 = await register(p, '祖B', 'male', 'green'), f = await register(p, '父F', 'male', 'green', childOf(g1)), c = await register(p, '子C', 'male', 'green', childOf(f));
+      const see = () => p.evaluate(i => { const b = BirdDB.getBird(i); return [b.sire?.name, b.pedigree.sire_sire, b.pedigree.sire_sire_sire].join(); }, c), set = (i, u) => p.evaluate(([i, u]) => { BirdDB.updateBird(i, u); }, [i, u]);
+      const raw = () => p.evaluate(i => { const b = JSON.parse(localStorage.getItem(BirdDB.STORAGE_KEY)).birds.find(x => x.id === i); return JSON.stringify([b.sire, b.pedigree.sire_sire]); }, c);
+      must(await see() === `父F,${g1},` && await raw() === '[null,null]', '子の記録に、親の記録の写しを保存する: ' + await raw());
+      // 前の版が書いた写しがあっても、親の記録を直すと子に出る
+      await p.evaluate(([i, g]) => { const k = BirdDB.STORAGE_KEY, d = JSON.parse(localStorage.getItem(k)), b = d.birds.find(x => x.id === i); b.sire = { id: b.pedigree.sire, name: '古い名前', code: 'X' }; b.pedigree.sire_sire = g; localStorage.setItem(k, JSON.stringify(d)); }, [c, g1]);
+      await set(f, { name: '父G', sire: { id: g2 } }); must(await see() === `父G,${g2},`, '親の記録を直しても、子の祖父か父の名前が古いまま: ' + await see());
+      await set(f, { sire: null }); must(await see() === '父G,,', '親の記録から外した祖父が、子に残る: ' + await see());
+      // 登録画面で書いた曾祖父は、そのときの祖父の父。祖父が替わったら、別の個体の父として出さない
+      await set(f, { sire: { id: g1 } }); await p.click(`[data-id="${c}"] [data-act=edit]`); await p.click('#extendedPedigreeSection summary'); await p.fill('#pedigree_sire_sire_sire', '書いた曾祖父'); await submitBird(p); await p.waitForSelector('#birdModal', { state: 'hidden' });
+      must(await see() === `父G,${g1},書いた曾祖父`, '登録済みの祖父の先に書いた曾祖父が残らない: ' + await see());
+      await set(f, { sire: { id: g2 } }); must(await see() === `父G,${g2},`, '前の祖父の父を、替わった祖父の父として出す: ' + await see());
+      await p.evaluate(i => BirdDB.deleteBird(i), f); must(await see() === `父G,${g2},`, '父を消すと、分かっていた祖父か父の名前が消える: ' + await see()); },
     '控えの読み込みと、デモの控え': async p => {
       const g1 = await register(p, 'G1', 'male', 'green'), g2 = await register(p, 'G2', 'male', 'green'), f = await register(p, 'F', 'male', 'green', childOf(g1)), json = await saved(p, '[onclick="exportBirdDB()"]');
       await p.evaluate(([f, g]) => { BirdDB.updateBird(f, { sire: { id: g } }); }, [f, g2]); const c = await register(p, 'C', 'male', 'green', childOf(f));

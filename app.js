@@ -415,30 +415,30 @@ function ancestorFromEntry(text) {
     return found ? found.id : text.trim();
 }
 
-/** 登録画面の血統（父・母の欄と、祖父母・曾祖父母の欄）。祖父母以前は手で入力した個体か、登録済みの親の記録の写し */
+/** 登録画面で入力した血統（父・母の欄と、手で書いた祖父母・曾祖父母）。親の記録から出している欄（readOnly）は入力ではないので入れない */
 function formPedigree() {
     const pedigree = BirdDB.createEmptyPedigree();
     BirdDB.withSnapshot(() => Object.keys(pedigree).forEach(k => {
         const el = document.getElementById({ sire: 'birdSire', dam: 'birdDam' }[k] || 'pedigree_' + k);
-        if (!el) return;
+        if (!el || el.readOnly) return;
         if (k === 'sire' || k === 'dam') pedigree[k] = el.value || null;
         else pedigree[k] = el.dataset.id && el.value === el.dataset.shown ? el.dataset.id : ancestorFromEntry(el.value);
     }));
     return pedigree;
 }
 
-/** 登録画面に出ている血統（父・母を選び直したとき、前の親の記録から写した祖先を外すために持つ） */
+/** 登録画面に出ている血統（父・母を選び直したとき、前の親につながる、手で書いた祖先を外すために持つ） */
 let shownPedigree = null;
 
 /**
  * 祖父母・曾祖父母の欄を、保存済みの血統（stored）か、いま選んでいる父・母に合わせて書き直す。
- * 登録済みの親の記録にある祖先は、その記録の写しを出し、ここでは直せない（直すのは親の記録）
+ * 登録済みの親の記録にある祖先は、その記録から出し、ここでは直せない（直すのは親の記録）
  */
 function refreshPedigreeFields(stored) {
     const form = formPedigree();
     const base = stored ? { ...stored, sire: form.sire, dam: form.dam } : BirdDB.dropReplacedParent(form, shownPedigree);
     const merged = BirdDB.mergePedigree(base);
-    const derived = BirdDB.buildPedigreeFromParents(merged.sire, merged.dam);
+    const derived = BirdDB.recordedAncestors(merged);
     Object.keys(merged).filter(k => k !== 'sire' && k !== 'dam').forEach(k => {
         const el = document.getElementById('pedigree_' + k);
         if (!el) return;
@@ -704,7 +704,7 @@ async function saveBird(event) {
     const damId = document.getElementById('birdDam').value;
 
     // 親と祖先に、自分自身や自分の子孫を入れさせない
-    const pedigree = formPedigree(), loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
+    const pedigree = BirdDB.mergePedigree(formPedigree()), loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
     const birthDate = document.getElementById('birdBirthDate').value, stored = currentEditBirdId && BirdDB.getBird(currentEditBirdId), old = [];
     if (stored) for (let x; (x = BirdDB.pedigreeProblem(currentEditBirdId, stored.pedigree, stored.birthDate, old));) old.push(x.key);

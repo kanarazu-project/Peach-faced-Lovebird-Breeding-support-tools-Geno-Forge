@@ -112,7 +112,10 @@ hm-linked-locus-conflict	C16	bash scripts/js-check	genetics.php	        $this->a
 hm-family-unchanged	C23	bash scripts/browser-test --index	family.js	        const changed = name => !prev || now[name] !== shown[name];	        const changed = name => true;	開いて無変更で保存すると記録が変わる
 hm-family-child-sex	C23	bash scripts/browser-test --index	family.js	child: asRecord(at(c), at(c).sex)	child: asRecord(at(c), 'male')	生まれうるメスの子を拒む
 hm-family-target	C23	bash scripts/browser-test --index	family.js	            else if (t && Number(t[1]) > idx) this.targetPosition	            else if (false) this.targetPosition	推定対象が別の個体に替わる
-hm-pedigree-propagate	C23	bash scripts/browser-test --index	birds.js	            this._propagatePedigree(data.birds, id, oldPedigree, updates.pedigree);\n		子の写しが古いまま
+hm-pedigree-recorded	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	        return known || ((!under	        return ((!under	子の記録に、親の記録の写しを保存する
+hm-pedigree-copy	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	k.split('_'), byId) === p[k]) p[k] = null;	k.split('_'), byId) === p[k]) return;	子の記録に、親の記録の写しを保存する
+hm-pedigree-anchor	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	if (p[k] && !p[k + '_sire'] && !p[k + '_dam'] && this	if (p[k] && this	前の祖父の父を、替わった祖父の父として出す
+hm-pedigree-delete	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	.forEach(([b, all]) => { b.pedigree = all; });	;	分かっていた祖父か父の名前が消える
 hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            $confidence	$recorded = $this->written($l) ?? self::wild($l, $this->sex);\n            $confidence	血統書 デモ
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	const [alleles, confidence, source] = rows[locus];	const [, confidence, source] = rows[locus], alleles = '';	確定する遺伝子型
 hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
@@ -187,7 +190,7 @@ hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	
 hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	genetics.php	$calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex)	$calc->readRecord(['genotype' => $genotype, 'phenotype' => []], $sex)	交配計算の 25% と違う
 hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	p.probability >= 0.5 && !cautions.length	p.probability >= 0.5	「最適ペア」と勧める
 hm-ui-export-maps	C25	bash scripts/browser-test --flow '書き出しの名前'	birds.js	familyMaps: maps 	familyMaps: []	保存した家系図が入らない
-hm-ui-migrate-switch	C25	bash scripts/browser-test --flow '版の古い'	birds.js	        if (this._needsServer()) await (this.ready = this._prepare());	        if (mode === 'demo' && this._needsServer()) await (this.ready = this._prepare());	古い記録が直らない
+hm-ui-migrate-switch	C25	bash scripts/browser-test --flow '版の古い'	birds.js	        if (!this._needsServer()) return;\n        // 記録の用意	        if (mode !== 'demo' || !this._needsServer()) return;\n        // 記録の用意	古い記録が直らない
 hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '版の古い'	birds.js	return this.withSnapshot(() => {\n            for (const [field, id]	return (fn => fn())(() => {\n            for (const [field, id]	何度も読み直す
 hm-ui-fonts-block	C25	bash scripts/browser-test --flow '低い画面'	index.php	 media="print" onload="this.media='all'"		書体のサーバーが応えない
 hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.css	@keyframes tabIn { from { opacity: 0; } }	@keyframes tabIn { from { opacity: 0; transform: translateY(400px); } }	画面の外に出る
