@@ -4956,6 +4956,7 @@ if ($runTests) {
         };
         $all = fn(string $want, string $l, array $g, string $sex = 'male') => array_diff($asked($l, $g, $sex), [$want]) === [];
         $calc = fn(array $g) => (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode($g), 'f_db_baseColor' => 'green', 'm_mode' => 'genotype']);
+        $fixed = fn(array $g, string $sex = 'male') => json_decode(json_encode((new BirdRecord(['sex' => $sex, 'genotype' => $g + [$uk => []], 'observed' => ['baseColor' => 'green', 'source' => 'input']]))->migrate()->record()), true)['genotype'];
         $partial = (new BirdRecord(['sex' => 'male', 'genotype' => ['Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => []], $uk => []], 'observed' => ['baseColor' => 'green', 'source' => 'input']]))->migrate();
         $kept = json_decode(json_encode($partial->record()), true)['genotype'];
         return $bad([
@@ -4977,6 +4978,16 @@ if ($runTests) {
                 $r = fn(array $g) => ((array)(new BirdRecord(['sex' => 'male', 'genotype' => $g + [$uk => []], 'observed' => []]))->migrate()->record()['genotype'])[$uk];
                 return $r(['ino' => '++', 'cinnamon' => '+cin', 'Z_linked' => ['Z1' => ['ino' => 'ino', 'cinnamon' => 'cin'], 'Z2' => []]]) === ['ino'] && $r(['ino' => 'inoW', 'Z_linked' => ['Z1' => ['ino' => 'ino'] + $zw, 'Z2' => null]]) === ['cinnamon', 'ino', 'opaline'];
             })(),
+            'メスの Z は1本: 2本目が書かれていても捨てる' => (function () use ($fixed, $zw) {
+                $g = $fixed(['Z_linked' => ['Z1' => ['ino' => 'ino'] + $zw, 'Z2' => $zw]], 'female');
+                return $g['Z_linked']['Z2'] === null && $g['Z_linked']['Z1']['ino'] === 'ino';
+            })(),
+            '組を外しても、両方のアレルが読めた座位は欄に残す' => ($fixed(['Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => ['ino' => 'ino']]])['ino'] ?? null) === 'inoino',
+            '配合計算の欄名の値は、座位の欄へ移す' => (function () use ($fixed) {
+                $g = $fixed(['vio' => 'Vv', 'cin' => 'cincin']);
+                return [$g['violet'] ?? null, $g['cinnamon'] ?? null] === ['Vv', 'cincin'] && !isset($g['vio']) && !isset($g['cin']);
+            })(),
+            'ほかの組に書かれた座位は読まない' => GeneticsCalculator::recordLocusGenotype(['autosomal_1' => ['chr1' => ['ino' => 'ino'], 'chr2' => ['ino' => 'ino']], 'ino' => '+ino'], 'ino', 'male') === '+ino',
             '片方のアレルしか無い組は、不明にして外す（配合計算が止まらない）' => !isset($kept['Z_linked']) && in_array('ino', $kept[$uk], true) && isset($calc($kept)['phenotype']) && $partial->migrate()->record() == $partial->record(),
         ]);
     });
