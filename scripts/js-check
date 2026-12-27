@@ -733,6 +733,10 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const conflict = { ino: wild('ino'), cinnamon: split('cinnamon', 'cinnamon_green'), parblue: wild('parblue'), Z_linked: { Z1: { ino: 'ino' }, Z2: {} }, phase_known: true };
   const moved = migrated({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
   check(moved.unknown_loci.includes('ino') && !moved.Z_linked && moved.cinnamon === conflict.cinnamon && moved.parblue === wild('parblue'), `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
+  // 両方のアレルがそろったハプロタイプと食い違う欄は、取り込みでハプロタイプの値に揃える（1つの記録に、2通りの遺伝子型を残さない）
+  const full = { ...conflict, cinnamon: wild('cinnamon'), Z_linked: { Z1: { cinnamon: '+', ino: 'ino', opaline: '+' }, Z2: { cinnamon: '+', ino: '+', opaline: '+' } } };
+  const kept = migrated({ id: 'y', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(full)) }).genotype;
+  check(!!kept.Z_linked && kept.ino === split('ino', 'lutino') && kept.cinnamon === wild('cinnamon'), `食い違う記録の取り込み（欄を揃える）: ${JSON.stringify(kept)}`);
 }
 // 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える
 {
