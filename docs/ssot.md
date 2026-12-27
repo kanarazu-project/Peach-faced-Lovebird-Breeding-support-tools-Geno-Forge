@@ -52,6 +52,15 @@ genetics.php（正本）
 | health | 健康と近交の規則（AgapornisLoci::HEALTH_RULES: 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ）。判定は PHP（PairEvaluator）。JS は表示の色分けと説明の数字だけを GenoData.health() で引く | genetics.php, planner.js |
 | darknessByDark | ダーク因子の遺伝子型 → 濃さ欄の値 | birds.js |
 
+### 画面と記録の状態
+
+SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当てる。状態ごとに持ち主を1つ決め、ほかの所は持ち主に聞く。写しを持って、あとから合わせる作りにするな。
+
+| 状態 | 持ち主（正本） | 使う側 |
+|---|---|---|
+| モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
+| 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
+
 ## 2. JS・他の PHP に置いてよいもの
 
 - 描画、入力の受け取り、表引き、座位名・アレル名での問い合わせ（`GenoData.dose('dark', g)` など）。

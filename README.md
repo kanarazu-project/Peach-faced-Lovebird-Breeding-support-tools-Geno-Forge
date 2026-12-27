@@ -146,7 +146,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,183 lines)
+### File List (18 files, 31,165 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -154,13 +154,13 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | style.css | 2,912 | All styles |
 | debug_test.php | 5,470 | Debug test suite |
 | index.php | 1,986 | Main UI + JS constant injection |
-| birds.js | 2,326 | Bird DB + 72 demo specimens |
+| birds.js | 2,315 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 2,496 | PathFinder i18n (11 languages) |
 | planner.js | 586 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,081 | README i18n (11 languages) |
-| family.js | 1,646 | Family tree UI + Auto Populate |
+| family.js | 1,638 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,072 | Guardian i18n (11 languages) |
-| app.js | 1,387 | Main application logic |
+| app.js | 1,388 | Main application logic |
 | pedigree.js | 485 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
 | readme.php | 391 | README page |

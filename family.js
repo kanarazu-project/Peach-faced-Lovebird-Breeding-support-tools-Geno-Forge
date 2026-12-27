@@ -155,7 +155,8 @@ function fmT(key) {
 }
 
 const FamilyMap = {
-    demoMode: false,
+    /** デモの登録を見ているか。正本は BirdDB のモードで、ここには写しを持たない */
+    get demoMode() { return BirdDB.getMode() === 'demo'; },
     familyMode: 'plan',
     readOnly: false,  // v7.3.18: Planner出力からの表示時は true
     currentDemoFamily: 'C',  // v7.3.22: 現在読み込んでいるデモ家系図 (A/B/C)
@@ -319,7 +320,7 @@ const FamilyMap = {
     },
 
     init() {
-        this.demoMode = typeof BirdDB !== 'undefined' && !!BirdDB.getMode && BirdDB.getMode() === 'demo';
+        BirdDB.onMode({ leave: () => this.leaveMode(), enter: () => this.enterMode() });
         if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty() && BirdDB.getAllBirds().length) this.loadDemoPedigree();
         this.renderUI();
         this.loadSavedMaps();
@@ -339,7 +340,7 @@ const FamilyMap = {
     _held: {},   // 保存容量がいっぱいで書けなかった控え。このページを開いている間だけ残す（以前は、計画を見て戻る・モードの往復で、作業が消えた）
     _keepWork() {
         if (this.readOnly) return;   // 繁殖計画の表示は、利用者の家系図ではない
-        const mode = this.demoMode ? 'demo' : 'user', work = { version: BirdDB.VERSION, data: this.data, targetPosition: this.targetPosition,
+        const mode = BirdDB.getMode(), work = { version: BirdDB.VERSION, data: this.data, targetPosition: this.targetPosition,
             familyMode: this.familyMode, demoFamily: this.currentDemoFamily, clean: this._clean };
         try {
             const now = JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]);
@@ -366,7 +367,7 @@ const FamilyMap = {
 
     _restoreWork() {
         let work;
-        const mode = this.demoMode ? 'demo' : 'user';
+        const mode = BirdDB.getMode();
         try { work = this._held[mode] || JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { return false; }
         if (!work || !work.data || !Array.isArray(work.data.offspring)) return false;
         if (this.demoMode && work.version !== BirdDB.VERSION) return false;   // デモは版が変わったら作り直す
@@ -408,7 +409,6 @@ const FamilyMap = {
 
                 this.data = state.data;
                 this.targetPosition = state.targetPosition;
-                this.demoMode = state.demoMode || false;
                 this.familyMode = state.familyMode || 'plan';
                 localStorage.removeItem('familyMapBeforeInfer');
                 console.log('[FamilyMap] State restored from cache');
@@ -420,8 +420,6 @@ const FamilyMap = {
         }
         return false;
     },
-
-    toggleMode() { this.setDemoMode(!this.demoMode); },
 
     /**
      * v3.7: デモ用プリセット家系図をロード
@@ -567,21 +565,15 @@ const FamilyMap = {
         console.log('[FamilyMap] All data cleared');
     },
 
-    /** モード（デモ・自分の登録）が替わったとき: それぞれの作業中の家系図に切り替える */
-    onModeChange(newMode) {
-        this._keepWork();
+    /** モード（デモ・自分の登録）が替わる前に、いまのモードの作業を控える（BirdDB.onMode） */
+    leaveMode() { this._keepWork(); },
+
+    /** モードが替わったあとに、そのモードの作業中の家系図を開く */
+    enterMode() {
         this.clearAllData();
         this.familyMode = this.FAMILY_MODES.PLAN;
-        this.demoMode = newMode === 'demo';
-        if (!this._restoreWork() && this.demoMode) this.loadDemoPedigree();
+        if (!this._restoreWork() && this.demoMode && BirdDB.getAllBirds().length) this.loadDemoPedigree();
         this.renderUI();
-    },
-
-    async setDemoMode(isDemo) {
-        if (this.demoMode === isDemo) return;
-        const newMode = isDemo ? 'demo' : 'user';
-        await BirdDB.setModeFromFamilyMap(newMode);
-        if (BirdDB.getMode() === newMode) this.onModeChange(newMode);
     },
 
     renderUI() {

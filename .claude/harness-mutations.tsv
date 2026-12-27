@@ -255,3 +255,5 @@ hm-ui-announce-each	C25	bash scripts/browser-test --flow '登録の変更が一�
 hm-ui-announce-open-form	C25	bash scripts/browser-test --flow '登録の変更が一覧'	app.js	    if (!selectorsWait) refreshDBSelectors();	    refreshDBSelectors();	登録画面を開いている間に
 hm-ui-announce-close	C25	bash scripts/browser-test --flow '登録の変更が一覧'	app.js	if (selectorsWait) redrawBirds();		登録画面を閉じたのに、画面が古い
 hm-redraw-by-hand	C25	bash scripts/rule-lint	app.js	    showToast(t('deleted'), 'success');\n	    showToast(t('deleted'), 'success');\n    refreshBirdList();\n	\[js-redraw-one-place\]
+hm-mode-copy	C25	bash scripts/rule-lint	family.js	    get demoMode() { return BirdDB.getMode() === 'demo'; },	    demoMode: false,	\[js-mode-one-owner\]
+hm-ui-mode-enter	C25	bash scripts/browser-test --flow '家系図の作業'	birds.js	        this._modeListeners.forEach(l => l.enter());\n		デモに切り替えても自分の家系図のまま

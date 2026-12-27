@@ -55,31 +55,20 @@ const BirdDB = {
         }
 
         if (mode === this._currentMode) return;   // いまのモードをもう一度押した: 結果や作業を消さない
-        if (!await this._switchTo(mode)) return;
-
-        // v7.3.20: FamilyMapにモード変更を通知（キャッシュクリア）
-        if (typeof FamilyMap !== 'undefined' && FamilyMap.onModeChange) {
-            FamilyMap.onModeChange(mode);
-        }
-
-        console.log('[BirdDB] Mode switched to:', mode);
-    },
-
-    /** モードを替え、記録の用意（デモの作成・旧い記録の移行）を待つ。待つ間に別のモードへ替わったら false */
-    async _switchTo(mode) {
+        // モードの正本は、ここ（_currentMode）だけ。モードごとの作業を持つ画面は、替わる前に控え（leave）、替わったあとに開く（enter）
+        this._modeListeners.forEach(l => l.leave());
         this._currentMode = mode;
         this._rememberMode(mode);
         this.updateModeUI();
-        if (this._needsServer()) await (this.ready = this._prepare());   // 用意が済んでいれば、待たずに進む
-        if (this._currentMode !== mode) return false;
+        this._modeListeners.forEach(l => l.enter());
         this._announce();
-        return true;
+        if (!this._needsServer()) return;
+        // 記録の用意（デモの作成・旧い記録の移行）を待つ。待つ間に別のモードへ替わったら、そちらに任せる
+        await (this.ready = this._prepare());
+        if (this._currentMode === mode && typeof recordsRead === 'function') recordsRead(true);
     },
-
-    async setModeFromFamilyMap(mode) {
-        if (mode !== 'demo' && mode !== 'user') return;
-        if (!await this._switchTo(mode)) return;
-    },
+    _modeListeners: [],
+    onMode(listener) { this._modeListeners.push(listener); },
 
     updateModeUI() {
         const demoBtn = document.getElementById('modeBtnDemo');

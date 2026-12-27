@@ -890,7 +890,8 @@ function exportBirdDB() {
 async function resetDemo() {
     if (!await customConfirm(t('demo_reset_confirm'))) return;
     if (!await BirdDB.resetDemoData()) return;
-    if (typeof FamilyMap !== 'undefined' && FamilyMap.onModeChange) FamilyMap.onModeChange('demo');
+    FamilyMap.leaveMode();
+    FamilyMap.enterMode();
 }
 
 /** 個体の読み込み（JSON・CSV）。文字コードは UTF-8 で読めなければ、Excel が使う地域の文字コードで読む */
