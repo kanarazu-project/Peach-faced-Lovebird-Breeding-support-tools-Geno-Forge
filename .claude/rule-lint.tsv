@@ -24,9 +24,9 @@ ci-verify-weekly	require	.github/workflows/verify.yml	^\s+schedule:\n\s+- cron: 
 ci-browser-required	require	.github/workflows/verify.yml	^\s+BROWSER_TEST_REQUIRED: "1"\s*$
 ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main\]
 # 重い検査（検査の効き目・手書きの誤り・機械的な誤りの全数）は、週1回の CI が走らせる。push ごとには走らせない（2026-12-26）
-ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/4\s*$
+ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/20\s*$
 # 組の数（--shard の /4）と matrix の組の一覧（1〜4）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
-ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2, 3, 4\]\s*$
+ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$
 ci-mutation-weekly	require	.github/workflows/mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
 ci-heavy-not-on-push	forbid	.github/workflows/*mutation.yml	^\s+(push|pull_request):
 # 検証入口と CI では、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
@@ -75,9 +75,9 @@ ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: 
 # 機械的に作った誤り（scripts/auto-mutation。核契約 H20）: 検証入口は台帳の照合を呼び、CI は週1回、全数を分割で走らせる
 agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$
 ci-auto-mutation-weekly	require	.github/workflows/auto-mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
-ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/10\s*$
-# 組の数（--shard の /10）と matrix の組の一覧（1〜10）を揃える
-ci-auto-mutation-shards	require	.github/workflows/auto-mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10\]\s*$
+ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/20\s*$
+# 組の数（--shard の /20）と matrix の組の一覧（1〜20）を揃える
+ci-auto-mutation-shards	require	.github/workflows/auto-mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$
 # 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）
 ci-fresh-on-push	require	.github/workflows/fresh-seeds.yml	^\s+push:\n\s+branches: \[main\]
 ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ref-check --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$

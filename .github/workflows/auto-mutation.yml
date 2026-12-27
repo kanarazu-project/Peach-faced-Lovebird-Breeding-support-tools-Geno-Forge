@@ -1,8 +1,9 @@
 # 機械的に作った誤り（scripts/auto-mutation）。演算子・定数を 1 か所書き換えた誤りを genetics.php に入れ、検査が落とすかを見る。
 # 手書きの誤り（mutation.yml）は、書いた人が思いついた箇所にしか置かれない。こちらは全箇所から作る。
 # すり抜けた誤りが台帳（.claude/auto-mutants.tsv）に分類されていなければ NG。
-# 全数（約 1,200 個。計算機で合計約 11 時間分）を、週1回と手動（workflow_dispatch）で、10 のジョブに分けて並行に走らせる。
-# genetics.php を変えたら、main へ入れる前に手元で、変えたクラスの誤りを当てる（bash scripts/auto-mutation --changed origin/main）。
+# 全数（約 1,200 個。計算機で合計約 11 時間分）を、週1回と手動（workflow_dispatch）で、20 のジョブに分けて並行に走らせる
+# （公開リポジトリの標準の計算機は無料で、同時に動かせる数は無料プランで 20。docs.github.com の billing・limits で 2026-12-27 に確認）。
+# genetics.php を変えたら、main へ入れる前に、作業ブランチでこれを手動で走らせる（手元なら bash scripts/auto-mutation --changed origin/main）。
 # 2026-12-26 まで、push ごとの標本 40 個と、genetics.php を変えた push ごとの全数を走らせていた。
 name: auto-mutation
 
@@ -21,8 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    name: auto-mutation all (${{ matrix.shard }}/10)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    name: auto-mutation all (${{ matrix.shard }}/20)
     steps:
       - uses: actions/checkout@v5
       - name: Tool versions
@@ -31,4 +32,4 @@ jobs:
           node -v
           python3 --version
       - name: scripts/auto-mutation --all
-        run: bash scripts/auto-mutation --all -j 4 --shard ${{ matrix.shard }}/10
+        run: bash scripts/auto-mutation --all -j 4 --shard ${{ matrix.shard }}/20
