@@ -6,6 +6,8 @@
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
 js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]
 js-health-numbers	forbid	*.js	\b0\.(25|125|0625)\b|\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]
+# 登録を変えた側から、一覧・選ぶ欄を描き直さない（呼び忘れた画面が古いまま残る）。BirdDB の知らせ（changed → onChange）を受けた redrawBirds だけが描く。2026-12-27
+js-redraw-one-place	forbid	*.js	^(?!.*selectorsWait)(?!function ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revision = 
 inject-recombination	require	index.php	const RECOMBINATION_RATES = <\?= json_encode\(AgapornisLoci::RECOMBINATION_RATES\) \?>
 inject-pedigree-data	require	index.php	const PEDIGREE_DATA = <\?= json_encode\(GenotypeEstimator::pedigreeData\(\)\) \?>
 inject-genotype-data	require	index.php	const GENOTYPE_DATA = <\?= json_encode\(AgapornisLoci::genotypeData\(\)\) \?>

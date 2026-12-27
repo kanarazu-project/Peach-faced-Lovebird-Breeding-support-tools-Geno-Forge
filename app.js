@@ -52,8 +52,7 @@ function showTab(tabId, fromHistory = false) {
     if (!fromHistory) setTimeout(() => tab.scrollIntoView({ behavior: smooth(), block: 'start' }), 50);
     if (tabId === 'family' && typeof FamilyMap !== 'undefined' && FamilyMap.showStale) FamilyMap.showStale();
     if (tabId === 'birddb') {
-        refreshBirdList();
-        refreshDBSelectors();
+        redrawBirds();
     }
 }
 
@@ -243,6 +242,16 @@ function refreshBirdList() {
         lineageSelect.value = stats.lineages.includes(currentVal) ? currentVal : '';
     }
     filterBirds();
+}
+
+/**
+ * 登録した個体の出ているところ（一覧・選ぶ欄）を描き直す。登録が変わると BirdDB.onChange から呼ばれるので、登録を変えた側では呼ばない。
+ * 登録画面を開いている間は、選ぶ欄を触らずに待たせ、閉じたときに描く（closeBirdForm）
+ */
+let selectorsWait = false;
+function redrawBirds() {
+    selectorsWait = !!document.querySelector('#birdModal.active'); refreshBirdList();
+    if (!selectorsWait) refreshDBSelectors();
 }
 
 /** 検索・性別・系統の欄に合う個体のカードを出す */
@@ -482,7 +491,7 @@ function closeBirdForm() {
     currentEditBirdId = null;
     phaseAsk++;
     formOpened++;
-    refreshDBSelectors();   // 開いている間に別のタブで変わった登録を、選ぶ欄と結果に反映する
+    if (selectorsWait) redrawBirds();   // 開いている間に変わった登録（別のタブなど）を、選ぶ欄と結果に反映する
 }
 
 /** 直してほしい血統の欄を開き、そこへ動かす */
@@ -767,15 +776,12 @@ async function saveBird(event) {
     showToast(t(editing ? 'updated' : 'registered'), 'success');
     
     closeBirdForm();
-    refreshBirdList();
-    refreshDBSelectors();
 }
 
 /** 一覧に出ているが、もう登録に無い個体（別のタブで消した）を押したとき */
 function birdGone() {
     showToast(t('bird_not_found'), 'error');
-    refreshBirdList();
-    refreshDBSelectors();
+    BirdDB.changed();
 }
 
 function editBird(id) {
@@ -792,8 +798,6 @@ async function deleteBird(id) {
     if (!BirdDB.getBird(id)) { birdGone(); return; }   // 聞いている間に、別のタブで消された
     if (!BirdDB.deleteBird(id)) return;
     showToast(t('deleted'), 'success');
-    refreshBirdList();
-    refreshDBSelectors();
 }
 
 // ========================================
@@ -913,7 +917,6 @@ async function importBirdDB(input) {
     const added = result.count;
     let left = result.existing || 0, failed = '';
     if (result.changed) {
-        refreshBirdList();
         if (await customConfirm(t('import_changed').replace('{n}', result.changed).replace('{names}', () => result.changedNames.slice(0, 5).join(', ') + (result.changed > 5 ? '…' : ''))
             + (result.newer ? '\n' + t('import_newer').replace('{n}', result.newer) : ''))) {
             const replaced = await whileAsking(BirdDB.importJSON(text, 'update'));
@@ -932,8 +935,6 @@ async function importBirdDB(input) {
     if (unreadable.length) notes.push(t('import_unreadable').replace('{birds}', () => rows(unreadable)));
     if (badDates.length) notes.push(t('import_bad_dates').replace('{rows}', rows(badDates)));
     showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || skipped.length || badDates.length || unreadable.length ? 'error' : notes.length ? 'info' : 'success');
-    refreshBirdList();
-    refreshDBSelectors();
 }
 
 /** 表計算ソフトが式として読む値（= + - @ で始まる）の前に付ける印。読み込むときに外す（birds.js の importCSV） */
@@ -1084,8 +1085,7 @@ function downloadImportTemplate(format) {
 // ========================================
 /** サーバーが読んだ記録（定義に無い羽色の名前・デモの個体・移行した記録）が届いた: 個体の出ているところを描き直す */
 function recordsRead(prepared = false) {
-    refreshBirdList();
-    refreshDBSelectors();
+    redrawBirds();
     if (typeof FamilyMap === 'undefined' || !document.getElementById('familyMapContainer')) return;
     // デモの個体を作り終えたときだけ、何も置いていない家系図にデモの家系を出す（祖先だけ残した作業は替えない）
     if (prepared && FamilyMap.demoMode && !Object.values(FamilyMap.data).flat().some(Boolean)) { FamilyMap.loadDemoPedigree(); return; }
@@ -1351,8 +1351,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // 計画のあとで目標を替えた: 下の計画は前の目標のものだと示す
     const goal = document.getElementById('plannerTarget'), plan = document.getElementById('plannerResult');
     if (goal && plan) goal.addEventListener('change', () => markStale(plan, !!plan.querySelector('.output-header') && plan.dataset.target !== goal.value));
-    refreshBirdList();
-    refreshDBSelectors();
+    BirdDB.onChange(redrawBirds);
+    redrawBirds();
     if (typeof updatePhaseUI === 'function') updatePhaseUI();
     setupCalcForms();
     carryOverLanguage();
@@ -1364,9 +1364,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // 言語の切り替え: いまの画面・計算結果のまま、言語だけを替える
     document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
     // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）
-    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); if (!document.querySelector('#birdModal.active')) refreshDBSelectors(); FamilyMap.showStale(); } });
+    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB.changed(); FamilyMap.showStale(); } });
     // 「戻る」でブラウザが前の画面をそのまま復元したとき: 保存データを読み直す
-    window.addEventListener('pageshow', e => { if (e.persisted) { BirdDB._revision = (BirdDB._revision || 0) + 1; refreshBirdList(); refreshDBSelectors(); FamilyMap.reread(); } });
+    window.addEventListener('pageshow', e => { if (e.persisted) { BirdDB.changed(); FamilyMap.reread(); } });
     // 入力の途中でページを離れるとき: ブラウザの確認を出す
     window.addEventListener('beforeunload', e => { if ([...document.querySelectorAll('.modal.active')].some(m => m._edited)) e.preventDefault(); });
     // 保存できないブラウザ: 入力を始める前に、消えない形で伝える

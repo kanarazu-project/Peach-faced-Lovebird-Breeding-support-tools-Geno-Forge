@@ -250,3 +250,8 @@ hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php
 hm-ui-notation-family	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML)	''	推論の結果に、記号の見方が無い
 hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}	return `⛔ ${this._t('health_danger', 'Danger')}	3世代続けても
 hm-ui-cert-symbols	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	flatMap(g => g.split('/')))].filter(a => symbols[a])	flatMap(g => g.split('/')))].filter(a => false)	血統書の記号に、読み方が無い
+hm-ui-no-announce	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	            this.changed();\n	            this._revision = (this._revision || 0) + 1;\n	個体を足したのに、画面が古い
+hm-ui-announce-each	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	if (this._announcing) return;		描き直しが1回にまとまらない
+hm-ui-announce-open-form	C25	bash scripts/browser-test --flow '登録の変更が一覧'	app.js	    if (!selectorsWait) refreshDBSelectors();	    refreshDBSelectors();	登録画面を開いている間に
+hm-ui-announce-close	C25	bash scripts/browser-test --flow '登録の変更が一覧'	app.js	if (selectorsWait) redrawBirds();		登録画面を閉じたのに、画面が古い
+hm-redraw-by-hand	C25	bash scripts/rule-lint	app.js	    showToast(t('deleted'), 'success');\n	    showToast(t('deleted'), 'success');\n    refreshBirdList();\n	\[js-redraw-one-place\]

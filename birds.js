@@ -57,10 +57,6 @@ const BirdDB = {
         if (mode === this._currentMode) return;   // いまのモードをもう一度押した: 結果や作業を消さない
         if (!await this._switchTo(mode)) return;
 
-        if (typeof refreshBirdList === 'function') refreshBirdList();
-        if (typeof refreshDBSelectors === 'function') refreshDBSelectors();
-        if (typeof refreshHealthSelectors === 'function') refreshHealthSelectors();
-
         // v7.3.20: FamilyMapにモード変更を通知（キャッシュクリア）
         if (typeof FamilyMap !== 'undefined' && FamilyMap.onModeChange) {
             FamilyMap.onModeChange(mode);
@@ -75,15 +71,14 @@ const BirdDB = {
         this._rememberMode(mode);
         this.updateModeUI();
         if (this._needsServer()) await (this.ready = this._prepare());   // 用意が済んでいれば、待たずに進む
-        return this._currentMode === mode;
+        if (this._currentMode !== mode) return false;
+        this._announce();
+        return true;
     },
 
     async setModeFromFamilyMap(mode) {
         if (mode !== 'demo' && mode !== 'user') return;
         if (!await this._switchTo(mode)) return;
-        if (typeof refreshBirdList === 'function') refreshBirdList();
-        if (typeof refreshDBSelectors === 'function') refreshDBSelectors();
-        if (typeof refreshHealthSelectors === 'function') refreshHealthSelectors();
     },
 
     updateModeUI() {
@@ -1720,12 +1715,29 @@ const BirdDB = {
         } catch (e) { console.error('BirdDB: could not keep the unreadable data:', e); }
     },
 
+    // ── 登録が変わったことの知らせ ── 登録を変える側は画面を描き直さない。保存すると、ここから画面（onChange で受ける側）へ届く
+    _listeners: [],
+    onChange(redraw) { this._listeners.push(redraw); },
+
+    /** 登録の中身が変わった。このタブの保存は _store が呼ぶ。別のタブの変更と、ページの復元は app.js が呼ぶ */
+    changed() {
+        this._revision = (this._revision || 0) + 1;   // 計画・健康評価の結果が、いまの登録と合っているかの目印
+        this._announce();
+    },
+
+    /** 画面へ知らせる。続けて何度変わっても、いまの処理が終わったあとに1回にまとめる */
+    _announce() {
+        if (this._announcing) return;
+        this._announcing = true;
+        Promise.resolve().then(() => { this._announcing = false; this._listeners.forEach(redraw => redraw()); });
+    },
+
     save(data) { return this._store(this.STORAGE_KEY, data); },
 
     _store(key, data) {
         try {
             localStorage.setItem(key, JSON.stringify(data));
-            this._revision = (this._revision || 0) + 1;   // 計画・健康評価の結果が、いまの登録と合っているかの目印
+            this.changed();
             return true;
         } catch (e) {
             console.error('BirdDB save error:', e);
@@ -2294,8 +2306,6 @@ const BirdDB = {
         let birds;
         try { birds = await (this.ready = whileAsking(this.demoBirds())); } catch (e) { showToast(T.server_unreachable, 'error'); return false; }
         this._store(this.STORAGE_KEY_DEMO, { version: this.VERSION, birds, breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
-        refreshBirdList();
-        refreshDBSelectors();
         return true;
     },
 
