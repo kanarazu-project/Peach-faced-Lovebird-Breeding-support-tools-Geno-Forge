@@ -12,9 +12,9 @@ const BreedingPlanner = {
     get INBREEDING_THRESHOLD() { return GenoData.health().inbreeding.high; },
     
     // SSOT: 繁殖計画の目標（必要な遺伝子型・世代数・難易度・近交制限）は genetics.php が色の定義から作る
-    // （AgapornisLoci::genotypeData()['targets']。index.php が GENOTYPE_DATA として注入）
+    // （PathFinder::targets()。index.php が PLAN_TARGETS として注入）
     get TARGET_REQUIREMENTS() {
-        return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA.targets : {};
+        return (typeof PLAN_TARGETS !== 'undefined') ? PLAN_TARGETS : {};
     },
 
     /**

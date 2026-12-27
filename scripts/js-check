@@ -3,7 +3,7 @@
 # 組の評価（PairEvaluator）と繁殖計画（BreedingPlan）は PHP にだけある。検査の間 PHP を1つ動かしておき、infer.php と同じ計算を1件ずつ聞く。
 #   1. BirdRecord    全色 × オス/メスで、色の定義の遺伝子型から同じ色キーが返る
 #   2. PairEvaluator: INO の系統の呼び名が、パーブルーごとに GENOTYPE_DATA.inoTypes と一致し、guardian.js がその色名で知らせる
-#   3. planner.js  TARGET_REQUIREMENTS が GENOTYPE_DATA.targets そのものである
+#   3. planner.js  TARGET_REQUIREMENTS が PLAN_TARGETS そのものである
 #   4. genodata.js 全座位の全表記で、canonical / isWild / wildGenotype が PHP の表と一致する
 #   7. BreedingPlan  連鎖する組: 親のハプロタイプ（cis / trans）からの確率が PHP の calculateOffspring と一致し、相が不明なら cis と trans の平均になる
 #   8. 登録画面の相（genetics.php の BirdForm）と記録の移行（BirdRecord::migrate）: 選んだ相・旧い cis/trans の指定がハプロタイプに入り、
@@ -29,7 +29,7 @@ command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1;
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
 php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(["APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(), "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
-  "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
+  "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "PLAN_TARGETS" => PathFinder::targets(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
     foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach (["male", "female"] as $sex) foreach (["none", "sf", "df", "unknown"] as $dk)
@@ -249,7 +249,7 @@ for (const [pb, color] of D.inoTypes) {
   check(codes(healthOf(only('male'), only('female')).blocks) === 'pallid:lineage_exceeded', '健康の規則: 羽色だけで登録したパリッドどうしの上限が効かない');
   check(['f_moderate', 'f_high', 'f_critical', 'general_limit', 'double_factor', 'lineage_limit', 'lineage_exceeded'].every(c => seen.has(c)), `健康の文: 照合した符号が足りない（${[...seen]}）`);
 }
-check(ctx.$P.TARGET_REQUIREMENTS === D.targets, 'planner.TARGET_REQUIREMENTS is not GENOTYPE_DATA.targets');
+check(ctx.$P.TARGET_REQUIREMENTS === consts.PLAN_TARGETS, 'planner.TARGET_REQUIREMENTS is not PLAN_TARGETS');
 for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {
   const bird = (c, sex) => ({ sex, genotype: ctx.$G.colorGenotype(c, sex) });
   const got = two(bird(mc, 'male'), bird(fc, 'female'), target).mean;
@@ -337,7 +337,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const verify = async (title, records, targetKey) => {
     B.getAllBirds = () => records; B.getBird = id => records.find(b => b.id === id) || null;
     const stock = records.map(seenView), viewOf = b => stock[records.indexOf(b)];
-    const target = D.targets[targetKey], plan = await P.planMultiGeneration(targetKey);
+    const target = consts.PLAN_TARGETS[targetKey], plan = await P.planMultiGeneration(targetKey);
     const males = records.filter(b => b.sex === 'male'), females = records.filter(b => b.sex === 'female');
     const best = Math.max(0, ...males.flatMap(m => females.map(f => crossed(m, f, targetKey))));
     if (plan.error) { check(plan.generations === undefined, `${title}: 誤りの返り値に計画が載っている`); return null; }
@@ -375,12 +375,12 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const demo = DEMO;
   const males = demo.filter(b => b.sex === 'male'), females = demo.filter(b => b.sex === 'female');
   const colorOf = b => viewOf(b).colour;
-  const basics = Object.keys(D.targets).filter(k => D.targets[k].tier === 1);
+  const basics = Object.keys(consts.PLAN_TARGETS).filter(k => consts.PLAN_TARGETS[k].tier === 1);
   let stocks = 0, oneGen = 0, absent = 0, inStock = 0;
   for (const [i, m] of males.entries()) {
     const f = females[(i * 7 + 3) % females.length], m2 = males[(i * 5 + 1) % males.length], f2 = females[(i * 11 + 2) % females.length];
     for (const stock of [[m, f], [m, m2, f, f2]]) for (const t of new Set([colorOf(m), colorOf(f), colorOf(f2), basics[(i * 13) % basics.length], basics[(i * 29 + 7) % basics.length]])) {
-      if (!D.targets[t]) continue;
+      if (!consts.PLAN_TARGETS[t]) continue;
       const plan = await verify(`planner 計画 [${stock.map(b => b.name).join(', ')}] → ${t}`, stock, t);
       if (!plan) continue;
       stocks++; if (plan.analysis.canProduceInOneGen) oneGen++;
@@ -620,7 +620,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const B = ctx.$B, loci = Object.keys(D.loci), n = { all: 0, open: 0 };
   const bird = (c, sex) => ({ sex, ...formOf({ sex, known: {}, unknown: loci, colour: c }) });
   for (const [c, mate, want] of consts.COLOUR_ONLY) {
-    if (!D.targets[c]) continue;
+    if (!consts.PLAN_TARGETS[c]) continue;
     const got = two(bird(c, 'male'), bird(mate, 'female'), c).mean;
     n.all++; if (want > 0 && want < 1) n.open++;
     check(Math.abs(got - want) < 1e-9, `planner 羽色だけの組 ${c} × ${mate} → ${c}: 計画 ${got}、交配計算 ${want}`);
@@ -742,7 +742,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
 {
   const G = ctx.$G, B = ctx.$B, P = ctx.$P, zLoci = G.linkageLoci('Z_linked');
   let targets = 0, cases = 0;
-  for (const [t, target] of Object.entries(D.targets)) {
+  for (const [t, target] of Object.entries(consts.PLAN_TARGETS)) {
     const need = zLoci.filter(l => target.allowed[l] && !target.allowed[l].includes(G.wildGenotype(l, 'male')));
     if (need.length < 2 || targets >= 12) continue;
     targets++;

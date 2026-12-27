@@ -121,7 +121,8 @@ genetics.php (SSOT)
     ├─ COLOR_DEFINITIONS (380 colours)
     ├─ RECOMBINATION_RATES (linkage rates)
     ├─ GenotypeEstimator::pedigreeData() (locus order, academic notation)
-    ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, planner targets, colour keys, colour-name rules)
+    ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, colour keys, colour-name rules)
+    ├─ PathFinder::targets() (planner targets)
     ├─ GeneticsCalculator::crossTable() (per-locus offspring distributions for the planner)
     ├─ GeneticsCalculator::linkedCrossTable() (offspring per parental haplotype pair, with recombination)
     │
@@ -129,6 +130,8 @@ genetics.php (SSOT)
     │
     └─→ index.php → JS constant injection → genodata.js (lookup helper) → JS files
 ```
+
+Inside `genetics.php` the classes depend on each other in one direction only: `AgapornisLoci` uses no other class, and no class reaches itself through the classes it uses (`debug_test.php`, "Dependencies between the classes go one way").
 
 Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`), or JS asks the server (`infer.php`: registration, reading and migrating stored birds, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
@@ -146,14 +149,14 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,834 lines)
+### File List (18 files, 29,859 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,609 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,608 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,573 | Debug test suite |
-| index.php | 1,796 | Main UI + JS constant injection |
+| debug_test.php | 5,597 | Debug test suite |
+| index.php | 1,798 | Main UI + JS constant injection |
 | birds.js | 2,283 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 499 | Breeding planner + linkage evaluation |
@@ -357,7 +360,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 
 **Registered records.** A bird taken from the database carries a genotype for all 14 loci, wild type wherever nothing was entered. A stored wild type cannot be told from a confirmed one, so family inference does not use it as a known genotype; it falls back to the bird's colour. A mutant or split value in the record is used. A genotype entered in the family-tree form (including `++`) is used as entered.
 
-**Consistency check on input (`GeneticsCalculator::checkOffspringConsistency()`).** When a bird is added to the family tree, it is checked against its parents with the same inference: the input is refused only if some locus has no possible genotype assignment. (Before, the parents' genotypes were filled in from their colour as wild type, so green × green → aqua chick was refused although both parents can be split; and aqua × aqua → green chick was accepted.)
+**Consistency check on input (`FamilyEstimatorV3::checkOffspringConsistency()`).** When a bird is added to the family tree, it is checked against its parents with the same inference: the input is refused only if some locus has no possible genotype assignment. (Before, the parents' genotypes were filled in from their colour as wild type, so green × green → aqua chick was refused although both parents can be split; and aqua × aqua → green chick was accepted.)
 
 **What changed from the old heuristic.** The old code constrained candidates step by step (self, parents, offspring, siblings) and multiplied separate factors. It ignored the mate when judging offspring, counted sibling evidence on top of the parental prior, and gave wrong values in simple cases (an aqua cock alone: `aqaq` 20%).
 
@@ -557,7 +560,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 177 (PHP 154 + JS 23) |
+| Total Tests | 178 (PHP 155 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

@@ -604,8 +604,10 @@ const LINKAGE_GROUPS = <?= json_encode(AgapornisLoci::LINKAGE_GROUPS) ?>;
 const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) ?>;
 // 血統書用の遺伝情報（座位順・野生型・学術表記・確信度表）。pedigree.js は判定せずこれを引く（SSOT）
 const PEDIGREE_DATA = <?= json_encode(GenotypeEstimator::pedigreeData()) ?>;
-// 遺伝の事実の表（座位ごとの遺伝子型・色ごとの遺伝子型・繁殖計画の目標など）。JS は genodata.js 経由でこれを引く（SSOT）
+// 遺伝の事実の表（座位ごとの遺伝子型・色ごとの遺伝子型など）。JS は genodata.js 経由でこれを引く（SSOT）
 const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
+// 繁殖計画の目標（planner.js の選択欄が引く。計画の計算は infer.php）
+const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
 </script>
 </head>
 

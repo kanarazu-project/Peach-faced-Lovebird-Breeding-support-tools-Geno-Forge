@@ -17,7 +17,7 @@ const GenoData = {
         return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA : null;
     },
 
-    /** 祖先14か所の位置（genetics.php の FamilyEstimatorV3::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
+    /** 祖先14か所の位置（genetics.php の AgapornisLoci::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
     ancestors() {
         return this.data().ancestors;
     },

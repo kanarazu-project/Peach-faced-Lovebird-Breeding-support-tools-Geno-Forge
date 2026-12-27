@@ -8,6 +8,7 @@ JS は `index.php` が注入した定数を表として引くだけにし、PHP 
 
 `genetics.php` に 6 つのクラスをまとめて置くのは、SSOT の厳格な仕様である（利用者の決定、2026-12-22）。行数やクラスの数を理由に、ファイルを分ける提案・分割をするな。
 同じファイルの中でも、同じ対応表を2つ書くな（例: 座位名と入力欄名の対応は `GeneticsCalculator::LOCUS_FIELDS` だけ）。
+クラスどうしの使い方は一方向にせよ。土台の `AgapornisLoci` はほかのクラスを使わず、使うクラスをたどって自分に戻る輪を作るな（以前は、土台が表を作る途中で `PathFinder` を呼び、`PathFinder` がその表を使えないために、紛れる色の判定が2つあった）。守られているかは php-test「Dependencies between the classes go one way」が確かめる。
 
 ```
 genetics.php（正本）
@@ -34,6 +35,7 @@ genetics.php（正本）
 | LINKAGE_GROUPS / RECOMBINATION_RATES / INDEPENDENT_LOCI | AgapornisLoci の同名定数 |
 | PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・学術表記） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData()（下記） |
+| PLAN_TARGETS | PathFinder::targets()（繁殖計画の目標（required / slr / tier / minGen / difficulty / inbreedingLimit）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない）） |
 | LINKED_CROSS_TABLE | GeneticsCalculator::linkedCrossTable()（連鎖する組 → 父のハプロタイプの組 → 母のハプロタイプ（伴性は1本）→ 性別ごとの子の遺伝子型の組。calcZLinkedV7 / calcAutosomal1V7 で組換え率込み。JS は GenoData.linkedProbability で引く） |
 | CROSS_TABLE | GeneticsCalculator::crossTable()（座位 → 父の遺伝子型 → 母の遺伝子型 → 性別ごとの子の分布。calculateOffspring を1座位ずつ走らせて集計。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
 
@@ -44,7 +46,6 @@ genetics.php（正本）
 | loci[座位].genotypes[表記] | canonical / alleles / mutant / dose / wild / expressed / hemi / phenoForm。並び順違い（ino+）と旧表記（eded）も引ける | 全 JS |
 | loci[座位].wild / byAlleles | 野生型（オス/メス）、アレルの組 → 正規の遺伝子型 | planner.js, birds.js |
 | byColor[色][性別] | 色の定義の遺伝子型（伴性メスはヘミ接合） | family.js（整合性チェックの補完） |
-| targets[色] | 繁殖計画の目標（required / slr / tier / minGen は PathFinder / difficulty / inbreedingLimit）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない） | planner.js |
 | plannerSlrKeys | 繁殖計画の伴性キー（ino / cin / op）→ 座位 | planner.js |
 | inoTypes | パーブルー → INO 色（表示の優先順） | genetics.php（PairEvaluator） |
 | colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | genetics.php（BirdRecord ほか） |
@@ -65,8 +66,8 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
 | 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・旧い記録の移行 |
 | 画面の文 | `lang.php` の辞書（JS は `uiText(key)`） | 全画面。訳が無いときの英文を JS に書かない |
-| 説明文の中の数字（組換え率・上限・件数） | `AgapornisLoci::textFacts`（`genetics.php`） | 辞書の `{REC_CIN_INO}` のような印（`lang.php`・`readme_lang.php`） |
-| 祖先14か所の位置 | `FamilyEstimatorV3::PEDIGREE_PARENTS`（`genetics.php`） | 家系図・血統欄・繁殖計画（`GenoData.ancestors()`） |
+| 説明文の中の数字（組換え率・上限・件数） | `GeneticsCalculator::textFacts`（`genetics.php`） | 辞書の `{REC_CIN_INO}` のような印（`lang.php`・`readme_lang.php`） |
+| 祖先14か所の位置 | `AgapornisLoci::PEDIGREE_PARENTS`（`genetics.php`） | 家系図・血統欄・繁殖計画（`GenoData.ancestors()`） |
 | 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・旧い記録の移行 |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |

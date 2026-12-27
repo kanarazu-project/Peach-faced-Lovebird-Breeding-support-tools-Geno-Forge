@@ -1257,7 +1257,7 @@ const base = process.env.BASE, ng = [];
       out.phWeight = w.length ? Math.max(...w.map(r => r[2])) : null;
       // 相の推定の確率を使うと、娘が両方の変異を持つ割合が cis・trans の値の重み付きの平均になる。確率から重みに戻して見る
       if (son2) {
-        const cinIno = Object.keys(GENOTYPE_DATA.targets).filter(k => /^cinnamon_ino|^(lacewing|cinnamon_lutino)/.test(k)), full = Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, g2[l] || GenoData.wildGenotype(l, 'male')])), at = async choice => chance({ sex: 'male', ...await formOf({ sex: 'male', known: full, choices: { Z_linked: choice } }) }, wildF, cinIno[0]);
+        const cinIno = Object.keys(PLAN_TARGETS).filter(k => /^cinnamon_ino|^(lacewing|cinnamon_lutino)/.test(k)), full = Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, g2[l] || GenoData.wildGenotype(l, 'male')])), at = async choice => chance({ sex: 'male', ...await formOf({ sex: 'male', known: full, choices: { Z_linked: choice } }) }, wildF, cinIno[0]);
         const [c, tr, mix] = [await at(cisName), await at(transName), await chance({ ...son2, genotype: { ...son2.genotype } }, wildF, cinIno[0])];
         out.phPlanner = (mix - tr) / (c - tr);
       }

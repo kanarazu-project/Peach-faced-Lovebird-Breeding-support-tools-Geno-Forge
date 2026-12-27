@@ -9,7 +9,7 @@
 #   6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本。源ごと・統合後のどちらでも全言語が英語版と
 #      同じ項目を持ち、値が空でなく、差し込み記号 {…} と HTML タグが英語版と同じ。コードが引く項目と、計算が返す符号の項目が
 #      英語版にある。言語の切り替えは辞書の全言語を扱う
-#   7. 説明文の数字（組換え率・上限・件数）は手書きせず、genetics.php の AgapornisLoci::textFacts から差し込む。使われていない項目を辞書に残さない
+#   7. 説明文の数字（組換え率・上限・件数）は手書きせず、genetics.php の GeneticsCalculator::textFacts から差し込む。使われていない項目を辞書に残さない
 #   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
 #   9. リポジトリの名前: README.md・readme.php・readme_lang.php・index.php の github.com/kanarazu-project/〈名前〉と、クローンの直後の
 #      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
@@ -164,7 +164,7 @@ $guardian = file_get_contents("guardian.js");
 $rules = AgapornisLoci::HEALTH_RULES;
 $limit = fn(string $trait) => (string)($rules["lineages"][$trait]["limit"] ?? $rules[$trait]["limit"] ?? "") ?: null;
 $raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations, "readme_lang.php" => README_LANG];
-// 説明文の数字は、正本から差し込む（AgapornisLoci::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明だけで、項目を名指しする
+// 説明文の数字は、正本から差し込む（GeneticsCalculator::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明だけで、項目を名指しする
 $written = array_fill_keys(["notation_f", "pf_slr_result", "pf_ar_result", "bp_one_gen_possible", "pf_scenario_green_result", "pf_scenario_wildtype_summary", "pf_scenario_slr_result1", "pf_scenario_slr_result2", "pf_scenario_slr_summary",
     "pf_scenario_dom_result1", "pf_scenario_dom_summary", "pf_scenario_simple_summary", "pf_scenario_ar_result1", "pf_scenario_ar_result2", "pf_scenario_ar_summary", "feat_db_2", "feat_db_3", "demo_desc", "demo_health_1", "demo_health_2", "demo_health_3",
     "inbreeding_threshold_risk_1", "inbreeding_threshold_horse_val", "inbreeding_threshold_livestock_val", "inbreeding_threshold_wildlife_val", "inbreeding_threshold_zoo_val",
@@ -174,7 +174,7 @@ foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] a
     if (!preg_match("/(?<![\\w.{#])\\d+(?:[.,]\\d+)?\\s?(?:%|cM|万|世代|座位|色|羽|generation|loci|colou?r|birds|families)/ui", $v)) continue;
     if (isset($written[$k])) $written[$k]++; else $digits[$k] = $k;
 }
-$check(!$digits, "説明文に数字が手書きされている（genetics.php の AgapornisLoci::textFacts の印にする）: " . $short($digits));
+$check(!$digits, "説明文に数字が手書きされている（genetics.php の GeneticsCalculator::textFacts の印にする）: " . $short($digits));
 $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧に、数字の無い項目がある（一覧から消す）: " . $short(array_keys($written, 0, true)));
 // 使われていない項目を辞書に残さない（コードのどこにも名前が出てこない。符号から組み立てる名前は、頭の形で見分ける）
 $bare = preg_replace("~^\\s*(//|\\*|/\\*).*$~m", "", $code);

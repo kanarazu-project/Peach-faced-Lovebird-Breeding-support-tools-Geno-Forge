@@ -45,14 +45,14 @@ try {
                 'fromDB' => !empty($b['fromDB']),
             ];
         };
-        $calculator = new GeneticsCalculator();
-        $check = function ($trio) use ($calculator, $bird): array {
+        $estimator = new FamilyEstimatorV3();
+        $check = function ($trio) use ($estimator, $bird): array {
             if (!is_array($trio) || !isset($trio['sire'], $trio['dam'], $trio['child'])) throw new Exception('sire, dam and child are required');
-            return $calculator->checkOffspringConsistency($bird($trio['sire']), $bird($trio['dam']), $bird($trio['child']));
+            return $estimator->checkOffspringConsistency($bird($trio['sire']), $bird($trio['dam']), $bird($trio['child']));
         };
         // trios: 家系図の中の親子の組をまとめて確かめる（答えは同じ順の results）
         if (isset($input['trios'])) {
-            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + count(FamilyEstimatorV3::PEDIGREE_PARENTS)) throw new Exception('too many trios');
+            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + count(AgapornisLoci::PEDIGREE_PARENTS)) throw new Exception('too many trios');
             $result = ['results' => array_map($check, array_values($input['trios']))];
         } else {
             $result = $check($input);

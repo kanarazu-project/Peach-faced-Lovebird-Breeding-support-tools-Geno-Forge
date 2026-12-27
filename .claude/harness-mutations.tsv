@@ -289,3 +289,4 @@ hm-text-facts	C25	bash scripts/php-test	genetics.php	'REC_CIN_OP' => $percent($c
 hm-text-languages	C25	bash scripts/js-check	pedigree.js	LABEL_LANGS: ['ja', 'en', 'de',	LABEL_LANGS: ['ja', 'en', 'dk',	血統書 の言語が辞書と違う
 hm-text-demo	C25	bash scripts/js-check	readme_lang.php	'feat_db_2' => '72羽デモデータ	'feat_db_2' => '70羽デモデータ	デモの羽数が、実際
 hm-definition-eye	C25	bash scripts/php-test	genetics.php	'eyeDefault' => 'black',	'eyeDefault' => 'plum',	Colour definitions agree
+hm-class-loop	C13	bash scripts/php-test	genetics.php	    public const MAX_OFFSPRING = 30;	    public const MAX_OFFSPRING = GeneticsCalculator::LIST_THRESHOLD * 300000;	輪になっているクラス: .*AgapornisLoci

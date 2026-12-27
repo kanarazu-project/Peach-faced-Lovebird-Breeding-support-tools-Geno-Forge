@@ -17,7 +17,7 @@ function rt(string $key): string {
     static $dict = null, $facts = [];
     if ($dict === null) {
         $lang = getReadmeLang();
-        $facts = AgapornisLoci::textFacts($lang) + ['{LANGS}' => (string)count(README_LANG)];   // 文の中の数字は正本から差し込む
+        $facts = GeneticsCalculator::textFacts($lang) + ['{LANGS}' => (string)count(README_LANG)];   // 文の中の数字は正本から差し込む
         $dict = README_LANG[$lang] ?? README_LANG['ja'];
     }
     // 未翻訳のキーは英語 → 日本語の順に補う（キー名がそのまま表示されないように）
