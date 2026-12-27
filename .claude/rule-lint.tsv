@@ -62,6 +62,7 @@ install-hooks-sets-path	require	scripts/install-hooks	^git config core\.hooksPat
 precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route-check" >/dev/null \|\| \{ .*rc=1; \}$
 precommit-rule-lint	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/rule-lint "\$\{files\[@\]\}"\) \|\| rc=1$
 precommit-ssot-literal	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/ssot-literal-check "\$\{files\[@\]\}"\) \|\| rc=1$
+precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/mutation-test --targets 2>&1\)" \|\| \{ .*rc=1; \}$
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$
 agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$

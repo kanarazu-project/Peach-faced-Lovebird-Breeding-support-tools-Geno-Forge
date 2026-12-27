@@ -5,7 +5,8 @@
 #   1. route-check  … Skill の名指し・経路の登録・語の一致
 #   2. rule-lint    … ステージした変更ファイルだけ（規則表 .claude/rule-lint.tsv）
 #   3. ssot-literal-check … ステージした変更ファイルだけ（遺伝子型を genetics.php 以外に書かない）
-#   4. doc-check --fix … 1–3 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
+#   4. mutation-test --targets … 遺伝の計算の誤りを足した・変えたのに、当てた記録が無い
+#   5. doc-check --fix … 1–4 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
 cd "$root" || exit 1
@@ -22,6 +23,7 @@ while IFS= read -r -d '' f; do [ -f "$staged/$f" ] && files+=("$f"); done < <(gi
 if [ "${#files[@]}" -gt 0 ]; then
   (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1
   (cd "$staged" && bash scripts/ssot-literal-check "${files[@]}") || rc=1
+  out="$(cd "$staged" && bash scripts/mutation-test --targets 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
 fi
 if [ "$rc" -ne 0 ]; then
   echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"

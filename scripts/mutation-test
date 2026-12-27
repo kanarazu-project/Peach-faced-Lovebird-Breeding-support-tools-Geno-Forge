@@ -5,12 +5,12 @@
 # 全量を4つのジョブに分けて（--shard 1/4〜4/4）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
-# --only <名前の一部>: 名前の合う誤りだけを当てる。誤りを足した・約束の印や名指しを変えたときは、コミットの前に、その誤りをこれで当てて「OK」が2行出ることを確かめる
-#   （agent-check は書き換える箇所しか見ないので、名指しの漏れは週1回の CI まで見えない。2026-12-27）
+#   と、どの誤りにも、当てて名指しの検査が捕まえた記録（.claude/mutation-proof.tsv）があること
+# --pending: 記録の足りない誤り（足した・中身や印や名指しを変えた）だけを当てて、記録を書く。--only <名前の一部>: 名前の合う誤りだけを当てる
 # 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
-import concurrent.futures, os, shutil, subprocess, sys, tempfile, time
+import concurrent.futures, fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,", ['C6', 'C14']),
@@ -132,44 +132,9 @@ src = open(os.path.join(root, 'genetics.php'), encoding='utf-8').read()
 _seen = set(); DUP = [n for n, _, _, _ in MUTANTS if n in _seen or _seen.add(n)]
 for name in DUP: print(f'NG   mutation-test: 誤りの名前が重なっている: {name}')
 if DUP: sys.exit(1)
-if '--targets' in sys.argv[2:]:
-    bad = [name for name, old, _, _ in MUTANTS if src.count(old) != 1]
-    for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
-    print(('NG' if bad else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、書き換える箇所が見つかるもの {len(MUTANTS) - len(bad)} 個')
-    sys.exit(1 if bad else 0)
-tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
-for name, old, new, _ in MUTANTS:
-    if src.count(old) != 1:
-        print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
-# 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
-args = sys.argv[2:]
-try:
-    jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
-    assert jobs >= 1
-except Exception:
-    print('NG   mutation-test: -j は 1 以上の整数で指定する'); sys.exit(1)
-if '--only' in args:
-    word = args[args.index('--only') + 1] if args.index('--only') + 1 < len(args) else ''
-    MUTANTS = [m for m in MUTANTS if word and word in m[0]]
-    if not MUTANTS: print(f'NG   mutation-test: --only「{word}」に合う誤りが無い'); sys.exit(1)
-# --shard i/n: 誤りを並びの順に n 組へ順番に振り分け（0 番目は組 1、1 番目は組 2、…）、i 組目だけを走らせる。
-# CI はこれで全量を n 個のジョブに分けて並行に走らせる（.github/workflows/mutation.yml の matrix）。どの誤りもちょうど1つの組に入る
-shard = ''
-if '--shard' in args:
-    try:
-        k, n = (int(x) for x in args[args.index('--shard') + 1].split('/'))
-        assert 1 <= k <= n
-    except Exception:
-        print('NG   mutation-test: --shard は i/n（1 ≤ i ≤ n）で指定する'); sys.exit(1)
-    MUTANTS = [m for i, m in enumerate(MUTANTS) if i % n == k - 1]
-    # 空の組は「誤り 0 個をすべて検出」で通ってしまう（組の数が誤りの数より多いとき）。確かめられなかった組は不合格
-    if not MUTANTS:
-        print(f'NG   mutation-test: 組 {k}/{n} に誤りが1つも無い（組の数が誤りの数より多い）'); sys.exit(1)
-    shard = f'（組 {k}/{n}）'
 # 核契約（docs/core-contract.md）: 約束ごとに名指しした検査（php-test のテスト名・ref-check の照合名の先頭）。
 # 誤りには、それが破る約束の印を付ける。誤りを入れたとき、印の約束ごとに、名指しした検査のどれかが NG を出さなければ
 # 「約束の検査が、約束を破る誤りを捕まえていない」として NG（名指しが実在するだけでなく、効いていることを確かめる）
-import re
 CONTRACT = {}
 for line in open(os.path.join(root, 'docs/core-contract.md'), encoding='utf-8'):
     m = re.match(r'^\| (C\d+) \| .+? \| (.*) \|\s*$', line)
@@ -196,6 +161,77 @@ if unknown_claims:
 def claim_hit(kind, cname, ng_lines):
     prefix = 'NG   php-test: ' if kind == 'php-test' else 'NG   ref-check: '
     return any(l.startswith(prefix) and cname in l for l in ng_lines)
+# 当てた記録（.claude/mutation-proof.tsv）: 誤りごとに、当てた誤りの指紋と、そのとき NG を出した名指しの検査。この道具だけが、当てて捕まえたときに書く。
+# --targets（agent-check・CI の push ごと・pre-commit）は、記録の無い誤り・当てたあとに中身が変わった誤り・印や名指しの検査が捕まえた記録の無い誤りを NG にする。
+# 誤りを足して当てずにコミットすると、名指しの漏れが週1回の全量まで見えなかった（2026-12-27）
+PROOF = os.path.join(root, '.claude/mutation-proof.tsv')
+PROOF_HEAD = ['# 遺伝の計算の誤り（scripts/mutation-test の MUTANTS）を実際に当てた記録。手で書かない。bash scripts/mutation-test --pending が、足りない誤りだけを当てて書く。',
+              '# 列: 誤りの名前<TAB>誤りの指紋（書き換える前と後）<TAB>NG を出した名指しの検査（1つ以上）…']
+def fingerprint(old, new): return hashlib.sha256((old + '\0' + new).encode()).hexdigest()[:12]
+def read_proof():
+    if not os.path.isfile(PROOF): return {}
+    rows = [l.rstrip('\n').split('\t') for l in open(PROOF, encoding='utf-8') if l.strip() and not l.startswith('#')]
+    return {f[0]: (f[1] if len(f) > 1 else '', f[2:]) for f in rows}
+def write_proof(name, fp, hits):
+    with open(os.path.join(tempfile.gettempdir(), 'mutation-proof.lock'), 'w') as lock:   # 組に分けて同時に走らせても、互いの記録を消さない
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        proof = read_proof(); proof[name] = (fp, hits)
+        lines = PROOF_HEAD + ['\t'.join([n, proof[n][0], *proof[n][1]]) for n, _, _, _ in ALL_MUTANTS if n in proof]
+        open(PROOF + '.new', 'w', encoding='utf-8').write('\n'.join(lines) + '\n'); os.replace(PROOF + '.new', PROOF)
+def unproved(mutant, proof):
+    name, old, new, tags = mutant
+    if name not in proof: return '当てた記録が無い'
+    fp, hits = proof[name]
+    if fp != fingerprint(old, new): return '当てたあとに、誤りの中身が変わっている'
+    miss = [c for c in tags if not any(f'{k}: {n}' in hits for k, n in CONTRACT.get(c, []))]
+    miss += [f'{c}「{k}: {n}」' for c, k, n in CLAIMS.get(name, []) if f'{k}: {n}' not in hits]
+    return f'約束 {",".join(miss)} に名指しした検査が、この誤りを捕まえた記録が無い' if miss else ''
+if '--targets' in sys.argv[2:]:
+    bad = [name for name, old, _, _ in MUTANTS if src.count(old) != 1]
+    for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
+    print(('NG' if bad else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、書き換える箇所が見つかるもの {len(MUTANTS) - len(bad)} 個')
+    proof = read_proof()
+    owed = [(m[0], why) for m in MUTANTS for why in [unproved(m, proof)] if why]
+    for name, why in owed: print(f'NG   mutation-test --targets: {why}: {name}')
+    extra = [n for n in proof if n not in _seen]
+    for name in extra: print(f'NG   mutation-test --targets: 記録にある誤りが、一覧に無い: {name}')
+    if owed or extra: print('     直し方: bash scripts/mutation-test --pending（足りない誤りだけを当てて、捕まえれば .claude/mutation-proof.tsv に書く）')
+    print(('NG' if owed or extra else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、当てて名指しの検査が捕まえた記録のあるもの {len(MUTANTS) - len(owed)} 個')
+    sys.exit(1 if bad or owed or extra else 0)
+tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
+for name, old, new, _ in MUTANTS:
+    if src.count(old) != 1:
+        print(f'NG   mutation-test: 書き換える箇所が {src.count(old)} 個（1個のはず）: {name}'); sys.exit(1)
+# 誤りごとに別の写しで、並行して走らせる（-j N。既定は CPU の数）。各誤りの検査は互いに独立
+args = sys.argv[2:]
+try:
+    jobs = int(args[args.index('-j') + 1]) if '-j' in args else (os.cpu_count() or 1)
+    assert jobs >= 1
+except Exception:
+    print('NG   mutation-test: -j は 1 以上の整数で指定する'); sys.exit(1)
+if '--only' in args:
+    word = args[args.index('--only') + 1] if args.index('--only') + 1 < len(args) else ''
+    MUTANTS = [m for m in MUTANTS if word and word in m[0]]
+    if not MUTANTS: print(f'NG   mutation-test: --only「{word}」に合う誤りが無い'); sys.exit(1)
+if '--pending' in args:
+    MUTANTS = [m for m in MUTANTS if unproved(m, read_proof())]
+    if not MUTANTS:
+        if any(n not in _seen for n in read_proof()): write_proof(*next((m[0], *read_proof()[m[0]]) for m in ALL_MUTANTS))   # 一覧から消えた誤りの記録を落とす
+        print('OK   mutation-test --pending: どの誤りにも、当てた記録がある'); sys.exit(0)
+# --shard i/n: 誤りを並びの順に n 組へ順番に振り分け（0 番目は組 1、1 番目は組 2、…）、i 組目だけを走らせる。
+# CI はこれで全量を n 個のジョブに分けて並行に走らせる（.github/workflows/mutation.yml の matrix）。どの誤りもちょうど1つの組に入る
+shard = ''
+if '--shard' in args:
+    try:
+        k, n = (int(x) for x in args[args.index('--shard') + 1].split('/'))
+        assert 1 <= k <= n
+    except Exception:
+        print('NG   mutation-test: --shard は i/n（1 ≤ i ≤ n）で指定する'); sys.exit(1)
+    MUTANTS = [m for i, m in enumerate(MUTANTS) if i % n == k - 1]
+    # 空の組は「誤り 0 個をすべて検出」で通ってしまう（組の数が誤りの数より多いとき）。確かめられなかった組は不合格
+    if not MUTANTS:
+        print(f'NG   mutation-test: 組 {k}/{n} に誤りが1つも無い（組の数が誤りの数より多い）'); sys.exit(1)
+    shard = f'（組 {k}/{n}）'
 def run_one(mutant):
     name, old, new, tags = mutant
     tmp = tempfile.mkdtemp(prefix='mut-')
@@ -221,6 +257,8 @@ def run_one(mutant):
         missed = [c for c in tags if not contract_hit(c, ng_lines)]
         missed += [f'{c}「{k}: {n}」' for c, k, n in mine if not claim_hit(k, n, ng_lines)]
         first = next((l for l in ng_lines if ': ' in l), '')
+        if by and not missed:
+            write_proof(name, fingerprint(old, new), sorted({f'{k}: {n}' for checks in CONTRACT.values() for k, n in checks if claim_hit(k, n, ng_lines)}))
         return name, by, first[:150], missed
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

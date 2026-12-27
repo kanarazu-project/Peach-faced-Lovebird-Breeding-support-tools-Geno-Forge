@@ -28,6 +28,9 @@ hm-js-check	C13	bash scripts/js-check	genodata.js	        return i ? i.canonical
 hm-pedigree-check	C13	bash scripts/pedigree-check	genetics.php	elseif ($confidence > 0) $rows[$l] = ['', $confidence, 'phenotype'];	elseif ($confidence > 0) $rows[$l] = ['', 100, 'phenotype'];	pedigree-check: \d+ 件不一致
 hm-inject	C13	bash scripts/rule-lint	index.php	const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;	const GENOTYPE_DATA = {};	\[inject-genotype-data\]
 hm-mutation-targets	C15	bash scripts/mutation-test --targets	genetics.php	'cinnamon-ino' => 0.03,	'cinnamon-ino' =>  0.03,	書き換える箇所が 0 個
+hm-mutation-unrun	C15	bash scripts/mutation-test --targets	scripts/mutation-test	MUTANTS = [\n	MUTANTS = [\n    ('当てていない誤り', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.04,", ['C6']),\n	当てた記録が無い: 当てていない誤り
+hm-mutation-edited	C15	bash scripts/mutation-test --targets	scripts/mutation-test	"'cinnamon-ino' => 0.05,"	"'cinnamon-ino' => 0.06,"	当てたあとに、誤りの中身が変わっている
+hm-mutation-unnamed	C15	bash scripts/mutation-test --targets	docs/core-contract.md	 `php-test: PathFinder: the last pairing says what the steps leave out`		約束 C11.*捕まえた記録が無い: 計画の最後の組
 hm-skip-gate	H10	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check); do printf 'echo "OK   stub"\\n' > scripts/$s; done; printf 'echo "SKIP stub"\\n' > scripts/ui-fuzz; bash scripts/agent-check >/dev/null 2>&1; test $? -ne 0 || { echo 'GATE-OPEN: SKIP した検査があるのに agent-check が合格した'; exit 1; }	scripts/agent-check	if [ "$skipped" -eq 1 ]; then	if false; then	GATE-OPEN
 hm-skip-gate-rule	H10	bash scripts/rule-lint	scripts/agent-check	if [ "$skipped" -eq 1 ]; then	if false; then	\[agent-skip-gate\]
 hm-marker-guard	H12	printf 'zz\tH1\tgrep -q "Compact Core" CLAUDE.md\tCLAUDE.md\tCompact Core\tCompact\tNEVER-PRINTED\n' > .claude/harness-mutations.tsv; bash scripts/harness-mutation >/dev/null 2>&1; test $? -ne 0 || { echo 'GUARD-OPEN: 目印の出ない変異を「捕まえた」と数えた'; exit 1; }	scripts/harness-mutation	        elif expect != '-' and not re.search(expect, out):	        elif False:	GUARD-OPEN
@@ -68,6 +71,7 @@ hm-install-hooks-empty	H18	bash scripts/rule-lint	scripts/install-hooks	git conf
 hm-precommit-no-route	H18	bash scripts/rule-lint	.githooks/pre-commit	bash "$staged/scripts/route-check" >/dev/null || {	true || {	\[precommit-route-check\]
 hm-precommit-lint-commented	H18	bash scripts/rule-lint	.githooks/pre-commit	  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	  # (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1	\[precommit-rule-lint\]
 hm-precommit-ssot-swallowed	H18	bash scripts/rule-lint	.githooks/pre-commit	bash scripts/ssot-literal-check "${files[@]}") || rc=1	bash scripts/ssot-literal-check "${files[@]}") || true	\[precommit-ssot-literal\]
+hm-precommit-record-swallowed	H18	bash scripts/rule-lint	.githooks/pre-commit	| grep -v '^OK'; rc=1; }	| grep -v '^OK'; }	\[precommit-mutation-record\]
 hm-precommit-exit-zero	H18	bash scripts/rule-lint	.githooks/pre-commit	  exit "$rc"	  exit 0	\[precommit-exits-rc\]
 hm-agent-swallow-rule	H18	bash scripts/rule-lint	scripts/agent-check	out="$(bash "$@" 2>&1)" || rc=1	out="$(bash "$@" 2>&1)" || true	\[agent-propagates-failure\]
 hm-agent-exit-zero	H18	bash scripts/rule-lint	scripts/agent-check	exit "$rc"	exit 0	\[agent-exits-rc\]
