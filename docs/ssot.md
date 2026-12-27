@@ -61,6 +61,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
 | 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
 | 祖先と親の名前 | その親自身の記録。個体の記録が保存するのは、自分の父母の番号と、手で書いた祖先だけ（`BirdDB._ownOnly`）。登録から消した個体の名前は `gone` | `getBird`・`getAllBirds` が、読むたびに親の記録からたどって付ける（`BirdDB._resolved`） |
+| 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |
 
 ## 2. JS・他の PHP に置いてよいもの
 

@@ -320,6 +320,7 @@ const FamilyMap = {
     },
 
     init() {
+        BirdDB.onChange(() => this.recordsChanged());
         BirdDB.onMode({ leave: () => this.leaveMode(), enter: () => this.enterMode() });
         if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty() && BirdDB.getAllBirds().length) this.loadDemoPedigree();
         this.renderUI();
@@ -333,7 +334,10 @@ const FamilyMap = {
     /** 名前を付けて保存した（または読み込んだ）ときの中身。いまの中身と違えば、置き換える前に聞く */
     _clean: null,
     _kept: {},   // このタブが最後に読んだ・書いた控え。変えていなければ書かない（別のタブの作業を、開いただけの家系図で上書きしない）
-    _core() { const { name, savedAt, ...birds } = this.data; return JSON.stringify(Object.entries(birds).filter(([, b]) => b && (!Array.isArray(b) || b.length)).sort()); },
+    _core() {
+        const { name, savedAt, ...birds } = JSON.parse(JSON.stringify(this.data, (k, b) => (b?.dbId && !b.editedHere ? { dbId: b.dbId } : b)));   // 登録の個体は番号だけを比べる（記録の変更は、家系図の変更ではない）
+        return JSON.stringify(Object.entries(birds).filter(([, b]) => b && (!Array.isArray(b) || b.length)).sort());
+    },
     _isUnsaved() { return !this.demoMode && this._core() !== '[]' && this._core() !== this._clean; },
     async _mayReplace() { return !this._isUnsaved() || customConfirm(fmT('replace_map')); },
 
@@ -580,6 +584,7 @@ const FamilyMap = {
         const container = document.getElementById('familyMapContainer');
         if (!container) return;
         if ((this.data.offspring || []).some(b => !b)) this.data.offspring = this.data.offspring.filter(Boolean);   // 壊れた保存データの空の子
+        this._followRecords();
         // 入力画面に出す読みを、先にまとめて聞いておく
         Object.values(this.data).flat().filter(b => b && typeof b === 'object').forEach(b => BirdDB.view(this._asBird(b)));
         const isFact = this.familyMode === this.FAMILY_MODES.FACT;
@@ -1191,12 +1196,37 @@ const FamilyMap = {
         this.renderUI();
     },
 
-    /** 登録の記録から、家系図に置く写しを作る。羽色は色のキーで持つ（以前は登録時の言語の色名を入れていて、眼の色とダーク因子も落ちた） */
-    _fromRecord(selected) {
-        const observed = selected.observed && Object.keys(selected.observed).length ? selected.observed
-            : typeof selected.phenotype === 'string' ? { baseColor: LABEL_TO_KEY[selected.phenotype] || selected.phenotype } : selected.phenotype || {};
-        return { id: selected.id, dbId: selected.id, dbUpdated: selected.updatedAt || '', name: selected.name || '', sex: selected.sex, phenotype: observed, genotype: selected.genotype || {}, fromDB: true };
+    /** 登録の記録から、家系図に置く個体を作る */
+    _fromRecord(record) { return BirdDB.mapBird(record); },
+
+    /**
+     * 家系図に置いた登録済みの個体は、登録の記録が正本。いまの記録の中身にそろえる。中身を持つのは、登録から消えたときに出すためだけ。
+     * 家系図の中だけで直した個体（editedHere）は利用者がここで書いた値なので替えず、登録が変わったら知らせる（showStale）。
+     * 登録で性別が替わって、いまの欄に合わなくなった個体も、替えずに知らせる
+     */
+    _followRecords() {
+        if (this.readOnly) return false;   // 繁殖計画の表示は、立てたときの個体を出す
+        const content = b => JSON.stringify([b.name || '', b.sex, ...[b.phenotype, b.genotype].map(v => Object.entries(v || {}).sort())]);
+        let moved = false;
+        const follow = (b, p) => {
+            const record = b?.dbId && !b.editedHere && BirdDB.getBird(b.dbId);
+            if (!record || (/(^|_)(sire|dam)$/.test(p) && ['male', 'female'].includes(record.sex) && record.sex !== this.getDefaultSex(p))) return b;
+            const now = this._fromRecord(record);
+            if (content(now) === content(b)) { b.dbUpdated = now.dbUpdated; return b; }
+            // 記録が変わっていないのに中身が違う: 印を付ける前の版や、手で直したファイルでの、家系図の中だけの変更
+            if (b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated) return { ...b, dbUpdated: b.dbUpdated || '', editedHere: true };
+            moved = true;
+            return now;
+        };
+        BirdDB.withSnapshot(() => {
+            Object.keys(this.data).filter(p => /(^|_)(sire|dam)$/.test(p)).forEach(p => { this.data[p] = follow(this.data[p], p); });
+            this.data.offspring = (this.data.offspring || []).map(b => follow(b, 'offspring'));
+        });
+        return moved;
     },
+
+    /** 登録が変わった（BirdDB.onChange）: 置いてある個体が変わったときだけ描き直す（推論の結果は前の記録のものなので消える） */
+    recordsChanged() { if (this._followRecords()) this.renderUI(); else this.showStale(); },
 
     async clearAll() {
         const count = Object.values(this.data).flat().filter(b => b && typeof b === 'object').length;
@@ -1374,6 +1404,7 @@ const FamilyMap = {
         this.data = { name: snapshot.name || '', savedAt: snapshot.savedAt, sire: snapshot.sire, sire_sire: snapshot.sire_sire, sire_dam: snapshot.sire_dam, sire_sire_sire: snapshot.sire_sire_sire, sire_sire_dam: snapshot.sire_sire_dam, sire_dam_sire: snapshot.sire_dam_sire, sire_dam_dam: snapshot.sire_dam_dam, dam: snapshot.dam, dam_sire: snapshot.dam_sire, dam_dam: snapshot.dam_dam, dam_sire_sire: snapshot.dam_sire_sire, dam_sire_dam: snapshot.dam_sire_dam, dam_dam_sire: snapshot.dam_dam_sire, dam_dam_dam: snapshot.dam_dam_dam, offspring: snapshot.offspring || [] };
         this.targetPosition = snapshot.targetPosition || null;
         this.familyMode = snapshot.familyMode || 'plan';
+        this._followRecords();
         this._clean = this._core();
         this.renderUI();
     },

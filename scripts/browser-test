@@ -471,7 +471,16 @@ const base = process.env.BASE, ng = [];
       await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('a[href*="lang=ja"]')]);
       // 別のタブで直した・消した
       await at(p, 'family'); const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]);
-      await q.evaluate(i => BirdDB.updateBird(i, { notes: 'x' }), pa); await p.waitForSelector('.fmap-stale'); await q.evaluate(i => BirdDB.deleteBird(i), pa); await p.waitForSelector('#fmapGone:has-text("PA")'); await q.close();
+      const kept = await p.evaluate(() => { FamilyMap._clean = FamilyMap._core(); return FamilyMap.data.sire.name; });
+      await q.evaluate(i => BirdDB.updateBird(i, { name: 'PA改' }), pa); await p.waitForSelector('[data-position=sire]:has-text("PA改")', { timeout: 4000 }).catch(() => must(false, '登録で直した個体が、家系図では古いまま'));
+      must(kept === 'PA' && !await p.locator('.fmap-stale').count() && !await p.evaluate(() => FamilyMap._isUnsaved()), '登録に合わせただけで、直していない家系図を「変更あり」とする');
+      // 家系図の中だけで直した値は、登録が変わっても替えずに知らせる
+      await p.evaluate(() => { FamilyMap.data.sire = { ...FamilyMap.data.sire, name: '仮の父', editedHere: true }; FamilyMap.renderUI(); });
+      await q.evaluate(i => BirdDB.updateBird(i, { name: 'PA' }), pa); await p.waitForSelector('.fmap-stale', { timeout: 4000 }).catch(() => {}); must(await p.locator('.fmap-stale').count() && await p.evaluate(() => FamilyMap.data.sire.name) === '仮の父', '家系図の中だけで直した値を、登録の変更で消す');
+      await p.click('#fmapUpdate'); await p.click('.btn-confirm-ok'); await p.waitForSelector('[data-position=sire]:has-text("PA")'); must(!await p.locator('.fmap-stale').count(), '登録の内容に替えても、知らせが残る');
+      // 前の版が、印なしで残した家系図の中だけの変更も消さない
+      must(await p.evaluate(() => { const b = FamilyMap.data.sire; FamilyMap.data.sire = { ...b, name: '印なし' }; FamilyMap.renderUI(); const s = FamilyMap.data.sire; FamilyMap.data.sire = b; FamilyMap.renderUI(); return s.name === '印なし' && s.editedHere; }), '印の無い、家系図の中だけの変更を、登録の内容で消す');
+      await q.evaluate(i => BirdDB.deleteBird(i), pa); await p.waitForSelector('#fmapGone:has-text("PA")'); await q.close();
       must(!/bird_\d/.test(await p.innerText('#familyMapContainer')), '消した個体の内部の番号が出る'); },
     '血統書・印刷・見やすさの設定': async p => {
       const gone = { name: '昔の父' }, id = await registerWith(p, '本鳥', 'male', 'green', { opaline: '+op' }, { sire: gone, pedigree: { dam_sire: '祖父の手書き' } });
@@ -654,8 +663,7 @@ const base = process.env.BASE, ng = [];
       must(await p.evaluate(() => FamilyMap.data.sire?.name) === '父', '別のタブで開いただけの家系図が、作業を消す');
       must(!await p.isVisible('#fmapUpdate'), '登録と同じなのに、更新を促す');
       await p.evaluate(async i => { await new Promise(r => setTimeout(r, 5)); BirdDB.updateBird(i, { name: '父2' }); }, id); await at(p, 'health'); await at(p, 'family');
-      await p.click('#fmapUpdate');
-      must(await p.evaluate(() => FamilyMap.data.sire?.name) === '父2' && !await p.isVisible('#fmapUpdate'), '登録で直した内容に更新できない'); },
+      must(await p.evaluate(() => FamilyMap.data.sire?.name) === '父2' && !await p.isVisible('#fmapUpdate'), '登録で直した内容が、家系図に出ない'); },
     '計算の画面の入力と結果': async p => {
       await at(p, 'feasibility'); await p.selectOption('[name=f_baseColor]', 'lutino');
       must(await p.inputValue('[name=f_eyeColor]') === 'red', '羽色を選んでも、眼の色が合わない');

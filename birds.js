@@ -1377,6 +1377,13 @@ const BirdDB = {
         return this.autoPopulatePedigree(firstOffspring.id, offspring.map(o => o.id));
     },
 
+    /** 登録の記録 → 家系図に置く個体。羽色は色のキーで持つ（以前は登録時の言語の色名を入れていて、眼の色とダーク因子も落ちた） */
+    mapBird(record) {
+        const observed = record.observed && Object.keys(record.observed).length ? record.observed
+            : typeof record.phenotype === 'string' ? { baseColor: LABEL_TO_KEY[record.phenotype] || record.phenotype } : record.phenotype || {};
+        return { id: record.id, dbId: record.id, dbUpdated: record.updatedAt || '', name: record.name || '', sex: record.sex, phenotype: observed, genotype: record.genotype || {}, fromDB: true };
+    },
+
     /**
      * v7.3.22: 個体のpedigreeを辿って家系図データを自動構築
      * @param {string} birdId - 起点となる個体ID（子または親）
@@ -1387,20 +1394,7 @@ const BirdDB = {
         const birds = this.getAllBirds();
         const findBird = (id) => birds.find(b => b.id === id);
 
-        const toBirdData = (id) => {
-            const bird = findBird(id);
-            if (!bird) return null;
-            return {
-                id: bird.id,
-                dbId: bird.id,
-                dbUpdated: bird.updatedAt || '',
-                name: bird.name,
-                sex: bird.sex,
-                phenotype: bird.observed || {},
-                genotype: bird.genotype || {},
-                fromDB: true
-            };
-        };
+        const toBirdData = id => { const bird = findBird(id); return bird ? this.mapBird(bird) : null; };
 
         const startBird = findBird(birdId);
         if (!startBird) {

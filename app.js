@@ -50,7 +50,6 @@ function showTab(tabId, fromHistory = false) {
     shownUrl = location.href;
     // v7.3.11: スクロールを復元
     if (!fromHistory) setTimeout(() => tab.scrollIntoView({ behavior: smooth(), block: 'start' }), 50);
-    if (tabId === 'family' && typeof FamilyMap !== 'undefined' && FamilyMap.showStale) FamilyMap.showStale();
     if (tabId === 'birddb') {
         redrawBirds();
     }
@@ -1090,6 +1089,7 @@ function recordsRead(prepared = false) {
     if (typeof FamilyMap === 'undefined' || !document.getElementById('familyMapContainer')) return;
     // デモの個体を作り終えたときだけ、何も置いていない家系図にデモの家系を出す（祖先だけ残した作業は替えない）
     if (prepared && FamilyMap.demoMode && !Object.values(FamilyMap.data).flat().some(Boolean)) { FamilyMap.loadDemoPedigree(); return; }
+    FamilyMap.recordsChanged();   // 置いてある個体の記録が変わっていれば、ここで前の結果が消える
     const result = document.getElementById('inferenceResult')?.innerHTML;
     FamilyMap.renderUI();
     if (result) document.getElementById('inferenceResult').innerHTML = result;   // 描き直しても、出ている推論の結果は消さない
@@ -1365,7 +1365,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 言語の切り替え: いまの画面・計算結果のまま、言語だけを替える
     document.querySelectorAll('.lang-switch a').forEach(a => a.addEventListener('click', () => { a.hash = location.hash; keepForLanguage(); }));
     // 別のタブで登録が変わったら、一覧と選ぶ欄を新しくする（開いている入力画面は触らない。保存のときに聞く）
-    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) { BirdDB.changed(); FamilyMap.showStale(); } });
+    window.addEventListener('storage', e => { if (e.key === BirdDB.STORAGE_KEY) BirdDB.changed(); });
     // 「戻る」でブラウザが前の画面をそのまま復元したとき: 保存データを読み直す
     window.addEventListener('pageshow', e => { if (e.persisted) { BirdDB.changed(); FamilyMap.reread(); } });
     // 入力の途中でページを離れるとき: ブラウザの確認を出す
