@@ -96,8 +96,8 @@ try {
     }
 
     // =========================================
-    // 個体の記録 API (action: records): 記録を読む・旧い記録を直す・外部のファイルの記録を受け入れる。計算は BirdRecord
-    // 入力: items（[{do, bird: {sex, genotype, observed, phenotype, phase}}]。名前・コード・メモは受け取らない）
+    // 個体の記録 API (action: records): 記録を読む・外部のファイルの記録を受け入れる。計算は BirdRecord
+    // 入力: items（[{do, bird: {sex, genotype, observed, phenotype}}]。名前・コード・メモは受け取らない）
     // =========================================
     if ($action === 'records') {
         $items = array_map(fn($in) => BirdRecord::answer(is_array($in) ? $in : []), is_array($input['items'] ?? null) ? array_values($input['items']) : []);

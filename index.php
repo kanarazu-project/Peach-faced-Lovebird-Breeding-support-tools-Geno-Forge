@@ -1599,10 +1599,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fMode === 'fromdb' ? $fDbId : '') ?>"><?= htmlspecialchars($parentText('f', $fMode)) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($mMode === 'fromdb' ? $mDbId : '') ?>"><?= htmlspecialchars($parentText('m', $mMode)) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
-                    // v7は'probability'、旧形式は'prob'を使用
-                    $rawProb = $o['prob'] ?? $o['probability'] ?? 0;
-                    // probが1以上ならパーセント値、1未満なら小数
-                    $probValue = $rawProb > 1 ? $rawProb : $rawProb * 100;
+                    $probValue = $o['probability'] * 100;
                     // v7.3.14: 言語に応じた羽色名を選択（非日本語はen）
                     $langKey = ($lang === 'ja') ? 'ja' : 'en';
                     $phenoDisplay = $o['phenotype_' . $langKey] ?? $o['phenotype'] ?? $o['displayName'] ?? '';

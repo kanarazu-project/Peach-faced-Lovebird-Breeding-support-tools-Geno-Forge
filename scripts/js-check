@@ -6,7 +6,7 @@
 #   3. planner.js  TARGET_REQUIREMENTS が PLAN_TARGETS そのものである
 #   4. genodata.js 全座位の全表記で、canonical / isWild / wildGenotype が PHP の表と一致する
 #   7. BreedingPlan  連鎖する組: 親のハプロタイプ（cis / trans）からの確率が PHP の calculateOffspring と一致し、相が不明なら cis と trans の平均になる
-#   8. 登録画面の相（genetics.php の BirdForm）と記録の移行（BirdRecord::migrate）: 選んだ相・旧い cis/trans の指定がハプロタイプに入り、
+#   8. 登録画面の相（genetics.php の BirdForm）とファイルの記録の取り込み（BirdRecord::import）: 選んだ相がハプロタイプに入り、
 #                 繁殖計画の確率が PHP と一致する。不明は未確定のまま。欄のキー（vio など）は座位キーへ移る
 #   9. BirdRecord   遺伝子型（スプリット・表記違い・見た目が同じ遺伝子型を含む）の色キーが PHP の findColorKey と一致する
 #  10. BreedingPlan  目標は見た目の完全一致: 色の定義どおりの親（連鎖する組に二重ヘテロを持たない）のランダムな組で、
@@ -17,8 +17,8 @@
 #                 「不明」の座位は野生型と数えない: 仮定した確率には注意を添え、不足は「未保有」でなく「分からない」とする
 #  12. PairEvaluator 近交係数（inbreeding）は Wright の F: 教科書の値（全兄弟 0.25・半兄弟 0.125・いとこ 0.0625 など）と、
 #                 乱数の血統での表の方法（血縁行列を生まれた順に埋める別の算法）に一致する。祖父母が自分の記録に無くても、登録済みの親の記録からたどる
-#  13. BirdRecord   記録の移行（BirdRecord::migrate）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた旧い記録も、
-#                 登録画面の欄のキーで書いた旧い記録も、移行のあと同じ遺伝子型として読める（変異を野生型に落とさない）
+#  13. BirdRecord   ファイルの記録の取り込み（BirdRecord::import）は遺伝子型を変えない: 全座位の全表記について、座位キーで書いた記録も、
+#                 登録画面の欄のキーで書いた記録も、取り込みのあと同じ遺伝子型として読める（変異を野生型に落とさない）
 #  14. BreedingPlan  相: 同じ染色体に目標の変異がそろうオス（cis）は trans のオスより確率が高く、相が未確定ならその間の値に幅を添える
 #  16. BirdRecord   遺伝子型の短い表示が、全座位の変異を出し、不明・記録なしを野生型と言わない
 #   0. 検査の文脈は画面と同じ定数を持つ: index.php が注入する定数のうち、読み込む JS（genodata・guardian・birds・planner）が
@@ -163,10 +163,10 @@ vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this
 // 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
 const two = (m, f, targetKey) => { const as = (b, id) => ({ observed: {}, pedigree: {}, ...b, id });
   const a = ask({ action: 'plan', targetKey, birds: [as(m, 'm'), as(f, 'f')] }), p = a.pairs[0]; return a.oneGeneration ? { mean: p.probability, range: p.range } : { mean: 0, range: null }; };
-// 個体の記録の読み（BirdRecord::view）と、旧い記録の移行
+// 個体の記録の読み（BirdRecord::view）と、外部のファイルの記録の取り込み
 const seenViews = new Map(), viewOf = b => { const q = { sex: b.sex, genotype: b.genotype, observed: b.observed }, key = JSON.stringify(q); if (!seenViews.has(key)) seenViews.set(key, ask({ action: 'records', items: [{ do: 'view', bird: q }] })[0].view); return seenViews.get(key); };
 const readOf = (b, locus) => viewOf(b).loci[locus], unknownOf = b => (b.genotype || {})[D.recordUnknownLoci] || [];
-const migrated = b => ({ ...b, ...ask({ action: 'records', items: [{ do: 'migrate', bird: b }] })[0].record });
+const imported = b => ({ ...b, ...ask({ action: 'records', items: [{ do: 'import', bird: b }] })[0].record });
 // 登録画面の入力（1件）への答え
 const formOf = item => ask({ action: 'form', items: [item] })[0];
 // 全座位を入力したオス（書かない座位は確かめた野生型）
@@ -263,7 +263,7 @@ for (const [name, target, male, female, expected] of consts.LINK_CASES) {
   linkGot[name] = got;
   check(Math.abs(got - expected) < 1e-9, `planner linkage ${name} (${target}): ${got} (PHP ${expected})`);
 }
-// 相が不明（旧形式の座位ごとの遺伝子型）なら cis と trans の平均、幅は両者
+// 相が不明（座位の欄だけの記録）なら cis と trans の平均、幅は両者
 const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parblue') } }, shown = p => (p * 100).toFixed(1);
 {
   const d = two(linkBird('male', { cinnamon: '+cin', opaline: '+op' }), wildHen, 'opaline_cinnamon_green');
@@ -290,19 +290,12 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   }
   const open = form(null), gu = open.genotype, du = two(open, wildHen, oc);
   check(gu.phase_known === false && !!du.range && Math.abs(du.mean - (cis + trans) / 2) < 1e-9, `BirdForm の相が不明: ${JSON.stringify(du)}`);
-  // 記録の移行: 旧形式（欄のキー op・cin）と旧い相の指定
-  const legacy = phase => migrated({ sex: 'male', phase, observed: { baseColor: 'green' }, pedigree: {}, genotype: { cin: cinC, op: opC } });
-  for (const [phase, expect, unknown] of [['cis_pld_cin', cis, false], ['trans_pld_cin', trans, false], ['independent', (cis + trans) / 2, true]]) {
-    const bird = legacy(phase), d = prob(bird.genotype);
-    check(!!d.range === unknown && Math.abs(d.mean - expect) < 1e-9 && bird.genotype.phase_known === !unknown,
-      `migrateBird phase ${phase}: ${JSON.stringify(d)} known=${bird.genotype.phase_known} (expected ${expect})`);
-  }
-  const darkC = G.colorGenotype('darkgreen', 'male').dark, aqC = G.carrier('parblue', G.colorGenotype('aqua', 'male').parblue);
-  const a1 = migrated({ sex: 'female', observed: { baseColor: 'darkgreen' }, pedigree: {}, genotype: { dark: darkC, parblue: aqC } });
-  check(a1.genotype.phase_known_autosomal_1 === false, 'migrateBird: dark+parblue double heterozygote is phase unknown');
+  // 座位の欄だけのファイルの記録: 相は書かれていないので、未確定（並べ方の平均）
+  const filed = imported({ sex: 'male', observed: { baseColor: 'green' }, pedigree: {}, genotype: { cin: cinC, op: opC } }), df = prob(filed.genotype);
+  check(!!df.range && Math.abs(df.mean - (cis + trans) / 2) < 1e-9 && filed.genotype.phase_known === undefined, `取り込みの相が不明: ${JSON.stringify(df)} ${JSON.stringify(filed.genotype)}`);
   const vC = G.colorGenotype('violet_' + 'aqua', 'male') || {};
-  const keyed = migrated({ sex: 'male', observed: { baseColor: 'green' }, pedigree: {}, genotype: { Z_linked: { Z1: {}, Z2: {} }, violet: G.wildGenotype('violet'), vio: vC.violet || G.carrier('violet', 'VV') } });
-  check(keyed.genotype.vio === undefined && !G.isWild('violet', keyed.genotype.violet), `migrateBird: form key vio moved to violet (${JSON.stringify(keyed.genotype.violet)})`);
+  const keyed = imported({ sex: 'male', observed: { baseColor: 'green' }, pedigree: {}, genotype: { Z_linked: { Z1: {}, Z2: {} }, violet: G.wildGenotype('violet'), vio: vC.violet || G.carrier('violet', 'VV') } });
+  check(keyed.genotype.vio === undefined && !G.isWild('violet', keyed.genotype.violet), `BirdRecord::import: form key vio moved to violet (${JSON.stringify(keyed.genotype.violet)})`);
 }
 // 11. 多世代の計画: 言い切ること（1世代で出る・未保有・手持ちにある）が、交配計算（calculateOffspring）と手持ちの記録に合う
 {
@@ -704,39 +697,39 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   }
   B.getBird = keep;
 }
-// 13. 記録の移行は遺伝子型を変えない（座位キー・欄のキーのどちらで書かれた旧い記録でも）
+// 13. ファイルの記録の取り込みは遺伝子型を変えない（座位キー・欄のキーのどちらで書かれていても）
 {
   const G = ctx.$G, B = ctx.$B;
   const formKey = locus => Object.keys(D.uiKeys).find(k => D.uiKeys[k] === locus) || locus;
-  const legacy = (sex, genotype) => migrated({ sex, observed: { baseColor: 'green', source: 'test' }, pedigree: {}, genotype });
+  const filed = (sex, genotype) => imported({ sex, observed: { baseColor: 'green', source: 'test' }, pedigree: {}, genotype });
   let moved = 0, mutant = 0;
   const all = { male: {}, female: {} };
   for (const [locus, l] of Object.entries(D.loci)) for (const [g, info] of Object.entries(l.genotypes)) {
     if (g !== info.canonical) continue;
     const sex = (l.sexLinked && info.alleles.length === 1) ? 'female' : 'male';
     for (const key of new Set([locus, formKey(locus)])) {
-      const got = readOf(legacy(sex, { [key]: g }), locus);
+      const got = readOf(filed(sex, { [key]: g }), locus);
       moved++; if (!info.wild) mutant++;
-      check(got === g, `migrateBird: 旧い記録の ${key}=${g}（${sex}）が、移行のあと ${locus}=${got} と読まれる`);
+      check(got === g, `BirdRecord::import: ファイルの記録の ${key}=${g}（${sex}）が、取り込みのあと ${locus}=${got} と読まれる`);
     }
     if (!info.wild && !all[sex][locus]) all[sex][locus] = g;
   }
   for (const sex of ['male', 'female']) {
-    const bird = legacy(sex, { ...all[sex] });
+    const bird = filed(sex, { ...all[sex] });
     const lost = Object.keys(all[sex]).filter(l => readOf(bird, l) !== all[sex][l]);
-    check(Object.keys(all[sex]).length >= 3 && lost.length === 0, `migrateBird: 全座位に変異を持つ旧い記録（${sex}）で、移行のあと変わった座位 ${JSON.stringify(lost)}`);
+    check(Object.keys(all[sex]).length >= 3 && lost.length === 0, `BirdRecord::import: 全座位に変異を持つ記録（${sex}）で、取り込みのあと変わった座位 ${JSON.stringify(lost)}`);
   }
-  check(moved > 70 && mutant > 45, `migrateBird: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
+  check(moved > 70 && mutant > 45, `BirdRecord::import: 照合の対象が足りない（${moved} 件、変異 ${mutant} 件）`);
 }
 // 13b. 片方のアレルしか無いハプロタイプと食い違う座位は、取り込みで「不明」にする（野生型と書いた欄を信じると、変異を消す）
 {
   const wild = l => ctx.$G.wildGenotype(l, 'male'), split = (l, c) => ctx.$G.carrier(l, ctx.$G.colorGenotype(c, 'male')[l]);
   const conflict = { ino: wild('ino'), cinnamon: split('cinnamon', 'cinnamon_green'), parblue: wild('parblue'), Z_linked: { Z1: { ino: 'ino' }, Z2: {} }, phase_known: true };
-  const moved = migrated({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
+  const moved = imported({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
   check(moved.unknown_loci.includes('ino') && !moved.Z_linked && moved.cinnamon === conflict.cinnamon && moved.parblue === wild('parblue'), `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
   // 両方のアレルがそろったハプロタイプと食い違う欄は、取り込みでハプロタイプの値に揃える（1つの記録に、2通りの遺伝子型を残さない）
   const full = { ...conflict, cinnamon: wild('cinnamon'), Z_linked: { Z1: { cinnamon: '+', ino: 'ino', opaline: '+' }, Z2: { cinnamon: '+', ino: '+', opaline: '+' } } };
-  const kept = migrated({ id: 'y', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(full)) }).genotype;
+  const kept = imported({ id: 'y', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(full)) }).genotype;
   check(!!kept.Z_linked && kept.ino === split('ino', 'lutino') && kept.cinnamon === wild('cinnamon'), `食い違う記録の取り込み（欄を揃える）: ${JSON.stringify(kept)}`);
 }
 // 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える
@@ -795,11 +788,11 @@ for (const [locus, l] of Object.entries(D.loci)) {
     }
     check(short({}, sex) === '?' && short(undefined, sex) === '?', `shortGenotype 遺伝子型の記録が無い ${sex}: ${short({}, sex)}（?）`);
   }
-  // ハプロタイプだけの記録・旧い記録（登録画面の欄のキー）も読む
+  // ハプロタイプだけの記録・登録画面の欄のキーの記録も読む
   const carrier = (l, colour) => ctx.$G.carrier(l, ctx.$G.colorGenotype(colour, 'male')[l]), cin = carrier('cinnamon', 'cinnamon_green');
   const al = ctx.$G.mutantAlleles('cinnamon', cin)[0];
   check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male') === cin, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male')}（${cin}）`);
-  check(short({ cin }, 'male') === cin, `shortGenotype 旧い欄のキーの記録: ${short({ cin }, 'male')}（${cin}）`);
+  check(short({ cin }, 'male') === cin, `shortGenotype 欄のキーの記録: ${short({ cin }, 'male')}（${cin}）`);
   // デモの全個体: WT と出るのは、読み取った全座位が野生型の個体だけ
   for (const b of DEMO) {
     const mutated = loci.some(l => !ctx.$G.isWild(l, readOf(b, l))) || unknownOf(b).length > 0;

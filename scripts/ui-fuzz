@@ -104,14 +104,14 @@ def ask_case():
         return {'action': 'form', 'items': rng.choice([[{'sex': sex, 'known': rng.choice([good(sex), good(sex), good(sex), geno(1)]), 'unknown': rng.choice([[], list(V['loci']), 'x', [['a']], None]), 'colour': rng.choice(V['colours'] * 3 + ['', 'x', None, ['a']]),
             'choices': rng.choice([{}, {'Z_linked': None}, {'Z_linked': 'x'}, {'Z_linked': ['a']}, 'x']), 'stored': geno(2), 'sire': side(), 'dam': side(), 'children': rng.choice([[], 'x', [{'bird': side(), 'mate': side()}]])} for sex in rng.choices(['male', 'female', 'x', None], [5, 5, 1, 1], k=3)]] * 5 + ['x', [None], []])}
     if rng.random() < 0.6:
-        def stored(i):   # 保存してある記録の形: 旧い欄のキー・ハプロタイプ・旧形式の _legacy と、壊れた値
+        def stored(i):   # 保存してある記録の形: 欄のキー・ハプロタイプと、壊れた値
             r = record(i)
             if not isinstance(r, dict): return r
             g = dict(r['genotype']) if isinstance(r.get('genotype'), dict) else {}
-            for k in rng.sample(['op', 'cin', 'vio', 'dil', 'pi', 'ino_slr', '_legacy', 'Z_linked', 'autosomal_1', 'phase_known', 'phase_weights', 'unknown_loci'], rng.randint(0, 5)):
+            for k in rng.sample(['op', 'cin', 'vio', 'dil', 'pi', 'ino_slr', 'Z_linked', 'autosomal_1', 'phase_known', 'phase_weights', 'unknown_loci'], rng.randint(0, 5)):
                 g[k] = rng.choice(JUNK + ['++', '+W', 'Vv', {'Z1': {'ino': 'ino'}, 'Z2': None}, {'Z1': None, 'Z2': {'ino': ['a']}}, {'chr1': {'dark': 'D', 'parblue': 'x'}, 'chr2': {}}, {'dark': 'Dd', 'vio': 5}])
-            return {**r, 'genotype': g, 'phenotype': rng.choice(['ダークグリーン SF', 'Lutino', 'x', None, ['a']]), 'phase': rng.choice(['cis_x', 'trans_x', 'x', None, 3])}
-        if rng.random() < 0.6: return {'action': 'records', 'items': rng.choice([[{'do': rng.choice(['view', 'migrate', 'import', 'colour', 'x', None]), 'bird': stored(i)} for i in range(6)]] * 6 + ['x', [None], []])}
+            return {**r, 'genotype': g, 'phenotype': rng.choice(['ダークグリーン SF', 'Lutino', 'x', None, ['a']])}
+        if rng.random() < 0.6: return {'action': 'records', 'items': rng.choice([[{'do': rng.choice(['view', 'import', 'colour', 'x', None]), 'bird': stored(i)} for i in range(6)]] * 6 + ['x', [None], []])}
         return {'action': 'genotype', 'bird': stored(1), 'values': rng.choice([{l: rng.choice(g + ['', 'x', None]) for l, g in V['loci'].items()}, 'x', None]), 'changed': rng.choice([rng.sample(list(V['loci']), 3), ['x', None, ['a']], 'x', None]),
                 'sex': rng.choice(['male', 'female', 'x', None, 5]), 'registered': rng.choice([True, False, 'x'])}
     return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}

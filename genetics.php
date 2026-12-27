@@ -1,6 +1,6 @@
 <?php
 /**
- * Agapornis Gene-Forge v7.3
+ * Agapornis Geno-Forge v7.3
  * Genetics Calculation Engine (380 colours; ALBS show-class names where ALBS has a class, AOC otherwise)
  *
  * Chief Product Officer: Shohei T(Homo repugnans)
@@ -535,7 +535,7 @@ final class AgapornisLoci
 
     /**
      * 個体の記録（genotype）で、遺伝子型が分からない座位の一覧を入れる欄の名前。
-     * この欄がある記録では、一覧に無い座位の値は確かめた遺伝子型（野生型を含む）。欄が無い旧い記録は区別できない。
+     * この欄がある記録では、一覧に無い座位の値は確かめた遺伝子型（野生型を含む）。欄が無い記録（手で書いたファイル）は区別できない。
      */
     public const RECORD_UNKNOWN_LOCI = 'unknown_loci';
 
@@ -1912,7 +1912,7 @@ final class AgapornisLoci
     }
 
     /**
-     * 記録に書かれた羽色の名前を、正本の色キーにする（旧い記録・外部のファイルの書き方: 大文字小文字、ハイフン・空白の区切り、旧称）。
+     * 記録に書かれた羽色の名前を、正本の色キーにする（外部のファイルの書き方: 大文字小文字、ハイフン・空白の区切り、旧称）。
      * 正本に無い名前は、読み替えずにそのまま返す。空（未入力）は空のまま: 未知の羽色をグリーンとして扱わない（Unknown ≠ Wild Type）。
      * 以前は infer.php が旧称の pale-headed を正本に無いキーへ変えていて、その個体の羽色を推定に使っていなかった
      */
@@ -2861,7 +2861,7 @@ class FamilyEstimatorV3
             // 座位ごとの「不明」を持つ記録: 不明と記録された座位だけを羽色の観察へ回す。野生型の値は「確かめた野生型」
             if (in_array($locusKey, $unknown, true)) $known = null;
         } elseif (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) {
-            // 「不明」を持たない旧い登録データは、入力しなかった座位が野生型で保存されている。
+            // 「不明」の一覧を持たない記録（手で書いたファイル）は、野生型の値が、確かめたものか分からない。
             // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す
             $known = null;
         }
@@ -4147,7 +4147,7 @@ class GeneticsCalculator
                 $raw = $record;
                 $unknown = $record[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
                 if (!is_array($unknown)) {
-                    // 「不明」を持たない旧い記録。入力しなかった座位は野生型として保存されている
+                    // 「不明」の一覧を持たない記録（手で書いたファイル）。野生型の値が、確かめたものか分からない
                     $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
                 } else {
                     // 「不明」の一覧を持つ記録で、値がどこにも書かれていない座位は、一覧に無くても不明として扱う（野生型で埋めない）。
@@ -4479,7 +4479,7 @@ class GeneticsCalculator
 
     /**
      * 欄に書かれたその座位の値（表記は直さない。無効な値もそのまま返す）。無ければ null。欄を読む順番は、ここだけに書く:
-     * 欄のうち野生型でない最初の値、無ければ野生型の値（座位の欄は、入力しなかったときも野生型で埋まっていた）。どの欄にも無ければ旧形式の _legacy
+     * 欄のうち野生型でない最初の値、無ければ野生型の値。どの欄にも無ければ null
      */
     public static function writtenValue(array $raw, string $locus)
     {
@@ -4492,7 +4492,7 @@ class GeneticsCalculator
             elseif (!empty($genotypes[$v]['wild'])) $wild = $wild ?? $v;
             else return $v;
         }
-        return $wild ?? $unreadable ?? (is_array($raw['_legacy'] ?? null) ? self::writtenValue($raw['_legacy'], $locus) : null);
+        return $wild ?? $unreadable;
     }
 
     /**
@@ -4574,7 +4574,7 @@ class GeneticsCalculator
      *   この個体が受け取る染色体の対の確率。親がいなければ並べ方は同じ重み。
      * - 尤度: 子ごとに、この個体の配偶子（並べ方と組換え率から）と相手の配偶子で、子の記録した遺伝子型ができる確率。
      *   Z の娘は父の Z をそのまま受け取るので、娘の Z と一致する配偶子の確率。
-     * - 分からない座位（記録の「不明」の一覧。一覧の無い旧い記録では野生型の値）は照合に使わない。
+     * - 分からない座位（記録の「不明」の一覧。一覧の無い記録では野生型の値）は照合に使わない。
      *   ただし見た目で遺伝子型が1つに決まる座位（メスの Z、ダークなど）は既知として使う（readRecord）。
      * ヘテロの座位が2つ以上ある組だけを返す。記録どうしが成り立たなければ consistent = false（確率は出さない）。
      *
@@ -4719,7 +4719,7 @@ class GeneticsCalculator
     /**
      * 相の推定に使う形で記録を読む。値は交配計算と同じ resolveParent で読み（「不明」の座位は羽色どおり）、
      * どの座位が既知かを別に持つ: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、一覧があれば一覧に無い座位、
-     * 一覧の無い旧い記録なら野生型でない値。
+     * 一覧の無い記録なら野生型でない値。
      * 読めない記録（羽色も遺伝子型も無いなど）は null。
      */
     public function readRecord(array $rec, string $sex): ?array
@@ -7131,7 +7131,7 @@ final class BirdForm
 }
 
 /**
- * BirdRecord - 保存された個体の記録を読む（座位の遺伝子型・羽色の名前・血統書の確度）、旧い記録を直す、記録の遺伝子型を編集する
+ * BirdRecord - 保存された個体の記録を読む（座位の遺伝子型・羽色の名前・血統書の確度）、外部のファイルの記録を受け入れる、記録の遺伝子型を編集する
  *
  * 画面は、個体の記録（性別・遺伝子型・羽色・相）を infer.php の records に送り、返った値を表示・保存するだけ。
  */
@@ -7141,11 +7141,10 @@ final class BirdRecord
     private string $sex;
     private ?array $observed;
     private string $phenotype;
-    private string $phase;
     /** 羽色の記録を遺伝子型から作り直した（保存してある羽色の名前も、いまの名前に替える） */
     private bool $renamed = false;
 
-    /** @param array $bird sex・genotype・observed（羽色の記録。無ければ null）・phenotype（羽色の名前）・phase（旧い登録画面の相） */
+    /** @param array $bird sex・genotype・observed（羽色の記録。無ければ null）・phenotype（羽色の名前） */
     public function __construct(array $bird)
     {
         $text = fn($v): string => is_string($v) ? $v : '';
@@ -7153,7 +7152,6 @@ final class BirdRecord
         $this->sex = $text($bird['sex'] ?? null);
         $this->observed = is_array($bird['observed'] ?? null) ? $bird['observed'] : null;
         $this->phenotype = $text($bird['phenotype'] ?? null);
-        $this->phase = $text($bird['phase'] ?? null);
     }
 
     // ---- 読む ----
@@ -7214,7 +7212,7 @@ final class BirdRecord
     }
 
     /**
-     * 「不明」と記録した座位の一覧。一覧の無い旧い記録は null（入力しなかった座位が野生型で保存されていて、確かめた野生型と区別できない）
+     * 「不明」と記録した座位の一覧。一覧の無い記録（手で書いたファイル）は null（野生型の値が、確かめたものか分からない）
      */
     private function unknown(): ?array
     {
@@ -7328,24 +7326,15 @@ final class BirdRecord
         return $observed;
     }
 
-    /** 旧い版の記録を、いまの形に直す（何度走らせても同じ結果） */
-    public function migrate(): self
+    /** 外部のファイルの記録を、登録と同じ形にそろえる（何度走らせても同じ結果）。書かれていない座位は足さない */
+    private function normalize(): void
     {
         $this->observed ??= self::observedFromName($this->phenotype);
         // 申告の無い濃さ欄は、申告なしに戻す
         if (AgapornisLoci::darkUndeclared($this->genotype) && in_array($this->observed['darkness'] ?? null, ['sf', 'df'], true)) $this->observed['darkness'] = 'none';
         $this->dropPartialHaplotypes();
-        // 「不明」の一覧を持つ記録は新しい形式なので、ハプロタイプの形へ作り直さない
-        // 性別不明の記録は、直したあとも Z_linked を持たない（inHaplotypes）ので、常染色体の側で見分ける
-        $done = in_array($this->sex, ['male', 'female'], true) ? 'Z_linked' : 'autosomal_1';
-        if (empty($this->genotype['Z_linked']) && empty($this->genotype[$done]) && $this->unknown() === null) $this->genotype = $this->inHaplotypes();
-        $this->restoreDefaultedColour();
         $this->moveFormKeys();
-        if (isset($this->genotype['_legacy'])) $this->restorePhase();
         $this->alignLinkedLoci();
-        // 定義に無い組み合わせの目の色: 前の版は、赤目の変異があっても黒と書いていた
-        if (($this->observed['source'] ?? '') === 'genotype' && ($this->observed['baseColor'] ?? '') === '') $this->observed['eyeColor'] = AgapornisLoci::eyeOf($this->loci());
-        return $this;
     }
 
     /** 並べ方（相）の決まっていない連鎖群。配合計算が並べ方を平均する組と同じ: 2通り以上あり、ハプロタイプで相が確定と記録されていない */
@@ -7357,7 +7346,7 @@ final class BirdRecord
     }
 
     /**
-     * アレルのそろっていない組のハプロタイプ（手で書いたファイル・性別を替えた旧い記録）は、配合計算が使えない。
+     * アレルのそろっていない組のハプロタイプ（手で書いたファイル）は、配合計算が使えない。
      * 欄から読める座位は欄に残し、片方のアレルしか分からない座位は「不明」にして、組を外す（足りないアレルを野生型で埋めない）
      */
     private function dropPartialHaplotypes(): void
@@ -7385,64 +7374,13 @@ final class BirdRecord
         }
     }
 
-    /** 旧形式（座位の欄だけ）の遺伝子型を、ハプロタイプの形にする。相の印は restorePhase が付け直す */
-    private function inHaplotypes(): array
-    {
-        $old = $this->genotype;
-        $value = function (string $l) use ($old): ?string {
-            $v = GeneticsCalculator::writtenValue($old, $l);
-            return is_string($v) ? $v : null;
-        };
-        $out = [];
-        foreach (AgapornisLoci::INDEPENDENT_LOCI as $l) {
-            $v = $value($l);
-            $out[$l] = $v === null ? self::wild($l, 'male') : (self::info($l, $v)['canonical'] ?? $v);
-        }
-        $flags = [];
-        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
-            $zLinked = !empty(AgapornisLoci::LOCI[$cfg['loci'][0]]['sex_linked']);
-            // 性別不明の Z は、1本か2本か決められないので、書かれた値のまま座位の欄に残す（2因子を1因子に変えない）
-            if ($zLinked && !in_array($this->sex, ['male', 'female'], true)) {
-                foreach ($cfg['loci'] as $l) if (($v = $value($l)) !== null) $out[$l] = self::info($l, $v)['canonical'] ?? $v;
-                continue;
-            }
-            ['fields' => [$f1, $f2], 'flag' => $flag] = GeneticsCalculator::LINKED_INPUT[$group];
-            $haps = [[], []]; $hemi = $zLinked && $this->sex === 'female';
-            foreach ($cfg['loci'] as $l) {
-                $wild = AgapornisLoci::wildAllele($l);
-                $a = self::info($l, $value($l))['alleles'] ?? self::info($l, self::wild($l, $hemi ? 'female' : 'male'))['alleles'];
-                if (count($a) === 2 && $a[0] === $wild && $a[1] !== $wild) $a = [$a[1], $a[0]];   // 変異アレルを1本目に置く
-                $haps[0][$l] = $a[0]; $haps[1][$l] = $a[1] ?? null;
-            }
-            $out[$group] = [$f1 => $haps[0], $f2 => $hemi ? null : $haps[1]];
-            $flags[$flag] = true;
-        }
-        // 旧い欄の値も残す（読み取り専用）
-        $legacy = [];
-        foreach (['parblue', 'ino', 'op', 'cin', 'dark', 'vio', 'fl', 'dil', 'pi'] as $k) if (array_key_exists($k, $old)) $legacy[$k] = $old[$k];   // 並びも前の版と同じ（控えと比べるため）
-        return $out + $flags + ['_legacy' => $legacy ?: (object)[]];
-    }
-
-    /**
-     * 以前の登録画面は羽色の欄を持たず、羽色の記録に常に green を入れていた。出どころの無い green で、遺伝子型から導いた色が
-     * green でない個体は、その green は入力ではなく既定値なので、遺伝子型から導き直す
-     */
-    private function restoreDefaultedColour(): void
-    {
-        if (!empty($this->observed['source']) || ($this->observed['baseColor'] ?? null) !== 'green') return;
-        $derived = $this->observedFromGenotype();
-        if ($derived['baseColor'] === 'green') return;
-        $this->observed = $derived;
-        $this->renamed = true;
-    }
-
-    /** 座位名でない欄（op・cin・vio など）で保存された値を、座位の欄へ移す */
+    /** 座位名でない欄（op・cin・vio など）に書かれた値を、座位の欄へ移す */
     private function moveFormKeys(): void
     {
         foreach (array_keys(AgapornisLoci::LOCI) as $l) {
             $others = array_filter(GeneticsCalculator::recordKeys($l), fn($k) => $k !== $l && array_key_exists($k, $this->genotype));
             if (!$others) continue;
-            $value = GeneticsCalculator::writtenValue(array_diff_key($this->genotype, ['_legacy' => 1]), $l);
+            $value = GeneticsCalculator::writtenValue($this->genotype, $l);
             foreach ($others as $k) unset($this->genotype[$k]);
             if (is_string($value)) $this->genotype[$l] = self::info($l, $value)['canonical'] ?? $value;
         }
@@ -7457,31 +7395,6 @@ final class BirdRecord
             $a = self::info($l, $this->locus($l))['alleles'] ?? [];
             return [$a[0] ?? '', $a[1] ?? $a[0] ?? ''];
         }, AgapornisLoci::LINKAGE_GROUPS[$group]['loci']);
-    }
-
-    /**
-     * 旧形式から直した記録の相: 旧形式は相を持たないので、ヘテロが2座位以上の組は未確定にする。旧い登録画面の相（cis_〜 / trans_〜）は、
-     * Z 上のヘテロがちょうど2座位のオスに限ってハプロタイプへ反映し、確定とする（3座位以上は cis / trans だけでは並べ方が決まらない）
-     */
-    private function restorePhase(): void
-    {
-        $het = [];
-        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
-            if (self::isHemizygous($cfg['loci'][0], $this->sex)) continue;
-            $het[$group] = count(array_filter($this->pairs($group), fn($p) => $p[0] !== $p[1]));
-            $this->genotype[GeneticsCalculator::LINKED_INPUT[$group]['flag']] = $het[$group] < 2;
-        }
-        $cis = str_starts_with($this->phase, 'cis_');
-        if ($this->sex !== 'male' || $het['Z_linked'] !== 2 || !($cis || str_starts_with($this->phase, 'trans_'))) return;
-        $loci = AgapornisLoci::LINKAGE_GROUPS['Z_linked']['loci'];
-        foreach (GeneticsCalculator::phaseArrangements($loci, $this->pairs('Z_linked')) as [$h1, $h2]) {
-            [$first, $second] = array_map(fn($h) => array_filter($loci, fn($l) => $h[$l] !== AgapornisLoci::wildAllele($l)), [$h1, $h2]);
-            if ($cis !== (!$first || !$second)) continue;
-            ['fields' => [$f1, $f2], 'flag' => $flag] = GeneticsCalculator::LINKED_INPUT['Z_linked'];
-            $this->genotype['Z_linked'] = [$f1 => $h1, $f2 => $h2];
-            $this->genotype[$flag] = true;
-            return;
-        }
     }
 
     /** 連鎖する座位の欄を、ハプロタイプに合わせる（欄が無い座位は足さない）。食い違ったままだと、読む順のちがう計算で結果が変わる */
@@ -7517,7 +7430,7 @@ final class BirdRecord
                 foreach ($cfg['loci'] as $l) $drop($this->genotype[$group][$f], $l, $l, fn($v) => is_string($v) && isset(AgapornisLoci::LOCI[$l]['alleles'][$v]));
             }
         }
-        $this->migrate();
+        $this->normalize();
         if ($loci) $this->markUnknown(array_values($loci));
         return $written;
     }
@@ -7559,10 +7472,7 @@ final class BirdRecord
             if (is_array($out[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null)) unset($out[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group]);
         }
         foreach ($touched as $l) {
-            foreach (GeneticsCalculator::recordKeys($l) as $k) {
-                unset($out[$k]);
-                if (is_array($out['_legacy'] ?? null)) unset($out['_legacy'][$k]);
-            }
+            foreach (GeneticsCalculator::recordKeys($l) as $k) unset($out[$k]);
             if ($value($l) !== '') $out[$l] = $value($l);
         }
         // 「不明」の一覧: 値を入れた座位は外し、空にした座位は足す。一覧の無い登録の記録は、触っていない野生型の座位を不明として一覧を作る
@@ -7576,7 +7486,7 @@ final class BirdRecord
 
     /**
      * infer.php の records の1件の答え。
-     * @param array $in bird（記録）・do: view（読むだけ）/ migrate（旧い記録を直す）/ import（外部のファイルの記録）/ colour（羽色の記録を遺伝子型から作る）
+     * @param array $in bird（記録）・do: view（読むだけ）/ import（外部のファイルの記録）/ colour（羽色の記録を遺伝子型から作る）
      */
     public static function answer(array $in): array
     {
@@ -7584,7 +7494,6 @@ final class BirdRecord
         $do = $in['do'] ?? 'view';
         if ($do === 'view') return ['view' => $bird->view()];
         $unreadable = $do === 'import' ? $bird->import() : [];
-        if ($do === 'migrate') $bird->migrate();
         if ($do === 'colour') [$bird->observed, $bird->renamed] = [$bird->observedFromGenotype(), true];
         return ['record' => $bird->record(), 'unreadable' => $unreadable, 'view' => $bird->view()];
     }

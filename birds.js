@@ -13,7 +13,7 @@
  * - 全世代に血統情報（pedigree）を完備（近親交配リスク検証用）
  * - i18n対応強化（デモデータ、エラーメッセージ）
  *
- * 記録の読み方（座位の遺伝子型・羽色の名前・旧い記録の移行）は genetics.php の BirdRecord にある。
+ * 記録の読み方（座位の遺伝子型・羽色の名前・外部のファイルの記録の受け入れ）は genetics.php の BirdRecord にある。
  * ここは記録を infer.php の records に送り、返った読みを覚えて表示に渡し、返った記録を保存するだけ
  */
 
@@ -59,7 +59,7 @@ const BirdDB = {
         this._modeListeners.forEach(l => l.enter());
         this._announce();
         if (!this._needsServer()) return;
-        // 記録の用意（デモの作成・旧い記録の移行）を待つ。待つ間に別のモードへ替わったら、そちらに任せる
+        // デモの作成を待つ。待つ間に別のモードへ替わったら、そちらに任せる
         await (this.ready = this._prepare());
         if (this._currentMode === mode && typeof recordsRead === 'function') recordsRead(true);
     },
@@ -125,21 +125,21 @@ const BirdDB = {
         return this;
     },
 
-    /** いまのモードの保存データに、サーバーで作る・直すところがあるか */
+    /** デモの個体を、サーバーに聞いて作る必要があるか */
     _needsServer() {
         const data = this.load();
-        return this._currentMode === 'demo' ? !data?.birds?.length || data.version !== this.VERSION : !!data && data.version !== this.VERSION;
+        return this._currentMode === 'demo' && (!data?.birds?.length || data.version !== this.VERSION);
     },
 
     /**
-     * 保存データの用意: デモの個体を作る・古い版の記録をいまの形に直す。開いたときと、モードを切り替えたときに呼ぶ。
+     * 保存データの用意: デモの個体を作る。開いたときと、モードを切り替えたときに呼ぶ。
      * つながらなければ、知らせて何も変えない（次に開いたときに、もう一度行う）
      */
     async _prepare(quiet = false) {
         if (typeof askServer !== 'function' || document.readyState === 'loading') await new Promise(go => document.addEventListener('DOMContentLoaded', go));
         // 自分で繰り返すとき（quiet）は、作業のじゃまをしないように覆わない
         const cover = quiet ? job => job : whileAsking;
-        try { await cover(this._currentMode === 'demo' ? this.initDemoData() : this._migrateStored()); }
+        try { await cover(this.initDemoData()); }
         catch (e) { console.warn('[BirdDB] not prepared:', e.message);
             if (!quiet) showToast(T.server_unreachable, 'error');
             clearTimeout(this._again);
@@ -147,26 +147,13 @@ const BirdDB = {
         }
     },
 
-    /** 保存データの用意ができているか。まだなら、もう一度行う（移行していない記録を編集すると、旧い相の記録が失われる） */
+    /** 保存データの用意ができているか。まだなら、もう一度行う */
     async prepared(quiet = false) {
         if (!this._needsServer()) return true;
         await (this.ready = this._prepare(quiet));
         if (this._needsServer()) return false;
         recordsRead(true);
         return true;
-    },
-
-    async _migrateStored() {
-        // 答えは、ID と送った内容で突き合わせる（ID が無い・重なる記録も、それぞれの答えを受け取る）
-        const key = this.STORAGE_KEY, old = this.load().birds.map(b => this._shape(b)), tags = old.map(b => this._tag(b));
-        const answers = await this._askRecords(old.map(bird => ({ do: 'migrate', bird }))), read = new Map(tags.map((k, i) => [k, answers[i]]));
-        // 待つ間に登録が変わっていてもよいように、いまの保存データを読み直してから、送ったときのままの個体だけを替える
-        const data = JSON.parse(localStorage.getItem(key));
-        data.birds = data.birds.filter(b => b && typeof b === 'object');
-        this._ownOnly(data);   // 送った側（load）と同じ形にしてから突き合わせる
-        data.birds = data.birds.map(b => this._shape(b)).map(b => (read.has(this._tag(b)) ? this._take(b, read.get(this._tag(b))) : b));
-        data.version = this.VERSION;
-        this._store(key, data);
     },
 
     /** デモの個体。遺伝子型のある個体の羽色は、サーバーが遺伝子型から導く */
@@ -176,18 +163,14 @@ const BirdDB = {
         return demo;
     },
 
-    /** 送った内容と答えを突き合わせる目印（ID が無い・重なる記録や、待つ間に直した記録を見分ける） */
-    _tag(b) { return JSON.stringify([b.id, this._sent(b)]); },
-
     /** デモの登録を作り直す。利用者がデモに足した個体（generateId の ID）は、版が変わっても残す */
     async initDemoData() {
         const key = this.STORAGE_KEY_DEMO;
-        const isAdded = b => b && /^(demo|bird)_\d{13}_/.test(b.id), keep = data => (data?.birds || []).filter(isAdded).map(b => this._shape(b));
+        const isAdded = b => b && /^(demo|bird)_\d{13}_/.test(b.id);
+        const demo = await this.demoBirds();
+        // 待つ間に足した・直した・消した個体を元に戻さないように、答えが届いてから読む
         const read = () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-        const added = keep(read()), tags = added.map(b => this._tag(b));   // _take が中身を書き替える前の目印
-        const [demo, answers] = await Promise.all([this.demoBirds(), this._askRecords(added.map(bird => ({ do: 'migrate', bird })))]);
-        // 待つ間に足した・直した・消した個体を元に戻さないように、読み直して、送ったときのままの個体だけを替える
-        const done = new Map(tags.map((k, i) => [k, answers[i]])), mine = keep(read()).map(b => (done.has(this._tag(b)) ? this._take(b, done.get(this._tag(b))) : b));
+        const mine = (read()?.birds || []).filter(isAdded).map(b => this._shape(b));
         this._store(key, { version: this.VERSION, birds: [...demo, ...mine], breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
     },
 
@@ -217,7 +200,6 @@ const BirdDB = {
                 observed: null,
                 genotype: genotype,
                 pedigree: pedigree || this.createEmptyPedigree(),
-                phase: genotype.Z_linked ? 'v7_haplotype' : 'independent',
                 inbreedingGen: 0,   // 登録していない祖先の世代数を書く欄。デモの祖先は全員登録してあり、近親の世代はサーバーが血統から数える
                 notes: `Demo G${generation}`,
                 createdAt: now,
@@ -1164,7 +1146,7 @@ const BirdDB = {
             // バイオレットの色（ダークなし）をダーク1因子にしていた
             // 全座位が不明の個体なので、濃さ欄は申告なし（'none'）。以前は色の定義のダークから sf / df を書き、申告として読まれていた
             const darkness = 'none';
-            // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの旧い記録」
+            // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの記録」
             // として全座位を野生型で計算していた: ルチノーがグリーンになる）
             const unknownAll = { [(GenoData.data() || {}).recordUnknownLoci]: Object.keys((GenoData.data() || {}).loci || {}) };
 
@@ -1184,7 +1166,6 @@ const BirdDB = {
                 },
                 genotype: unknownAll,  // 全座位が不明 - Family Inference で推論する
                 pedigree: pedigree || this.createEmptyPedigree(),
-                phase: 'unknown',  // 推論対象
                 notes: `Demo G${generation} - For Inference`,
                 createdAt: now,
                 updatedAt: now
@@ -1517,7 +1498,7 @@ const BirdDB = {
     // 記録の読み（genetics.php の BirdRecord の答え）
     // ========================================
 
-    /** 遺伝によらない欄の形をそろえる。親は ID・名前・コードだけ持つ（7.3 までの記録は親の記録を丸ごと写していて、12世代で保存容量を使い切った） */
+    /** 遺伝によらない欄の形をそろえる。親は ID・名前・コードだけ持つ（手で書いたファイルは親の記録を丸ごと持つことがあり、12世代で保存容量を使い切る） */
     _shape(bird) {
         if (!bird.genotype || typeof bird.genotype !== 'object') bird.genotype = {};
         ['sire', 'dam'].forEach(side => { const p = bird[side]; if (p && typeof p === 'object') bird[side] = { id: p.id ?? null, name: p.name || '', code: p.code || '' }; });
@@ -1525,8 +1506,8 @@ const BirdDB = {
         return bird;
     },
 
-    /** サーバーに送るもの: 性別・遺伝子型・羽色・旧い相だけ（名前・コード・メモは送らない） */
-    _sent({ sex, genotype, observed, phenotype, phase }) { return { sex, genotype, observed, phenotype, phase }; },
+    /** サーバーに送るもの: 性別・遺伝子型・羽色だけ（名前・コード・メモは送らない） */
+    _sent({ sex, genotype, observed, phenotype }) { return { sex, genotype, observed, phenotype }; },
 
     /** 記録をまとめて1回で聞く。つながらない・答えが読めないときは例外 */
     async _askRecords(items) {
@@ -1695,7 +1676,7 @@ const BirdDB = {
 
     /**
      * 更新日時は「中身が変わった」印（家系図・計算の結果・登録画面が、記録が変わったかをこれで見る）。どの道から保存しても、
-     * 中身が変わったのに日時が同じ個体には、ここで付け直す（以前は、控えの取り込みと旧い記録の移行が付けず、家系図が古い遺伝子型のまま残った）
+     * 中身が変わったのに日時が同じ個体には、ここで付け直す（以前は、控えの取り込みが付けず、家系図が古い遺伝子型のまま残った）
      */
     _stamp(key, data) {
         let old;
@@ -1793,7 +1774,6 @@ const BirdDB = {
             observed: bird.observed || {},
             genotype: bird.genotype || {},
             pedigree: pedigree,
-            phase: bird.phase || 'independent',
             phenotype: bird.phenotype || '',
             inbreedingGen: bird.inbreedingGen || 0,
             notes: bird.notes || '',
@@ -2118,7 +2098,7 @@ const BirdDB = {
             const ids = new Set(imported.birds.map(b => b.id)), key = this.STORAGE_KEY;
             const known = mode === 'replace' ? [] : (this.load()?.birds || []).filter(b => ids.has(b.id)).map(b => this._shape(b));
             let answers;
-            try { answers = await this._askRecords([...imported.birds.map(bird => ({ do: 'import', bird: this._shape(bird) })), ...known.map(bird => ({ do: 'migrate', bird }))]); }
+            try { answers = await this._askRecords([...imported.birds.map(bird => ({ do: 'import', bird: this._shape(bird) })), ...known.map(bird => ({ do: 'import', bird }))]); }
             catch (e) { return { success: false, error: T.server_unreachable }; }
             if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった
             const unreadable = [];

@@ -299,7 +299,6 @@ async function openBirdForm(birdId = null) {
     let view = null;   // 欄に入れる遺伝子型の読み。まだなら聞いてから開く
     if (birdId) {
         if (!BirdDB.getBird(birdId)) { birdGone(); return; }
-        if (BirdDB._needsServer() && !await BirdDB.prepared()) return;
         for (let bird; !view;) {
             bird = BirdDB.getBird(birdId);
             if (screen !== formOpened) return;
@@ -349,7 +348,7 @@ async function openBirdForm(birdId = null) {
             // 欄は、記録の性別の選択肢で作り直してから値を入れる
             generateGenotypeFields();
             if (bird.genotype) {
-                // 「不明」と記録した座位は空欄。一覧の無い旧い記録の、書かれていない座位は野生型として出す
+                // 「不明」と記録した座位は空欄。一覧の無い記録の、書かれていない座位は野生型として出す
                 const unknown = bird.genotype[GenoData.data().recordUnknownLoci] || [];
                 UI_GENOTYPE_LOCI.forEach(config => {
                     const el = document.getElementById('geno_' + config.key);
@@ -1075,7 +1074,7 @@ function downloadImportTemplate(format) {
 // ========================================
 // DB連携セレクタ更新
 // ========================================
-/** サーバーが読んだ記録（定義に無い羽色の名前・デモの個体・移行した記録）が届いた: 個体の出ているところを描き直す */
+/** サーバーが読んだ記録（定義に無い羽色の名前・デモの個体）が届いた: 個体の出ているところを描き直す */
 function recordsRead(prepared = false) {
     redrawBirds();
     if (typeof FamilyMap === 'undefined' || !document.getElementById('familyMapContainer')) return;

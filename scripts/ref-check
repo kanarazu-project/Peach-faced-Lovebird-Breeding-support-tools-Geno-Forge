@@ -691,7 +691,7 @@ def make_family(locus, alleles, sl, n_kids, grand):
         shown = rng.random() < 0.55
         g = tuple(sorted(truth[name]))
         # 記録の種類: 手入力（書いた値は確定）、登録データ（「不明」の一覧つき。一覧に無い値は野生型も確定、一覧の座位は仮の野生型で観察ではない）、
-        # 旧い登録データ（一覧なし。野生型の値は入力しなかったのか確かめたのか分からないので観察ではない。変異・スプリットは確定）
+        # 「不明」の一覧の無い記録（手で書いたファイル。野生型の値は、確かめたものか分からないので観察ではない。変異・スプリットは確定）
         kind = rng.choice(['entered', 'entered', 'registered', 'registered', 'legacy'])
         all_wild = all(a == wild for a in truth[name])
         observed = shown and not (kind == 'legacy' and all_wild)

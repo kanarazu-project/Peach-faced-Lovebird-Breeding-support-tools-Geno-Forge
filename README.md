@@ -133,7 +133,7 @@ genetics.php (SSOT)
 
 Inside `genetics.php` the classes depend on each other in one direction only: `AgapornisLoci` uses no other class, and no class reaches itself through the classes it uses (`debug_test.php`, "Dependencies between the classes go one way").
 
-Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`), or JS asks the server (`infer.php`: registration, reading and migrating stored birds, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
+Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
@@ -149,21 +149,21 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,861 lines)
+### File List (18 files, 29,733 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,608 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,517 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,599 | Debug test suite |
-| index.php | 1,799 | Main UI + JS constant injection |
-| birds.js | 2,283 | Bird DB + 72 demo specimens |
+| debug_test.php | 5,586 | Debug test suite |
+| index.php | 1,796 | Main UI + JS constant injection |
+| birds.js | 2,263 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 499 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,083 | README i18n (11 languages) |
 | family.js | 1,508 | Family tree UI + Auto Populate |
 | lang_guardian.php | 897 | Guardian i18n (11 languages) |
-| app.js | 1,379 | Main application logic |
+| app.js | 1,378 | Main application logic |
 | pedigree.js | 440 | Pedigree chart rendering |
 | guardian.js | 145 | Asks the server about a pair and words the answer |
 | readme.php | 380 | README page |
@@ -310,7 +310,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `phase_estimated`: the phase is not fixed, but the record holds probabilities estimated from the parents and offspring; the arrangements are averaged with them.
-- `record_as_entered`: "from database" input uses the registered genotype as it is. Records made before December 2026 cannot hold "unknown" for a locus: loci that were not entered are stored as wild type.
+- `record_as_entered`: "from database" input uses the registered genotype as it is. A record without the list of unknown loci (a hand-written file) cannot say whether a wild-type value was confirmed.
 - `dominant_single_factor`: colour input of a mutation whose one-factor and two-factor birds look the same (dominant pied, `Pi+` / `PiPi`). The colour is calculated as one factor; a two-factor bird would give only chicks showing the mutation.
 - `ino_violet_unknown`: colour input of an INO colour. Whether violet shows in an INO bird has not been established, so the calculation assumes no violet and says so.
 - `record_unknown_loci`: the record marks some loci as unknown (`unknown_loci`), or has the list and no value for them. The calculation takes those loci from the recorded colour, with no hidden splits, and names them. When such a locus is filled as homozygous inside a linked group, the recorded phase probabilities of the other loci are kept (summed over the filled locus; before 19 December 2026 they were dropped and the phase went back to equal weights). The breeding planner and the health check read a locus marked unknown the same way only when the colour settles it (`PEDIGREE_DATA.known`, e.g. INO in a lutino); the record itself is not changed.
@@ -358,7 +358,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 
 *Examples*: an aqua cock alone → `aqaq` 100%. Green × green with a green chick and an aqua chick → the green chick is `+aq` 66.7% / `++` 33.3%. Green cock × aqua hen with 6 green chicks → cock `++` 94.1% (prior 1/9 : 2/9 : 2/9 for `++` : `+aq` : `+tq`; likelihood of 6 green chicks 1 : (½)⁶ : (½)⁶; so 1 / (1 + 4/64) = 16/17). Green son with a lutino sister → `++` 50% / `+ino` 50%.
 
-**Registered records.** A bird taken from the database carries a genotype for all 14 loci, wild type wherever nothing was entered. A stored wild type cannot be told from a confirmed one, so family inference does not use it as a known genotype; it falls back to the bird's colour. A mutant or split value in the record is used. A genotype entered in the family-tree form (including `++`) is used as entered.
+**Registered records.** When a record has no list of unknown loci (a hand-written file), a wild-type value cannot be told from a confirmed one, so family inference does not use it as a known genotype; it falls back to the bird's colour. A mutant or split value in the record is used. A genotype entered in the family-tree form (including `++`) is used as entered.
 
 **Consistency check on input (`FamilyEstimatorV3::checkOffspringConsistency()`).** When a bird is added to the family tree, it is checked against its parents with the same inference: the input is refused only if some locus has no possible genotype assignment. (Before, the parents' genotypes were filled in from their colour as wild type, so green × green → aqua chick was refused although both parents can be split; and aqua × aqua → green chick was accepted.)
 
@@ -451,7 +451,7 @@ Examples: turquoise ♂ × aqua ♀ → seagreen 100% (the old coefficients gave
 
 **Phase.** The haplotypes come from the bird's record (`Z_linked.Z1/Z2`, `autosomal_1.chr1/chr2`). Example, opaline cinnamon green from a male carrying cinnamon and opaline × a green hen: cis 16.75%, trans 8.25% (the old independent product gave 12.5% for both). Dark–parblue: `D aq / d +` × aqua → aqua dark 43% (cis), 7% (trans).
 
-When the phase is not recorded, every phase arrangement of the heterozygous loci gets the same weight. This covers records in the old per-locus format, and converted records flagged `phase_known: false` / `phase_known_autosomal_1: false` when two or more linked loci are heterozygous. The planner ranks pairs by the mean and shows the range next to the probability, e.g. `12.5% (? 8.25–16.75%)`. The former cis/trans score bonus was removed, because the probability now includes the phase.
+When the phase is not recorded, every phase arrangement of the heterozygous loci gets the same weight. This covers records with one value per locus and no haplotypes, and records flagged `phase_known: false` / `phase_known_autosomal_1: false` when two or more linked loci are heterozygous. The planner ranks pairs by the mean and shows the range next to the probability, e.g. `12.5% (? 8.25–16.75%)`. The former cis/trans score bonus was removed, because the probability now includes the phase.
 
 **Entering the phase.** In the bird registration form, a phase field appears for a linkage group when two or more of its loci are heterozygous (Z group: males only). It lists the arrangements by the mutant alleles each chromosome carries, e.g. `cin·op / +` (cis) or `op / cin` (trans), plus "Unknown". The choice is saved as haplotypes (`Z_linked`, `autosomal_1`) with `phase_known` / `phase_known_autosomal_1`. The genotype is saved under locus keys (`opaline`, `cinnamon`, …), not the form keys (`op`, `cin`, …).
 
@@ -467,9 +467,7 @@ The registration form shows the estimate under the phase field and selects the a
 
 **What the multi-generation plan states (December 2026).** Every statement of the plan comes from the cross tables and the records. "Can be produced in 1 generation" appears only when some registered male × female pair has a probability above 0 for the target colour. Otherwise the plan says "2+" generations (a lower bound, not an estimate) and lists, per locus, why the target does not appear: the needed allele is in no bird whose genotype at that locus is known (`absent`), it is in stock but no current pair can produce the wanted genotype (`needs_generation`), or it is not in any known bird and some bird has the locus recorded as unknown (`unknown`). A pairing between birds that do not exist yet shows no probability, because it depends on which offspring are kept. A probability that was computed by reading an unknown locus as wild type carries the note "genotype unknown — this probability assumes wild type".
 
-**Migration keeps genotypes (December 2026).** `BirdDB.migrateGenotypeToV7` reads an old record under locus keys (`opaline`, `pied_rec`, …) as well as under form keys (`op`, `pi`, …), for every locus. Before this, values written under locus keys, and all values of loci without a form key (dominant pied, edged, orangeface, pale headed, bronze fallow), were replaced by wild type.
-
-**Stored records (data version 7.3.15; the data version is separate from the app version).** On the first load after the update, saved user records are migrated (`BirdDB.migratePhaseAndKeys`). Values saved under form keys are moved to locus keys. Records converted from the old per-locus format get their phase flags recomputed: two or more heterozygous loci in a group means the phase is unknown. The old form value `cis_…` / `trans_…` is applied to the Z haplotypes of males with exactly two heterozygous Z loci. With three, cis/trans alone does not fix the arrangement, so the phase stays unknown. Demo data is regenerated. From 7.3.15, a registered bird's colour (`observed`) is derived from the entered genotype instead of defaulting to green; records whose colour was defaulted to green although the genotype is not green are re-derived (`migrateDefaultedColour`). The registration form also records fallow bronze, dominant pied, edged, orangeface and pale headed.
+**Imported files (December 2026).** `BirdRecord::import()` brings a record from an outside file into the registered form. It reads values written under locus keys (`opaline`, `pied_rec`, …) and under form keys (`op`, `pi`, …) for every locus, and moves form keys to locus keys. A value that is not in the genotype tables, and a haplotype with only one readable allele, becomes "unknown" instead of wild type. Nothing is added: a file with one value per locus gets no haplotypes and no phase, and loci that are not written stay unwritten. The conversion of records saved by versions before 8.0 was removed before the first public release. The registered bird's colour (`observed`) is derived from the entered genotype.
 
 ### Colour of a genotype (`AgapornisLoci::findColorKey()`)
 

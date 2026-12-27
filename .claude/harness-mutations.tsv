@@ -138,7 +138,7 @@ hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
 hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
-hm-ui-plan-reads	C25	bash scripts/browser-test --flow '版の古い'	guardian.js	        BirdDB.withSnapshot(() => {\n            [sire, dam]	        (fn => fn())(() => {\n            [sire, dam]	何度も読み直す
+hm-ui-plan-reads	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	guardian.js	        BirdDB.withSnapshot(() => {\n            [sire, dam]	        (fn => fn())(() => {\n            [sire, dam]	何度も読み直す
 hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
 hm-seen-loci	C17	bash scripts/js-check	genetics.php	$sure = $unknown ? PairEvaluator::sureLoci($b, $sex) : [];	$sure = [];	の「不明」の座位
 hm-seen-loci-health	C17	bash scripts/js-check	genetics.php	in_array($locus, $unknown, true) ? ($seen[$locus] ?? null)	in_array($locus, $unknown, true) ? null	上限が効かない
@@ -192,8 +192,8 @@ hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	
 hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	genetics.php	$calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex)	$calc->readRecord(['genotype' => $genotype, 'phenotype' => []], $sex)	交配計算の 25% と違う
 hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	p.probability >= 0.5 && !cautions.length	p.probability >= 0.5	「最適ペア」と勧める
 hm-ui-export-maps	C25	bash scripts/browser-test --flow '書き出しの名前'	birds.js	familyMaps: maps 	familyMaps: []	保存した家系図が入らない
-hm-ui-migrate-switch	C25	bash scripts/browser-test --flow '版の古い'	birds.js	        if (!this._needsServer()) return;\n        // 記録の用意	        if (mode !== 'demo' || !this._needsServer()) return;\n        // 記録の用意	古い記録が直らない
-hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '版の古い'	birds.js	return this.withSnapshot(() => {\n            for (const [field, id]	return (fn => fn())(() => {\n            for (const [field, id]	何度も読み直す
+hm-ui-demo-switch	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	birds.js	        if (!this._needsServer()) return;\n        // デモの作成	        return;\n        // デモの作成	前の版のデモのまま
+hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	birds.js	return this.withSnapshot(() => {\n            for (const [field, id]	return (fn => fn())(() => {\n            for (const [field, id]	何度も読み直す
 hm-ui-fonts-block	C25	bash scripts/browser-test --flow '低い画面'	index.php	 media="print" onload="this.media='all'"		書体のサーバーが応えない
 hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.css	@keyframes tabIn { from { opacity: 0; } }	@keyframes tabIn { from { opacity: 0; transform: translateY(400px); } }	画面の外に出る
 hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.act-btn { width: 40px; height: 40px;	.act-btn { width: 24px; height: 24px;	40px より小さい
@@ -208,8 +208,8 @@ hm-ui-pair-after-close	C25	bash scripts/browser-test --flow '待つ間に'	famil
 hm-ui-form-after-close	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (screen !== formOpened) return;   // 待つ間に画面を閉じた・別の個体を開いた		閉じて捨てた個体が、あとから登録される
 hm-ui-form-names	C25	bash scripts/browser-test --flow '相の推定'	app.js	(b ? { sex: b.sex,	(b ? { name: b.name, sex: b.sex,	名前・コード・メモをサーバーへ送る
 hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (button) button.disabled = true;		もう一度押せる
-hm-ui-records-private	C25	bash scripts/browser-test --flow '相の推定'	birds.js	bird: this._sent(i.bird) }))	bird: i.bird }))	記録の読み・移行・家系図の入力で、名前
-hm-ui-genotype-private	C25	bash scripts/browser-test --flow '相の推定'	family.js	bird: { sex: (prev || bird).sex,	bird: { ...prev, sex: (prev || bird).sex,	記録の読み・移行・家系図の入力で、名前
+hm-ui-records-private	C25	bash scripts/browser-test --flow '相の推定'	birds.js	bird: this._sent(i.bird) }))	bird: i.bird }))	記録の読み・取り込み・家系図の入力で、名前
+hm-ui-genotype-private	C25	bash scripts/browser-test --flow '相の推定'	family.js	bird: { sex: (prev || bird).sex,	bird: { ...prev, sex: (prev || bird).sex,	記録の読み・取り込み・家系図の入力で、名前
 hm-ui-form-unreachable	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { return; }	つながらないとき、編集画面が
 hm-ui-list-unreachable	C25	bash scripts/browser-test --flow '相の推定'	birds.js	if (!again) showToast(T.server_unreachable, 'error');		つながらないとき、一覧が
 hm-ui-view-redraw	C25	bash scripts/browser-test --flow '絞り込み'	birds.js	redraw.forEach(draw => draw());		定義に無い羽色の名前が届いても
@@ -222,10 +222,8 @@ hm-ui-health-late-error	C25	bash scripts/browser-test --flow '待つ間に触れ
 hm-ui-infer-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (turn !== this._inferSeq) return;		先に聞いた推論の失敗
 hm-ui-chick-shifted	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	opened !== this._inputSeq || this._birdAt(position) !== bird	opened !== this._inputSeq	隣の子の位置で
 hm-ui-check-refused	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (!answer.success) throw new Error(answer.error);\n        const name	if (!answer.success) return [];\n        const name	親子の照合を断られたとき
-hm-ui-unmigrated-edit	C25	bash scripts/browser-test --flow '用意に失敗'	app.js	if (BirdDB._needsServer() && !await BirdDB.prepared()) return;		browser-test
 hm-ui-null-record	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	if (data) data.birds = data.birds.filter(b => b && typeof b === 'object');		browser-test
-hm-ui-migrate-same-id	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	return JSON.stringify([b.id, this._sent(b)]);	return String(b.id);	重なる記録が移行されない|browser-test
-hm-ui-broken-emoji	C25	bash scripts/browser-test --flow '用意に失敗'	genodata.js	(what === '\\' ? whole : '\ufffd')	whole	browser-test
+hm-ui-broken-emoji	C25	bash scripts/browser-test --flow '用意に失敗'	genodata.js	(what === '\\' ? whole : '\ufffd')	whole	ファイルを取り込めない
 hm-ui-no-retry	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	this._failed.set(key, bird)	0	読めなかった記録を読み直さない|waitForFunction
 hm-ui-demo-never	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	version: this._currentMode === 'demo' ? '' : this.VERSION,	version: this.VERSION,	デモが二度と作られない
 hm-ui-ancestors-replaced	C25	bash scripts/browser-test --flow '用意に失敗'	app.js	!Object.values(FamilyMap.data).flat().some(Boolean)	FamilyMap.isDataEmpty()	祖先だけ残したデモの家系図が替わる
@@ -234,7 +232,7 @@ hm-ui-map-conflict	C25	bash scripts/browser-test --flow '家系図の入力の�
 hm-ui-map-eye	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	 onchange="matchColour(this)"		眼の色が変わらない
 hm-ui-phase-recorded	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	genetics.php	$out[$group]['recorded'] = 	$out[$group]['x'] = 	記録した相が出ない
 hm-ui-readonly-click	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	this.readOnly ? T.unknown : T.click_to_input;	T.click_to_input;	「クリックで入力」と出る
-hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	mine = keep(read()).map(b =>	mine = added.map(b =>	デモを作り直す間に直した・消した個体が元に戻る|デモを作れなかったあとに1羽足すと、デモが二度と作られない
+hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	        const demo = await this.demoBirds();\n        // 待つ間に足した・直した・消した個体を元に戻さないように、答えが届いてから読む\n        const read = () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };\n        const mine = (read()?.birds || []).filter(isAdded).map(b => this._shape(b));	        const read = () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };\n        const mine = (read()?.birds || []).filter(isAdded).map(b => this._shape(b));\n        const demo = await this.demoBirds();	デモを作り直す間に直した・消した個体が元に戻る|デモを作れなかったあとに1羽足すと、デモが二度と作られない
 hm-ui-old-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	document.querySelectorAll('#toasts .toast-error').forEach(el => el.remove());		保存に成功しても、前のエラーの知らせが残る
 hm-ui-map-parents	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.js	trios.filter(t => t.includes(position))	trios.filter(t => t[0] === position)	Timeout|親を後から入れると
 hm-ui-map-look	C25	bash scripts/browser-test --flow '家系図の矛盾'	infer.php	AgapornisLoci::phenotypeConflicts(	(fn($x) => [])(	Timeout|眼の色

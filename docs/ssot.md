@@ -21,7 +21,7 @@ genetics.php（正本）
   GenotypeEstimator    表現型からの推定・確信度（phenotypeConfidence）・ACADEMIC_NOTATION・pedigreeData()
   PathFinder           目標までの経路・最短世代数
   PairEvaluator / BreedingPlan  近交係数・交配の可否・健康の規則／繁殖計画
-  BirdForm / BirdRecord         登録の記録と相／保存した記録の読み・旧い記録の移行・取り込み・家系図の入力
+  BirdForm / BirdRecord         登録の記録と相／保存した記録の読み・取り込み・家系図の入力
       │
       └─ index.php（const X = <?= json_encode(...) ?>）→ JS 定数 → genodata.js（引き出し）→ *.js
 ```
@@ -64,11 +64,11 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 祖先と親の名前 | その親自身の記録。個体の記録が保存するのは、自分の父母の番号と、手で書いた祖先だけ（`BirdDB._ownOnly`）。登録から消した個体の名前は `gone` | `getBird`・`getAllBirds` が、読むたびに親の記録からたどって付ける（`BirdDB._resolved`） |
 | 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
-| 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・旧い記録の移行 |
+| 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・ファイルの取り込み |
 | 画面の文 | `lang.php` の辞書（JS は `uiText(key)`） | 全画面。訳が無いときの英文を JS に書かない |
 | 説明文の中の数字（組換え率・上限・件数） | `GeneticsCalculator::textFacts`（`genetics.php`） | 辞書の `{REC_CIN_INO}` のような印（`lang.php`・`readme_lang.php`） |
 | 祖先14か所の位置 | `AgapornisLoci::PEDIGREE_PARENTS`（`genetics.php`） | 家系図・血統欄・繁殖計画（`GenoData.ancestors()`） |
-| 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・旧い記録の移行 |
+| 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・ファイルの取り込み |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |
 
@@ -127,15 +127,15 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 解決済み（2026-12-27）: 記号の見方（tqaq・+W などの説明） → AgapornisLoci::notation が LOCI と ALLELE_NAMES から作り、index.php の renderNotation が配合結果・推定・家系推定の結果に出す。血統書の学術表記の記号と名前は GenotypeEstimator::pedigreeData の symbols。
 解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（親: 父の配偶子と組換え率・母の Z、子: 娘の Z・息子や常染色体の子の対）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のまま保存すると確率を genotype.phase_weights（AgapornisLoci::RECORD_PHASE_WEIGHTS）に残し、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
 解決済み（2026-12-07）: 計算結果からの個体登録 → 交配計算の結果の「見た目 × 性別」の組ごとに「個体として登録」（GeneticsCalculator::offspringRecordTemplate、offspring_records を頼んだときだけ作る）。組の子すべてで同じ座位は記録し、違う座位は「不明」。連鎖する組のハプロタイプが1つに決まれば相は確定。DB から選んだ親は父・母に入る。
-解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い旧い記録は移行しない（どの座位を入力したか記録から分からない）。
+解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い記録（手で書いたファイル）は、野生型の値を確かめた値と数えない（記録から分からない）。
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
 登録画面の相 → 連鎖する組でヘテロが2座位以上のとき並べ方を選ぶ欄（app.js refreshPhaseFields）。並べ方・選ばれている相・ハプロタイプと相の印は genetics.php の BirdForm が決める。
 解決済み（2026-12-26）: 登録の羽色と遺伝子型の照合・相の並べ方と推定の選択 → genetics.php の BirdForm（infer.php の action: form）。登録画面と CSV の取り込みは、入力（性別・遺伝子型・羽色・親子の遺伝子型）を送り、返った記録を保存する。家系図の入力の照合も同じ判定（BirdForm::colourFits。action: genotype の fits）。つながらなければ保存せずに知らせる。
-解決済み（2026-12-26）: 保存した記録の読み方・短い表示・血統書の行・羽色のキーと名前・旧い記録の移行・外部のファイルの記録の受け入れ・家系図の入力の反映 → genetics.php の BirdRecord（infer.php の action: records・genotype）。JS は性別・遺伝子型・羽色・旧い相だけをまとめて送り、答えを覚えておいて表示する（BirdDB.view・views）。つながらなければ知らせ、読めていない個体の編集・血統書・家系図の入力は開かない。旧い記録の移行は、次に開いたときにもう一度行う。
+解決済み（2026-12-26）: 保存した記録の読み方・短い表示・血統書の行・羽色のキーと名前・外部のファイルの記録の受け入れ・家系図の入力の反映 → genetics.php の BirdRecord（infer.php の action: records・genotype）。JS は性別・遺伝子型・羽色だけをまとめて送り、答えを覚えておいて表示する（BirdDB.view・views）。つながらなければ知らせ、読めていない個体の編集・血統書・家系図の入力は開かない。
 解決済み（2026-12-25）: 近交係数・交配の可否・健康の評価・繁殖計画 → genetics.php の PairEvaluator・BreedingPlan（infer.php の action: pair・plan）。JS は番号・遺伝子型・羽色・血統欄の番号を送り、返った符号と数値を文にする。注入していた CROSS_TABLE・LINKED_CROSS_TABLE は外した。通信できないときは、その旨を出して止まる（利用者の決定）。
-保存済みの記録 → データ版 7.3.14 の移行（BirdRecord::migrate）で、欄のキーを座位キーへ、相の印を付け直し、旧い cis/trans の指定を反映。
+解決済み（2026-12-27）: 旧い版の保存データを直す処理 → 外した（公開前で、利用者がまだいない。利用者の決定）。外部のファイルは BirdRecord::import が、欄のキーを座位キーへ移し、片方のアレルしか無いハプロタイプと読めない値を「不明」にする。ハプロタイプ・相・書かれていない座位は作らない。公開後に記録の形を変えるときは、移行の処理を足す。
 
-旧い記録・外部のファイルの色名 → `AgapornisLoci::colorKeyFromName()`（書き方をそろえ、旧称は LEGACY_COLOR_NAMES で引く）。infer.php が呼ぶ。
+外部のファイルの色名 → `AgapornisLoci::colorKeyFromName()`（書き方をそろえ、旧称は LEGACY_COLOR_NAMES で引く）。infer.php が呼ぶ。
 
 連鎖する座位の、座位の欄とハプロタイプの食い違い → 登録と取り込みのとき、BirdRecord::alignLinkedLoci が座位の欄をハプロタイプにそろえる。
 
