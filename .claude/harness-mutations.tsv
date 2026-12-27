@@ -294,3 +294,4 @@ hm-escape-copy	C25	bash scripts/rule-lint	pedigree.js	const PedigreeGenerator = 
 hm-escape-quote	C25	bash scripts/js-check	genodata.js	/[&<>"']/g	/[&<>"]/g	escapeHtml が
 hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    error_log('infer: '	    strval('infer: '	計算の途中の失敗の扱いが違う.*理由が無い
 hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'internal error'	'error' => $e->getMessage()	計算の途中の失敗の扱いが違う.*secret-detail
+hm-ci-twenty	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]	shard: [1, 2]	\[ci-always-twenty\]

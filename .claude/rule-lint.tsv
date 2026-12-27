@@ -99,3 +99,5 @@ js-ancestor-list	forbid	*.js	sire_sire_dam: *null|'sire_sire_dam', *'
 php-dominant-one-place	forbid	genetics.php	^(?!        return \$type === 'AD').*'AD'( \|\||, 'AID')
 # HTML に入れる文字を無害にする処理は genodata.js の escapeHtml だけ（2026-12-27。3か所にあり、血統書の写しは ' を無害にしていなかった）
 js-escape-one-place	forbid	*.js	^(?!.*String\(value \?\? '').*&amp;
+# 分けて走らせる CI は、いつも 20 のジョブに分ける（2026-12-27、利用者の決定。公開リポジトリは無料で、同時に 20 まで）。あとから足す CI にも当たる
+ci-always-twenty	forbid	.github/workflows/*.yml	^\s+shard: (?!\[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$)
