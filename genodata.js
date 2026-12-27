@@ -1,5 +1,5 @@
 /**
- * Agapornis Gene-Forge — genodata.js
+ * Agapornis Geno-Forge — genodata.js
  * 遺伝の事実の引き出し（GENOTYPE_DATA の表引きだけを行う）
  *
  * 整合性原理（SSOT）:

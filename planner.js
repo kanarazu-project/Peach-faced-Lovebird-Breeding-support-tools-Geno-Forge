@@ -1,5 +1,5 @@
 /**
- * Agapornis Gene-Forge
+ * Agapornis Geno-Forge
  * 目標逆算計画エンジンの画面（Target Breeding Planner）
  *
  * 計画（組の確率・近交係数・健康の規則・足りない遺伝子・間の世代の組）は genetics.php の BreedingPlan が立てる。

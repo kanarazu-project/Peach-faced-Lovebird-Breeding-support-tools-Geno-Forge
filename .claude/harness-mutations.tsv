@@ -1,7 +1,7 @@
 # ハーネス・ミューテーション（scripts/harness-mutation が読む）。1行 = ハーネスの約束（docs/core-contract.md）を1つ破る変異。
 # 列: id<TAB>約束 id<TAB>検査のコマンド（写しの中で走る。終了コードが 0 でなければ「捕まえた」）<TAB>ファイル<TAB>書き換える前（ちょうど1つ）<TAB>書き換えた後
 # \n と \t は改行・タブ。約束の表の `mut: id` と、この表の行は両方向で一致させる（contract-check が照合する）。
-hm-ssot-literal	C13	bash scripts/ssot-literal-check	genodata.js	 * Agapornis Gene-Forge — genodata.js\n	 * Agapornis Gene-Forge — genodata.js\n */\nconst ZZ_PLANTED = 'inoino';\n/*\n	\[ssot-literal\] 遺伝子型
+hm-ssot-literal	C13	bash scripts/ssot-literal-check	genodata.js	 * Agapornis Geno-Forge — genodata.js\n	 * Agapornis Geno-Forge — genodata.js\n */\nconst ZZ_PLANTED = 'inoino';\n/*\n	\[ssot-literal\] 遺伝子型
 hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total Tests | 9	README の Total Tests
 hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\njs-rate-fallback\tforbid	\[zz-nofile\] 当たるファイルが無い
 hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n		\[agent-wired-contract-check\]
@@ -154,8 +154,10 @@ hm-ui-code-unique	C25	bash scripts/browser-test --flow '戻る・知らせ'	bird
 hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	csvCell(cell).replace(/"/g, '""')	csvCell(cell)	CSV を読み戻せない
 hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	document.getElementById('healthCheckResult').innerHTML = ''; }));	}));	前の組の健康評価が残る
 hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
-hm-version-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis Gene-Forge v${APP_VERSION}	<div class="subtitle">Agapornis Gene-Forge v7.0	版の数字を直に書いている
-hm-version-readme	H7	bash scripts/doc-check	version.php	APP_VERSION = '8.0'	APP_VERSION = '8.1'	README\.md の題名の版
+hm-version-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis ${APP_NAME} v${APP_VERSION}	<div class="subtitle">Agapornis ${APP_NAME} v7.0	版の数字を直に書いている
+hm-name-literal	H7	bash scripts/doc-check	pedigree.js	<div class="subtitle">Agapornis ${APP_NAME} v${APP_VERSION}	<div class="subtitle">Agapornis Gene-Forge v${APP_VERSION}	アプリの名前を直に書いている
+hm-name-readme	H7	bash scripts/doc-check	README.md	# 🦜 Geno-Forge v	# 🦜 Gene-Forge v	README\.md に前の名前
+hm-version-readme	H7	bash scripts/doc-check	version.php	APP_VERSION = '8.0'	APP_VERSION = '8.1'	README\.md の題名の名前か版
 hm-css-stale	H7	bash scripts/doc-check	index.php	style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>	style.css?v=674	style\.css の番号が固定
 hm-ui-tab-overwrite	C25	bash scripts/browser-test --flow '別のタブ'	app.js	else if ((now.updatedAt || '') !== editedVersion && !await	else if (false && !await	Timeout
 hm-ui-tab-gone	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; editing = null; }	if (!now) return;	Timeout

@@ -44,7 +44,7 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <?php endforeach; ?>
 </div>
 
-<p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← 🦜 Gene-Forge</a></p>
+<p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← 🦜 <?= APP_NAME ?></a></p>
 
 <h1>🦜 <?= rt('title') ?></h1>
 <p><strong><?= rt('subtitle') ?></strong></p>

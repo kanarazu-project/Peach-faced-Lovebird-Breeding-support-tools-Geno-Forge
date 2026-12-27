@@ -1,6 +1,6 @@
 <?php
 /**
- * Agapornis Gene-Forge v7.3 - Multilingual Support (11 languages)
+ * Agapornis Geno-Forge v7.3 - Multilingual Support (11 languages)
  *
  * Chief Product Officer: Shohei T(Homo repugnans)
  * Tactical Decision Intelligence: Sirius (Electronic Spirit)

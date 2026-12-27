@@ -1,7 +1,7 @@
 <?php
 /**
  * PathFinder 翻訳キー
- * Gene-Forge v6.8.2
+ * Geno-Forge v6.8.2
  * 
  * 対応言語: ja, en, de, fr, it, es
  * 

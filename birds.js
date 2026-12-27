@@ -1,5 +1,5 @@
 /**
- * Agapornis Gene-Forge v7.0
+ * Agapornis Geno-Forge v7.0
  * 個体データベース管理（localStorage）
  *
  * v7.0 変更点:

@@ -12,7 +12,7 @@ error_reporting(E_ALL);
  * 「制度は責任を放棄した。制度外がそれを果たす。」
  * 制度外文明・かならづプロジェクト
  *
- * Agapornis Gene-Forge v7.0
+ * Agapornis Geno-Forge v7.0
  * 連鎖遺伝（Linkage Genetics）対応版
  * FamilyEstimator V3 搭載
  * 色名: ALBS の出陳区分がある色は ALBS 名、無い色は AOC（国際名）
@@ -254,7 +254,7 @@ if ($action === 'calculate') {
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>🦜 Gene-Forge v<?= APP_VERSION ?></title>
+    <title>🦜 <?= APP_NAME ?> v<?= APP_VERSION ?></title>
     <?php /* 書体は飾り: 届かなくても画面を止めない（以前は、書体のサーバーが応えないと真っ白のまま待った） */ ?><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦜</text></svg>">
     <meta name="description" content="<?= htmlspecialchars(t('subtitle')) ?>">
@@ -544,6 +544,7 @@ if ($action === 'calculate') {
 
     // SSOT: genetics.php から注入
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
+    const APP_NAME = <?= json_encode(APP_NAME) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     // 記号の見方（家系推定の結果に出す）
@@ -624,7 +625,7 @@ const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
     <?php endforeach; ?>
 </div>
                         <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#a5b0bb;font-size:.7rem;text-decoration:none;">README</a></span>
-            <h1 class="logo">🦜 GENE-FORGE</h1>
+            <h1 class="logo">🦜 <?= strtoupper(APP_NAME) ?></h1>
 <p class="app-subtitle"><?= t('subtitle') ?></p>
 <span class="version-badge">v<?= APP_VERSION ?> | ALBS / AOC</span>
         </header>

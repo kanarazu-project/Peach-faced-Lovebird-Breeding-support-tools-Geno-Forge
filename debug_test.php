@@ -1,6 +1,6 @@
 <?php
 /**
- * Gene-Forge Debug Test Page
+ * Geno-Forge Debug Test Page
  * デバッグ・テスト用ページ
  *
  * 「テスト開始」ボタンをタップしてテストを実行
@@ -16,6 +16,7 @@ if (!in_array(PHP_SAPI, ['cli', 'phpdbg'], true) && !in_array($_SERVER['REMOTE_A
     exit('debug_test.php: local access only');
 }
 
+require_once 'version.php';
 require_once 'genetics.php';
 
 // テスト実行フラグ
@@ -5096,7 +5097,7 @@ if ($runTests) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gene-Forge Debug Test</title>
+    <title><?= APP_NAME ?> Debug Test</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=debug2">
     <style>
@@ -5284,7 +5285,7 @@ if ($runTests) {
 <body>
     <div class="debug-container">
         <div class="debug-header">
-            <h1>Gene-Forge Debug Test</h1>
+            <h1><?= APP_NAME ?> Debug Test</h1>
             <p>遺伝計算エンジン 包括的テスト</p>
         </div>
 
@@ -5398,7 +5399,8 @@ if ($runTests) {
     <!-- 正本（genetics.php）から注入する定数（index.php と同じ。JS は表を引くだけ） -->
     <script>
     const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
-    const APP_VERSION = <?= json_encode((require_once __DIR__ . '/version.php') ? APP_VERSION : '') ?>;
+    const APP_NAME = <?= json_encode(APP_NAME) ?>;
+    const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) ?>;
     const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;

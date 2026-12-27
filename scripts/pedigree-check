@@ -21,12 +21,12 @@ foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     }
 }
 echo json_encode(["PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(), "LOCI_MASTER" => AgapornisLoci::LOCI,
-                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "birds" => $birds]);
+                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "birds" => $birds]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
 exec node - "$tmp" "$root/pedigree.js" "$root/genodata.js" <<'JS'
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const ctx = { APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
+const ctx = { APP_NAME: d.APP_NAME, APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
               window: { T: d.TEXTS }, document: {}, console: { warn() {}, log() {} },
               BirdDB: { knownView: bird => bird.view } };
 vm.createContext(ctx);

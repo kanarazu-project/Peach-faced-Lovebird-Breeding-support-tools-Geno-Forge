@@ -1,5 +1,5 @@
 /**
- * Agapornis Gene-Forge v6.8
+ * Agapornis Geno-Forge v6.8
  * メインアプリケーション JavaScript
  * 11言語対応（文言は lang.php の T と、各ファイルの表）
  */
@@ -1041,7 +1041,7 @@ function downloadImportTemplate(format) {
             version: BirdDB.VERSION,
             mode: BirdDB.getMode(),
             exportedAt: new Date().toISOString(),
-            description: 'Gene-Forge Import Template - 5 sample birds',
+            description: `${APP_NAME} Import Template - 5 sample birds`,
             // 見本に書いていない座位は「不明」（一覧が無いと、読み込んだときに野生型で埋まる）
             birds: sampleBirds.map(b => ({ ...b, genotype: { ...b.genotype, [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci).filter(l => !b.genotype[l]) } }))
         };

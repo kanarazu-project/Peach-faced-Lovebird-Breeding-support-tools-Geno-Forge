@@ -1,7 +1,7 @@
 <?php
 /**
  * README専用多言語辞書
- * Gene-Forge v7.3
+ * Geno-Forge v7.3
  */
 
 require_once __DIR__ . '/version.php';
@@ -26,7 +26,7 @@ function rt(string $key): string {
 
 const README_LANG = [
     'ja' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
         'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>{LOCI}座位・{COLOURS}色に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を{LANGS}言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
         
@@ -214,7 +214,7 @@ const README_LANG = [
     ],
 
     'en' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
         'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports {LOCI} loci and {COLOURS} colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in {LANGS} languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
         
@@ -402,7 +402,7 @@ const README_LANG = [
     ],
 
     'de' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetik-Rechner — ALBS-Klassen / internationale Namen',
         'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt {LOCI} Loci und {COLOURS} Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in {LANGS} Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
         
@@ -590,7 +590,7 @@ const README_LANG = [
     ],
 
     'fr' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculateur Génétique Agapornis — Classes ALBS / noms internationaux',
         'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte {LOCI} loci et {COLOURS} couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en {LANGS} langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
         
@@ -778,7 +778,7 @@ const README_LANG = [
     ],
 
     'it' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calcolatore Genetico Agapornis — Classi ALBS / nomi internazionali',
         'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta {LOCI} loci e {COLOURS} colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in {LANGS} lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
         
@@ -966,7 +966,7 @@ const README_LANG = [
     ],
 
     'es' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculadora Genética Agapornis — Clases ALBS / nombres internacionales',
         'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta {LOCI} loci y {COLOURS} colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
         
@@ -1154,7 +1154,7 @@ const README_LANG = [
     ],
 
     'id' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Kalkulator Genetika Agapornis — Kelas ALBS / Nama Internasional',
         'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung {LOCI} lokus dan {COLOURS} warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam {LANGS} bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
 
@@ -1342,7 +1342,7 @@ const README_LANG = [
     ],
 
     'th' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'เครื่องคำนวณพันธุกรรม Agapornis — คลาส ALBS / ชื่อสากล',
         'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ {LOCI} โลคัสและ {COLOURS} สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ {LANGS} ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
 
@@ -1522,7 +1522,7 @@ const README_LANG = [
     ],
 
     'pt' => [
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculadora de Genética Agapornis — Classes ALBS / Nomes Internacionais',
         'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta {LOCI} loci e {COLOURS} cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
 
@@ -1773,7 +1773,7 @@ const README_LANG = [
         'logic_plan_h' => 'Kans in de planner: met koppeling en fase',
         'logic_plan' => 'De planner geeft de kans dat een jong er precies zo uitziet als het doel, met tabellen uit de PHP-nakomelingenberekening. Gekoppelde loci (cin–ino–op, dark–parblue) gebruiken de fase van de ouders (cis/trans) en de recombinatiefrequenties. Is de fase onbekend, dan worden het gemiddelde en de spreiding getoond. Voorbeeld: lutino × lutino → groen 0%.',
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis-genetica-calculator — ALBS-klassen / internationale namen',
         'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt {LOCI} loci en {COLOURS} kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in {LANGS} talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
         'features' => 'Functies',
@@ -1963,7 +1963,7 @@ const README_LANG = [
         'logic_plan_h' => 'Probabilidad ng planner: kasama ang linkage at phase',
         'logic_plan' => 'Ibinibigay ng planner ang tsansa na ang sisiw ay eksaktong kamukha ng target, gamit ang mga talahanayan mula sa PHP na kalkulasyon ng supling. Ang mga magkakaugnay na locus (cin–ino–op, dark–parblue) ay gumagamit ng phase ng mga magulang (cis/trans) at ng recombination rate. Kung hindi alam ang phase, ipinapakita ang average at ang saklaw. Halimbawa: lutino × lutino → green 0%.',
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
-        'title' => 'Gene-Forge v' . APP_VERSION,
+        'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — Mga Klase ng ALBS / Pandaigdigang Pangalan',
         'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa {LOCI} na locus at {COLOURS} na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa {LANGS} wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
         'features' => 'Mga Tampok',

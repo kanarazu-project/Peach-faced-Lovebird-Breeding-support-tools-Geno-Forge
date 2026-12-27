@@ -1,4 +1,4 @@
-# 🦜 Gene-Forge v8.0
+# 🦜 Geno-Forge v8.0
 
 **Agapornis Genetics Calculator — ALBS show-class names, international names for AOC colours**
 
@@ -149,14 +149,14 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,856 lines)
+### File List (18 files, 29,861 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 7,608 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,597 | Debug test suite |
-| index.php | 1,798 | Main UI + JS constant injection |
+| debug_test.php | 5,599 | Debug test suite |
+| index.php | 1,799 | Main UI + JS constant injection |
 | birds.js | 2,283 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 499 | Breeding planner + linkage evaluation |
@@ -168,7 +168,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | guardian.js | 145 | Asks the server about a pair and words the answer |
 | readme.php | 380 | README page |
 | infer.php | 212 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
-| version.php | 6 | App version (single source) |
+| version.php | 8 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
 | genodata.js | 157 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
