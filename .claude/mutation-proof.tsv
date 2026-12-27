@@ -107,8 +107,8 @@ INO の羽色のダークを、野生型ではなく1因子として読む	29cab
 相の推定で、この個体の「不明」の座位を子の記録と照合する	c100116872df	php-test: Full review of genetics.php: fixed defects stay fixed
 相の推定で、性別不明の子を息子として読む	e1180fb41dfa	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	php-test: Full review of genetics.php: fixed defects stay fixed
 相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う	ef8501eae725	php-test: Full review of genetics.php: fixed defects stay fixed
-記録がダークを不明としている個体の濃さ欄を、交配計算で利用者の申告として読む	0481a498d6ad	php-test: Full review of genetics.php: fixed defects stay fixed
-記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む	5d014d23ab58	php-test: Full review of genetics.php: fixed defects stay fixed
+記録がダークを不明としている個体の濃さ欄を、交配計算で利用者の申告として読む	4d65f9890b87	php-test: Full review of genetics.php: fixed defects stay fixed
+記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む	b7dbe29ada37	php-test: Full review of genetics.php: fixed defects stay fixed
 羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない	3e22ecdfdb4a	php-test: Full review of genetics.php: fixed defects stay fixed
 羽色入力の INO の色のバイオレットを「無し」として計算したことを、前提に載せない	9858d129d916	php-test: Full review of genetics.php: fixed defects stay fixed	php-test: Unknown is not wild type
 大文字・小文字の混ざった旧い表記（Eded・edEd）を受け付けない	57d20eaa8e02	php-test: Genotype grammar

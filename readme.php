@@ -217,25 +217,22 @@ foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_
 <h3><?= rt('autosomal') ?></h3>
 <table>
 <tr><th><?= rt('col_locus') ?></th><th><?= rt('col_wildtype') ?></th><th><?= rt('col_mutant') ?></th></tr>
-<tr><td>Parblue</td><td><code>++</code></td><td><code>+aq</code>, <code>aqaq</code>, <code>+tq</code>, <code>tqtq</code>, <code>tqaq</code></td></tr>
-<tr><td>Dark</td><td><code>dd</code></td><td><code>Dd</code>, <code>DD</code></td></tr>
-<tr><td>Violet</td><td><code>vv</code></td><td><code>Vv</code>, <code>VV</code></td></tr>
-<tr><td>Dominant Pied</td><td><code>++</code></td><td><code>Pi+</code>, <code>PiPi</code></td></tr>
-<tr><td>Recessive Pied</td><td><code>++</code></td><td><code>+pi</code>, <code>pipi</code></td></tr>
-<tr><td>Dilute</td><td><code>++</code></td><td><code>+dil</code>, <code>dildil</code></td></tr>
-<tr><td>Edged</td><td><code>++</code></td><td><code>Ed+</code>, <code>EdEd</code></td></tr>
-<tr><td>Orangeface</td><td><code>++</code></td><td><code>+of</code>, <code>ofof</code></td></tr>
-<tr><td>Pale Headed</td><td><code>++</code></td><td><code>+ph</code>, <code>phph</code></td></tr>
-<tr><td>Pale Fallow</td><td><code>++</code></td><td><code>+flp</code>, <code>flpflp</code></td></tr>
-<tr><td>Bronze Fallow</td><td><code>++</code></td><td><code>+flb</code>, <code>flbflb</code></td></tr>
+<?php // 座位の名前・遺伝子型は、登録画面の選択肢（genetics.php）から並べる
+$codes = fn(array $list) => implode(', ', array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
+$row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
+$locusName = fn(string $l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'];
+$sexLinked = array_keys(array_filter(AgapornisLoci::LOCI, fn($def) => !empty($def['sex_linked'])));
+foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
+<tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>
+<?php endforeach; ?>
 </table>
 
 <h3><?= rt('sex_linked') ?></h3>
 <table>
 <tr><th><?= rt('col_locus') ?></th><th><?= rt('col_male_wt') ?></th><th><?= rt('col_male_mut') ?></th><th><?= rt('col_female_wt') ?></th><th><?= rt('col_female_mut') ?></th></tr>
-<tr><td>INO</td><td><code>++</code></td><td><code>+ino</code>, <code>inoino</code>, <code>+pld</code>, <code>pldpld</code></td><td><code>+W</code></td><td><code>inoW</code>, <code>pldW</code></td></tr>
-<tr><td>Opaline</td><td><code>++</code></td><td><code>+op</code>, <code>opop</code></td><td><code>+W</code></td><td><code>opW</code></td></tr>
-<tr><td>Cinnamon</td><td><code>++</code></td><td><code>+cin</code>, <code>cincin</code></td><td><code>+W</code></td><td><code>cinW</code></td></tr>
+<?php foreach ($sexLinked as $l): ?>
+<tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', array_merge($row($l, 'male'), $row($l, 'female'))) ?></td></tr>
+<?php endforeach; ?>
 </table>
 
 <hr>
@@ -283,7 +280,7 @@ foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_
 </ul>
 
 <h3><?= rt('logic_color_h') ?></h3>
-<p><?= rt('logic_color') ?></p>
+<p><?= str_replace('{hidden}', implode($lang === 'ja' ? '・' : ', ', array_map($locusName, AgapornisLoci::genotypeData()['colorKey']['hiddenByIno'])), rt('logic_color')) ?></p>
 
 <h3><?= rt('logic_plan_h') ?></h3>
 <p><?= rt('logic_plan') ?></p>

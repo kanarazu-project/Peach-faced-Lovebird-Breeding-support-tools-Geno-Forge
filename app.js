@@ -928,15 +928,16 @@ async function importBirdDB(input) {
             } else failed = t('error') + ': ' + replaced.error;   // 足した分は入っている。その知らせと一覧の更新は続ける
         }
     }
-    const rows = list => list.slice(0, 10).join(', ') + (list.length > 10 ? '…' : ''), skipped = result.skipped || [], badDates = result.badDates || [];
+    const rows = list => list.slice(0, 10).join(', ') + (list.length > 10 ? '…' : ''), skipped = result.skipped || [], badDates = result.badDates || [], badDarkness = result.badDarkness || [];
     const notes = failed ? [failed] : [];
     if (left + (result.repeated || 0)) notes.push(t('import_existing').replace('{n}', left + (result.repeated || 0)));
+    if (badDarkness.length) notes.push(t('import_bad_darkness').replace('{n}', badDarkness.length).replace('{rows}', rows(badDarkness)));
     if (skipped.length) notes.push(t('import_skipped').replace('{n}', skipped.length).replace('{rows}', rows(skipped)));
     if (result.maps) notes.push(t('import_maps').replace('{n}', result.maps));
     const unreadable = result.unreadable || [];
     if (unreadable.length) notes.push(t('import_unreadable').replace('{birds}', () => rows(unreadable)));
     if (badDates.length) notes.push(t('import_bad_dates').replace('{rows}', rows(badDates)));
-    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || skipped.length || badDates.length || unreadable.length ? 'error' : notes.length ? 'info' : 'success');
+    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || skipped.length || badDates.length || badDarkness.length || unreadable.length ? 'error' : notes.length ? 'info' : 'success');
 }
 
 /** 表計算ソフトが式として読む値（= + - @ で始まる）の前に付ける印。読み込むときに外す（birds.js の importCSV） */

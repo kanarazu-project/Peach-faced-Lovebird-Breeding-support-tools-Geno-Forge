@@ -373,6 +373,28 @@ const base = process.env.BASE, ng = [];
       must((await p.frameLocator('#pedigreePreview iframe').locator('.gen-1').innerText()).includes(auto.ja), '血統書に、定義に無い祖先の羽色の名前が出ない'); await p.click('#pedigreeModal .modal-close');
       // 検索は、どの言語の画面でも、日本語と英語の名前で当たる
       await lang(p, 'EN'); await at(p, 'birddb'); await p.fill('#birdSearch', 'アクア'); await p.waitForTimeout(400); must(await p.locator(`[data-id="${a}"]`).count() === 1, '英語の画面で、日本語の羽色の名前では探せない'); },
+    '取り込みと、記録の持ち主': async p => {
+      // 遺伝子型だけを直した控えを取り込む: 更新日時がそのままでも、家系図は新しい記録に従う
+      const a = await register(p, 'A', 'male', 'green'); await p.evaluate(i => { FamilyMap.data.sire = BirdDB.mapBird(BirdDB.getBird(i)); FamilyMap.renderUI(); }, a);
+      const file = JSON.parse(await saved(p, '[onclick="exportBirdDB()"]')); file.birds[0].genotype.violet = 'Vv'; file.birds[0].genotype.unknown_loci = file.birds[0].genotype.unknown_loci.filter(l => l !== 'violet');
+      await pickFile(p, 'a.json', JSON.stringify(file)); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => /羽をファイルの内容/.test(document.getElementById('toasts')?.textContent)); await idle(p);
+      const map = await p.evaluate(i => [BirdDB.getBird(i).genotype.violet, FamilyMap.data.sire.genotype.violet, !!FamilyMap.data.sire.editedHere], a);
+      must(map.join() === 'Vv,Vv,false', '取り込みで直した記録に、家系図が従わない: ' + map);
+      // 中身の変わらない保存は、日時を変えない
+      const when = i => p.evaluate(i => BirdDB.getBird(i).updatedAt, i), t = await when(a); await p.evaluate(() => BirdDB.save(BirdDB.load())); must(await when(a) === t, '中身の変わらない保存で、更新日時が変わる');
+      // CSV の濃さ欄
+      await pickFile(p, 'd.csv', 'name,sex,baseColor,darkness\n合う,male,darkgreen,sf\n合わない,male,darkgreen,df\n'); await idle(p);
+      must(/濃さ欄/.test(await p.locator('.toast').last().textContent()) && /行: 3/.test(await p.locator('.toast').last().textContent()), '羽色と合わない濃さ欄を、使わなかったと知らせない');
+      must((await p.evaluate(() => BirdDB.getAllBirds().filter(b => /合/.test(b.name)).map(b => b.observed.darkness + (b.genotype.unknown_loci.includes('dark') ? '?' : b.genotype.dark)).join())) === 'sfDd,none?', 'CSV の濃さ欄の記録が違う');
+      // 読めない「保存した家系図」は、控えを取り込んでも元の文字列を残す
+      await p.evaluate(() => localStorage.setItem('familyMaps', '{壊れ')); await pickFile(p, 'm.json', JSON.stringify({ birds: [], familyMaps: [{ name: '図', offspring: [] }] })); await idle(p);
+      must(await p.evaluate(() => localStorage.getItem('familyMaps_broken')) === '{壊れ' && /図/.test(await p.evaluate(() => localStorage.getItem('familyMaps'))), '読めない家系図の保存データを、残さずに上書きする');
+      // 色の分類の名前は、登録画面と家系図で同じ
+      await p.evaluate(() => { openBirdForm(); FamilyMap.openInputModal('dam'); }); const groups = sel => p.evaluate(s => [...document.querySelectorAll(s + ' optgroup')].map(g => g.label), sel), all = await groups('#birdColor'), here = await groups('#birdInputModal [name=bird_baseColor]');
+      must(here.length > 5 && here.every(g => all.includes(g)), '家系図の色の分類の名前が、登録画面と違う: ' + here.filter(g => !all.includes(g))); await p.click('#birdInputModal .modal-close'); await p.click('#birdModal .modal-close');
+      // デモの個体の近親の世代数は、血統から数える（祖先は全員、登録済み）
+      await p.click('#modeBtnDemo'); await ready(p); const pair = await p.evaluate(async () => { const of = n => BirdDB.getAllBirds().find(b => b.name === n), r = await PairJudge.ask(of('Quinn'), of('Helen')); return [BirdDB.getAllBirds().filter(b => b.inbreedingGen).length, r.health.canBreed]; });
+      must(pair.join() === '0,true', 'デモの個体に、血統と合わない近親の世代数がある: ' + pair); },
     '控えの読み込みと、デモの控え': async p => {
       const g1 = await register(p, 'G1', 'male', 'green'), g2 = await register(p, 'G2', 'male', 'green'), f = await register(p, 'F', 'male', 'green', childOf(g1)), json = await saved(p, '[onclick="exportBirdDB()"]');
       await p.evaluate(([f, g]) => { BirdDB.updateBird(f, { sire: { id: g } }); }, [f, g2]); const c = await register(p, 'C', 'male', 'green', childOf(f));
@@ -471,7 +493,7 @@ const base = process.env.BASE, ng = [];
       await p.click('[onclick="FamilyMap.saveSnapshot()"]'); await prompt(''); await p.waitForSelector('.toast-error'); await prompt('本命'); await p.waitForFunction(() => /本命/.test(document.querySelector('.current-map-badge')?.textContent));
       await p.click('[onclick="FamilyMap.autoPopulate()"]'); await p.waitForSelector('.toast-success:has-text("自動配置")'); must(await p.evaluate(() => FamilyMap.data.name) === '本命', '自動配置で、付けた名前が替わる');
       await p.click('[onclick="FamilyMap.saveSnapshot()"]'); await p.click('.btn-confirm-ok'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !FamilyMap._isUnsaved());
-      await p.click('[onclick="FamilyMap.showLoadModal()"]'); await p.click('.custom-select-row [aria-label*="本命"]'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !FamilyMap._savedMaps().length);
+      await p.click('[onclick="FamilyMap.showLoadModal()"]'); await p.click('.custom-select-row [aria-label*="本命"]'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !BirdDB.savedFamilyMaps().length);
       must(await p.evaluate(() => FamilyMap._isUnsaved()), '控えを消した家系図を、聞かずに置き換える');
       if (!await p.isVisible('[onclick="FamilyMap.clearAll()"]')) await p.click('.fmap-more summary'); await p.click('[onclick="FamilyMap.clearAll()"]');
       const clear = await p.textContent('.custom-confirm-message'); must(/羽/.test(clear) && /個体管理の登録は消えません/.test(clear) && /元に戻せません/.test(clear), '全消去の確認が、何が消えるかを言わない: ' + clear); await p.click('.btn-confirm-cancel');

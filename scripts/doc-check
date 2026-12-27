@@ -125,6 +125,13 @@ $check(!array_diff(array_keys($en), $used), "英語版の項目を readme.php �
 // 6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）: 英語版が正本
 require_once "lang.php";
 $marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
+// 同じ項目を2つの辞書に書かない（後から足す辞書が黙って勝ち、直した文が画面に出なくなる）
+$owners = [];
+foreach (["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations] as $name => $set) {
+    foreach (array_keys($set["en"]) as $k) $owners[$k][] = $name;
+}
+$twice = array_keys(array_filter($owners, fn($o) => count($o) > 1));
+$check(!$twice, "画面の辞書: 同じ項目が2つの辞書にある: " . implode(", ", $twice));
 $dicts = ["統合後" => $translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations];
 foreach ($dicts as $name => $set) {
     $check(array_keys($set) === array_keys(README_LANG), "画面の辞書（{$name}）の言語の並びがアプリ内 README と違う: " . implode(",", array_keys($set)));
@@ -240,6 +247,15 @@ $mutants = preg_match("/MUTANTS = \\[(.*?)\\n\\]/s", $mt, $mm) ? preg_match_all(
 if (preg_match("/It puts (\\d+) deliberate errors/", $readme, $x)) $check((int)$x[1] === $mutants && $mutants > 0, "README のミューテーションテストの誤りの数 {$x[1]}（実際は {$mutants}）");
 // 10. アプリ内 README のファイル一覧
 $rp = file_get_contents("readme.php");
+// アプリ内 README の表と説明: 遺伝子型の表は選択肢の全部を載せ、INO が隠す座位は正本の名前を全部書く（表示した結果で確かめる）
+foreach (["ja", "en"] as $l) {
+    $page = (string)shell_exec(escapeshellarg(PHP_BINARY) . " -r " . escapeshellarg("\$_GET[\"lang\"] = \"$l\"; require \"readme.php\";"));
+    $lost = [];
+    foreach (array_keys(AgapornisLoci::LOCI) as $locus) { $sexes = AgapornisLoci::canonicalGenotypes($locus); foreach (array_unique(array_merge($sexes["male"], $sexes["female"])) as $g) if (!str_contains($page, "<code>$g</code>")) $lost[] = "$locus $g"; }
+    $check(!$lost, "readme.php（{$l}）の遺伝子型の表に無い: " . implode(", ", $lost));
+    $names = array_map(fn($x) => AgapornisLoci::LOCI[$x]["name"][$l], AgapornisLoci::genotypeData()["colorKey"]["hiddenByIno"]);
+    $check(str_contains($page, implode($l === "ja" ? "・" : ", ", $names)), "readme.php（{$l}）に、INO が隠す座位の一覧が無い");
+}
 $check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
 preg_match("/\\\$readmeFiles = \\[(.*?)\\];/s", $rp, $fm);
 preg_match_all("/\x27([a-z_]+\\.(?:php|js|css))\x27 =>/", $fm[1] ?? "", $lm);

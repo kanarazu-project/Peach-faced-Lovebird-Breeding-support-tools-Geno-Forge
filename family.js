@@ -200,30 +200,6 @@ const FamilyMap = {
         'pied_rec_green', 'pied_rec_aqua', 'pied_rec_turquoise', 'pied_rec_seagreen',
     ],
 
-    /**
-     * カテゴリ名のラベル（UI表示用）
-     * TODO: 将来的にgenetics.phpに移動してSSOT化
-     */
-    CATEGORY_LABELS: {
-        'green': { ja: 'グリーン系（野生型）', en: 'Green (Wild)' },
-        'aqua': { ja: 'アクア系', en: 'Aqua' },
-        'turquoise': { ja: 'ターコイズ系（Whitefaced）', en: 'Turquoise (Whitefaced)' },
-        'seagreen': { ja: 'シーグリーン系', en: 'Seagreen' },
-        'ino': { ja: 'INO系（メラニン欠落・赤目）', en: 'INO (Melanin Absent)' },
-        'pallid': { ja: 'パリッド系（メラニン減少・黒目）', en: 'Pallid (Melanin Reduced)' },
-        'cinnamon': { ja: 'シナモン系（茶色メラニン）', en: 'Cinnamon' },
-        'opaline': { ja: 'オパーリン系（模様変化）', en: 'Opaline' },
-        'fallow_pale': { ja: 'ペールファロー系（赤目）', en: 'Pale Fallow' },
-        'fallow_bronze': { ja: 'ブロンズファロー系（赤目）', en: 'Bronze Fallow' },
-        'pied_dom': { ja: 'ドミナントパイド系', en: 'Dominant Pied' },
-        'pied_rec': { ja: 'レセッシブパイド系', en: 'Recessive Pied' },
-        'dilute': { ja: 'ダイリュート系', en: 'Dilute' },
-        'edged': { ja: 'エッジド系', en: 'Edged' },
-        'orangeface': { ja: 'オレンジフェイス系', en: 'Orangeface' },
-        'pale_headed': { ja: 'ペールヘッド系', en: 'Pale Headed' },
-        'violet': { ja: 'バイオレット系', en: 'Violet' },
-    },
-
     get baseColorOptions() {
         const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
 
@@ -242,15 +218,10 @@ const FamilyMap = {
             }
 
             const category = def.category || 'other';
-            const categoryLabel = this.CATEGORY_LABELS[category];
-            const groupLabel = categoryLabel
-                ? (isJa ? categoryLabel.ja : categoryLabel.en)
-                : category;
-
             options.push({
                 value: key,
                 label: isJa ? def.ja : def.en,
-                group: groupLabel,
+                group: CATEGORY_LABELS[category] || category,
                 eye: def.eye,
                 category: category,
             });
@@ -1344,30 +1315,16 @@ const FamilyMap = {
     formatGenotype(geno) { return Object.entries(geno).map(([locus, alleles]) => `${locus}: ${alleles}`).join(', '); },
     formatConfirmedAlleles(alleles) { return Object.entries(alleles).map(([locus, val]) => `<span class="allele">${locus}=${val}</span>`).join(' '); },
 
-    /** 名前を付けて保存した家系図。読めないときは、上書きする前に元の文字列を残して知らせる */
-    _savedMaps() {
-        let raw = null;
-        try {
-            raw = localStorage.getItem('familyMaps');
-            const maps = JSON.parse(raw || '[]');
-            if (!Array.isArray(maps)) throw new Error('not a list');
-            return maps;
-        } catch (e) {
-            if (raw) { BirdDB.keepBroken('familyMaps', raw); if (typeof showToast === 'function') showToast(T.storage_broken.replace('{key}', 'familyMaps_broken'), 'error'); }
-            return [];
-        }
-    },
-
     async saveSnapshot() {
         const typed = await customPrompt(fmT('save_name'), this.data.name || '');
         if (typed === null || typed === undefined) return;
         const name = typed.trim();
         if (!name) { showToast(fmT('save_name'), 'error'); return this.saveSnapshot(); }   // 空のまま OK: 黙って閉じず、もう一度聞く
-        const maps = this._savedMaps(), same = maps.findIndex(m => m.name === name);
+        const maps = BirdDB.savedFamilyMaps(), same = maps.findIndex(m => m.name === name);
         if (same >= 0 && !await customConfirm(fmT('overwrite').replace('{name}', () => name))) return;
         const snapshot = { ...this.data, name, savedAt: new Date().toISOString(), targetPosition: this.targetPosition, familyMode: this.familyMode };
         if (same >= 0) maps[same] = snapshot; else maps.push(snapshot);
-        try { localStorage.setItem('familyMaps', JSON.stringify(maps)); } catch (e) { showToast(T.storage_full, 'error'); return; }
+        if (!BirdDB.storeFamilyMaps(maps)) { showToast(T.storage_full, 'error'); return; }
         this.data.name = name;
         this.data.savedAt = snapshot.savedAt;
         this._clean = this._core();
@@ -1379,18 +1336,19 @@ const FamilyMap = {
     },
 
     async showLoadModal() {
-        const maps = this._savedMaps();
+        const maps = BirdDB.savedFamilyMaps();
         if (!maps.length) { showToast(fmT('no_maps'), 'error'); return; }
         const pick = await customSelect(fmT('pick_map'), maps.map(m => ({ label: `${m.name || fmT('untitled')}${m.savedAt ? ' - ' + new Date(m.savedAt).toLocaleString(LANG) : ''}` })), true);
         if (pick && pick.remove !== undefined) {
             // 保存した家系図を消す（ブラウザの保存容量を空ける、ただ1つの手段）
             const gone = maps[pick.remove];
             if (await customConfirm(`${gone.name || fmT('untitled')}\n${T.confirm_delete}`)) {
-                try { localStorage.setItem('familyMaps', JSON.stringify(maps.filter(m => m !== gone))); showToast(T.deleted, 'success'); } catch (e) { showToast(T.storage_full, 'error'); return; }
+                if (!BirdDB.storeFamilyMaps(maps.filter(m => m !== gone))) { showToast(T.storage_full, 'error'); return; }
+                showToast(T.deleted, 'success');
             }
             // いま開いている家系図の控えを消した: 残っているのは画面の分だけなので、置き換える前に聞く
-            if (!maps.some(m => m !== gone && m.name === this.data.name) && gone.name === this.data.name && !this._savedMaps().includes(gone)) { this._clean = null; this._keepWork(); }
-            if (this._savedMaps().length) await this.showLoadModal();
+            if (!maps.some(m => m !== gone && m.name === this.data.name) && gone.name === this.data.name && !BirdDB.savedFamilyMaps().includes(gone)) { this._clean = null; this._keepWork(); }
+            if (BirdDB.savedFamilyMaps().length) await this.showLoadModal();
             return;
         }
         const idx = pick;
@@ -1398,7 +1356,7 @@ const FamilyMap = {
     },
 
     loadSnapshot(idx) {
-        const maps = this._savedMaps();
+        const maps = BirdDB.savedFamilyMaps();
         const snapshot = maps[idx];
         if (!snapshot) return;
         this.data = { name: snapshot.name || '', savedAt: snapshot.savedAt, sire: snapshot.sire, sire_sire: snapshot.sire_sire, sire_dam: snapshot.sire_dam, sire_sire_sire: snapshot.sire_sire_sire, sire_sire_dam: snapshot.sire_sire_dam, sire_dam_sire: snapshot.sire_dam_sire, sire_dam_dam: snapshot.sire_dam_dam, dam: snapshot.dam, dam_sire: snapshot.dam_sire, dam_dam: snapshot.dam_dam, dam_sire_sire: snapshot.dam_sire_sire, dam_sire_dam: snapshot.dam_sire_dam, dam_dam_sire: snapshot.dam_dam_sire, dam_dam_dam: snapshot.dam_dam_dam, offspring: snapshot.offspring || [] };

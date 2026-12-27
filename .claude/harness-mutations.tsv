@@ -268,3 +268,13 @@ hm-colour-name-copy	C25	bash scripts/browser-test --flow '羽色の名前は'	bi
 hm-colour-name-own	C25	bash scripts/browser-test --flow '羽色の名前は'	birds.js	[def.ja, def.en, key && this.getColorLabel(key)].includes(bird.phenotype)	true	取り込んだ独自の羽色の名前が消える
 hm-colour-name-edit	C25	bash scripts/browser-test --flow '羽色の名前は'	birds.js	this._viewKey(was) !== this._viewKey(now)	false	前の羽色の名前が残る
 hm-colour-name-ancestor	C25	bash scripts/browser-test --flow '羽色の名前は'	app.js	, ...drawn(BirdDB.getAncestors(birdId, 5)).filter(b => !b.observed?.baseColor)]	]	定義に無い祖先の羽色の名前が出ない
+hm-stamp-content	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	this._stamp(key, this._ownOnly(data));	this._ownOnly(data);	取り込みで直した記録に、家系図が従わない
+hm-stamp-quiet	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	 && body(was) !== body(b)) b.updatedAt	) b.updatedAt	中身の変わらない保存で、更新日時が変わる
+hm-maps-broken	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	if (raw) { this.keepBroken('familyMaps', raw);	if (raw) {	残さずに上書きする
+hm-demo-inbreeding	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	                inbreedingGen: 0,   //	                inbreedingGen: 2,   //	血統と合わない近親の世代数がある
+hm-category-label	C25	bash scripts/browser-test --flow '取り込みと、記録'	family.js	group: CATEGORY_LABELS[category] || category,	group: category,	家系図の色の分類の名前が、登録画面と違う
+hm-csv-darkness	C25	bash scripts/php-test	genetics.php	if ($this->colour === '' || $this->reading() !== null) return;	return;	羽色と合わない申告は使わず、断りを返す
+hm-dark-undeclared	C25	bash scripts/php-test	genetics.php	in_array('dark', $genotype[self::RECORD_UNKNOWN_LOCI], true);	false;	血統書は、申告の無い濃さ欄を使わない
+hm-eye-undefined	C25	bash scripts/php-test	genetics.php	return self::resolveColor($genotype)['eye'] ?? self::genotypeData()['colorName']['eyeDefault'];	return self::genotypeData()['colorName']['eyeDefault'];	定義に無い組み合わせの赤目
+hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en = [ 'cancel' => 'Cancel',	同じ項目が2つの辞書にある
+hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い

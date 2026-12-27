@@ -4871,6 +4871,30 @@ if ($runTests) {
             '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
         ]);
     });
+    $reg('One rule for an undeclared dark factor, and one for the eye colour of an undefined colour', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $list = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $wild = array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'male'), $loci));
+        // ダークが「不明」の記録の濃さ欄は、誰も申告していない（読む所すべてで同じ）
+        $bird = fn(string $d) => ['sex' => 'male', 'genotype' => $wild + [$list => $loci], 'observed' => ['baseColor' => 'darkgreen', 'eyeColor' => 'black', 'darkness' => $d]];
+        $row = fn(string $d) => (new BirdRecord($bird($d)))->view()['certificate']['dark'];
+        // CSV の濃さ欄: 利用者の申告なので、ダークの遺伝子型として記録する。羽色と合わなければ、不明のまま断りを返す
+        $csv = fn(string $colour, string $d) => (new BirdForm(['sex' => 'male', 'known' => [], 'unknown' => $loci, 'colour' => $colour, 'darkness' => $d]))->answer([], [], ['sire' => null, 'dam' => null, 'children' => []]);
+        $said = fn(array $r) => isset($r['error']) ? $r['error'] : [in_array('dark', $r['genotype'][$list], true) ? '不明' : $r['genotype']['dark'], $r['observed']['darkness'], !empty($r['darknessRefused'])];
+        // 目の色: 定義に無い組み合わせも、色の規則（resolveColor）が決める
+        $odd = ['opaline' => 'opop', 'fallow_pale' => 'flpflp'] + $wild;
+        $old = fn(array $observed, array $g) => (new BirdRecord(['sex' => 'male', 'genotype' => $g, 'observed' => $observed]))->migrate()->record()['observed']->eyeColor;
+        $stored = ['baseColor' => '', 'eyeColor' => 'black', 'darkness' => 'none', 'source' => 'genotype'];
+        return $bad([
+            '血統書は、申告の無い濃さ欄を使わない' => $row('sf') === $row('none') && $row('df') === $row('none'),
+            '健康評価も同じ' => PairEvaluator::sureLoci($bird('df'), 'male') === PairEvaluator::sureLoci($bird('none'), 'male'),
+            'CSV の申告はダークの記録になる' => $said($csv('darkgreen', 'sf')) === ['Dd', 'sf', false] && $said($csv('olive', 'df')) === ['DD', 'df', false],
+            '羽色と合わない申告は使わず、断りを返す' => $said($csv('darkgreen', 'df')) === ['不明', 'none', true] && $said($csv('green', 'sf')) === ['不明', 'none', true],
+            '申告なし' => $said($csv('darkgreen', 'none')) === ['不明', 'none', false] && $said($csv('darkgreen', 'zz')) === ['不明', 'none', false],
+            '定義に無い組み合わせの赤目' => (new BirdRecord(['sex' => 'male', 'genotype' => $odd]))->observedFromGenotype()['eyeColor'] === 'red'
+                && (new BirdForm(['sex' => 'male', 'known' => $odd]))->record()['observed']['eyeColor'] === 'red',
+            '黒と書かれた旧い記録を直す（手で書いた記録・黒目の色は替えない）' => $old($stored, $odd) === 'red' && $old(['source' => 'input'] + $stored, $odd) === 'black' && $old($stored, ['opaline' => 'opop', 'dilute' => 'dildil', 'edged' => 'EdEd'] + $wild) === 'black',
+        ]);
+    });
     $reg('BirdRecord: reading a stored bird, and the certificate rows', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI;
         $wild = fn(string $sex) => array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci));

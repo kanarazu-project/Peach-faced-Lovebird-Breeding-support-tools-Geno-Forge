@@ -146,27 +146,27 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,209 lines)
+### File List (18 files, 31,229 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,539 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,565 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
-| debug_test.php | 5,470 | Debug test suite |
+| debug_test.php | 5,494 | Debug test suite |
 | index.php | 1,986 | Main UI + JS constant injection |
-| birds.js | 2,326 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 2,496 | PathFinder i18n (11 languages) |
+| birds.js | 2,350 | Bird DB + 72 demo specimens |
+| lang_pathfinder.php | 2,485 | PathFinder i18n (11 languages) |
 | planner.js | 586 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,081 | README i18n (11 languages) |
-| family.js | 1,669 | Family tree UI + Auto Populate |
+| family.js | 1,627 | Family tree UI + Auto Populate |
 | lang_guardian.php | 1,072 | Guardian i18n (11 languages) |
-| app.js | 1,390 | Main application logic |
+| app.js | 1,391 | Main application logic |
 | pedigree.js | 485 | Pedigree chart rendering |
 | guardian.js | 174 | Asks the server about a pair and words the answer |
-| readme.php | 391 | README page |
+| readme.php | 388 | README page |
 | infer.php | 256 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 6 | App version (single source) |
-| lang.php | 228 | Base i18n (11 languages) |
+| lang.php | 229 | Base i18n (11 languages) |
 | genodata.js | 142 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
@@ -442,7 +442,7 @@ P(target) = ½ · Π_groups P_male(group in target) + ½ · Π_groups P_female(g
             (each independent locus is its own group)
 ```
 
-**What counts as the target.** A chick counts only if it looks exactly like the target colour. For each locus, `targets[colour].allowed` lists the genotypes with the same phenotype form as the colour definition (see *Colour of a genotype* below). Loci that the colour does not have must be unexpressed (wild type or split). For INO colours, dark is not constrained. So lutino × lutino gives green 0% (it gave 100% when only the parblue and dark loci were checked). Split chicks such as green /aq now count as green (before, parblue `++` was required). Over the demo birds (every pair × every target), 4,580 of 401,760 values changed: 1,635 up, 2,945 down. `scripts/js-check` compares the planner with the colour key from `calculateOffspring()` on 600 cases (300 random pairs of defined colours, two targets each). Pairs with a double heterozygote in a linkage group are left out, because the planner and the calculator assume different phases there.
+**What counts as the target.** A chick counts only if it looks exactly like the target colour. For each locus, `targets[colour].allowed` lists the genotypes with the same phenotype form as the colour definition (see *Colour of a genotype* below). Loci that the colour does not have must be unexpressed (wild type or split). For INO colours, the seven loci INO hides are not constrained (see `COLOR_LOCI_HIDDEN_BY_INO`). So lutino × lutino gives green 0% (it gave 100% when only the parblue and dark loci were checked). Split chicks such as green /aq now count as green (before, parblue `++` was required). Over the demo birds (every pair × every target), 4,580 of 401,760 values changed: 1,635 up, 2,945 down. `scripts/js-check` compares the planner with the colour key from `calculateOffspring()` on 600 cases (300 random pairs of defined colours, two targets each). Pairs with a double heterozygote in a linkage group are left out, because the planner and the calculator assume different phases there.
 
 Examples: turquoise ♂ × aqua ♀ → seagreen 100% (the old coefficients gave 25%); seagreen × seagreen → green 0% (old: 25%); olive × green → dark green 100% (old: 0%); split-ino ♂ × green ♀ → lutino 25% of all chicks (all of them daughters). The intermediate goals of multi-generation plans (carrier × carrier, split ♂ × wild ♀) and the pairings proposed for them take their probabilities from the same table.
 
@@ -557,7 +557,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 173 (PHP 150 + JS 23) |
+| Total Tests | 174 (PHP 151 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

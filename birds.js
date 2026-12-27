@@ -25,7 +25,7 @@ const BirdDB = {
     STORAGE_KEY_DEMO: 'geneforge_birds_demo',
     MODE_KEY: 'geneforge_mode',
     // 7.3.16: デモの羽色を遺伝子型から導き、家系推定の練習用の個体に「全座位不明」を持たせた。版を上げて、保存済みのデモを作り直す
-    VERSION: '8.0',
+    VERSION: '8.1',
     
     OLDEST_BIRTH: '1950-01-01',   // これより前の生年月日は、年の打ち間違いとして断る
 
@@ -223,7 +223,7 @@ const BirdDB = {
                 genotype: genotype,
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: genotype.Z_linked ? 'v7_haplotype' : 'independent',
-                inbreedingGen: generation > 0 ? generation - 1 : 0,
+                inbreedingGen: 0,   // 登録していない祖先の世代数を書く欄。デモの祖先は全員登録してあり、近親の世代はサーバーが血統から数える
                 notes: `Demo G${generation}`,
                 createdAt: now,
                 updatedAt: now
@@ -1728,9 +1728,21 @@ const BirdDB = {
 
     save(data) { return this._store(this.STORAGE_KEY, data); },
 
+    /**
+     * 更新日時は「中身が変わった」印（家系図・計算の結果・登録画面が、記録が変わったかをこれで見る）。どの道から保存しても、
+     * 中身が変わったのに日時が同じ個体には、ここで付け直す（以前は、控えの取り込みと旧い記録の移行が付けず、家系図が古い遺伝子型のまま残った）
+     */
+    _stamp(key, data) {
+        let old;
+        try { old = this._ownOnly(JSON.parse(localStorage.getItem(key))); } catch (e) { return; }   // まだ何も無いか、読めない
+        const body = ({ updatedAt, createdAt, ...rest }) => JSON.stringify(Object.entries(rest).sort()), before = new Map(old.birds.map(b => [b.id, b]));
+        data.birds.forEach(b => { const was = before.get(b.id); if (was && was.updatedAt === b.updatedAt && body(was) !== body(b)) b.updatedAt = new Date().toISOString(); });
+    },
+
     _store(key, data) {
         try {
-            localStorage.setItem(key, JSON.stringify(this._ownOnly(data)));
+            this._stamp(key, this._ownOnly(data));
+            localStorage.setItem(key, JSON.stringify(data));
             this.changed();
             return true;
         } catch (e) {
@@ -2108,9 +2120,22 @@ const BirdDB = {
         return JSON.stringify({ ...this.load(), mode: this._currentMode, ...(maps.length ? { familyMaps: maps } : {}) }, null, 2);
     },
 
+    /** 名前を付けて保存した家系図（読むのも書くのもここだけ）。読めないときは、上書きする前に元の文字列を残して知らせる */
     savedFamilyMaps() {
-        try { const maps = JSON.parse(localStorage.getItem('familyMaps') || '[]'); return Array.isArray(maps) ? maps : []; } catch (e) { return []; }
+        let raw = null;
+        try {
+            raw = localStorage.getItem('familyMaps');
+            const maps = JSON.parse(raw || '[]');
+            if (!Array.isArray(maps)) throw new Error('not a list');
+            return maps;
+        } catch (e) {
+            if (raw) { this.keepBroken('familyMaps', raw); if (typeof showToast === 'function') showToast(T.storage_broken.replace('{key}', 'familyMaps_broken'), 'error'); }
+            return [];
+        }
     },
+
+    /** 名前を付けて保存した家系図を書く。書けなければ false */
+    storeFamilyMaps(maps) { try { localStorage.setItem('familyMaps', JSON.stringify(maps)); return true; } catch (e) { return false; } },
 
     /** 控えの家系図を足す。同じ名前で中身も同じものは足さず、中身が違えば「名前 (2)」として足す。足した数を返す。デモでは足さない（自分の家系図に混ざる） */
     addFamilyMaps(maps) {
@@ -2124,8 +2149,7 @@ const BirdDB = {
             return { ...m, name };
         });
         if (!fresh.length) return 0;
-        try { localStorage.setItem('familyMaps', JSON.stringify([...now, ...fresh])); } catch (e) { return 0; }
-        return fresh.length;
+        return this.storeFamilyMaps([...now, ...fresh]) ? fresh.length : 0;
     },
 
     async importJSON(jsonString, mode = 'merge') {
@@ -2243,7 +2267,7 @@ const BirdDB = {
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
         const lower = v => String(v || '').trim().toLowerCase();
         const sexes = { ...Object.fromEntries(Object.entries(words.sexes).map(([k, v]) => [lower(k), v])), male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
-        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [];
+        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], badDarkness = [];
         let count = 0, existing = 0;
         const read = rows.slice(1).map((cells, i) => {
             if (cells.every(c => c.trim() === '')) return null;
@@ -2251,10 +2275,10 @@ const BirdDB = {
             columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim().replace(/^'(?='*[=+\-@\t\r])/, ''); });
             const sex = own(sexes, lower(row.sex));
             const colour = own(COLOR_MASTER, row.colour) ? row.colour : own(LABEL_TO_KEY, row.colour) || own(colourKeys, row.colour);
-            return { row, sex, colour, kind: row.name && sex && colour ? sex + ' ' + colour : '' };
+            return { row, sex, colour, kind: row.name && sex && colour ? [sex, colour, row.darkness].join(' ') : '' };
         }).filter(Boolean);
-        // 記録は性別と羽色だけで決まるので、組ごとに1回だけサーバーに聞く
-        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour }])), records = {}, key = this.STORAGE_KEY;
+        // 記録は性別・羽色・濃さ欄だけで決まるので、組ごとに1回だけサーバーに聞く
+        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour, darkness: r.row.darkness }])), records = {}, key = this.STORAGE_KEY;
         try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
         catch (e) { return { success: false, error: T.server_unreachable }; }
         if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ入れない
@@ -2265,7 +2289,7 @@ const BirdDB = {
                 const record = JSON.parse(JSON.stringify(own(records, kind) || { error: true }));
                 if (record.error) { skipped.push(row.line); return; }
                 if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
-                if (['none', 'sf', 'df', 'unknown'].includes(row.darkness)) record.observed.darkness = row.darkness;
+                if (record.darknessRefused) badDarkness.push(row.line);
                 const birthDate = this.parseDate(row.birthDate);
                 if (row.birthDate && !birthDate) badDates.push(row.line);   // 読めない日・まだ来ていない日・古すぎる年
                 const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
@@ -2276,7 +2300,7 @@ const BirdDB = {
             return d;
         });
         if (count && !this.save(data)) return { success: false, error: T.storage_full };
-        return { success: true, count, skipped, existing, badDates };
+        return { success: true, count, skipped, existing, badDates, badDarkness };
     },
 
     /** 表の生年月日を YYYY-MM-DD にする。年が先のもの・点で区切った日.月.年・どちらが日か決まるものだけを読み、決まらない（3/4/2024）・無い日付は空 */

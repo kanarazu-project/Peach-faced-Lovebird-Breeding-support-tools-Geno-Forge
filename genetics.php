@@ -2000,6 +2000,22 @@ final class AgapornisLoci
      * @param array $genotype 遺伝子型配列
      * @return array 色定義配列
      */
+    /** 遺伝子型の目の色。色の規則（resolveColor）が決める。読めない遺伝子型は、既定の色 */
+    public static function eyeOf(array $genotype): string
+    {
+        return self::resolveColor($genotype)['eye'] ?? self::genotypeData()['colorName']['eyeDefault'];
+    }
+
+    /**
+     * 記録がダークを「不明」としているか。そのときの濃さ欄（sf / df）は、利用者の申告として使わない:
+     * 登録画面は以前、ダークが不明の個体にも色名から濃さを書き込んでいた（ダークグリーン → sf）。それを申告として読むと、
+     * 「ダーク1因子かバイオレット1因子か」の紛れの扱いが外れ、Dd で確定になる。記録の濃さ欄を読む所は、すべてここに聞く
+     */
+    public static function darkUndeclared(array $genotype): bool
+    {
+        return is_array($genotype[self::RECORD_UNKNOWN_LOCI] ?? null) && in_array('dark', $genotype[self::RECORD_UNKNOWN_LOCI], true);
+    }
+
     public static function resolveColor(array $genotype): array
     {
         // 1. 定義済み色を検索（Tier1/2）
@@ -2757,16 +2773,11 @@ class FamilyEstimatorV3
         return false;
     }
 
-    /**
-     * 個体の見た目（羽色・濃さ欄）。記録が「ダークは不明」と言っている個体の濃さ欄（sf / df）は、利用者の申告として使わない:
-     * 登録画面は以前、ダークが不明の個体にも色名から濃さを書き込んでいた（ダークグリーン → sf）。それを申告として読むと、
-     * 「ダーク1因子かバイオレット1因子か」の紛れの扱いが外れ、Dd で確定になっていた
-     */
+    /** 個体の見た目（羽色・濃さ欄）。申告の無い濃さ欄は使わない（AgapornisLoci::darkUndeclared） */
     private function phenotypeOf(array $bird): array
     {
         $pheno = is_array($bird['phenotype'] ?? null) ? $bird['phenotype'] : [];
-        $unknown = $bird['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        if (is_array($unknown) && in_array('dark', $unknown, true)) unset($pheno['darkness']);
+        if (AgapornisLoci::darkUndeclared(is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [])) unset($pheno['darkness']);
         return $pheno;
     }
 
@@ -4392,8 +4403,7 @@ class GeneticsCalculator
         $readings = null;
         $colour = $this->phenotypeToGenotype(
             (string)($input[$side . '_db_baseColor'] ?? ''),
-            // 記録がダークを「不明」としているなら、濃さ欄は利用者の申告ではない（登録画面が色名から書き込んでいた値）ので使わない
-            in_array('dark', $unknown, true) ? '' : (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);
+            AgapornisLoci::darkUndeclared([AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]) ? '' : (string)($input[$side . '_db_darkness'] ?? ''), $side, $sex, $errors, $colourAssumptions, $readings);
         if ($colour === null) return null;
         // 記録で分かっている座位と食い違う読み方を除く（どれも合わなければ色名どおりの読み方で埋める）
         $differ = array_keys(array_filter($colour, fn($v, $l) => count(array_unique(array_map(fn($x) => $x[1][$l], $readings))) > 1, ARRAY_FILTER_USE_BOTH));
@@ -6433,7 +6443,8 @@ final class PairEvaluator
     public static function sureLoci(array $bird, string $sex): array
     {
         $observed = is_array($bird['observed'] ?? null) ? $bird['observed'] : [];
-        $colour = (string)($observed['baseColor'] ?? ''); $darkness = (string)($observed['darkness'] ?? 'none');
+        $colour = (string)($observed['baseColor'] ?? '');
+        $darkness = AgapornisLoci::darkUndeclared(is_array($bird['genotype'] ?? null) ? $bird['genotype'] : []) ? 'none' : (string)($observed['darkness'] ?? 'none');
         static $cache = [];
         $key = "$sex|$colour|$darkness";
         if (isset($cache[$key])) return $cache[$key];
@@ -6893,8 +6904,11 @@ final class BirdForm
     /** @var string[] 「不明」の座位 */
     private array $unknown;
     private string $colour;
+    /** 濃さの申告（darkness）が羽色と合わず、使わなかった */
+    private bool $darknessRefused = false;
 
-    /** @param array $in sex・known（座位 → 遺伝子型。入力した座位だけ）・unknown（「不明」の座位）・colour（色キー。空なら遺伝子型から導く） */
+    /** @param array $in sex・known（座位 → 遺伝子型。入力した座位だけ）・unknown（「不明」の座位）・colour（色キー。空なら遺伝子型から導く）・
+     *   darkness（表の濃さ欄 sf / df。利用者の申告なので、ダークの遺伝子型として記録する。羽色と合わなければ使わない） */
     public function __construct(array $in)
     {
         $this->sex = ($in['sex'] ?? '') === 'female' ? 'female' : 'male';
@@ -6905,6 +6919,15 @@ final class BirdForm
         }
         $this->unknown = array_values(array_intersect(array_keys(AgapornisLoci::LOCI), is_array($in['unknown'] ?? null) ? array_filter($in['unknown'], 'is_string') : []));
         $this->colour = is_string($in['colour'] ?? null) ? $in['colour'] : '';
+        $dark = AgapornisLoci::DARKNESS_TO_DARK[is_string($in['darkness'] ?? null) ? $in['darkness'] : ''] ?? null;
+        if ($dark === null || isset($this->known['dark'])) return;
+        $unknown = $this->unknown;
+        $this->known['dark'] = $dark;
+        $this->unknown = array_values(array_diff($unknown, ['dark']));
+        if ($this->colour === '' || $this->reading() !== null) return;
+        unset($this->known['dark']);
+        $this->unknown = $unknown;
+        $this->darknessRefused = true;
     }
 
     /**
@@ -6922,7 +6945,7 @@ final class BirdForm
             if ($this->unknown) return ['error' => 'reg_color_required'];
             $flat = $this->overlay([], []);
             $key = AgapornisLoci::findColorKey($flat) ?? '';
-            return ['genotype' => $genotype, 'observed' => ['baseColor' => $key, 'eyeColor' => AgapornisLoci::COLOR_DEFINITIONS[$key]['eye'] ?? 'black',
+            return ['genotype' => $genotype, 'observed' => ['baseColor' => $key, 'eyeColor' => AgapornisLoci::eyeOf($flat),
                 'darkness' => $this->darkness($flat), 'source' => 'genotype']];
         }
         $flat = $this->reading();
@@ -7074,7 +7097,7 @@ final class BirdForm
             // 定義に無い組み合わせの色の名前（定義にある色は、画面が色キーから各言語で出す）
             if ($record['observed']['baseColor'] === '') $record['name'] = (new BirdRecord(['sex' => $this->sex] + $record))->view()['name'];
         }
-        return $record + ['phases' => $phases];
+        return $record + ['phases' => $phases] + ($this->darknessRefused ? ['darknessRefused' => true] : []);
     }
 }
 
@@ -7228,6 +7251,7 @@ final class BirdRecord
         $colour = is_string($this->observed['baseColor'] ?? null) ? $this->observed['baseColor'] : '';
         $darkness = is_string($this->observed['darkness'] ?? null) ? strtolower($this->observed['darkness']) : '';
         $sex = $this->sex === 'female' ? 'female' : 'male';
+        if (AgapornisLoci::darkUndeclared($this->genotype)) $darkness = '';
         $byLook = $seen["$sex|$colour|$darkness"] ??= array_column(
             (new GenotypeEstimator())->estimate($sex, $colour, 'black', in_array($darkness, ['sf', 'df', 'unknown'], true) ? $darkness : 'none')['loci'] ?? [], null, 'locusKey');
         $rows = [];
@@ -7271,7 +7295,7 @@ final class BirdRecord
     {
         $flat = $this->loci();
         $key = AgapornisLoci::findColorKey($flat) ?? '';
-        return ['baseColor' => $key, 'eyeColor' => AgapornisLoci::COLOR_DEFINITIONS[$key]['eye'] ?? 'black',
+        return ['baseColor' => $key, 'eyeColor' => AgapornisLoci::eyeOf($flat),
             'darkness' => AgapornisLoci::genotypeData()['darknessByDark'][$flat['dark']] ?? 'none', 'source' => 'genotype'];
     }
 
@@ -7303,8 +7327,8 @@ final class BirdRecord
     public function migrate(): self
     {
         $this->observed ??= self::observedFromName($this->phenotype);
-        // ダークが「不明」なのに濃さ欄が sf / df の記録は、以前の登録画面が色名から書き込んだもの。申告なしに戻す
-        if (in_array('dark', $this->unknown() ?? [], true) && in_array($this->observed['darkness'] ?? null, ['sf', 'df'], true)) $this->observed['darkness'] = 'none';
+        // 申告の無い濃さ欄は、申告なしに戻す
+        if (AgapornisLoci::darkUndeclared($this->genotype) && in_array($this->observed['darkness'] ?? null, ['sf', 'df'], true)) $this->observed['darkness'] = 'none';
         // 「不明」の一覧を持つ記録は新しい形式なので、ハプロタイプの形へ作り直さない
         // 性別不明の記録は、直したあとも Z_linked を持たない（inHaplotypes）ので、常染色体の側で見分ける
         $done = in_array($this->sex, ['male', 'female'], true) ? 'Z_linked' : 'autosomal_1';
@@ -7313,6 +7337,8 @@ final class BirdRecord
         $this->moveFormKeys();
         if (isset($this->genotype['_legacy'])) $this->restorePhase();
         $this->alignLinkedLoci();
+        // 定義に無い組み合わせの目の色: 前の版は、赤目の変異があっても黒と書いていた
+        if (($this->observed['source'] ?? '') === 'genotype' && ($this->observed['baseColor'] ?? '') === '') $this->observed['eyeColor'] = AgapornisLoci::eyeOf($this->loci());
         return $this;
     }
 

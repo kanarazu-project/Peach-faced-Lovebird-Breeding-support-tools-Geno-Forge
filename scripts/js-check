@@ -210,9 +210,10 @@ for (const [pb, color] of D.inoTypes) {
   for (const m of males) for (const f of females) {
     const r = healthOf(m, f); pairs++;
     check(sig(r) === sig(healthOf(flat(m), flat(f))), `健康の規則 ${m.name} × ${f.name}: 記録の形で結果が変わる`);
-    if (hasIno(m) && hasIno(f) && Math.max(m.inbreedingGen || 0, f.inbreedingGen || 0) + 1 >= 2) {
+    if (hasIno(m) && hasIno(f)) {
       inoPairs++;
-      check([...r.blocks, ...r.warnings].some(x => x.lineage === 'ino'), `健康の規則 ${m.name} × ${f.name}: INO を持つ個体どうしなのに INO の世代制限が出ない`);
+      const near = healthOf({ ...m, inbreedingGen: 1 }, f);   // 登録していない祖先が1世代続いている
+      check([...near.blocks, ...near.warnings].some(x => x.lineage === 'ino'), `健康の規則 ${m.name} × ${f.name}: INO を持つ個体どうしなのに INO の世代制限が出ない`);
     }
   }
   check(storeOnly > 0 && inoPairs > 0 && pairs > 100, `guardian: 照合の対象が足りない（Z の中にだけ ino を持つ個体 ${storeOnly}、INO どうしの組 ${inoPairs}、組 ${pairs}）`);

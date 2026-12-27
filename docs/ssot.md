@@ -61,6 +61,9 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
 | 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
 | 祖先と親の名前 | その親自身の記録。個体の記録が保存するのは、自分の父母の番号と、手で書いた祖先だけ（`BirdDB._ownOnly`）。登録から消した個体の名前は `gone` | `getBird`・`getAllBirds` が、読むたびに親の記録からたどって付ける（`BirdDB._resolved`） |
+| 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
+| 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
+| 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・旧い記録の移行 |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |
 
