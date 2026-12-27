@@ -7171,11 +7171,6 @@ final class BirdRecord
         return is_string($a) && $a !== '' ? $a : (string)AgapornisLoci::wildAllele($locus);
     }
 
-    private static function isHemizygous(string $locus, string $sex): bool
-    {
-        return $sex === 'female' && !empty(AgapornisLoci::LOCI[$locus]['sex_linked']);
-    }
-
     private static function wild(string $locus, string $sex): string
     {
         return AgapornisLoci::wildGenotype($locus, $sex === 'female' ? 'female' : 'male');

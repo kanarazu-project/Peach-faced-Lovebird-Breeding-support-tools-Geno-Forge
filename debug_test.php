@@ -4955,6 +4955,7 @@ if ($runTests) {
             '1本目が無ければ欄を読む' => $diff($view(['Z_linked' => ['Z1' => null, 'Z2' => ['ino' => 'ino']], 'ino' => 'inoino'])) === ['ino' => 'inoino'],
             '常染色体の組' => $diff($view(['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => 'aq'], 'chr2' => ['dark' => 'd', 'parblue' => 'tq']]])) == ['parblue' => 'tqaq', 'dark' => 'Dd'],
             '欄のキー・座位名・繁殖計画のキーの順' => $diff($view(['vio' => 'VV', 'violet' => 'Vv'])) === ['violet' => 'VV'],
+            '空の欄は飛ばして、値のある欄を読む' => $diff($view(['vio' => '', 'violet' => 'Vv'])) === ['violet' => 'Vv'] && $view(['vio' => '', 'violet' => null])['recorded']['violet'] === '',
             '正規の表記にし、読めない値はそのまま' => $diff($view(['parblue' => 'aq+'])) === ['parblue' => '+aq'] && $diff($view(['parblue' => 'zz'])) === ['parblue' => 'zz'] && $view(['parblue' => 'zz'] + $wild('male'))['colour'] === null,
             '書かれた値だけを返す' => array_filter($view($cin + ['violet' => 'vv'])['recorded']) == ['ino' => '+ino', 'cinnamon' => '+cin', 'violet' => 'vv'],
             '不明の座位は書かれていないのと同じ' => array_filter($view(['violet' => 'Vv', 'dark' => 'Dd', $uk => ['dark', 5]])['recorded']) === ['violet' => 'Vv'],
