@@ -357,6 +357,22 @@ const base = process.env.BASE, ng = [];
       must(await see() === `父G,${g1},書いた曾祖父`, '登録済みの祖父の先に書いた曾祖父が残らない: ' + await see());
       await set(f, { sire: { id: g2 } }); must(await see() === `父G,${g2},`, '前の祖父の父を、替わった祖父の父として出す: ' + await see());
       await p.evaluate(i => BirdDB.deleteBird(i), f); must(await see() === `父G,${g2},`, '父を消すと、分かっていた祖父か父の名前が消える: ' + await see()); },
+    '羽色の名前は、羽色から作る': async p => {
+      const raw = i => p.evaluate(i => JSON.parse(localStorage.getItem(BirdDB.STORAGE_KEY)).birds.find(b => b.id === i).phenotype ?? null, i), shown = i => p.innerText(`[data-id="${i}"] .bird-phenotype`);
+      const a = await register(p, 'A', 'male', 'aqua'); must(await raw(a) === null && await shown(a) === 'アクア', '羽色から作れる名前を、記録にも保存する: ' + await raw(a));
+      // 定義に無い組み合わせ: 作った名前は保存しない。取り込んだ独自の名前は残し、羽色も遺伝子型も直さない保存では消えない
+      const g = await p.evaluate(async () => { const demo = (await BirdDB.demoBirds()).find(b => !b.observed?.baseColor); return { sex: demo.sex, genotype: demo.genotype, observed: demo.observed }; });
+      const auto = await p.evaluate(async g => (await BirdDB.views([g]))[0].name, g);
+      await pickFile(p, 'c.json', JSON.stringify({ birds: [{ ...g, id: 'auto', name: '作', phenotype: auto.en }, { ...g, id: 'own', name: '独', phenotype: '家の呼び名' }, { ...g, id: 'kid', name: '仔', sex: 'male', phenotype: '仔の色', sire: { id: 'auto' } }] })); await idle(p);
+      must(await raw('auto') === null && await shown('auto') === auto.ja, '作れる名前を、取り込みで保存する: ' + await raw('auto') + ' / ' + await shown('auto'));
+      must(await raw('own') === '家の呼び名' && await shown('own') === '家の呼び名', '取り込んだ独自の羽色の名前が消える: ' + await shown('own'));
+      await p.evaluate(() => BirdDB.updateBird('own', { notes: 'x' })); must(await raw('own') === '家の呼び名', 'メモを直すと、独自の羽色の名前が消える');
+      await p.evaluate(() => { const b = BirdDB.getBird('own'); BirdDB.updateBird('own', { genotype: b.genotype, observed: { baseColor: 'aqua', eyeColor: 'black', darkness: 'none' } }); }); must(await raw('own') === null, '羽色を直しても、前の羽色の名前が残る: ' + await raw('own'));
+      // 祖先の羽色の名前も、血統書に出る（読みをまだ聞いていないとき）
+      await p.reload(); await ready(p); await p.evaluate(() => { BirdDB._views = new Map(); return showPedigree('kid'); }); await p.frameLocator('#pedigreePreview iframe').locator('.certificate').waitFor();
+      must((await p.frameLocator('#pedigreePreview iframe').locator('.gen-1').innerText()).includes(auto.ja), '血統書に、定義に無い祖先の羽色の名前が出ない'); await p.click('#pedigreeModal .modal-close');
+      // 検索は、どの言語の画面でも、日本語と英語の名前で当たる
+      await lang(p, 'EN'); await at(p, 'birddb'); await p.fill('#birdSearch', 'アクア'); await p.waitForTimeout(400); must(await p.locator(`[data-id="${a}"]`).count() === 1, '英語の画面で、日本語の羽色の名前では探せない'); },
     '控えの読み込みと、デモの控え': async p => {
       const g1 = await register(p, 'G1', 'male', 'green'), g2 = await register(p, 'G2', 'male', 'green'), f = await register(p, 'F', 'male', 'green', childOf(g1)), json = await saved(p, '[onclick="exportBirdDB()"]');
       await p.evaluate(([f, g]) => { BirdDB.updateBird(f, { sire: { id: g } }); }, [f, g2]); const c = await register(p, 'C', 'male', 'green', childOf(f));

@@ -259,7 +259,7 @@ const PedigreeGenerator = {
 </html>`;
     },
 
-    /** 羽色の名前。色のキーがあれば、いまの言語の名前（保存済みの phenotype は、登録したときの言語の名前） */
+    /** 羽色の名前。色のキーがあれば、いまの言語の名前。無ければ遺伝子型から作った名前か、記録に書かれた独自の名前 */
     colourOf(bird, lang) {
         return (bird.observed?.baseColor ? this.getColorLabel(bird.observed.baseColor, lang) : BirdDB.phenotypeLabel(bird)) || '';
     },

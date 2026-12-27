@@ -24,8 +24,7 @@ function t(key) {
 
 /**
  * v7.3.20: 鳥の表現型表示名を動的に取得
- * observed.baseColor（色キー）から現在の言語でラベルを生成
- * キャッシュされたphenotypeではなく、常に現在の言語設定を使用
+ * 羽色の記録から、いまの言語の名前を作る
  */
 function getPhenotypeDisplay(bird) {
     return BirdDB.phenotypeLabel(bird) || '?';
@@ -747,7 +746,7 @@ async function saveBird(event) {
         if (colourEl) { colourEl.scrollIntoView({ block: 'center' }); colourEl.focus({ preventScroll: true }); }
         return;
     }
-    Object.assign(birdData, { genotype: record.genotype, observed: record.observed, phenotype: BirdDB._nameOf(record.observed, record.name) });
+    Object.assign(birdData, { genotype: record.genotype, observed: record.observed });
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
     let editing = currentEditBirdId;
@@ -812,8 +811,11 @@ function pedigreeGenerations() {
 async function showPedigree(birdId) {
     currentPedigreeBirdId = birdId;
     const bird = BirdDB.getBird(birdId);
-    if (bird && !BirdDB.knownView(bird)) {
-        try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+    // 祖先も、定義に無い組み合わせの羽色の名前はサーバーが遺伝子型から作るので、先に聞いておく
+    const drawn = node => (node ? [...(node.bird ? [node.bird] : []), ...drawn(node.sire), ...drawn(node.dam)] : []);
+    const unread = !bird ? [] : [bird, ...drawn(BirdDB.getAncestors(birdId, 5)).filter(b => !b.observed?.baseColor)].filter(b => !BirdDB.knownView(b));
+    if (unread.length) {
+        try { await whileAsking(BirdDB.views(unread)); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
         if (currentPedigreeBirdId !== birdId) return;   // 待つ間に別の個体を開いた・閉じた
     }
     const modal = document.getElementById('pedigreeModal');

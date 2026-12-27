@@ -264,3 +264,7 @@ hm-map-follow	C25	bash scripts/browser-test --flow '家系図の矛盾・知ら�
 hm-map-edited	C25	bash scripts/browser-test --flow '家系図の矛盾・知らせ・控え'	family.js	b?.dbId && !b.editedHere && BirdDB.getBird(b.dbId);	b?.dbId && BirdDB.getBird(b.dbId);	家系図の中だけで直した値を
 hm-map-unmarked	C25	bash scripts/browser-test --flow '家系図の矛盾・知らせ・控え'	family.js	            if (b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated) return { ...b, dbUpdated: b.dbUpdated || '', editedHere: true };\n		印の無い、家系図の中だけの変更
 hm-map-clean	C25	bash scripts/browser-test --flow '家系図の矛盾・知らせ・控え'	family.js	(b?.dbId && !b.editedHere ? { dbId: b.dbId } : b)	b	登録に合わせただけで
+hm-colour-name-copy	C25	bash scripts/browser-test --flow '羽色の名前は'	birds.js	            this._ownName(b);\n		羽色から作れる名前を、記録にも保存する|作れる名前を、取り込みで保存する|前の羽色の名前が残る
+hm-colour-name-own	C25	bash scripts/browser-test --flow '羽色の名前は'	birds.js	[def.ja, def.en, key && this.getColorLabel(key)].includes(bird.phenotype)	true	取り込んだ独自の羽色の名前が消える
+hm-colour-name-edit	C25	bash scripts/browser-test --flow '羽色の名前は'	birds.js	this._viewKey(was) !== this._viewKey(now)	false	前の羽色の名前が残る
+hm-colour-name-ancestor	C25	bash scripts/browser-test --flow '羽色の名前は'	app.js	, ...drawn(BirdDB.getAncestors(birdId, 5)).filter(b => !b.observed?.baseColor)]	]	定義に無い祖先の羽色の名前が出ない

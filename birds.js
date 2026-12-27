@@ -166,7 +166,9 @@ const BirdDB = {
         const answers = await this._askRecords(old.map(bird => ({ do: 'migrate', bird }))), read = new Map(tags.map((k, i) => [k, answers[i]]));
         // 待つ間に登録が変わっていてもよいように、いまの保存データを読み直してから、送ったときのままの個体だけを替える
         const data = JSON.parse(localStorage.getItem(key));
-        data.birds = data.birds.filter(b => b && typeof b === 'object').map(b => this._shape(b)).map(b => (read.has(this._tag(b)) ? this._take(b, read.get(this._tag(b))) : b));
+        data.birds = data.birds.filter(b => b && typeof b === 'object');
+        this._ownOnly(data);   // 送った側（load）と同じ形にしてから突き合わせる
+        data.birds = data.birds.map(b => this._shape(b)).map(b => (read.has(this._tag(b)) ? this._take(b, read.get(this._tag(b))) : b));
         data.version = this.VERSION;
         this._store(key, data);
     },
@@ -221,7 +223,6 @@ const BirdDB = {
                 genotype: genotype,
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: genotype.Z_linked ? 'v7_haplotype' : 'independent',
-                phenotype: '',
                 inbreedingGen: generation > 0 ? generation - 1 : 0,
                 notes: `Demo G${generation}`,
                 createdAt: now,
@@ -1189,7 +1190,6 @@ const BirdDB = {
                 genotype: unknownAll,  // 全座位が不明 - Family Inference で推論する
                 pedigree: pedigree || this.createEmptyPedigree(),
                 phase: 'unknown',  // 推論対象
-                phenotype: (typeof keyToLabel === 'function') ? keyToLabel(colorKey) : ((typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[colorKey]) || colorKey),
                 notes: `Demo G${generation} - For Inference`,
                 createdAt: now,
                 updatedAt: now
@@ -1509,11 +1509,12 @@ const BirdDB = {
 
     /**
      * 保存する形にそろえる: 個体の記録が持つのは、自分の父母の番号と、手で書いた祖先だけ。登録済みの親の記録から分かる祖先と、
-     * 登録済みの（または消したときの控えのある）親の名前・コードは持たない。前の版が書いた写しは、親の記録と同じ値のものだけを外す（違う値は消さない）
+     * 登録済みの（または消したときの控えのある）親の名前・コードと、羽色から作れる名前は持たない。前の版が書いた写しは、親の記録と同じ値のものだけを外す（違う値は消さない）
      */
     _ownOnly(data) {
         const byId = this._byId(data.birds), gone = data.gone || {};
         data.birds.forEach(b => {
+            this._ownName(b);
             const p = b.pedigree = { ...this.createEmptyPedigree(), ...(b.pedigree || {}) };
             ['sire', 'dam'].forEach(side => {
                 p[side] = p[side] || b[side]?.id || null;
@@ -1574,7 +1575,17 @@ const BirdDB = {
     _take(bird, { record, view }) {
         bird.genotype = record.genotype;
         bird.observed = record.observed;
-        if (record.renamed) bird.phenotype = this._nameOf(record.observed, view.name) || bird.phenotype;   // 色が決まらなければ、書いてあった名前を残す
+        if (record.renamed && this._nameOf(record.observed, view.name)) delete bird.phenotype;   // 色が決まらなければ、書いてあった名前を残す
+        return this._ownName(bird, view);
+    },
+
+    /**
+     * 羽色の名前は、羽色の記録（無ければ遺伝子型）から、そのたびに作る（phenotypeLabel）。記録の phenotype が持つのは、
+     * 取り込んだファイルなどに書かれていた、作れない名前だけ。作れる名前と同じ文字（日本語か英語）なら外す
+     */
+    _ownName(bird, view = this.knownView(bird)) {
+        const key = bird.observed?.baseColor, def = key ? (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[key]) || {} : view?.name || {};
+        if (!bird.phenotype || [def.ja, def.en, key && this.getColorLabel(key)].includes(bird.phenotype)) delete bird.phenotype;
         return bird;
     },
 
@@ -1806,7 +1817,7 @@ const BirdDB = {
             genotype: bird.genotype || {},
             pedigree: pedigree,
             phase: bird.phase || 'independent',
-            phenotype: bird.phenotype || this._nameOf(bird.observed),
+            phenotype: bird.phenotype || '',
             inbreedingGen: bird.inbreedingGen || 0,
             notes: bird.notes || '',
             createdAt: now,
@@ -1858,11 +1869,11 @@ const BirdDB = {
             updates = { ...updates, pedigree: this.mergePedigree(updates.pedigree ? next : this.dropReplacedParent(next, old)) };
         }
 
-        data.birds[index] = { ...data.birds[index], ...updates, updatedAt: new Date().toISOString() };
+        const was = data.birds[index], now = data.birds[index] = { ...was, ...updates, updatedAt: new Date().toISOString() };
+        // 羽色か遺伝子型が変わったら、前の羽色に付いていた独自の名前は残さない
+        if (updates.phenotype === undefined && this._viewKey(was) !== this._viewKey(now)) delete now.phenotype;
 
         if (data.birds[index].sex !== oldSex) this._swapMovedParents(data.birds, id);
-
-        if (updates.observed && !updates.phenotype) data.birds[index].phenotype = this._nameOf(updates.observed);
 
         return this.save(data) ? this.getBird(id) : null;
     },
@@ -1884,19 +1895,24 @@ const BirdDB = {
         let birds = this.getAllBirds();
         if (criteria.sex) birds = birds.filter(b => b.sex === criteria.sex);
         if (criteria.lineage) birds = birds.filter(b => b.lineage === criteria.lineage);
-        if (criteria.phenotype) birds = birds.filter(b => b.phenotype?.toLowerCase().includes(criteria.phenotype.toLowerCase()));
         if (criteria.baseColor) birds = birds.filter(b => b.observed?.baseColor === criteria.baseColor);
         if (criteria.query) {
             const q = criteria.query.toLowerCase();
-            birds = birds.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q) || (b.phenotype || '').toLowerCase().includes(q)
+            birds = birds.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q) || this._colourWords(b).some(w => w.toLowerCase().includes(q))
                 || (typeof getPhenotypeDisplay === 'function' && getPhenotypeDisplay(b).toLowerCase().includes(q)));
         }
         return birds;
     },
 
+    /** 検索で当てる羽色の名前: 独自の名前と、羽色の日本語・英語の名前（どの言語の画面でも、どちらでも探せる） */
+    _colourWords(bird) {
+        const def = COLOR_MASTER[bird.observed?.baseColor] || this.knownView(bird)?.name || {};
+        return [bird.phenotype, def.ja, def.en].filter(Boolean);
+    },
+
     /**
-     * 個体の羽色の名前（いまの言語）。色のキーがあればその名前。定義に無い組み合わせは、保存されている名前が登録したときの言語のままなので、
-     * 遺伝子型から作った名前と同じものだけ、いまの言語に替える（取り込んだ記録に書かれていた独自の名前は変えない）
+     * 個体の羽色の名前（いまの言語）。色のキーがあればその名前。定義に無い組み合わせは、
+     * 記録に独自の名前（取り込んだファイルに書かれていたもの）があればそれ、無ければ遺伝子型から作った名前（前の版が保存した、作った名前も、いまの言語に替える）
      */
     phenotypeLabel(bird) {
         const stored = bird.phenotype || '';
@@ -1935,7 +1951,7 @@ const BirdDB = {
                 return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1, b && b[side]?.id === parent ? b[side] : null);
             };
             const parents = { sire: next('sire'), dam: next('dam') };
-            if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed }, ...parents };
+            if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed, genotype: b.genotype }, ...parents };
             // 登録に無い祖先: 消した個体は控えの名前とコード、手で書いた祖先は書いた文字を名前として出す（内部の番号は出さない）
             const known = ref?.name || ref?.code ? ref : this.keptRef(id);
             return id ? { id, sex, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };
@@ -2301,11 +2317,9 @@ const BirdDB = {
         const males = birds.filter(b => b.sex === 'male').length;
         const females = birds.filter(b => b.sex === 'female').length;
         const lineages = [...new Set(birds.map(b => b.lineage).filter(l => l))];
-        const phenotypes = {};
-        birds.forEach(b => { const p = b.phenotype || 'Unknown'; phenotypes[p] = (phenotypes[p] || 0) + 1; });
         const colors = {};
         birds.forEach(b => { const c = b.observed?.baseColor || 'unknown'; colors[c] = (colors[c] || 0) + 1; });
-        return { totalBirds: birds.length, males, females, lineages, phenotypes, colors, breedingResults: results.length, mode: this._currentMode };
+        return { totalBirds: birds.length, males, females, lineages, colors, breedingResults: results.length, mode: this._currentMode };
     }
 };
 
