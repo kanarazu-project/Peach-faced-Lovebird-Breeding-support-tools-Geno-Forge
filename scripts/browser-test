@@ -892,8 +892,10 @@ const base = process.env.BASE, ng = [];
       await p.unroute('**/infer.php'); await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForFunction(() => window._drawn && window._drawn2, null, { timeout: 10000 }).catch(() => must(false, 'つながり直しても、読めなかった記録を読み直さない'));
       // デモを作れなかったあとに1羽足しても、次にデモを作り直す
       await p.route('**/infer.php', r => r.abort()); await p.evaluate(() => { localStorage.removeItem('geneforge_birds_demo'); return BirdDB.setMode('demo'); });
-      await p.evaluate(async () => { await BirdDB.ready; clearTimeout(BirdDB._again); }); await p.unroute('**/infer.php');   // 15 秒ごとの自動の作り直しを止める（先に動くと、壊れた画面でもデモができてしまう）
-      await register(p, '足した鳥', 'male', 'aqua'); await p.reload(); await ready(p);
+      const noDemo = () => p.evaluate(async () => { await BirdDB.ready; clearTimeout(BirdDB._again); });   // 作りかけのデモが失敗し終えるのを待ち、15 秒ごとの自動の作り直しも止める
+      // 読み直すまで、デモの個体の問い合わせだけを通さない: 足すときにも、もう一度作り始める（通すと、読み直しが遅れたとき、壊れた画面でもデモができてしまう）
+      await noDemo(); await p.unroute('**/infer.php'); await p.route('**/infer.php', r => (/"do":"colour"/.test(r.request().postData()) ? r.abort() : r.continue()));
+      await register(p, '足した鳥', 'male', 'aqua'); await noDemo(); must(await p.evaluate(() => BirdDB.getAllBirds().length) === 1, '見たい場面（デモが無く、足した1羽だけ）にならない'); await p.unroute('**/infer.php'); await p.reload(); await ready(p);
       must(await p.evaluate(() => BirdDB.getAllBirds().length > 50 && BirdDB.getAllBirds().some(b => b.name === '足した鳥')), 'デモを作れなかったあとに1羽足すと、デモが二度と作られない');
       // デモを作り直している間に直した・消した個体は、元に戻さない
       const gone = await register(p, '消す鳥', 'male', 'aqua'); await idle(p); const hold = await holdAnswers(p); hold.on = true;
