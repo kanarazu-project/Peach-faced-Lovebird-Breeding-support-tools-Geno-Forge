@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# agent-check --auto が、省いてよいときだけ検査を省くかを、作業用の写しの上で確かめる（数秒）。
+# 検査はすべて「走ったら名前を残す」代役に替えるので、見るのは「どの検査を走らせると決めたか」だけ。
+# harness-mutation が、判定をわざと壊した写しで走らせ、ここが落ちることを確かめる（hm-auto-*）。
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+cp "$root/README.md" "$root/CLAUDE.md" "$root/genetics.php" "$root/app.js" "$tmp/" && mkdir -p "$tmp/scripts" "$tmp/docs" "$tmp/.claude" || exit 1
+cp "$root/.claude/pins.tsv" "$root/.claude/rule-lint.tsv" "$tmp/.claude/"; cp "$root/docs/ssot.md" "$tmp/docs/"; cp "$root/scripts/agent-check" "$tmp/scripts/"
+cd "$tmp" || exit 1
+all="$(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check | sort | tr '\n' ' ')"
+for s in $all; do printf 'echo %s >> .git/ran; [ ! -e .git/bad-%s ] || { echo "NG   stub"; exit 1; }\n' "$s" "$s" > "scripts/$s"; done
+git init -q . && git config user.name t && git config user.email t@example.invalid && git config commit.gpgsign false && git config core.hooksPath /dev/null || exit 1
+commit() { git add -A && git commit -qm x; }
+rc=0
+# 名前・期待（all: 全部、docs: 3つを省く、readme: browser-test は走らせて2つを省く）・走らせ方
+expect() {
+  local got want="$all"; rm -f .git/ran; bash scripts/agent-check $3 >/dev/null 2>&1
+  got="$(sort .git/ran 2>/dev/null | tr '\n' ' ')"
+  [ "$2" = docs ] && want="$(printf '%s\n' $all | grep -vxE 'browser-test|ui-fuzz|ref-check' | tr '\n' ' ')"
+  [ "$2" = readme ] && want="$(printf '%s\n' $all | grep -vxE 'ui-fuzz|ref-check' | tr '\n' ' ')"
+  if [ "$got" = "$want" ]; then echo "OK   agent-auto-test: $1"; else echo "NG   agent-auto-test: $1（走ったもの: $got）"; rc=1; fi
+}
+commit
+touch .git/bad-js-check; expect "合格の記録が無ければ全部" all --auto
+rm .git/bad-js-check; expect "落ちた回は合格と記録しない" all --auto
+expect "合格した版のままなら、読まない検査を省く" docs --auto
+echo x >> docs/ssot.md; expect "文書だけの変更（コミット前）は省く" docs --auto
+commit; expect "文書だけの変更（コミット後）は省く" docs --auto
+echo '// x' >> app.js; expect "文書のほかも変わったら全部" all --auto
+git checkout -q app.js; echo x > new.js; expect "知らないファイルが増えたら全部" all --auto
+rm new.js; git mv app.js docs/app.md; expect "コードを文書の名前に移しても全部" all --auto
+git reset -q --hard; echo x >> README.md; expect "README が変わったら、件数を読む browser-test は走らせる" readme --auto
+git checkout -q README.md; sed -i 's/^\(js-check\.total\t\)/\19/' .claude/pins.tsv; expect "計算と画面の件数の固定が変わったら全部" all --auto
+git checkout -q .claude/pins.tsv; sed -i 's/^\(rule-lint\.rules\t\)/\19/' .claude/pins.tsv; expect "規則の本数だけなら省く" docs --auto
+git checkout -q .claude/pins.tsv; expect "指定が無ければ、いつも全部" all ""
+echo '// y' >> app.js; commit; echo '// 直し' >> app.js; bash scripts/agent-check >/dev/null 2>&1; git checkout -q app.js; expect "コミットしていない変更があった回は、その版の合格と記録しない" all --auto
+echo '// z' >> app.js; commit; bash scripts/agent-check --light >/dev/null 2>&1; expect "--light の合格は記録しない" all --auto
+exit "$rc"

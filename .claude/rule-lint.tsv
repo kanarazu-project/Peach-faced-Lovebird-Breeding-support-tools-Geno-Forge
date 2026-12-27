@@ -101,3 +101,12 @@ php-dominant-one-place	forbid	genetics.php	^(?!        return \$type === 'AD').*
 js-escape-one-place	forbid	*.js	^(?!.*String\(value \?\? '').*&amp;
 # 分けて走らせる CI は、いつも 20 のジョブに分ける（2026-12-27、利用者の決定。公開リポジトリは無料で、同時に 20 まで）。あとから足す CI にも当たる
 ci-always-twenty	forbid	.github/workflows/*.yml	^\s+shard: (?!\[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$)
+# agent-check --auto が省く検査は、文書と規則表を読まない（読むなら、文書だけの変更で省けない）。読ませるときは agent-check の docs_only も直す。2026-12-27
+scope-reads-ui-fuzz	forbid	scripts/ui-fuzz	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-ref-check	forbid	scripts/ref-check	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-js-check	forbid	scripts/js-check	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-php-test	forbid	debug_test.php	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-browser-test	forbid	scripts/browser-test	^(?!.*readFileSync\('README\.md')(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-app-php	forbid	*.php	\b(readfile|file_get_contents|fopen|file|include|require|include_once|require_once)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-reads-app-js	forbid	*.js	\b(fetch|import|open)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
+scope-harness-app	require	scripts/harness-mutation	^    APP = \{'browser-test', 'ui-fuzz', 'ref-check', 'js-check', 'php-test'\}$

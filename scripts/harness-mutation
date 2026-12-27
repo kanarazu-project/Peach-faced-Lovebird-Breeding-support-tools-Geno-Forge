@@ -4,6 +4,7 @@
 # 写しの中だけで1か所を書き換え、名指しの検査を走らせて「終了コードが 0 でない」ことを確かめる。本番のファイルは変えない。
 # 変異を捕まえられなかった検査は、効いていない検査として NG（終了コード 1）。約 20〜45 分かかる。agent-check が走らせる（CI の push ごとの --light だけは外す）。
 # 遺伝の計算の変異は scripts/mutation-test（遅い。CI が全量を走らせる）が受け持つ。
+# --since <版>: 文書と規則だけが変わったとき（agent-check --auto）。計算と画面の検査（APP）だけを呼ぶ行は、その版から行が変わっていなければ省く。
 # 列: id<TAB>約束 id（docs/core-contract.md）<TAB>検査のコマンド<TAB>ファイル<TAB>書き換える前<TAB>書き換えた後<TAB>目印
 #     書き換える前は、そのファイルにちょうど1つ在ること。\n と \t は改行・タブとして読む。
 #     目印は、変異を入れたときに検査の出力に現れるはずの正規表現（その約束に固有の NG。規則表の規則なら [規則の id]）。
@@ -39,6 +40,16 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
         ng.append(f'NG   {table} {i} 行目: [{mid}] 書き換える前の文字列が {path} に {n} 個（1 個のはず）'); continue
     rows.append((mid, cid, cmd, path, old, new, expect))
 ids = [r[0] for r in rows]
+omitted = 0
+if sys.argv[2:3] == ['--since']:
+    APP = {'browser-test', 'ui-fuzz', 'ref-check', 'js-check', 'php-test'}
+    old_table = subprocess.run(['git', 'show', f'{sys.argv[3]}:{table}'], capture_output=True, text=True)
+    if old_table.returncode:
+        print(f'NG   harness-mutation: 版 {sys.argv[3]} の {table} が読めない'); sys.exit(1)
+    before = set(old_table.stdout.split('\n'))
+    same = {l.split('\t')[0] for l in open(table, encoding='utf-8').read().split('\n') if l in before}
+    keep = [r for r in rows if r[0] not in same or not (set(re.findall(r'scripts/([a-z-]+)', r[2])) or {'?'}) <= APP]
+    omitted = len(rows) - len(keep); rows = keep
 for d in sorted({x for x in ids if ids.count(x) > 1}):
     ng.append(f'NG   {table}: 変異の id「{d}」が重複している')
 if not rows and not ng:
@@ -97,11 +108,11 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as e
             caught.append(mid)
 if ng:
     print('\n'.join(ng)); print(f'NG   harness-mutation: 変異 {len(rows)} 個のうち捕まえたもの {len(caught)} 個'); sys.exit(1)
-lost = sorted(set(ids) - set(caught))
+lost = sorted({r[0] for r in rows} - set(caught))
 if lost:
     print(f'NG   harness-mutation: 表にあるのに結果が記録されなかった変異: {", ".join(lost)}'); sys.exit(1)
 slow = sorted(took.items(), key=lambda x: -x[1])[:3]
 plain = sum(1 for r in rows if r[6] == '-')
-print(f'OK   harness-mutation: 壊していない写しで検査 {len(cmds)} 種が合格し、変異 {len(rows)} 個すべてを名指しの検査が捕まえた（目印つき {len(rows) - plain} 個・挙動で確かめるもの {plain} 個）')
+print(f'OK   harness-mutation: 壊していない写しで検査 {len(cmds)} 種が合格し、変異 {len(rows)} 個すべてを名指しの検査が捕まえた（目印つき {len(rows) - plain} 個・挙動で確かめるもの {plain} 個）' + (f'。省いた {omitted} 個は、計算と画面の検査だけを呼ぶ、変わっていない行' if omitted else ''))
 print(f'     遅いもの（上限 {LIMIT} 秒）: ' + ' / '.join(f'{s:.0f}秒 {n[:70]}' for n, s in slow))
 PY

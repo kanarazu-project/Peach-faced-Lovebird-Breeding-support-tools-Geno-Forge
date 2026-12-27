@@ -35,7 +35,7 @@ Turn what went wrong in this session into a mechanism that catches or repairs it
 4. **Prove it by seeding the failure.** Reintroduce the failure on purpose (a broken number, a renamed file, a reversed name order, a missing path), confirm the mechanism fires (NG, or the automatic fix), then restore. Mutate in a way that does not depend on call count or state, or the proof can pass by accident.
 5. **Record it** in `docs/harness-corrections.md` as one row (date | what happened | root cause | lesson | promoted to). `scripts/doc-check` rejects a row with an empty "promoted to". If no mechanism is possible, write why in that column.
 6. **Name what you added.** New Skill → CLAUDE.md line and `.claude/skill-routes.tsv` row in the same change; new rule → `.claude/rule-lint.tsv`; new check → `scripts/agent-check`, the CLAUDE.md and README lists (`scripts/doc-check` 13), and `docs/ssot.md`.
-7. **Run `bash scripts/agent-check`** and report its output and exit code with the list of mechanisms and their seeded-failure evidence.
+7. **Run `bash scripts/agent-check --auto`** and report its output and exit code with the list of mechanisms and their seeded-failure evidence.
 
 ## Output
 - Events (evidence) → root-cause class → mechanism → seeded-failure result, one line each

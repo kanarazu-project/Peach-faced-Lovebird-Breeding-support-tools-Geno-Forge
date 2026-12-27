@@ -295,3 +295,15 @@ hm-escape-quote	C25	bash scripts/js-check	genodata.js	/[&<>"']/g	/[&<>"]/g	escap
 hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    error_log('infer: '	    strval('infer: '	計算の途中の失敗の扱いが違う.*理由が無い
 hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'internal error'	'error' => $e->getMessage()	計算の途中の失敗の扱いが違う.*secret-detail
 hm-ci-twenty	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]	shard: [1, 2]	\[ci-always-twenty\]
+hm-scope-unknown	H23	bash scripts/agent-auto-test	scripts/agent-check	      *) return 1 ;;	      *) ;;	NG .*文書のほかも変わったら全部
+hm-scope-pins	H23	bash scripts/agent-auto-test	scripts/agent-check	 && return 1 ;;   # 計算	 && : ;;   # 計算	NG .*件数の固定が変わったら全部
+hm-scope-rename	H23	bash scripts/agent-auto-test	scripts/agent-check	 --no-renames		NG .*コードを文書の名前に移しても全部
+hm-scope-readme	H23	bash scripts/agent-auto-test	scripts/agent-check	browser-test0|	browser-test?|	NG .*README が変わったら
+hm-scope-more	H23	bash scripts/agent-auto-test	scripts/agent-check	|ref-check?)	|ref-check?|doc-check?)	NG .*文書だけの変更（コミット前）
+hm-scope-record-failed	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ "$rc" -eq 0 ] && [ "$skipped"	if [ "$skipped"	NG .*落ちた回は
+hm-scope-record-dirty	H23	bash scripts/agent-auto-test	scripts/agent-check	 && [ -z "$(git status --porcelain 2>&1)" ]; }	; }	NG .*コミットしていない変更があった回
+hm-scope-record-light	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ "$light" -eq 1 ] || [ $# -gt 0 ]; then whole=0	if [ $# -gt 0 ]; then whole=0	NG .*--light の合格
+hm-scope-default	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ "$auto" -eq 1 ] && [ -f	if [ -f	NG .*指定が無ければ
+hm-scope-new-row	H23	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm x; printf 'exit 0\n' > scripts/js-check; printf 'aa\tH1\tgrep -q "Compact Core" CLAUDE.md\tCLAUDE.md\tCompact Core\tCompact\t-\nzz\tH1\tbash scripts/js-check\tCLAUDE.md\tCompact Core\tCompact\tNEVER\n' > .claude/harness-mutations.tsv; bash scripts/harness-mutation --since HEAD > out.txt 2>&1; grep -q 'NG.*zz' out.txt || { echo SINCE-OPEN; exit 1; }	scripts/harness-mutation	r[0] not in same or not	not	SINCE-OPEN
+hm-scope-app	H23	bash scripts/rule-lint	scripts/harness-mutation	'js-check', 'php-test'}	'js-check', 'php-test', 'doc-check'}	\[scope-harness-app\]
+hm-scope-reads	H23	bash scripts/rule-lint	scripts/ui-fuzz	const { chromium } = require('playwright');	const { chromium } = require('playwright'); require('fs').readFileSync('docs/ssot.md');	\[scope-reads-ui-fuzz\]

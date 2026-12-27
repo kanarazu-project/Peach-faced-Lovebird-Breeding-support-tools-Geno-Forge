@@ -1,7 +1,7 @@
 # 全体の検査（scripts/agent-check）: Skill の照合・規則表・PHP テスト・PHP/JS 一致検査・ブラウザでの JS テスト。
 # pre-commit は変更ファイルだけを見るので、鳥の計算・画面・文書の検査は、ここで push ごとに必ず受ける（--light。約 12 分）。
 # 検査の効き目を確かめる検査（harness-mutation。約 44 分）まで含めた全部は、週1回と手動（workflow_dispatch）で走らせる。
-# main へ入れる前に、手元で全部（bash scripts/agent-check）を走らせておく。
+# main へ入れる前に、手元で bash scripts/agent-check --auto を走らせておく。
 name: verify
 
 on:
