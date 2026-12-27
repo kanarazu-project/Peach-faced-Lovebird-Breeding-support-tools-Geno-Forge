@@ -872,7 +872,7 @@ function saveFile(blob, name) {
 function exportBirdDB() {
     const json = BirdDB.exportJSON();
     const blob = new Blob([json], { type: 'application/json' });
-    saveFile(blob, `geneforge_${BirdDB.getMode() === 'demo' ? 'demo' : 'birds'}_${fileStamp()}.json`);
+    saveFile(blob, `genoforge_${BirdDB.getMode() === 'demo' ? 'demo' : 'birds'}_${fileStamp()}.json`);
     showToast(t('exported'));
 }
 
@@ -959,7 +959,7 @@ function exportBirdsCSV() {
     const csv = csvText(headers, rows);
     const bom = '\uFEFF';
     const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
-    saveFile(blob, `geneforge_birds_${fileStamp()}.csv`);
+    saveFile(blob, `genoforge_birds_${fileStamp()}.csv`);
     // 色の定義に無い組み合わせの名前は、表からは読み戻せない
     const unnamed = birds.filter(b => !b.observed?.baseColor).length;
     const unsexed = birds.filter(b => !['male', 'female'].includes(b.sex)).length;
@@ -1047,7 +1047,7 @@ function downloadImportTemplate(format) {
         };
         const json = JSON.stringify(data, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        saveFile(blob, 'geneforge_import_template.json');
+        saveFile(blob, 'genoforge_import_template.json');
     } else if (format === 'csv') {
         // CSV形式（簡易版）
         const headers = ['id', 'name', 'code', 'sex', 'birthDate', 'lineage', 'baseColor', 'eyeColor', 'darkness', 'notes'];
@@ -1066,7 +1066,7 @@ function downloadImportTemplate(format) {
         const csv = csvText(headers, rows);
         const bom = '\uFEFF';
         const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
-        saveFile(blob, 'geneforge_import_template.csv');
+        saveFile(blob, 'genoforge_import_template.csv');
     }
 
     showToast(t('exported'));
@@ -1203,8 +1203,8 @@ function registerFirstButton() {
 // ========================================
 // 計算の3つの画面（配合結果・育成経路・遺伝子型推定）: 入力の控えと、結果との食い違い
 // ========================================
-const CALC_DRAFTS = 'geneforge_calc_forms';   // このブラウザのタブの中だけの控え { calculate: [[名前, 値], …], pathfind: …, estimate: … }
-const CALC_PARENTS = 'geneforge_calc_parents';   // 計算したときの親の版 { 結果の URL の引数: 版の並び }
+const CALC_DRAFTS = 'genoforge_calc_forms';   // このブラウザのタブの中だけの控え { calculate: [[名前, 値], …], pathfind: …, estimate: … }
+const CALC_PARENTS = 'genoforge_calc_parents';   // 計算したときの親の版 { 結果の URL の引数: 版の並び }
 const readSession = key => { try { return JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; } };
 const writeSession = (key, value) => { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn('[App] draft not kept:', e.message); } };
 
@@ -1314,7 +1314,7 @@ function markStale(result, stale) {
 }
 
 /** 言語の切り替えや、ほかの画面の計算で読み直しても、健康評価と繁殖計画の選択・結果を戻す（どちらも URL に無い） */
-const LANG_CARRY = 'geneforge_lang_carry';
+const LANG_CARRY = 'genoforge_lang_carry';
 function carryOverLanguage() {
     const carry = readSession(LANG_CARRY);
     try { sessionStorage.removeItem(LANG_CARRY); } catch (e) { return; }

@@ -821,7 +821,7 @@ const base = process.env.BASE, ng = [];
       await at(p, 'birddb'); await p.evaluate(() => { const b = document.querySelector('[data-act=delete]'); b.click(); const ok = document.querySelector('.btn-confirm-ok'); ok.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); }); await p.waitForTimeout(100);
       must(await names(p) === '青' && await p.isVisible('.custom-confirm-overlay'), '「削除」のダブルクリックで、確認を飛ばして消える'); },
     '待つ間に触れない画面': async p => {
-      const wait = await holdAnswers(p), covered = () => p.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'askingCover'), birds = mode => p.evaluate(m => JSON.parse(localStorage.getItem('geneforge_birds_' + m) || '{"birds":[]}').birds.map(b => b.name).join(), mode);
+      const wait = await holdAnswers(p), covered = () => p.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id === 'askingCover'), birds = mode => p.evaluate(m => JSON.parse(localStorage.getItem('genoforge_birds_' + m) || '{"birds":[]}').birds.map(b => b.name).join(), mode);
       const csv = 'name,sex,phenotype\n表の鳥,male,aqua\n', file = { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
       const picker = '#birddb input[type=file]', toasts = () => p.locator('.toast').allTextContents().then(x => x.join()), asked = () => p.waitForFunction(() => document.getElementById('askingCover'));
       const reload = async () => { await p.reload(); await ready(p); };
@@ -836,7 +836,7 @@ const base = process.env.BASE, ng = [];
       // 編集画面を待つ間に、別のタブで消された: 前の個体の内容や空の画面を開かない
       await idle(p); wait.on = true;
       await p.evaluate(i => { BirdDB._views.clear(); openBirdForm(i); }, own); await asked();
-      await p.evaluate(i => { const d = JSON.parse(localStorage.getItem('geneforge_birds_user')); d.birds = d.birds.filter(b => b.id !== i); localStorage.setItem('geneforge_birds_user', JSON.stringify(d)); }, own); await wait.release(); await idle(p);
+      await p.evaluate(i => { const d = JSON.parse(localStorage.getItem('genoforge_birds_user')); d.birds = d.birds.filter(b => b.id !== i); localStorage.setItem('genoforge_birds_user', JSON.stringify(d)); }, own); await wait.release(); await idle(p);
       must(!await p.isVisible('#birdModal.active') && /見つかりません/.test(await toasts()), '編集画面を待つ間に消された個体の、編集画面が開く');
       // 保存を待つ間は欄を止める。終われば戻す。「破棄しますか」に答えるまで保存しない
       await p.evaluate(() => openBirdForm()); await p.fill('#birdName', '三郎'); await p.selectOption('#birdColor', 'aqua'); wait.on = true; await p.click('#birdForm [type=submit]');
@@ -876,7 +876,7 @@ const base = process.env.BASE, ng = [];
       // 旧い相を持つ記録・ID の重なる記録・ID の無い記録・null・途中で切れた絵文字の名前
       await p.evaluate(([birds]) => { const split = ['opaline', 'cinnamon'], both = GenoData.colorGenotype('opaline_cinnamon_green', 'male'), g = Object.fromEntries(split.map(l => [l, GenoData.carrier(l, both[l])]));
         birds[0].genotype = g; birds.slice(1).forEach(b => { b.genotype = { opaline: both.opaline }; }); birds[2].genotype = { cinnamon: both.cinnamon }; birds[3].phenotype = 'x\ud83d';
-        localStorage.setItem('geneforge_birds_user', JSON.stringify({ version: '7.0', birds: [null, ...birds] })); localStorage.setItem('geneforge_mode', 'user'); }, [[old('相', {}), old('同じ', {}), old('同じ', {}, { name: '別の鳥' }), old('', {}, { id: undefined, name: '番号なし' }), old('', {}, { id: undefined, name: '番号なし2' })]]);
+        localStorage.setItem('genoforge_birds_user', JSON.stringify({ version: '7.0', birds: [null, ...birds] })); localStorage.setItem('genoforge_mode', 'user'); }, [[old('相', {}), old('同じ', {}), old('同じ', {}, { name: '別の鳥' }), old('', {}, { id: undefined, name: '番号なし' }), old('', {}, { id: undefined, name: '番号なし2' })]]);
       const errors = []; p.on('pageerror', e => errors.push(e.message)); await p.reload(); await p.evaluate(() => BirdDB.ready);
       must(!errors.length && await cards(p) >= 4, '空の記録が1つあると、つながらない間は一覧が出ない（' + errors.join() + '）');
       // 移行だけが通らないとき（読みは通る）
@@ -891,7 +891,7 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(() => BirdDB.view(BirdDB.getAllBirds()[1], () => { window._drawn2 = true; })); await p.waitForFunction(() => BirdDB._failed.size === 2);   // 続けて失敗しても、先の分を忘れない
       await p.unroute('**/infer.php'); await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForFunction(() => window._drawn && window._drawn2, null, { timeout: 10000 }).catch(() => must(false, 'つながり直しても、読めなかった記録を読み直さない'));
       // デモを作れなかったあとに1羽足しても、次にデモを作り直す
-      await p.route('**/infer.php', r => r.abort()); await p.evaluate(() => { localStorage.removeItem('geneforge_birds_demo'); return BirdDB.setMode('demo'); });
+      await p.route('**/infer.php', r => r.abort()); await p.evaluate(() => { localStorage.removeItem('genoforge_birds_demo'); return BirdDB.setMode('demo'); });
       const noDemo = () => p.evaluate(async () => { await BirdDB.ready; clearTimeout(BirdDB._again); });   // 作りかけのデモが失敗し終えるのを待ち、15 秒ごとの自動の作り直しも止める
       // 読み直すまで、デモの個体の問い合わせだけを通さない: 足すときにも、もう一度作り始める（通すと、読み直しが遅れたとき、壊れた画面でもデモができてしまう）
       await noDemo(); await p.unroute('**/infer.php'); await p.route('**/infer.php', r => (/"do":"colour"/.test(r.request().postData()) ? r.abort() : r.continue()));
@@ -1007,8 +1007,8 @@ const base = process.env.BASE, ng = [];
     '版の古い保存データ・大量の個体': async p => {
       // デモで開いてから利用者に切り替えても、古い記録が直る
       await p.evaluate(() => { const deep = { id: 'gp', name: '祖父', code: 'G', genotype: {}, sire: { id: 'x', genotype: {}, sire: { id: 'y' } } };
-        localStorage.setItem('geneforge_birds_user', JSON.stringify({ version: '6.7.5', birds: [{ id: 'p', name: '父', sex: 'male', genotype: {}, sire: deep }, { id: 'q', name: '娘', sex: 'female', genotype: {}, sire: { id: 'p', name: '父' } }], breedingResults: [] }));
-        localStorage.setItem('geneforge_mode', 'demo'); sessionStorage.setItem('geneforge_mode', 'demo'); });
+        localStorage.setItem('genoforge_birds_user', JSON.stringify({ version: '6.7.5', birds: [{ id: 'p', name: '父', sex: 'male', genotype: {}, sire: deep }, { id: 'q', name: '娘', sex: 'female', genotype: {}, sire: { id: 'p', name: '父' } }], breedingResults: [] }));
+        localStorage.setItem('genoforge_mode', 'demo'); sessionStorage.setItem('genoforge_mode', 'demo'); });
       await p.reload(); await ready(p); await p.click('#modeBtnUser'); await ready(p);
       const old = await p.evaluate(async () => [(await PairJudge.ask(BirdDB.getBird('p'), BirdDB.getBird('q'))).f, JSON.stringify(BirdDB.getBird('p').sire)].join(' '));
       must(old === '0.25 {"id":"gp","name":"祖父","code":"G"}', 'デモで開いてから利用者に切り替えると、古い記録が直らない: ' + old);

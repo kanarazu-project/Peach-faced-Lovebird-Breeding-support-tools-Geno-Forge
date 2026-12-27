@@ -268,7 +268,7 @@ const FamilyMap = {
     },
 
     /** 作業中の家系図の控え { user: {...}, demo: {...} }。描くたびに残し、再読み込み・計算・言語の切り替え・モードの往復のあとに戻す */
-    WORK_KEY: 'geneforge_family_work',
+    WORK_KEY: 'genoforge_family_work',
 
     /** 名前を付けて保存した（または読み込んだ）ときの中身。いまの中身と違えば、置き換える前に聞く */
     _clean: null,

@@ -21,9 +21,9 @@
 const birdTag = b => (b.code ? `${b.name || ''} (${b.code})`.trim() : b.name || b.id);
 
 const BirdDB = {
-    STORAGE_KEY_USER: 'geneforge_birds_user',
-    STORAGE_KEY_DEMO: 'geneforge_birds_demo',
-    MODE_KEY: 'geneforge_mode',
+    STORAGE_KEY_USER: 'genoforge_birds_user',
+    STORAGE_KEY_DEMO: 'genoforge_birds_demo',
+    MODE_KEY: 'genoforge_mode',
     // 7.3.16: デモの羽色を遺伝子型から導き、家系推定の練習用の個体に「全座位不明」を持たせた。版を上げて、保存済みのデモを作り直す
     VERSION: '8.1',
     
@@ -95,7 +95,7 @@ const BirdDB = {
 
     /** このブラウザに書き込めるか（保存の禁止・容量の不足）。書けないと、登録しても残らない */
     canStore() {
-        try { localStorage.setItem('geneforge_probe', '1'); localStorage.removeItem('geneforge_probe'); return true; } catch (e) { return false; }
+        try { localStorage.setItem('genoforge_probe', '1'); localStorage.removeItem('genoforge_probe'); return true; } catch (e) { return false; }
     },
 
     init() {
