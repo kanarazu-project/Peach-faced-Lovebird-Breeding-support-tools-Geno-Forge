@@ -874,9 +874,9 @@ const base = process.env.BASE, ng = [];
       // 同じサーバーを別の名前（localhost）で開いた画面は、ブラウザにとって別のサイトになる。その画面から、元の名前の infer.php に頼む
       const ask = (url, type) => p.evaluate(async ([url, type]) => { try { const r = await fetch(url, { method: 'POST', headers: type ? { 'Content-Type': type } : {}, body: JSON.stringify({ action: 'pair' }) }); return r.status + ' ' + (await r.text()).slice(0, 60); } catch (e) { return '読めない'; } }, [url, type]);
       const own = await ask('infer.php', 'application/json'); must(/^400 /.test(own) || /^200 /.test(own), '自分の画面からの問い合わせに答えない: ' + own);
-      // 別のサイトの画面は、何の守りも無い空のページにする（このアプリの画面を使うと、その CSP が先に通信を止め、infer.php の守りを試せない）
-      await p.route('**/other-site', r => r.fulfill({ contentType: 'text/html', body: '<p>other</p>' }));
-      await p.goto(base.replace('127.0.0.1', 'localhost') + '/other-site'); must(await p.evaluate(() => location.hostname) === 'localhost', '別のサイトの場面になっていない');
+      // 別のサイトの画面には、CSP の付かない実在のファイルを使う。このアプリの画面だと、その CSP が先に止める。
+      // 作り物の画面（route）だと、手元のサーバーへの通信をブラウザが止める。どちらも infer.php の守りを試せない
+      await p.goto(base.replace('127.0.0.1', 'localhost') + '/style.css'); must(await p.evaluate(() => location.hostname) === 'localhost', '別のサイトの場面になっていない');
       for (const type of ['application/json', 'text/plain', 'application/x-www-form-urlencoded']) { const got = await ask(base + '/infer.php', type); must(got === '読めない', `ほかのサイトの画面が、計算の答えを読める（${type}）: ${got}`); }
       // 答えを読めなくても計算だけ走らせる道: 許可を尋ねずに送れる形は、計算の前に断る（ブラウザは断られた番号を見せないので、同じ中身を直接送って見る）
       for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'text/plain; x=application/json']) {
