@@ -39,17 +39,9 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <body>
 
 <div class="lang-switch">
-<a href="?lang=ja" class="<?= $lang==='ja'?'active':'' ?>">日本語</a>
-<a href="?lang=en" class="<?= $lang==='en'?'active':'' ?>">EN</a>
-<a href="?lang=de" class="<?= $lang==='de'?'active':'' ?>">DE</a>
-<a href="?lang=fr" class="<?= $lang==='fr'?'active':'' ?>">FR</a>
-<a href="?lang=it" class="<?= $lang==='it'?'active':'' ?>">IT</a>
-<a href="?lang=es" class="<?= $lang==='es'?'active':'' ?>">ES</a>
-<a href="?lang=pt" class="<?= $lang==='pt'?'active':'' ?>">PT</a>
-<a href="?lang=nl" class="<?= $lang==='nl'?'active':'' ?>">NL</a>
-<a href="?lang=id" class="<?= $lang==='id'?'active':'' ?>">ID</a>
-<a href="?lang=th" class="<?= $lang==='th'?'active':'' ?>">TH</a>
-<a href="?lang=tl" class="<?= $lang==='tl'?'active':'' ?>">TL</a>
+<?php foreach (array_keys(README_LANG) as $code): ?>
+<a href="?lang=<?= $code ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= $code === 'ja' ? '日本語' : strtoupper($code) ?></a>
+<?php endforeach; ?>
 </div>
 
 <p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← 🦜 Gene-Forge</a></p>

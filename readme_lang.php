@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/version.php';
+require_once __DIR__ . '/genetics.php';
 
 function getReadmeLang(): string {
     // 対応言語だけを受け付ける（未知の値を <html lang> などにそのまま出力しない）
@@ -13,20 +14,21 @@ function getReadmeLang(): string {
 }
 
 function rt(string $key): string {
-    static $dict = null;
+    static $dict = null, $facts = [];
     if ($dict === null) {
         $lang = getReadmeLang();
+        $facts = AgapornisLoci::textFacts($lang) + ['{LANGS}' => (string)count(README_LANG)];   // 文の中の数字は正本から差し込む
         $dict = README_LANG[$lang] ?? README_LANG['ja'];
     }
     // 未翻訳のキーは英語 → 日本語の順に補う（キー名がそのまま表示されないように）
-    return $dict[$key] ?? README_LANG['en'][$key] ?? README_LANG['ja'][$key] ?? $key;
+    return strtr($dict[$key] ?? README_LANG['en'][$key] ?? README_LANG['ja'][$key] ?? $key, $facts);
 }
 
 const README_LANG = [
     'ja' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>14座位・380色に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を11言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
+        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>{LOCI}座位・{COLOURS}色に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を{LANGS}言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
         
         'features' => '機能一覧',
         
@@ -51,12 +53,12 @@ const README_LANG = [
         
         'feat_calc' => '配合結果（交配期待）',
         'feat_calc_1' => '子孫予測: 親の遺伝子型から子の表現型確率を計算。結果の見た目ごとに、子を個体として登録できる（見た目で分からない座位は「不明」）',
-        'feat_calc_2' => '14座位対応: 全座位の組み合わせを網羅',
+        'feat_calc_2' => '{LOCI}座位対応: 全座位の組み合わせを網羅',
         'feat_calc_3' => '伴性遺伝計算: Z染色体連鎖遺伝の計算（オスのスプリット、メスのヘミ接合）。成り立たない入力（メスのスプリット、未定義の羽色など）は野生型に置き換えず、エラーにする。結果の前提（相が不明など）も表示する',
 
         'feat_linkage' => '連鎖遺伝（v7.0新機能）',
-        'feat_linkage_1' => 'Z連鎖座位: cinnamon-ino（3%）、ino-opaline（30%）、cinnamon-opaline（33%）の組換え率を実装',
-        'feat_linkage_2' => '常染色体連鎖: dark-parblue（14%）の組換え率を実装',
+        'feat_linkage_1' => 'Z連鎖座位: cinnamon-ino（{REC_CIN_INO}%）、ino-opaline（{REC_INO_OP}%）、cinnamon-opaline（{REC_CIN_OP}%）の組換え率を実装',
+        'feat_linkage_2' => '常染色体連鎖: dark-parblue（{REC_DARK_PB}%）の組換え率を実装',
         'feat_linkage_3' => '相（Cis/Trans）推論: 連鎖座位の相を家系情報から推定（父の配偶子と組換え率・母の Z・子の記録から、並べ方ごとの確率）',
         'feat_linkage_4' => '連鎖対応プランナー: Cis/Trans相を考慮した交配経路の探索',
         'feat_linkage_5' => '相の入力: 個体登録で、連鎖する座位が2つ以上ヘテロのとき、染色体上の並び（cis/trans）を選べる。不明のままなら繁殖計画は平均と幅を表示',
@@ -142,13 +144,13 @@ const README_LANG = [
         'footer_quote' => '「制度は責任を放棄した。制度外がそれを果たす。」',
         'footer_project' => '制度外文明・かならづプロジェクト',
 
-        'inbreeding_threshold' => 'なぜ12.5%を閾値にしているのか',
-        'inbreeding_threshold_patterns' => '近交係数12.5%となる交配パターン：',
+        'inbreeding_threshold' => 'なぜ{F_LIMIT}%を閾値にしているのか',
+        'inbreeding_threshold_patterns' => '近交係数{F_LIMIT}%となる交配パターン：',
         'inbreeding_threshold_pattern_1' => '半兄弟婚（片親が同じ）',
         'inbreeding_threshold_pattern_2' => '祖父母 × 孫',
         'inbreeding_threshold_pattern_3' => 'おじ/おば × 甥/姪',
-        'inbreeding_threshold_risk' => '12.5%の遺伝学的リスク：',
-        'inbreeding_threshold_risk_desc' => 'F=12.5%は、子の各遺伝子座で、<strong>2つのアレルが同じ祖先の1つのアレルの写しである確率が12.5%</strong>という意味です（ホモ接合になる確率がそのまま12.5%増えるわけではありません）。血縁の無い組より、親が隠し持つ有害な劣性遺伝子が発現しやすくなります：',
+        'inbreeding_threshold_risk' => '{F_LIMIT}%の遺伝学的リスク：',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}%は、子の各遺伝子座で、<strong>2つのアレルが同じ祖先の1つのアレルの写しである確率が{F_LIMIT}%</strong>という意味です（ホモ接合になる確率がそのまま{F_LIMIT}%増えるわけではありません）。血縁の無い組より、親が隠し持つ有害な劣性遺伝子が発現しやすくなります：',
         'inbreeding_threshold_risk_1' => '孵化率の低下（5〜15%低下の報告あり）',
         'inbreeding_threshold_risk_2' => '雛の生存率低下',
         'inbreeding_threshold_risk_3' => '免疫力の低下',
@@ -165,7 +167,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '6%以下推奨',
         'inbreeding_threshold_zoo' => '動物園繁殖計画',
         'inbreeding_threshold_zoo_val' => '3%以下を理想',
-        'inbreeding_threshold_conclusion' => '<strong>結論：</strong> 12.5%は「1回なら即死ではないが、繰り返すと確実に問題が蓄積する」レベルです。責任ある繁殖のために、この閾値は科学的根拠に基づいています。',
+        'inbreeding_threshold_conclusion' => '<strong>結論：</strong> {F_LIMIT}%は「1回なら即死ではないが、繰り返すと確実に問題が蓄積する」レベルです。責任ある繁殖のために、この閾値は科学的根拠に基づいています。',
 
         // v7.3.x新機能
         'new_features' => 'v7.3.x 新機能',
@@ -184,8 +186,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => '推定ロジック',
         'logic_intro' => '計算の根拠と、推定結果の読み方です。詳しい式と例は README.md と genetics_summary.txt にあります。',
-        'logic_recomb_h' => '連鎖：組換え率（cin–ino 3%・ino–op 30%・cin–op 33%）',
-        'logic_recomb' => '出典（Van den Abeele, Lovebirds Compendium, 2016, pp.231・294）は、cin–ino 3%・ino–op 30%・cin–op 33%・dark–blue 14% の4つを挙げ、シナモンとオパーリンが Z 染色体上で最も離れているとしています。3つの値を同時に満たす配偶子の比は一通りで、二重組換えは <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> になります（二重組換えを直接数えた実測ではありません）。',
+        'logic_recomb_h' => '連鎖：組換え率（cin–ino {REC_CIN_INO}%・ino–op {REC_INO_OP}%・cin–op {REC_CIN_OP}%）',
+        'logic_recomb' => '出典（Van den Abeele, Lovebirds Compendium, 2016, pp.231・294）は、cin–ino {REC_CIN_INO}%・ino–op {REC_INO_OP}%・cin–op {REC_CIN_OP}%・dark–blue {REC_DARK_PB}% の4つを挙げ、シナモンとオパーリンが Z 染色体上で最も離れているとしています。3つの値を同時に満たす配偶子の比は一通りで、二重組換えは <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> になります（二重組換えを直接数えた実測ではありません）。',
         'logic_family_h' => '家系推定',
         'logic_family_1' => '座位ごとに、家系図の全員の遺伝子型の割り当てをすべて数え上げ（メンデルの伝達と観察との整合で重み付け）、各遺伝子型の確率を厳密に求めて、合計 100% に正規化します。',
         'logic_family_2' => '伴性：娘は父の Z を受け取ります。表現している母の息子は、母のアレルを必ず持ちます。',
@@ -214,7 +216,7 @@ const README_LANG = [
     'en' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports 14 loci and 380 colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in 11 languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
+        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports {LOCI} loci and {COLOURS} colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in {LANGS} languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
         
         'features' => 'Features',
         
@@ -239,12 +241,12 @@ const README_LANG = [
         
         'feat_calc' => 'Offspring Calculator',
         'feat_calc_1' => 'Offspring Prediction: Calculate phenotype probabilities from parental genotypes. Each result can be registered as a bird (loci the colour cannot tell are left unknown)',
-        'feat_calc_2' => '14 Loci Support: Covers all locus combinations',
+        'feat_calc_2' => '{LOCI} Loci Support: Covers all locus combinations',
         'feat_calc_3' => 'Sex-Linked Calculation: Z-chromosome inheritance (male splits, female hemizygous). Impossible input (a split hen, an undefined colour, …) is an error, never replaced by wild type. The assumptions behind a result (e.g. unknown phase) are shown',
 
         'feat_linkage' => 'Linkage Genetics (v7.0 New)',
-        'feat_linkage_1' => 'Z-Linked Loci: Recombination rates for cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Autosomal Linkage: Recombination rate for dark-parblue (14%)',
+        'feat_linkage_1' => 'Z-Linked Loci: Recombination rates for cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Autosomal Linkage: Recombination rate for dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Phase (Cis/Trans) Inference: Estimate linkage phase from pedigree information (probability of each arrangement from the sire\'s gametes and recombination rates, the dam\'s Z and the offspring)',
         'feat_linkage_4' => 'Linkage-Aware Planner: Breeding path exploration considering Cis/Trans phase',
         'feat_linkage_5' => 'Phase input: when two or more linked loci are heterozygous, choose their arrangement on the chromosomes (cis/trans) at registration. If left unknown, the planner shows the mean and the range',
@@ -330,13 +332,13 @@ const README_LANG = [
         'footer_quote' => '"The institution abandoned responsibility. The extra-institutional fulfills it."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
 
-        'inbreeding_threshold' => 'Why 12.5% Threshold?',
-        'inbreeding_threshold_patterns' => 'Mating patterns that produce F=12.5%:',
+        'inbreeding_threshold' => 'Why {F_LIMIT}% Threshold?',
+        'inbreeding_threshold_patterns' => 'Mating patterns that produce F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Half-siblings (share one parent)',
         'inbreeding_threshold_pattern_2' => 'Grandparent × Grandchild',
         'inbreeding_threshold_pattern_3' => 'Uncle/Aunt × Nephew/Niece',
-        'inbreeding_threshold_risk' => 'Genetic risk at 12.5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12.5% means that at each locus of a chick there is a <strong>12.5% probability that its two alleles are copies of one and the same ancestral allele</strong> (this is not the same as 12.5% more homozygosity). Harmful recessive alleles hidden in the parents are therefore more likely to be expressed than in an unrelated pairing:',
+        'inbreeding_threshold_risk' => 'Genetic risk at {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% means that at each locus of a chick there is a <strong>{F_LIMIT}% probability that its two alleles are copies of one and the same ancestral allele</strong> (this is not the same as {F_LIMIT}% more homozygosity). Harmful recessive alleles hidden in the parents are therefore more likely to be expressed than in an unrelated pairing:',
         'inbreeding_threshold_risk_1' => 'Reduced hatch rates (5-15% decline reported)',
         'inbreeding_threshold_risk_2' => 'Decreased chick survival',
         'inbreeding_threshold_risk_3' => 'Weakened immune system',
@@ -353,7 +355,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% recommended',
         'inbreeding_threshold_zoo' => 'Zoo breeding programs',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusion:</strong> 12.5% represents the level where "one occurrence may not be fatal, but repeated exposure will certainly accumulate problems." This threshold is scientifically justified for responsible breeding.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusion:</strong> {F_LIMIT}% represents the level where "one occurrence may not be fatal, but repeated exposure will certainly accumulate problems." This threshold is scientifically justified for responsible breeding.',
 
         // v7.3.x New Features
         'new_features' => 'v7.3.x New Features',
@@ -372,8 +374,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inference Logic',
         'logic_intro' => 'How results are calculated and how to read them. Full formulas and examples are in README.md and genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: recombination rates (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'The source (Van den Abeele, Lovebirds Compendium, 2016, pp.231, 294) gives four rates: cin–ino 3%, ino–op 30%, cin–op 33% and dark–blue 14%, and says cinnamon and opaline are the furthest apart on the Z chromosome. Only one set of gamete ratios satisfies all three Z rates; in it the double crossover is <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (this follows from the three rates; it is not a direct count of double crossovers).',
+        'logic_recomb_h' => 'Linkage: recombination rates (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'The source (Van den Abeele, Lovebirds Compendium, 2016, pp.231, 294) gives four rates: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% and dark–blue {REC_DARK_PB}%, and says cinnamon and opaline are the furthest apart on the Z chromosome. Only one set of gamete ratios satisfies all three Z rates; in it the double crossover is <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (this follows from the three rates; it is not a direct count of double crossovers).',
         'logic_family_h' => 'Family inference',
         'logic_family_1' => 'For each locus, every assignment of genotypes to all birds of the pedigree is counted (weighted by Mendelian transmission and by agreement with the observations), so each genotype gets its exact probability, normalized to 100%.',
         'logic_family_2' => 'Sex-linked: a daughter receives her father’s Z. A son of an expressing mother always carries her allele.',
@@ -402,7 +404,7 @@ const README_LANG = [
     'de' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetik-Rechner — ALBS-Klassen / internationale Namen',
-        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt 14 Loci und 380 Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in 11 Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
+        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt {LOCI} Loci und {COLOURS} Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in {LANGS} Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
         
         'features' => 'Funktionen',
         
@@ -427,12 +429,12 @@ const README_LANG = [
         
         'feat_calc' => 'Nachkommen-Rechner',
         'feat_calc_1' => 'Nachkommen-Vorhersage: Phänotyp-Wahrscheinlichkeiten aus Eltern-Genotypen. Jedes Ergebnis kann als Vogel erfasst werden (Loci, die die Farbe nicht verrät, bleiben unbekannt)',
-        'feat_calc_2' => '14 Loci: Alle Locus-Kombinationen',
+        'feat_calc_2' => '{LOCI} Loci: Alle Locus-Kombinationen',
         'feat_calc_3' => 'Geschlechtsgebundene Berechnung: Z-Chromosom-Vererbung (Hähne spalterbig, Hennen hemizygot). Unmögliche Eingaben (spalterbige Henne, undefinierte Farbe …) sind ein Fehler und werden nie durch den Wildtyp ersetzt. Die Annahmen hinter einem Ergebnis (z. B. unbekannte Phase) werden angezeigt',
 
         'feat_linkage' => 'Kopplungsgenetik (v7.0 Neu)',
-        'feat_linkage_1' => 'Z-gekoppelte Loci: Rekombinationsraten cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Autosomale Kopplung: Rekombinationsrate dark-parblue (14%)',
+        'feat_linkage_1' => 'Z-gekoppelte Loci: Rekombinationsraten cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Autosomale Kopplung: Rekombinationsrate dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Phase (Cis/Trans) Inferenz: Kopplungsphase aus Stammbaum schätzen (Wahrscheinlichkeit jeder Anordnung aus den Gameten des Vaters mit Rekombinationsraten, dem Z der Mutter und den Nachkommen)',
         'feat_linkage_4' => 'Kopplungsbewusster Planer: Zuchtpfadsuche unter Berücksichtigung der Cis/Trans-Phase',
         'feat_linkage_5' => 'Phaseneingabe: Sind zwei oder mehr gekoppelte Loci heterozygot, wird bei der Registrierung die Anordnung auf den Chromosomen (Cis/Trans) gewählt. Bleibt sie unbekannt, zeigt der Planer Mittelwert und Spanne',
@@ -518,13 +520,13 @@ const README_LANG = [
         'footer_quote' => '„Die Institution gab die Verantwortung auf. Das Außerinstitutionelle erfüllt sie."',
         'footer_project' => 'Außerinstitutionelle Zivilisation / Kanarazu-Projekt',
 
-        'inbreeding_threshold' => 'Warum ein Schwellenwert von 12,5%?',
-        'inbreeding_threshold_patterns' => 'Paarungsmuster mit F=12,5%:',
+        'inbreeding_threshold' => 'Warum ein Schwellenwert von {F_LIMIT}%?',
+        'inbreeding_threshold_patterns' => 'Paarungsmuster mit F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Halbgeschwister (ein gemeinsamer Elternteil)',
         'inbreeding_threshold_pattern_2' => 'Großeltern × Enkel',
         'inbreeding_threshold_pattern_3' => 'Onkel/Tante × Neffe/Nichte',
-        'inbreeding_threshold_risk' => 'Genetisches Risiko bei 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% bedeutet: An jedem Locus eines Jungvogels sind die beiden Allele mit einer <strong>Wahrscheinlichkeit von 12,5% Kopien ein und desselben Allels eines Vorfahren</strong> (das heißt nicht, dass die Homozygotie um 12,5% zunimmt). Verborgene schädliche rezessive Allele der Eltern kommen dadurch eher zum Ausdruck als bei nicht verwandten Vögeln:',
+        'inbreeding_threshold_risk' => 'Genetisches Risiko bei {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% bedeutet: An jedem Locus eines Jungvogels sind die beiden Allele mit einer <strong>Wahrscheinlichkeit von {F_LIMIT}% Kopien ein und desselben Allels eines Vorfahren</strong> (das heißt nicht, dass die Homozygotie um {F_LIMIT}% zunimmt). Verborgene schädliche rezessive Allele der Eltern kommen dadurch eher zum Ausdruck als bei nicht verwandten Vögeln:',
         'inbreeding_threshold_risk_1' => 'Reduzierte Schlupfraten (5-15% Rückgang berichtet)',
         'inbreeding_threshold_risk_2' => 'Verringerte Kükenüberlebensrate',
         'inbreeding_threshold_risk_3' => 'Geschwächtes Immunsystem',
@@ -541,7 +543,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% empfohlen',
         'inbreeding_threshold_zoo' => 'Zoo-Zuchtprogramme',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Fazit:</strong> 12,5% stellt das Niveau dar, bei dem „ein Vorfall vielleicht nicht tödlich ist, aber wiederholte Exposition sicher Probleme ansammelt." Dieser Schwellenwert ist wissenschaftlich für verantwortungsvolle Zucht begründet.',
+        'inbreeding_threshold_conclusion' => '<strong>Fazit:</strong> {F_LIMIT}% stellt das Niveau dar, bei dem „ein Vorfall vielleicht nicht tödlich ist, aber wiederholte Exposition sicher Probleme ansammelt." Dieser Schwellenwert ist wissenschaftlich für verantwortungsvolle Zucht begründet.',
 
         // v7.3.x Neue Funktionen
         'new_features' => 'v7.3.x Neue Funktionen',
@@ -560,8 +562,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inferenzlogik',
         'logic_intro' => 'Wie die Ergebnisse berechnet werden und wie man sie liest. Formeln und Beispiele stehen in README.md und genetics_summary.txt.',
-        'logic_recomb_h' => 'Kopplung: Rekombinationsraten (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
-        'logic_recomb' => 'Die Quelle (Van den Abeele, Lovebirds Compendium, 2016, S. 231, 294) nennt vier Raten: cin–ino 3 %, ino–op 30 %, cin–op 33 % und dark–blue 14 %, und gibt an, dass Zimt und Opalin auf dem Z-Chromosom am weitesten auseinander liegen. Nur ein Satz von Gametenverhältnissen erfüllt alle drei Z-Raten; darin ist das Doppel-Crossover <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (dies folgt aus den drei Raten; es ist keine direkte Zählung von Doppel-Crossovern).',
+        'logic_recomb_h' => 'Kopplung: Rekombinationsraten (cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} %)',
+        'logic_recomb' => 'Die Quelle (Van den Abeele, Lovebirds Compendium, 2016, S. 231, 294) nennt vier Raten: cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} % und dark–blue {REC_DARK_PB} %, und gibt an, dass Zimt und Opalin auf dem Z-Chromosom am weitesten auseinander liegen. Nur ein Satz von Gametenverhältnissen erfüllt alle drei Z-Raten; darin ist das Doppel-Crossover <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (dies folgt aus den drei Raten; es ist keine direkte Zählung von Doppel-Crossovern).',
         'logic_family_h' => 'Familieninferenz',
         'logic_family_1' => 'Für jeden Genort werden alle Zuordnungen von Genotypen zu allen Vögeln des Stammbaums gezählt (gewichtet nach Mendelscher Vererbung und Übereinstimmung mit den Beobachtungen); so erhält jeder Genotyp seine exakte Wahrscheinlichkeit, normiert auf 100 %.',
         'logic_family_2' => 'Geschlechtsgebunden: Eine Tochter erhält das Z des Vaters. Ein Sohn einer zeigenden Mutter trägt immer ihr Allel.',
@@ -590,7 +592,7 @@ const README_LANG = [
     'fr' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculateur Génétique Agapornis — Classes ALBS / noms internationaux',
-        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte 14 loci et 380 couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en 11 langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
+        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte {LOCI} loci et {COLOURS} couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en {LANGS} langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
         
         'features' => 'Fonctionnalités',
         
@@ -615,12 +617,12 @@ const README_LANG = [
         
         'feat_calc' => 'Calculateur descendance',
         'feat_calc_1' => 'Prédiction descendance: Probabilités phénotypes depuis génotypes parents. Chaque résultat peut être enregistré comme oiseau (les loci que la couleur ne révèle pas restent inconnus)',
-        'feat_calc_2' => '14 loci: Toutes combinaisons',
+        'feat_calc_2' => '{LOCI} loci: Toutes combinaisons',
         'feat_calc_3' => 'Calcul lié au sexe: Hérédité chromosome Z (mâles porteurs, femelles hémizygotes). Une saisie impossible (femelle porteuse, couleur non définie…) est une erreur, jamais remplacée par le type sauvage. Les hypothèses d\'un résultat (p. ex. phase inconnue) sont affichées',
 
         'feat_linkage' => 'Génétique de liaison (v7.0 Nouveau)',
-        'feat_linkage_1' => 'Loci liés au Z: Taux de recombinaison cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Liaison autosomale: Taux de recombinaison dark-parblue (14%)',
+        'feat_linkage_1' => 'Loci liés au Z: Taux de recombinaison cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Liaison autosomale: Taux de recombinaison dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Inférence de phase (Cis/Trans): Estimer la phase de liaison depuis le pédigrée (probabilité de chaque arrangement d\'après les gamètes du père et les taux de recombinaison, le Z de la mère et les descendants)',
         'feat_linkage_4' => 'Planificateur liaison: Recherche de chemins considérant la phase Cis/Trans',
         'feat_linkage_5' => 'Saisie de la phase : si deux loci liés ou plus sont hétérozygotes, on choisit leur disposition sur les chromosomes (cis/trans) à l\'enregistrement. Si elle reste inconnue, le planificateur affiche la moyenne et l\'intervalle',
@@ -706,13 +708,13 @@ const README_LANG = [
         'footer_quote' => '« L\'institution a abandonné la responsabilité. L\'extra-institutionnel l\'accomplit. »',
         'footer_project' => 'Civilisation extra-institutionnelle / Projet Kanarazu',
 
-        'inbreeding_threshold' => 'Pourquoi le seuil de 12,5% ?',
-        'inbreeding_threshold_patterns' => 'Schémas d\'accouplement produisant F=12,5% :',
+        'inbreeding_threshold' => 'Pourquoi le seuil de {F_LIMIT}% ?',
+        'inbreeding_threshold_patterns' => 'Schémas d\'accouplement produisant F={F_LIMIT}% :',
         'inbreeding_threshold_pattern_1' => 'Demi-frères/sœurs (un parent en commun)',
         'inbreeding_threshold_pattern_2' => 'Grands-parents × Petits-enfants',
         'inbreeding_threshold_pattern_3' => 'Oncle/Tante × Neveu/Nièce',
-        'inbreeding_threshold_risk' => 'Risque génétique à 12,5% :',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% signifie qu\'à chaque locus d\'un jeune, il y a une <strong>probabilité de 12,5% que ses deux allèles soient des copies d\'un seul et même allèle ancestral</strong> (cela ne veut pas dire 12,5% d\'homozygotie en plus). Les allèles récessifs nocifs cachés chez les parents ont donc plus de chances de s\'exprimer que dans un couple non apparenté :',
+        'inbreeding_threshold_risk' => 'Risque génétique à {F_LIMIT}% :',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% signifie qu\'à chaque locus d\'un jeune, il y a une <strong>probabilité de {F_LIMIT}% que ses deux allèles soient des copies d\'un seul et même allèle ancestral</strong> (cela ne veut pas dire {F_LIMIT}% d\'homozygotie en plus). Les allèles récessifs nocifs cachés chez les parents ont donc plus de chances de s\'exprimer que dans un couple non apparenté :',
         'inbreeding_threshold_risk_1' => 'Taux d\'éclosion réduits (baisse de 5-15% rapportée)',
         'inbreeding_threshold_risk_2' => 'Survie des poussins diminuée',
         'inbreeding_threshold_risk_3' => 'Système immunitaire affaibli',
@@ -729,7 +731,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% recommandé',
         'inbreeding_threshold_zoo' => 'Programmes d\'élevage zoo',
         'inbreeding_threshold_zoo_val' => '≤3% idéal',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusion :</strong> 12,5% représente le niveau où « une occurrence peut ne pas être fatale, mais une exposition répétée accumulera certainement des problèmes ». Ce seuil est scientifiquement justifié pour un élevage responsable.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusion :</strong> {F_LIMIT}% représente le niveau où « une occurrence peut ne pas être fatale, mais une exposition répétée accumulera certainement des problèmes ». Ce seuil est scientifiquement justifié pour un élevage responsable.',
 
         // v7.3.x Nouvelles fonctionnalités
         'new_features' => 'v7.3.x Nouvelles fonctionnalités',
@@ -748,8 +750,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logique d’inférence',
         'logic_intro' => 'Comment les résultats sont calculés et comment les lire. Formules et exemples dans README.md et genetics_summary.txt.',
-        'logic_recomb_h' => 'Liaison : taux de recombinaison (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
-        'logic_recomb' => 'La source (Van den Abeele, Lovebirds Compendium, 2016, p. 231, 294) donne quatre taux : cin–ino 3 %, ino–op 30 %, cin–op 33 % et dark–blue 14 %, et indique que cannelle et opaline sont les plus éloignés sur le chromosome Z. Une seule répartition des gamètes satisfait les trois taux du Z ; le double crossing-over y vaut <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (conséquence des trois taux, pas un comptage direct des doubles crossing-over).',
+        'logic_recomb_h' => 'Liaison : taux de recombinaison (cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} %)',
+        'logic_recomb' => 'La source (Van den Abeele, Lovebirds Compendium, 2016, p. 231, 294) donne quatre taux : cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} % et dark–blue {REC_DARK_PB} %, et indique que cannelle et opaline sont les plus éloignés sur le chromosome Z. Une seule répartition des gamètes satisfait les trois taux du Z ; le double crossing-over y vaut <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (conséquence des trois taux, pas un comptage direct des doubles crossing-over).',
         'logic_family_h' => 'Inférence familiale',
         'logic_family_1' => 'Pour chaque locus, toutes les attributions de génotypes à tous les oiseaux de l\'arbre sont comptées (pondérées par la transmission mendélienne et l\'accord avec les observations) ; chaque génotype reçoit ainsi sa probabilité exacte, normalisée à 100 %.',
         'logic_family_2' => 'Lié au sexe : une fille reçoit le Z de son père. Un fils d’une mère qui exprime porte toujours son allèle.',
@@ -778,7 +780,7 @@ const README_LANG = [
     'it' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calcolatore Genetico Agapornis — Classi ALBS / nomi internazionali',
-        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta 14 loci e 380 colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in 11 lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
+        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta {LOCI} loci e {COLOURS} colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in {LANGS} lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
         
         'features' => 'Funzionalità',
         
@@ -803,12 +805,12 @@ const README_LANG = [
         
         'feat_calc' => 'Calcolatore prole',
         'feat_calc_1' => 'Previsione prole: Probabilità fenotipi da genotipi genitori. Ogni risultato può essere registrato come uccello (i loci che il colore non rivela restano sconosciuti)',
-        'feat_calc_2' => '14 loci: Tutte le combinazioni',
+        'feat_calc_2' => '{LOCI} loci: Tutte le combinazioni',
         'feat_calc_3' => 'Calcolo legato al sesso: Ereditarietà cromosoma Z (maschi portatori, femmine emizigoti). Un inserimento impossibile (femmina portatrice, colore non definito…) è un errore, mai sostituito dal tipo selvatico. Le ipotesi dietro un risultato (es. fase sconosciuta) sono mostrate',
 
         'feat_linkage' => 'Genetica di linkage (v7.0 Nuovo)',
-        'feat_linkage_1' => 'Loci Z-linked: Tassi di ricombinazione cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Linkage autosomale: Tasso di ricombinazione dark-parblue (14%)',
+        'feat_linkage_1' => 'Loci Z-linked: Tassi di ricombinazione cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Linkage autosomale: Tasso di ricombinazione dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Inferenza fase (Cis/Trans): Stimare la fase di linkage dal pedigree (probabilità di ogni disposizione dai gameti del padre con i tassi di ricombinazione, dallo Z della madre e dalla prole)',
         'feat_linkage_4' => 'Pianificatore linkage: Ricerca percorsi considerando la fase Cis/Trans',
         'feat_linkage_5' => 'Inserimento della fase: se due o più loci associati sono eterozigoti, alla registrazione si sceglie la disposizione sui cromosomi (cis/trans). Se resta sconosciuta, il pianificatore mostra media e intervallo',
@@ -894,13 +896,13 @@ const README_LANG = [
         'footer_quote' => '«L\'istituzione ha abbandonato la responsabilità. L\'extra-istituzionale la compie.»',
         'footer_project' => 'Civiltà extra-istituzionale / Progetto Kanarazu',
 
-        'inbreeding_threshold' => 'Perché la soglia del 12,5%?',
-        'inbreeding_threshold_patterns' => 'Schemi di accoppiamento che producono F=12,5%:',
+        'inbreeding_threshold' => 'Perché la soglia del {F_LIMIT}%?',
+        'inbreeding_threshold_patterns' => 'Schemi di accoppiamento che producono F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Mezzi fratelli (un genitore in comune)',
         'inbreeding_threshold_pattern_2' => 'Nonni × Nipoti',
         'inbreeding_threshold_pattern_3' => 'Zio/Zia × Nipote',
-        'inbreeding_threshold_risk' => 'Rischio genetico al 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% significa che a ogni locus di un piccolo c\'è una <strong>probabilità del 12,5% che i due alleli siano copie di uno stesso allele di un antenato</strong> (non equivale al 12,5% di omozigosi in più). Gli alleli recessivi nocivi nascosti nei genitori hanno quindi più probabilità di esprimersi che in una coppia non imparentata:',
+        'inbreeding_threshold_risk' => 'Rischio genetico al {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% significa che a ogni locus di un piccolo c\'è una <strong>probabilità del {F_LIMIT}% che i due alleli siano copie di uno stesso allele di un antenato</strong> (non equivale al {F_LIMIT}% di omozigosi in più). Gli alleli recessivi nocivi nascosti nei genitori hanno quindi più probabilità di esprimersi che in una coppia non imparentata:',
         'inbreeding_threshold_risk_1' => 'Tassi di schiusa ridotti (calo del 5-15% riportato)',
         'inbreeding_threshold_risk_2' => 'Sopravvivenza dei pulcini ridotta',
         'inbreeding_threshold_risk_3' => 'Sistema immunitario indebolito',
@@ -917,7 +919,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% raccomandato',
         'inbreeding_threshold_zoo' => 'Programmi riproduzione zoo',
         'inbreeding_threshold_zoo_val' => '≤3% ideale',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusione:</strong> 12,5% rappresenta il livello in cui "un\'occorrenza potrebbe non essere fatale, ma l\'esposizione ripetuta accumulerà sicuramente problemi". Questa soglia è scientificamente giustificata per un allevamento responsabile.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusione:</strong> {F_LIMIT}% rappresenta il livello in cui "un\'occorrenza potrebbe non essere fatale, ma l\'esposizione ripetuta accumulerà sicuramente problemi". Questa soglia è scientificamente giustificata per un allevamento responsabile.',
 
         // v7.3.x Nuove funzionalità
         'new_features' => 'v7.3.x Nuove funzionalità',
@@ -936,8 +938,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logica di inferenza',
         'logic_intro' => 'Come vengono calcolati i risultati e come leggerli. Formule ed esempi in README.md e genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: tassi di ricombinazione (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'La fonte (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) dà quattro tassi: cin–ino 3%, ino–op 30%, cin–op 33% e dark–blue 14%, e dice che cannella e opalino sono i più distanti sul cromosoma Z. Un solo insieme di rapporti gametici soddisfa tutti e tre i tassi dello Z; in esso il doppio crossing-over è <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (consegue dai tre tassi; non è un conteggio diretto dei doppi crossing-over).',
+        'logic_recomb_h' => 'Linkage: tassi di ricombinazione (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'La fonte (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) dà quattro tassi: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% e dark–blue {REC_DARK_PB}%, e dice che cannella e opalino sono i più distanti sul cromosoma Z. Un solo insieme di rapporti gametici soddisfa tutti e tre i tassi dello Z; in esso il doppio crossing-over è <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (consegue dai tre tassi; non è un conteggio diretto dei doppi crossing-over).',
         'logic_family_h' => 'Inferenza familiare',
         'logic_family_1' => 'Per ogni locus si contano tutte le assegnazioni di genotipi a tutti gli uccelli del pedigree (pesate per la trasmissione mendeliana e l\'accordo con le osservazioni); così ogni genotipo riceve la sua probabilità esatta, normalizzata al 100%.',
         'logic_family_2' => 'Legato al sesso: una figlia riceve lo Z del padre. Un figlio di una madre che lo esprime porta sempre il suo allele.',
@@ -966,7 +968,7 @@ const README_LANG = [
     'es' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculadora Genética Agapornis — Clases ALBS / nombres internacionales',
-        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta 14 loci y 380 colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en 11 idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
+        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta {LOCI} loci y {COLOURS} colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
         
         'features' => 'Funcionalidades',
         
@@ -991,12 +993,12 @@ const README_LANG = [
         
         'feat_calc' => 'Calculadora descendencia',
         'feat_calc_1' => 'Predicción descendencia: Probabilidades fenotipo desde genotipos padres. Cada resultado puede registrarse como ave (los loci que el color no revela quedan desconocidos)',
-        'feat_calc_2' => '14 loci: Todas las combinaciones',
+        'feat_calc_2' => '{LOCI} loci: Todas las combinaciones',
         'feat_calc_3' => 'Cálculo ligado al sexo: Herencia del cromosoma Z (machos portadores, hembras hemicigotas). Una entrada imposible (hembra portadora, color no definido…) es un error, nunca se sustituye por el tipo salvaje. Se muestran los supuestos de cada resultado (p. ej. fase desconocida)',
 
         'feat_linkage' => 'Genética de ligamiento (v7.0 Nuevo)',
-        'feat_linkage_1' => 'Loci ligados al Z: Tasas de recombinación cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Ligamiento autosómico: Tasa de recombinación dark-parblue (14%)',
+        'feat_linkage_1' => 'Loci ligados al Z: Tasas de recombinación cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Ligamiento autosómico: Tasa de recombinación dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Inferencia de fase (Cis/Trans): Estimar fase de ligamiento desde el pedigrí (probabilidad de cada disposición a partir de los gametos del padre y las tasas de recombinación, el Z de la madre y la descendencia)',
         'feat_linkage_4' => 'Planificador de ligamiento: Búsqueda de rutas considerando la fase Cis/Trans',
         'feat_linkage_5' => 'Entrada de fase: si dos o más loci ligados son heterocigotos, al registrar se elige su disposición en los cromosomas (cis/trans). Si queda desconocida, el planificador muestra la media y el rango',
@@ -1082,13 +1084,13 @@ const README_LANG = [
         'footer_quote' => '«La institución abandonó la responsabilidad. Lo extra-institucional la cumple.»',
         'footer_project' => 'Civilización extra-institucional / Proyecto Kanarazu',
 
-        'inbreeding_threshold' => '¿Por qué el umbral del 12,5%?',
-        'inbreeding_threshold_patterns' => 'Patrones de apareamiento que producen F=12,5%:',
+        'inbreeding_threshold' => '¿Por qué el umbral del {F_LIMIT}%?',
+        'inbreeding_threshold_patterns' => 'Patrones de apareamiento que producen F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Medios hermanos (comparten un progenitor)',
         'inbreeding_threshold_pattern_2' => 'Abuelos × Nietos',
         'inbreeding_threshold_pattern_3' => 'Tío/Tía × Sobrino/Sobrina',
-        'inbreeding_threshold_risk' => 'Riesgo genético al 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% significa que en cada locus de una cría hay una <strong>probabilidad del 12,5% de que sus dos alelos sean copias de un mismo alelo ancestral</strong> (no equivale a un 12,5% más de homocigosis). Por eso, los alelos recesivos dañinos ocultos en los padres se expresan con más facilidad que en una pareja no emparentada:',
+        'inbreeding_threshold_risk' => 'Riesgo genético al {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% significa que en cada locus de una cría hay una <strong>probabilidad del {F_LIMIT}% de que sus dos alelos sean copias de un mismo alelo ancestral</strong> (no equivale a un {F_LIMIT}% más de homocigosis). Por eso, los alelos recesivos dañinos ocultos en los padres se expresan con más facilidad que en una pareja no emparentada:',
         'inbreeding_threshold_risk_1' => 'Tasas de eclosión reducidas (descenso del 5-15% reportado)',
         'inbreeding_threshold_risk_2' => 'Supervivencia de polluelos disminuida',
         'inbreeding_threshold_risk_3' => 'Sistema inmunitario debilitado',
@@ -1105,7 +1107,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% recomendado',
         'inbreeding_threshold_zoo' => 'Programas de cría en zoológicos',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusión:</strong> 12,5% representa el nivel donde "una ocurrencia puede no ser fatal, pero la exposición repetida ciertamente acumulará problemas". Este umbral está científicamente justificado para una cría responsable.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusión:</strong> {F_LIMIT}% representa el nivel donde "una ocurrencia puede no ser fatal, pero la exposición repetida ciertamente acumulará problemas". Este umbral está científicamente justificado para una cría responsable.',
 
         // v7.3.x Nuevas funcionalidades
         'new_features' => 'v7.3.x Nuevas funcionalidades',
@@ -1124,8 +1126,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lógica de inferencia',
         'logic_intro' => 'Cómo se calculan los resultados y cómo leerlos. Fórmulas y ejemplos en README.md y genetics_summary.txt.',
-        'logic_recomb_h' => 'Ligamiento: tasas de recombinación (cin–ino 3 %, ino–op 30 %, cin–op 33 %)',
-        'logic_recomb' => 'La fuente (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) da cuatro tasas: cin–ino 3 %, ino–op 30 %, cin–op 33 % y dark–blue 14 %, y dice que canela y opalino son los más alejados en el cromosoma Z. Solo un conjunto de proporciones de gametos cumple las tres tasas del Z; en él el doble entrecruzamiento es <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (consecuencia de las tres tasas, no un recuento directo de dobles entrecruzamientos).',
+        'logic_recomb_h' => 'Ligamiento: tasas de recombinación (cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} %)',
+        'logic_recomb' => 'La fuente (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) da cuatro tasas: cin–ino {REC_CIN_INO} %, ino–op {REC_INO_OP} %, cin–op {REC_CIN_OP} % y dark–blue {REC_DARK_PB} %, y dice que canela y opalino son los más alejados en el cromosoma Z. Solo un conjunto de proporciones de gametos cumple las tres tasas del Z; en él el doble entrecruzamiento es <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (consecuencia de las tres tasas, no un recuento directo de dobles entrecruzamientos).',
         'logic_family_h' => 'Inferencia familiar',
         'logic_family_1' => 'Para cada locus se cuentan todas las asignaciones de genotipos a todas las aves del pedigrí (ponderadas por la transmisión mendeliana y la concordancia con las observaciones); así cada genotipo recibe su probabilidad exacta, normalizada al 100 %.',
         'logic_family_2' => 'Ligado al sexo: una hija recibe el Z de su padre. Un hijo de una madre que lo expresa siempre porta su alelo.',
@@ -1154,7 +1156,7 @@ const README_LANG = [
     'id' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Kalkulator Genetika Agapornis — Kelas ALBS / Nama Internasional',
-        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung 14 lokus dan 380 warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam 11 bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
+        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung {LOCI} lokus dan {COLOURS} warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam {LANGS} bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
 
         'features' => 'Fitur',
 
@@ -1179,12 +1181,12 @@ const README_LANG = [
 
         'feat_calc' => 'Kalkulator Keturunan',
         'feat_calc_1' => 'Prediksi Keturunan: Menghitung probabilitas fenotipe dari genotipe induk. Setiap hasil dapat didaftarkan sebagai burung (lokus yang tidak terlihat dari warna dibiarkan tidak diketahui)',
-        'feat_calc_2' => 'Dukungan 14 Lokus: Mencakup semua kombinasi lokus',
+        'feat_calc_2' => 'Dukungan {LOCI} Lokus: Mencakup semua kombinasi lokus',
         'feat_calc_3' => 'Perhitungan Terpaut Kelamin: Pewarisan kromosom Z (split jantan, betina hemizigot). Masukan yang mustahil (betina split, warna tak terdefinisi, …) menjadi galat, tidak pernah diganti tipe liar. Asumsi di balik hasil (mis. fase tidak diketahui) ditampilkan',
 
         'feat_linkage' => 'Genetika Linkage (Baru v7.0)',
-        'feat_linkage_1' => 'Lokus Terpaut Z: Tingkat rekombinasi cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Linkage Autosomal: Tingkat rekombinasi dark-parblue (14%)',
+        'feat_linkage_1' => 'Lokus Terpaut Z: Tingkat rekombinasi cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Linkage Autosomal: Tingkat rekombinasi dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Inferensi Fase (Cis/Trans): Memperkirakan fase linkage dari informasi silsilah (probabilitas setiap susunan dari gamet jantan induk dan laju rekombinasi, Z betina induk, serta keturunan)',
         'feat_linkage_4' => 'Perencana Sadar Linkage: Eksplorasi jalur perkawinan mempertimbangkan fase Cis/Trans',
         'feat_linkage_5' => 'Input fase: jika dua lokus terpaut atau lebih heterozigot, susunannya pada kromosom (cis/trans) dipilih saat registrasi. Jika tetap tidak diketahui, perencana menampilkan rata-rata dan rentangnya',
@@ -1270,13 +1272,13 @@ const README_LANG = [
         'footer_quote' => '"Institusi meninggalkan tanggung jawab. Yang ekstra-institusional memenuhinya."',
         'footer_project' => 'Peradaban Ekstra-Institusional / Proyek Kanarazu',
 
-        'inbreeding_threshold' => 'Mengapa Ambang 12,5%?',
-        'inbreeding_threshold_patterns' => 'Pola perkawinan yang menghasilkan F=12,5%:',
+        'inbreeding_threshold' => 'Mengapa Ambang {F_LIMIT}%?',
+        'inbreeding_threshold_patterns' => 'Pola perkawinan yang menghasilkan F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Saudara seayah/seibu (berbagi satu orang tua)',
         'inbreeding_threshold_pattern_2' => 'Kakek-nenek × Cucu',
         'inbreeding_threshold_pattern_3' => 'Paman/Bibi × Keponakan',
-        'inbreeding_threshold_risk' => 'Risiko genetik pada 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% berarti di setiap lokus anakan ada <strong>probabilitas 12,5% bahwa kedua alelnya adalah salinan dari satu alel leluhur yang sama</strong> (ini tidak sama dengan homozigositas bertambah 12,5%). Karena itu, alel resesif berbahaya yang tersembunyi pada induk lebih mudah terekspresi daripada pada pasangan yang tidak berkerabat:',
+        'inbreeding_threshold_risk' => 'Risiko genetik pada {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% berarti di setiap lokus anakan ada <strong>probabilitas {F_LIMIT}% bahwa kedua alelnya adalah salinan dari satu alel leluhur yang sama</strong> (ini tidak sama dengan homozigositas bertambah {F_LIMIT}%). Karena itu, alel resesif berbahaya yang tersembunyi pada induk lebih mudah terekspresi daripada pada pasangan yang tidak berkerabat:',
         'inbreeding_threshold_risk_1' => 'Tingkat penetasan berkurang (penurunan 5-15% dilaporkan)',
         'inbreeding_threshold_risk_2' => 'Kelangsungan hidup anakan menurun',
         'inbreeding_threshold_risk_3' => 'Sistem kekebalan melemah',
@@ -1293,7 +1295,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% direkomendasikan',
         'inbreeding_threshold_zoo' => 'Program pembiakan kebun binatang',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Kesimpulan:</strong> 12,5% mewakili level di mana "satu kejadian mungkin tidak fatal, tetapi paparan berulang pasti akan mengakumulasi masalah." Ambang ini dibenarkan secara ilmiah untuk pembiakan yang bertanggung jawab.',
+        'inbreeding_threshold_conclusion' => '<strong>Kesimpulan:</strong> {F_LIMIT}% mewakili level di mana "satu kejadian mungkin tidak fatal, tetapi paparan berulang pasti akan mengakumulasi masalah." Ambang ini dibenarkan secara ilmiah untuk pembiakan yang bertanggung jawab.',
 
         // v7.3.x Fitur Baru
         'new_features' => 'Fitur Baru v7.3.x',
@@ -1312,8 +1314,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Logika Inferensi',
         'logic_intro' => 'Cara hasil dihitung dan cara membacanya. Rumus dan contoh lengkap ada di README.md dan genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: tingkat rekombinasi (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'Sumber (Van den Abeele, Lovebirds Compendium, 2016, hlm. 231, 294) memberi empat laju: cin–ino 3%, ino–op 30%, cin–op 33% dan dark–blue 14%, dan menyebut cinnamon dan opaline paling berjauhan pada kromosom Z. Hanya satu set perbandingan gamet yang memenuhi ketiga laju Z; di dalamnya pindah silang ganda adalah <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (ini akibat dari ketiga laju itu, bukan hitungan langsung pindah silang ganda).',
+        'logic_recomb_h' => 'Linkage: tingkat rekombinasi (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'Sumber (Van den Abeele, Lovebirds Compendium, 2016, hlm. 231, 294) memberi empat laju: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% dan dark–blue {REC_DARK_PB}%, dan menyebut cinnamon dan opaline paling berjauhan pada kromosom Z. Hanya satu set perbandingan gamet yang memenuhi ketiga laju Z; di dalamnya pindah silang ganda adalah <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (ini akibat dari ketiga laju itu, bukan hitungan langsung pindah silang ganda).',
         'logic_family_h' => 'Inferensi keluarga',
         'logic_family_1' => 'Untuk setiap lokus, semua penetapan genotipe ke semua burung dalam silsilah dihitung (dibobot dengan pewarisan Mendel dan kecocokan dengan pengamatan), sehingga setiap genotipe mendapat probabilitas tepatnya, dinormalisasi menjadi 100%.',
         'logic_family_2' => 'Terpaut kelamin: anak betina menerima Z dari ayahnya. Anak jantan dari induk betina yang mengekspresikan selalu membawa alelnya.',
@@ -1342,7 +1344,7 @@ const README_LANG = [
     'th' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'เครื่องคำนวณพันธุกรรม Agapornis — คลาส ALBS / ชื่อสากล',
-        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ 14 โลคัสและ 380 สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ 11 ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
+        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ {LOCI} โลคัสและ {COLOURS} สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ {LANGS} ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
 
         'features' => 'คุณสมบัติ',
 
@@ -1374,7 +1376,7 @@ const README_LANG = [
         'license' => 'ใบอนุญาต',
 
 
-        'inbreeding_threshold' => 'ทำไมเกณฑ์จึงเป็น 12.5%?',
+        'inbreeding_threshold' => 'ทำไมเกณฑ์จึงเป็น {F_LIMIT}%?',
         'inbreeding_threshold_col_industry' => 'อุตสาหกรรม',
         'inbreeding_threshold_col_standard' => 'เกณฑ์',
         'inbreeding_threshold_horse' => 'ม้าแข่งพันธุ์แท้',
@@ -1385,7 +1387,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% แนะนำ',
         'inbreeding_threshold_zoo' => 'โปรแกรมผสมพันธุ์สวนสัตว์',
         'inbreeding_threshold_zoo_val' => '≤3% อุดมคติ',
-        'inbreeding_threshold_conclusion' => '<strong>สรุป:</strong> 12.5% คือระดับที่ "เกิดขึ้นครั้งเดียวอาจไม่ถึงขั้นร้ายแรง แต่หากทำซ้ำ ๆ ปัญหาจะสะสมอย่างแน่นอน" เกณฑ์นี้มีเหตุผลรองรับทางวิทยาศาสตร์สำหรับการเพาะพันธุ์อย่างรับผิดชอบ',
+        'inbreeding_threshold_conclusion' => '<strong>สรุป:</strong> {F_LIMIT}% คือระดับที่ "เกิดขึ้นครั้งเดียวอาจไม่ถึงขั้นร้ายแรง แต่หากทำซ้ำ ๆ ปัญหาจะสะสมอย่างแน่นอน" เกณฑ์นี้มีเหตุผลรองรับทางวิทยาศาสตร์สำหรับการเพาะพันธุ์อย่างรับผิดชอบ',
 
         // v7.3.x คุณสมบัติใหม่
         'new_features' => 'คุณสมบัติใหม่ v7.3.x',
@@ -1404,8 +1406,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'ตรรกะการอนุมาน',
         'logic_intro' => 'วิธีคำนวณผลลัพธ์และวิธีอ่านผล สูตรและตัวอย่างฉบับเต็มอยู่ใน README.md และ genetics_summary.txt',
-        'logic_recomb_h' => 'การเชื่อมโยง: อัตรารีคอมบิเนชัน (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'แหล่งอ้างอิง (Van den Abeele, Lovebirds Compendium, 2016, หน้า 231, 294) ให้ค่าไว้สี่ค่า: cin–ino 3%, ino–op 30%, cin–op 33% และ dark–blue 14% และระบุว่าซินนามอนกับโอปอลีนอยู่ห่างกันมากที่สุดบนโครโมโซม Z มีสัดส่วนเซลล์สืบพันธุ์เพียงชุดเดียวที่ตรงกับอัตราบนโครโมโซม Z ทั้งสามค่า ซึ่งในชุดนั้นการไขว้เปลี่ยนสองครั้งเท่ากับ <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (เป็นผลที่ได้จากสามค่านี้ ไม่ใช่การนับการไขว้เปลี่ยนสองครั้งโดยตรง)',
+        'logic_recomb_h' => 'การเชื่อมโยง: อัตรารีคอมบิเนชัน (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'แหล่งอ้างอิง (Van den Abeele, Lovebirds Compendium, 2016, หน้า 231, 294) ให้ค่าไว้สี่ค่า: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% และ dark–blue {REC_DARK_PB}% และระบุว่าซินนามอนกับโอปอลีนอยู่ห่างกันมากที่สุดบนโครโมโซม Z มีสัดส่วนเซลล์สืบพันธุ์เพียงชุดเดียวที่ตรงกับอัตราบนโครโมโซม Z ทั้งสามค่า ซึ่งในชุดนั้นการไขว้เปลี่ยนสองครั้งเท่ากับ <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (เป็นผลที่ได้จากสามค่านี้ ไม่ใช่การนับการไขว้เปลี่ยนสองครั้งโดยตรง)',
         'logic_family_h' => 'การอนุมานจากครอบครัว',
         'logic_family_1' => 'สำหรับแต่ละโลคัส จะนับการกำหนดจีโนไทป์ให้นกทุกตัวในผังสายพันธุ์ทุกแบบ (ถ่วงน้ำหนักด้วยการถ่ายทอดตามเมนเดลและความสอดคล้องกับสิ่งที่สังเกตได้) แต่ละจีโนไทป์จึงได้ความน่าจะเป็นที่แน่นอน แล้วปรับให้รวมเป็น 100%',
         'logic_family_2' => 'ยีนเกาะเพศ: ลูกตัวเมียได้รับ Z จากพ่อ ลูกตัวผู้ของแม่ที่แสดงลักษณะจะมีอัลลีลของแม่เสมอ',
@@ -1435,11 +1437,11 @@ const README_LANG = [
         'feat_path_2' => 'ประมาณจำนวนรุ่น: จำนวนรุ่นขั้นต่ำภายในแม่แบบแผนนี้ (ทีละหนึ่งมิวเทชัน) หากมีสองมิวเทชันขึ้นไป จะเปรียบเทียบลำดับและการกำหนดเพศกับผลคำนวณลูกจริง',
         'feat_calc' => 'เครื่องคำนวณลูก',
         'feat_calc_1' => 'ทำนายลูก: คำนวณความน่าจะเป็นของฟีโนไทป์จากจีโนไทป์ของพ่อแม่ และลงทะเบียนผลแต่ละแบบเป็นนกได้ (โลคัสที่ดูจากสีไม่ได้จะเป็น "ไม่ทราบ")',
-        'feat_calc_2' => 'รองรับ 14 โลคัส: ครอบคลุมทุกชุดผสมของโลคัส',
+        'feat_calc_2' => 'รองรับ {LOCI} โลคัส: ครอบคลุมทุกชุดผสมของโลคัส',
         'feat_calc_3' => 'คำนวณยีนเกาะเพศ: การถ่ายทอดบนโครโมโซม Z (ตัวผู้เป็นสปลิทได้ ตัวเมียเป็นเฮมิไซกัส) ข้อมูลที่เป็นไปไม่ได้ (ตัวเมียสปลิท สีที่ไม่ได้นิยาม ฯลฯ) ถือเป็นข้อผิดพลาด ไม่ถูกแทนด้วยไวลด์ไทป์ และแสดงข้อสมมติของผลลัพธ์ (เช่น ไม่ทราบเฟส)',
         'feat_linkage' => 'พันธุกรรมการเชื่อมโยง (ใหม่ใน v7.0)',
-        'feat_linkage_1' => 'โลคัสบนโครโมโซม Z: อัตรารีคอมบิเนชันของ cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'การเชื่อมโยงบนออโตโซม: อัตรารีคอมบิเนชันของ dark-parblue (14%)',
+        'feat_linkage_1' => 'โลคัสบนโครโมโซม Z: อัตรารีคอมบิเนชันของ cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'การเชื่อมโยงบนออโตโซม: อัตรารีคอมบิเนชันของ dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'อนุมานเฟส (cis/trans): ประมาณเฟสการเชื่อมโยงจากข้อมูลพงศาวลี (ความน่าจะเป็นของการเรียงแต่ละแบบ จากเซลล์สืบพันธุ์ของพ่อและอัตรารีคอมบิเนชัน โครโมโซม Z ของแม่ และลูก)',
         'feat_linkage_4' => 'ตัววางแผนที่คำนึงถึงการเชื่อมโยง: สำรวจเส้นทางเพาะพันธุ์โดยพิจารณาเฟส cis/trans',
         'feat_linkage_5' => 'การป้อนเฟส: เมื่อโลคัสที่เชื่อมกันสองตำแหน่งขึ้นไปเป็นเฮเทอโรไซกัส ให้เลือกการเรียงบนโครโมโซม (cis/trans) ตอนลงทะเบียน หากไม่ทราบ ตัววางแผนจะแสดงค่าเฉลี่ยและช่วง',
@@ -1505,12 +1507,12 @@ const README_LANG = [
         'footer_license' => '@license CC BY-NC-SA 4.0 | การใช้เชิงพาณิชย์ต้องปรึกษาก่อน | ยินดีให้องค์กรไม่แสวงกำไร/การศึกษาใช้',
         'footer_quote' => '"สถาบันละทิ้งความรับผิดชอบ ผู้อยู่นอกสถาบันทำหน้าที่นั้นแทน"',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
-        'inbreeding_threshold_patterns' => 'รูปแบบการผสมที่ให้ F=12.5%:',
+        'inbreeding_threshold_patterns' => 'รูปแบบการผสมที่ให้ F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'พี่น้องต่างพ่อหรือต่างแม่ (มีพ่อหรือแม่ร่วมกันหนึ่งตัว)',
         'inbreeding_threshold_pattern_2' => 'ปู่ย่าตายาย × หลาน',
         'inbreeding_threshold_pattern_3' => 'ลุงป้าน้าอา × หลาน',
-        'inbreeding_threshold_risk' => 'ความเสี่ยงทางพันธุกรรมที่ 12.5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12.5% หมายถึง ในแต่ละโลคัสของลูกนก มี<strong>ความน่าจะเป็น 12.5% ที่อัลลีลทั้งสองเป็นสำเนาของอัลลีลเดียวกันจากบรรพบุรุษ</strong> (ไม่ได้หมายความว่าโฮโมไซกัสเพิ่มขึ้น 12.5%) อัลลีลด้อยที่เป็นโทษซึ่งแฝงอยู่ในพ่อแม่จึงมีโอกาสแสดงออกมากกว่าคู่ที่ไม่ได้เป็นเครือญาติ:',
+        'inbreeding_threshold_risk' => 'ความเสี่ยงทางพันธุกรรมที่ {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% หมายถึง ในแต่ละโลคัสของลูกนก มี<strong>ความน่าจะเป็น {F_LIMIT}% ที่อัลลีลทั้งสองเป็นสำเนาของอัลลีลเดียวกันจากบรรพบุรุษ</strong> (ไม่ได้หมายความว่าโฮโมไซกัสเพิ่มขึ้น {F_LIMIT}%) อัลลีลด้อยที่เป็นโทษซึ่งแฝงอยู่ในพ่อแม่จึงมีโอกาสแสดงออกมากกว่าคู่ที่ไม่ได้เป็นเครือญาติ:',
         'inbreeding_threshold_risk_1' => 'อัตราฟักลดลง (มีรายงานลดลง 5–15%)',
         'inbreeding_threshold_risk_2' => 'อัตรารอดของลูกนกลดลง',
         'inbreeding_threshold_risk_3' => 'ภูมิคุ้มกันอ่อนแอลง',
@@ -1522,7 +1524,7 @@ const README_LANG = [
     'pt' => [
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Calculadora de Genética Agapornis — Classes ALBS / Nomes Internacionais',
-        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta 14 loci e 380 cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em 11 idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
+        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta {LOCI} loci e {COLOURS} cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
 
         'features' => 'Funcionalidades',
 
@@ -1554,7 +1556,7 @@ const README_LANG = [
         'license' => 'Licença',
 
 
-        'inbreeding_threshold' => 'Por que o limite de 12,5%?',
+        'inbreeding_threshold' => 'Por que o limite de {F_LIMIT}%?',
         'inbreeding_threshold_col_industry' => 'Indústria',
         'inbreeding_threshold_col_standard' => 'Limite',
         'inbreeding_threshold_horse' => 'Cavalos de corrida puro-sangue',
@@ -1565,7 +1567,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% recomendado',
         'inbreeding_threshold_zoo' => 'Programas de criação de zoológico',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusão:</strong> 12,5% representa o nível onde "uma ocorrência única pode não ser fatal, mas exposição repetida certamente acumulará problemas." Este limite é cientificamente justificado para criação responsável.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusão:</strong> {F_LIMIT}% representa o nível onde "uma ocorrência única pode não ser fatal, mas exposição repetida certamente acumulará problemas." Este limite é cientificamente justificado para criação responsável.',
 
         // v7.3.x Novos Recursos
         'new_features' => 'Novos Recursos v7.3.x',
@@ -1584,8 +1586,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lógica de inferência',
         'logic_intro' => 'Como os resultados são calculados e como lê-los. Fórmulas e exemplos completos em README.md e genetics_summary.txt.',
-        'logic_recomb_h' => 'Ligação: taxas de recombinação (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'A fonte (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) dá quatro taxas: cin–ino 3%, ino–op 30%, cin–op 33% e dark–blue 14%, e diz que canela e opalino são os mais afastados no cromossomo Z. Só um conjunto de proporções de gametas satisfaz as três taxas do Z; nele o duplo crossing-over é <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (isso decorre das três taxas; não é uma contagem direta de duplos crossing-over).',
+        'logic_recomb_h' => 'Ligação: taxas de recombinação (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'A fonte (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) dá quatro taxas: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% e dark–blue {REC_DARK_PB}%, e diz que canela e opalino são os mais afastados no cromossomo Z. Só um conjunto de proporções de gametas satisfaz as três taxas do Z; nele o duplo crossing-over é <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (isso decorre das três taxas; não é uma contagem direta de duplos crossing-over).',
         'logic_family_h' => 'Inferência familiar',
         'logic_family_1' => 'Para cada locus, contam-se todas as atribuições de genótipos a todas as aves do pedigree (ponderadas pela transmissão mendeliana e pela concordância com as observações); assim cada genótipo recebe sua probabilidade exata, normalizada para 100%.',
         'logic_family_2' => 'Ligado ao sexo: uma filha recebe o Z do pai. Um filho de uma mãe que o expressa sempre carrega o alelo dela.',
@@ -1615,11 +1617,11 @@ const README_LANG = [
         'feat_path_2' => 'Estimativa de gerações: mínimo de gerações dentro deste modelo de plano (uma mutação por vez). Com duas ou mais mutações, a ordem e a atribuição dos sexos são comparadas com o cálculo real da prole',
         'feat_calc' => 'Calculadora de prole',
         'feat_calc_1' => 'Previsão da prole: calcula as probabilidades de fenótipo a partir dos genótipos dos pais. Cada resultado pode ser registrado como ave (os loci que a cor não revela ficam desconhecidos)',
-        'feat_calc_2' => '14 loci: cobre todas as combinações de loci',
+        'feat_calc_2' => '{LOCI} loci: cobre todas as combinações de loci',
         'feat_calc_3' => 'Cálculo ligado ao sexo: herança pelo cromossomo Z (machos portadores, fêmeas hemizigotas). Uma entrada impossível (fêmea portadora, cor não definida…) é um erro e nunca é substituída pelo tipo selvagem. As suposições por trás de um resultado (p. ex. fase desconhecida) são mostradas',
         'feat_linkage' => 'Genética de ligação (novo na v7.0)',
-        'feat_linkage_1' => 'Loci ligados ao Z: taxas de recombinação para cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Ligação autossômica: taxa de recombinação para dark-parblue (14%)',
+        'feat_linkage_1' => 'Loci ligados ao Z: taxas de recombinação para cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Ligação autossômica: taxa de recombinação para dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Inferência de fase (cis/trans): estima a fase de ligação a partir do pedigree (probabilidade de cada disposição a partir dos gametas do pai e das taxas de recombinação, do Z da mãe e da prole)',
         'feat_linkage_4' => 'Planejador com ligação: explora rotas de criação considerando a fase cis/trans',
         'feat_linkage_5' => 'Entrada da fase: quando dois ou mais loci ligados são heterozigotos, escolha no cadastro a disposição nos cromossomos (cis/trans). Se ficar desconhecida, o planejador mostra a média e o intervalo',
@@ -1685,12 +1687,12 @@ const README_LANG = [
         'footer_license' => '@license CC BY-NC-SA 4.0 | Uso comercial requer consulta. | Uso por ONGs e ensino é bem-vindo.',
         'footer_quote' => '"A instituição abandonou a responsabilidade. O que está fora dela a cumpre."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
-        'inbreeding_threshold_patterns' => 'Acasalamentos que resultam em F=12,5%:',
+        'inbreeding_threshold_patterns' => 'Acasalamentos que resultam em F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Meios-irmãos (um dos pais em comum)',
         'inbreeding_threshold_pattern_2' => 'Avô/avó × neto/neta',
         'inbreeding_threshold_pattern_3' => 'Tio/tia × sobrinho/sobrinha',
-        'inbreeding_threshold_risk' => 'Risco genético a 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% significa que, em cada locus de um filhote, há uma <strong>probabilidade de 12,5% de que os dois alelos sejam cópias de um mesmo alelo ancestral</strong> (não equivale a 12,5% a mais de homozigose). Por isso, alelos recessivos prejudiciais ocultos nos pais têm mais chance de se expressar do que em um casal sem parentesco:',
+        'inbreeding_threshold_risk' => 'Risco genético a {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% significa que, em cada locus de um filhote, há uma <strong>probabilidade de {F_LIMIT}% de que os dois alelos sejam cópias de um mesmo alelo ancestral</strong> (não equivale a {F_LIMIT}% a mais de homozigose). Por isso, alelos recessivos prejudiciais ocultos nos pais têm mais chance de se expressar do que em um casal sem parentesco:',
         'inbreeding_threshold_risk_1' => 'Taxa de eclosão reduzida (queda de 5–15% relatada)',
         'inbreeding_threshold_risk_2' => 'Menor sobrevivência dos filhotes',
         'inbreeding_threshold_risk_3' => 'Sistema imunológico enfraquecido',
@@ -1726,7 +1728,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% aanbevolen',
         'inbreeding_threshold_zoo' => 'Fokprogramma\'s van dierentuinen',
         'inbreeding_threshold_zoo_val' => '≤3% ideaal',
-        'inbreeding_threshold_conclusion' => '<strong>Conclusie:</strong> 12,5% vertegenwoordigt het niveau waar "een enkel voorval misschien niet fataal is, maar herhaalde blootstelling zeker problemen zal opstapelen." Deze drempel is wetenschappelijk gerechtvaardigd voor verantwoord fokken.',
+        'inbreeding_threshold_conclusion' => '<strong>Conclusie:</strong> {F_LIMIT}% vertegenwoordigt het niveau waar "een enkel voorval misschien niet fataal is, maar herhaalde blootstelling zeker problemen zal opstapelen." Deze drempel is wetenschappelijk gerechtvaardigd voor verantwoord fokken.',
 
         // v7.3.x Nieuwe Functies
         'new_features' => 'Nieuwe Functies v7.3.x',
@@ -1745,8 +1747,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Inferentielogica',
         'logic_intro' => 'Hoe de resultaten berekend worden en hoe je ze leest. Volledige formules en voorbeelden staan in README.md en genetics_summary.txt.',
-        'logic_recomb_h' => 'Koppeling: recombinatiepercentages (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'De bron (Van den Abeele, Lovebirds Compendium, 2016, p. 231, 294) geeft vier percentages: cin–ino 3%, ino–op 30%, cin–op 33% en dark–blue 14%, en zegt dat cinnamon en opaline het verst uit elkaar liggen op het Z-chromosoom. Slechts één reeks gametenverhoudingen voldoet aan alle drie de Z-percentages; daarin is de dubbele crossing-over <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (dit volgt uit de drie percentages; het is geen directe telling van dubbele crossing-overs).',
+        'logic_recomb_h' => 'Koppeling: recombinatiepercentages (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'De bron (Van den Abeele, Lovebirds Compendium, 2016, p. 231, 294) geeft vier percentages: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% en dark–blue {REC_DARK_PB}%, en zegt dat cinnamon en opaline het verst uit elkaar liggen op het Z-chromosoom. Slechts één reeks gametenverhoudingen voldoet aan alle drie de Z-percentages; daarin is de dubbele crossing-over <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (dit volgt uit de drie percentages; het is geen directe telling van dubbele crossing-overs).',
         'logic_family_h' => 'Familie-analyse',
         'logic_family_1' => 'Per locus worden alle toewijzingen van genotypen aan alle vogels van de stamboom geteld (gewogen naar Mendeliaanse overerving en overeenstemming met de waarnemingen); zo krijgt elk genotype zijn exacte kans, genormaliseerd naar 100%.',
         'logic_family_2' => 'Geslachtsgebonden: een dochter krijgt de Z van haar vader. Een zoon van een moeder die het kenmerk toont, draagt altijd haar allel.',
@@ -1773,7 +1775,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis-genetica-calculator — ALBS-klassen / internationale namen',
-        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt 14 loci en 380 kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in 11 talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
+        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt {LOCI} loci en {COLOURS} kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in {LANGS} talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
         'features' => 'Functies',
         'feat_db' => 'Vogelbeheer',
         'feat_db_1' => 'Vogeldatabase: centraal beheer van naam, geslacht, geboortedatum, lijn en genotype (een locus kan als onbekend worden vastgelegd; dan wordt de kleur vastgelegd)',
@@ -1792,11 +1794,11 @@ const README_LANG = [
         'feat_path_2' => 'Schatting van generaties: het minimum aantal generaties binnen dit plansjabloon (één mutatie tegelijk). Bij twee of meer mutaties worden de volgorde en de verdeling over de geslachten vergeleken met de echte nakomelingenberekening',
         'feat_calc' => 'Nakomelingencalculator',
         'feat_calc_1' => 'Voorspelling van nakomelingen: berekent de kansen op fenotypen uit de genotypen van de ouders. Elk resultaat kan als vogel worden vastgelegd (loci die de kleur niet laat zien, blijven onbekend)',
-        'feat_calc_2' => '14 loci: alle combinaties van loci worden gedekt',
+        'feat_calc_2' => '{LOCI} loci: alle combinaties van loci worden gedekt',
         'feat_calc_3' => 'Geslachtsgebonden berekening: vererving via het Z-chromosoom (split bij de man, hemizygoot bij de pop). Onmogelijke invoer (een splitpop, een niet-gedefinieerde kleur …) is een fout en wordt nooit vervangen door wildkleur. De aannames achter een resultaat (bijv. onbekende fase) worden getoond',
         'feat_linkage' => 'Koppelingsgenetica (nieuw in v7.0)',
-        'feat_linkage_1' => 'Z-gekoppelde loci: recombinatiepercentages voor cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Autosomale koppeling: recombinatiepercentage voor dark-parblue (14%)',
+        'feat_linkage_1' => 'Z-gekoppelde loci: recombinatiepercentages voor cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Autosomale koppeling: recombinatiepercentage voor dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Fase (cis/trans) afleiden: schat de koppelingsfase uit stamboomgegevens (kans op elke rangschikking uit de gameten van de vader met de recombinatiepercentages, de Z van de moeder en de nakomelingen)',
         'feat_linkage_4' => 'Planner met koppeling: verkenning van kweekroutes rekening houdend met de cis/trans-fase',
         'feat_linkage_5' => 'Fase invoeren: als twee of meer gekoppelde loci heterozygoot zijn, kiest u bij de registratie hun ligging op de chromosomen (cis/trans). Blijft die onbekend, dan toont de planner het gemiddelde en het bereik',
@@ -1868,13 +1870,13 @@ const README_LANG = [
         'footer_license' => '@license CC BY-NC-SA 4.0 | Commercieel gebruik alleen na overleg. | Gebruik door non-profit en onderwijs welkom.',
         'footer_quote' => '"De instelling liet haar verantwoordelijkheid varen. Wat buiten de instelling staat, neemt haar op."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
-        'inbreeding_threshold' => 'Waarom de grens van 12,5%?',
-        'inbreeding_threshold_patterns' => 'Paringen die F=12,5% opleveren:',
+        'inbreeding_threshold' => 'Waarom de grens van {F_LIMIT}%?',
+        'inbreeding_threshold_patterns' => 'Paringen die F={F_LIMIT}% opleveren:',
         'inbreeding_threshold_pattern_1' => 'Halfbroer × halfzus (één gemeenschappelijke ouder)',
         'inbreeding_threshold_pattern_2' => 'Grootouder × kleinkind',
         'inbreeding_threshold_pattern_3' => 'Oom/tante × neef/nicht',
-        'inbreeding_threshold_risk' => 'Genetisch risico bij 12,5%:',
-        'inbreeding_threshold_risk_desc' => 'F=12,5% betekent dat op elk locus van een jong een <strong>kans van 12,5% bestaat dat beide allelen kopieën zijn van één en hetzelfde allel van een voorouder</strong> (dat is niet hetzelfde als 12,5% meer homozygotie). Schadelijke recessieve allelen die bij de ouders verborgen zijn, komen daardoor eerder tot uiting dan bij een niet-verwant paar:',
+        'inbreeding_threshold_risk' => 'Genetisch risico bij {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'F={F_LIMIT}% betekent dat op elk locus van een jong een <strong>kans van {F_LIMIT}% bestaat dat beide allelen kopieën zijn van één en hetzelfde allel van een voorouder</strong> (dat is niet hetzelfde als {F_LIMIT}% meer homozygotie). Schadelijke recessieve allelen die bij de ouders verborgen zijn, komen daardoor eerder tot uiting dan bij een niet-verwant paar:',
         'inbreeding_threshold_risk_1' => 'Lager uitkomstpercentage (daling van 5–15% gemeld)',
         'inbreeding_threshold_risk_2' => 'Lagere overleving van de jongen',
         'inbreeding_threshold_risk_3' => 'Verzwakt immuunsysteem',
@@ -1916,7 +1918,7 @@ const README_LANG = [
         'inbreeding_threshold_wildlife_val' => '≤6% inirerekomenda',
         'inbreeding_threshold_zoo' => 'Mga programa ng pagpapalahi sa zoo',
         'inbreeding_threshold_zoo_val' => '≤3% ideal',
-        'inbreeding_threshold_conclusion' => '<strong>Konklusyon:</strong> Ang 12.5% ay kumakatawan sa antas kung saan "ang isang pangyayari ay maaaring hindi nakamamatay, ngunit ang paulit-ulit na pagkakalantad ay tiyak na magpapaipon ng mga problema." Ang threshold na ito ay may scientific na batayan para sa responsableng pagpapalahi.',
+        'inbreeding_threshold_conclusion' => '<strong>Konklusyon:</strong> Ang {F_LIMIT}% ay kumakatawan sa antas kung saan "ang isang pangyayari ay maaaring hindi nakamamatay, ngunit ang paulit-ulit na pagkakalantad ay tiyak na magpapaipon ng mga problema." Ang threshold na ito ay may scientific na batayan para sa responsableng pagpapalahi.',
 
         // v7.3.x New Features
         'new_features' => 'Mga Bagong Tampok v7.3.x',
@@ -1935,8 +1937,8 @@ const README_LANG = [
         // 推定ロジック（v7.3）
         'logic' => 'Lohika ng Pagtantiya',
         'logic_intro' => 'Paano kinukuwenta ang mga resulta at paano basahin ang mga ito. Ang buong pormula at halimbawa ay nasa README.md at genetics_summary.txt.',
-        'logic_recomb_h' => 'Linkage: mga rate ng recombination (cin–ino 3%, ino–op 30%, cin–op 33%)',
-        'logic_recomb' => 'Nagbibigay ang sanggunian (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) ng apat na rate: cin–ino 3%, ino–op 30%, cin–op 33% at dark–blue 14%, at sinasabing ang cinnamon at opaline ang pinakamagkalayo sa Z chromosome. Iisang hanay ng ratio ng gamete lang ang tumutugon sa lahat ng tatlong rate sa Z; doon, ang double crossover ay <code>(0.03 + 0.30 − 0.33) ÷ 2 = 0</code> (bunga ito ng tatlong rate; hindi ito direktang bilang ng mga double crossover).',
+        'logic_recomb_h' => 'Linkage: mga rate ng recombination (cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}%)',
+        'logic_recomb' => 'Nagbibigay ang sanggunian (Van den Abeele, Lovebirds Compendium, 2016, pp. 231, 294) ng apat na rate: cin–ino {REC_CIN_INO}%, ino–op {REC_INO_OP}%, cin–op {REC_CIN_OP}% at dark–blue {REC_DARK_PB}%, at sinasabing ang cinnamon at opaline ang pinakamagkalayo sa Z chromosome. Iisang hanay ng ratio ng gamete lang ang tumutugon sa lahat ng tatlong rate sa Z; doon, ang double crossover ay <code>({RF_CIN_INO} + {RF_INO_OP} − {RF_CIN_OP}) ÷ 2 = {RF_DOUBLE}</code> (bunga ito ng tatlong rate; hindi ito direktang bilang ng mga double crossover).',
         'logic_family_h' => 'Pagtantiya mula sa pamilya',
         'logic_family_1' => 'Sa bawat locus, binibilang ang lahat ng pagtatalaga ng genotype sa lahat ng ibon sa pedigree (tinitimbang ayon sa pagmamana ni Mendel at sa pagtugma sa mga obserbasyon), kaya bawat genotype ay may eksaktong probabilidad, na ginagawang 100% ang kabuuan.',
         'logic_family_2' => 'Sex-linked: tinatanggap ng anak na babae ang Z ng ama. Ang anak na lalaki ng inang nagpapakita ng katangian ay laging may allele ng ina.',
@@ -1963,7 +1965,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => 'Gene-Forge v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — Mga Klase ng ALBS / Pandaigdigang Pangalan',
-        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa 14 na locus at 380 na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa 11 wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
+        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa {LOCI} na locus at {COLOURS} na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa {LANGS} wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
         'features' => 'Mga Tampok',
         'feat_db' => 'Pamamahala ng Ibon',
         'feat_db_1' => 'Database ng Ibon: Sentralisadong pamamahala ng pangalan, kasarian, petsa ng kapanganakan, lahi at genotype (maaaring itala ang isang locus bilang hindi alam; itatala naman ang kulay)',
@@ -1982,11 +1984,11 @@ const README_LANG = [
         'feat_path_2' => 'Tantiya ng Henerasyon: Pinakamababang bilang ng henerasyon sa loob ng template ng planong ito (isang mutation sa bawat pagkakataon). Para sa dalawa o higit pang mutation, inihahambing ang pagkakasunod-sunod at ang pagtatakda ng kasarian sa totoong kalkulasyon ng supling',
         'feat_calc' => 'Kalkulador ng Supling',
         'feat_calc_1' => 'Paghula sa Supling: Kinakalkula ang probabilidad ng phenotype mula sa genotype ng mga magulang. Maaaring irehistro bilang ibon ang bawat resulta (hindi alam ang mga locus na hindi makikita sa kulay)',
-        'feat_calc_2' => 'Suporta sa 14 na Locus: Saklaw ang lahat ng kombinasyon ng locus',
+        'feat_calc_2' => 'Suporta sa {LOCI} na Locus: Saklaw ang lahat ng kombinasyon ng locus',
         'feat_calc_3' => 'Kalkulasyong Sex-Linked: Pagmamana sa Z chromosome (split ang lalaki, hemizygous ang babae). Ang imposibleng input (babaeng split, kulay na hindi tinukoy, …) ay error at hindi kailanman pinapalitan ng wild type. Ipinapakita ang mga palagay sa likod ng resulta (hal. hindi alam na phase)',
         'feat_linkage' => 'Linkage Genetics (Bago sa v7.0)',
-        'feat_linkage_1' => 'Mga Locus sa Z: Recombination rate para sa cinnamon-ino (3%), ino-opaline (30%), cinnamon-opaline (33%)',
-        'feat_linkage_2' => 'Autosomal na Linkage: Recombination rate para sa dark-parblue (14%)',
+        'feat_linkage_1' => 'Mga Locus sa Z: Recombination rate para sa cinnamon-ino ({REC_CIN_INO}%), ino-opaline ({REC_INO_OP}%), cinnamon-opaline ({REC_CIN_OP}%)',
+        'feat_linkage_2' => 'Autosomal na Linkage: Recombination rate para sa dark-parblue ({REC_DARK_PB}%)',
         'feat_linkage_3' => 'Paghinuha ng Phase (Cis/Trans): Tinatantiya ang linkage phase mula sa impormasyon ng pedigree (probabilidad ng bawat ayos mula sa gamete ng ama at recombination rate, sa Z ng ina, at sa mga supling)',
         'feat_linkage_4' => 'Planner na May Linkage: Paggalugad ng ruta ng pagpapalahi na isinasaalang-alang ang Cis/Trans phase',
         'feat_linkage_5' => 'Paglalagay ng phase: kapag dalawa o higit pang magkaugnay na locus ang heterozygous, piliin ang ayos nila sa mga chromosome (cis/trans) sa pagrerehistro. Kung iiwanang hindi alam, ipinapakita ng planner ang average at ang saklaw',
@@ -2058,13 +2060,13 @@ const README_LANG = [
         'footer_license' => '@license CC BY-NC-SA 4.0 | Kailangan ng konsultasyon para sa komersiyal na paggamit. | Malugod ang paggamit ng NPO/edukasyon.',
         'footer_quote' => '"Tinalikuran ng institusyon ang pananagutan. Ang nasa labas ng institusyon ang tumutupad nito."',
         'footer_project' => 'Extra-Institutional Civilization / Kanarazu Project',
-        'inbreeding_threshold' => 'Bakit 12.5% ang Hangganan?',
-        'inbreeding_threshold_patterns' => 'Mga pagpapares na nagbubunga ng F=12.5%:',
+        'inbreeding_threshold' => 'Bakit {F_LIMIT}% ang Hangganan?',
+        'inbreeding_threshold_patterns' => 'Mga pagpapares na nagbubunga ng F={F_LIMIT}%:',
         'inbreeding_threshold_pattern_1' => 'Magkapatid sa isang magulang',
         'inbreeding_threshold_pattern_2' => 'Lolo/Lola × Apo',
         'inbreeding_threshold_pattern_3' => 'Tiyo/Tiya × Pamangkin',
-        'inbreeding_threshold_risk' => 'Panganib na genetiko sa 12.5%:',
-        'inbreeding_threshold_risk_desc' => 'Ang F=12.5% ay nangangahulugang sa bawat locus ng inakay, may <strong>12.5% na probabilidad na ang dalawang allele nito ay kopya ng iisang allele ng ninuno</strong> (hindi ito katumbas ng 12.5% na dagdag na homozygosity). Kaya mas madaling lumabas ang mga mapaminsalang recessive na allele na nakatago sa mga magulang kaysa sa pares na hindi magkamag-anak:',
+        'inbreeding_threshold_risk' => 'Panganib na genetiko sa {F_LIMIT}%:',
+        'inbreeding_threshold_risk_desc' => 'Ang F={F_LIMIT}% ay nangangahulugang sa bawat locus ng inakay, may <strong>{F_LIMIT}% na probabilidad na ang dalawang allele nito ay kopya ng iisang allele ng ninuno</strong> (hindi ito katumbas ng {F_LIMIT}% na dagdag na homozygosity). Kaya mas madaling lumabas ang mga mapaminsalang recessive na allele na nakatago sa mga magulang kaysa sa pares na hindi magkamag-anak:',
         'inbreeding_threshold_risk_1' => 'Mas mababang hatch rate (iniulat na 5–15% na pagbaba)',
         'inbreeding_threshold_risk_2' => 'Mas mababang pagkabuhay ng inakay',
         'inbreeding_threshold_risk_3' => 'Humihinang immune system',

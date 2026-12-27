@@ -7,19 +7,8 @@
 // ========================================
 // 多言語サポート
 // ========================================
-// Note: LANG (language code string like 'ja') is defined in index.php
-// T_DICT holds the translation dictionary
-let T_DICT = {};
-
-function initLang(dict) {
-    T_DICT = dict || {};
-    // Also ensure window.T is set for compatibility
-    if (!window.T) window.T = T_DICT;
-
-}
-
 function t(key) {
-    return T_DICT[key] || window.T?.[key] || key;
+    return uiText(key);
 }
 
 /**
@@ -1148,7 +1137,7 @@ async function checkPairingHealth() {
     }
     
     if (!sireId || !damId) {
-        resultEl.innerHTML = '<div class="warning-box">' + (T.select_both_parents || 'Please select both sire and dam') + '</div>';
+        resultEl.innerHTML = '<div class="warning-box">' + uiText('select_both_parents') + '</div>';
         return;
     }
     
@@ -1156,7 +1145,7 @@ async function checkPairingHealth() {
     const dam = BirdDB.getBird(damId);
     
     if (!sire || !dam) {
-        resultEl.innerHTML = '<div class="warning-box">' + (T.bird_not_found || 'Bird not found') + '</div>';
+        resultEl.innerHTML = '<div class="warning-box">' + uiText('bird_not_found') + '</div>';
         return;
     }
     
@@ -1178,12 +1167,12 @@ async function checkPairingHealth() {
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
     html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t('health_no_record')) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
     if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
-    html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + (T.inbreeding_coefficient || 'Inbreeding Coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
+    html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + uiText('inbreeding_coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
     html += `<div class="notation-f" style="font-size:.8rem;color:#a5b0bb;">${escapeHtml(t('notation_f'))}</div>`;
     if (unrecorded.length) html += `<div id="healthUnrecorded" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('health_unrecorded').replace('{names}', () => unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')))}</div>`;
     
     if (evaluation.blocks && evaluation.blocks.length > 0) {
-        html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + (T.risk_critical || 'Breeding Prohibited') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
+        html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + uiText('risk_critical') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.blocks.forEach(function(b) {
             html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + b.detail + '<br>→ ' + escapeHtml(b.action) + '</span></li>';
         });
@@ -1199,7 +1188,7 @@ async function checkPairingHealth() {
     });
 
     if ((!evaluation.blocks || evaluation.blocks.length === 0) && (!evaluation.warnings || evaluation.warnings.length === 0) && (!evaluation.risks || evaluation.risks.length === 0)) {
-        if (!assumed) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + (T.low_health_risk || 'No health issues detected') + '</div>';
+        if (!assumed) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + uiText('low_health_risk') + '</div>';
     }
     
     html += '</div>';

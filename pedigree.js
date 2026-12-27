@@ -45,17 +45,6 @@ const PedigreeGenerator = {
         return locusKey;
     },
     
-    /**
-     * 座位が伴性遺伝かどうか
-     */
-    isSexLinked(locusKey) {
-        const data = this.data();
-        if (data) return data.sexLinked.includes(locusKey);
-        if (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locusKey]) {
-            return LOCI_MASTER[locusKey].sex_linked === true;
-        }
-        return false;
-    },
     
     /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
     symbolKey(genotypes, labels, lang) {
@@ -122,17 +111,17 @@ const PedigreeGenerator = {
     formatConfidenceDisplay(confidence, source) {
         const T = window.T || {};
         if (source === 'phenotype') {
-            if (confidence === 50) return T.two_possible || 'One of two';
-            return T.confirmed_phenotype || '✓ Confirmed (phenotype)';
+            if (confidence === 50) return uiText('two_possible');
+            return uiText('confirmed_phenotype');
         }
         if (confidence === 100) {
-            return T.confirmed || '✓ Confirmed';
+            return uiText('confirmed');
         }
-        if (source === 'manual') return T.cert_recorded || 'As recorded (not verified)';   // 記録の写し。割合ではないので、数字は出さない
+        if (source === 'manual') return uiText('cert_recorded');   // 記録の写し。割合ではないので、数字は出さない
         if (confidence > 0) {
             return `${confidence}%`;
         }
-        return T.unknown || '? Unknown';
+        return uiText('unknown');
     },
 
     // ========================================
@@ -427,14 +416,6 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
     // 出力メソッド
     // ========================================
 
-    openInNewWindow(birdId, options = {}) {
-        const html = this.generateHTML(birdId, options);
-        if (!html) return;
-        const win = window.open('', '_blank');
-        win.document.write(html);
-        win.document.close();
-    },
-
     print(birdId, options = {}) {
         const html = this.generateHTML(birdId, options);
         if (!html) return;
@@ -462,24 +443,3 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
         saveFile(blob, `pedigree_${bird.code || bird.id}.html`);
     }
 };
-
-// グローバル関数（後方互換）
-function renderPedigree(birdId, generations = 3) {
-    PedigreeGenerator.openInNewWindow(birdId, { generations });
-}
-
-function printPedigree() {
-    const birdId = document.getElementById('pedigreePreview')?.dataset?.birdId;
-    if (birdId) {
-        const gen = document.querySelector('input[name="pedigreeGen"]:checked')?.value || 3;
-        PedigreeGenerator.print(birdId, { generations: parseInt(gen) });
-    }
-}
-
-function downloadPedigreeHTML() {
-    const birdId = document.getElementById('pedigreePreview')?.dataset?.birdId;
-    if (birdId) {
-        const gen = document.querySelector('input[name="pedigreeGen"]:checked')?.value || 3;
-        PedigreeGenerator.downloadHTML(birdId, { generations: parseInt(gen) });
-    }
-}

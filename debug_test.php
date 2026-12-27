@@ -4038,8 +4038,6 @@ if ($runTests) {
         $has = fn(string $text, float $n) => (bool)preg_match('/(?<![\d.,])' . str_replace('.', '[.,]', (string)$n) . '\s*%/u', $text);
         $bad = [];
         foreach ($dict as $lang => $d) {
-            if (!$has($d['phase_z_cis_tip'], $cis)) $bad[] = "$lang phase_z_cis_tip (expected {$cis}%)";
-            if (!$has($d['phase_z_trans_tip'], $trans)) $bad[] = "$lang phase_z_trans_tip (expected {$trans}%)";
             if (!$has($d['pf_slr_result'], $slr) || !$has($d['pf_slr_result'], 100.0)) $bad[] = "$lang pf_slr_result (expected {$slr}% of daughters)";
         }
         $ok = $cis === 48.5 && $trans === 1.5 && $slr === 0.0 && !$bad;
@@ -4869,6 +4867,29 @@ if ($runTests) {
             '定義に無い羽色だけ、名前を添える' => (fn($a, $b) => $a['observed']['baseColor'] === '' && ($a['name'] ?? null) !== null && $a['name'] === (new BirdRecord(['sex' => 'male'] + $a))->view()['name'] && $b['observed']['baseColor'] === 'aqua' && !isset($b['name']))(
                 $form('male', ['parblue' => 'aqaq', 'edged' => 'eded', 'dilute' => 'dildil', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'))->answer([], [], $kin), $form('male', ['parblue' => 'aqaq'] + $wild('male'))->answer([], [], $kin)),
             '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
+        ]);
+    });
+    $reg('Colour definitions agree with the colour rules: eye colour and tier follow from the genotype', function () use ($bad) {
+        $named = new ReflectionMethod('AgapornisLoci', 'generateColorName'); $named->setAccessible(true); $eye = $tier = [];
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+            if ($named->invoke(null, $def['genotype'] ?? [])['eye'] !== $def['eye']) $eye[] = $key;
+            // Tier 2 は、パーブルー・ダーク・バイオレットのほかに2つ以上の変異を組み合わせた色（バイオレットとの組み合わせも含む）
+            if (!in_array($def['tier'] ?? 1, [1, 2], true) || (strpos($def['category'], 'tier2_') === 0 && ($def['tier'] ?? 1) !== 2)) $tier[] = $key;
+        }
+        return $bad(['目の色' => $eye === [], '段' => $tier === [], '選べる目の色' => array_diff(array_column(AgapornisLoci::COLOR_DEFINITIONS, 'eye'), AgapornisLoci::EYE_COLOURS) === []]);
+    });
+    $reg('Text facts: the numbers in the dictionaries come from the rules (11 languages)', function () use ($bad) {
+        require_once 'lang.php'; require_once 'readme_lang.php';
+        $facts = AgapornisLoci::textFacts('en'); $de = AgapornisLoci::textFacts('de'); $r = AgapornisLoci::RECOMBINATION_RATES; $left = []; $source = implode('', array_map('file_get_contents', array_merge(glob(__DIR__ . '/lang*.php'), [__DIR__ . '/readme_lang.php'])));
+        foreach ($GLOBALS['translations'] as $lang => $dict) foreach ($dict as $k => $v) if (preg_match('/\{[A-Z][A-Z_]+\}/', $v)) $left[] = "$lang $k";
+        foreach (README_LANG as $lang => $dict) foreach ($dict as $k => $v) if (preg_match('/\{[A-Z][A-Z_]+\}/', strtr($v, AgapornisLoci::textFacts($lang) + ['{LANGS}' => '11']))) $left[] = "readme $lang $k";
+        return $bad([
+            '差し込まれていない印: ' . implode(', ', array_slice($left, 0, 5)) => $left === [],
+            '正本の数字' => $facts['{REC_CIN_INO}'] === '3' && $facts['{REC_CIN_OP}'] === '33' && $facts['{REC_DARK_PB}'] === '14' && $facts['{REC_DOUBLE}'] === '0' && $facts['{RF_INO_OP}'] === '0.30'
+                && (float)$facts['{F_LIMIT}'] === 100 * AgapornisLoci::HEALTH_RULES['inbreeding']['high'] && $facts['{GEN_INO}'] === '2' && $facts['{GEN_PALLID}'] === '2' && $facts['{GEN_GENERAL}'] === '4'
+                && $facts['{SHOWN_MIN}'] === '0.01' && $facts['{COLOURS_MAX}'] === '90,000' && $facts['{COLOURS}'] === (string)count(AgapornisLoci::COLOR_DEFINITIONS) && $facts['{LOCI}'] === (string)count(AgapornisLoci::LOCI) && $facts['{RF_DOUBLE}'] === '0',
+            '使われていない印: ' . implode(' ', $idle = array_filter(array_keys($facts), fn($m) => strpos($source, $m) === false)) => $idle === [],
+            '言語の書き方' => $de['{F_LIMIT}'] === '12,5' && $de['{COLOURS_MAX}'] === '90.000' && $de['{REC_INO_OP}'] === '30' && AgapornisLoci::textFacts('fr')['{COLOURS_MAX}'] === "90\u{a0}000",
         ]);
     });
     $reg('One rule for an undeclared dark factor, and one for the eye colour of an undefined colour', function () use ($bad) {

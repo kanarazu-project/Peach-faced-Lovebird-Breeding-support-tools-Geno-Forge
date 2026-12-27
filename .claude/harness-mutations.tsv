@@ -132,7 +132,7 @@ hm-ui-toast-cover	C25	bash scripts/browser-test --index	style.css	    bottom: 6.
 hm-ui-target-name	C25	bash scripts/browser-test --index	family.js	        if (this.targetPosition) document.getElementById('targetDisplay')	        if (false) document.getElementById('targetDisplay')	推定対象の名前
 hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	this._ancestorsOpen[side] ?? (	(	祖先の開け閉めを保つ
 hm-ui-field-names	C25	bash scripts/browser-test --index	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
-hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && !this.restoreAfterInference	if (!this.restoreAfterInference	再読み込みで家系図が消える
+hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && this.demoMode && this.isDataEmpty()	if (this.demoMode && this.isDataEmpty()	再読み込みで家系図が消える
 hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
 hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
@@ -240,7 +240,7 @@ hm-ui-map-name	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.
 hm-ui-map-held	C25	bash scripts/browser-test --flow '保存容量'	family.js	            this._held[mode] = work;\n		作業が消える
 hm-ui-infer-mode	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.js	!this.canUseGeneticEstimation() || asked !==	asked !==	推論の結果が出る
 hm-ui-keep-filter	C25	bash scripts/browser-test --flow '家系図の矛盾'	app.js	'plannerTarget', 'birdSearch',	'plannerTarget',	検索と絞り込みが外れる
-hm-ui-cert-percent	C25	bash scripts/browser-test --flow '血統書・印刷'	pedigree.js	if (source === 'manual') return T.cert_recorded	if (source === '') return T.cert_recorded	割合で出す
+hm-ui-cert-percent	C25	bash scripts/browser-test --flow '血統書・印刷'	pedigree.js	if (source === 'manual') return uiText('cert_recorded')	if (source === '') return uiText('cert_recorded')	割合で出す
 hm-ui-cert-focus	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	if (!reopened) focusModal(modal);	focusModal(modal);	フォーカスが欄から離れる
 hm-ui-wait-tab	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	{ formOpened++; currentPedigreeBirdId = null; }	{}	前の画面の窓が開く
 hm-ui-forced-colors	C25	bash scripts/browser-test --flow '血統書・印刷'	style.css	@media (forced-colors: active)	@media (forced-colors: zz)	「いまここ」が見分けられない
@@ -251,7 +251,7 @@ hm-ui-sex-restore	C25	bash scripts/browser-test --flow '性別の変更と'	app.
 hm-ui-no-reason	C25	bash scripts/browser-test --flow '記号の見方'	index.php	<?php elseif ($rec !== null): ?>	<?php elseif (false): ?>	理由が出ない
 hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php	$percent(2 * $prob),	$percent($prob),	割合の分母が分からない
 hm-ui-notation-family	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML)	''	推論の結果に、記号の見方が無い
-hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}	return `⛔ ${this._t('health_danger', 'Danger')}	3世代続けても
+hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${uiText('risk_critical')}	return `⛔ ${uiText('risk_high')}	3世代続けても
 hm-ui-cert-symbols	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	flatMap(g => g.split('/')))].filter(a => symbols[a])	flatMap(g => g.split('/')))].filter(a => false)	血統書の記号に、読み方が無い
 hm-ui-no-announce	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	            this.changed();\n	            this._revision = (this._revision || 0) + 1;\n	個体を足したのに、画面が古い
 hm-ui-announce-each	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	if (this._announcing) return;		描き直しが1回にまとまらない
@@ -283,3 +283,9 @@ hm-read-order	C16	bash scripts/php-test	genetics.php	            else return $v;
 hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => $this->phaseOpen(),	'phaseOpen' => array_filter($this->phaseOpen(), fn() => ($this->genotype['phase_known'] ?? null) === false),	相の決まっていない組
 hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	index.php	BirdDB.view(bird, updatePhaseUI)?.phaseOpen.includes('Z_linked')	bird.genotype.phase_known === false	相の決まっていない父を選んでも
 hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが
+hm-text-number	C25	bash scripts/doc-check	readme_lang.php	'feat_calc_2' => '{LOCI}座位対応	'feat_calc_2' => '14座位対応	説明文に数字が手書きされている
+hm-text-unused	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en = [ 'bp_never_used' => 'x',	使われていない項目がある
+hm-text-facts	C25	bash scripts/php-test	genetics.php	'REC_CIN_OP' => $percent($co)	'REC_CIN_OP' => $percent($io)	Text facts
+hm-text-languages	C25	bash scripts/js-check	pedigree.js	LABEL_LANGS: ['ja', 'en', 'de',	LABEL_LANGS: ['ja', 'en', 'dk',	血統書 の言語が辞書と違う
+hm-text-demo	C25	bash scripts/js-check	readme_lang.php	'feat_db_2' => '72羽デモデータ	'feat_db_2' => '70羽デモデータ	デモの羽数が、実際
+hm-definition-eye	C25	bash scripts/php-test	genetics.php	'eyeDefault' => 'black',	'eyeDefault' => 'plum',	Colour definitions agree

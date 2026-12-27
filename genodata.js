@@ -7,9 +7,19 @@
  * - index.php がそれを GENOTYPE_DATA として注入し、このファイルは表を引くだけ
  * - 遺伝子型の文字列・規則をこのファイルに書かない（scripts/ssot-literal-check が検査する）
  */
+/** 画面の文（lang.php の辞書 T が正本。訳が無いときの文をここやほかのファイルに書かない）。{名前} に values を差し込む */
+function uiText(key, values = {}) {
+    return Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), window.T?.[key] || key);
+}
+
 const GenoData = {
     data() {
         return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA : null;
+    },
+
+    /** 祖先14か所の位置（genetics.php の FamilyEstimatorV3::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
+    ancestors() {
+        return this.data().ancestors;
     },
 
     /** 健康と近交の規則（genetics.php の AgapornisLoci::HEALTH_RULES） */

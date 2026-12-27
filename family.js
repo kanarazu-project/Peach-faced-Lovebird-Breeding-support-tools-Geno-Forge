@@ -101,7 +101,7 @@ Object.entries({
     plan_mode: ["倫理計画モード", "Ethical planning mode", "Ethischer Planungsmodus", "Mode planification éthique", "Modalità pianificazione etica", "Modo planificación ética", "Modo planejamento ético", "Ethische planningsmodus", "Mode perencanaan etis", "โหมดวางแผนอย่างมีจริยธรรม", "Mode ng etikal na pagpaplano"],
     mode_toggle: ["押すとモードが替わります", "Press to switch mode", "Zum Umschalten drücken", "Appuyez pour changer de mode", "Premi per cambiare modalità", "Pulse para cambiar de modo", "Pressione para trocar de modo", "Druk om van modus te wisselen", "Tekan untuk mengganti mode", "กดเพื่อสลับโหมด", "Pindutin para magpalit ng mode"],
     fact_hint: ["遺伝推定は使えません。近親交配も記録できます", "No inference. Inbreeding can be recorded", "Keine Schätzung. Inzucht kann erfasst werden", "Sans inférence. La consanguinité peut être enregistrée", "Nessuna inferenza. La consanguineità è registrabile", "Sin inferencia. Se puede registrar la endogamia", "Sem inferência. A consanguinidade pode ser registrada", "Geen afleiding. Inteelt kan worden vastgelegd", "Tanpa inferensi. Inbreeding dapat dicatat", "อนุมานไม่ได้ แต่บันทึกการผสมเลือดชิดได้", "Walang inference. Maitatala ang inbreeding"],
-    plan_hint: ["遺伝推定が使えます。近交係数12.5%未満だけ", "Inference available. Inbreeding below 12.5% only", "Schätzung möglich. Nur Inzucht unter 12,5 %", "Inférence possible. Consanguinité inférieure à 12,5 % seulement", "Inferenza disponibile. Solo consanguineità sotto il 12,5%", "Inferencia disponible. Solo endogamia inferior al 12,5 %", "Inferência disponível. Só consanguinidade abaixo de 12,5%", "Afleiding mogelijk. Alleen inteelt onder 12,5%", "Inferensi tersedia. Hanya inbreeding di bawah 12,5%", "อนุมานได้ เฉพาะเลือดชิดต่ำกว่า 12.5%", "May inference. Inbreeding na mababa sa 12.5% lamang"],
+    plan_hint: ["遺伝推定が使えます。近交係数{f}%未満だけ", "Inference available. Inbreeding below {f}% only", "Schätzung möglich. Nur Inzucht unter {f} %", "Inférence possible. Consanguinité inférieure à {f} % seulement", "Inferenza disponibile. Solo consanguineità sotto il {f}%", "Inferencia disponible. Solo endogamia inferior al {f} %", "Inferência disponível. Só consanguinidade abaixo de {f}%", "Afleiding mogelijk. Alleen inteelt onder {f}%", "Inferensi tersedia. Hanya inbreeding di bawah {f}%", "อนุมานได้ เฉพาะเลือดชิดต่ำกว่า {f}%", "May inference. Inbreeding na mababa sa {f}% lamang"],
     fact_no_infer: ["事実モードでは遺伝推定は利用できません", "Inference is not available in fact mode", "Im Faktenmodus ist keine Schätzung möglich", "L'inférence n'est pas disponible en mode faits", "L'inferenza non è disponibile in modalità fatti", "La inferencia no está disponible en modo hechos", "A inferência não está disponível no modo fatos", "Afleiding is niet beschikbaar in feitenmodus", "Inferensi tidak tersedia dalam mode fakta", "โหมดข้อเท็จจริงใช้การอนุมานไม่ได้", "Walang inference sa fact mode"],
     block_absolute: ["絶対禁止", "Absolutely prohibited", "Strikt verboten", "Strictement interdit", "Assolutamente vietato", "Totalmente prohibido", "Totalmente proibido", "Absoluut verboden", "Dilarang mutlak", "ห้ามเด็ดขาด", "Mahigpit na ipinagbabawal"],
     block_ethics: ["倫理基準違反", "Ethics violation", "Verstoß gegen ethische Regeln", "Contraire aux règles éthiques", "Violazione etica", "Infracción ética", "Violação ética", "In strijd met ethische regels", "Melanggar standar etika", "ผิดเกณฑ์จริยธรรม", "Labag sa pamantayang etikal"],
@@ -147,11 +147,7 @@ function fmT(key) {
     if (FamilyMapI18n[key]) {
         return FamilyMapI18n[key][lang] || FamilyMapI18n[key].en;
     }
-    // Tオブジェクトにフォールバック
-    if (typeof T !== 'undefined' && T[key]) {
-        return T[key];
-    }
-    return key;
+    return uiText(key);
 }
 
 const FamilyMap = {
@@ -161,14 +157,7 @@ const FamilyMap = {
     readOnly: false,  // v7.3.18: Planner出力からの表示時は true
     currentDemoFamily: 'C',  // v7.3.22: 現在読み込んでいるデモ家系図 (A/B/C)
     FAMILY_MODES: { FACT: 'fact', PLAN: 'plan' },
-    data: {
-        name: '', savedAt: null,
-        sire: null, sire_sire: null, sire_dam: null,
-        sire_sire_sire: null, sire_sire_dam: null, sire_dam_sire: null, sire_dam_dam: null,
-        dam: null, dam_sire: null, dam_dam: null,
-        dam_sire_sire: null, dam_sire_dam: null, dam_dam_sire: null, dam_dam_dam: null,
-        offspring: [],
-    },
+    data: null,   // いまの家系図（emptyFamily の形）。このファイルの終わりで、空の家系図を入れる
     targetPosition: null,
 
     /**
@@ -268,35 +257,14 @@ const FamilyMap = {
     },
 
     get eyeColorOptions() {
-        return [{ value: 'black', label: T.eye_black }, { value: 'red', label: T.eye_red }, { value: 'plum', label: T.eye_plum }];
-    },
-
-    get melaninOptions() {
-        return [
-            { value: '', label: T.unknown },
-            { value: 'normal', label: T.normal },
-            { value: 'diluted', label: T.diluted },
-            { value: 'absent', label: T.absent },
-            { value: 'brown', label: T.brown },
-        ];
-    },
-
-    get patternOptions() {
-        return [
-            { value: '', label: T.unknown },
-            { value: 'normal', label: T.normal },
-            { value: 'opaline', label: T.opaline },
-            { value: 'pied', label: T.pied },
-        ];
+        return GenoData.data().eyes.map(eye => ({ value: eye, label: uiText('eye_' + eye) }));
     },
 
     init() {
         BirdDB.onChange(() => this.recordsChanged());
         BirdDB.onMode({ leave: () => this.leaveMode(), enter: () => this.enterMode() });
-        if (!this._restoreWork() && !this.restoreAfterInference(this.demoMode) && this.demoMode && this.isDataEmpty() && BirdDB.getAllBirds().length) this.loadDemoPedigree();
+        if (!this._restoreWork() && this.demoMode && this.isDataEmpty() && BirdDB.getAllBirds().length) this.loadDemoPedigree();
         this.renderUI();
-        this.loadSavedMaps();
-        this.bindEvents();
     },
 
     /** 作業中の家系図の控え { user: {...}, demo: {...} }。描くたびに残し、再読み込み・計算・言語の切り替え・モードの往復のあとに戻す */
@@ -360,40 +328,6 @@ const FamilyMap = {
      */
     isDataEmpty() {
         return !this.data.sire && !this.data.dam && (!this.data.offspring || this.data.offspring.length === 0);
-    },
-
-    /**
-     * v7.3.20: 推論後の状態を復元（モードが一致する場合のみ）
-     * @param {boolean} expectedDemoMode - 期待されるdemoMode
-     * @returns {boolean} 復元に成功したかどうか
-     */
-    restoreAfterInference(expectedDemoMode) {
-        let saved = null;
-        try { saved = localStorage.getItem('familyMapBeforeInfer'); } catch (e) { return false; }   // 保存を禁止しているブラウザ
-        if (saved) {
-            try {
-                const state = JSON.parse(saved);
-
-                // v7.3.20: モードが一致しない場合はキャッシュを無効化
-                const cachedDemoMode = state.demoMode || false;
-                if (cachedDemoMode !== expectedDemoMode) {
-                    console.log('[FamilyMap] Cache mode mismatch, ignoring cached state');
-                    localStorage.removeItem('familyMapBeforeInfer');
-                    return false;
-                }
-
-                this.data = state.data;
-                this.targetPosition = state.targetPosition;
-                this.familyMode = state.familyMode || 'plan';
-                localStorage.removeItem('familyMapBeforeInfer');
-                console.log('[FamilyMap] State restored from cache');
-                return true;
-            } catch (e) {
-                console.error('Failed to restore state:', e);
-                localStorage.removeItem('familyMapBeforeInfer');
-            }
-        }
-        return false;
     },
 
     /**
@@ -522,18 +456,16 @@ const FamilyMap = {
         try { return (await PairJudge.ask(sire, dam, this.familyMode)).validation; } catch (e) { return null; }
     },
 
+    /** 家系図の形: 名前・保存した日時・祖先の位置（GenoData.ancestors）・子。from にある値を入れ、無い位置は空 */
+    emptyFamily(from = {}) {
+        return { name: from.name || '', savedAt: from.savedAt || null, ...Object.fromEntries(GenoData.ancestors().map(p => [p, from[p] || null])), offspring: from.offspring || [] };
+    },
+
     /**
      * v7.3.20: 全データをクリア（モード切替時に使用）
      */
     clearAllData() {
-        this.data = {
-            name: '', savedAt: null,
-            sire: null, sire_sire: null, sire_dam: null,
-            sire_sire_sire: null, sire_sire_dam: null, sire_dam_sire: null, sire_dam_dam: null,
-            dam: null, dam_sire: null, dam_dam: null,
-            dam_sire_sire: null, dam_sire_dam: null, dam_dam_sire: null, dam_dam_dam: null,
-            offspring: [],
-        };
+        this.data = this.emptyFamily();
         this.targetPosition = null;
         this.readOnly = false;
         this._clean = null;
@@ -601,7 +533,7 @@ const FamilyMap = {
                 ${currentMapName && !this.demoMode ? `<div class="current-map-badge">📋 ${currentMapName}</div>` : ''}
                 <div class="family-mode-toggle">
                     <button type="button" class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${fmT('mode_toggle')}">${familyModeLabel}</button>
-                    <span class="mode-hint">${fmT(isFact ? 'fact_hint' : 'plan_hint')}</span>
+                    <span class="mode-hint">${fmT(isFact ? 'fact_hint' : 'plan_hint').replace('{f}', (100 * GenoData.health().inbreeding.high).toLocaleString(LANG))}</span>
                 </div>
             </div>
             <div class="fmap-toolbar">
@@ -1202,18 +1134,15 @@ const FamilyMap = {
     async clearAll() {
         const count = Object.values(this.data).flat().filter(b => b && typeof b === 'object').length;
         if (await customConfirm(T.confirm_clear.replace('{n}', count) + (this._isUnsaved() ? '\n' + T.clear_unsaved : ''))) {
-            this.data = { name: '', savedAt: null, sire: null, sire_sire: null, sire_dam: null, sire_sire_sire: null, sire_sire_dam: null, sire_dam_sire: null, sire_dam_dam: null, dam: null, dam_sire: null, dam_dam: null, dam_sire_sire: null, dam_sire_dam: null, dam_dam_sire: null, dam_dam_dam: null, offspring: [] };
+            this.data = this.emptyFamily();
             this.targetPosition = null;
             this.renderUI();
         }
     },
 
     getPositionLabel(position) {
-        const labels = { 'sire': T.sire, 'dam': T.dam, 'sire_sire': T.paternal_gf, 'sire_dam': T.paternal_gm, 'dam_sire': T.maternal_gf, 'dam_dam': T.maternal_gm };
-        [['sire', T.paternal_line], ['dam', T.maternal_line]].forEach(([side, line]) => [['sire_sire', T.gf_father], ['sire_dam', T.gf_mother], ['dam_sire', T.gm_father], ['dam_dam', T.gm_mother]]
-            .forEach(([rest, name]) => { labels[`${side}_${rest}`] = `${line} ${name}`; }));
         if (position.startsWith('offspring_')) return `${T.child}${parseInt(position.split('_')[1]) + 1}`;
-        return labels[position] || position;
+        return BirdDB.positionName(position);
     },
 
     getPositionLabelDetailed(position) {
@@ -1255,8 +1184,7 @@ const FamilyMap = {
     collectBirdsForInference() {
         const birds = [];
         const asInput = ({ name, id, dbId, dbUpdated, editedHere, ...record }, position) => ({ ...record, position });
-        const positions = ['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam', 'sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam', 'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'];
-        positions.forEach(pos => { if (this.data[pos]) birds.push(asInput(this.data[pos], pos)); });
+        GenoData.ancestors().forEach(pos => { if (this.data[pos]) birds.push(asInput(this.data[pos], pos)); });
         (this.data.offspring || []).forEach((bird, idx) => { if (bird) birds.push(asInput(bird, `offspring_${idx}`)); });
         return birds;
     },
@@ -1312,8 +1240,6 @@ const FamilyMap = {
         resultEl.innerHTML = html;
     },
 
-    formatGenotype(geno) { return Object.entries(geno).map(([locus, alleles]) => `${locus}: ${alleles}`).join(', '); },
-    formatConfirmedAlleles(alleles) { return Object.entries(alleles).map(([locus, val]) => `<span class="allele">${locus}=${val}</span>`).join(' '); },
 
     async saveSnapshot() {
         const typed = await customPrompt(fmT('save_name'), this.data.name || '');
@@ -1359,15 +1285,13 @@ const FamilyMap = {
         const maps = BirdDB.savedFamilyMaps();
         const snapshot = maps[idx];
         if (!snapshot) return;
-        this.data = { name: snapshot.name || '', savedAt: snapshot.savedAt, sire: snapshot.sire, sire_sire: snapshot.sire_sire, sire_dam: snapshot.sire_dam, sire_sire_sire: snapshot.sire_sire_sire, sire_sire_dam: snapshot.sire_sire_dam, sire_dam_sire: snapshot.sire_dam_sire, sire_dam_dam: snapshot.sire_dam_dam, dam: snapshot.dam, dam_sire: snapshot.dam_sire, dam_dam: snapshot.dam_dam, dam_sire_sire: snapshot.dam_sire_sire, dam_sire_dam: snapshot.dam_sire_dam, dam_dam_sire: snapshot.dam_dam_sire, dam_dam_dam: snapshot.dam_dam_dam, offspring: snapshot.offspring || [] };
+        this.data = this.emptyFamily(snapshot);
         this.targetPosition = snapshot.targetPosition || null;
         this.familyMode = snapshot.familyMode || 'plan';
         this._followRecords();
         this._clean = this._core();
         this.renderUI();
     },
-
-    loadSavedMaps() {},
 
     exportJSON() {
         const json = JSON.stringify({ ...this.data, familyMode: this.familyMode }, null, 2);
@@ -1427,7 +1351,7 @@ const FamilyMap = {
             const imported = JSON.parse(text);
 
             // 基本的なバリデーション
-            const places = Object.keys(this.data).filter(k => !['name', 'savedAt', 'offspring'].includes(k));
+            const places = GenoData.ancestors();
             const isBird = b => b && typeof b === 'object' && !Array.isArray(b);
             // 置き換える前に、画面に描けるかを調べる（以前は中身を替えてからエラーになり、画面と記録が食い違った）
             const isText = v => v === undefined || v === null || typeof v === 'string';
@@ -1446,25 +1370,7 @@ const FamilyMap = {
             if (!await this._mayReplace()) return;
 
             // データをマージ（位置情報を復元）
-            this.data = {
-                name: imported.name || file.name.replace(/\.json$/, ''),
-                savedAt: imported.savedAt || new Date().toISOString(),
-                sire: imported.sire || null,
-                sire_sire: imported.sire_sire || null,
-                sire_dam: imported.sire_dam || null,
-                sire_sire_sire: imported.sire_sire_sire || null,
-                sire_sire_dam: imported.sire_sire_dam || null,
-                sire_dam_sire: imported.sire_dam_sire || null,
-                sire_dam_dam: imported.sire_dam_dam || null,
-                dam: imported.dam || null,
-                dam_sire: imported.dam_sire || null,
-                dam_dam: imported.dam_dam || null,
-                dam_sire_sire: imported.dam_sire_sire || null,
-                dam_sire_dam: imported.dam_sire_dam || null,
-                dam_dam_sire: imported.dam_dam_sire || null,
-                dam_dam_dam: imported.dam_dam_dam || null,
-                offspring: imported.offspring || []
-            };
+            this.data = this.emptyFamily({ ...imported, name: imported.name || file.name.replace(/\.json$/, ''), savedAt: imported.savedAt || new Date().toISOString() });
 
             this.familyMode = imported.familyMode === 'fact' ? 'fact' : 'plan';
             this.targetPosition = null;
@@ -1515,16 +1421,6 @@ const FamilyMap = {
                 phenotype: { baseColor: 'aqua', eyeColor: 'black', darkness: 'none' },
                 genotype: { parblue: 'aqaq', ino: '+W' }
             },
-            dam_sire: null,
-            dam_dam: null,
-            sire_sire_sire: null,
-            sire_sire_dam: null,
-            sire_dam_sire: null,
-            sire_dam_dam: null,
-            dam_sire_sire: null,
-            dam_sire_dam: null,
-            dam_dam_sire: null,
-            dam_dam_dam: null,
             offspring: [
                 {
                     sex: 'male',
@@ -1559,23 +1455,9 @@ const FamilyMap = {
         return found ? fmT('already_in').replace('{pos}', () => this.getPositionLabel(found)) : null;
     },
 
-    formatGenotypeShort(geno) {
-        if (!geno || typeof geno !== 'object') return '';
-        // SSOT: 野生型かどうかは GENOTYPE_DATA（genodata.js）で引く。並びと略号は表示用
-        const prefixes = [
-            ['parblue', 'pb'], ['ino', 'ino'], ['dark', 'D'], ['violet', 'vi'], ['opaline', 'op'], ['cinnamon', 'cin'],
-            ['fallow_pale', 'fl'], ['fallow_bronze', 'flb'], ['dilute', 'dil'], ['pied_rec', 'pi'], ['pied_dom', 'Pi'],
-            ['edged', 'ed'], ['pale_headed', 'ph']
-        ];
-        return prefixes
-            .filter(([locus]) => geno[locus] && !GenoData.isWild(locus, geno[locus]))
-            .map(([locus, prefix]) => `${prefix}:${geno[locus]}`)
-            .join(' ');
-    },
-
     /** 父・母・子がそろっている組 [子の位置, 父の位置, 母の位置]（at は位置 → 個体） */
     _trios(at) {
-        const children = [...(this.data.offspring || []).map((b, i) => `offspring_${i}`), 'sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'];
+        const children = [...(this.data.offspring || []).map((b, i) => `offspring_${i}`), ...GenoData.ancestors().filter(p => GenoData.ancestors().includes(p + '_sire'))];
         return children.map(c => [c, ...(c.startsWith('offspring_') ? ['sire', 'dam'] : [c + '_sire', c + '_dam'])]).filter(trio => trio.every(at));
     },
 
@@ -1620,8 +1502,8 @@ const FamilyMap = {
         this._conflictTexts = texts;
         show();
     },
-
-    bindEvents() {}
 };
+
+FamilyMap.data = FamilyMap.emptyFamily();
 
 document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('familyMapContainer')) FamilyMap.init(); });

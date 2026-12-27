@@ -26,45 +26,44 @@ $guardian_translations = [
     'bv_sex_female' => '母には♀を指定してください',
     'bv_same_bird' => '同一個体です',
     'bv_pedigree_conflict' => 'その鳥は配置できません。個体の血統データを手動で変更してください。',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'メラニン欠損による免疫脆弱化（ルチノー/クリーミノ/ピュアホワイト共通）',
     'hg_pallid_reason' => 'メラニン減少による免疫脆弱化',
     'hg_fallow_reason' => 'メラニン合成異常による虚弱化',
-    'hg_general_reason' => '活力低下',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => '繁殖禁止',
     'risk_high' => '高リスク',
     'risk_moderate' => '注意',
     'risk_safe' => '安全',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 免疫崩壊リスク',
     'ino_limit_warning' => '{type}系どうしの交配 {gen}世代目 - 次世代で限界到達',
     'ino_limit_detail' => '血縁が無くても数えます',
     'ino_limit_action' => '次の世代は、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
     'ino_limit_action_plan' => '次の世代は、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'パリッド系どうしの交配 {gen}世代目 - 虚弱化リスク',
     'pallid_limit_warning' => 'パリッド系どうしの交配 {gen}世代目 - 次世代で限界',
     'pallid_limit_detail' => '血縁が無くても数えます',
     'pallid_limit_action' => '次の世代は、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
     'pallid_limit_action_plan' => '次の世代は、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'ファロー系どうしの交配 {gen}世代目 - 虚弱化固定リスク',
     'fallow_limit_warning' => 'ファロー系どうしの交配 {gen}世代目 - 次世代で限界',
     'fallow_limit_detail' => '血縁が無くても数えます',
     'fallow_limit_action' => '次の世代は、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
     'fallow_limit_action_plan' => '次の世代は、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'DF×DF交配 - 体格縮小リスク',
     'dark_df_detail' => '全ての子がDF(D/D)となり、体格縮小の傾向',
     'dark_df_action' => 'SF/ライト個体の導入を推奨',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => '近交係数 F={f}% - 繁殖禁止',
     'f_critical_detail' => '親子または全兄弟間に相当',
@@ -75,38 +74,25 @@ $guardian_translations = [
     'f_moderate_message' => '近交係数 F={f}%',
     'f_moderate_detail' => 'いとこ間に相当',
     'f_moderate_action' => '継続的な血統管理が必要',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => '多重スプリット交配 ({m}×{f})',
     'multi_split_detail' => '予測困難な結果や虚弱個体が生じるリスク',
     'multi_split_action' => '目標形質を絞り込み、段階的に固定化',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => '一般形質{gen}世代目',
     'general_limit_detail' => '活力低下の可能性',
     'general_limit_action' => '血統全体のリフレッシュを検討',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ 繁殖非推奨: {msg}',
-    'summary_high' => '⚠️ 高リスク: {msg}',
-    'summary_moderate' => '⚡ 注意事項あり',
     'summary_safe' => '健康リスク: 低',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'INO系（ルチノー/クリーミノ/ピュアホワイト）2世代到達',
-    'refresh_pallid' => 'パリッド系2世代到達',
-    'refresh_fallow' => 'Fallow系2世代到達',
-    'refresh_general' => '一般形質4世代到達',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'ピュアホワイト',
-    'color_creamino' => 'クリーミノ',
-    'color_creamino_seagreen' => 'クリーミノシーグリーン',
-    'color_lutino' => 'ルチノー',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓確定',
-    'status_estimated' => '?推定',
     'confirmed_phenotype' => '✓ 確定（表現型）',
 ],
 
@@ -121,45 +107,44 @@ $guardian_translations = [
     'bv_sex_female' => 'Please specify a female for the dam',
     'bv_same_bird' => 'Same individual',
     'bv_pedigree_conflict' => 'Cannot place this bird. Please manually modify the pedigree data.',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Immune weakness due to melanin deficiency (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Immune weakness due to melanin reduction',
     'hg_fallow_reason' => 'Weakness due to melanin synthesis abnormality',
-    'hg_general_reason' => 'Decreased vitality',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Breeding prohibited',
     'risk_high' => 'High Risk',
     'risk_moderate' => 'Caution',
     'risk_safe' => 'Safe',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × same trait, generation {gen} - Immune collapse risk',
     'ino_limit_warning' => '{type} × same trait, generation {gen} - Limit reached next generation',
     'ino_limit_detail' => 'Counted even when the birds are unrelated',
     'ino_limit_action' => 'Pair the next generation with a bird without {type} (an unrelated {type} bird still continues the run)',
     'ino_limit_action_plan' => 'Pair the next generation with a bird without {type} (an unrelated {type} bird still continues the run)',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × same trait, generation {gen} - Weakness risk',
     'pallid_limit_warning' => 'Pallid × same trait, generation {gen} - Limit next generation',
     'pallid_limit_detail' => 'Counted even when the birds are unrelated',
     'pallid_limit_action' => 'Pair the next generation with a bird without Pallid (an unrelated Pallid bird still continues the run)',
     'pallid_limit_action_plan' => 'Pair the next generation with a bird without Pallid (an unrelated Pallid bird still continues the run)',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × same trait, generation {gen} - Weakness fixation risk',
     'fallow_limit_warning' => 'Fallow × same trait, generation {gen} - Limit next generation',
     'fallow_limit_detail' => 'Counted even when the birds are unrelated',
     'fallow_limit_action' => 'Pair the next generation with a bird without Fallow (an unrelated Fallow bird still continues the run)',
     'fallow_limit_action_plan' => 'Pair the next generation with a bird without Fallow (an unrelated Fallow bird still continues the run)',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'DF×DF breeding - Size reduction risk',
     'dark_df_detail' => 'All offspring will be DF (D/D) with size reduction tendency',
     'dark_df_action' => 'Recommend introducing SF/Light birds',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => 'Inbreeding coefficient F={f}% - breeding prohibited',
     'f_critical_detail' => 'Equivalent to parent-child or full siblings',
@@ -170,38 +155,25 @@ $guardian_translations = [
     'f_moderate_message' => 'Inbreeding coefficient F={f}%',
     'f_moderate_detail' => 'Equivalent to cousins',
     'f_moderate_action' => 'Continuous bloodline management required',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Multi-split breeding ({m}×{f})',
     'multi_split_detail' => 'Risk of unpredictable results or weak individuals',
     'multi_split_action' => 'Narrow down target traits and fix gradually',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => 'General traits gen {gen}',
     'general_limit_detail' => 'Possible decrease in vitality',
     'general_limit_action' => 'Consider refreshing the entire bloodline',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ Breeding not recommended: {msg}',
-    'summary_high' => '⚠️ High risk: {msg}',
-    'summary_moderate' => '⚡ Caution required',
     'summary_safe' => 'Health risk: Low',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'INO line (Lutino/Creamino/Pure White) reached 2 generations',
-    'refresh_pallid' => 'Pallid line reached 2 generations',
-    'refresh_fallow' => 'Fallow line reached 2 generations',
-    'refresh_general' => 'General traits reached 4 generations',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Pure White',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagreen',
-    'color_lutino' => 'Lutino',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Confirmed',
-    'status_estimated' => '?Estimated',
     'confirmed_phenotype' => '✓ Confirmed (phenotype)',
 ],
 
@@ -216,45 +188,44 @@ $guardian_translations = [
     'bv_sex_female' => 'Bitte geben Sie ein Weibchen als Mutter an',
     'bv_same_bird' => 'Gleiches Individuum',
     'bv_pedigree_conflict' => 'Dieser Vogel kann nicht platziert werden. Bitte ändern Sie die Stammbaumdaten manuell.',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Immunschwäche durch Melaninmangel (Lutino/Creamino/Reinweiß)',
     'hg_pallid_reason' => 'Immunschwäche durch Melaninreduktion',
     'hg_fallow_reason' => 'Schwäche durch Melaninsynthesestörung',
-    'hg_general_reason' => 'Verminderte Vitalität',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Zucht verboten',
     'risk_high' => 'Hohes Risiko',
     'risk_moderate' => 'Vorsicht',
     'risk_safe' => 'Sicher',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - Immunkollapsgefahr',
     'ino_limit_warning' => '{type} × gleiches Merkmal, Generation {gen} - Limit nächste Generation erreicht',
     'ino_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'ino_limit_action' => 'Die nächste Generation mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
     'ino_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × gleiches Merkmal, Generation {gen} - Schwächerisiko',
     'pallid_limit_warning' => 'Pallid × gleiches Merkmal, Generation {gen} - Limit nächste Generation',
     'pallid_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'pallid_limit_action' => 'Die nächste Generation mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
     'pallid_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × gleiches Merkmal, Generation {gen} - Schwächefixierungsrisiko',
     'fallow_limit_warning' => 'Fallow × gleiches Merkmal, Generation {gen} - Limit nächste Generation',
     'fallow_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'fallow_limit_action' => 'Die nächste Generation mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
     'fallow_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'DF×DF Zucht - Größenreduktionsrisiko',
     'dark_df_detail' => 'Alle Nachkommen werden DF (D/D) mit Größenreduktionstendenz',
     'dark_df_action' => 'Einführung von SF- oder hellen Vögeln empfohlen',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => 'Inzuchtkoeffizient F={f}% - Zucht verboten',
     'f_critical_detail' => 'Entspricht Eltern-Kind oder Vollgeschwistern',
@@ -265,38 +236,25 @@ $guardian_translations = [
     'f_moderate_message' => 'Inzuchtkoeffizient F={f}%',
     'f_moderate_detail' => 'Entspricht Cousins',
     'f_moderate_action' => 'Kontinuierliches Blutlinienmanagement erforderlich',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Multi-Spalt-Zucht ({m}×{f})',
     'multi_split_detail' => 'Risiko unvorhersehbarer Ergebnisse oder schwacher Individuen',
     'multi_split_action' => 'Zielmerkmal eingrenzen und schrittweise fixieren',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => 'Allgemeine Merkmale Generation {gen}',
     'general_limit_detail' => 'Mögliche Vitalitätsabnahme',
     'general_limit_action' => 'Erwägen Sie eine Auffrischung der gesamten Blutlinie',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ Zucht nicht empfohlen: {msg}',
-    'summary_high' => '⚠️ Hohes Risiko: {msg}',
-    'summary_moderate' => '⚡ Vorsicht erforderlich',
     'summary_safe' => 'Gesundheitsrisiko: Niedrig',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'INO-Linie (Lutino/Creamino/Reinweiß) hat 2 Generationen erreicht',
-    'refresh_pallid' => 'Pallid-Linie hat 2 Generationen erreicht',
-    'refresh_fallow' => 'Fallow-Linie hat 2 Generationen erreicht',
-    'refresh_general' => 'Allgemeine Merkmale haben 4 Generationen erreicht',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Reinweiß',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagreen',
-    'color_lutino' => 'Lutino',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Bestätigt',
-    'status_estimated' => '?Geschätzt',
     'confirmed_phenotype' => '✓ Bestätigt (Phänotyp)',
 ],
 
@@ -311,45 +269,44 @@ $guardian_translations = [
     'bv_sex_female' => 'Veuillez spécifier une femelle comme mère',
     'bv_same_bird' => 'Même individu',
     'bv_pedigree_conflict' => 'Impossible de placer cet oiseau. Veuillez modifier manuellement les données du pedigree.',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Faiblesse immunitaire due à une déficience en mélanine (Lutino/Creamino/Blanc pur)',
     'hg_pallid_reason' => 'Faiblesse immunitaire due à une réduction de mélanine',
     'hg_fallow_reason' => 'Faiblesse due à une anomalie de synthèse de mélanine',
-    'hg_general_reason' => 'Diminution de la vitalité',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Élevage interdit',
     'risk_high' => 'Risque élevé',
     'risk_moderate' => 'Prudence',
     'risk_safe' => 'Sûr',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × même caractère, génération {gen} - Risque d\'effondrement immunitaire',
     'ino_limit_warning' => '{type} × même caractère, génération {gen} - Limite atteinte prochaine génération',
     'ino_limit_detail' => 'Compté même sans parenté',
     'ino_limit_action' => 'Accouplez la génération suivante avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
     'ino_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × même caractère, génération {gen} - Risque de faiblesse',
     'pallid_limit_warning' => 'Pallid × même caractère, génération {gen} - Limite prochaine génération',
     'pallid_limit_detail' => 'Compté même sans parenté',
     'pallid_limit_action' => 'Accouplez la génération suivante avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
     'pallid_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × même caractère, génération {gen} - Risque de fixation de faiblesse',
     'fallow_limit_warning' => 'Fallow × même caractère, génération {gen} - Limite prochaine génération',
     'fallow_limit_detail' => 'Compté même sans parenté',
     'fallow_limit_action' => 'Accouplez la génération suivante avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
     'fallow_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Élevage DF×DF - Risque de réduction de taille',
     'dark_df_detail' => 'Toute la descendance sera DF (D/D) avec tendance à la réduction de taille',
     'dark_df_action' => 'Recommandé d\'introduire des oiseaux SF/Clair',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coefficient de consanguinité F={f}% - élevage interdit',
     'f_critical_detail' => 'Équivalent à parent-enfant ou pleins frères/sœurs',
@@ -360,38 +317,25 @@ $guardian_translations = [
     'f_moderate_message' => 'Coefficient de consanguinité F={f}%',
     'f_moderate_detail' => 'Équivalent à cousins',
     'f_moderate_action' => 'Gestion continue de la lignée requise',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Accouplement multi-porteurs ({m}×{f})',
     'multi_split_detail' => 'Risque de résultats imprévisibles ou d\'individus faibles',
     'multi_split_action' => 'Affiner les traits cibles et fixer progressivement',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => 'Traits généraux gén {gen}',
     'general_limit_detail' => 'Possible diminution de la vitalité',
     'general_limit_action' => 'Envisagez de rafraîchir toute la lignée',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ Élevage non recommandé: {msg}',
-    'summary_high' => '⚠️ Risque élevé: {msg}',
-    'summary_moderate' => '⚡ Prudence requise',
     'summary_safe' => 'Risque santé: Faible',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'Lignée INO (Lutino/Creamino/Blanc pur) a atteint 2 générations',
-    'refresh_pallid' => 'Lignée Pallid a atteint 2 générations',
-    'refresh_fallow' => 'Lignée Fallow a atteint 2 générations',
-    'refresh_general' => 'Traits généraux ont atteint 4 générations',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Blanc pur',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Vert de mer',
-    'color_lutino' => 'Lutino',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Confirmé',
-    'status_estimated' => '?Estimé',
     'confirmed_phenotype' => '✓ Confirmé (phénotype)',
 ],
 
@@ -406,45 +350,44 @@ $guardian_translations = [
     'bv_sex_female' => 'Per favore specifica una femmina come madre',
     'bv_same_bird' => 'Stesso individuo',
     'bv_pedigree_conflict' => 'Impossibile posizionare questo uccello. Per favore modifica manualmente i dati del pedigree.',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Debolezza immunitaria per carenza di melanina (Lutino/Creamino/Bianco puro)',
     'hg_pallid_reason' => 'Debolezza immunitaria per riduzione di melanina',
     'hg_fallow_reason' => 'Debolezza per anomalia nella sintesi della melanina',
-    'hg_general_reason' => 'Diminuzione della vitalità',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Allevamento vietato',
     'risk_high' => 'Alto rischio',
     'risk_moderate' => 'Cautela',
     'risk_safe' => 'Sicuro',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - Rischio di collasso immunitario',
     'ino_limit_warning' => '{type} × stesso carattere, generazione {gen} - Limite raggiunto prossima generazione',
     'ino_limit_detail' => 'Conta anche senza parentela',
     'ino_limit_action' => 'Accoppia la prossima generazione con un uccello senza {type} (anche un {type} non imparentato continua la serie)',
     'ino_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza {type} (anche un {type} non imparentato continua la serie)',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × stesso carattere, generazione {gen} - Rischio di debolezza',
     'pallid_limit_warning' => 'Pallid × stesso carattere, generazione {gen} - Limite prossima generazione',
     'pallid_limit_detail' => 'Conta anche senza parentela',
     'pallid_limit_action' => 'Accoppia la prossima generazione con un uccello senza Pallid (anche un Pallid non imparentato continua la serie)',
     'pallid_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza Pallid (anche un Pallid non imparentato continua la serie)',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × stesso carattere, generazione {gen} - Rischio di fissazione debolezza',
     'fallow_limit_warning' => 'Fallow × stesso carattere, generazione {gen} - Limite prossima generazione',
     'fallow_limit_detail' => 'Conta anche senza parentela',
     'fallow_limit_action' => 'Accoppia la prossima generazione con un uccello senza Fallow (anche un Fallow non imparentato continua la serie)',
     'fallow_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza Fallow (anche un Fallow non imparentato continua la serie)',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Allevamento DF×DF - Rischio riduzione dimensioni',
     'dark_df_detail' => 'Tutta la prole sarà DF (D/D) con tendenza alla riduzione delle dimensioni',
     'dark_df_action' => 'Raccomandato introdurre uccelli SF/Chiaro',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coefficiente consanguineità F={f}% - allevamento vietato',
     'f_critical_detail' => 'Equivalente a genitore-figlio o fratelli pieni',
@@ -455,38 +398,25 @@ $guardian_translations = [
     'f_moderate_message' => 'Coefficiente consanguineità F={f}%',
     'f_moderate_detail' => 'Equivalente a cugini',
     'f_moderate_action' => 'Richiesta gestione continua della linea',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Allevamento multi-portatore ({m}×{f})',
     'multi_split_detail' => 'Rischio di risultati imprevedibili o individui deboli',
     'multi_split_action' => 'Restringere i tratti obiettivo e fissare gradualmente',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => 'Tratti generali gen {gen}',
     'general_limit_detail' => 'Possibile diminuzione della vitalità',
     'general_limit_action' => 'Considera di rinfrescare l\'intera linea',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ Allevamento non raccomandato: {msg}',
-    'summary_high' => '⚠️ Alto rischio: {msg}',
-    'summary_moderate' => '⚡ Cautela richiesta',
     'summary_safe' => 'Rischio salute: Basso',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'Linea INO (Lutino/Creamino/Bianco puro) ha raggiunto 2 generazioni',
-    'refresh_pallid' => 'Linea Pallid ha raggiunto 2 generazioni',
-    'refresh_fallow' => 'Linea Fallow ha raggiunto 2 generazioni',
-    'refresh_general' => 'Tratti generali hanno raggiunto 4 generazioni',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Bianco puro',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Verde mare',
-    'color_lutino' => 'Lutino',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Confermato',
-    'status_estimated' => '?Stimato',
     'confirmed_phenotype' => '✓ Confermato (fenotipo)',
 ],
 
@@ -501,45 +431,44 @@ $guardian_translations = [
     'bv_sex_female' => 'Por favor especifique una hembra como madre',
     'bv_same_bird' => 'Mismo individuo',
     'bv_pedigree_conflict' => 'No se puede colocar esta ave. Por favor modifique manualmente los datos del pedigrí.',
-    
+
     // --- HealthGuardian INBREEDING_LIMITS reason ---
     'hg_ino_reason' => 'Debilidad inmune por deficiencia de melanina (Lutino/Creamino/Blanco puro)',
     'hg_pallid_reason' => 'Debilidad inmune por reducción de melanina',
     'hg_fallow_reason' => 'Debilidad por anomalía en la síntesis de melanina',
-    'hg_general_reason' => 'Disminución de la vitalidad',
-    
+
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Cría prohibida',
     'risk_high' => 'Alto riesgo',
     'risk_moderate' => 'Precaución',
     'risk_safe' => 'Seguro',
-    
+
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × mismo carácter, generación {gen} - Riesgo de colapso inmune',
     'ino_limit_warning' => '{type} × mismo carácter, generación {gen} - Límite alcanzado próxima generación',
     'ino_limit_detail' => 'Cuenta aunque no haya parentesco',
     'ino_limit_action' => 'Cruce la próxima generación con un ave sin {type} (un {type} no emparentado también continúa la serie)',
     'ino_limit_action_plan' => 'Cruce la próxima generación con un ave sin {type} (un {type} no emparentado también continúa la serie)',
-    
+
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × mismo carácter, generación {gen} - Riesgo de debilidad',
     'pallid_limit_warning' => 'Pallid × mismo carácter, generación {gen} - Límite próxima generación',
     'pallid_limit_detail' => 'Cuenta aunque no haya parentesco',
     'pallid_limit_action' => 'Cruce la próxima generación con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
     'pallid_limit_action_plan' => 'Cruce la próxima generación con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
-    
+
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × mismo carácter, generación {gen} - Riesgo de fijación de debilidad',
     'fallow_limit_warning' => 'Fallow × mismo carácter, generación {gen} - Límite próxima generación',
     'fallow_limit_detail' => 'Cuenta aunque no haya parentesco',
     'fallow_limit_action' => 'Cruce la próxima generación con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
     'fallow_limit_action_plan' => 'Cruce la próxima generación con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
-    
+
     // --- ダークDF蓄積チェック ---
     'dark_df_message' => 'Cría DF×DF - Riesgo de reducción de tamaño',
     'dark_df_detail' => 'Toda la descendencia será DF (D/D) con tendencia a reducción de tamaño',
     'dark_df_action' => 'Recomendado introducir aves SF/Claro',
-    
+
     // --- 近交係数チェック ---
     'f_critical_message' => 'Coeficiente consanguinidad F={f}% - cría prohibida',
     'f_critical_detail' => 'Equivalente a padre-hijo o hermanos completos',
@@ -550,38 +479,25 @@ $guardian_translations = [
     'f_moderate_message' => 'Coeficiente consanguinidad F={f}%',
     'f_moderate_detail' => 'Equivalente a primos',
     'f_moderate_action' => 'Requiere gestión continua de línea',
-    
+
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Cría multi-portador ({m}×{f})',
     'multi_split_detail' => 'Riesgo de resultados impredecibles o individuos débiles',
     'multi_split_action' => 'Reducir rasgos objetivo y fijar gradualmente',
-    
+
     // --- 一般形質制限 ---
     'general_limit_message' => 'Rasgos generales gen {gen}',
     'general_limit_detail' => 'Posible disminución de la vitalidad',
     'general_limit_action' => 'Considere refrescar toda la línea',
-    
+
     // --- サマリー ---
-    'summary_blocked' => '⛔ Cría no recomendada: {msg}',
-    'summary_high' => '⚠️ Alto riesgo: {msg}',
-    'summary_moderate' => '⚡ Precaución requerida',
     'summary_safe' => 'Riesgo salud: Bajo',
-    
+
     // --- needsRefresh ---
-    'refresh_ino' => 'Línea INO (Lutino/Creamino/Blanco puro) alcanzó 2 generaciones',
-    'refresh_pallid' => 'Línea Pallid alcanzó 2 generaciones',
-    'refresh_fallow' => 'Línea Fallow alcanzó 2 generaciones',
-    'refresh_general' => 'Rasgos generales alcanzaron 4 generaciones',
-    
+
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Blanco puro',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Verde mar',
-    'color_lutino' => 'Lutino',
-    
+
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Confirmado',
-    'status_estimated' => '?Estimado',
     'confirmed_phenotype' => '✓ Confirmado (fenotipo)',
 ],
 
@@ -601,7 +517,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'Kelemahan imun karena defisiensi melanin (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'Kelemahan imun karena pengurangan melanin',
     'hg_fallow_reason' => 'Kelemahan karena kelainan sintesis melanin',
-    'hg_general_reason' => 'Penurunan vitalitas',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Perkawinan dilarang',
@@ -657,26 +572,13 @@ $guardian_translations = [
     'general_limit_action' => 'Pertimbangkan untuk menyegarkan seluruh garis keturunan',
 
     // --- サマリー ---
-    'summary_blocked' => '⛔ Perkawinan tidak disarankan: {msg}',
-    'summary_high' => '⚠️ Risiko tinggi: {msg}',
-    'summary_moderate' => '⚡ Perlu perhatian',
     'summary_safe' => 'Risiko kesehatan: Rendah',
 
     // --- needsRefresh ---
-    'refresh_ino' => 'Garis INO (Lutino/Creamino/Pure White) mencapai 2 generasi',
-    'refresh_pallid' => 'Garis Pallid mencapai 2 generasi',
-    'refresh_fallow' => 'Garis Fallow mencapai 2 generasi',
-    'refresh_general' => 'Sifat umum mencapai 4 generasi',
 
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Pure White',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagreen',
-    'color_lutino' => 'Lutino',
 
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Terkonfirmasi',
-    'status_estimated' => '?Diperkirakan',
     'confirmed_phenotype' => '✓ Terkonfirmasi (fenotipe)',
 ],
 
@@ -696,7 +598,6 @@ $guardian_translations = [
     'hg_ino_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากขาดเมลานิน (Lutino/Creamino/Pure White)',
     'hg_pallid_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากเมลานินลดลง',
     'hg_fallow_reason' => 'อ่อนแอเนื่องจากความผิดปกติในการสังเคราะห์เมลานิน',
-    'hg_general_reason' => 'ความมีชีวิตชีวาลดลง',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'ห้ามผสมพันธุ์',
@@ -752,26 +653,13 @@ $guardian_translations = [
     'general_limit_action' => 'พิจารณาเติมเลือดใหม่ให้ทั้งสายพันธุ์',
 
     // --- サマリー ---
-    'summary_blocked' => '⛔ ไม่แนะนำให้เพาะพันธุ์: {msg}',
-    'summary_high' => '⚠️ ความเสี่ยงสูง: {msg}',
-    'summary_moderate' => '⚡ ต้องการความระมัดระวัง',
     'summary_safe' => 'ความเสี่ยงสุขภาพ: ต่ำ',
 
     // --- needsRefresh ---
-    'refresh_ino' => 'สาย INO (Lutino/Creamino/Pure White) ถึง 2 รุ่น',
-    'refresh_pallid' => 'สาย Pallid ถึง 2 รุ่น',
-    'refresh_fallow' => 'สาย Fallow ถึง 2 รุ่น',
-    'refresh_general' => 'ลักษณะทั่วไปถึง 4 รุ่น',
 
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'ขาวบริสุทธิ์',
-    'color_creamino' => 'ครีมิโน',
-    'color_creamino_seagreen' => 'ครีมิโน ซีกรีน',
-    'color_lutino' => 'ลูทิโน',
 
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓ยืนยัน',
-    'status_estimated' => '?ประมาณ',
     'confirmed_phenotype' => '✓ ยืนยัน (ฟีโนไทป์)',
 ],
 
@@ -810,16 +698,9 @@ $guardian_translations = [
     // --- 世代情報 ---
 
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Branco Puro',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagreen',
-    'color_lutino' => 'Lutino',
 
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Confirmado',
-    'status_estimated' => '?Estimado',
     'confirmed_phenotype' => '✓ Confirmado (fenótipo)',
-    'hg_general_reason' => 'Diminuição da vitalidade',
     'risk_critical' => 'Acasalamento proibido',
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
@@ -856,14 +737,7 @@ $guardian_translations = [
     'general_limit_message' => 'Características gerais, geração {gen}',
     'general_limit_detail' => 'Possível diminuição da vitalidade',
     'general_limit_action' => 'Considere renovar toda a linhagem',
-    'summary_blocked' => '⛔ Criação não recomendada: {msg}',
-    'summary_high' => '⚠️ Alto risco: {msg}',
-    'summary_moderate' => '⚡ Requer cautela',
     'summary_safe' => 'Risco de saúde: baixo',
-    'refresh_ino' => 'Linhagem INO (Lutino/Creamino/Branco puro) atingiu 2 gerações',
-    'refresh_pallid' => 'Linhagem Pálido atingiu 2 gerações',
-    'refresh_fallow' => 'Linhagem Fallow atingiu 2 gerações',
-    'refresh_general' => 'Características gerais atingiram 4 gerações',
 ],
 
 // ============================================================
@@ -901,16 +775,9 @@ $guardian_translations = [
     // --- 世代情報 ---
 
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Puur Wit',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Zeegroen',
-    'color_lutino' => 'Lutino',
 
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Bevestigd',
-    'status_estimated' => '?Geschat',
     'confirmed_phenotype' => '✓ Bevestigd (fenotype)',
-    'hg_general_reason' => 'Verminderde vitaliteit',
     'risk_critical' => 'Paring verboden',
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
@@ -947,14 +814,7 @@ $guardian_translations = [
     'general_limit_message' => 'Algemene eigenschappen, generatie {gen}',
     'general_limit_detail' => 'Mogelijke afname van vitaliteit',
     'general_limit_action' => 'Overweeg de hele bloedlijn te verversen',
-    'summary_blocked' => '⛔ Kweek afgeraden: {msg}',
-    'summary_high' => '⚠️ Hoog risico: {msg}',
-    'summary_moderate' => '⚡ Voorzichtigheid geboden',
     'summary_safe' => 'Gezondheidsrisico: laag',
-    'refresh_ino' => 'INO-lijn (Lutino/Creamino/Puur Wit) heeft 2 generaties bereikt',
-    'refresh_pallid' => 'Pallid-lijn heeft 2 generaties bereikt',
-    'refresh_fallow' => 'Fallow-lijn heeft 2 generaties bereikt',
-    'refresh_general' => 'Algemene eigenschappen hebben 4 generaties bereikt',
 ],
 
 // ============================================================
@@ -992,16 +852,9 @@ $guardian_translations = [
     // --- 世代情報 ---
 
     // --- INO系色名フォールバック ---
-    'color_pure_white' => 'Pure White',
-    'color_creamino' => 'Creamino',
-    'color_creamino_seagreen' => 'Creamino Seagreen',
-    'color_lutino' => 'Lutino',
 
     // --- 確定/推定ステータス ---
-    'status_confirmed' => '✓Nakumpirma',
-    'status_estimated' => '?Tinatantya',
     'confirmed_phenotype' => '✓ Nakumpirma (phenotype)',
-    'hg_general_reason' => 'Paghina ng sigla',
     'risk_critical' => 'Ipinagbabawal ang pagpapalahi',
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',
@@ -1038,35 +891,7 @@ $guardian_translations = [
     'general_limit_message' => 'Mga pangkalahatang katangian, ika-{gen} henerasyon',
     'general_limit_detail' => 'Posibleng paghina ng sigla',
     'general_limit_action' => 'Pag-isipang i-refresh ang buong lahi',
-    'summary_blocked' => '⛔ Hindi inirerekomenda ang pagpapalahi: {msg}',
-    'summary_high' => '⚠️ Mataas ang panganib: {msg}',
-    'summary_moderate' => '⚡ Kailangang mag-ingat',
     'summary_safe' => 'Panganib sa kalusugan: Mababa',
-    'refresh_ino' => 'Umabot na sa 2 henerasyon ang linyang INO (Lutino/Creamino/Pure White)',
-    'refresh_pallid' => 'Umabot na sa 2 henerasyon ang linyang Pallid',
-    'refresh_fallow' => 'Umabot na sa 2 henerasyon ang linyang Fallow',
-    'refresh_general' => 'Umabot na sa 4 na henerasyon ang mga pangkalahatang katangian',
 ],
 
 ];
-
-/**
- * Guardian用言語辞書を取得
- * @return array 現在の言語のGuardian翻訳辞書
- */
-function getGuardianLangDict(): array {
-    global $guardian_translations;
-    $lang = getLang();
-    return $guardian_translations[$lang] ?? $guardian_translations['ja'];
-}
-
-/**
- * Guardian用翻訳を取得
- * @param string $key 翻訳キー
- * @return string 翻訳されたテキスト
- */
-function tg(string $key): string {
-    global $guardian_translations;
-    $lang = getLang();
-    return $guardian_translations[$lang][$key] ?? $guardian_translations['ja'][$key] ?? $key;
-}

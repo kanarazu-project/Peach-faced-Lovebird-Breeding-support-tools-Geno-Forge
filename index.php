@@ -124,11 +124,8 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
     switch ($field) {
         case 'eyeColor':
             $sel = function($v) use ($selected) { return $selected === $v ? ' selected' : ''; };
-            return '<select name="' . $prefix . '_eyeColor" class="form-select">
-                <option value="black"' . $sel('black') . '>' . t('eye_black') . '</option>
-                <option value="red"' . $sel('red') . '>' . t('eye_red') . '</option>
-                <option value="plum"' . $sel('plum') . '>' . t('eye_plum') . '</option>
-            </select>';
+            return '<select name="' . $prefix . '_eyeColor" class="form-select">'
+                . implode('', array_map(fn($eye) => '<option value="' . $eye . '"' . $sel($eye) . '>' . t('eye_' . $eye) . '</option>', AgapornisLoci::genotypeData()['eyes'])) . '</select>';
             
         case 'darkness':
             $sel = function($v) use ($selected) { return $selected === $v ? ' selected' : ''; };
@@ -177,7 +174,6 @@ function renderNotation(string $lang): string {
 }
 
 $result = null;
-$familyResult = null;
 /** 見た目からの推定の入力。計算と入力の欄が同じ値を使う。羽色が無ければ空のまま（グリーンとみなさない） */
 function estimateInput(): array
 {
@@ -248,22 +244,6 @@ if ($action === 'calculate') {
         ...[...array_values(estimateInput()), $lang === 'ja']
     );
     $activeTab = 'estimator';
-} elseif ($action === 'family_infer') {
-    $familyEstimator = new FamilyEstimatorV3();
-    $rawJson = $_REQUEST['familyData'] ?? '{}';
-    $familyData = json_decode($rawJson, true);
-    $targetPosition = $_REQUEST['targetPosition'] ?? '';
-    // JSON検証: デコード失敗または不正な構造をチェック
-    if (json_last_error() !== JSON_ERROR_NONE) {
-        $familyResult = ['error' => 'Invalid JSON data'];
-    } elseif (!is_array($familyData)) {
-        $familyResult = ['error' => 'Invalid data structure'];
-    } elseif ($familyData && $targetPosition) {
-        $familyResult = $familyEstimator->estimate($familyData, $targetPosition);
-    } else {
-        $familyResult = ['error' => t('select_target')];
-    }
-    $activeTab = 'family';
 }
 ?>
 <!DOCTYPE html>
@@ -562,12 +542,6 @@ if ($action === 'calculate') {
     // v7.0: guardian.js等からwindow.Tでアクセス可能にする
     window.T = T;
 
-    // XSS対策: HTMLエスケープ関数
-    function escapeHtml(str) {
-        if (str == null) return '';
-        return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-    }
-
     // SSOT: genetics.php から注入
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
@@ -632,7 +606,6 @@ const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) 
 const PEDIGREE_DATA = <?= json_encode(GenotypeEstimator::pedigreeData()) ?>;
 // 遺伝の事実の表（座位ごとの遺伝子型・色ごとの遺伝子型・繁殖計画の目標など）。JS は genodata.js 経由でこれを引く（SSOT）
 const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
-const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
 </script>
 </head>
 
@@ -678,72 +651,6 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
             <section id="family" class="tab-content<?= $activeTab === 'family' ? ' active' : '' ?>">
                 <div class="card"><div id="familyMapContainer"></div></div>
                 <div id="family-result">
-                <?php if ($familyResult && !isset($familyResult['error'])): ?>
-                <div class="output-panel" style="margin-top:1rem;">
-                    <div class="output-header"><span class="output-title">🧬 <?= t('result_title') ?></span></div>
-                    <?php $conf = $familyResult['confidence'] ?? []; ?>
-                    <?php if (!empty($conf['inconsistentLoci'])): ?>
-                    <div class="warning-box" style="margin:.5rem 0;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;">⛔ <?= htmlspecialchars(t('fam_inconsistent')) ?>: <?= htmlspecialchars(implode(', ', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l, $conf['inconsistentLoci']))) ?></div>
-                    <?php else: ?>
-                    <div id="family-confidence" style="display:flex;justify-content:center;gap:2rem;flex-wrap:wrap;text-align:center;padding:1rem;">
-                        <div><div><?= htmlspecialchars(t('fam_mean_locus_conf')) ?></div><div style="font-size:2rem;font-family:Orbitron;color:var(--accent-turquoise);"><?= $conf['meanLocus'] ?? '–' ?>%</div></div>
-                        <div><div><?= htmlspecialchars(t('fam_all_loci_conf')) ?></div><div style="font-size:2rem;font-family:Orbitron;color:var(--accent-turquoise);"><?= !isset($conf['allLoci']) ? '–' : ($conf['allLoci'] < 0.1 ? '< 0.1' : (empty($conf['allLociExact']) ? '≈ ' : '') . $conf['allLoci']) ?>%</div>
-                        <?php if (empty($conf['allLociExact'])): ?><div style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(t('fam_all_loci_approx')) ?></div><?php endif; ?></div>
-                    </div>
-                    <div style="font-size:.8rem;color:var(--text-muted);text-align:center;margin-bottom:.5rem;"><?= htmlspecialchars(t('fam_conf_note')) ?><br><?= htmlspecialchars(t('fam_assumptions')) ?></div>
-                    <?php endif; ?>
-                    <?php foreach (($familyResult['inputIssues'] ?? []) as $issue): ?>
-                    <div class="warning-box" style="margin:.25rem 0;padding:.5rem;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('fam_input_issue'), ['{value}' => ($issue['position'] ?? '') . ' / ' . ($issue['locus'] ?? '') . ' = ' . ($issue['value'] ?? '')])) ?></div>
-                    <?php endforeach; ?>
-                    <div class="result-grid">
-                        <?php foreach ($familyResult['loci'] as $locus): ?>
-                        <div class="locus-card <?= $locus['isConfirmed']?'confirmed':'uncertain' ?>">
-                            <div class="locus-name"><?= htmlspecialchars($locus['locusName']) ?></div>
-                        <?php foreach ($locus['candidates'] as $c): ?>
-                            <div class="candidate-item <?= $c['probability']<5?'low-prob':'' ?>">
-                                <span class="candidate-geno"><?= htmlspecialchars($c['genotype']) ?></span>
-                                <span class="candidate-prob <?= $c['probability']>=90?'high':'' ?>"><?= $c['probability'] ?>%<?= !empty($c['expectedRatio']) ? ' ('.$c['expectedRatio'].')' : '' ?></span>
-                            </div>
-                            <?php endforeach; ?>
-                            <?php if (!empty($locus['inconsistent'])): ?><div style="font-size:.75rem;color:#ff8a80;">⛔ <?= htmlspecialchars(t('fam_inconsistent')) ?></div><?php endif; ?>
-                            <?php if (!empty($locus['nonPenetrancePossible'])): ?><div class="fam-non-penetrance" style="font-size:.7rem;color:var(--text-muted);">ℹ️ <?= htmlspecialchars(t('fam_non_penetrance')) ?></div><?php endif; ?>
-                            <?php if (!empty($locus['priorSensitive'])): ?><div style="font-size:.7rem;color:var(--text-muted);"><?= htmlspecialchars(t('fam_prior_sensitive')) ?></div><?php endif; ?>
-                        </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <?php if (!empty($familyResult['testBreedings'])): ?>
-                    <h4 style="margin-top:1.5rem;color:#fff;">🧪 <?= t('test_breeding_proposal') ?></h4>
-                    <?php foreach ($familyResult['testBreedings'] as $tb): ?>
-                    <?php
-                        // 文言は辞書の項目名と差し込む値で返る。座位は LOCI の名前で表示する（calcMessage と同じ: 日本語の画面は日本語、ほかは英語）
-                        $tbLocusName = fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l;
-                        $tbParams = $tb['params'] ?? [];
-                        $tbVars = [];
-                        foreach ($tbParams as $pk => $pv) $tbVars['{' . $pk . '}'] = $pk === 'locus' ? $tbLocusName((string)$pv) : (string)$pv;
-                        $tbVars['{n}'] = (string)($tb['minOffspring'] ?? '');
-                    ?>
-                    <div class="test-item">
-                        <div class="test-locus"><?= htmlspecialchars(implode(' / ', array_map(fn($l) => $tbLocusName((string)$l), $tb['loci'] ?? [$tb['locus']]))) ?></div>
-                        <div style="margin:.5rem 0;">
-                            <strong style="color:#4ecdc4;"><?= t('recommendation') ?>:</strong>
-                            <span style="color:#ddd;"><?= htmlspecialchars(strtr(t($tb['recommendationKey'] ?? ''), $tbVars)) ?></span>
-                        </div>
-                        <div style="margin-top:.75rem;padding:.5rem;background:rgba(0,0,0,.2);border-radius:4px;">
-                            <div style="font-size:.85rem;color:#aaa;margin-bottom:.3rem;"><?= t('determination_by_offspring') ?>:</div>
-                            <div style="font-size:.85rem;color:#ddd;padding:.2rem 0;"><?= htmlspecialchars(strtr(t($tb['expectedResultKey'] ?? ''), $tbVars)) ?></div>
-                            <?php if (!empty($tb['minOffspring'])): ?>
-                            <div style="font-size:.8rem;color:#a5b0bb;margin-top:.3rem;">
-                                (<?= htmlspecialchars(strtr(t('tb_min_offspring'), $tbVars)) ?>)
-                            </div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
-                </div>
-                <?php elseif ($familyResult && isset($familyResult['error'])): ?>
-                <div class="output-panel"><div class="warning-box"><?= htmlspecialchars($familyResult['error']) ?></div></div>
-                <?php endif; ?>
                 </div>
             </section>
 
@@ -1297,101 +1204,6 @@ const INDEPENDENT_LOCI = <?= json_encode(AgapornisLoci::INDEPENDENT_LOCI) ?>;
                     </div>
                     <?php endif; ?>
 
-                    <?php // v7.3.14 連鎖遺伝の相（Phase）推論結果を表示 (i18n compliant) ?>
-                    <?php if(!empty($result['linkage'])): ?>
-                    <?php
-                        $zLinked = $result['linkage']['Z_linked'] ?? [];
-                        $auto1 = $result['linkage']['autosomal_1'] ?? [];
-                        $hasZPhase = !empty($zLinked['phase']) && $zLinked['phase'] !== 'unknown' && $zLinked['phase'] !== 'hemizygous' && $zLinked['phase'] !== 'wild';
-                        $hasAutoPhase = !empty($auto1['phase']) && $auto1['phase'] !== 'unknown' && $auto1['phase'] !== 'wild';
-                    ?>
-                    <?php if($hasZPhase || $hasAutoPhase): ?>
-                    <div style="margin-top:1rem;padding:1rem;background:#1a2332;border-radius:8px;border:1px solid rgba(255,255,255,0.2);color:#e0e0e0;">
-                        <h4 style="margin:0 0 .75rem 0;color:#fff;font-size:1.1em;">🔗 <?= t('phase_inference_title') ?></h4>
-
-                        <?php if($hasZPhase): ?>
-                        <div style="background:rgba(255,255,255,0.05);padding:.75rem;border-radius:6px;margin-bottom:.75rem;">
-                            <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;">
-                                <span style="font-weight:bold;color:#fff;">🧬 <?= t('phase_z_linked') ?></span>
-                            </div>
-                            <div style="display:grid;grid-template-columns:auto 1fr;gap:.25rem .75rem;font-size:.95em;">
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_result') ?></span>
-                                <span style="font-weight:bold;color:#fff;">
-                                    <?php if($zLinked['phase'] === 'cis'): ?>
-                                        <?= t('phase_z_cis') ?>
-                                    <?php elseif($zLinked['phase'] === 'trans'): ?>
-                                        <?= t('phase_z_trans') ?>
-                                    <?php elseif($zLinked['phase'] === 'homozygous'): ?>
-                                        <?= t('phase_z_homozygous') ?>
-                                    <?php else: ?>
-                                        <?= htmlspecialchars($zLinked['phase']) ?>
-                                    <?php endif; ?>
-                                </span>
-                                <?php if(!empty($zLinked['confidence'])): ?>
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_confidence') ?></span>
-                                <span>
-                                    <span style="display:inline-block;width:100px;height:8px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;">
-                                        <span style="display:block;height:100%;width:<?= min(100, $zLinked['confidence']) ?>%;background:rgba(255,255,255,0.6);"></span>
-                                    </span>
-                                    <span style="margin-left:.5rem;color:rgba(255,255,255,0.6);"><?= number_format($zLinked['confidence'], 0) ?>%</span>
-                                </span>
-                                <?php endif; ?>
-                                <?php if(!empty($zLinked['note'])): ?>
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_evidence') ?></span>
-                                <span style="color:rgba(255,255,255,0.6);"><?= htmlspecialchars($zLinked['note']) ?></span>
-                                <?php endif; ?>
-                            </div>
-                            <?php if($zLinked['phase'] === 'cis'): ?>
-                            <div style="margin-top:.75rem;padding:.5rem;background:rgba(255,255,255,0.1);border-radius:4px;font-size:.85em;color:#fff;">
-                                💡 <?= t('phase_z_cis_tip') ?>
-                            </div>
-                            <?php elseif($zLinked['phase'] === 'trans'): ?>
-                            <div style="margin-top:.75rem;padding:.5rem;background:rgba(255,255,255,0.1);border-radius:4px;font-size:.85em;color:#fff;">
-                                ⚠️ <?= t('phase_z_trans_tip') ?>
-                            </div>
-                            <?php elseif($zLinked['phase'] === 'homozygous'): ?>
-                            <div style="margin-top:.75rem;padding:.5rem;background:rgba(255,255,255,0.1);border-radius:4px;font-size:.85em;color:#fff;">
-                                💡 <?= t('phase_z_homozygous_tip') ?>
-                            </div>
-                            <?php endif; ?>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php if($hasAutoPhase): ?>
-                        <div style="background:rgba(255,255,255,0.05);padding:.75rem;border-radius:6px;">
-                            <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;">
-                                <span style="font-weight:bold;color:#fff;">🧬 <?= t('phase_auto_linked') ?></span>
-                            </div>
-                            <div style="display:grid;grid-template-columns:auto 1fr;gap:.25rem .75rem;font-size:.95em;">
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_result') ?></span>
-                                <span style="font-weight:bold;color:#fff;">
-                                    <?php if($auto1['phase'] === 'cis'): ?>
-                                        <?= t('phase_auto_cis') ?>
-                                    <?php elseif($auto1['phase'] === 'trans'): ?>
-                                        <?= t('phase_auto_trans') ?>
-                                    <?php else: ?>
-                                        <?= htmlspecialchars($auto1['phase']) ?>
-                                    <?php endif; ?>
-                                </span>
-                                <?php if(!empty($auto1['confidence'])): ?>
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_confidence') ?></span>
-                                <span>
-                                    <span style="display:inline-block;width:100px;height:8px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;">
-                                        <span style="display:block;height:100%;width:<?= min(100, $auto1['confidence']) ?>%;background:rgba(255,255,255,0.6);"></span>
-                                    </span>
-                                    <span style="margin-left:.5rem;color:rgba(255,255,255,0.6);"><?= number_format($auto1['confidence'], 0) ?>%</span>
-                                </span>
-                                <?php endif; ?>
-                                <?php if(!empty($auto1['note'])): ?>
-                                <span style="color:rgba(255,255,255,0.6);"><?= t('phase_evidence') ?></span>
-                                <span style="color:rgba(255,255,255,0.6);"><?= htmlspecialchars($auto1['note']) ?></span>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                    <?php endif; ?>
                 </div>
                 <?php elseif ($action === 'pathfind' && isset($result['error'])): ?>
                 <div class="warning-box" style="margin-top:1rem;">
@@ -1980,6 +1792,5 @@ async function downloadFullCSV(button) {
     <!-- v7.3.11: showTab()はapp.jsに統合 -->
 <script src="family.js?v=<?= filemtime(__DIR__ . '/family.js') ?>" onerror="scriptMissing()"></script>
 <script src="app.js?v=<?= filemtime(__DIR__ . '/app.js') ?>" onerror="scriptMissing()"></script>
-<script>if(typeof initLang==='function')initLang(T);</script>
 </body>
 </html>

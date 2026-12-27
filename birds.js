@@ -40,10 +40,6 @@ const BirdDB = {
     // モード管理
     // ========================================
 
-    isReady() {
-        return this._initialized;
-    },
-
     getMode() {
         return this._currentMode;
     },
@@ -207,9 +203,8 @@ const BirdDB = {
         // ============================================================
         // v7.0 ヘルパー: 個体生成関数
         // ============================================================
-        // colorKey は物語の上での呼び名（遺伝子型と食い違うものがあった）。記録の羽色（observed）は、initDemoData が遺伝子型から導いて入れる。
-        // 以前は colorKey をそのまま羽色にしていて、72 羽のうち 26 羽で羽色が遺伝子型と合わず、8 種類は色の定義に無い名前だった
-        const createBird = (id, name, sex, colorKey, genotype, pedigree = null, generation = 0, lineage = 'Demo A') => {
+        // 記録の羽色（observed）は、initDemoData が遺伝子型から導いて入れる
+        const createBird = (id, name, sex, genotype, pedigree = null, generation = 0, lineage = 'Demo A') => {
             return {
                 id: id,
                 name: name,
@@ -238,7 +233,7 @@ const BirdDB = {
 
         // Couple 1: George × Helen (INO導入)
         // George: Green /aq /ino - アクアとINO潜性保有
-        const george = createBird('g0_m1', 'George', 'male', 'green', {
+        const george = createBird('g0_m1', 'George', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -254,7 +249,7 @@ const BirdDB = {
         }, null, 0);
 
         // Helen: Lutino - INO発現メス
-        const helen = createBird('g0_f1', 'Helen', 'female', 'lutino', {
+        const helen = createBird('g0_f1', 'Helen', 'female', {
             parblue: '++', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -271,7 +266,7 @@ const BirdDB = {
 
         // Couple 2: Ivan × Julia (ターコイズ・オパーリン導入)
         // Ivan: Turquoise /op - ターコイズ+オパーリン潜性
-        const ivan = createBird('g0_m2', 'Ivan', 'male', 'turquoise', {
+        const ivan = createBird('g0_m2', 'Ivan', 'male', {
             parblue: 'tqtq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -287,7 +282,7 @@ const BirdDB = {
         }, null, 0);
 
         // Julia: Opaline Aqua - オパーリン発現+アクア（パイド潜性。Beth → Eric を経て Wendy で発現）
-        const julia = createBird('g0_f2', 'Julia', 'female', 'opaline_aqua', {
+        const julia = createBird('g0_f2', 'Julia', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -304,7 +299,7 @@ const BirdDB = {
 
         // Couple 3: Kevin × Laura (シナモン・ダーク導入)
         // Kevin: Aqua Dark /cin - ダーク因子+シナモン潜性
-        const kevin = createBird('g0_m3', 'Kevin', 'male', 'aqua_dark', {
+        const kevin = createBird('g0_m3', 'Kevin', 'male', {
             parblue: 'aqaq', dark: 'Dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -320,7 +315,7 @@ const BirdDB = {
         }, null, 0);
 
         // Laura: Cinnamon Green - シナモン発現
-        const laura = createBird('g0_f3', 'Laura', 'female', 'cinnamon_green', {
+        const laura = createBird('g0_f3', 'Laura', 'female', {
             parblue: '++', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -337,7 +332,7 @@ const BirdDB = {
 
         // Couple 4: Martin × Nancy (パイド・バイオレット導入)
         // Martin: Seagreen Pied - シーグリーン+パイド
-        const martin = createBird('g0_m4', 'Martin', 'male', 'pied_rec_seagreen', {
+        const martin = createBird('g0_m4', 'Martin', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: 'pipi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -353,7 +348,7 @@ const BirdDB = {
         }, null, 0);
 
         // Nancy: Violet Aqua - バイオレット因子
-        const nancy = createBird('g0_f4', 'Nancy', 'female', 'violet_aqua', {
+        const nancy = createBird('g0_f4', 'Nancy', 'female', {
             parblue: 'aqaq', dark: 'Dd', violet: 'Vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -376,7 +371,7 @@ const BirdDB = {
         // ============================================================
 
         // Adam: George × Helen の息子 → Aqua /ino (INO潜性保有オス)
-        const adam = createBird('g1_m1', 'Adam', 'male', 'aqua', {
+        const adam = createBird('g1_m1', 'Adam', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -395,7 +390,7 @@ const BirdDB = {
         }, 1);
 
         // Beth: Ivan × Julia の娘 → Opaline Seagreen /pied
-        const beth = createBird('g1_f1', 'Beth', 'female', 'opaline_seagreen', {
+        const beth = createBird('g1_f1', 'Beth', 'female', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -414,7 +409,7 @@ const BirdDB = {
         }, 1);
 
         // Chris: Kevin × Laura の息子 → Cinnamon Aqua /dark
-        const chris = createBird('g1_m2', 'Chris', 'male', 'cinnamon_aqua', {
+        const chris = createBird('g1_m2', 'Chris', 'male', {
             parblue: '+aq', dark: 'Dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -433,7 +428,7 @@ const BirdDB = {
         }, 1);
 
         // Diana: Martin × Nancy の娘 → Seagreen /pied /violet
-        const diana = createBird('g1_f2', 'Diana', 'female', 'seagreen', {
+        const diana = createBird('g1_f2', 'Diana', 'female', {
             parblue: 'tqaq', dark: 'Dd', violet: 'Vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -459,7 +454,7 @@ const BirdDB = {
         // ============================================================
 
         // Eric: Adam × Beth の息子 → Seagreen /ino /op /pied
-        const eric = createBird('g2_m1', 'Eric', 'male', 'opaline_seagreen', {
+        const eric = createBird('g2_m1', 'Eric', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -480,7 +475,7 @@ const BirdDB = {
         }, 2);
 
         // Fiona: Chris × Diana の娘 → Cinnamon Seagreen /dark /pied /violet
-        const fiona = createBird('g2_f1', 'Fiona', 'female', 'cinnamon_seagreen', {
+        const fiona = createBird('g2_f1', 'Fiona', 'female', {
             parblue: 'tqaq', dark: 'Dd', violet: 'Vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -519,7 +514,7 @@ const BirdDB = {
         };
 
         // Child 1: Oscar ♂ Opaline Cinnamon Seagreen (op+cin)
-        const oscar = createBird('g3_01', 'Oscar', 'male', 'opaline_cinnamon_seagreen', {
+        const oscar = createBird('g3_01', 'Oscar', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -535,7 +530,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 2: Penny ♀ Creamino Seagreen (ino発現)
-        const penny = createBird('g3_02', 'Penny', 'female', 'creamino_seagreen', {
+        const penny = createBird('g3_02', 'Penny', 'female', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -551,7 +546,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 3: Quinn ♂ Seagreen Dark /cin /ino /op
-        const quinn = createBird('g3_03', 'Quinn', 'male', 'seagreen_dark', {
+        const quinn = createBird('g3_03', 'Quinn', 'male', {
             parblue: 'tqaq', dark: 'Dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -567,7 +562,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 4: Rose ♀ Opaline Turquoise
-        const rose = createBird('g3_04', 'Rose', 'female', 'opaline_turquoise', {
+        const rose = createBird('g3_04', 'Rose', 'female', {
             parblue: 'tqtq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -583,7 +578,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 5: Sam ♂ Cinnamon Aqua /op /ino
-        const sam = createBird('g3_05', 'Sam', 'male', 'cinnamon_aqua', {
+        const sam = createBird('g3_05', 'Sam', 'male', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -599,7 +594,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 6: Tara ♀ Opaline Seagreen Dark（父 Eric の Z は op か ino。シナモンの娘は生まれない）
-        const tara = createBird('g3_06', 'Tara', 'female', 'opaline_seagreen_dark', {
+        const tara = createBird('g3_06', 'Tara', 'female', {
             parblue: 'tqaq', dark: 'Dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -615,7 +610,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 7: Uma ♀ Violet Seagreen
-        const uma = createBird('g3_07', 'Uma', 'female', 'violet_seagreen', {
+        const uma = createBird('g3_07', 'Uma', 'female', {
             parblue: 'tqaq', dark: 'Dd', violet: 'Vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -631,7 +626,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 8: Victor ♂ Opaline Aqua /cin /ino
-        const victor = createBird('g3_08', 'Victor', 'male', 'opaline_aqua', {
+        const victor = createBird('g3_08', 'Victor', 'male', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -647,7 +642,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 9: Wendy ♀ Pied Seagreen (pied発現)
-        const wendy = createBird('g3_09', 'Wendy', 'female', 'pied_rec_seagreen', {
+        const wendy = createBird('g3_09', 'Wendy', 'female', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: 'pipi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -663,7 +658,7 @@ const BirdDB = {
         }, fullPedigree, 3);
 
         // Child 10: Xavier ♂ Turquoise /cin /ino /op /pied
-        const xavier = createBird('g3_10', 'Xavier', 'male', 'turquoise', {
+        const xavier = createBird('g3_10', 'Xavier', 'male', {
             parblue: 'tqtq', dark: 'dd', violet: 'vv',
             pied_rec: '+pi', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -692,7 +687,7 @@ const BirdDB = {
 
         // Couple 1: Aaron × Bella (Dilute導入)
         // Aaron: Dilute Green /aq - ダイリュート+アクア潜性（ブロンズファロー潜性。Ian → Mike を経て Kate で発現）
-        const aaron = createBird('b0_m1', 'Aaron', 'male', 'dilute_green', {
+        const aaron = createBird('b0_m1', 'Aaron', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: 'dildil',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -708,7 +703,7 @@ const BirdDB = {
         }, null, 0, 'Demo B');
 
         // Bella: Dilute Aqua - ダイリュートアクア
-        const bella = createBird('b0_f1', 'Bella', 'female', 'dilute_aqua', {
+        const bella = createBird('b0_f1', 'Bella', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: 'dildil',
             fallow_pale: '++', fallow_bronze: '++',
@@ -725,7 +720,7 @@ const BirdDB = {
 
         // Couple 2: Carl × Daisy (Fallow Pale導入)
         // Carl: Fallow Pale Green /aq - フォローペール+アクア潜性
-        const carl = createBird('b0_m2', 'Carl', 'male', 'fallow_pale_green', {
+        const carl = createBird('b0_m2', 'Carl', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: 'flpflp', fallow_bronze: '++',
@@ -741,7 +736,7 @@ const BirdDB = {
         }, null, 0, 'Demo B');
 
         // Daisy: Fallow Pale Turquoise - フォローペールターコイズ
-        const daisy = createBird('b0_f2', 'Daisy', 'female', 'fallow_pale_turquoise', {
+        const daisy = createBird('b0_f2', 'Daisy', 'female', {
             parblue: 'tqtq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: 'flpflp', fallow_bronze: '++',
@@ -758,7 +753,7 @@ const BirdDB = {
 
         // Couple 3: Edward × Flora (Edged + Bronze Fallow導入)
         // Edward: Edged Green /aq /fallow_bronze - エッジド+ブロンズフォロー潜性
-        const edward = createBird('b0_m3', 'Edward', 'male', 'edged_green', {
+        const edward = createBird('b0_m3', 'Edward', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -774,7 +769,7 @@ const BirdDB = {
         }, null, 0, 'Demo B');
 
         // Flora: Edged Aqua - エッジドアクア
-        const flora = createBird('b0_f3', 'Flora', 'female', 'edged_aqua', {
+        const flora = createBird('b0_f3', 'Flora', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -791,7 +786,7 @@ const BirdDB = {
 
         // Couple 4: Gary × Holly (Orangeface + Pale Headed導入)
         // Gary: Orangeface Green /aq /pale_headed - オレンジフェイス+ペールヘッド潜性
-        const gary = createBird('b0_m4', 'Gary', 'male', 'orangeface_green', {
+        const gary = createBird('b0_m4', 'Gary', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -807,7 +802,7 @@ const BirdDB = {
         }, null, 0, 'Demo B');
 
         // Holly: Pale Headed Aqua - ペールヘッドアクア
-        const holly = createBird('b0_f4', 'Holly', 'female', 'pale_headed_aqua', {
+        const holly = createBird('b0_f4', 'Holly', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -830,7 +825,7 @@ const BirdDB = {
         // ============================================================
 
         // Ian: Aaron × Bella の息子 → Dilute Aqua
-        const ian = createBird('b1_m1', 'Ian', 'male', 'dilute_aqua', {
+        const ian = createBird('b1_m1', 'Ian', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: 'dildil',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -849,7 +844,7 @@ const BirdDB = {
         }, 1, 'Demo B');
 
         // Jane: Carl × Daisy の娘 → Fallow Seagreen
-        const jane = createBird('b1_f1', 'Jane', 'female', 'fallow_seagreen', {
+        const jane = createBird('b1_f1', 'Jane', 'female', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: 'flpflp', fallow_bronze: '++',
@@ -868,7 +863,7 @@ const BirdDB = {
         }, 1, 'Demo B');
 
         // Kyle: Edward × Flora の息子 → Edged Aqua /fallow_bronze
-        const kyle = createBird('b1_m2', 'Kyle', 'male', 'edged_aqua', {
+        const kyle = createBird('b1_m2', 'Kyle', 'male', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -887,7 +882,7 @@ const BirdDB = {
         }, 1, 'Demo B');
 
         // Lisa: Gary × Holly の娘 → Orangeface Pale Headed Aqua
-        const lisa = createBird('b1_f2', 'Lisa', 'female', 'orangeface_pale_headed_aqua', {
+        const lisa = createBird('b1_f2', 'Lisa', 'female', {
             parblue: '+aq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '++',
@@ -913,7 +908,7 @@ const BirdDB = {
         // ============================================================
 
         // Mike: Ian × Jane の息子 → Dilute Fallow Seagreen
-        const mike = createBird('b2_m1', 'Mike', 'male', 'dilute_fallow_seagreen', {
+        const mike = createBird('b2_m1', 'Mike', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '+flb',
@@ -934,7 +929,7 @@ const BirdDB = {
         }, 2, 'Demo B');
 
         // Nina: Kyle × Lisa の娘 → Edged Aqua /orangeface /pale_headed
-        const nina = createBird('b2_f1', 'Nina', 'female', 'edged_aqua', {
+        const nina = createBird('b2_f1', 'Nina', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '++',
             fallow_pale: '++', fallow_bronze: '+flb',
@@ -973,7 +968,7 @@ const BirdDB = {
         };
 
         // Child 1: Andy ♂ Dilute Seagreen /fallow /edged
-        const andy = createBird('b3_01', 'Andy', 'male', 'dilute_seagreen', {
+        const andy = createBird('b3_01', 'Andy', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
@@ -989,7 +984,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 2: Bonnie ♀ Fallow Aqua /dilute
-        const bonnie = createBird('b3_02', 'Bonnie', 'female', 'fallow_aqua', {
+        const bonnie = createBird('b3_02', 'Bonnie', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
@@ -1005,7 +1000,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 3: Cody ♂ Edged Seagreen /dilute /fallow
-        const cody = createBird('b3_03', 'Cody', 'male', 'edged_seagreen', {
+        const cody = createBird('b3_03', 'Cody', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '+flb',
@@ -1021,7 +1016,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 4: Dawn ♀ Dilute Aqua /fallow /edged
-        const dawn = createBird('b3_04', 'Dawn', 'female', 'dilute_aqua', {
+        const dawn = createBird('b3_04', 'Dawn', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '+flb',
@@ -1037,7 +1032,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 5: Ethan ♂ Seagreen /dilute /fallow /edged /orangeface
-        const ethan = createBird('b3_05', 'Ethan', 'male', 'seagreen', {
+        const ethan = createBird('b3_05', 'Ethan', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '+flb',
@@ -1053,7 +1048,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 6: Grace ♀ Orangeface Aqua /dilute /fallow
-        const grace = createBird('b3_06', 'Grace', 'female', 'orangeface_aqua', {
+        const grace = createBird('b3_06', 'Grace', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
@@ -1069,7 +1064,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 7: Henry ♂ Seagreen（母 Nina は aqaq なので、ターコイズの子は生まれない） /dilute /fallow /edged
-        const henry = createBird('b3_07', 'Henry', 'male', 'seagreen', {
+        const henry = createBird('b3_07', 'Henry', 'male', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
@@ -1085,7 +1080,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 8: Iris ♀ Pale Headed Seagreen /dilute /fallow
-        const iris = createBird('b3_08', 'Iris', 'female', 'pale_headed_seagreen', {
+        const iris = createBird('b3_08', 'Iris', 'female', {
             parblue: 'tqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '++',
@@ -1101,7 +1096,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 9: Jake ♂ Aqua /dilute /fallow /edged /pale_headed
-        const jake = createBird('b3_09', 'Jake', 'male', 'aqua', {
+        const jake = createBird('b3_09', 'Jake', 'male', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '+flp', fallow_bronze: '+flb',
@@ -1117,7 +1112,7 @@ const BirdDB = {
         }, fullPedigreeB, 3, 'Demo B');
 
         // Child 10: Kate ♀ Bronze Fallow Aqua /dilute /edged
-        const kate = createBird('b3_10', 'Kate', 'female', 'fallow_bronze_aqua', {
+        const kate = createBird('b3_10', 'Kate', 'female', {
             parblue: 'aqaq', dark: 'dd', violet: 'vv',
             pied_rec: '++', pied_dom: '++', dilute: '+dil',
             fallow_pale: '++', fallow_bronze: 'flbflb',
@@ -1402,35 +1397,18 @@ const BirdDB = {
             return null;
         }
 
-        // pedigreeから親・祖父母・曾祖父母を辿る
-        const ped = startBird.pedigree || {};
-
-        // 親を取得
-        const sireId = ped.sire;
-        const damId = ped.dam;
-        const sire = findBird(sireId);
-        const dam = findBird(damId);
-
-        // 祖父母を取得（親のpedigreeから）
-        const sirePed = sire?.pedigree || {};
-        const damPed = dam?.pedigree || {};
-
-        // 曾祖父母を取得（祖父母のpedigreeから）
-        const sireSire = findBird(sirePed.sire);
-        const sireDam = findBird(sirePed.dam);
-        const damSire = findBird(damPed.sire);
-        const damDam = findBird(damPed.dam);
-
-        const sireSirePed = sireSire?.pedigree || {};
-        const sireDamPed = sireDam?.pedigree || {};
-        const damSirePed = damSire?.pedigree || {};
-        const damDamPed = damDam?.pedigree || {};
+        // 祖先の位置ごとの番号: 親は本人の血統欄、その先は、1つ下の位置の個体の血統欄からたどる
+        const at = {};
+        GenoData.ancestors().forEach(pos => {
+            const cut = pos.lastIndexOf('_'), child = cut < 0 ? startBird : findBird(at[pos.slice(0, cut)]);
+            at[pos] = child?.pedigree?.[pos.slice(cut + 1)];
+        });
 
         // 兄弟姉妹（同じ親を持つ個体）を自動検索
         let offspringIds = siblingIds;
-        if (!offspringIds && sireId && damId) {
+        if (!offspringIds && at.sire && at.dam) {
             offspringIds = birds
-                .filter(b => b.pedigree && b.pedigree.sire === sireId && b.pedigree.dam === damId)
+                .filter(b => b.pedigree && b.pedigree.sire === at.sire && b.pedigree.dam === at.dam)
                 .map(b => b.id);
         }
         if (!offspringIds) {
@@ -1442,35 +1420,22 @@ const BirdDB = {
         return {
             name: familyName,
             savedAt: new Date().toISOString(),
-            // 曾祖父母
-            sire_sire_sire: toBirdData(sireSirePed.sire),
-            sire_sire_dam: toBirdData(sireSirePed.dam),
-            sire_dam_sire: toBirdData(sireDamPed.sire),
-            sire_dam_dam: toBirdData(sireDamPed.dam),
-            dam_sire_sire: toBirdData(damSirePed.sire),
-            dam_sire_dam: toBirdData(damSirePed.dam),
-            dam_dam_sire: toBirdData(damDamPed.sire),
-            dam_dam_dam: toBirdData(damDamPed.dam),
-            // 祖父母
-            sire_sire: toBirdData(sirePed.sire),
-            sire_dam: toBirdData(sirePed.dam),
-            dam_sire: toBirdData(damPed.sire),
-            dam_dam: toBirdData(damPed.dam),
-            // 父母
-            sire: toBirdData(sireId),
-            dam: toBirdData(damId),
+            ...Object.fromEntries(GenoData.ancestors().map(pos => [pos, toBirdData(at[pos])])),
             // 子（兄弟姉妹）
             offspring: offspringIds.map(id => toBirdData(id)).filter(b => b !== null),
         };
     },
 
+    /** 祖先の位置の名前（家系図の欄・血統欄の知らせ） */
+    positionName(position) {
+        const near = { sire: 'sire', dam: 'dam', sire_sire: 'paternal_gf', sire_dam: 'paternal_gm', dam_sire: 'maternal_gf', dam_dam: 'maternal_gm' }[position];
+        if (near) return uiText(near);
+        const [side, ...rest] = position.split('_'), far = { sire_sire: 'gf_father', sire_dam: 'gf_mother', dam_sire: 'gm_father', dam_dam: 'gm_mother' }[rest.join('_')];
+        return far ? `${uiText(side === 'sire' ? 'paternal_line' : 'maternal_line')} ${uiText(far)}` : position;
+    },
+
     createEmptyPedigree() {
-        return {
-            sire: null, dam: null,
-            sire_sire: null, sire_dam: null, dam_sire: null, dam_dam: null,
-            sire_sire_sire: null, sire_sire_dam: null, sire_dam_sire: null, sire_dam_dam: null,
-            dam_sire_sire: null, dam_sire_dam: null, dam_dam_sire: null, dam_dam_dam: null
-        };
+        return Object.fromEntries(GenoData.ancestors().map(pos => [pos, null]));
     },
 
     /**
@@ -1747,7 +1712,7 @@ const BirdDB = {
             return true;
         } catch (e) {
             console.error('BirdDB save error:', e);
-            if (typeof showToast === 'function') showToast(window.T?.storage_full || 'Could not save', 'error');
+            if (typeof showToast === 'function') showToast(uiText('storage_full'), 'error');
             return false;
         }
     },
@@ -1907,7 +1872,6 @@ const BirdDB = {
         let birds = this.getAllBirds();
         if (criteria.sex) birds = birds.filter(b => b.sex === criteria.sex);
         if (criteria.lineage) birds = birds.filter(b => b.lineage === criteria.lineage);
-        if (criteria.baseColor) birds = birds.filter(b => b.observed?.baseColor === criteria.baseColor);
         if (criteria.query) {
             const q = criteria.query.toLowerCase();
             birds = birds.filter(b => (b.name || '').toLowerCase().includes(q) || (b.code || '').toLowerCase().includes(q) || this._colourWords(b).some(w => w.toLowerCase().includes(q))
@@ -1998,10 +1962,7 @@ const BirdDB = {
         if (bird.pedigree.dam) this.getAllAncestorIds(bird.pedigree.dam, visited);
 
         // pedigreeに記録された祖先
-        const ancestorFields = ['sire_sire', 'sire_dam', 'dam_sire', 'dam_dam',
-            'sire_sire_sire', 'sire_sire_dam', 'sire_dam_sire', 'sire_dam_dam',
-            'dam_sire_sire', 'dam_sire_dam', 'dam_dam_sire', 'dam_dam_dam'];
-        for (const field of ancestorFields) {
+        for (const field of GenoData.ancestors()) {
             if (bird.pedigree[field]) visited.add(bird.pedigree[field]);
         }
 
@@ -2072,45 +2033,20 @@ const BirdDB = {
      * 最初の1つを {error, field, key} で返す（key は、同じ食い違いかを見比べる目印）
      */
     pedigreeProblem(currentBirdId, pedigree, birthDate, known = []) {
-        const text = (key, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, () => v), window.T?.[key] || key);
-        const roles = { sire_sire: 'paternal_gf', sire_dam: 'paternal_gm', dam_sire: 'maternal_gf', dam_dam: 'maternal_gm' };
-        const role = f => window.T?.[{ sire: 'father', dam: 'mother' }[f] || roles[f] || { sire_sire: 'gf_father', sire_dam: 'gf_mother', dam_sire: 'gm_father', dam_dam: 'gm_mother' }[f.replace(/^(sire|dam)_/, '')]] || f;
         return this.withSnapshot(() => {
             const out = [];
             Object.entries(pedigree || {}).filter(([, id]) => id).forEach(([field, id]) => {
                 const bird = this.getBird(id), sex = /sire$/.test(field) ? 'male' : 'female', name = birdTag(bird || this.keptRef(id) || { name: id });
                 const above = field.split('_').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('_'));
-                if (above.some(k => pedigree[k] === id)) out.push({ key: `repeat|${field}|${id}`, field, error: text('ancestor_repeat', { name }) });
+                if (above.some(k => pedigree[k] === id)) out.push({ key: `repeat|${field}|${id}`, field, error: uiText('ancestor_repeat', { name }) });
                 if (!bird) return;
-                if (['male', 'female'].includes(bird.sex) && bird.sex !== sex) out.push({ key: `sex|${field}|${id}`, field, error: text('ancestor_sex', { name, role: role(field) }) });
-                if (birthDate && bird.birthDate && bird.birthDate >= birthDate) out.push({ key: `date|${field}|${id}|${birthDate}`, field, error: text('ancestor_younger', { name, date: bird.birthDate }) });
+                if (['male', 'female'].includes(bird.sex) && bird.sex !== sex) out.push({ key: `sex|${field}|${id}`, field, error: uiText('ancestor_sex', { name, role: this.positionName(field) }) });
+                if (birthDate && bird.birthDate && bird.birthDate >= birthDate) out.push({ key: `date|${field}|${id}|${birthDate}`, field, error: uiText('ancestor_younger', { name, date: bird.birthDate }) });
             });
             if (currentBirdId && birthDate) this.getOffspring(currentBirdId).filter(c => c.birthDate && c.birthDate <= birthDate).forEach(c =>
-                out.push({ key: `child|${c.id}|${birthDate}`, field: '', error: text('child_older', { name: birdTag(c), date: c.birthDate }) }));
+                out.push({ key: `child|${c.id}|${birthDate}`, field: '', error: uiText('child_older', { name: birdTag(c), date: c.birthDate }) }));
             return out.find(x => !known.includes(x.key)) || null;
         });
-    },
-
-    saveBreedingResult(result) {
-        const data = this.load();
-        const record = {
-            id: 'result_' + Date.now(),
-            date: new Date().toISOString(),
-            sire: result.sire || null,
-            dam: result.dam || null,
-            offspring: result.offspring || [],
-            notes: result.notes || '',
-            savedAt: new Date().toISOString()
-        };
-        data.breedingResults = data.breedingResults || [];
-        data.breedingResults.push(record);
-        this.save(data);
-        return record;
-    },
-
-    getBreedingResults() {
-        const data = this.load();
-        return data?.breedingResults || [];
     },
 
     exportJSON() {
@@ -2156,14 +2092,14 @@ const BirdDB = {
         try {
             const imported = JSON.parse(jsonString);
             if (!imported || !imported.birds || !Array.isArray(imported.birds)) {
-                return { success: false, error: window.T?.import_invalid || 'Invalid data format' };
+                return { success: false, error: uiText('import_invalid') };
             }
             // 個体の記録として読めないものがあれば、何番目かを知らせて1羽も足さない（以前はプログラムの英語のエラーが出た）
             const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
             const words = ['name', 'code', 'lineage', 'notes', 'birthDate', 'phenotype'], isPlain = v => v === null || typeof v !== 'object';
             const bad = imported.birds.findIndex(b => !isRecord(b) || !isRecord(b.genotype) || !['male', 'female', 'unknown'].includes(b.sex) || !words.every(k => isPlain(b[k]))
                 || (b.observed && (!isRecord(b.observed) || !Object.values(b.observed).every(isPlain))));
-            if (bad >= 0) return { success: false, error: `${window.T?.import_invalid || 'Invalid data format'} (birds #${bad + 1})` };
+            if (bad >= 0) return { success: false, error: `${uiText('import_invalid')} (birds #${bad + 1})` };
             // ID は文字列にそろえる（数字のままだと、画面から渡る ID と一致せず、編集も削除もできない）。同じファイルの中の重複は、先のものだけ読む
             const text = v => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? v : String(v)), inFile = new Set();
             let repeated = 0;
@@ -2216,13 +2152,13 @@ const BirdDB = {
                     const newResults = imported.breedingResults.filter(r => !existingResultIds.has(r.id));
                     currentData.breedingResults = [...(currentData.breedingResults || []), ...newResults];
                 }
-                if (!this.save(currentData)) return { success: false, error: window.T?.storage_full || 'Could not save' };
+                if (!this.save(currentData)) return { success: false, error: uiText('storage_full') };
                 return { success: true, count: newBirds.length, maps: this.addFamilyMaps(familyMaps), mode, existing: incoming.size, changed: changed.length, changedNames: changed.map(id => birdTag(old.get(id))), newer: newer.length, repeated, unreadable };
             }
         } catch (e) {
             // 読めない理由は、利用者に分かる文で返す（プログラムの英語は出さない）
             console.warn('importJSON:', e);
-            return { success: false, error: window.T?.import_invalid || e.message };
+            return { success: false, error: uiText('import_invalid') };
         }
     },
 
@@ -2264,7 +2200,7 @@ const BirdDB = {
         Object.entries(COLOR_MASTER).forEach(([key, def]) => { colourKeys[def.ja] = key; colourKeys[def.en] = key; });
         const own = (table, k) => (Object.prototype.hasOwnProperty.call(table, k) ? table[k] : undefined);   // 表の値が「constructor」などでも、組み込みの名前に当てない
         const columns = rows[0].map(h => own(names, h.trim().toLowerCase()) || null);
-        if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: T.import_invalid || 'Invalid data format' };
+        if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: uiText('import_invalid') };
         const lower = v => String(v || '').trim().toLowerCase();
         const sexes = { ...Object.fromEntries(Object.entries(words.sexes).map(([k, v]) => [lower(k), v])), male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
         const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], badDarkness = [];
@@ -2288,7 +2224,7 @@ const BirdDB = {
                 if (row.id && ids.has(row.id)) { existing++; return; }
                 const record = JSON.parse(JSON.stringify(own(records, kind) || { error: true }));
                 if (record.error) { skipped.push(row.line); return; }
-                if (['black', 'red', 'plum'].includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
+                if (GenoData.data().eyes.includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
                 if (record.darknessRefused) badDarkness.push(row.line);
                 const birthDate = this.parseDate(row.birthDate);
                 if (row.birthDate && !birthDate) badDates.push(row.line);   // 読めない日・まだ来ていない日・古すぎる年
@@ -2337,13 +2273,10 @@ const BirdDB = {
 
     getStats() {
         const birds = this.getAllBirds();
-        const results = this.getBreedingResults();
         const males = birds.filter(b => b.sex === 'male').length;
         const females = birds.filter(b => b.sex === 'female').length;
         const lineages = [...new Set(birds.map(b => b.lineage).filter(l => l))];
-        const colors = {};
-        birds.forEach(b => { const c = b.observed?.baseColor || 'unknown'; colors[c] = (colors[c] || 0) + 1; });
-        return { totalBirds: birds.length, males, females, lineages, colors, breedingResults: results.length, mode: this._currentMode };
+        return { totalBirds: birds.length, males, females, lineages };
     }
 };
 

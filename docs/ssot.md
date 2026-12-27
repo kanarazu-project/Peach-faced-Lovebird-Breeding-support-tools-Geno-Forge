@@ -64,6 +64,9 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
 | 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・旧い記録の移行 |
+| 画面の文 | `lang.php` の辞書（JS は `uiText(key)`） | 全画面。訳が無いときの英文を JS に書かない |
+| 説明文の中の数字（組換え率・上限・件数） | `AgapornisLoci::textFacts`（`genetics.php`） | 辞書の `{REC_CIN_INO}` のような印（`lang.php`・`readme_lang.php`） |
+| 祖先14か所の位置 | `FamilyEstimatorV3::PEDIGREE_PARENTS`（`genetics.php`） | 家系図・血統欄・繁殖計画（`GenoData.ancestors()`） |
 | 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・旧い記録の移行 |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |

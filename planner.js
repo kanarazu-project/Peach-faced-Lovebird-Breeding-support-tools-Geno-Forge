@@ -8,20 +8,6 @@
 const BreedingPlanner = {
 
     // v7.0: 翻訳対応ヘルパー
-    _t(key, fallback) {
-        const T = window.T || {};
-        return T[key] || fallback;
-    },
-    _tp(key, params, fallback) {
-        let text = this._t(key, fallback);
-        if (params) {
-            Object.keys(params).forEach(k => {
-                text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), params[k]);
-            });
-        }
-        return text;
-    },
-
     // 計画に出さない近交係数の区切り（正本は genetics.php の AgapornisLoci::HEALTH_RULES）
     get INBREEDING_THRESHOLD() { return GenoData.health().inbreeding.high; },
     
@@ -56,7 +42,7 @@ const BreedingPlanner = {
      * @returns {Promise<Object>} 計画（FamilyMap互換形式を含む）か { error, suggestion }
      */
     async planMultiGeneration(targetKey) {
-        if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: this._t('bp_unsupported_target', 'Unsupported target trait') };
+        if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('bp_unsupported_target') };
         const birds = BirdDB.getAllBirds(), numbers = PairJudge.numbering();
         const answer = birds.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) }), 60000) : { success: true, error: 'no_birds' };
         if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
@@ -70,7 +56,7 @@ const BreedingPlanner = {
                 recommendation: p.carries ? this._carryText(male, female, p) : this._recommendation(p, h.canBreed, cautions) };
         };
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
-        const goal = this._tp('bp_goal_produce', { name: targetName }, `Produce ${targetName}`);
+        const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
             targetKey, targetName, unrecorded: answer.unrecorded, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
@@ -81,17 +67,17 @@ const BreedingPlanner = {
             // 2世代以上: 間の世代（第2世代）で残す子と、そのためのペア
             if (answer.relatedness) pairings.splice(2, 0, this._relatednessWarning(answer.relatedness));
             const goals = this.generateIntermediateGoals(answer), label = goals.map(g => g.label).join(' + ');
-            goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + this._t('bp_need_new_bird', 'Need to acquire bird with this gene'), probability: 0 }));
+            goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + uiText('bp_need_new_bird'), probability: 0 }));
             goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
             plan.generations.push({ genNumber: 2, goal: goals.map(g => g.description).join(' / '), targetGene: label, pairings, probability: null });
-            const offspring = this._tp('bp_offspring_with_gene', { gene: label }, `Generation 2 offspring with ${label}`);
+            const offspring = uiText('bp_offspring_with_gene', { gene: label });
             const planned = mark => ({ name: `${offspring} ${mark}`, isPlanned: true, geneLabel: label });
             plan.generations.push({
                 genNumber: 1, goal, probability: null,
-                note: this._tp('bp_final_breeding_note', { gene: label, gen: 2 }, `Breed ${label} individuals from Gen 2 together`),
+                note: uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
                 pairings: [{ male: planned('♂'), female: planned('♀'), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true,
-                    recommendation: this._tp('bp_select_offspring', { gene: label, gen: 2 }, `Select ${label} offspring from Generation 2`),
-                    cautions: answer.finalF === null ? [] : ['ℹ️ ' + this._tp(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) }, '')] }]
+                    recommendation: uiText('bp_select_offspring', { gene: label, gen: 2 }),
+                    cautions: answer.finalF === null ? [] : ['ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })] }]
             });
         }
         plan.familyMapData = this.convertToFamilyMapFormat(plan);
@@ -100,23 +86,23 @@ const BreedingPlanner = {
 
     /** 計画を立てられない理由の符号 → 知らせの文 */
     _errorText({ error, males, females }) {
-        if (error === 'no_birds') return { error: this._t('bp_no_birds', 'No birds registered'), suggestion: this._t('bp_register_hint', 'Register birds in the Bird Management tab first') };
-        if (error === 'need_both_sex') return { error: this._t('bp_need_both_sex', 'Both males and females are required'), suggestion: this._tp('bp_current_count', { m: males, f: females }, `Current: ${males} males, ${females} females`) };
-        return { error: this._t('bp_no_ethical_pairs', 'No pairs meet ethical standards'),
-            suggestion: this._t('bp_introduce_new_blood', 'No pairs with inbreeding coefficient below 12.5%. Introduce unrelated bloodlines.') };
+        if (error === 'no_birds') return { error: uiText('bp_no_birds'), suggestion: uiText('bp_register_hint') };
+        if (error === 'need_both_sex') return { error: uiText('bp_need_both_sex'), suggestion: uiText('bp_current_count', { m: males, f: females }) };
+        return { error: uiText('bp_no_ethical_pairs'),
+            suggestion: uiText('bp_introduce_new_blood') };
     },
 
     /** 目標の子が出る組に添える文 */
     _recommendation(p, canBreed, cautions) {
-        const possible = '✓ ' + this._t('bp_possible', 'Possible');
+        const possible = '✓ ' + uiText('bp_possible');
         // 健康評価で注意の付く組を「最適」とは言わない
-        let text = !canBreed ? '🚫 ' + this._t('risk_critical', 'Breeding prohibited')
-            : p.probability >= 0.5 && !cautions.length ? '🌟 ' + this._t('bp_optimal_pair', 'Optimal pair') : possible;
+        let text = !canBreed ? '🚫 ' + uiText('risk_critical')
+            : p.probability >= 0.5 && !cautions.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
         const names = loci => loci.map(l => this._locusName(l)).join(', ');
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）
-        if (p.assumed.length) text = (canBreed ? possible : text) + ' / ⚠ ' + this._tp('bp_unknown_assumed_wild', { loci: names(p.assumed) }, `${names(p.assumed)}: genotype unknown — this probability assumes wild type`);
+        if (p.assumed.length) text = (canBreed ? possible : text) + ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
         // 羽色の名前どおりに読んだ座位（因子の数は確かめていない）
-        if (p.named.length) text += ' / ℹ️ ' + this._tp('bp_read_from_colour', { loci: names(p.named) }, `${names(p.named)}: read from the colour name`);
+        if (p.named.length) text += ' / ℹ️ ' + uiText('bp_read_from_colour', { loci: names(p.named) });
         return text;
     },
 
@@ -128,12 +114,8 @@ const BreedingPlanner = {
     /** 間の世代の2組の子どうしに血縁が残るときの知らせ */
     _relatednessWarning({ kind, f }) {
         const pct = String(+(f * 100).toFixed(2));
-        const [icon, key, fallback] = {
-            full_siblings: ['🚫', 'bp_same_parents_warning', `All pairings use the same parents. The final generation will be a full-sibling mating (F=${pct}%). Must introduce new bloodlines.`],
-            half_siblings: ['⚠️', 'bp_half_sibling_warning', `The final generation will be a half-sibling mating (F=${pct}%). Consider introducing new bloodlines.`],
-            related: ['⚠️', 'bp_cousin_warning', `The final generation will be a mating between related birds (F=${pct}%). Consider introducing new bloodlines.`]
-        }[kind];
-        return { recommendation: icon + ' ' + this._tp(key, { f: pct }, fallback), probability: 0, isWarning: true };
+        const [icon, key] = { full_siblings: ['🚫', 'bp_same_parents_warning'], half_siblings: ['⚠️', 'bp_half_sibling_warning'], related: ['⚠️', 'bp_cousin_warning'] }[kind];
+        return { recommendation: icon + ' ' + uiText(key, { f: pct }), probability: 0, isWarning: true };
     },
 
     /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
@@ -156,17 +138,17 @@ const BreedingPlanner = {
             const label = this._geneLabel(m);
             if (m.status === 'unknown') {
                 return { locus: m.locus, label, alleles: m.alleles, strategy: 'resolve_unknown', needsNewBlood: false, needsRecord: true,
-                    description: label + ': ' + this._t('bp_gene_unknown', 'not known — some birds have this locus recorded as unknown (check by test mating or records)') };
+                    description: label + ': ' + uiText('bp_gene_unknown') };
             }
             return m.status === 'absent'
                 ? { locus: m.locus, label, alleles: m.alleles, strategy: 'need_introduction', needsNewBlood: true,
-                    description: this._tp('bp_introduce_gene', { gene: label }, `Introduce ${label} gene`) }
+                    description: uiText('bp_introduce_gene', { gene: label }) }
                 : { locus: m.locus, label, alleles: m.alleles, strategy: 'raise_carriers', needsNewBlood: false,
-                    description: this._tp('bp_raise_carriers', { gene: label }, `Keep offspring that carry ${label}`) };
+                    description: uiText('bp_raise_carriers', { gene: label }) };
         });
         if (gap.combinationOnly) {
             goals.push({ locus: null, label: gap.wanted.map(t => this._geneLabel(t)).join(' + '), strategy: 'combine',
-                needsNewBlood: false, description: this._t('bp_combination_needed', 'Gene combination needed') });
+                needsNewBlood: false, description: uiText('bp_combination_needed') });
         }
         return goals;
     },
@@ -180,7 +162,7 @@ const BreedingPlanner = {
      */
     convertToFamilyMapFormat(plan) {
         const data = {
-            name: `${plan.targetName} ${this._t('bp_breeding_plan', 'Breeding Plan')}`,
+            name: `${plan.targetName} ${uiText('bp_breeding_plan')}`,
             savedAt: new Date().toISOString(),
             isBreedingPlan: true,
             targetKey: plan.targetKey,
@@ -196,13 +178,7 @@ const BreedingPlanner = {
                 isTarget: true
             }],
             // G1-G3: 初期化
-            sire: null, dam: null,
-            sire_sire: null, sire_dam: null,
-            dam_sire: null, dam_dam: null,
-            sire_sire_sire: null, sire_sire_dam: null,
-            sire_dam_sire: null, sire_dam_dam: null,
-            dam_sire_sire: null, dam_sire_dam: null,
-            dam_dam_sire: null, dam_dam_dam: null
+            ...BirdDB.createEmptyPedigree()
         };
 
         // 世代ごとのペアリングをFamilyMapの位置にマッピング
@@ -300,7 +276,7 @@ const BreedingPlanner = {
         const sexLabel = sex === '♂' ? 'male' : 'female';
         return {
             id: `plan_${position}`,
-            name: `📋 ${this._t('bp_planned_bird', 'Planned')} (G${generation})`,
+            name: `📋 ${uiText('bp_planned_bird')} (G${generation})`,
             sex: sexLabel,
             phenotype: {},   // 羽色は未定（以前は 'unknown' と書き、画面に英語のまま出た）
             genotype: {},
@@ -313,35 +289,9 @@ const BreedingPlanner = {
         };
     },
 
-    /**
-     * v7.1.2: 鳥データをFamilyMap用にフォーマット
-     * v7.3.13: BirdDBのデータは observed に羽色情報を持つため優先
-     */
+    /** 登録の個体を、計画の家系図に置く形にする（記録の読み方は BirdDB.mapBird） */
     birdToFamilyMapFormat(bird, position, isFoundation) {
-        // BirdDBのデータは observed.baseColor に羽色を持つ
-        // phenotype が文字列の場合もある（旧形式）
-        let phenotype;
-        if (bird.observed && bird.observed.baseColor) {
-            phenotype = bird.observed;
-        } else if (typeof bird.phenotype === 'string') {
-            phenotype = { baseColor: bird.phenotype };
-        } else if (bird.phenotype && bird.phenotype.baseColor) {
-            phenotype = bird.phenotype;
-        } else {
-            phenotype = {};   // 羽色の記録なし（不明のまま渡す。グリーンとみなさない）
-        }
-
-        return {
-            id: bird.id,
-            dbUpdated: bird.updatedAt || '',
-            name: bird.name,
-            sex: bird.sex,
-            phenotype: phenotype,
-            genotype: bird.genotype || {},
-            position: position,
-            isExisting: true,
-            isFoundation: isFoundation || false
-        };
+        return { ...BirdDB.mapBird(bird), position, isExisting: true, isFoundation: isFoundation || false };
     }
 };
 
@@ -352,14 +302,13 @@ const BreedingPlanner = {
 let plannerAsked = 0;
 async function runPlanner() {
     const T = window.T || {};
-    const _t = (key, fallback) => T[key] || fallback;
 
     const targetSelect = document.getElementById('plannerTarget');
     const resultPanel = document.getElementById('plannerResult');
     const emptyPanel = document.getElementById('plannerEmpty');
     if (!targetSelect || !resultPanel) return;
     const targetKey = targetSelect.value;
-    if (!targetKey) { showToast(_t('bp_select_target', 'Please select a target trait'), 'error'); targetSelect.focus(); return; }
+    if (!targetKey) { showToast(uiText('bp_select_target'), 'error'); targetSelect.focus(); return; }
 
     // v7.0: 空パネルを非表示
     if (emptyPanel) emptyPanel.style.display = 'none';
@@ -391,34 +340,34 @@ async function runPlanner() {
     const targetName = multiGenPlan.targetName;
     const analysis = multiGenPlan.analysis;
 
-    let html = `<div class="output-header"><span class="output-title" style="color: #4fc3f7 !important;">🎯 ${targetName} ${_t('bp_production_plan', 'Production Plan')}</span></div>`;
+    let html = `<div class="output-header"><span class="output-title" style="color: #4fc3f7 !important;">🎯 ${targetName} ${uiText('bp_production_plan')}</span></div>`;
 
     // 目標との差（実計算）。1世代で出るときだけ「1世代で作出可能」を出す
     const finalPairs = ((multiGenPlan.generations || []).find(g => g.genNumber === 1) || {}).pairings || [];
     if (analysis && analysis.canProduceInOneGen && finalPairs.every(p => p.canBreed === false)) {
-        html += `<div class="warning-box" id="planBlocked">🚫 ${escapeHtml(_t('bp_only_blocked', 'The target colour can appear in one generation, but none of the current pairs may be bred for health reasons'))}</div>`;
+        html += `<div class="warning-box" id="planBlocked">🚫 ${escapeHtml(uiText('bp_only_blocked'))}</div>`;
     } else if (analysis && analysis.canProduceInOneGen) {
         html += `<div style="background: rgba(40,167,69,.12) !important; border: 1px solid #28a745 !important; padding: 10px; border-radius: 8px; margin-bottom: 15px;">`;
-        html += `<p style="margin:0; color: #8ee6b0 !important;">✅ ${_t('bp_one_gen_possible', 'Can be produced in 1 generation!')}</p>`;
+        html += `<p style="margin:0; color: #8ee6b0 !important;">✅ ${uiText('bp_one_gen_possible')}</p>`;
         html += `</div>`;
     } else if (analysis) {
         html += `<div class="gene-gap-analysis" style="background: rgba(255,171,64,.1) !important; border: 1px solid #ffc107 !important; padding: 12px; border-radius: 8px; margin-bottom: 15px; color: #e0e0e0 !important;">`;
-        html += `<h4 style="margin-top:0; color: #ffd27a !important;">📊 ${_t('bp_gene_analysis', 'Gene Analysis')}</h4>`;
-        html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_generations_needed', 'Generations needed')}:</strong> ${multiGenPlan.totalGenerations}+</p>`;
+        html += `<h4 style="margin-top:0; color: #ffd27a !important;">📊 ${uiText('bp_gene_analysis')}</h4>`;
+        html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${uiText('bp_generations_needed')}:</strong> ${multiGenPlan.totalGenerations}+</p>`;
         if (analysis.missing.length > 0) {
-            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_missing_genes', 'Missing genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #e0e0e0 !important;">`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${uiText('bp_missing_genes')}:</strong></p><ul style="margin: 5px 0; padding-left: 20px; color: #e0e0e0 !important;">`;
             analysis.missing.forEach(m => {
                 const statusText = m.status === 'unknown'
-                    ? _t('bp_gene_unknown', 'not known — some birds have this locus recorded as unknown (check by test mating or records)')
+                    ? uiText('bp_gene_unknown')
                     : m.status === 'absent'
-                    ? _t('bp_gene_absent', 'absent (need to introduce)')
-                    : _t('bp_in_stock_needs_gen', 'in stock, but no current pair can produce it (needs a generation in between)');
+                    ? uiText('bp_gene_absent')
+                    : uiText('bp_in_stock_needs_gen');
                 html += `<li style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
             });
             html += `</ul>`;
         }
         if (analysis.combinationOnly) {
-            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">🔗 ${_t('bp_combination_needed', 'Gene combination needed')}</strong></p>`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">🔗 ${uiText('bp_combination_needed')}</strong></p>`;
         }
         html += `</div>`;
     }
@@ -432,12 +381,12 @@ async function runPlanner() {
 
         sortedGens.forEach(gen => {
             const genLabel = gen.genNumber === 1
-                ? _t('bp_final_generation', 'Final Generation')
-                : _t('bp_generation_n', `Generation ${gen.genNumber}`).replace('{n}', gen.genNumber);
+                ? uiText('bp_final_generation')
+                : uiText('bp_generation_n').replace('{n}', gen.genNumber);
 
             html += `<div class="generation-card" style="border: 1px solid var(--border-subtle) !important; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: var(--bg-elevated) !important; color: #e0e0e0 !important;">`;
             html += `<h4 style="margin-top: 0; border-bottom: 1px solid var(--border-subtle) !important; padding-bottom: 8px; color: #e0e0e0 !important;">📅 ${genLabel}</h4>`;
-            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${_t('bp_goal', 'Goal')}:</strong> ${escapeHtml(gen.goal)}</p>`;
+            html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${uiText('bp_goal')}:</strong> ${escapeHtml(gen.goal)}</p>`;
 
             if (gen.note) {
                 html += `<p style="color: #a5b0bb !important; font-style: italic;">${escapeHtml(gen.note)}</p>`;
@@ -453,8 +402,8 @@ async function runPlanner() {
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
                         html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))} × ♀${escapeHtml(p.female.isPlanned ? p.female.name : birdTag(p.female))}</div>`;
-                        const icLabel = p.isEstimatedIC ? `${_t('bp_f_value', 'F-value')}: ${icPercent} (${_t('bp_estimated', '推定')})` : `${_t('bp_f_value', 'F-value')}: ${icPercent}`;
-                        html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${_t('bp_probability', 'Probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
+                        const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}`;
+                        html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${uiText('bp_probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: #d5dbe2 !important;">${escapeHtml(p.recommendation)}</div>`;
                         }
@@ -481,7 +430,7 @@ async function runPlanner() {
     if (multiGenPlan.familyMapData) {
         html += `<div style="margin-top: 15px; text-align: center;">`;
         html += `<button type="button" onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; ">`;
-        html += `📊 ${_t('bp_open_in_familymap', 'Open in FamilyMap')}</button>`;
+        html += `📊 ${uiText('bp_open_in_familymap')}</button>`;
         html += `</div>`;
 
         // グローバルに保存して FamilyMap で使えるように
@@ -506,7 +455,7 @@ async function runPlanner() {
 
     if (hasHighInbreeding) {
         html += `<div class="ethics-note" style="margin-top: 15px; padding: 10px; background: rgba(244,67,54,.12) !important; border-radius: 5px; font-size: 0.85em; border: 1px solid #a33 !important; color: #ffb4ab !important;">`;
-        html += `<p style="margin: 0; color: #ffb4ab !important;"><strong>${_t('bp_ethics_standard', '⚠️ Warning')}:</strong> ${_t('bp_ethics_description', 'Contains pairs violating ethical standards (IC ≥12.5% prohibited). High risk of deformity, weakness, and cognitive impairment')}</p>`;
+        html += `<p style="margin: 0; color: #ffb4ab !important;"><strong>${uiText('bp_ethics_standard')}:</strong> ${uiText('bp_ethics_description')}</p>`;
         html += `</div>`;
     }
 
@@ -514,52 +463,16 @@ async function runPlanner() {
     // 兄弟婚・従兄弟婚を避けるため、最終世代直前で合流させる戦略を推奨
     if (multiGenPlan.totalGenerations >= 2) {
         html += `<div class="lineage-advice" style="margin-top: 15px; padding: 12px; background: rgba(0,229,255,.08) !important; border-radius: 8px; font-size: 0.9em; border: 1px solid #2a6f8f !important; color: #9fd8ff !important;">`;
-        html += `<p style="margin: 0; color: #9fd8ff !important;">${_t('pf_lineage_advice', '💡 Inbreeding avoidance tip: Create 2 separate lineages (sire-line and dam-line) in Phase 1-2, then merge them in Phase 3 to avoid sibling/cousin mating.')}</p>`;
+        html += `<p style="margin: 0; color: #9fd8ff !important;">${uiText('pf_lineage_advice')}</p>`;
         html += `</div>`;
     }
 
-    // v7.3.20: 近親交配制限セクションを追加
-    html += renderInbreedingLimitSectionJS(_t);
+    // 近親交配の世代の上限の欄は、ページにあるもの（index.php の renderInbreedingLimitSection）をそのまま出す
+    html += document.querySelector('.inbreeding-limit-section')?.outerHTML || '';
 
     resultPanel.innerHTML = html;
     resultPanel.style.display = 'block';
     resultPanel.dataset.target = targetKey;
-}
-
-/**
- * v7.3.20: JavaScript用近親交配制限セクション生成
- * @param {Function} _t - 翻訳関数
- * @returns {string} HTML文字列
- */
-function renderInbreedingLimitSectionJS(_t) {
-    const limits = GenoData.health().lineages;
-    return `
-    <div class="card inbreeding-limit-section" style="margin-top: 1.5rem; background: #1a2332 !important; border-radius: 8px; padding: 1rem;">
-        <h3 class="card-title" style="color: #fff !important; margin-bottom: 1rem;">${_t('inbreeding_limit', 'Inbreeding Limits')}</h3>
-        <div class="health-recommendations">
-            <ul style="list-style: none; padding: 0; margin: 0;">
-                <li class="urgency-critical" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #f44336; background: rgba(244, 67, 54, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">INO (${_t('lutino', 'Lutino')}/${_t('creamino', 'Creamino')}/${_t('pure_white', 'Pure White')}): ${limits.ino.limit} ${_t('generation', 'gen')}</strong>
-                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_ino_limit_desc', 'INO: Immune weakness risk after 2 generations of inbreeding')}</span>
-                </li>
-                <li class="urgency-critical" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #f44336; background: rgba(244, 67, 54, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('pallid', 'Pallid')}: ${limits.pallid.limit} ${_t('generation', 'gen')}</strong>
-                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_pallid_limit_desc', 'Pallid: 2 generation limit')}</span>
-                </li>
-                <li class="urgency-high" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #ff9800; background: rgba(255, 152, 0, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('fallow', 'Fallow')}: ${limits.fallow.limit} ${_t('generation', 'gen')}</strong>
-                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_fallow_limit_desc', 'Fallow: Watch for vision problems')}</span>
-                </li>
-                <li class="urgency-moderate" style="padding: 0.75rem; margin-bottom: 0.5rem; border-left: 4px solid #ffc107; background: rgba(255, 193, 7, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('static_dark_df_title', 'Avoid dark DF x DF')}</strong>
-                    <span class="rec-detail" style="display: block; margin-top: 0.25rem; color: rgba(255,255,255,0.7); font-size: 0.9em;">${_t('static_dark_df_desc', 'Feather quality and size suffer. To produce DF, pair two single factor birds; pair a DF bird with one without a dark factor')}</span>
-                </li>
-                <li style="padding: 0.75rem; border-left: 4px solid #4caf50; background: rgba(76, 175, 80, 0.1); border-radius: 4px;">
-                    <strong style="color: #fff !important;">${_t('static_general_limit', 'Others: 4 generations')}</strong>
-                </li>
-            </ul>
-        </div>
-    </div>`;
 }
 
 /**

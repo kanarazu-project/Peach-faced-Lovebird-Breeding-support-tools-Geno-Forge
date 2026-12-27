@@ -7,7 +7,7 @@ command -v php >/dev/null 2>&1 || { echo "NG   pedigree-check: php が無い"; e
 command -v node >/dev/null 2>&1 || { echo "NG   pedigree-check: node が無い"; exit 1; }
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r '
-require "version.php"; require "genetics.php";
+require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php";
 $e = new GenotypeEstimator(); $birds = [];
 foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     foreach (["male", "female"] as $sex) {
@@ -21,16 +21,16 @@ foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
     }
 }
 echo json_encode(["PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(), "LOCI_MASTER" => AgapornisLoci::LOCI,
-                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "birds" => $birds]);
+                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "birds" => $birds]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
-exec node - "$tmp" "$root/pedigree.js" <<'JS'
+exec node - "$tmp" "$root/pedigree.js" "$root/genodata.js" <<'JS'
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const ctx = { APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
-              window: { T: {} }, document: {}, console: { warn() {}, log() {} },
+              window: { T: d.TEXTS }, document: {}, console: { warn() {}, log() {} },
               BirdDB: { knownView: bird => bird.view } };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);
+vm.runInContext(fs.readFileSync(process.argv[4], 'utf8') + fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);
 let bad = 0, total = 0;
 for (const [bird, view, expect] of d.birds) {
   const { baseColor, darkness } = bird.observed, rows = ctx.PG.calculateLocusConfidences({ ...bird, view });

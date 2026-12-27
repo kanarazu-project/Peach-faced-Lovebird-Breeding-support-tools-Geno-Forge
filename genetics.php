@@ -953,6 +953,9 @@ final class AgapornisLoci
             'loci' => $loci,
             'byColor' => $byColor,
             'targets' => $targets,
+            // 祖先の位置（親 → 祖父母 → 曾祖父母の順。家系図・血統欄・登録画面・繁殖計画が使う）
+            'ancestors' => array_merge(['sire', 'dam'], ...array_values(FamilyEstimatorV3::PEDIGREE_PARENTS)),
+            'eyes' => self::EYE_COLOURS,
             'plannerSlrKeys' => self::PLANNER_SLR_KEYS,
             'inoTypes' => $inoTypes,
             'colorKey' => [
@@ -1000,7 +1003,7 @@ final class AgapornisLoci
         $wild = self::wildAllele($locusKey);
         $type = self::LOCI[$locusKey]['type'] ?? 'AR';
         $mutant = array_filter($alleles, fn($a) => $a !== $wild);
-        if ($type === 'AD' || $type === 'AID') {
+        if (AgapornisLoci::isDominant($type)) {
             return count($mutant) > 0;
         }
         return count($mutant) === count($alleles);
@@ -1749,22 +1752,6 @@ final class AgapornisLoci
 
     
     /**
-     * 全色取得（Tier1 + キャッシュ済みTier2）
-     */
-    public static function getAllColors(): array
-    {
-        return self::COLOR_DEFINITIONS;
-    }
-    
-    /**
-     * 色数取得
-     */
-    public static function getColorCount(): int
-    {
-        return count(self::COLOR_DEFINITIONS);
-    }
-    
-    /**
      * カテゴリ別にグループ化
      */
     public static function groupedByCategory(): array
@@ -1961,6 +1948,31 @@ final class AgapornisLoci
         return $bad;
     }
 
+    /**
+     * 説明文（辞書）の数字。文には {REC_CIN_INO} のような印を書き、数字はここから差し込む（文に書き写した数字は、正本を直しても変わらない）。
+     * 小数と桁の区切りは、その言語の書き方にする
+     */
+    public static function textFacts(string $lang): array
+    {
+        $comma = in_array($lang, ['de', 'fr', 'it', 'es', 'id', 'pt', 'nl'], true);
+        $thousands = $lang === 'fr' ? "\u{a0}" : ($comma ? '.' : ',');
+        $n = fn(float $v, int $places): string => number_format($v, $places, $comma ? ',' : '.', $thousands);
+        $percent = fn(float $p): string => (fn(string $s): string => strpos($s, $comma ? ',' : '.') === false ? $s : rtrim(rtrim($s, '0'), ',.'))($n(100 * $p, 2));
+        $r = self::RECOMBINATION_RATES;
+        [$ci, $io, $co] = [$r['cinnamon-ino'], $r['ino-opaline'], $r['cinnamon-opaline']];
+        $double = round(($ci + $io - $co) / 2, 6);
+        $health = self::HEALTH_RULES;
+        $facts = [
+            'LOCI' => (string)count(self::LOCI), 'COLOURS' => (string)count(self::COLOR_DEFINITIONS),
+            'REC_CIN_INO' => $percent($ci), 'REC_INO_OP' => $percent($io), 'REC_CIN_OP' => $percent($co), 'REC_DARK_PB' => $percent($r['dark-parblue']), 'REC_DOUBLE' => $percent($double),
+            'RF_CIN_INO' => $n($ci, 2), 'RF_INO_OP' => $n($io, 2), 'RF_CIN_OP' => $n($co, 2), 'RF_DOUBLE' => $double == 0 ? '0' : $n($double, 3),
+            'F_LIMIT' => $percent($health['inbreeding']['high']),
+            'GEN_INO' => (string)$health['lineages']['ino']['limit'], 'GEN_PALLID' => (string)$health['lineages']['pallid']['limit'], 'GEN_GENERAL' => (string)$health['general']['limit'],
+            'SHOWN_MIN' => $percent(GeneticsCalculator::LIST_THRESHOLD), 'COLOURS_MAX' => $n(GeneticsCalculator::COLOUR_LIMIT_ALL, 0),
+        ];
+        return array_combine(array_map(fn($k) => '{' . $k . '}', array_keys($facts)), $facts);
+    }
+
     /** 外から届いた羽色の観察（表か、羽色の名前だけの文字列）を、正本の羽色キー・目の色・濃さにそろえる。文字でない値は「書かれていない」 */
     public static function observedInput($observed): array
     {
@@ -2008,6 +2020,15 @@ final class AgapornisLoci
      * @param array $genotype 遺伝子型配列
      * @return array 色定義配列
      */
+    /** 目の色として記録できるもの（画面の選択肢・CSV の受け入れ）。プラムは、どの色の定義にも無い観察用の値 */
+    public const EYE_COLOURS = ['black', 'red', 'plum'];
+
+    /** 1因子で見た目に出る型か（優性 AD・不完全優性 AID。LOCI の type） */
+    public static function isDominant(?string $type): bool
+    {
+        return $type === 'AD' || $type === 'AID';
+    }
+
     /** 遺伝子型の目の色。色の規則（resolveColor）が決める。読めない遺伝子型は、既定の色 */
     public static function eyeOf(array $genotype): string
     {
@@ -2226,18 +2247,6 @@ final class GametesGenerator
 
 
     /**
-     * 配偶子確率分布を正規化（合計が1.0になるように）
-     */
-    public static function normalize(array $gametes): array
-    {
-        $total = array_sum($gametes);
-        if ($total <= 0) {
-            return $gametes;
-        }
-        return array_map(fn($p) => $p / $total, $gametes);
-    }
-
-    /**
      * 2つの配偶子分布を掛け合わせて子の遺伝型分布を生成
      *
      * @param array $sireGametes 父の配偶子分布
@@ -2409,7 +2418,7 @@ class FamilyEstimatorV3
             $this->setTop($results[$at[$l]], $genotypes[$i]);
         }
         $pct = round($live[$best] / $total * 100, 1);
-        return ['loci' => self::JOINT_LOCI, 'genotypes' => $genotypes, 'probability' => count($live) > 1 ? min(99.9, max(0.1, $pct)) : $pct];
+        return ['loci' => self::JOINT_LOCI, 'genotypes' => $genotypes, 'probability' => count($live) > 1 ? self::undecided($pct) : $pct];
     }
 
     /** 座位の最有力を、指定した候補にする（確率はその候補のもの） */
@@ -2462,7 +2471,7 @@ class FamilyEstimatorV3
         if ($best === null) return null;
         foreach ($loci as $i => $l) $this->setTop($results[$at[$l]], $best['genotypes'][$i]);
         $pct = round($best['p'] * 100, 1);
-        return ['sex' => $best['sex'], 'loci' => $loci, 'genotypes' => $best['genotypes'], 'probability' => $best['p'] < 1 - self::NEGLIGIBLE_SHARE ? min(99.9, max(0.1, $pct)) : 100.0];
+        return ['sex' => $best['sex'], 'loci' => $loci, 'genotypes' => $best['genotypes'], 'probability' => $best['p'] < 1 - self::NEGLIGIBLE_SHARE ? self::undecided($pct) : 100.0];
     }
 
     /**
@@ -2529,7 +2538,7 @@ class FamilyEstimatorV3
             foreach ($live as $g => $p) {
                 $this->lastShares[$g] = $p / $total * 100;
                 $pct = round($p / $total * 100, 1);
-                if (count($live) > 1) $pct = min(99.9, max(0.1, $pct));
+                if (count($live) > 1) $pct = self::undecided($pct);
                 $candidates[$g] = ['genotype' => $g, 'probability' => $pct];
             }
             uasort($candidates, fn($a, $b) => $b['probability'] <=> $a['probability']);
@@ -2625,13 +2634,19 @@ class FamilyEstimatorV3
     private string $priorMode = 'equal';
     /** 事前分布を変えたとき、一番の候補の確率がこのポイントより大きく動けば「家系図だけでは決まらない」と印を付ける */
     private const PRIOR_SENSITIVE_POINTS = 10.0;
+    /** 候補が残っているあいだの確率（%）は、0 にも 100 にもしない（0.1〜99.9） */
+    private static function undecided(float $pct): float
+    {
+        return min(99.9, max(0.1, $pct));
+    }
+
     /** 丸める前の確率（ポイント）がこの幅の中にある候補は同率とみなす（浮動小数の誤差の幅） */
     private const SHARE_TIE = 1e-9;
     /** 直前の inferLocus が求めた、候補ごとの丸める前の確率（ポイント。遺伝子型 → 0〜100）。矛盾した座位では空 */
     private array $lastShares = [];
 
     /** 家系の構造: 子の位置 → [父の位置, 母の位置]（子の offspring_N は sire・dam の子） */
-    private const PEDIGREE_PARENTS = [
+    public const PEDIGREE_PARENTS = [
         'sire' => ['sire_sire', 'sire_dam'], 'dam' => ['dam_sire', 'dam_dam'],
         'sire_sire' => ['sire_sire_sire', 'sire_sire_dam'], 'sire_dam' => ['sire_dam_sire', 'sire_dam_dam'],
         'dam_sire' => ['dam_sire_sire', 'dam_sire_dam'], 'dam_dam' => ['dam_dam_sire', 'dam_dam_dam'],
@@ -3229,7 +3244,7 @@ class FamilyEstimatorV3
         // 優性・不完全優性（ダーク・バイオレット・ドミナントパイド・ペールヘッド）: 変異アレルを持つかは、野生型（発現しない）個体との
         // 交配で分かる。子に1羽でも出れば保有、すべての子に出れば2因子の見込みが高い。発現個体のホモ（VV など）と組むと子はみな発現し、何も分からない
         $type = AgapornisLoci::LOCI[$locusKey]['type'] ?? '';
-        if ($type === 'AD' || $type === 'AID') {
+        if (AgapornisLoci::isDominant($type)) {
             // バイオレットはグリーン系の子では見分けにくい（observation と同じ扱い）ので、相手はパーブルー系（アクアなど）の非バイオレット
             return [
                 'locus' => $locusKey,
@@ -3293,11 +3308,11 @@ class GeneticsCalculator
 {
     /** 子の遺伝子型の組み合わせがこの数以下なら全部を列挙する。超えるときは LIST_THRESHOLD 未満を一覧から省き、省いた確率を結果に載せる */
     private const LIST_LIMIT = 20000;   // 1行あたり約 2KB。20,000 行で約 45MB（PHP の標準のメモリ上限 128MB に収まる大きさ）
-    private const LIST_THRESHOLD = 0.0001;
+    public const LIST_THRESHOLD = 0.0001;
     /** 羽色 × 性別の数がこれ以下なら、画面の表に全部を載せる。超えるときは LIST_THRESHOLD 未満を省き、省いた確率を載せる（1行が画面の1枚の札になる） */
     private const COLOUR_LIMIT = 3000;
     /** CSV（phenotype_only）で全部を返す羽色 × 性別の数の上限。9 万行で約 100MB（PHP の標準のメモリ上限は 128MB） */
-    private const COLOUR_LIMIT_ALL = 90000;
+    public const COLOUR_LIMIT_ALL = 90000;
 
     /** 座位キー → calculateOffspring の入力欄名（f_〈欄〉 / m_〈欄〉） */
     public const LOCUS_FIELDS = [
@@ -5008,7 +5023,7 @@ class PathFinder
         $expressedColorKey = $this->getAlleleColorKey($locus, $targetAllele);
         $type = AgapornisLoci::LOCI[$locus]['type'] ?? 'AR';
         
-        if ($type === 'AD' || $type === 'AID') {
+        if (AgapornisLoci::isDominant($type)) {
             // 発現個体が2因子なら、野生型との子は全部が因子を1つ持つ（以前は、オリーブ・ペールヘッドから始める手順でも 50% としていた）
             $starter = AgapornisLoci::splitGenotype($locus, AgapornisLoci::COLOR_DEFINITIONS[$expressedColorKey]['genotype'][$locus] ?? AgapornisLoci::wildGenotype($locus)) ?? [];
             $factors = count(array_diff($starter, [AgapornisLoci::wildAllele($locus)]));
@@ -5060,16 +5075,21 @@ class PathFinder
     {
         $warnings = [];
         
-        if (isset($genotype['ino']) && in_array($genotype['ino'], ['inoino', 'inoW', 'pldpld', 'pldW'])) {
-            $warnings[] = ['key' => 'pf_warning_ino'];
+        // 目標が、世代の上限のある系統（HEALTH_RULES）を発現する色なら知らせる
+        // genotypeData() は作る途中でこの計画を呼ぶので、ここでは引かない
+        $rules = AgapornisLoci::HEALTH_RULES;
+        $alleles = fn(string $l): array => isset($genotype[$l]) ? (AgapornisLoci::splitGenotype($l, $genotype[$l]) ?? []) : [];
+        foreach (['ino' => 'pf_warning_ino', 'pallid' => 'pf_warning_ino', 'fallow' => 'pf_warning_fallow'] as $lineage => $key) {
+            foreach ($rules['lineages'][$lineage]['genes'] as $l => $mutants) {
+                $has = $alleles($l);
+                if (array_intersect($has, $mutants) && !in_array(AgapornisLoci::wildAllele($l), $has, true)) $warnings[$key] = ['key' => $key];
+            }
         }
-        
-        if (isset($genotype['fallow_pale']) || isset($genotype['fallow_bronze'])) {
-            $warnings[] = ['key' => 'pf_warning_fallow'];
-        }
+        $warnings = array_values($warnings);
 
         // ダーク2因子が目標のとき: 2因子どうしの交配は避ける（羽の質の話。致死や虚弱の報告ではない。Lovebirds Compendium p.277）
-        if (($genotype['dark'] ?? '') === 'DD') { // lint-allow:ssot-literal 色の定義のダーク2因子との照合
+        ['locus' => $doubleLocus, 'dose' => $dose] = $rules['doubleFactor'];
+        if (count(array_diff($alleles($doubleLocus), [AgapornisLoci::wildAllele($doubleLocus)])) === $dose) {
             $warnings[] = ['key' => 'pf_warning_dd_pairing'];
         }
         
@@ -5119,7 +5139,7 @@ class PathFinder
     {
         foreach (array_merge(...array_values($this->categorizeRequiredGenes($genotype))) as $gene) {
             $alleles = AgapornisLoci::splitGenotype($gene['locus'], $gene['allele']) ?? [];
-            if ($gene['colorKey'] !== $targetKey || !in_array($gene['type'], ['AD', 'AID'], true) || !in_array(AgapornisLoci::wildAllele($gene['locus']), $alleles, true)) continue;
+            if ($gene['colorKey'] !== $targetKey || !AgapornisLoci::isDominant($gene['type']) || !in_array(AgapornisLoci::wildAllele($gene['locus']), $alleles, true)) continue;
             foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
                 $rest = $genotype; $other = $def['genotype'];
                 $wild = AgapornisLoci::wildAllele($gene['locus']);
@@ -5201,7 +5221,7 @@ class PathFinder
 
         if ($isSLR) {
             return $this->generateSLRScenario($gene, $targetKey);
-        } elseif ($type === 'AD' || $type === 'AID') {
+        } elseif (AgapornisLoci::isDominant($type)) {
             return $this->generateDominantScenario($gene, $targetKey);
         } else {
             return $this->generateRecessiveScenario($gene, $targetKey);
@@ -6179,7 +6199,7 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
             // 色名に出ていなくても「無い」とは言い切らない（INO が隠す座位には入れていないので、ここで個別に扱う）
             if (AgapornisLoci::lociHiddenByIno($genotype)) return [0, false, []];
         }
-        if ($type === 'AD' || $type === 'AID') return [100, true, []];   // 優性が出ていない → 野生型で確定
+        if (AgapornisLoci::isDominant($type)) return [100, true, []];   // 優性が出ていない → 野生型で確定
         if ($isSexLinked && $isFemale) return [100, true, []];             // メスはヘミ接合なので隠れキャリアがいない
         return [0, false, []];                                             // 劣性のスプリットは表現型から判別できない
     }
@@ -7138,12 +7158,6 @@ final class BirdRecord
     }
 
     // ---- 読む ----
-
-    private static function groupOf(string $locus): ?string
-    {
-        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) if (in_array($locus, $cfg['loci'], true)) return $group;
-        return null;
-    }
 
     /** 組のハプロタイプ [1本目, 2本目]。1本目が無ければ null */
     private function haplotypes(string $group): ?array

@@ -52,7 +52,7 @@ try {
         };
         // trios: 家系図の中の親子の組をまとめて確かめる（答えは同じ順の results）
         if (isset($input['trios'])) {
-            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + 6) throw new Exception('too many trios');
+            if (!is_array($input['trios']) || count($input['trios']) > AgapornisLoci::MAX_OFFSPRING + count(FamilyEstimatorV3::PEDIGREE_PARENTS)) throw new Exception('too many trios');
             $result = ['results' => array_map($check, array_values($input['trios']))];
         } else {
             $result = $check($input);
@@ -148,11 +148,11 @@ try {
     $targetPosition = $input['target'] ?? null;
     $birds = $input['birds'] ?? [];
     
-    if (!$targetPosition) {
+    if (!$targetPosition || !is_string($targetPosition)) {
         throw new Exception('target position is required');
     }
     
-    if (empty($birds)) {
+    if (empty($birds) || !is_array($birds)) {
         throw new Exception('birds data is required');
     }
     
@@ -192,34 +192,6 @@ try {
     // 推定できなかった理由（error）があるときは失敗として返す（以前は成功と返し、画面に数字の無い「推論結果」が出た）
     if (!isset($result['success'])) {
         $result['success'] = empty($result['error']);
-    }
-    
-    // 結果を整形して返す
-    if (isset($result['loci']) && is_array($result['loci'])) {
-        $possibleGenotypes = [];
-        
-        foreach ($result['loci'] as $locus) {
-            if (!empty($locus['candidates'])) {
-                foreach ($locus['candidates'] as $candidate) {
-                    $possibleGenotypes[] = [
-                        'locus' => $locus['locusKey'],
-                        'genotype' => [$locus['locusKey'] => $candidate['genotype']],
-                        'probability' => $candidate['probability'] / 100,
-                    ];
-                }
-            }
-        }
-        
-        $result['possibleGenotypes'] = $possibleGenotypes;
-        
-        // 確定アレルを抽出
-        $confirmedAlleles = [];
-        foreach ($result['loci'] as $locus) {
-            if ($locus['isConfirmed'] ?? false) {
-                $confirmedAlleles[$locus['locusKey']] = $locus['topGenotype'];
-            }
-        }
-        $result['confirmedAlleles'] = $confirmedAlleles;
     }
     
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

@@ -28,7 +28,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r 'require "version.php"; require "genetics.php"; echo json_encode(["APP_VERSION" => APP_VERSION, "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
+php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(["APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(), "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
@@ -153,7 +153,7 @@ const ask = q => {
     rest = Buffer.concat([rest, b.subarray(0, k)]);
   }
 };
-const ctx = { ...consts, LANG: 'ja', keyToLabel: k => k, window: { T: {} }, document: { getElementById() { return null; } },
+const ctx = { ...consts, LANG: 'ja', keyToLabel: k => k, window: { T: consts.TEXTS }, document: { getElementById() { return null; } },
               console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
 for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
@@ -177,6 +177,17 @@ const codes = list => list.map(x => (x.lineage ? x.lineage + ':' : '') + x.rule)
 const D = consts.GENOTYPE_DATA, ng = []; let n = 0;
 const DEMO = await ctx.$B.demoBirds();
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
+// 言語ごとの表（家系図・血統書・血統の知らせ）は、辞書と同じ言語を持つ。説明文のデモの羽数は、デモの数
+{
+  const same = (list, name) => check([...list].sort().join() === [...consts.LANGS].sort().join(), `${name} の言語が辞書と違う: ${list.join()}`);
+  same(ctx.$C.LABEL_LANGS, '血統書'); Object.entries(ctx.$C.LABELS).forEach(([k, v]) => check(!Array.isArray(v) || v.length === consts.LANGS.length, `血統書の文言 ${k} の訳の数 ${v.length}`));
+  Object.entries(ctx.$B._loopMessages).forEach(([k, v]) => same(Object.keys(v), `血統の知らせ ${k}`));
+  const family = {}; vm.createContext(Object.assign(family, { document: { addEventListener() {} }, window: {}, GENOTYPE_DATA: consts.GENOTYPE_DATA, uiText: k => k, GenoData: ctx.$G, console: ctx.console }));
+  vm.runInContext(fs.readFileSync(`${root}/family.js`, 'utf8') + ';this.$I = FamilyMapI18n;', family);
+  Object.entries(family.$I).forEach(([k, v]) => same(Object.keys(v).filter(l => v[l]), `家系図の文言 ${k}`));
+  const demo = DEMO.length, families = new Set(DEMO.map(b => b.id[0])).size;
+  Object.entries(consts.DEMO_TEXT).forEach(([l, texts]) => texts.forEach(x => check([demo, families, demo / families].every(n => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(x)), `README（${l}）のデモの羽数が、実際（${demo} 羽・${families} 家系）と違う: ${x}`)));
+}
 // 0. 検査の文脈は画面と同じ定数を持つ（T は言語ごとの辞書で、文脈は window.T を持つ）
 {
   const injected = [...fs.readFileSync(`${root}/index.php`, 'utf8').matchAll(/^\s*const ([A-Z][A-Z_0-9]*) = <\?=/gm)].map(m => m[1]).filter(c => c !== 'T');

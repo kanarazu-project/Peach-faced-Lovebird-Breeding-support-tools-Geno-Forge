@@ -91,3 +91,9 @@ locus-field-copy	forbid	*.php	'(vio|flp|flb|pidom|pirec|dil|ed|of|ph)'\s*=>\s*'(
 # genetics.php に 6 つのクラスをまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
 ssot-six-classes	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b
 php-no-mbstring	forbid	*.php	\bmb_[a-z_]+\(
+# 文言の正本は lang.php の辞書だけ（2026-12-27）: 訳が無いときの英文を JS に書き写すと、辞書を直しても古い文が残る（計画・健康評価で 60 か所あった）。uiText(key) で引く
+js-text-fallback	forbid	*.js	\bT\??\.\w+ *(\|\||\?\?) *['"`][A-Za-z\u3040-\u9fff]|\b_tp?\(
+# 祖先14か所の位置の一覧は genetics.php の PEDIGREE_PARENTS だけ（2026-12-27）。JS は GenoData.ancestors()・BirdDB.createEmptyPedigree()・FamilyMap.emptyFamily() を使う
+js-ancestor-list	forbid	*.js	sire_sire_dam: *null|'sire_sire_dam', *'
+# 優性かどうかの判定は AgapornisLoci::isDominant だけ（2026-12-27。同じ判定が6か所にあった）
+php-dominant-one-place	forbid	genetics.php	^(?!        return \$type === 'AD').*'AD'( \|\||, 'AID')

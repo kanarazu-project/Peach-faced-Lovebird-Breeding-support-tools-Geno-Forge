@@ -45,48 +45,22 @@ const BreedingValidator = {
 // ============================================================
 
 const HealthGuardian = {
-    // v7.0: 翻訳対応ヘルパー
-    _t(key, fallback) {
-        const T = window.T || {};
-        return T[key] || fallback;
-    },
-
-    // v7.0: パラメータ置換付き翻訳 (例: "{type}系近親{gen}世代目" → "ルチノー系近親2世代目")
-    _tp(key, params, fallback) {
-        let text = this._t(key, fallback);
-        if (params) {
-            Object.keys(params).forEach(k => {
-                text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), params[k]);
-            });
-        }
-        return text;
-    },
-
-    // 系統ごとの、訳が無いときの英文
-    LINEAGE_TEXT: {
-        ino: { reason: 'Immune vulnerability due to melanin deficiency (Lutino/Creamino/Pure White)', over: 'Immune collapse risk',
-            detail: 'Different bloodline required for next generation' },
-        pallid: { name: 'Pallid', reason: 'Immune vulnerability due to reduced melanin', over: 'Weakness risk',
-            detail: 'Different bloodline required for next generation' },
-        fallow: { name: 'Fallow', reason: 'Weakness due to melanin synthesis disorder', over: 'Weakness fixation risk',
-            detail: 'Risk of weakness becoming fixed' }
-    },
     // 重さの呼び名はこの4つだけ（以前は同じ重さを「危険」「繁殖非推奨」「交配禁止」「繁殖禁止レベル」と呼んでいた）。critical は禁止（canBreed が false）と同じ
     get RISK_LEVELS() {
         return {
-            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', icon: '🚫', label: this._t('risk_critical', 'Breeding prohibited') },
-            high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', icon: '⚠️', label: this._t('risk_high', 'High Risk') },
-            moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', icon: '⚡', label: this._t('risk_moderate', 'Caution') },
-            safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', icon: '✓', label: this._t('risk_safe', 'Safe') }
+            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', icon: '🚫', label: uiText('risk_critical') },
+            high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', icon: '⚠️', label: uiText('risk_high') },
+            moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', icon: '⚡', label: uiText('risk_moderate') },
+            safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', icon: '✓', label: uiText('risk_safe') }
         };
     },
 
     // v7.0: 翻訳対応サマリー
     _generateSummary(canBreed, riskLevel, blocks, warnings) {
-        if (!canBreed) return `⛔ ${this._t('risk_critical', 'Breeding prohibited')}: ${blocks[0].message}`;
-        if (riskLevel === 'high') return `⚠️ ${this._t('risk_high', 'High Risk')}: ${warnings[0].message}`;
-        if (riskLevel === 'moderate') return `⚡ ${this._t('risk_moderate', 'Caution')}`;
-        return `✓ ${this._t('summary_safe', 'Health Risk: Low')}`;
+        if (!canBreed) return `⛔ ${uiText('risk_critical')}: ${blocks[0].message}`;
+        if (riskLevel === 'high') return `⚠️ ${uiText('risk_high')}: ${warnings[0].message}`;
+        if (riskLevel === 'moderate') return `⚡ ${uiText('risk_moderate')}`;
+        return `✓ ${uiText('summary_safe')}`;
     },
 
     getRiskStyle(level) { return this.RISK_LEVELS[level] || this.RISK_LEVELS.safe; }
@@ -152,23 +126,20 @@ const PairJudge = {
     },
 
     _text(x) {
-        const t = (key, params, fallback) => HealthGuardian._tp(key, params, fallback);
         if (x.lineage) {
-            const text = HealthGuardian.LINEAGE_TEXT[x.lineage], type = x.colour ? keyToLabel(x.colour) : text.name, p = { type, gen: x.gen };
+            const p = { type: x.colour ? keyToLabel(x.colour) : '', gen: x.gen }, key = `${x.lineage}_limit_`;
             return x.rule === 'lineage_exceeded'
-                ? { message: t(`${x.lineage}_limit_exceeded`, p, `${type} lineage generation ${x.gen} - ${text.over}`), detail: t(`hg_${x.lineage}_reason`, p, text.reason),
-                    action: t(`${x.lineage}_limit_action`, p, `Please introduce ${type} from a different bloodline`) }
-                : { message: t(`${x.lineage}_limit_warning`, p, `${type} lineage generation ${x.gen} - Limit reached next generation`), detail: t(`${x.lineage}_limit_detail`, p, text.detail),
-                    action: t(`${x.lineage}_limit_action_plan`, p, `Plan to acquire ${type} from different bloodline before next breeding`) };
+                ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: uiText(key + 'action', p) }
+                : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: uiText(key + 'action_plan', p) };
         }
         const pct = ((x.f || 0) * 100).toFixed(2);
         return {
-            double_factor: () => ({ message: t('dark_df_message', {}, 'DF×DF pairing - Reduced body size risk'), detail: t('dark_df_detail', {}, 'All offspring will be DF(D/D) with tendency for reduced body size'), action: t('dark_df_action', {}, 'Recommend introducing SF/Light individuals') }),
-            f_critical: () => ({ message: t('f_critical_message', { f: pct }, `Inbreeding coefficient F=${pct}% - Breeding prohibited`), detail: t('f_critical_detail', {}, 'Equivalent to parent-child or full siblings'), action: t('f_critical_action', {}, 'Please introduce individuals from completely different bloodline') }),
-            f_high: () => ({ message: t('f_high_message', { f: pct }, `Inbreeding coefficient F=${pct}% - High risk`), detail: t('f_high_detail', {}, 'Equivalent to half-siblings'), action: t('f_high_action', {}, 'Strongly recommend introducing different bloodline') }),
-            f_moderate: () => ({ message: t('f_moderate_message', { f: pct }, `Inbreeding coefficient F=${pct}%`), detail: t('f_moderate_detail', {}, 'Equivalent to cousins'), action: t('f_moderate_action', {}, 'Continuous pedigree management required') }),
-            many_splits: () => ({ message: t('multi_split_message', { m: x.male, f: x.female }, `Multi-split pairing (${x.male}×${x.female})`), detail: t('multi_split_detail', {}, 'Risk of unpredictable results or weak offspring'), action: t('multi_split_action', {}, 'Narrow target traits and fix gradually') }),
-            general_limit: () => ({ message: t('general_limit_message', { gen: x.gen }, `General trait generation ${x.gen}`), detail: t('general_limit_detail', {}, 'Possible reduced vitality'), action: t('general_limit_action', {}, 'Consider refreshing entire bloodline') })
+            double_factor: () => ({ message: uiText('dark_df_message'), detail: uiText('dark_df_detail'), action: uiText('dark_df_action') }),
+            f_critical: () => ({ message: uiText('f_critical_message', { f: pct }), detail: uiText('f_critical_detail'), action: uiText('f_critical_action') }),
+            f_high: () => ({ message: uiText('f_high_message', { f: pct }), detail: uiText('f_high_detail'), action: uiText('f_high_action') }),
+            f_moderate: () => ({ message: uiText('f_moderate_message', { f: pct }), detail: uiText('f_moderate_detail'), action: uiText('f_moderate_action') }),
+            many_splits: () => ({ message: uiText('multi_split_message', { m: x.male, f: x.female }), detail: uiText('multi_split_detail'), action: uiText('multi_split_action') }),
+            general_limit: () => ({ message: uiText('general_limit_message', { gen: x.gen }), detail: uiText('general_limit_detail'), action: uiText('general_limit_action') })
         }[x.rule]();
     }
 };
