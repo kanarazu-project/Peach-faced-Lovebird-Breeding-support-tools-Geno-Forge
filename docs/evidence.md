@@ -36,7 +36,16 @@
   食い違うのは名前だけで、AGASSCOM が「見えない」とする個体を「バイオレットルチノー」と呼ぶ。これは遺伝子型の命名で、見分けられるという主張ではない。
 - Lovebirds Compendium の照合（2026-12-04、全 769 頁を文字起こしして検索し、該当頁は画像でも確認）: **INO とバイオレットの組み合わせの見た目を書いた箇所は無い。**
   間接の手がかりは1つ: p.560 は、バイオレットターコイズを A. roseicollis で組み合わせられる変異として "marbled, bronze fallow, pale fallow, pallid, cinnamon, dilute, recessive pied and dominant pied" を挙げ、pallid は入るが SL ino は入らない。AGASSCOM の記述（INO では見えず、パリッドでは見える）と矛盾しないが、書かれていないというだけで、水準は C のまま。
-- 確定に要るもの: D'Angieri（1997）の該当頁。本を持つ人が epistasis の節を見れば確定する。
+- 再調査（2026-12-27、ネット上の検索。日・英・蘭・独・西の5言語）: **バイオレットを持つ INO の個体の観察も、交配で確かめた記録も見つからなかった。水準は C、採否は変えない。**
+  - Van den Abeele, D. (2014-04-15). *De violetfactor in de groenreeks. Zin of onzin?* https://www.ogvzw.org/7901/ （本文を確認）。
+    "violet (welke de structuur in de sponszone wijzigt)" = バイオレットは海綿層の構造を変える。
+    "zelfs bij lutino vogels komt de violetfactor dan soms roet in het eten gooien" = ルチノーでも、バイオレット因子が時に問題を起こす。見落とされた因子の話の中の一文で、隠れることと合うが、「見えない」とは書いていない。
+  - Van den Abeele, D. (2023-08-31). *FAQ: Does a dark factor affect the colour of SL ino green (lutino) Agapornis roseicollis?* （2b 節の FAQ と同じ。本文を確認）。
+    SL ino のメラノソームは "not enough of them to absorb light and create a blue colour in the spongy zone. That is why we only see the yellow colour"。一方、腰には "we see a blue shade on the rump"。頁はバイオレットに触れていない。
+  - 推論（出典の記述ではない）: 2つを合わせると、INO の体の羽ではバイオレットは見えないはず。腰の羽には青みが残り、ダーク因子で濃くなるので、バイオレットでも腰の色が変わる可能性が残る。腰の見え方を書いた出典は見つからなかった。
+  - 根拠に使わなかったもの: ワカケホンセイインコの飼育者の掲示板（indianringneck.com）に「INO はバイオレットを隠す」という投稿がある。別の種についての匿名の意見で、検索の抜粋でしか読めていない。
+  - 本文を読めなかったもの: archive.ogvzw.org・mutabase.ogvzw.org・www.bva-international.com（自動アクセスの確認画面で止まる）、escholarship.org（空の応答。メラニンを欠くステラーカケスの青い羽の論文 Shawkey & Hill 2006, *J. Exp. Biol.* 209(7)）、www.indianringneck.com（406）、www.tailfeathersnetwork.com（許可の無い別のサイトへ転送される）。人がブラウザで開けば読める可能性がある。
+- 確定に要るもの（どれか1つ）: D'Angieri（1997）の該当頁（本を持つ人が epistasis の節を見る）。バイオレットを持たない相手とルチノーの交配で、バイオレットの子が出た記録（そのルチノーが見えないまま持っていたと分かる）。Van den Abeele への問い合わせ（腰の見え方も含めて）。
 
 ## 2. INO × ペールファロー・ブロンズファロー・ダイリュート・エッジド（marbled）・パイド
 
