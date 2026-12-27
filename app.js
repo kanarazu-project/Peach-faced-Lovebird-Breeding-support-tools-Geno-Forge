@@ -266,12 +266,12 @@ function filterBirds() {
         return;
     }
     
-    // 親の名前: 登録済みの親は、いまの名前（以前は登録したときの写しで、親の名前を直しても古い名前のままだった）
-    const byId = new Map(BirdDB.getAllBirds().map(b => [b.id, b]));
+    // 親の名前は BirdDB が、いまの親の記録（消した親は控え）から付ける。性別が欄と合わない親には印を付ける
+    const sexOf = new Map(BirdDB.getAllBirds().map(b => [b.id, b.sex]));
     const parentName = (bird, side) => {
-        const id = bird.pedigree?.[side] || bird[side]?.id, parent = byId.get(id) || bird[side];
-        const wrong = byId.has(id) && ['male', 'female'].includes(parent.sex) && parent.sex !== (side === 'sire' ? 'male' : 'female') ? '⚠️ ' + (parent.sex === 'male' ? '♂ ' : '♀ ') : '';
-        return wrong + (parent?.name || parent?.code || id || '');
+        const id = bird.pedigree[side], sex = sexOf.get(id);
+        const wrong = ['male', 'female'].includes(sex) && sex !== (side === 'sire' ? 'male' : 'female') ? '⚠️ ' + (sex === 'male' ? '♂ ' : '♀ ') : '';
+        return wrong + (bird[side]?.name || bird[side]?.code || id || '');
     };
     listEl.innerHTML = birds.map(bird => {
         const id = escapeHtml(bird.id), name = escapeHtml(bird.name || bird.code || '');

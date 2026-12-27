@@ -520,6 +520,8 @@ const base = process.env.BASE, ng = [];
       must((await p.innerText(`[data-id="${child}"]`)).includes('父A改'), '親の名前を直しても、子のカードは古い名前のまま');
       must(await p.evaluate(i => Object.keys(BirdDB.getBird(i).sire || {}).length <= 3, child), '親の記録を丸ごと写している');
       await p.click(`[data-id="${gp}"] [data-act=delete]`); await p.click('.btn-confirm-ok'); await p.waitForTimeout(50);
+      // 子孫のいない個体は、消すと控えも残らない。その番号が空いても、残っている番号と重ねない
+      const lone = await register(p, '単1', 'male', 'green'); await register(p, '単2', 'male', 'green'); await p.evaluate(i => BirdDB.deleteBird(i), lone);
       await register(p, '新', 'male', 'green');
       must(await p.evaluate(() => { const c = BirdDB.getAllBirds().map(b => b.code); return new Set(c).size === c.length; }), '1羽消したあとの登録が、残っている個体と同じ識別コードになる');
       // 続けて出た知らせは重ならない
