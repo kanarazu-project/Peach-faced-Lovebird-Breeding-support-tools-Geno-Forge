@@ -61,6 +61,7 @@ See docs/llm-software-design-constitution.md.
 - 出典の誤植を扱うとき（計算例・回帰テストの期待値に出典の数字を使うとき）は、先に docs/compendium-errata.md を読み、そこに挙がった箇所の数字を使うな。英語の一覧 docs/compendium-errata.en.md は生成物なので、手で直さず python3 scripts/errata-en で作り直せ。
 - レビューでは、先に docs/llm-harness-review-rubric.md を読み、そこに書かれた基準に従え。
 - ハーネスの構造を変えるとき・別のリポジトリへハーネスの知見を渡すときは、先に docs/harness-method.md を読み、そこに書かれた仕組みの対応と反パターンに従え。
+- 別のリポジトリの成果物の瑕疵を点検するときは、先に docs/defect-audit.md を読み、そこに書かれた流れと報告の形に従え。
 - ハーネスの失敗が起きたら、docs/harness-corrections.md に1行追記し、実証された教訓だけを規則・テスト・hook・規則表へ昇格せよ。
 - 作業計画は docs/PLANS.template.md の形で PLANS.md に書け。
 
