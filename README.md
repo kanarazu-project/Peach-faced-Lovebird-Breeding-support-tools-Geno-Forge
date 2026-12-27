@@ -74,6 +74,8 @@ location ~ (^|/)(debug_test\.php|[^/]*\.(md|txt|tsv))$ { return 404; }
 
 **Where the data lives:** bird records and family maps stay in the visitor's browser (`localStorage`); the server stores nothing. The family inference and the breeding results send genotypes, sexes and colours to the server for calculation, without names or codes. Clearing the browser's data deletes the records, so export a JSON backup.
 
+**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so if you need to limit the load, set a rate limit on the web server.
+
 ---
 
 ## 🏗️ Design Philosophy

@@ -11,13 +11,13 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
 
-// OPTIONSリクエスト（プリフライト）への対応
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
+// このアプリの画面からだけ使う。ほかのサイトを許す見出し（CORS）は出さない。
+// JSON の送信は、ほかのサイトのページからだとブラウザが先に許可を尋ね、許す見出しが無いので送られない。
+// 尋ねずに送れる形（フォーム・text/plain など）は、計算の前にここで断る
+if (!preg_match('~^application/json\s*(;|$)~i', $_SERVER['CONTENT_TYPE'] ?? '')) {
+    http_response_code(415);
+    echo json_encode(['success' => false, 'error' => 'Content-Type must be application/json']);
     exit;
 }
 
