@@ -178,7 +178,7 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.code}</span>
-                    <span class="info-value">${escapeHtml(bird.code || bird.id || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.code || '-')}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${labels.sex}</span>
@@ -438,6 +438,6 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
         const bird = BirdDB.getBird(birdId);
         if (!bird) return;
         const blob = new Blob([html], { type: 'text/html' });
-        saveFile(blob, `pedigree_${bird.code || bird.id}.html`);
+        saveFile(blob, `pedigree_${bird.code || bird.name || 'bird'}.html`);
     }
 };

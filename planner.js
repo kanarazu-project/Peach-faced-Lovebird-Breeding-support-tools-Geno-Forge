@@ -43,22 +43,23 @@ const BreedingPlanner = {
      */
     async planMultiGeneration(targetKey) {
         if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('bp_unsupported_target') };
-        const birds = BirdDB.getAllBirds(), numbers = PairJudge.numbering();
-        const answer = birds.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) }), 60000) : { success: true, error: 'no_birds' };
+        // 登録から消した個体と、休ませている・譲った・死んだ個体は、血縁を数えるためだけに送る（候補にはならない。印は numbering の record が付ける）
+        const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = PairJudge.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length;
+        const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) }), 60000) : { success: true, error: 'no_birds' };
         if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
-        if (answer.error) return this._errorText(answer);
+        if (answer.error) return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away };
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health);
-            const cautions = [...h.blocks.map(b => '🚫 ' + b.message), ...h.warnings.map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
+            const cautions = [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
             return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, canBreed: h.canBreed, cautions,
-                assumesUnknown: p.assumed || [],
+                assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
                 recommendation: p.carries ? this._carryText(male, female, p) : this._recommendation(p, h.canBreed, cautions) };
         };
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
-            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
+            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -97,10 +98,12 @@ const BreedingPlanner = {
         const possible = '✓ ' + uiText('bp_possible');
         // 健康評価で注意の付く組を「最適」とは言わない
         let text = !canBreed ? '🚫 ' + uiText('risk_critical')
-            : p.probability >= 0.5 && !cautions.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
+            : p.probability >= 0.5 && !cautions.length && !p.entered.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
         const names = loci => loci.map(l => this._locusName(l)).join(', ');
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）
         if (p.assumed.length) text = (canBreed ? possible : text) + ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
+        // 「不明」の一覧が無い記録（手で書いたファイルなど）の、野生型として読んだ座位: 確かめた値かどうかが分からない
+        if (p.entered.length) text += ' / ⚠ ' + uiText('bp_entered_assumed', { loci: names(p.entered) });
         // 羽色の名前どおりに読んだ座位（因子の数は確かめていない）
         if (p.named.length) text += ' / ℹ️ ' + uiText('bp_read_from_colour', { loci: names(p.named) });
         return text;
@@ -299,8 +302,15 @@ const BreedingPlanner = {
  * v7.1: runPlanner() - 多世代計画対応版
  * 1世代で不可能な場合は多世代計画を表示
  */
-let plannerAsked = 0;
-async function runPlanner() {
+let plannerAsked = 0, planUnderWay = null;
+/** 同じ目標・同じ登録の計画を立てている間の2度押しは、いまの計算を待つ（サーバーの計算を2つ走らせない） */
+function runPlanner() {
+    const same = [document.getElementById('plannerTarget')?.value, BirdDB.getMode(), BirdDB._revision || 0].join();
+    if (planUnderWay?.same === same) return planUnderWay.job;
+    const mine = planUnderWay = { same, job: drawPlan().finally(() => { if (planUnderWay === mine) planUnderWay = null; }) };
+    return mine.job;
+}
+async function drawPlan() {
     const T = window.T || {};
 
     const targetSelect = document.getElementById('plannerTarget');
@@ -334,6 +344,7 @@ async function runPlanner() {
     if (multiGenPlan.error) {
         let errorHtml = `<div class="empty-state"><p>⚠️ ${multiGenPlan.error}</p>`;
         if (multiGenPlan.suggestion) errorHtml += `<p>${multiGenPlan.suggestion}</p>`;
+        if (multiGenPlan.away) errorHtml += `<p id="planAway">ℹ️ ${escapeHtml(uiText('plan_away', { n: multiGenPlan.away }))}</p>`;
         if (!BirdDB.getAllBirds().length) errorHtml += registerFirstButton();
         errorHtml += '</div>';
         resultPanel.innerHTML = errorHtml;
@@ -428,6 +439,7 @@ async function runPlanner() {
     }
 
     if (multiGenPlan.candidates > multiGenPlan.shown) html += `<p id="planMore" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_more', { n: multiGenPlan.candidates, k: multiGenPlan.shown }))}</p>`;
+    if (multiGenPlan.away) html += `<p id="planAway" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_away', { n: multiGenPlan.away }))}</p>`;
     if (multiGenPlan.unrecorded) html += `<p id="planUnrecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.plan_unrecorded)}</p>`;
     if (multiGenPlan.sharedParents) html += `<p id="planSharedParent" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_parent_unknown)}</p>`;
     if (multiGenPlan.ancestorF != null) html += `<p id="planSharedAncestor" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_ancestor_unknown.replace('{f}', (multiGenPlan.ancestorF * 100).toFixed(2)))}</p>`;

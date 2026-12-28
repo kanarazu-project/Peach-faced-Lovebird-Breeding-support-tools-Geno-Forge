@@ -1162,21 +1162,29 @@ def ph_ref(group, bird, sire, dam, kids):
         hd = tuple(bird['h1'][i] if (i in het and flips[het.index(i)]) else bird['h2'][i] for i in range(n))
         p = transmit(sire, hs, False) * transmit(dam, hd, group == 'Z_linked')
         gam = gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))
-        for kid, ksex, mate in kids:
-            if group == 'Z_linked' and ksex == 'female':
-                like = sum(q for g, q in gam.items() if all(g[i] == kid['h1'][i] for i in kid['known']))
-            else:
-                pairs = {i: (kid['h1'][i], kid['h2'][i]) for i in kid['known']}
-                if mate is None:
-                    like = sum(q for g, q in gam.items() if all(g[i] in pr for i, pr in pairs.items()))
-                else:
-                    mg = {mate['h1']: 1.0} if group == 'Z_linked' else ph_gam(group, mate['arr'])
-                    like = 0.0
-                    for g, q in gam.items():
-                        for m, r in mg.items():
-                            if all((sorted((g[i], m[i])) == sorted(pr)) if i in mate['known'] else (g[i] in pr) for i, pr in pairs.items()):
-                                like += q * r
-            p *= like
+        # 相手は1羽: 相手ごとに、相手の並べ方を1つずつ仮定して、その相手との子みなの確率を掛け、並べ方の重みで足す
+        # （以前は子1羽ごとに相手の並べ方を平均していて、本番と同じ考え違いだったので、本番の誤りを見つけられなかった）
+        broods = defaultdict(list)
+        for k, (kid, ksex, mate, key) in enumerate(kids): broods[('alone', k) if key is None else key].append((kid, ksex, mate))
+        for young in broods.values():
+            mate = young[0][2]
+            if mate is None: states = [(1.0, None)]
+            elif group == 'Z_linked': states = [(1.0, {mate['h1']: 1.0})]
+            else: states = [(w, gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group))) for w, a, b in mate['arr']]
+            whole = 0.0
+            for w, mg in states:
+                for kid, ksex, _ in young:
+                    if group == 'Z_linked' and ksex == 'female':
+                        w *= sum(q for g, q in gam.items() if all(g[i] == kid['h1'][i] for i in kid['known']))
+                        continue
+                    pairs = {i: (kid['h1'][i], kid['h2'][i]) for i in kid['known']}
+                    if mg is None:
+                        w *= sum(q for g, q in gam.items() if all(g[i] in pr for i, pr in pairs.items()))
+                    else:
+                        w *= sum(q * r for g, q in gam.items() for m, r in mg.items()
+                                 if all((sorted((g[i], m[i])) == sorted(pr)) if i in mate['known'] else (g[i] in pr) for i, pr in pairs.items()))
+                whole += w
+            p *= whole
         score[frozenset((hs, hd))] += p
     tot = sum(score.values())
     return None if tot <= 0 else {k: v / tot for k, v in score.items()}
@@ -1207,21 +1215,31 @@ for case in range(500 if not quick else 120):
         if sum(x != y for x, y in zip(hs, hd)) >= 2: break
     else: continue
     bird, bird_r = ph_record(group, bsex, hs, hd, (), rng.random() < 0.5, style())
-    kids, kids_r = [], []
-    for _ in range(rng.choice([0, 0, 1, 2, 3, 4])):
+    kids, kids_r, mates = [], [], []
+    for _ in range(rng.choice([0, 0, 1, 2, 3, 4, 6])):
         ksex = rng.choice(['male', 'female'])
         msex = 'female' if bsex == 'male' else 'male'
-        mate = mate_r = None
-        if rng.random() < 0.7:
+        mate = mate_r = key = None
+        if mates and rng.random() < 0.6:
+            key, mate, mate_r = rng.choice(mates)   # 前の子と同じ相手
+        elif rng.random() < 0.7:
             ma = ph_rand_hap(group, msex); mb = None if zhemi(msex) else ph_rand_hap(group, msex)
-            mate, mate_r = ph_record(group, msex, ma, mb, ph_unknown(group, msex), rng.random() < 0.5, style())
+            if group == 'autosomal_1' and rng.random() < 0.6:
+                # 相手も両座位ともヘテロで相が不明: 子どうしが、相手の並べ方を通してつながる場面
+                ma, mb = zip(*[rng.sample(LOCI[l]['alleles'], 2) for l in REF_GROUPS[group][0]])
+                mate, mate_r = ph_record(group, msex, ma, mb, (), False, style())
+            else:
+                mate, mate_r = ph_record(group, msex, ma, mb, ph_unknown(group, msex), rng.random() < 0.5, style())
+            if rng.random() < 0.8:
+                key = f'm{len(mates)}'
+                mates.append((key, mate, mate_r))
         g1 = ph_sample(gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))) if rng.random() < 0.9 else ph_rand_hap(group, 'male')
         if zhemi(ksex): k1, k2 = g1, None
         else:
             other = (mate['h1'] if (mate and zhemi(msex)) else (ph_sample(ph_gam(group, mate['arr'])) if mate else ph_rand_hap(group, msex)))
             k1, k2 = (g1, other) if rng.random() < 0.5 else (other, g1)
         kid, kid_r = ph_record(group, ksex, k1, k2, ph_unknown(group, ksex), True, style())
-        kids.append((kid, ksex, mate)); kids_r.append({'bird': kid_r, 'mate': mate_r})
+        kids.append((kid, ksex, mate, key)); kids_r.append({'bird': kid_r, 'mate': mate_r, **({'mateKey': key} if key else {})})
     pid = f'ph{case}'
     phreq[pid] = {'bird': bird_r, 'sire': sire_r, 'dam': dam_r, 'children': kids_r}
     phexp[pid] = (group, ph_ref(group, bird, sire, dam, kids))

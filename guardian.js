@@ -20,8 +20,8 @@ const BreedingValidator = {
     // メッセージ定義（翻訳キー対応）
     get MESSAGES() {
         return {
-            DANGER: this._msg('bv_danger', 'Dangerous pairing. Reduced survival rate is inevitable.'),
-            WARNING: this._msg('bv_warning', 'This pairing is considered taboo in competitive breeding'),
+            DANGER: this._msg('bv_danger', 'These birds are too closely related'),
+            WARNING: this._msg('bv_warning', 'These birds are closely related'),
             SEX_MALE: this._msg('bv_sex_male', 'Please select a male for sire'),
             SEX_FEMALE: this._msg('bv_sex_female', 'Please select a female for dam'),
             SAME_BIRD: this._msg('bv_same_bird', 'Same individual'),
@@ -92,21 +92,28 @@ const PairJudge = {
         const numbers = new Map(), of = id => { const k = String(id); if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
         const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).filter(([, id]) => id).map(([k, id]) => [k, of(id)])) : undefined);
         const record = bird => ({ id: bird.id == null ? undefined : of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
-            genotype: bird.genotype || {}, observed: bird.observed || {}, pedigree: pedigree(bird) });
+            genotype: bird.genotype || {}, observed: bird.observed || (bird.phenotype && typeof bird.phenotype === 'object' ? bird.phenotype : {}), pedigree: pedigree(bird), ...(bird.away || BirdDB.isAway(bird) ? { away: true } : {}) });
         return { of, pedigree, record };
     },
 
     request(sire, dam, mode) {
         const { of: number, pedigree, record } = this.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
-        const found = new Map(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id);
+        // 登録から消した個体は控えから引く。登録に無い、手で書いた祖先は、その祖先を血統欄に書いている個体も送る（父母が、別の子の記録にだけあることがある）
+        const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id);
         BirdDB.withSnapshot(() => {
+            const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), all = [...BirdDB.getAllBirds(), ...left.values()];
             [sire, dam].forEach(b => queue.push(...Object.values(b.pedigree || {})));
             while (queue.length) {
-                const id = queue.pop(), bird = id && !found.has(id) ? BirdDB.getBird(id) : null;
-                if (!bird) continue;
-                found.set(id, bird);
-                queue.push(...Object.values(bird.pedigree || {}));
+                const id = queue.pop();
+                if (!id || asked.has(id)) continue;
+                asked.add(id);
+                const bird = BirdDB.getBird(id) || left.get(id);
+                (bird ? [bird] : all.filter(b => Object.values(b.pedigree || {}).includes(id))).forEach(b => {
+                    if (found.has(b.id)) return;
+                    found.set(b.id, b); asked.add(b.id);
+                    queue.push(...Object.values(b.pedigree || {}));
+                });
             }
         });
         return { action: 'pair', mode, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };

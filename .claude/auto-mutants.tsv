@@ -12,7 +12,6 @@ ab727a7fa5	equivalent:二重組換えの項は、正本の組換え率（r1 + r2
 30fecb3ced	equivalent:二重組換えの項は、正本の組換え率（r1 + r2 = r13）では 0 になる。書き換えても配偶子の確率は変わらない	GametesGenerator::generateZLinkedMale: $gametes[self::haplotypeKey($doubleRecomb_from_Z2)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z2)] ??  → $gametes[self::haplotypeKey($doubleRecomb_from_Z2)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z2)] ?? 
 42fe2240f3	equivalent:二重組換えの項は、正本の組換え率（r1 + r2 = r13）では 0 になる。書き換えても配偶子の確率は変わらない	GametesGenerator::generateZLinkedMale: $gametes[self::haplotypeKey($doubleRecomb_from_Z2)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z2)] ??  → $gametes[self::haplotypeKey($doubleRecomb_from_Z2)] = ($gametes[self::haplotypeKey($doubleRecomb_from_Z2)] ?? 
 dc1dea8590	equivalent:2つが等しいとき、どちらの並べ方でも同じ文字列になる	GametesGenerator::makeGenotypeKey: return $g1 <= $g2 ? "$g1/$g2" : "$g2/$g1"; → return $g1 < $g2 ? "$g1/$g2" : "$g2/$g1";
-b5cde235e3	equivalent:合計が 0 のとき 0 を代入し直すだけ	FamilyEstimatorV3::inferLocus: if ($total > 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0; → if ($total >= 0 && $this->evidenceElsewhere($evidenceKey) <= 0) $total = 0.0;
 030e8f5500	equivalent:子の一覧（offspring）も個体の1つとして調べるだけ。一覧そのものには羽色の欄が無いので、紛れる見た目とは判定されない	FamilyEstimatorV3::hasLookalikeBird: $birds = array_filter($this->familyMap, fn($b, $k) => $k !== 'offspring' && is_array($b), ARRAY_FILTER_USE_BOT → $birds = array_filter($this->familyMap, fn($b, $k) => $k !== 'offspring' || is_array($b), ARRAY_FILTER_USE_BOT
 7eb1a1e416	equivalent:常染色体では全部の組に同じ定数（4倍）が掛かり、正規化で消える。伴性では値が変わらない	FamilyEstimatorV3::transmission: $out[$g] = ($out[$g] ?? 0) + 1 / (count($fa) * count($ma)); → $out[$g] = ($out[$g] ?? 0) + 1 / (count($fa) / count($ma));
 f14e75de51	equivalent:重み 0 を飛ばすのは省力のためで、飛ばさなくても 0 を足す・掛けるだけ	FamilyEstimatorV3::obsWeight: if ($w <= 0) return 0.0; → if ($w < 0) return 0.0;
@@ -85,9 +84,6 @@ aa44076dd5	equivalent:候補の割合が、数値の誤差とみなす幅（1e-9
 d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合計の 1e-9 倍）に厳密に等しいときだけ結果が変わる。そういう組は作れない	FamilyEstimatorV3::alignJointTop: $p > $live[$best] + self::SHARE_TIE * $total → $p >= $live[$best] + self::SHARE_TIE * $total
 180da4dcb3	equivalent:確率（読み方の組の合計）が基準 1e-4 に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の枝を隣の条件が刈るので同じ）	GeneticsCalculator::addLooks: if ($prob < $threshold || $prob <= 0) return; → if ($prob <= $threshold || $prob <= 0) return;
 22c188f88e	equivalent:確率（読み方の組の合計）が基準 1e-4 に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の枝を隣の条件が刈るので同じ）	GeneticsCalculator::enumerateGenotypes: if ($prob < $threshold || $prob <= 0) return; → if ($prob <= $threshold || $prob <= 0) return;
-c1a7543320	equivalent:伴性の座位に矛盾が無ければ、少なくとも一方の性別の組の確率は 0 より大きい。確率 0 の組は、あとから来るもう一方に必ず置き換わる	FamilyEstimatorV3::alignSexTop: if ($p > 0 && ($best === null → if ($p >= 0 && ($best === null
-bef4217ef5	equivalent:2つの性別の組の確率の差が、同率とみなす幅（1e-9）に厳密に等しいときだけ結果が変わる。確率は小さい整数の比で、その差にはならない	FamilyEstimatorV3::alignSexTop: $p > $best['p'] + self::SHARE_TIE → $p >= $best['p'] + self::SHARE_TIE
-246bb4d0da	equivalent:組の確率が、1 から数値の誤差とみなす幅（1e-9）を引いた値に厳密に等しいときだけ結果が変わる。そういう確率は作れない	FamilyEstimatorV3::alignSexTop: $best['p'] < 1 - self::NEGLIGIBLE_SHARE → $best['p'] <= 1 - self::NEGLIGIBLE_SHARE
 2ad6b3407e	equivalent:血統欄は3段まで。4段目の欄は無く、登録済みの祖先は別にその記録からたどるので、もう1段進んでも表は同じ	PairEvaluator::parentTable: substr_count($field, '_') < 2 → <= 2
 29c733dd39	equivalent:同じ個体どうしなら、どちらの並べ方でも同じ鍵になる	PairEvaluator::kinship: strcmp($a, $b) < 0 → <= 0
 19e8c0100c	equivalent:深さが同じ2羽は互いの祖先ではないので、どちらを親へ展開しても同じ値になる	PairEvaluator::kinship: $depth($a) >= $depth($b) → >

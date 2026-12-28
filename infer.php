@@ -78,7 +78,7 @@ try {
 
     // =========================================
     // 登録画面の入力 API (action: form): 羽色と遺伝子型の照合・相の並べ方・相の推定。計算は BirdForm
-    // 入力: items（[{sex, known, unknown, colour, choices, stored, sire, dam, children: [{bird, mate}]}]。CSV は多数、登録画面は1件）
+    // 入力: items（[{sex, known, unknown, colour, choices, stored, sire, dam, children: [{bird, mate, mateKey}]}]。mateKey はこの問い合わせの中だけの相手の番号（同じ1羽との子に同じ番号）。CSV は多数、登録画面は1件）
     // =========================================
     if ($action === 'form') {
         $rec = function ($b): ?array {
@@ -95,7 +95,8 @@ try {
             $in = $list($in);
             $children = [];
             foreach ($list($in['children'] ?? null) as $c) {
-                if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null)];
+                if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null),
+                    'mateKey' => is_scalar($c['mateKey'] ?? null) ? $c['mateKey'] : null];
             }
             $items[] = (new BirdForm($in))->answer($list($in['choices'] ?? null), $list($in['stored'] ?? null),
                 ['sire' => $rec($in['sire'] ?? null), 'dam' => $rec($in['dam'] ?? null), 'children' => $children]);
@@ -176,12 +177,13 @@ try {
     ];
     
     foreach ($birds as $bird) {
+        if (!is_array($bird)) continue;
         $position = $bird['position'] ?? null;
         if (!is_string($position) || $position === '') continue;
         
         $birdData = [
             'fromDB' => !empty($bird['fromDB']),
-            'sex' => $bird['sex'] ?? 'unknown',
+            'sex' => in_array($bird['sex'] ?? null, ['male', 'female'], true) ? $bird['sex'] : 'unknown',
             'individual' => $bird['individual'] ?? '',   // 同じ個体が2か所に居るときの、その場かぎりの番号
             'name' => $bird['name'] ?? '',
             'phenotype' => $bird['phenotype'] ?? [],

@@ -53,6 +53,8 @@ run() {
   fi
   out="$(bash "$@" 2>&1)" || rc=1
   printf '%s\n' "$out"
+  # 結果の行（OK・NG・SKIP）を1つも出さない検査は不合格（読み込んだファイルの途中の exit などで、何も確かめずに終了コード 0 で終わる）
+  printf '%s\n' "$out" | grep -qE '^(OK|NG|SKIP) ' || { echo "NG   agent-check: $1 が結果の行を出さずに終わった（何も確かめていない）"; rc=1; }
   printf '%s\n' "$out" | grep -q '^SKIP' && skipped=1
   return 0
 }

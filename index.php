@@ -2,8 +2,9 @@
 // エラーはサーバーの記録にだけ書く（内部の情報を画面に出さない）
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
-// ブラウザに守らせる決まり: 部品は自分のサイトと書体だけから読む・ほかへ送らない・ほかのサイトの枠に入れさせない。
-// 文字の無害化（escapeHtml・htmlspecialchars）に漏れがあっても、記録を外へ送れないようにする二重の守り
+// ブラウザに守らせる決まり: 部品は自分のサイトと書体だけから読む・画面の通信とフォームの送り先は自分のサイトだけ・ほかのサイトの枠に入れさせない。
+// 文字の無害化（escapeHtml・htmlspecialchars）に漏れがあったときの被害を狭める。防ぎきるものではない: このページは script を直に書くので
+// 'unsafe-inline' が要り、紛れ込んだ script は動く。ほかのサイトのページへ移る形で記録を持ち出すことも、この決まりでは止まらない
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
 header_remove('X-Powered-By');   // PHP の版を外に見せない
@@ -156,15 +157,16 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
  * 全ての結果セクションで共通使用
  */
 function renderInbreedingLimitSection(): string {
-    ['ino' => $ino, 'pallid' => $pallid, 'fallow' => $fallow] = array_map(fn($rule) => $rule['limit'], AgapornisLoci::HEALTH_RULES['lineages']);
+    $rules = AgapornisLoci::HEALTH_RULES['lineages'];
+    ['ino' => $ino, 'pallid' => $pallid, 'fallow' => $fallow] = array_map(fn($rule) => $rule['limit'], $rules);
     return '
     <div class="card inbreeding-limit-section" style="margin-top: 1.5rem;">
         <h3 class="card-title">' . t('inbreeding_limit') . '</h3>
         <div class="health-recommendations">
             <ul>
-                <li class="urgency-critical"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): ' . $ino . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
-                <li class="urgency-critical"><strong>' . t('pallid') . ': ' . $pallid . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
-                <li class="urgency-high"><strong>' . t('fallow') . ': ' . $fallow . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
+                <li class="urgency-' . $rules['ino']['over'] . '"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): ' . $ino . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
+                <li class="urgency-' . $rules['pallid']['over'] . '"><strong>' . t('pallid') . ': ' . $pallid . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
+                <li class="urgency-' . $rules['fallow']['over'] . '"><strong>' . t('fallow') . ': ' . $fallow . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
                 <li class="urgency-moderate"><strong>' . t('static_dark_df_title') . '</strong><span class="rec-detail">' . t('static_dark_df_desc') . '</span></li>
                 <li><strong>' . t('static_general_limit') . '</strong></li>
             </ul>
@@ -489,6 +491,11 @@ if ($action === 'calculate') {
             // 開くボタンのダブルクリックの2回目が、窓の「OK」に当たって確認を飛ばさないように
             const openedAt = performance.now();
             overlay.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - openedAt < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
+            // Enter・Space の押しっぱなしと2度押しも同じ（文字を打つ欄の中は、押しっぱなしだけを止める）
+            overlay.addEventListener('keydown', (e) => {
+                const typing = e.target.matches('input, textarea');
+                if ((e.key === 'Enter' || (e.key === ' ' && !typing)) && (e.repeat || (!typing && performance.now() - openedAt < 600))) { e.stopPropagation(); e.preventDefault(); }
+            }, true);
             document.addEventListener('keydown', onEscape);
             document.body.appendChild(overlay);
             setup(overlay, finish).focus();
@@ -655,6 +662,8 @@ const PEDIGREE_DATA = <?= json_encode(GenotypeEstimator::pedigreeData()) ?>;
 const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
 // 繁殖計画の目標（planner.js の選択欄が引く。計画の計算は infer.php）
 const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
+// 個体の遺伝子型の記録にあってよい欄の名前（これ以外は、座位名のつづりの誤り）
+const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
 </script>
 </head>
 
@@ -776,6 +785,16 @@ const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
                                     <select id="birdSex" required onchange="updateGenotypeOptions()">
                                         <option value="male">♂ <?= t('male') ?></option>
                                         <option value="female">♀ <?= t('female') ?></option>
+                                        <option value="unknown">? <?= t('unknown') ?></option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label"><?= t('bird_status') ?></label>
+                                    <select id="birdStatus">
+                                        <option value=""><?= t('status_active') ?></option>
+                                        <option value="resting"><?= t('status_resting') ?></option>
+                                        <option value="moved"><?= t('status_moved') ?></option>
+                                        <option value="dead"><?= t('status_dead') ?></option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -1053,7 +1072,7 @@ const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
                         <?php $ev = $result['evaluation'] ?? null; ?>
                         <?php if ($ev && !empty($ev['best'])): ?>
                         <?php
-                            $pct = fn($x) => rtrim(rtrim(number_format($x * 100, 2), '0'), '.');
+                            $pct = fn($x) => GeneticsCalculator::displayPercent($x * 100);
                             $locusLabel = fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l;
                             $best = $ev['best'];
                             $carrierList = implode(' → ', array_map(fn($st) => '♂ ' . $pct($st['male']) . '% / ♀ ' . $pct($st['female']) . '%', $best['carrierShare']));
@@ -1483,7 +1502,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     // いまの登録に居ない個体（デモと実運用を替えた）は覚えておき、戻ったときに選び直す
                     dbSelected[parent] = birds.some(b => b.id === current) ? '' : current;
                     select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    birds.forEach(b => select.add(new Option(`${birdTag(b)} - ${getPhenotypeDisplay(b)}`, b.id)));
+                    birds.forEach(b => select.add(new Option(`${birdTag(b)} - ${getPhenotypeDisplay(b)}${statusTag(b)}`, b.id)));
                     select.value = birds.some(b => b.id === current) ? current : '';
                 }
                 /**
@@ -1609,7 +1628,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 <?php endif; ?>
                 <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
                 <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;font-size:.9rem;">
-                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => rtrim(rtrim(number_format((1 - $om['phenotypeProbability']) * 100, 2), '0'), '.'), '{omitted}' => rtrim(rtrim(number_format($om['phenotypeProbability'] * 100, 2), '0'), '.'), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
+                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
                 </div>
                 <?php endif; ?>
                 <?php if (empty($calcErrors) && !empty($calcNotes)): ?>

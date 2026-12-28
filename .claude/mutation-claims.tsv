@@ -123,7 +123,7 @@ C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint 
 C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	配偶子の組み合わせの確率を引く（符号が反転する）
 C21	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	「不明」のヘテロを連鎖する組へ置くとき、向きごとの重みを 1/3 にする（合計が 1 にならない）
 C21	php-test: Coverage gaps of generated mutants (calculator lists and records): the cut list holds exactly the genotypes at or above the threshold, record drafts, splits, unknown loci filled from the colour	一覧から省いた分の確率を、載せた分に足す（1 + 載せた分）
-C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	性別の証拠が打ち消し合うときの半々を、メス 1/4 にする
+C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	性別不明のきょうだいの半々を、メス 1/4 にする
 C21	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	繁殖計画で、シーグリーン（tq/aq）でない色にも tq/aq が要ると読む
 C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	事前分布への依存の印を、10.1 ポイントより大きく動くときだけ付ける
 C21	php-test: Premises of the generated-mutant ledger: the table facts that make its data-dependent entries equivalent still hold	市場の表で、ターコイズをアクアと別の区分にする（台帳の「同じ意味」の前提が崩れる）
@@ -131,7 +131,7 @@ C22	php-test: Family inference: dark and violet inferred as a pair give a possib
 C22	php-test: Family inference: dark and violet inferred as a pair give a possible top pair, and the all-loci probability uses the pair, not a product	組で推定したダークとバイオレットの最有力を、組にそろえない（ありえない組が残る）
 C22	ref-check: E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積	全座位が同時に正しい確率で、組で推定したダークとバイオレットも座位ごとに掛ける
 C22	php-test: Family inference: for a bird of unknown sex the top sex-linked genotypes belong to one sex, and the all-loci probability uses that set	性別不明の個体の伴性の座位の最有力を、同じ性別にそろえない（1羽がオスでありメスでもある）
-C22	php-test: Family inference: for a bird of unknown sex the top sex-linked genotypes belong to one sex, and the all-loci probability uses that set	性別不明の個体で、性別の確率を掛けずに組を選ぶ
+C22	php-test: Family inference: for a bird of unknown sex the top sex-linked genotypes belong to one sex, and the all-loci probability uses that set	性別不明の個体で、確率を比べずに、最初の組を最有力にする
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない入力元（mode）を、遺伝子型の直接入力として読む
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	入力元の無い羽色の指定を、遺伝子型の直接入力として読む
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない欄名を黙って無視する
@@ -140,7 +140,7 @@ C2	php-test: Colour table of very large crosses: exact although the genotype lis
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）
 C2	ref-check: 2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
-C5	php-test: Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered	性別不明の子の性別の証拠を、1羽ずつ書き込みながら求める（子を書く順で結果が変わる）
+C5	php-test: Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered	性別不明のきょうだいを、先頭の1羽だけ数える（子を書く順で結果が変わる）
 C16	php-test: Colour names of old records become defined colour keys; an empty or unknown name is never read as green	旧い色名の pale-headed を、正本に無い色キーへ変える
 C3	php-test: BirdForm: the record made from the registration form	登録の記録に、「不明」の座位の一覧を残さない（仮の野生型が、確かめた野生型に見える）
 C16	php-test: BirdRecord: reading a stored bird	記録の読みで、ハプロタイプより座位の欄を先にする
@@ -156,3 +156,21 @@ C3	php-test: Health: rules that would apply if an unknown locus carried the muta
 C17	php-test: Breeding plan: how many pairs qualify, and which pairs have no recorded parents	繁殖計画の候補の総数を数えない
 C3	php-test: Imported files: values impossible for the sex, empty values, and internal options from outside	取り込みで、メスの伴性のスプリットを受け入れる
 C24	php-test: Certificate: a wild type that may stay hidden is not called confirmed	見た目に出ない個体がいる座位の野生型を「確定」とする
+C6	php-test: Linkage phase: chicks of one mate share that mate's arrangement (worked out by hand)	相の推定で、同じ相手との子を、子ごとに別の相手として読む
+C9	php-test: Family inference: chicks of unknown sex are counted exactly (worked out by hand)	性別不明の子を数えるとき、父母の遺伝子型の組を決めない（きょうだいが同じ父母から出ることを忘れる）
+C19	php-test: Test breeding: a cock that may carry INO is told to count sons only	試し交配で、INO を持つかもしれないオスに、娘も数えさせる
+C9	php-test: One bird in two positions: a blank position takes the record of the other one	同じ1羽の2つの位置で、空欄の側を「記録がある」と数える
+C4	php-test: Records: names that are not in the source of truth are refused, never read as wild type	取り込みで、正本に無い座位名を黙って捨てる
+C4	php-test: Records: names that are not in the source of truth are refused, never read as wild type	交配計算で、記録の中の正本に無い座位名を黙って捨てる
+C17	php-test: Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption	繁殖計画の確率の幅に、確率 0 の並べ方も入れる
+C18	php-test: Kinship: ancestors that are not registered are known from every record that names their parents; birds that left still count	登録に無い祖先の父母を、ほかの個体の記録から集めない
+C18	php-test: Kinship: ancestors that are not registered are known from every record that names their parents; birds that left still count	もう居ない個体も、繁殖計画の候補に入れる
+C24	php-test: Certificate: no value at confidence 0, and one of dark / violet settles the other	血統書で、確度 0 の座位にも記録の値を書く
+C20	php-test: Family inference: an undecided locus keeps the overall confidence below 100	決まっていない座位があるのに、平均を 100 と書く
+C23	php-test: Registration: a bird of unknown sex gets no Z haplotypes, and keeps the autosomal phase	性別不明の登録に、伴性の座位の相と染色体を書く
+C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする
+C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	繁殖計画の組の確率の表示を、ふつうの四捨五入にする
+C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	相の推定の確率を、丸めて 100.0% と書く
+C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	ダークグリーンの助言の羽数を、半分の割合で決める
+C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	優性の座位の助言の割合を取り違える
+C24	php-test: Notation: the form choices use the symbols of the pedigree certificate	入力欄の野生型を、血統書と違う記号で書く

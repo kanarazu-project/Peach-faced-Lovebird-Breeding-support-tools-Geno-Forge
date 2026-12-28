@@ -1172,9 +1172,9 @@ $pf_th = [
     'bp_combination_needed' => 'ต้องการการรวมกันของยีน',
 
     // v7.3.15: หลีกเลี่ยงการผสมเลือดชิด
-    'bp_same_parents_warning' => 'คู่ทั้งหมดใช้พ่อแม่เดียวกัน รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องร่วมบิดามารดา (F={f}%) ต้องนำเข้าสายพันธุ์ใหม่',
-    'bp_half_sibling_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องต่างบิดาหรือมารดา (F={f}%) พิจารณานำเข้าสายพันธุ์ใหม่',
-    'bp_cousin_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างนกที่เป็นเครือญาติกัน (F={f}%) พิจารณานำเข้าสายพันธุ์ใหม่',
+    'bp_same_parents_warning' => 'คู่ทั้งหมดใช้พ่อแม่เดียวกัน รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องร่วมบิดามารดา (F={f}%) ต้องนำเข้าสายเลือดใหม่',
+    'bp_half_sibling_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างพี่น้องต่างบิดาหรือมารดา (F={f}%) พิจารณานำเข้าสายเลือดใหม่',
+    'bp_cousin_warning' => 'รุ่นสุดท้ายจะเป็นการผสมระหว่างนกที่เป็นเครือญาติกัน (F={f}%) พิจารณานำเข้าสายเลือดใหม่',
 
     // v7.2: สถานการณ์การผสมพันธุ์
     'pf_breeding_scenario' => 'สถานการณ์การผสมพันธุ์',
@@ -1651,9 +1651,9 @@ $pf_tl = [
     'bp_breeding_plan' => 'Plano ng Pagpapalahi',
     'bp_open_in_familymap' => 'Buksan sa Pagsusuri ng Pamilya',
     'bp_combination_needed' => 'Kailangang pagsamahin ang mga gene',
-    'bp_same_parents_warning' => 'Parehong mga magulang ang ginagamit sa lahat ng pagpapares. Ang huling henerasyon ay magiging pagpapares ng buong magkapatid (F={f}%). Kailangang magpasok ng bagong lahi.',
-    'bp_half_sibling_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkapatid sa isang magulang (F={f}%). Pag-isipang magpasok ng bagong lahi.',
-    'bp_cousin_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkakamag-anak na ibon (F={f}%). Pag-isipang magpasok ng bagong lahi.',
+    'bp_same_parents_warning' => 'Parehong mga magulang ang ginagamit sa lahat ng pagpapares. Ang huling henerasyon ay magiging pagpapares ng buong magkapatid (F={f}%). Kailangang magpasok ng bagong linya.',
+    'bp_half_sibling_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkapatid sa isang magulang (F={f}%). Pag-isipang magpasok ng bagong linya.',
+    'bp_cousin_warning' => 'Ang huling henerasyon ay magiging pagpapares ng magkakamag-anak na ibon (F={f}%). Pag-isipang magpasok ng bagong linya.',
     'pf_breeding_scenario' => 'Senaryo ng Pagpapalahi',
     'pf_required_genes' => 'Mga Kailangang Gene',
     'pf_phase_label' => 'Yugto {n}',

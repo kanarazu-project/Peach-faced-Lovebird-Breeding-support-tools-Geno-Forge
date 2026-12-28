@@ -30,8 +30,13 @@ ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2, 3, 
 ci-mutation-weekly	require	.github/workflows/mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
 ci-heavy-not-on-push	forbid	.github/workflows/*mutation.yml	^\s+(push|pull_request):
 # 検証入口と CI では、検査を浅くする指定（ref-check --quick・browser-test --flow・SKIP を通す口・ui-fuzz の種と回数の指定）を使わない
-agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed|flow)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))=\S+ +(bash|run) )
-ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|browser-test --flow|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(SEEDS|STEPS))
+agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed|flow)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))=\S+ +(bash|run) )
+# 検証入口は、最後の検査まで走ってから終わる（途中の exit で、残りの検査を黙って飛ばさない）。量を決める既定の値も固定する
+agent-no-early-exit	forbid	scripts/agent-check	^[^#\n]*\bexit\b(?! (1|"\$rc")\s*$)
+ui-fuzz-amount	require	scripts/ui-fuzz	"\$\{UI_FUZZ_N:-300\}"
+ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|browser-test --flow|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))
+# verify の条件は、軽い検査と全部の検査を振り分ける2つだけ（ほかの if: を足すと、手順が黙って走らなくなる）
+ci-only-known-if	forbid	.github/workflows/verify.yml	^\s*-?\s*if:(?! github\.event_name (!= 'schedule' && github\.event_name != 'workflow_dispatch'|== 'schedule' \|\| github\.event_name == 'workflow_dispatch')\s*$)
 # CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
 ci-no-disabled-step	forbid	.github/workflows/*.yml	^\s*-?\s*(if:\s*(false|\$\{\{\s*false\s*\}\})|continue-on-error:\s*true)\s*$
 # 配線: scripts/agent-check が各検査を呼ぶ（呼び出しを消すと、一覧ごと消しても規則表が NG を出す）。検査を足したら1行足す
@@ -53,8 +58,8 @@ agent-wired-mutation-targets	require	scripts/agent-check	^run scripts/mutation-t
 agent-skip-gate	require	scripts/agent-check	^if \[ "\$skipped" -eq 1 \]; then$
 # 検証入口が検査を呼ぶ書き方は、行頭の run scripts/〈名前〉 だけ（字下げ・条件つき・./scripts は doc-check 13 の一覧照合から漏れる）
 agent-call-form	forbid	scripts/agent-check	^(?!run scripts/[a-z-]+(\s|$)|\s*#).*\bscripts/
-# 確率の表示は GeneticsCalculator::displayPercent / BreedingPlanner._pct を通す（0 より大きい確率を 0.0% と書かない。核契約 C20）
-calc-percent-display	forbid	index.php	number_format\(\$probValue
+# 確率の表示は GeneticsCalculator::displayPercent を通す（0 より大きい確率を 0.0% と書かない。核契約 C20）。小数4桁の CSV と、しきい値の表示は別
+calc-percent-display	forbid	index.php	number_format\([^;\n]*\* 100, [0-3]\)|number_format\(\$probValue
 # 土台そのもの（メソッド v1.7 §6・#33）: hook の登録・自己監査の呼び出し・pre-commit の検査・検証入口の終了コード・CI の起動条件は、消しても
 # ほかの検査が何も言わなかった（2026-12-20 に写しの上で壊して確かめた）。注釈でない行で固定する（核契約 H18）
 hook-registered-session	require	.claude/settings.json	"SessionStart":\s*\[[^\]]*hooks/session-check\.sh

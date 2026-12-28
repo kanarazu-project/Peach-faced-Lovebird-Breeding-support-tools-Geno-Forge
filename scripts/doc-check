@@ -167,7 +167,7 @@ $raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translati
 // 説明文の数字は、正本から差し込む（GeneticsCalculator::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明だけで、項目を名指しする
 $written = array_fill_keys(["notation_f", "pf_slr_result", "pf_ar_result", "bp_one_gen_possible", "pf_scenario_green_result", "pf_scenario_wildtype_summary", "pf_scenario_slr_result1", "pf_scenario_slr_result2", "pf_scenario_slr_summary",
     "pf_scenario_dom_result1", "pf_scenario_dom_summary", "pf_scenario_simple_summary", "pf_scenario_ar_result1", "pf_scenario_ar_result2", "pf_scenario_ar_summary", "feat_db_2", "feat_db_3", "demo_desc", "demo_health_1", "demo_health_2", "demo_health_3",
-    "inbreeding_threshold_risk_1", "inbreeding_threshold_horse_val", "inbreeding_threshold_livestock_val", "inbreeding_threshold_wildlife_val", "inbreeding_threshold_zoo_val",
+    
     "logic_family_1", "logic_family_3", "logic_family_4", "logic_family_5", "logic_display", "logic_plan"], 0);
 $digits = [];
 foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] as $k => $v) {
@@ -232,6 +232,31 @@ if (preg_match("/`pldino` is named ([A-Za-z]+)/", $readme, $pm)) {
     $pn = AgapornisLoci::generateColorName(["ino" => "pldino"], false)["en"];
     $check(strpos($pn, $pm[1]) === 0 && preg_match("/^" . $pm[1] . "\\b/", $pn), "README の「pldino is named {$pm[1]}」（実際は {$pn}）");
 }
+// 組換え率の表（README・genetics_summary.txt）と、代表例の確率は、計算と同じ
+$rateOf = fn($pair) => round(AgapornisLoci::RECOMBINATION_RATES[$pair] * 100, 1);
+foreach (["cin-ino" => "cinnamon-ino", "ino-op" => "ino-opaline", "cin-op" => "cinnamon-opaline", "dark-parblue" => "dark-parblue"] as $row => $pair) {
+    $check(preg_match("/^\\| " . $row . " \\| ([\\d.]+)% \\|/m", $readme, $x) === 1 && (float)$x[1] === $rateOf($pair), "README の組換え率 {$row} " . ($x[1] ?? "なし") . "%（実際は " . $rateOf($pair) . "%）");
+}
+$check(preg_match("/cin–ino ([\\d.]+)% \\/ ino–op ([\\d.]+)% \\/ cin–op ([\\d.]+)%.*?dark–parblue ([\\d.]+)%/u", $summary, $x) === 1
+    && array_map("floatval", array_slice($x, 1)) === array_map($rateOf, ["cinnamon-ino", "ino-opaline", "cinnamon-opaline", "dark-parblue"]), "genetics_summary.txt の組換え率の行が、計算の値と違う");
+$lacewing = function (string $phase) {
+    $cock = ["f_mode" => "genotype", "f_cin" => "+cin", "f_ino" => "+ino", "f_z_phase" => $phase];
+    $r = (new GeneticsCalculator())->calculateOffspring($cock + ["m_mode" => "phenotype", "m_baseColor" => "green", "no_filter" => 1]);
+    return GeneticsCalculator::displayPercent(200 * array_sum(array_column(array_filter($r["phenotype"] ?? [], fn($o) => $o["sex"] === "female" && ($o["colorKey"] ?? "") === "cinnamon_ino_green"), "probability")));
+};
+foreach (["cis" => "/split male in Cis: ([\\d.]+)% of daughters/", "trans" => "/The same from a Trans male: ([\\d.]+)% of daughters/"] as $phase => $re) {
+    $want = $lacewing($phase);
+    $check(preg_match($re, $readme, $x) === 1 && $x[1] === $want, "README の代表例（シナモンイノの娘、{$phase}）" . ($x[1] ?? "なし") . "%（実際は {$want}%）");
+}
+// 文書が名指しする genetics.php の関数が実在する（名前を替えたり消したりしたあとに、古い名前を残さない）
+$gone = [];
+foreach (["README.md" => $readme, "docs/ssot.md" => (string)file_get_contents("docs/ssot.md"), "genetics_summary.txt" => $summary] as $doc => $text) {
+    preg_match_all("/\\b([A-Z][A-Za-z0-9]+)::([a-z][A-Za-z0-9_]*)\\(/", $text, $fn, PREG_SET_ORDER);
+    foreach ($fn as [, $class, $method]) if (class_exists($class, false) && !method_exists($class, $method)) $gone[] = "{$doc} {$class}::{$method}()";
+    preg_match_all("/\\b(BirdDB|BreedingPlanner|FamilyMap|GenoData|PairJudge)\\.([A-Za-z_][A-Za-z0-9_]*)\\(/", $text, $fn, PREG_SET_ORDER);
+    foreach ($fn as [, $object, $method]) if (!preg_match("/(?<![\\w.])" . $method . "\\s*(?:\\(|:)/", $code)) $gone[] = "{$doc} {$object}.{$method}()";
+}
+$check(!$gone, "文書が、無い関数を名指ししている: " . implode(", ", array_unique($gone)));
 $hidden = (new ReflectionClassConstant("AgapornisLoci", "COLOR_LOCI_HIDDEN_BY_INO"))->getValue();
 $words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
 preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);

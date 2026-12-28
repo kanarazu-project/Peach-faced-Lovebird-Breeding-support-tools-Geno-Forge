@@ -64,6 +64,7 @@ hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
 <li><strong><?= rt('feat_db_2') ?></strong></li>
 <li><strong><?= rt('feat_db_3') ?></strong></li>
 <li><strong><?= rt('feat_db_4') ?></strong></li>
+<li><strong><?= rt('feat_db_5') ?></strong></li>
 </ul>
 
 <h3>🛡️ <?= rt('feat_health') ?></h3>
@@ -327,15 +328,6 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <li><?= rt('inbreeding_threshold_risk_4') ?></li>
 <li><?= rt('inbreeding_threshold_risk_5') ?></li>
 </ul>
-
-<h3><?= rt('inbreeding_threshold_industry') ?></h3>
-<table>
-<tr><th><?= rt('inbreeding_threshold_col_industry') ?></th><th><?= rt('inbreeding_threshold_col_standard') ?></th></tr>
-<tr><td><?= rt('inbreeding_threshold_horse') ?></td><td><?= rt('inbreeding_threshold_horse_val') ?></td></tr>
-<tr><td><?= rt('inbreeding_threshold_livestock') ?></td><td><?= rt('inbreeding_threshold_livestock_val') ?></td></tr>
-<tr><td><?= rt('inbreeding_threshold_wildlife') ?></td><td><?= rt('inbreeding_threshold_wildlife_val') ?></td></tr>
-<tr><td><?= rt('inbreeding_threshold_zoo') ?></td><td><?= rt('inbreeding_threshold_zoo_val') ?></td></tr>
-</table>
 
 <p><?= rt('inbreeding_threshold_conclusion') ?></p>
 

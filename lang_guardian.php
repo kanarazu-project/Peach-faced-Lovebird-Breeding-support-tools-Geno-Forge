@@ -20,8 +20,8 @@ $guardian_translations = [
 // ============================================================
 'ja' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => '危険な配合です。生存率低下は不可避です。',
-    'bv_warning' => '競走馬では禁忌とされる配合です',
+    'bv_danger' => '近すぎる血縁の組です（親子・全きょうだいにあたる近さ）。子が弱くなるおそれがあります',
+    'bv_warning' => '近い血縁の組です（片親が同じきょうだい、祖父母と孫にあたる近さ）。繁殖計画では使いません',
     'bv_sex_male' => '父には♂を指定してください',
     'bv_sex_female' => '母には♀を指定してください',
     'bv_same_bird' => '同一個体です',
@@ -40,23 +40,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 免疫崩壊リスク',
-    'ino_limit_warning' => '{type}系どうしの交配 {gen}世代目 - 次世代で限界到達',
+    'ino_limit_warning' => '{type}系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'ino_limit_detail' => '血縁が無くても数えます',
-    'ino_limit_action' => '次の世代は、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
+    'ino_limit_action' => 'この組はやめて、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
     'ino_limit_action_plan' => '次の世代は、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'パリッド系どうしの交配 {gen}世代目 - 虚弱化リスク',
-    'pallid_limit_warning' => 'パリッド系どうしの交配 {gen}世代目 - 次世代で限界',
+    'pallid_limit_warning' => 'パリッド系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'pallid_limit_detail' => '血縁が無くても数えます',
-    'pallid_limit_action' => '次の世代は、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
+    'pallid_limit_action' => 'この組はやめて、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
     'pallid_limit_action_plan' => '次の世代は、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'ファロー系どうしの交配 {gen}世代目 - 虚弱化固定リスク',
-    'fallow_limit_warning' => 'ファロー系どうしの交配 {gen}世代目 - 次世代で限界',
+    'fallow_limit_warning' => 'ファロー系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'fallow_limit_detail' => '血縁が無くても数えます',
-    'fallow_limit_action' => '次の世代は、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
+    'fallow_limit_action' => 'この組はやめて、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
     'fallow_limit_action_plan' => '次の世代は、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
 
     // --- ダークDF蓄積チェック ---
@@ -102,8 +102,8 @@ $guardian_translations = [
 // ============================================================
 'en' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Dangerous pairing. Survival rate reduction is inevitable.',
-    'bv_warning' => 'This pairing is prohibited in thoroughbred breeding',
+    'bv_danger' => 'These birds are too closely related (as close as parent and chick, or full siblings). The chicks may be weaker',
+    'bv_warning' => 'These birds are closely related (as close as half-siblings, or grandparent and grandchild). Breeding plans do not use such pairs',
     'bv_sex_male' => 'Please specify a male for the sire',
     'bv_sex_female' => 'Please specify a female for the dam',
     'bv_same_bird' => 'Same individual',
@@ -122,23 +122,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × same trait, generation {gen} - Immune collapse risk',
-    'ino_limit_warning' => '{type} × same trait, generation {gen} - Limit reached next generation',
+    'ino_limit_warning' => '{type} × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'ino_limit_detail' => 'Counted even when the birds are unrelated',
-    'ino_limit_action' => 'Pair the next generation with a bird without {type} (an unrelated {type} bird still continues the run)',
+    'ino_limit_action' => 'Do not use this pair. Mate the bird with one without {type} (an unrelated {type} bird still continues the run)',
     'ino_limit_action_plan' => 'Pair the next generation with a bird without {type} (an unrelated {type} bird still continues the run)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × same trait, generation {gen} - Weakness risk',
-    'pallid_limit_warning' => 'Pallid × same trait, generation {gen} - Limit next generation',
+    'pallid_limit_warning' => 'Pallid × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'pallid_limit_detail' => 'Counted even when the birds are unrelated',
-    'pallid_limit_action' => 'Pair the next generation with a bird without Pallid (an unrelated Pallid bird still continues the run)',
+    'pallid_limit_action' => 'Do not use this pair. Mate the bird with one without Pallid (an unrelated Pallid bird still continues the run)',
     'pallid_limit_action_plan' => 'Pair the next generation with a bird without Pallid (an unrelated Pallid bird still continues the run)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × same trait, generation {gen} - Weakness fixation risk',
-    'fallow_limit_warning' => 'Fallow × same trait, generation {gen} - Limit next generation',
+    'fallow_limit_warning' => 'Fallow × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'fallow_limit_detail' => 'Counted even when the birds are unrelated',
-    'fallow_limit_action' => 'Pair the next generation with a bird without Fallow (an unrelated Fallow bird still continues the run)',
+    'fallow_limit_action' => 'Do not use this pair. Mate the bird with one without Fallow (an unrelated Fallow bird still continues the run)',
     'fallow_limit_action_plan' => 'Pair the next generation with a bird without Fallow (an unrelated Fallow bird still continues the run)',
 
     // --- ダークDF蓄積チェック ---
@@ -184,8 +184,8 @@ $guardian_translations = [
 // ============================================================
 'de' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Gefährliche Verpaarung. Reduzierung der Überlebensrate ist unvermeidlich.',
-    'bv_warning' => 'Diese Verpaarung ist in der Vollblutzucht verboten',
+    'bv_danger' => 'Zu nah verwandt (so nah wie Eltern und Kind oder Vollgeschwister). Die Jungen können schwächer sein',
+    'bv_warning' => 'Nah verwandt (so nah wie Halbgeschwister oder Großeltern und Enkel). Zuchtpläne verwenden solche Paare nicht',
     'bv_sex_male' => 'Bitte geben Sie ein Männchen als Vater an',
     'bv_sex_female' => 'Bitte geben Sie ein Weibchen als Mutter an',
     'bv_same_bird' => 'Gleiches Individuum',
@@ -204,23 +204,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - Immunkollapsgefahr',
-    'ino_limit_warning' => '{type} × gleiches Merkmal, Generation {gen} - Limit nächste Generation erreicht',
+    'ino_limit_warning' => '{type} × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'ino_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
-    'ino_limit_action' => 'Die nächste Generation mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
+    'ino_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
     'ino_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × gleiches Merkmal, Generation {gen} - Schwächerisiko',
-    'pallid_limit_warning' => 'Pallid × gleiches Merkmal, Generation {gen} - Limit nächste Generation',
+    'pallid_limit_warning' => 'Pallid × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'pallid_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
-    'pallid_limit_action' => 'Die nächste Generation mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
+    'pallid_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
     'pallid_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × gleiches Merkmal, Generation {gen} - Schwächefixierungsrisiko',
-    'fallow_limit_warning' => 'Fallow × gleiches Merkmal, Generation {gen} - Limit nächste Generation',
+    'fallow_limit_warning' => 'Fallow × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'fallow_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
-    'fallow_limit_action' => 'Die nächste Generation mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
+    'fallow_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
     'fallow_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
 
     // --- ダークDF蓄積チェック ---
@@ -266,8 +266,8 @@ $guardian_translations = [
 // ============================================================
 'fr' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Accouplement dangereux. La réduction du taux de survie est inévitable.',
-    'bv_warning' => 'Cet accouplement est interdit dans l\'élevage de pur-sang',
+    'bv_danger' => 'Parenté trop proche (aussi proche que parent-enfant ou frère et sœur). Les jeunes peuvent être plus faibles',
+    'bv_warning' => 'Parenté proche (comme demi-frère et demi-sœur, ou grand-parent et petit-enfant). Les plans d’élevage n’utilisent pas ces couples',
     'bv_sex_male' => 'Veuillez spécifier un mâle comme père',
     'bv_sex_female' => 'Veuillez spécifier une femelle comme mère',
     'bv_same_bird' => 'Même individu',
@@ -286,23 +286,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × même caractère, génération {gen} - Risque d\'effondrement immunitaire',
-    'ino_limit_warning' => '{type} × même caractère, génération {gen} - Limite atteinte prochaine génération',
+    'ino_limit_warning' => '{type} × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'ino_limit_detail' => 'Compté même sans parenté',
-    'ino_limit_action' => 'Accouplez la génération suivante avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
+    'ino_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
     'ino_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × même caractère, génération {gen} - Risque de faiblesse',
-    'pallid_limit_warning' => 'Pallid × même caractère, génération {gen} - Limite prochaine génération',
+    'pallid_limit_warning' => 'Pallid × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'pallid_limit_detail' => 'Compté même sans parenté',
-    'pallid_limit_action' => 'Accouplez la génération suivante avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
+    'pallid_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
     'pallid_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × même caractère, génération {gen} - Risque de fixation de faiblesse',
-    'fallow_limit_warning' => 'Fallow × même caractère, génération {gen} - Limite prochaine génération',
+    'fallow_limit_warning' => 'Fallow × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'fallow_limit_detail' => 'Compté même sans parenté',
-    'fallow_limit_action' => 'Accouplez la génération suivante avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
+    'fallow_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
     'fallow_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
 
     // --- ダークDF蓄積チェック ---
@@ -348,8 +348,8 @@ $guardian_translations = [
 // ============================================================
 'it' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Accoppiamento pericoloso. La riduzione del tasso di sopravvivenza è inevitabile.',
-    'bv_warning' => 'Questo accoppiamento è vietato nell\'allevamento di purosangue',
+    'bv_danger' => 'Parentela troppo stretta (come genitore e figlio o fratelli pieni). I piccoli possono essere più deboli',
+    'bv_warning' => 'Parentela stretta (come fratellastri o nonno e nipote). I piani di allevamento non usano queste coppie',
     'bv_sex_male' => 'Per favore specifica un maschio come padre',
     'bv_sex_female' => 'Per favore specifica una femmina come madre',
     'bv_same_bird' => 'Stesso individuo',
@@ -368,23 +368,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - Rischio di collasso immunitario',
-    'ino_limit_warning' => '{type} × stesso carattere, generazione {gen} - Limite raggiunto prossima generazione',
+    'ino_limit_warning' => '{type} × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'ino_limit_detail' => 'Conta anche senza parentela',
-    'ino_limit_action' => 'Accoppia la prossima generazione con un uccello senza {type} (anche un {type} non imparentato continua la serie)',
+    'ino_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza {type} (anche un {type} non imparentato continua la serie)',
     'ino_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza {type} (anche un {type} non imparentato continua la serie)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × stesso carattere, generazione {gen} - Rischio di debolezza',
-    'pallid_limit_warning' => 'Pallid × stesso carattere, generazione {gen} - Limite prossima generazione',
+    'pallid_limit_warning' => 'Pallid × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'pallid_limit_detail' => 'Conta anche senza parentela',
-    'pallid_limit_action' => 'Accoppia la prossima generazione con un uccello senza Pallid (anche un Pallid non imparentato continua la serie)',
+    'pallid_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza Pallid (anche un Pallid non imparentato continua la serie)',
     'pallid_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza Pallid (anche un Pallid non imparentato continua la serie)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × stesso carattere, generazione {gen} - Rischio di fissazione debolezza',
-    'fallow_limit_warning' => 'Fallow × stesso carattere, generazione {gen} - Limite prossima generazione',
+    'fallow_limit_warning' => 'Fallow × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'fallow_limit_detail' => 'Conta anche senza parentela',
-    'fallow_limit_action' => 'Accoppia la prossima generazione con un uccello senza Fallow (anche un Fallow non imparentato continua la serie)',
+    'fallow_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza Fallow (anche un Fallow non imparentato continua la serie)',
     'fallow_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza Fallow (anche un Fallow non imparentato continua la serie)',
 
     // --- ダークDF蓄積チェック ---
@@ -430,8 +430,8 @@ $guardian_translations = [
 // ============================================================
 'es' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Apareamiento peligroso. La reducción de la tasa de supervivencia es inevitable.',
-    'bv_warning' => 'Este apareamiento está prohibido en la cría de pura sangre',
+    'bv_danger' => 'Parentesco demasiado cercano (como padre e hijo o hermanos completos). Las crías pueden ser más débiles',
+    'bv_warning' => 'Parentesco cercano (como medios hermanos o abuelo y nieto). Los planes de cría no usan estas parejas',
     'bv_sex_male' => 'Por favor especifique un macho como padre',
     'bv_sex_female' => 'Por favor especifique una hembra como madre',
     'bv_same_bird' => 'Mismo individuo',
@@ -450,23 +450,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × mismo carácter, generación {gen} - Riesgo de colapso inmune',
-    'ino_limit_warning' => '{type} × mismo carácter, generación {gen} - Límite alcanzado próxima generación',
+    'ino_limit_warning' => '{type} × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'ino_limit_detail' => 'Cuenta aunque no haya parentesco',
-    'ino_limit_action' => 'Cruce la próxima generación con un ave sin {type} (un {type} no emparentado también continúa la serie)',
+    'ino_limit_action' => 'No use esta pareja. Cruce con un ave sin {type} (un {type} no emparentado también continúa la serie)',
     'ino_limit_action_plan' => 'Cruce la próxima generación con un ave sin {type} (un {type} no emparentado también continúa la serie)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × mismo carácter, generación {gen} - Riesgo de debilidad',
-    'pallid_limit_warning' => 'Pallid × mismo carácter, generación {gen} - Límite próxima generación',
+    'pallid_limit_warning' => 'Pallid × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'pallid_limit_detail' => 'Cuenta aunque no haya parentesco',
-    'pallid_limit_action' => 'Cruce la próxima generación con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
+    'pallid_limit_action' => 'No use esta pareja. Cruce con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
     'pallid_limit_action_plan' => 'Cruce la próxima generación con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × mismo carácter, generación {gen} - Riesgo de fijación de debilidad',
-    'fallow_limit_warning' => 'Fallow × mismo carácter, generación {gen} - Límite próxima generación',
+    'fallow_limit_warning' => 'Fallow × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'fallow_limit_detail' => 'Cuenta aunque no haya parentesco',
-    'fallow_limit_action' => 'Cruce la próxima generación con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
+    'fallow_limit_action' => 'No use esta pareja. Cruce con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
     'fallow_limit_action_plan' => 'Cruce la próxima generación con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
 
     // --- ダークDF蓄積チェック ---
@@ -512,8 +512,8 @@ $guardian_translations = [
 // ============================================================
 'id' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Perkawinan berbahaya. Penurunan tingkat kelangsungan hidup tidak dapat dihindari.',
-    'bv_warning' => 'Perkawinan ini dilarang dalam pembiakan kuda pacu (Thoroughbred)',
+    'bv_danger' => 'Kekerabatan terlalu dekat (sedekat induk dan anak, atau saudara kandung). Anaknya bisa lebih lemah',
+    'bv_warning' => 'Kekerabatan dekat (sedekat saudara seayah atau seibu, atau kakek-nenek dan cucu). Rencana pembiakan tidak memakai pasangan seperti ini',
     'bv_sex_male' => 'Silakan tentukan jantan sebagai ayah',
     'bv_sex_female' => 'Silakan tentukan betina sebagai ibu',
     'bv_same_bird' => 'Individu yang sama',
@@ -532,23 +532,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × sifat sama, generasi {gen} - Risiko keruntuhan imun',
-    'ino_limit_warning' => '{type} × sifat sama, generasi {gen} - Batas tercapai generasi berikutnya',
+    'ino_limit_warning' => '{type} × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'ino_limit_detail' => 'Dihitung walau tidak berkerabat',
-    'ino_limit_action' => 'Kawinkan generasi berikutnya dengan burung tanpa {type} ({type} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
+    'ino_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa {type} ({type} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'ino_limit_action_plan' => 'Kawinkan generasi berikutnya dengan burung tanpa {type} ({type} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × sifat sama, generasi {gen} - Risiko kelemahan',
-    'pallid_limit_warning' => 'Pallid × sifat sama, generasi {gen} - Batas generasi berikutnya',
+    'pallid_limit_warning' => 'Pallid × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'pallid_limit_detail' => 'Dihitung walau tidak berkerabat',
-    'pallid_limit_action' => 'Kawinkan generasi berikutnya dengan burung tanpa Pallid (Pallid yang tidak berkerabat pun tetap melanjutkan rangkaian)',
+    'pallid_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa Pallid (Pallid yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'pallid_limit_action_plan' => 'Kawinkan generasi berikutnya dengan burung tanpa Pallid (Pallid yang tidak berkerabat pun tetap melanjutkan rangkaian)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × sifat sama, generasi {gen} - Risiko fiksasi kelemahan',
-    'fallow_limit_warning' => 'Fallow × sifat sama, generasi {gen} - Batas generasi berikutnya',
+    'fallow_limit_warning' => 'Fallow × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'fallow_limit_detail' => 'Dihitung walau tidak berkerabat',
-    'fallow_limit_action' => 'Kawinkan generasi berikutnya dengan burung tanpa Fallow (Fallow yang tidak berkerabat pun tetap melanjutkan rangkaian)',
+    'fallow_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa Fallow (Fallow yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'fallow_limit_action_plan' => 'Kawinkan generasi berikutnya dengan burung tanpa Fallow (Fallow yang tidak berkerabat pun tetap melanjutkan rangkaian)',
 
     // --- ダークDF蓄積チェック ---
@@ -594,8 +594,8 @@ $guardian_translations = [
 // ============================================================
 'th' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'การจับคู่อันตราย อัตราการรอดชีวิตลดลงอย่างหลีกเลี่ยงไม่ได้',
-    'bv_warning' => 'การจับคู่นี้ต้องห้ามในการเพาะพันธุ์ม้าแข่งพันธุ์แท้',
+    'bv_danger' => 'เป็นญาติใกล้ชิดเกินไป (ใกล้เท่าพ่อแม่กับลูก หรือพี่น้องร่วมพ่อแม่) ลูกอาจอ่อนแอลง',
+    'bv_warning' => 'เป็นญาติใกล้ชิด (ใกล้เท่าพี่น้องที่มีพ่อหรือแม่ร่วมกัน หรือปู่ย่าตายายกับหลาน) แผนผสมพันธุ์จะไม่ใช้คู่แบบนี้',
     'bv_sex_male' => 'กรุณาระบุตัวผู้เป็นพ่อพันธุ์',
     'bv_sex_female' => 'กรุณาระบุตัวเมียเป็นแม่พันธุ์',
     'bv_same_bird' => 'นกตัวเดียวกัน',
@@ -614,23 +614,23 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'ino_limit_exceeded' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงภูมิคุ้มกันล่มสลาย',
-    'ino_limit_warning' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดรุ่นถัดไป',
+    'ino_limit_warning' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'ino_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
-    'ino_limit_action' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี {type} (แม้ {type} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
+    'ino_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี {type} (แม้ {type} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'ino_limit_action_plan' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี {type} (แม้ {type} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
 
     // --- パリッド系チェックメッセージ ---
     'pallid_limit_exceeded' => 'Pallid × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงอ่อนแอ',
-    'pallid_limit_warning' => 'Pallid × ลักษณะเดียวกัน รุ่นที่ {gen} - ขีดจำกัดรุ่นถัดไป',
+    'pallid_limit_warning' => 'Pallid × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'pallid_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
-    'pallid_limit_action' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี Pallid (แม้ Pallid ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
+    'pallid_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี Pallid (แม้ Pallid ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'pallid_limit_action_plan' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี Pallid (แม้ Pallid ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
 
     // --- ファロー系チェックメッセージ ---
     'fallow_limit_exceeded' => 'Fallow × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงตรึงความอ่อนแอ',
-    'fallow_limit_warning' => 'Fallow × ลักษณะเดียวกัน รุ่นที่ {gen} - ขีดจำกัดรุ่นถัดไป',
+    'fallow_limit_warning' => 'Fallow × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'fallow_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
-    'fallow_limit_action' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี Fallow (แม้ Fallow ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
+    'fallow_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี Fallow (แม้ Fallow ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'fallow_limit_action_plan' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี Fallow (แม้ Fallow ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
 
     // --- ダークDF蓄積チェック ---
@@ -641,13 +641,13 @@ $guardian_translations = [
     // --- 近交係数チェック ---
     'f_critical_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ห้ามผสมพันธุ์',
     'f_critical_detail' => 'เทียบเท่าพ่อแม่-ลูกหรือพี่น้องร่วมบิดามารดา',
-    'f_critical_action' => 'กรุณานำเข้านกจากสายพันธุ์ที่ไม่เกี่ยวข้องโดยสิ้นเชิง',
+    'f_critical_action' => 'กรุณานำเข้านกจากสายเลือดที่ไม่เกี่ยวข้องโดยสิ้นเชิง',
     'f_high_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - ความเสี่ยงสูง',
     'f_high_detail' => 'เทียบเท่าพี่น้องต่างบิดาหรือมารดา',
-    'f_high_action' => 'แนะนำอย่างยิ่งให้นำเข้าสายพันธุ์อื่น',
+    'f_high_action' => 'แนะนำอย่างยิ่งให้นำเข้าสายเลือดอื่น',
     'f_moderate_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}%',
     'f_moderate_detail' => 'เทียบเท่าลูกพี่ลูกน้อง',
-    'f_moderate_action' => 'ต้องการการจัดการสายพันธุ์อย่างต่อเนื่อง',
+    'f_moderate_action' => 'ต้องการการจัดการสายเลือดอย่างต่อเนื่อง',
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'เพาะพันธุ์มัลติสปลิท ({m}×{f})',
@@ -657,7 +657,7 @@ $guardian_translations = [
     // --- 一般形質制限 ---
     'general_limit_message' => 'ลักษณะทั่วไปรุ่นที่ {gen}',
     'general_limit_detail' => 'อาจมีความมีชีวิตชีวาลดลง',
-    'general_limit_action' => 'พิจารณาเติมเลือดใหม่ให้ทั้งสายพันธุ์',
+    'general_limit_action' => 'พิจารณาเติมเลือดใหม่ให้ทั้งสายเลือด',
 
     // --- サマリー ---
     'summary_safe' => 'ความเสี่ยงสุขภาพ: ต่ำ',
@@ -676,8 +676,8 @@ $guardian_translations = [
 // ============================================================
 'pt' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Acasalamento perigoso. Redução inevitável da taxa de sobrevivência.',
-    'bv_warning' => 'Este acasalamento é proibido na criação de puro-sangue.',
+    'bv_danger' => 'Parentesco próximo demais (tanto quanto pai e filho ou irmãos completos). As crias podem ser mais fracas',
+    'bv_warning' => 'Parentesco próximo (como meios-irmãos ou avô e neto). Os planos de criação não usam estes pares',
     'bv_sex_male' => 'Por favor especifique um macho como pai.',
     'bv_sex_female' => 'Por favor especifique uma fêmea como mãe.',
     'bv_same_bird' => 'Mesma ave',
@@ -714,19 +714,19 @@ $guardian_translations = [
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
     'ino_limit_exceeded' => '{type} × mesmo caráter, geração {gen} - Risco de colapso imunológico',
-    'ino_limit_warning' => '{type} × mesmo caráter, geração {gen} - Limite atingido na próxima geração',
+    'ino_limit_warning' => '{type} × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'ino_limit_detail' => 'Conta mesmo sem parentesco',
-    'ino_limit_action' => 'Acasale a próxima geração com uma ave sem {type} (um {type} sem parentesco também continua a série)',
+    'ino_limit_action' => 'Não use este par. Acasale com uma ave sem {type} (um {type} sem parentesco também continua a série)',
     'ino_limit_action_plan' => 'Acasale a próxima geração com uma ave sem {type} (um {type} sem parentesco também continua a série)',
     'pallid_limit_exceeded' => 'Pálido × mesmo caráter, geração {gen} - Risco de fraqueza',
-    'pallid_limit_warning' => 'Pálido × mesmo caráter, geração {gen} - Limite na próxima geração',
+    'pallid_limit_warning' => 'Pallid × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'pallid_limit_detail' => 'Conta mesmo sem parentesco',
-    'pallid_limit_action' => 'Acasale a próxima geração com uma ave sem Pallid (um Pallid sem parentesco também continua a série)',
+    'pallid_limit_action' => 'Não use este par. Acasale com uma ave sem Pallid (um Pallid sem parentesco também continua a série)',
     'pallid_limit_action_plan' => 'Acasale a próxima geração com uma ave sem Pallid (um Pallid sem parentesco também continua a série)',
     'fallow_limit_exceeded' => 'Fallow × mesmo caráter, geração {gen} - Risco de fixação da fraqueza',
-    'fallow_limit_warning' => 'Fallow × mesmo caráter, geração {gen} - Limite na próxima geração',
+    'fallow_limit_warning' => 'Fallow × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'fallow_limit_detail' => 'Conta mesmo sem parentesco',
-    'fallow_limit_action' => 'Acasale a próxima geração com uma ave sem Fallow (um Fallow sem parentesco também continua a série)',
+    'fallow_limit_action' => 'Não use este par. Acasale com uma ave sem Fallow (um Fallow sem parentesco também continua a série)',
     'fallow_limit_action_plan' => 'Acasale a próxima geração com uma ave sem Fallow (um Fallow sem parentesco também continua a série)',
     'dark_df_message' => 'Acasalamento DF×DF - Risco de redução do porte',
     'dark_df_detail' => 'Todos os filhotes serão DF (D/D), com tendência à redução do porte',
@@ -754,8 +754,8 @@ $guardian_translations = [
 // ============================================================
 'nl' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Gevaarlijke paring. Onvermijdelijke afname van overlevingspercentage.',
-    'bv_warning' => 'Deze paring is verboden in de volbloedfokkerij',
+    'bv_danger' => 'Te nauw verwant (zo nauw als ouder en kind, of volle broer en zus). De jongen kunnen zwakker zijn',
+    'bv_warning' => 'Nauw verwant (zo nauw als halfbroer en halfzus, of grootouder en kleinkind). Kweekplannen gebruiken zulke koppels niet',
     'bv_sex_male' => 'Geef een man op als vader',
     'bv_sex_female' => 'Geef een pop op als moeder',
     'bv_same_bird' => 'Dezelfde vogel',
@@ -792,19 +792,19 @@ $guardian_translations = [
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
     'ino_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - risico op instorting van het immuunsysteem',
-    'ino_limit_warning' => '{type} × zelfde kenmerk, generatie {gen} - limiet bereikt in de volgende generatie',
+    'ino_limit_warning' => '{type} × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'ino_limit_detail' => 'Telt ook zonder verwantschap',
-    'ino_limit_action' => 'Koppel de volgende generatie aan een vogel zonder {type} (ook een niet-verwante {type} zet de reeks voort)',
+    'ino_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder {type} (ook een niet-verwante {type} zet de reeks voort)',
     'ino_limit_action_plan' => 'Koppel de volgende generatie aan een vogel zonder {type} (ook een niet-verwante {type} zet de reeks voort)',
     'pallid_limit_exceeded' => 'Pallid × zelfde kenmerk, generatie {gen} - risico op verzwakking',
-    'pallid_limit_warning' => 'Pallid × zelfde kenmerk, generatie {gen} - limiet in de volgende generatie',
+    'pallid_limit_warning' => 'Pallid × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'pallid_limit_detail' => 'Telt ook zonder verwantschap',
-    'pallid_limit_action' => 'Koppel de volgende generatie aan een vogel zonder Pallid (ook een niet-verwante Pallid zet de reeks voort)',
+    'pallid_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder Pallid (ook een niet-verwante Pallid zet de reeks voort)',
     'pallid_limit_action_plan' => 'Koppel de volgende generatie aan een vogel zonder Pallid (ook een niet-verwante Pallid zet de reeks voort)',
     'fallow_limit_exceeded' => 'Fallow × zelfde kenmerk, generatie {gen} - risico dat zwakte wordt vastgelegd',
-    'fallow_limit_warning' => 'Fallow × zelfde kenmerk, generatie {gen} - limiet in de volgende generatie',
+    'fallow_limit_warning' => 'Fallow × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'fallow_limit_detail' => 'Telt ook zonder verwantschap',
-    'fallow_limit_action' => 'Koppel de volgende generatie aan een vogel zonder Fallow (ook een niet-verwante Fallow zet de reeks voort)',
+    'fallow_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder Fallow (ook een niet-verwante Fallow zet de reeks voort)',
     'fallow_limit_action_plan' => 'Koppel de volgende generatie aan een vogel zonder Fallow (ook een niet-verwante Fallow zet de reeks voort)',
     'dark_df_message' => 'DF×DF-paring - risico op kleiner formaat',
     'dark_df_detail' => 'Alle jongen worden DF (D/D), met een neiging tot kleiner formaat',
@@ -832,8 +832,8 @@ $guardian_translations = [
 // ============================================================
 'tl' => [
     // --- BreedingValidator メッセージ ---
-    'bv_danger' => 'Mapanganib na pagpapares. Hindi maiiwasang pagbaba ng survival rate.',
-    'bv_warning' => 'Ang pagpapares na ito ay ipinagbabawal sa pagpapalahi ng thoroughbred',
+    'bv_danger' => 'Masyadong malapit ang pagkakamag-anak (kasinlapit ng magulang at anak, o buong magkapatid). Maaaring mas mahina ang mga inakay',
+    'bv_warning' => 'Malapit ang pagkakamag-anak (kasinlapit ng magkapatid sa isang magulang, o lolo/lola at apo). Hindi ginagamit ng breeding plan ang ganitong pares',
     'bv_sex_male' => 'Pakitukoy ang lalaki bilang ama.',
     'bv_sex_female' => 'Pakitukoy ang babae bilang ina.',
     'bv_same_bird' => 'Parehong ibon',
@@ -870,38 +870,38 @@ $guardian_translations = [
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',
     'ino_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - Panganib ng pagbagsak ng immune system',
-    'ino_limit_warning' => '{type} × parehong katangian, ika-{gen} henerasyon - Aabot sa limitasyon sa susunod na henerasyon',
+    'ino_limit_warning' => '{type} × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'ino_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
-    'ino_limit_action' => 'Ipares ang susunod na henerasyon sa ibong walang {type} (kahit hindi kamag-anak na {type} ay nagpapatuloy ng sunod-sunod)',
+    'ino_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang {type} (kahit hindi kamag-anak na {type} ay nagpapatuloy ng sunod-sunod)',
     'ino_limit_action_plan' => 'Ipares ang susunod na henerasyon sa ibong walang {type} (kahit hindi kamag-anak na {type} ay nagpapatuloy ng sunod-sunod)',
     'pallid_limit_exceeded' => 'Pallid × parehong katangian, ika-{gen} henerasyon - Panganib ng panghihina',
-    'pallid_limit_warning' => 'Pallid × parehong katangian, ika-{gen} henerasyon - Limitasyon na sa susunod na henerasyon',
+    'pallid_limit_warning' => 'Pallid × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'pallid_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
-    'pallid_limit_action' => 'Ipares ang susunod na henerasyon sa ibong walang Pallid (kahit hindi kamag-anak na Pallid ay nagpapatuloy ng sunod-sunod)',
+    'pallid_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang Pallid (kahit hindi kamag-anak na Pallid ay nagpapatuloy ng sunod-sunod)',
     'pallid_limit_action_plan' => 'Ipares ang susunod na henerasyon sa ibong walang Pallid (kahit hindi kamag-anak na Pallid ay nagpapatuloy ng sunod-sunod)',
     'fallow_limit_exceeded' => 'Fallow × parehong katangian, ika-{gen} henerasyon - Panganib na maging permanente ang panghihina',
-    'fallow_limit_warning' => 'Fallow × parehong katangian, ika-{gen} henerasyon - Limitasyon na sa susunod na henerasyon',
+    'fallow_limit_warning' => 'Fallow × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'fallow_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
-    'fallow_limit_action' => 'Ipares ang susunod na henerasyon sa ibong walang Fallow (kahit hindi kamag-anak na Fallow ay nagpapatuloy ng sunod-sunod)',
+    'fallow_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang Fallow (kahit hindi kamag-anak na Fallow ay nagpapatuloy ng sunod-sunod)',
     'fallow_limit_action_plan' => 'Ipares ang susunod na henerasyon sa ibong walang Fallow (kahit hindi kamag-anak na Fallow ay nagpapatuloy ng sunod-sunod)',
     'dark_df_message' => 'Pagpapares na DF×DF - Panganib ng pagliit ng katawan',
     'dark_df_detail' => 'Lahat ng anak ay magiging DF (D/D) at may tendensiyang lumiit ang katawan',
     'dark_df_action' => 'Inirerekomendang magpasok ng mga ibong SF/Light',
     'f_critical_message' => 'Inbreeding coefficient F={f}% - ipinagbabawal ang pagpapalahi',
     'f_critical_detail' => 'Katumbas ng magulang-anak o buong magkapatid',
-    'f_critical_action' => 'Magpasok ng mga ibon mula sa lubos na ibang lahi',
+    'f_critical_action' => 'Magpasok ng mga ibon mula sa lubos na ibang linya',
     'f_high_message' => 'Inbreeding coefficient F={f}% - Mataas ang panganib',
     'f_high_detail' => 'Katumbas ng magkapatid sa isang magulang',
-    'f_high_action' => 'Mariing inirerekomenda ang pagpasok ng ibang lahi',
+    'f_high_action' => 'Mariing inirerekomenda ang pagpasok ng ibang linya',
     'f_moderate_message' => 'Inbreeding coefficient F={f}%',
     'f_moderate_detail' => 'Katumbas ng magpinsan',
-    'f_moderate_action' => 'Kailangan ng tuloy-tuloy na pamamahala ng lahi',
+    'f_moderate_action' => 'Kailangan ng tuloy-tuloy na pamamahala ng linya',
     'multi_split_message' => 'Pagpapares ng multi-split ({m}×{f})',
     'multi_split_detail' => 'Panganib ng mga resultang mahirap hulaan o ng mahihinang ibon',
     'multi_split_action' => 'Bawasan ang mga target na katangian at i-fix nang paunti-unti',
     'general_limit_message' => 'Mga pangkalahatang katangian, ika-{gen} henerasyon',
     'general_limit_detail' => 'Posibleng paghina ng sigla',
-    'general_limit_action' => 'Pag-isipang i-refresh ang buong lahi',
+    'general_limit_action' => 'Pag-isipang i-refresh ang buong linya',
     'summary_safe' => 'Panganib sa kalusugan: Mababa',
 ],
 
