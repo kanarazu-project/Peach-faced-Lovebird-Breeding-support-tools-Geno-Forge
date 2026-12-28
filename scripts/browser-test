@@ -90,6 +90,9 @@ const base = process.env.BASE, ng = [];
 // 登録・取り込みは、記録をサーバーに聞いてから終わる。決まった時間ではなく、答えを使い終わるまで待つ
   const ready = p => p.evaluate(async () => { await BirdDB.ready; await BirdDB.views(BirdDB.getAllBirds()); await new Promise(go => setTimeout(go, 50)); });   // デモの作成・記録の読みが済み、描き直されるまで待つ
   const idle = p => p.waitForFunction(() => !BirdDB._asking.size && !BirdDB._wanted.size && !document.getElementById('askingCover'));   // 前の問い合わせが残っていると、次の問い合わせがそれに相乗りして、止められない
+  // 通信を切り、実際に届かなくなるまで待つ。混んだ計算機では、navigator.onLine が false でも、しばらく通信が通る（322回中13回）
+  const cutOff = async p => { await p.context().setOffline(true);
+    await p.waitForFunction(async () => !navigator.onLine && await fetch('version.php', { method: 'HEAD', cache: 'no-store' }).then(() => false, () => true)); };
   const submitBird = async p => { await p.click('#birdForm [type=submit]'); await p.waitForFunction(() => !savingBird); };
   const pickFile = async (p, name, text) => {
     await p.evaluate(() => { if (!window.toastCount) { const show = window.showToast; window.showToast = (...a) => { window.toastCount++; return show(...a); }; } window.toastCount = 1; });
@@ -1255,7 +1258,7 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(i => BirdDB.deleteBird(i), ids[0]); const html = await p.evaluate(async i => { await BirdDB.views([BirdDB.getBird(i)]); return PedigreeGenerator.generateHTML(i, { lang: 'ja', generations: 3 }); }, kid);
       must(/登録なし/.test(html), '消した親の欄に、登録に無いことを書かない: ' + html.length); must(/見た目では変異なし/.test(html), 'ドミナントパイドの「変異なし」を、確定と書く');
       // つながっていないときは、計算の送信で画面を失わない
-      await at(p, 'feasibility'); await p.context().setOffline(true); await p.evaluate(() => { const f = document.querySelector('form input[name=action][value=calculate]').form; f.requestSubmit(); }); await p.waitForTimeout(300);
+      await at(p, 'feasibility'); await cutOff(p); await p.evaluate(() => { const f = document.querySelector('form input[name=action][value=calculate]').form; f.requestSubmit(); }); await p.waitForTimeout(300);
       must(await p.locator('.guide-item').count() > 3 && /つながりません/.test(await p.locator('#toasts').textContent()), 'つながっていないときに計算を送って、画面を失う'); await p.context().setOffline(false); },
     '血統書の書式': async p => {
       const id = await p.evaluate(() => { const a = BirdDB.addBird({ name: '父鳥', sex: 'male', genotype: {} }); return BirdDB.addBird({ name: '紙', sex: 'male', genotype: {}, notes: '一行目\n二行目', lineage: 'L'.repeat(80), pedigree: { sire: a.id } }).id; });
