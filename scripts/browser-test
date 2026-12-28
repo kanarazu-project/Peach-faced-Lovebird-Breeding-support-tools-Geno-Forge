@@ -49,8 +49,10 @@ done
 [ "$(php -d disable_functions=ini_set,ini_get,header_remove "$root/infer.php" 2>/dev/null | grep -c '^{"success":false,"error":"[^"]*"}$')" = 1 ] || { echo "NG   browser-test: 設定の関数を止めたサーバーで、infer.php が答えない"; exit 1; }
 # 画面を作る計算の重さ: genetics.php を読む計算の何倍か（同じ機械の CPU 時間どうしなので、速さや混み具合によらない）。
 # ふだんは3倍ほど。色の表を何百回も読み直す誤りで、どのページも0.4秒遅くなり、28倍になった（2026-12-28）。何回か測った最小で見る
-weight="$(for _ in 1 2 3; do (cd "$root" && php -r '$cpu = function () { $u = getrusage(); return $u["ru_utime.tv_sec"] + $u["ru_utime.tv_usec"] / 1e6 + $u["ru_stime.tv_sec"] + $u["ru_stime.tv_usec"] / 1e6; }; $a = $cpu(); require "genetics.php"; $b = $cpu(); ob_start(); require "index.php"; ob_end_clean(); echo (int)round(($cpu() - $b) / max(0.001, $b - $a)), "\n";' 2>/dev/null | tail -n 1); done | sort -n | head -n 1)"
-[ -n "$weight" ] && [ "$weight" -le 12 ] || { echo "NG   browser-test: 画面を作る計算が重い（genetics.php を読む計算の ${weight:-?} 倍。上限 12 倍）"; exit 1; }
+weight="$(for _ in 1 2 3; do (cd "$root" && php -r '$cpu = function () { $u = getrusage(); return $u["ru_utime.tv_sec"] + $u["ru_utime.tv_usec"] / 1e6 + $u["ru_stime.tv_sec"] + $u["ru_stime.tv_usec"] / 1e6; }; $a = $cpu(); require "genetics.php"; $b = $cpu(); ob_start(); require "index.php"; ob_end_clean(); $c = $cpu(); printf("%d %.1f/%.1fms\n", round(($c - $b) / max(0.001, $b - $a)), 1000 * ($c - $b), 1000 * ($b - $a));' 2>/dev/null | tail -n 1); done | sort -n)"
+weights="$(echo $weight)"; weight="${weight%% *}"   # 倍率と、画面/読む計算の時間（3回分。CI で落ちたとき、どちらが動いたかが分かるように）
+echo "     画面を作る計算の重さ（倍 画面/読む計算）: $weights"
+[ -n "$weight" ] && [ "$weight" -le 12 ] || { echo "NG   browser-test: 画面を作る計算が重い（genetics.php を読む計算の ${weight:-?} 倍。上限 12 倍。測った値: $weights）"; exit 1; }
 # 色名の組み立ての照合: 期待値は PHP（generateColorName）に同じ遺伝子型で作らせる（期待値の文字列を直書きすると、
 # 名前の規則を変えたときに検査のほうが古くなる。2026-12-09 に語順を変えたとき、直書きの期待値で NG になった）
 probe='{"parblue":"aqaq","dark":"Dd","pied_dom":"Pi+","fallow_bronze":"flbflb"}'
