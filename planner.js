@@ -49,9 +49,9 @@ const BreedingPlanner = {
         if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
         if (answer.error) return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away };
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
+        const cautionsOf = h => [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
         const pair = p => {
-            const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health);
-            const cautions = [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
+            const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
             return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, canBreed: h.canBreed, cautions,
                 assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
                 recommendation: p.carries ? this._carryText(male, female, p) : this._recommendation(p, h.canBreed, cautions) };
@@ -67,18 +67,24 @@ const BreedingPlanner = {
         } else {
             // 2世代以上: 間の世代（第2世代）で残す子と、そのためのペア
             if (answer.relatedness) pairings.splice(2, 0, this._relatednessWarning(answer.relatedness));
+            if (!pairings.length && answer.blocked) pairings.push({ recommendation: '🚫 ' + uiText('bp_mid_blocked'), probability: 0 });
             const goals = this.generateIntermediateGoals(answer), label = goals.map(g => g.label).join(' + ');
             goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + uiText('bp_need_new_bird'), probability: 0 }));
             goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
             plan.generations.push({ genNumber: 2, goal: goals.map(g => g.description).join(' / '), targetGene: label, pairings, probability: null });
             const offspring = uiText('bp_offspring_with_gene', { gene: label });
-            const planned = mark => ({ name: `${offspring} ${mark}`, isPlanned: true, geneLabel: label });
+            // 最終の組は、雄・雌それぞれ、どの組の何を持つ子かを書く（シーグリーンの tq と aq は、別々の子に残す）
+            const planned = (mark, at) => {
+                const from = answer.finalParents?.[at], gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
+                return { name: `${from ? uiText('bp_chick_of_pair', { n: from.pair, gene }) : offspring} ${mark}`, isPlanned: true, geneLabel: gene };
+            };
+            const last = answer.finalHealth && PairJudge._health(answer.finalHealth);
             plan.generations.push({
                 genNumber: 1, goal, probability: null,
                 note: uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
-                pairings: [{ male: planned('♂'), female: planned('♀'), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true,
-                    recommendation: uiText('bp_select_offspring', { gene: label, gen: 2 }),
-                    cautions: answer.finalF === null ? [] : ['ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })] }]
+                pairings: [{ male: planned('♂', 0), female: planned('♀', 1), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true, canBreed: last ? last.canBreed : true,
+                    recommendation: (last && !last.canBreed ? '🚫 ' + uiText('risk_critical') + ' / ' : '') + uiText('bp_select_offspring', { gene: label, gen: 2 }),
+                    cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), 'ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })] }]
             });
         }
         plan.familyMapData = this.convertToFamilyMapFormat(plan);

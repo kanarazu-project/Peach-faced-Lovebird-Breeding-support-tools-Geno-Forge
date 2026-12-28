@@ -6,3 +6,18 @@
  */
 const APP_NAME = 'Geno-Forge';
 const APP_VERSION = '8.0';
+
+/**
+ * どのページも最初に呼ぶ、サーバーの設定。エラーはサーバーの記録にだけ書き、文字は UTF-8 で送り、PHP の版を外に見せない。
+ * 設定の関数を止めてあるサーバーでは、そのサーバーの設定のまま動かす（PHP 8 では、止めた関数を呼ぶとページごと止まる）
+ */
+function serverSetup(): void {
+    foreach (['display_errors' => '0', 'log_errors' => '1', 'default_charset' => 'UTF-8'] as $key => $value) if (function_exists('ini_set')) ini_set($key, $value);
+    if (function_exists('header_remove')) header_remove('X-Powered-By');
+}
+
+/** 計算と記録の読み書きをする部品の中身の印。更新の前に開いた画面が、新しい部品と食い違ったまま動き続けないように見比べる（genodata.js の askServer と infer.php、birds.js の lockReason） */
+function appBuild(): string {
+    $files = array_merge(glob(__DIR__ . '/*.js') ?: [], [__DIR__ . '/genetics.php', __DIR__ . '/infer.php', __DIR__ . '/index.php']);
+    return substr(md5(implode('', array_map('md5_file', $files))), 0, 12);
+}

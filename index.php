@@ -1,13 +1,12 @@
 <?php
-// エラーはサーバーの記録にだけ書く（内部の情報を画面に出さない）
-ini_set('display_errors', '0');
-ini_set('log_errors', '1');
+require_once 'version.php';
+serverSetup();
+header('Content-Type: text/html; charset=utf-8');   // サーバーの標準の文字コードが UTF-8 以外でも、文字が化けず、JS も読める
 // ブラウザに守らせる決まり: 部品は自分のサイトと書体だけから読む・画面の通信とフォームの送り先は自分のサイトだけ・ほかのサイトの枠に入れさせない。
 // 文字の無害化（escapeHtml・htmlspecialchars）に漏れがあったときの被害を狭める。防ぎきるものではない: このページは script を直に書くので
 // 'unsafe-inline' が要り、紛れ込んだ script は動く。ほかのサイトのページへ移る形で記録を持ち出すことも、この決まりでは止まらない
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
-header_remove('X-Powered-By');   // PHP の版を外に見せない
 error_reporting(E_ALL);
 
 /**
@@ -21,13 +20,12 @@ error_reporting(E_ALL);
  * Agapornis Geno-Forge v7.0
  * 連鎖遺伝（Linkage Genetics）対応版
  * FamilyEstimator V3 搭載
- * 色名: ALBS の出陳区分がある色は ALBS 名、無い色は AOC（国際名）
+ * 色名: 英語の名前に、ALBS の出陳区分がある色だけ ALBS 名を添える（AgapornisLoci::displayName）。区分の無い色は AOC
  * 
  * v6.7.3 → v6.7.4 変更点:
  * - 全ハードコードをt()関数呼び出しに統一
  * - 多言語対応基盤整備
  */
-require_once 'version.php';
 require_once 'genetics.php';
 require_once 'lang.php';
 
@@ -54,14 +52,14 @@ $lang = getLang();
 register_shutdown_function(function () use ($lang) {
     if (!preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') || headers_sent()) return;
     header('Content-Type: text/html; charset=utf-8');
-    header_remove('Content-Disposition');
+    if (function_exists('header_remove')) header_remove('Content-Disposition');
     echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p id="calcCut">⚠️ ' . htmlspecialchars(t('calc_too_long')) . '</p><p><a href="index.php?lang=' . $lang . '">←</a></p>';
 });
 // セキュリティ: langパラメータをホワイトリストで検証
 if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() が辞書の言語だけに絞った値
     setcookie('lang', $lang, [
         'expires' => time() + 86400 * 365,
-        'path' => '/',
+        'path' => rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/',   // 同じサーバーの別の写しや、ほかのアプリへ送らない
         'secure' => isset($_SERVER['HTTPS']),
         'httponly' => true,
         'samesite' => 'Lax'
@@ -125,7 +123,7 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
         foreach ($grouped as $category => $colors) {
             $html .= '<optgroup label="' . htmlspecialchars(AgapornisLoci::categoryLabel($category, $isJa)) . '">';
             foreach ($colors as $key => $data) {
-                $label = $isJa ? $data['ja'] : $data['en'];
+                $label = AgapornisLoci::displayName($data, $isJa);
                 $sel = ($selected === $key) ? ' selected' : '';
                 $html .= '<option value="' . $key . '"' . $sel . '>' . htmlspecialchars($label) . '</option>';
             }
@@ -219,11 +217,12 @@ if ($action === 'calculate') {
     header('Content-Disposition: attachment; filename="breeding_results_full.csv"');
 
     $output = fopen('php://output', 'w');
+    $csvRow = fn(array $cells) => fputcsv($output, $cells, ',', '"', '');   // 逃がし文字は使わない（引用符は二重にするだけ。省くと PHP 8.4 が注意を出す）
     // BOM for Excel
     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
     // ヘッダー行
-    fputcsv($output, ['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Share of all chicks, both sexes (%)', 'Share within that sex (%)', 'Eye Color', 'Color Key']);
+    $csvRow(['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Share of all chicks, both sexes (%)', 'Share within that sex (%)', 'Eye Color', 'Color Key']);
 
     // データ行
     $offspring = $result['phenotype'] ?? [];
@@ -231,7 +230,7 @@ if ($action === 'calculate') {
     $percent = fn(float $p) => $p > 0 && $p < 0.01 ? sprintf('%.4g', $p) : number_format($p, 4);
     foreach ($offspring as $o) {
         $prob = ($o['probability'] ?? 0) * 100;
-        fputcsv($output, [
+        $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
             $o['phenotype_en'] ?? '',
@@ -244,10 +243,10 @@ if ($action === 'calculate') {
     }
     // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
     if (!empty($result['omitted'])) {
-        fputcsv($output, ['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '']);
+        $csvRow(['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '']);
     }
     // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
-    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) fputcsv($output, ['', calcMessage($note, $lang), '', '', '', '', '']);
+    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '']);
     fclose($output);
     exit;
 } elseif ($action === 'pathfind') {
@@ -579,8 +578,8 @@ if ($action === 'calculate') {
             if (search) {
                 search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
                 search.addEventListener('input', () => {
-                    const q = search.value.trim().toLowerCase();
-                    [...list.children].forEach((row, i) => { row.hidden = !!q && !String(options[i].label || options[i]).toLowerCase().includes(q); });
+                    const q = BirdDB.nameKey(search.value);
+                    [...list.children].forEach((row, i) => { row.hidden = !!q && !BirdDB.nameKey(options[i].label || options[i]).includes(q); });
                 });
                 return search;
             }
@@ -599,6 +598,7 @@ if ($action === 'calculate') {
     const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
     const APP_NAME = <?= json_encode(APP_NAME) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
+    const APP_BUILD = <?= json_encode(appBuild()) ?>;
     const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     // 記号の見方（家系推定の結果に出す）
     const NOTATION_HTML = <?= json_encode(renderNotation($lang), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
@@ -609,9 +609,10 @@ if ($action === 'calculate') {
             foreach (['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birth_date' => 'birthDate', 'lineage' => 'lineage', 'reg_color' => 'colour', 'notes' => 'notes'] as $key => $field) $csvWords['columns'][$dict[$key]] = $field;
             foreach (['male', 'female'] as $key) $csvWords['sexes'][$dict[$key]] = $key;
         }
+        $csvWords['sexes'] += ['雄' => 'male', '雌' => 'female'];   // 手で書いた表
         echo json_encode($csvWords);
     ?>;
-    const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey($lang === 'ja')) ?>;
+    const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey()) ?>;
 const COLOR_GROUPED = <?= json_encode(AgapornisLoci::groupedKeys()) ?>;
 const CATEGORY_LABELS = <?= json_encode(AgapornisLoci::categoryLabels($lang === 'ja')) ?>;
 const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
@@ -621,24 +622,15 @@ const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
     /**
      * 任意のカラーキーをローカライズされたラベルに変換
      * COLOR_LABELSに存在しないキーも動的に変換する
-     * v7.3.12: SSOT - COLOR_MASTER優先、キャッシュ対策強化
      */
     function keyToLabel(key) {
         if (!key) return '';
-        // v7.3.14: 6言語対応 - COLOR_MASTERはja/enのみなので、非日本語はenをフォールバック
         const langKey = (LANG === 'ja') ? 'ja' : 'en';
 
-        // 1. COLOR_MASTERに存在すれば正しい言語で取得（最も信頼性が高い）
-        if (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[key]) {
-            return COLOR_MASTER[key][langKey] || COLOR_MASTER[key].en || COLOR_MASTER[key].ja || key;
-        }
+        // 1. 羽色の名前（英語は ALBS 名つき）は genetics.php の labels() が作ったもの
+        if (COLOR_LABELS[key]) return COLOR_LABELS[key];
 
-        // 2. COLOR_LABELSに存在すればそれを返す（キャッシュ対策: 言語が一致するか確認）
-        if (typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[key]) {
-            return COLOR_LABELS[key];
-        }
-
-        // 3. キーを分解してパーツごとに変換（SSOT: COLOR_PART_LABELSを使用）
+        // 2. キーを分解してパーツごとに変換（SSOT: COLOR_PART_LABELSを使用）
         if (typeof COLOR_PART_LABELS === 'undefined') {
             return key; // フォールバック
         }
@@ -988,7 +980,7 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                         <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
                         <optgroup label="<?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?>">
                             <?php foreach ($colors as $key => $def): ?>
-                            <option value="<?= $key ?>"><?= htmlspecialchars($lang === 'ja' ? $def['ja'] : $def['en']) ?></option>
+                            <option value="<?= $key ?>"><?= htmlspecialchars(AgapornisLoci::displayName($def, $lang === 'ja')) ?></option>
                             <?php endforeach; ?>
                         </optgroup>
                         <?php endforeach; ?>
@@ -1011,7 +1003,7 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                         <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
                         <optgroup label="<?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?>">
                             <?php foreach ($colors as $key => $def): ?>
-                            <option value="<?= $key ?>"<?= ($pathTarget ?? '') === $key ? ' selected' : '' ?>><?= htmlspecialchars($lang === 'ja' ? $def['ja'] : $def['en']) ?></option>
+                            <option value="<?= $key ?>"<?= ($pathTarget ?? '') === $key ? ' selected' : '' ?>><?= htmlspecialchars(AgapornisLoci::displayName($def, $lang === 'ja')) ?></option>
                             <?php endforeach; ?>
                         </optgroup>
                         <?php endforeach; ?>
@@ -1025,18 +1017,18 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                 // 目標色名を取得
                 $targetKey = $result['targetKey'] ?? '';
                 $targetColorDef = AgapornisLoci::COLOR_DEFINITIONS[$targetKey] ?? null;
-                $targetName = $targetColorDef ? ($lang === 'ja' ? $targetColorDef['ja'] : $targetColorDef['en']) : $targetKey;
+                $targetName = $targetColorDef ? AgapornisLoci::displayName($targetColorDef, $lang === 'ja') : $targetKey;
 
                 // ヘルパー関数: 色キーから翻訳済み名称を取得
                 $getColorName = function($colorKey) use ($lang) {
                     $colorDef = AgapornisLoci::COLOR_DEFINITIONS[$colorKey] ?? null;
                     if ($colorDef) {
-                        return $lang === 'ja' ? $colorDef['ja'] : $colorDef['en'];
+                        return AgapornisLoci::displayName($colorDef, $lang === 'ja');
                     }
                     return t($colorKey) ?: ucfirst($colorKey);
                 };
                 // 文に差し込む値: 目標は色の名前、座位は座位の名前で出す（計画の側は PARBLUE・creamino のような識別名で返す）
-                $locusText = fn($codes) => preg_replace_callback('/[A-Z_]+/', fn($m) => AgapornisLoci::LOCI[strtolower($m[0])]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $m[0], (string)$codes);
+                $locusText = fn($codes) => preg_replace_callback('/[A-Z_]+/', fn($m) => (AgapornisLoci::LOCI[strtolower($m[0])]['name'] ?? ($m[0] === 'PALLID' ? AgapornisLoci::ALLELE_NAMES['ino']['pld'] : []))[$lang === 'ja' ? 'ja' : 'en'] ?? $m[0], (string)$codes);
                 $pfText = function(string $key, array $params = []) use ($getColorName, $locusText) {
                     foreach (['gene', 'gene1', 'gene2', 'genes'] as $k) if (isset($params[$k])) $params[$k] = $locusText($params[$k]);
                     if (isset($params['target'])) $params['target'] = $getColorName($params['target']);
@@ -1075,7 +1067,8 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                             $pct = fn($x) => GeneticsCalculator::displayPercent($x * 100);
                             $locusLabel = fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l;
                             $best = $ev['best'];
-                            $carrierList = implode(' → ', array_map(fn($st) => '♂ ' . $pct($st['male']) . '% / ♀ ' . $pct($st['female']) . '%', $best['carrierShare']));
+                            $carrierShares = array_merge(array_slice($best['carrierShare'], 0, -1), [$best['final']['parentShare']]);   // 最後は、最後の組に使う親の割合
+                            $carrierList = implode(' → ', array_map(fn($st) => '♂ ' . $pct($st['male']) . '% / ♀ ' . $pct($st['female']) . '%', $carrierShares));
                         ?>
                         <div id="pf-evaluation" style="margin-bottom:1rem;padding:.75rem;background:rgba(78,205,196,0.08);border:1px solid rgba(78,205,196,0.4);border-radius:6px;font-size:.9em;">
                             <strong style="color:#4ecdc4;">🔎 <?= htmlspecialchars(t('pf_eval_title')) ?></strong>
@@ -1236,7 +1229,7 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                                 <?php // 見た目だけでは決まらない親の注意（ダーク1因子とバイオレット1因子の紛れ。genetics.php PathFinder::addLookalikeCautions） ?>
                                 <?php foreach(($pairing['cautions'] ?? []) as $caution): ?>
                                 <div style="margin-top:.35rem;color:#ffd27a;font-size:.85em;">
-                                    ⚠️ <?= htmlspecialchars(t_pf($caution['key'], array_map($getColorName, array_intersect_key($caution['params'], ['bird' => 1, 'color_a' => 1, 'color_b' => 1])) + $caution['params'])) ?>
+                                    <?= empty($caution['info']) ? '⚠️' : 'ℹ️' ?> <?= htmlspecialchars(t_pf($caution['key'], array_map($getColorName, array_intersect_key($caution['params'], ['bird' => 1, 'color_a' => 1, 'color_b' => 1])) + $caution['params'])) ?>
                                 </div>
                                 <?php endforeach; ?>
 
@@ -1644,13 +1637,13 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 <?php if (empty($calcErrors)):
                     // どの親の組の結果か（スマホでは入力の欄が画面の外にある）
                     $parentText = function (string $side, string $mode) use ($lang, $locusName): string {
-                        $label = fn($c) => AgapornisLoci::COLOR_DEFINITIONS[$c][$lang === 'ja' ? 'ja' : 'en'] ?? '';
+                        $label = fn($c) => AgapornisLoci::displayName(AgapornisLoci::COLOR_DEFINITIONS[$c] ?? [], $lang === 'ja');
                         // 色の定義に無い組み合わせの個体: 記録の遺伝子型から名前を作る
                         if ($mode === 'fromdb' && ($_REQUEST[$side . '_db_baseColor'] ?? '') === '') {
                             $record = json_decode((string)($_REQUEST[$side . '_db_genotype'] ?? ''), true) ?: [];
                             $genotype = [];
                             foreach (array_keys(AgapornisLoci::LOCI) as $l) $genotype[$l] = GeneticsCalculator::recordLocusGenotype($record, $l) ?? AgapornisLoci::wildGenotype($l, $side === 'f' ? 'male' : 'female');
-                            return AgapornisLoci::resolveColor($genotype)[$lang === 'ja' ? 'ja' : 'en'] ?? '';
+                            return AgapornisLoci::displayName(AgapornisLoci::resolveColor($genotype), $lang === 'ja');
                         }
                         if ($mode !== 'genotype') return $label((string)($_REQUEST[$side . ($mode === 'fromdb' ? '_db' : '') . '_baseColor'] ?? 'green'));
                         $sex = $side === 'f' ? 'male' : 'female'; $parts = [];
@@ -1667,16 +1660,18 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     $probValue = $o['probability'] * 100;
                     // v7.3.14: 言語に応じた羽色名を選択（非日本語はen）
                     $langKey = ($lang === 'ja') ? 'ja' : 'en';
-                    $phenoDisplay = $o['phenotype_' . $langKey] ?? $o['phenotype'] ?? $o['displayName'] ?? '';
+                    $phenoDisplay = AgapornisLoci::displayName((AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey']] ?? []) + ['ja' => $o['phenotype_ja'], 'en' => $o['phenotype_en']], $lang === 'ja');
                     ?>
                     <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><div class="calc-within" style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t($o['sex'] === 'male' ? 'calc_of_male' : 'calc_of_female'), ['{p}' => GeneticsCalculator::displayPercent(2 * (float)$probValue)])) ?></div><?php
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
                         foreach (GeneticsCalculator::hiddenCarriers($o) as $who => $carried) if ($carried):
-                            $list = implode(', ', array_map(fn($c) => (AgapornisLoci::ALLELE_NAMES[$c[0]][$c[1]] ?? AgapornisLoci::LOCI[$c[0]]['name'])[$langKey], $carried));
+                            $list = implode(', ', array_map(fn($c) => (AgapornisLoci::ALLELE_NAMES[$c[0]][$c[1]] ?? AgapornisLoci::LOCI[$c[0]]['name'])[$langKey] . ($c[2] ? ' ' . implode('/', $c[2]) : ''), $carried));
                         ?><div class="calc-hidden" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars(strtr(t('calc_hidden_' . $who), ['{list}' => $list])) ?></div><?php endif;
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
                         $rec = $o['record'] ?? null;
-                        $colourKey = isset(AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey'] ?? '']) ? $o['colorKey'] : '';
+                        $colourKey = $rec['colour'] ?? $o['colorKey'] ?? '';
+                        if (!isset(AgapornisLoci::COLOR_DEFINITIONS[$colourKey])) $colourKey = '';
+                        if (isset($o['twin'])): ?><div class="calc-twin" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars(strtr(t('calc_twin'), ['{colour}' => $o['twin'][$langKey]])) ?></div><?php endif;
                         if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']))):
                             $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
                                 'sire' => ($fMode === 'fromdb') ? (string)($_REQUEST['f_db_id'] ?? '') : '',
@@ -1842,14 +1837,11 @@ async function downloadFullCSV(button) {
 
     // 受け取ってから保存する（リンクを押すだけだと、つながらないときに何も出ない）
     try {
-        const response = await fetch(url);
-        if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(String(response.status));
-        const href = URL.createObjectURL(await response.blob()), a = document.createElement('a');
-        a.href = href;
-        a.download = `breeding_${[fileWord(document.getElementById('resultParents')?.textContent.replace(/\s+/g, '')), fileStamp()].filter(Boolean).join('_')}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(href), 1000);
-    } catch (e) { showToast(T.download_failed, 'error'); }
+        const response = await fetch(url).catch(e => { e.unreachable = true; throw e; });
+        // 計算が打ち切られたときは、CSV の代わりに理由のページ（calcCut）が返る
+        if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(/id="calcCut"/.test(await response.text()) ? 'calc_too_long' : String(response.status));
+        saveFile(await response.blob(), `breeding_${[fileWord(document.getElementById('resultParents')?.textContent.replace(/\s+/g, '')), fileStamp()].filter(Boolean).join('_')}.csv`);
+    } catch (e) { showToast(askFailure(e), 'error'); }
     finally { button.disabled = false; }
 }
 

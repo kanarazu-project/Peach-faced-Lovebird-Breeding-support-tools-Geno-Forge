@@ -28,7 +28,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(["APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(), "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
+php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(["APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(), "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
   "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "PLAN_TARGETS" => PathFinder::targets(), "RECORD_FIELDS" => GeneticsCalculator::recordFields(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
   "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
@@ -543,10 +543,13 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
       const plan = await P.planMultiGeneration('aqua'), high = D.health.inbreeding.high;
       const open = Array.from({ length: N / 2 }, (_, i) => Array.from({ length: N / 2 }, (_, j) => ({ m: 2 * i, f: 2 * j + 1 }))).flat().filter(x => x.f >= N - 4 && A[x.m][x.f] / 2 < high).sort((x, y) => A[x.m][x.f] - A[y.m][y.f]);
       const mid = plan.generations.find(g => g.genNumber === 2).pairings, final = plan.generations.find(g => g.genNumber === 1).pairings[0], note = mid.find(x => x.isWarning);
-      const name = x => 'n' + x.m + ' × n' + x.f, best = Math.min(...open.slice(1).map(x => expected(open[0], x))), second = open.slice(1).find(x => expected(open[0], x) === best);
-      check(`${mid[0].male.name} × ${mid[0].female.name}` === name(open[0]) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
-        `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(open[0])}・${name(second)}、${best}）`);
-      const n2 = (open[0].m === second.m) + (open[0].f === second.f);
+      const name = x => 'n' + x.m + ' × n' + x.f, rest = first => open.filter(x => x !== first).map(x => expected(first, x));
+      // 1組目は、近交係数が最も低い同率の組（6つまで）のうち、2組目との血縁を最も薄くできるもの（登録の順では決めない）
+      const ties = open.filter(x => A[x.m][x.f] === A[open[0].m][open[0].f]).slice(0, 6), best = Math.min(...ties.map(x => Math.min(...rest(x))));
+      const first = ties.find(x => Math.min(...rest(x)) === best), second = open.find(x => x !== first && expected(first, x) === best);
+      check(`${mid[0].male.name} × ${mid[0].female.name}` === name(first) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
+        `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(first)}・${name(second)}、${best}）`);
+      const n2 = (first.m === second.m) + (first.f === second.f);
       check(best > 0 ? !!note && mid[2] === note && note.recommendation.includes(`F=${+(best * 100).toFixed(2)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
       check(mid.filter(x => x.male).length === (note ? 2 : 3), `計画の組の数 ${round}: ${mid.length}`);
       if (note) warned++;
@@ -677,14 +680,16 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   check(empty.alleles === lut && empty.confidence === 100, `血統書 遺伝子型の記録が無いルチノーのメス: ${short(empty)}`);
   // 定義に無い組み合わせの色名: ハプロタイプにだけ書かれた変異も、座位の欄に書かれたときと同じ名前になる
   let named = 0;
-  for (const b of DEMO) {
+  // デモの個体と、そこへオレンジフェイスを足した個体（オレンジフェイスとほかの変異の組は、色の定義にほとんど無い）
+  const orange = b => ({ ...b, name: b.name + '+orangeface', genotype: { ...b.genotype, orangeface: G.fromAlleles('orangeface', ['of', 'of']) } });
+  for (const b of [...DEMO, ...DEMO.map(orange)]) {
     const flat = Object.fromEntries(loci.map(l => [l, readOf(b, l)]));
     if (unknownOf(b).length) continue;
     const { colour, name } = viewOf({ sex: b.sex, genotype: flat }), got = viewOf(b).name;
     if (!colour) named++;
     check(!!name && short(got) === short(name), `色名 ${b.name}: ${short(got)}（座位の欄なら ${short(name)}）`);
   }
-  check(named >= 3, `色名: 定義に無い組み合わせの個体が ${named} 羽しかいない`);
+  check(named >= 10, `色名: 定義に無い組み合わせの個体が ${named} 羽しかいない`);
   // 血統図: 登録されていない父・空欄の母の先に書いた祖先も出る。世代の数は選んだとおり。登録済みの父の記録が、子の古い写しより優先
   const keep = B.getBird, db = {};
   B.getBird = id => db[id] || null;

@@ -1111,7 +1111,9 @@ for k in (2, 3, 4, 7, 9): dreq[f'het{k}'] = many_het(k)
 # 参照の式: 個体が父から受け取った染色体 hs と母から受け取った染色体 hd の「順序つきの組」を全部数え上げ、
 #   P(hs, hd, 子の記録) = P(父が hs を渡す) × P(母が hd を渡す) × Π_子 P(子の記録 | 個体の配偶子)
 # を求めて、並べ方（順序なしの組）ごとに足して割る（ベイズの定理）。配偶子は上の gametes()（減数分裂の定義）で作る。
-# 記録で「不明」の座位は照合に使わない（本番の取り決め）。娘は父の Z をそのまま受け取る。息子・常染色体の子は個体と相手の配偶子からできる。
+# 記録で「不明」の座位: 記録の羽色はグリーン（野生型の見た目）なので、2本のうち少なくとも1本が野生型（劣性の変異は1本では見えない）。その範囲のどれでもよい。
+# 記録の無い相手は、どの座位も、どのアレルでもよい（1本ずつ、アレルを同じ頻度で引く）。相手・親の分からない座位も、範囲の中を同じ重みで並べる。
+# 娘は父の Z をそのまま受け取る。息子・常染色体の子は個体と相手の配偶子からできる。
 UNKNOWN_KEY = 'unknown_loci'
 
 def ph_sample(dist):
@@ -1148,41 +1150,52 @@ def ph_gam(group, arr):
         for hap, p in gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group)).items(): out[hap] += w * p
     return out
 
+def ph_birds(group, r, sex):
+    """個体の、ありうる染色体の組（順序つき）と重み。r が None なら記録の無い個体"""
+    loci = REF_GROUPS[group][0]; one = group == 'Z_linked' and sex == 'female'
+    choice = []
+    for i, l in enumerate(loci):
+        al = LOCI[l]['alleles']; w = LOCI[l]['wild']
+        if r is not None and i in r['known']: choice.append([None]); continue
+        choice.append([a for a in al if r is None or a == w] if one else [(a, b) for a in al for b in al if r is None or w in (a, b)])
+    out = []
+    for share, a, b in (r['arr'] if r is not None else [(1.0, (None,) * len(loci), None if one else (None,) * len(loci))]):
+        fills = list(itertools.product(*choice))
+        for f in fills:
+            if one: out.append((share / len(fills), tuple(x if c is None else c for x, c in zip(a, f)), None))
+            else: out.append((share / len(fills), tuple(x if c is None else c[0] for x, c in zip(a, f)), tuple(x if c is None else c[1] for x, c in zip(b, f))))
+    return out
+
+def ph_fits(group, kid, one, i, pair):
+    """子の座位 i の遺伝子型が、記録と合うか。分からない座位は、野生型の見た目（少なくとも1本が野生型）"""
+    if i in kid['known']: return pair == (kid['h1'][i],) if one else sorted(pair) == sorted((kid['h1'][i], kid['h2'][i]))
+    return LOCI[REF_GROUPS[group][0][i]]['wild'] in pair
+
 def ph_ref(group, bird, sire, dam, kids):
     """並べ方（順序なしの組）→ 事後確率。成り立たなければ None"""
     n = len(REF_GROUPS[group][0])
     het = [i for i in range(n) if bird['h1'][i] != bird['h2'][i]]
-    def transmit(r, h, female_z):
-        if r is None: return 1.0
-        if female_z: return 1.0 if all(r['h1'][i] == h[i] for i in r['known']) else 0.0
-        return sum(p for g, p in ph_gam(group, r['arr']).items() if all(g[i] == h[i] for i in r['known']))
+    def passes(a, b): return {a: 1.0} if b is None else gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group))
+    def transmit(r, h, sex):
+        return 1.0 if r is None else sum(w * passes(a, b).get(h, 0.0) for w, a, b in ph_birds(group, r, sex))
     score = defaultdict(float)
     for flips in itertools.product((0, 1), repeat=len(het)):
         hs = tuple(bird['h2'][i] if (i in het and flips[het.index(i)]) else bird['h1'][i] for i in range(n))
         hd = tuple(bird['h1'][i] if (i in het and flips[het.index(i)]) else bird['h2'][i] for i in range(n))
-        p = transmit(sire, hs, False) * transmit(dam, hd, group == 'Z_linked')
+        p = transmit(sire, hs, 'male') * transmit(dam, hd, 'female')
         gam = gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))
         # 相手は1羽: 相手ごとに、相手の並べ方を1つずつ仮定して、その相手との子みなの確率を掛け、並べ方の重みで足す
         # （以前は子1羽ごとに相手の並べ方を平均していて、本番と同じ考え違いだったので、本番の誤りを見つけられなかった）
         broods = defaultdict(list)
-        for k, (kid, ksex, mate, key) in enumerate(kids): broods[('alone', k) if key is None else key].append((kid, ksex, mate))
+        for k, (kid, ksex, mate, key) in enumerate(kids): broods[('alone', k) if key is None else key].append((kid, ksex == 'female' and group == 'Z_linked', mate))
+        msex = 'female' if group == 'Z_linked' else 'male'   # 常染色体の組では、相手の性別で式は変わらない
         for young in broods.values():
-            mate = young[0][2]
-            if mate is None: states = [(1.0, None)]
-            elif group == 'Z_linked': states = [(1.0, {mate['h1']: 1.0})]
-            else: states = [(w, gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group))) for w, a, b in mate['arr']]
             whole = 0.0
-            for w, mg in states:
-                for kid, ksex, _ in young:
-                    if group == 'Z_linked' and ksex == 'female':
-                        w *= sum(q for g, q in gam.items() if all(g[i] == kid['h1'][i] for i in kid['known']))
-                        continue
-                    pairs = {i: (kid['h1'][i], kid['h2'][i]) for i in kid['known']}
-                    if mg is None:
-                        w *= sum(q for g, q in gam.items() if all(g[i] in pr for i, pr in pairs.items()))
-                    else:
-                        w *= sum(q * r for g, q in gam.items() for m, r in mg.items()
-                                 if all((sorted((g[i], m[i])) == sorted(pr)) if i in mate['known'] else (g[i] in pr) for i, pr in pairs.items()))
+            for w, a, b in ph_birds(group, young[0][2], msex):
+                mg = passes(a, b)
+                for kid, daughter, _ in young:
+                    w *= sum(q for g, q in gam.items() if all(ph_fits(group, kid, True, i, (g[i],)) for i in range(n))) if daughter else \
+                         sum(q * r for g, q in gam.items() for m, r in mg.items() if all(ph_fits(group, kid, False, i, (g[i], m[i])) for i in range(n)))
                 whole += w
             p *= whole
         score[frozenset((hs, hd))] += p

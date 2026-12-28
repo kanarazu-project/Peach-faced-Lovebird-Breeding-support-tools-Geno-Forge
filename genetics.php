@@ -457,6 +457,20 @@ final class AgapornisLoci
         return self::VIOLET_LOOKALIKES[$key];
     }
 
+    /** 遺伝子型の見た目が紛れるとき（VIOLET_LOOKALIKES のどちらの側でも）、[同じに見えるもう一方のダーク・バイオレット, 似ている先（ダーク1因子）の側か]。紛れなければ null */
+    public static function violetTwin(array $genotype): ?array
+    {
+        $loci = self::genotypeData()['loci'];
+        if (($loci['parblue']['genotypes'][$genotype['parblue'] ?? self::wildGenotype('parblue')]['phenoForm'] ?? null) !== null || in_array('dark', self::lociHiddenByIno($genotype), true)) return null;
+        $mine = ['dark' => $genotype['dark'] ?? self::wildGenotype('dark'), 'violet' => $genotype['violet'] ?? self::wildGenotype('violet')];
+        foreach (self::VIOLET_LOOKALIKES as $key => $other) {
+            $first = array_combine(['dark', 'violet'], explode('|', $key));
+            if ($mine === $first) return [$other, true];
+            if ($mine === $other) return [$first, false];
+        }
+        return null;
+    }
+
     /** 色のキーの色が紛れる見た目のとき（濃さ欄なしの violetLookalike）、[色名どおりのダーク・バイオレット, もう一方の読み方] を返す。でなければ null */
     public static function colourLookalike(string $colourKey): ?array
     {
@@ -508,10 +522,20 @@ final class AgapornisLoci
         ['locus' => 'orangeface', 'allele' => 'of', 'mode' => 'all', 'ja' => 'オレンジフェイス', 'en' => 'Orangefaced',
          'parblueName' => ['ja' => 'イエローフェイス', 'en' => 'Yellowfaced']],
         ['locus' => 'edged', 'allele' => 'Ed', 'mode' => 'all', 'ja' => 'エッジド', 'en' => 'Edged'],
-        // 色の定義のペールヘッドは2因子（phph）。1因子（+ph）は別の見た目なので、SF を付けた名前にする
-        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'ja' => 'ペールヘッド', 'en' => 'Pale Headed'],
+        // ペールヘッドも1因子（+ph）と2因子（phph）で見た目が違うので、どちらの名前にも因子の数を書く（以前は2因子がただの「ペールヘッド」で、1因子の個体に選ばれ、2因子として計算されていた）
+        ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'all', 'ja' => 'DFペールヘッド', 'en' => 'DF Pale Headed'],
         ['locus' => 'pale_headed', 'allele' => 'ph', 'mode' => 'het', 'ja' => 'SFペールヘッド', 'en' => 'SF Pale Headed'],
     ];
+
+    /**
+     * 並んだ3座位の、二重組換えの確率。r12・r23 は隣どうし、r13 は両端の組換え率。
+     * 3つの率は |r12 − r23| ≤ r13 ≤ r12 + r23 でなければ同時に成り立たない。外れた値を黙って丸めると、入れた率と違う率で計算する
+     */
+    public static function doubleRecombination(float $r12, float $r23, float $r13): float
+    {
+        if ($r13 > $r12 + $r23 + 1e-9 || $r13 < abs($r12 - $r23) - 1e-9) throw new DomainException("recombination rates cannot hold together: $r12, $r23, $r13");
+        return max(0.0, ($r12 + $r23 - $r13) / 2);
+    }
 
     /** 色名の基本色を決める INO の発現（ino アレルだけの遺伝子型） */
     private const COLOR_NAME_INO_ALLELE = 'ino';
@@ -1374,18 +1398,30 @@ final class AgapornisLoci
         'edged_seagreen_dark'=>['ja'=>'エッジドシーグリーンダーク','en'=>'Edged Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'edged'],
         'edged_seagreen_olive'=>['ja'=>'エッジドシーグリーンオリーブ','en'=>'Edged Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'edged'],
         // Pale Headed（12色）
-        'paleheaded_green'=>['ja'=>'ペールヘッドグリーン','en'=>'Pale Headed Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_darkgreen'=>['ja'=>'ペールヘッドダークグリーン','en'=>'Pale Headed Dark Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_olive'=>['ja'=>'ペールヘッドオリーブ','en'=>'Pale Headed Olive','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_aqua'=>['ja'=>'ペールヘッドアクア','en'=>'Pale Headed Aqua','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_aqua_dark'=>['ja'=>'ペールヘッドアクアダーク','en'=>'Pale Headed Aqua Dark','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_aqua_olive'=>['ja'=>'ペールヘッドアクアオリーブ','en'=>'Pale Headed Aqua Olive','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_turquoise'=>['ja'=>'ペールヘッドターコイズ','en'=>'Pale Headed Turquoise','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_turquoise_dark'=>['ja'=>'ペールヘッドターコイズダーク','en'=>'Pale Headed Turquoise Dark','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_turquoise_olive'=>['ja'=>'ペールヘッドターコイズオリーブ','en'=>'Pale Headed Turquoise Olive','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_seagreen'=>['ja'=>'ペールヘッドシーグリーン','en'=>'Pale Headed Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_seagreen_dark'=>['ja'=>'ペールヘッドシーグリーンダーク','en'=>'Pale Headed Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
-        'paleheaded_seagreen_olive'=>['ja'=>'ペールヘッドシーグリーンオリーブ','en'=>'Pale Headed Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_green'=>['ja'=>'SFペールヘッドグリーン','en'=>'SF Pale Headed Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_green'=>['ja'=>'DFペールヘッドグリーン','en'=>'DF Pale Headed Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_darkgreen'=>['ja'=>'SFペールヘッドダークグリーン','en'=>'SF Pale Headed Dark Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'Dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_darkgreen'=>['ja'=>'DFペールヘッドダークグリーン','en'=>'DF Pale Headed Dark Green','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_olive'=>['ja'=>'SFペールヘッドオリーブ','en'=>'SF Pale Headed Olive','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'DD','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_olive'=>['ja'=>'DFペールヘッドオリーブ','en'=>'DF Pale Headed Olive','albs'=>null,'genotype'=>['parblue'=>'++','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_aqua'=>['ja'=>'SFペールヘッドアクア','en'=>'SF Pale Headed Aqua','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_aqua'=>['ja'=>'DFペールヘッドアクア','en'=>'DF Pale Headed Aqua','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_aqua_dark'=>['ja'=>'SFペールヘッドアクアダーク','en'=>'SF Pale Headed Aqua Dark','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'Dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_aqua_dark'=>['ja'=>'DFペールヘッドアクアダーク','en'=>'DF Pale Headed Aqua Dark','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_aqua_olive'=>['ja'=>'SFペールヘッドアクアオリーブ','en'=>'SF Pale Headed Aqua Olive','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'DD','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_aqua_olive'=>['ja'=>'DFペールヘッドアクアオリーブ','en'=>'DF Pale Headed Aqua Olive','albs'=>null,'genotype'=>['parblue'=>'aqaq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_turquoise'=>['ja'=>'SFペールヘッドターコイズ','en'=>'SF Pale Headed Turquoise','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_turquoise'=>['ja'=>'DFペールヘッドターコイズ','en'=>'DF Pale Headed Turquoise','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_turquoise_dark'=>['ja'=>'SFペールヘッドターコイズダーク','en'=>'SF Pale Headed Turquoise Dark','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'Dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_turquoise_dark'=>['ja'=>'DFペールヘッドターコイズダーク','en'=>'DF Pale Headed Turquoise Dark','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_turquoise_olive'=>['ja'=>'SFペールヘッドターコイズオリーブ','en'=>'SF Pale Headed Turquoise Olive','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'DD','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_turquoise_olive'=>['ja'=>'DFペールヘッドターコイズオリーブ','en'=>'DF Pale Headed Turquoise Olive','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_seagreen'=>['ja'=>'SFペールヘッドシーグリーン','en'=>'SF Pale Headed Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_seagreen'=>['ja'=>'DFペールヘッドシーグリーン','en'=>'DF Pale Headed Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_seagreen_dark'=>['ja'=>'SFペールヘッドシーグリーンダーク','en'=>'SF Pale Headed Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_seagreen_dark'=>['ja'=>'DFペールヘッドシーグリーンダーク','en'=>'DF Pale Headed Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
+        'sf_paleheaded_seagreen_olive'=>['ja'=>'SFペールヘッドシーグリーンオリーブ','en'=>'SF Pale Headed Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','pale_headed'=>'+ph'],'eye'=>'black','category'=>'pale_headed'],
+        'paleheaded_seagreen_olive'=>['ja'=>'DFペールヘッドシーグリーンオリーブ','en'=>'DF Pale Headed Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','pale_headed'=>'phph'],'eye'=>'black','category'=>'pale_headed'],
             // ============================================================
         // TIER 2: Opaline + INO（4色）#157-160
         // ============================================================
@@ -1492,6 +1528,7 @@ final class AgapornisLoci
         'violet_pied_dom_turquoise_olive'=>['ja'=>'バイオレットドミナントパイドターコイズオリーブ','en'=>'Violet Dominant Pied Turquoise Olive','albs'=>null,'genotype'=>['parblue'=>'tqtq','dark'=>'DD','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'violet_pied_dom_seagreen'=>['ja'=>'バイオレットドミナントパイドシーグリーン','en'=>'Violet Dominant Pied Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'violet_pied_dom_seagreen_dark'=>['ja'=>'バイオレットドミナントパイドシーグリーンダーク','en'=>'Violet Dominant Pied Seagreen Dark','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'Dd','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'violet_pied_dom_seagreen_olive'=>['ja'=>'バイオレットドミナントパイドシーグリーンオリーブ','en'=>'Violet Dominant Pied Seagreen Olive','albs'=>null,'genotype'=>['parblue'=>'tqaq','dark'=>'DD','violet'=>'Vv','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         // ============================================================
         // TIER 2: Violet + Edged
         // ============================================================
@@ -1503,6 +1540,7 @@ final class AgapornisLoci
         'violet_edged_turquoise_olive'=>['ja'=>'バイオレットエッジドターコイズオリーブ','en'=>'Violet Edged Turquoise Olive','albs'=>'Violet Edged Dilute Dark Whitefaced Par-Blue','genotype'=>['parblue'=>'tqtq','dark'=>'DD','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'violet_edged_seagreen'=>['ja'=>'バイオレットエッジドシーグリーン','en'=>'Violet Edged Seagreen','albs'=>'Violet Edged Dilute Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'violet_edged_seagreen_dark'=>['ja'=>'バイオレットエッジドシーグリーンダーク','en'=>'Violet Edged Seagreen Dark','albs'=>'Violet Edged Dilute Medium Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'Dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'violet_edged_seagreen_olive'=>['ja'=>'バイオレットエッジドシーグリーンオリーブ','en'=>'Violet Edged Seagreen Olive','albs'=>'Violet Edged Dilute Dark Seagreen Par-Blue','genotype'=>['parblue'=>'tqaq','dark'=>'DD','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         // ============================================================
         // TIER 2: Pied Dom + Cinnamon（12色）#245-256
         // ============================================================
@@ -1574,13 +1612,13 @@ final class AgapornisLoci
         // （ペールヘッドは赤いサイッタシンを減らす変異で、SL ino でもサイッタシンは見える: p.325・p.388。docs/evidence.md 2d 節）。
         // 基本色はオレンジフェイスの INO と同じ4つ。名前は generateColorName と同じ。ALBS 区分は未確認なので null
         'sf_paleheaded_lutino'=>['ja'=>'SFペールヘッドルチノー','en'=>'SF Pale Headed Lutino','albs'=>null,'genotype'=>['parblue'=>'++','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
-        'paleheaded_lutino'=>['ja'=>'ペールヘッドルチノー','en'=>'Pale Headed Lutino','albs'=>null,'genotype'=>['parblue'=>'++','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_lutino'=>['ja'=>'DFペールヘッドルチノー','en'=>'DF Pale Headed Lutino','albs'=>null,'genotype'=>['parblue'=>'++','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
         'sf_paleheaded_creamino'=>['ja'=>'SFペールヘッドクリーミノ','en'=>'SF Pale Headed Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
-        'paleheaded_creamino'=>['ja'=>'ペールヘッドクリーミノ','en'=>'Pale Headed Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_creamino'=>['ja'=>'DFペールヘッドクリーミノ','en'=>'DF Pale Headed Creamino','albs'=>null,'genotype'=>['parblue'=>'aqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
         'sf_paleheaded_creamino_seagreen'=>['ja'=>'SFペールヘッドクリーミノシーグリーン','en'=>'SF Pale Headed Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
-        'paleheaded_creamino_seagreen'=>['ja'=>'ペールヘッドクリーミノシーグリーン','en'=>'Pale Headed Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_creamino_seagreen'=>['ja'=>'DFペールヘッドクリーミノシーグリーン','en'=>'DF Pale Headed Creamino Seagreen','albs'=>null,'genotype'=>['parblue'=>'tqaq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
         'sf_paleheaded_pure_white'=>['ja'=>'SFペールヘッドピュアホワイト','en'=>'SF Pale Headed Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','pale_headed'=>'+ph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
-        'paleheaded_pure_white'=>['ja'=>'ペールヘッドピュアホワイト','en'=>'Pale Headed Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
+        'paleheaded_pure_white'=>['ja'=>'DFペールヘッドピュアホワイト','en'=>'DF Pale Headed Pure White','albs'=>null,'genotype'=>['parblue'=>'tqtq','pale_headed'=>'phph','ino'=>'inoino'],'eye'=>'red','category'=>'tier2_paleheaded_ino','tier'=>2],
         // ============================================================
         // TIER 2: Orangefaced + Edged（12色）#297-308
         // ============================================================
@@ -1645,6 +1683,7 @@ final class AgapornisLoci
         'df_violet_pied_dom_turquoise_olive'=>['ja'=>'DFバイオレットドミナントパイドターコイズオリーブ','en'=>'DF Violet Dominant Pied Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'df_violet_pied_dom_seagreen'=>['ja'=>'DFバイオレットドミナントパイドシーグリーン','en'=>'DF Violet Dominant Pied Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'df_violet_pied_dom_seagreen_dark'=>['ja'=>'DFバイオレットドミナントパイドシーグリーンダーク','en'=>'DF Violet Dominant Pied Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
+        'df_violet_pied_dom_seagreen_olive'=>['ja'=>'DFバイオレットドミナントパイドシーグリーンオリーブ','en'=>'DF Violet Dominant Pied Seagreen Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'DD','pied_dom'=>'Pi+'],'eye'=>'black','category'=>'tier2_violet_pied_dom','tier'=>2],
         'df_violet_edged_aqua'=>['ja'=>'DFバイオレットエッジドアクア','en'=>'DF Violet Edged Aqua','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'aqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'violet_edged_green'=>['ja'=>'バイオレットエッジドグリーン','en'=>'Violet Edged Green','albs'=>null,'genotype'=>['dark'=>'dd','violet'=>'Vv','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'df_violet_edged_green'=>['ja'=>'DFバイオレットエッジドグリーン','en'=>'DF Violet Edged Green','albs'=>null,'genotype'=>['violet'=>'VV','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
@@ -1659,6 +1698,7 @@ final class AgapornisLoci
         'df_violet_edged_turquoise_olive'=>['ja'=>'DFバイオレットエッジドターコイズオリーブ','en'=>'DF Violet Edged Turquoise Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqtq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'df_violet_edged_seagreen'=>['ja'=>'DFバイオレットエッジドシーグリーン','en'=>'DF Violet Edged Seagreen','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
         'df_violet_edged_seagreen_dark'=>['ja'=>'DFバイオレットエッジドシーグリーンダーク','en'=>'DF Violet Edged Seagreen Dark','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'Dd','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
+        'df_violet_edged_seagreen_olive'=>['ja'=>'DFバイオレットエッジドシーグリーンオリーブ','en'=>'DF Violet Edged Seagreen Olive','albs'=>null,'genotype'=>['violet'=>'VV','parblue'=>'tqaq','dark'=>'DD','edged'=>'EdEd'],'eye'=>'black','category'=>'tier2_violet_edged','tier'=>2],
 ]; // COLOR_DEFINITIONS終了
 
     /**
@@ -1782,9 +1822,21 @@ final class AgapornisLoci
     {
         $result = [];
         foreach (self::COLOR_DEFINITIONS as $key => $def) {
-            $result[$key] = $isJa ? $def['ja'] : $def['en'];
+            $result[$key] = self::displayName($def, $isJa);
         }
         return $result;
+    }
+
+    /**
+     * 画面に出す羽色の名前。英語の名前には、ALBS の出陳区分名が違えば添える: 「Dark Green」はここではダーク1因子だが、
+     * ALBS の Dark Green は2因子（ここの Olive）で、名前だけでは別の鳥になる
+     * @param array $def 色の定義（COLOR_DEFINITIONS の値）か resolveColor の値
+     */
+    public static function displayName(array $def, bool $isJa = true): string
+    {
+        if ($isJa) return (string)($def['ja'] ?? '');
+        $en = (string)($def['en'] ?? '');
+        return isset($def['albs']) && $def['albs'] !== $en ? "$en (ALBS: {$def['albs']})" : $en;
     }
 
     /**
@@ -1799,7 +1851,7 @@ final class AgapornisLoci
     {
         // 1. COLOR_DEFINITIONSに存在すればそれを返す
         if (isset(self::COLOR_DEFINITIONS[$key])) {
-            return $isJa ? self::COLOR_DEFINITIONS[$key]['ja'] : self::COLOR_DEFINITIONS[$key]['en'];
+            return self::displayName(self::COLOR_DEFINITIONS[$key], $isJa);
         }
 
         // 2. キーを分解してパーツごとに変換（SSOT: COLOR_PART_LABELSを使用）
@@ -1820,14 +1872,13 @@ final class AgapornisLoci
     }
 
     /**
-     * ラベル→キー逆引き
+     * 羽色の名前 → キー（日本語・英語・ALBS 名を添えた英語。どの言語の画面で書き出した表も読む）
      */
-    public static function labelToKey(bool $isJa = true): array
+    public static function labelToKey(): array
     {
         $result = [];
         foreach (self::COLOR_DEFINITIONS as $key => $def) {
-            $label = $isJa ? $def['ja'] : $def['en'];
-            $result[$label] = $key;
+            foreach ([$def['ja'], $def['en'], self::displayName($def, false)] as $label) $result[$label] = $key;
         }
         return $result;
     }
@@ -1921,7 +1972,11 @@ final class AgapornisLoci
         if (isset(self::COLOR_DEFINITIONS[$name])) return $name;
         $key = str_replace(['-', ' '], '_', strtolower(trim($name)));
         $key = self::LEGACY_COLOR_NAMES[$key] ?? $key;
-        return isset(self::COLOR_DEFINITIONS[$key]) ? $key : $name;
+        if (isset(self::COLOR_DEFINITIONS[$key])) return $key;
+        // 画面の名前（日本語・英語・ALBS 名を添えた英語）。大文字小文字と前後の空白の違いは同じ名前
+        static $labels = null;
+        $labels ??= array_change_key_case(self::labelToKey());
+        return $labels[strtolower(trim($name))] ?? $name;
     }
 
     /** 羽色の旧称（小文字・下線区切り）→ 色キー。書き方をそろえただけでは正本に当たらないもの */
@@ -2039,7 +2094,7 @@ final class GametesGenerator
         //   → 二重 = (r1 + r2 − r13) / 2
         // 出典の値（3%・30%・33%）では二重組換えは 0 になる（r13 = r1 + r2）。
         // これは出典の3つの値を同時に満たすための帰結で、二重組換えを直接数えた実測ではない。
-        $doubleRecomb = max(0.0, ($r1 + $r2 - $r13) / 2);  // 0
+        $doubleRecomb = AgapornisLoci::doubleRecombination($r1, $r2, $r13);  // 0
 
         // cin-ino間のみ組み換え
         $recomb1Only = $r1 - $doubleRecomb;                // 0.03
@@ -3235,31 +3290,32 @@ class FamilyEstimatorV3
         $sex = $this->targetBird['sex'];
         $open = fn(array $r) => !$r['isConfirmed'] && $r['topProbability'] < 90 && count($r['candidates']) >= 2;
 
-        // 対象がダークグリーンに見える個体（ダーク1因子かバイオレット1因子か。VIOLET_LOOKALIKES）で、ダークもバイオレットも決まっていないとき:
-        // 2座位を別々に試す助言（発現しない個体と交配）は役に立たない。相手がグリーン系なら、どちらの読み方でも子の半分がグリーン・半分が
-        // ダークグリーンの見た目になる。決まるのはパーブルー系の子だけ（ダークとバイオレットが別の色として見える）なので、1つの助言にまとめる。
+        // ダークが決まっておらず、バイオレットを持つかもしれないとき（ダークグリーンに見える個体・ルチノー・グリーンなど、羽色によらない）:
+        // グリーン系の子では、ダーク1因子もバイオレット1因子も同じダークグリーンの見た目なので（VIOLET_LOOKALIKES）、2座位を別々に試す助言は役に立たない。
+        // 決まるのはパーブルー系の子だけ（ダークとバイオレットが別の色として見える）なので、1つの助言にまとめる。
         // 対象がパーブルーを持たなければ子は全部グリーン系になり、ダークグリーンに見える子（パーブルーのスプリット）をもう一度
-        // パーブルー系と交配する2世代目が要る。そのことも文言に入れる（以前は言わなかった）
+        // パーブルー系と交配する2世代目が要る。そのことも文言に入れる（以前は言わなかった）。
+        // 以前はダークグリーンに見える個体だけをまとめていて、ルチノーには「子に1羽でもダークグリーンが出ればダークを持つ」と言い切っていた
         $joint = [];
-        if (AgapornisLoci::violetLookalike($this->phenotypeOf($this->targetBird)) !== null) {
-            $openLoci = array_column(array_filter($results, $open), 'locusKey');
-            if (!array_diff(self::JOINT_LOCI, $openLoci)) {
-                $joint = self::JOINT_LOCI;
-                $proposals[] = [
-                    'locus' => self::JOINT_LOCI[0],
-                    'loci' => self::JOINT_LOCI,
-                    'recommendationKey' => 'tb_dark_or_violet',
-                    'expectedResultKey' => 'tb_dark_or_violet_result',
-                    'params' => [],
-                    // パーブルーのスプリット × パーブルーのホモ: 子の 1/2 がパーブルー系、その 1/2 がダークかバイオレットを見せる → 1羽ごとに 1/4。8 羽で 90%
-                    'minOffspring' => 8, 'chance' => self::appearsWithin(8, 1 / 4),
-                ];
-            }
+        $byLocus = array_column($results, null, 'locusKey');
+        $violet = $byLocus['violet'] ?? null;
+        $maybeViolet = $violet !== null && ($open($violet) || !(AgapornisLoci::genotypeData()['loci']['violet']['genotypes'][$violet['topGenotype']]['wild'] ?? false));
+        if (isset($byLocus['dark']) && $open($byLocus['dark']) && $maybeViolet) {
+            $joint = array_values(array_filter(self::JOINT_LOCI, fn($l) => $open($byLocus[$l])));
+            $proposals[] = [
+                'locus' => $joint[0],
+                'loci' => $joint,
+                'recommendationKey' => 'tb_dark_or_violet',
+                'expectedResultKey' => 'tb_dark_or_violet_result',
+                'params' => [],
+                // パーブルーのスプリット × パーブルーのホモ: 子の 1/2 がパーブルー系、その 1/2 がダークかバイオレットを見せる → 1羽ごとに 1/4。8 羽で 90%
+                'minOffspring' => 8, 'chance' => self::appearsWithin(8, 1 / 4),
+            ];
         }
 
         // オスが INO を持つ（かもしれない）なら、娘には INO になる子が居て、ほかの変異が隠れる。息子は母（INO でないメス）の Z を必ず1本受け取るので隠れない:
         // 数えるのを息子だけにすれば、どの座位も書いた割合のとおりに出る（以前は隠れる娘も数えて、ルチノーのオスに「8羽で 99.6%」と出した。正しくは 90.0%）
-        $ino = array_column($results, null, 'locusKey')['ino'];
+        $ino = $byLocus['ino'];
         $data = AgapornisLoci::genotypeData();
         $mayHide = $sex === 'male' && (!empty($ino['inconsistent']) || array_filter($ino['candidates'], fn($c) => in_array('ino', $data['loci']['ino']['genotypes'][$c['genotype']]['alleles'], true)));
         $sonsOnly = fn(string $locus): array => $mayHide && in_array($locus, $data['colorKey']['hiddenByIno'], true) ? ['noteKey' => 'tb_sons_only'] : [];
@@ -3841,11 +3897,7 @@ class GeneticsCalculator
 
         // 見た目 × 性別ごとの「登録の下書き」: その組の子すべてで同じ座位は記録し、ばらつく座位は「不明」にする。
         // 画面から頼まれたときだけ作る（繁殖計画の検算は計算結果を何百も溜めるので、そこでは作らない）
-        if ($withRecords) foreach ($phenotypeAggregated as &$agg) {
-            $agg['record'] = $this->offspringRecordTemplate($agg, $crosses);
-            unset($agg['_values'], $agg['_haps']);
-        }
-        unset($agg);
+        if ($withRecords) $this->addRecordTemplates($phenotypeAggregated, $crosses);
 
         // 確率でソート
         uasort($phenotypeAggregated, fn($a, $b) => $b['probability'] <=> $a['probability']);
@@ -3941,6 +3993,34 @@ class GeneticsCalculator
     }
 
     /**
+     * 羽色 × 性別の行に、登録の下書き（offspringRecordTemplate）を付ける。
+     * 見た目では区別できない2色（AgapornisLoci::violetTwin。ダークグリーンとバイオレットグリーンなど）が、どちらもこの組から生まれるときは、
+     * 'twin' にもう一方の色名を入れ、ダークとバイオレットを「不明」にして、似ている先の羽色で登録する。
+     * 以前は、選んだ行のとおり「ダーク1因子・バイオレット無し」と確かめたことにして記録していて、半分は外れた
+     */
+    private function addRecordTemplates(array &$rows, array $crosses): void
+    {
+        foreach ($rows as &$row) {
+            $child = array_map(fn($values) => (string)array_key_first($values), $row['_values']);
+            $twin = AgapornisLoci::violetTwin($child);
+            $other = $twin === null ? null : $rows[$this->rowKey(AgapornisLoci::resolveColor($twin[0] + $child), $row['sex'])] ?? null;
+            if ($other !== null) $row['twin'] = ['ja' => $other['phenotype_ja'], 'en' => $other['phenotype_en']];
+            $row['record'] = $this->offspringRecordTemplate($row, $crosses);
+            ['hidden' => $row['hidden']] = $row['record'];
+            unset($row['record']['hidden']);
+            if ($other !== null && !$twin[1]) $row['record']['colour'] = $other['colorKey'];
+        }
+        unset($row);
+        foreach ($rows as &$row) unset($row['_values'], $row['_haps']);
+    }
+
+    /** 羽色 × 性別の行の鍵 */
+    private function rowKey(array $colorInfo, string $sex): string
+    {
+        return (($colorInfo['key'] ?? null) !== null ? 'key:' . $colorInfo['key'] : 'name:' . ($colorInfo['ja'] ?? 'Unknown')) . '|' . $sex;
+    }
+
+    /**
      * 交配結果の「見た目 × 性別」の組から、子を個体として登録するときの下書きを作る。
      * 組の子すべてで同じ遺伝子型の座位は記録し、子によって違う座位（スプリットかどうかが見た目で分からない）は「不明」にする。
      * 親の値が仮定（羽色から補った・記録で「不明」）の座位は、親がその羽色のほかの遺伝子型でも子の値が変わらないときだけ記録する。
@@ -3948,11 +4028,12 @@ class GeneticsCalculator
      * 連鎖する組は、組の子すべてで同じハプロタイプの対なら相が確定（haplotypes に入れる）、違えば入れない（相は不明）。
      * @param array $crosses openCrosses の値（親の値が仮定の座位 → 性別ごとの、子に出うる遺伝子型）
      * @return array ['genotype' => [座位 → 正規の遺伝子型（記録する座位だけ）], 'unknown' => [座位, ...],
-     *                'haplotypes' => [組 → [染色体1, 染色体2|null]]]
+     *                'haplotypes' => [組 → [染色体1, 染色体2|null]], 'colour' => 行の色と違う羽色で登録するときの色キー,
+     *                'hidden' => [隠した変異のある座位 → ['seen' => 組の子の遺伝子型, 'open' => 親の仮定が違えば出うる遺伝子型]]（addRecordTemplates が行へ移す）]
      */
     private function offspringRecordTemplate(array $agg, array $crosses = []): array
     {
-        $genotype = []; $unknown = []; $haplotypes = [];
+        $genotype = []; $unknown = []; $haplotypes = []; $hidden = [];
         $child = array_map(fn($values) => (string)array_key_first($values), $agg['_values']);
         $look = fn(array $g) => AgapornisLoci::resolveColor($g)['ja'] ?? '';
         $comparable = $look($child) === $agg['phenotype_ja'];
@@ -3960,15 +4041,17 @@ class GeneticsCalculator
             $values = $agg['_values'][$locus];
             // 仮定した座位: 子に出うる遺伝子型のうち、この見た目になるもの
             $open = array_filter($crosses[$locus][$agg['sex']] ?? [], fn($g) => !$comparable || $look([$locus => $g] + $child) === $agg['phenotype_ja']);
-            if (count($values) === 1 && !array_diff($open, [(string)array_key_first($values)])) $genotype[$locus] = (string)array_key_first($values);
+            $alike = isset($agg['twin']) && in_array($locus, ['dark', 'violet'], true);   // もう一方の色と、見た目では区別できない
+            if (!$alike && count($values) === 1 && !array_diff($open, [(string)array_key_first($values)])) $genotype[$locus] = (string)array_key_first($values);
             else $unknown[] = $locus;
+            if (array_intersect(array_keys(AgapornisLoci::LOCI[$locus]['alleles']), $agg['splits'])) $hidden[$locus] = ['seen' => array_map('strval', array_keys($values)), 'open' => array_values($open)];
         }
         foreach ($agg['_haps'] ?? [] as $group => $pairs) {
             if (count($pairs) !== 1 || array_intersect(AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], $unknown)) continue;
             $h = array_values($pairs)[0];
             $haplotypes[$group] = [$h[0], $h[1] ?? null];
         }
-        return ['genotype' => $genotype, 'unknown' => $unknown, 'haplotypes' => $haplotypes];
+        return ['genotype' => $genotype, 'unknown' => $unknown, 'haplotypes' => $haplotypes, 'hidden' => $hidden];
     }
 
     /**
@@ -4007,13 +4090,7 @@ class GeneticsCalculator
         foreach ($jobs as [$sex, $zClass, $units]) {
             $this->addLooks($rows, $units, 0, array_map(fn($a, $b) => $a * $b, $weights, $zClass['prob']), [$zClass], $sex, $threshold, $withRecords, $withSplits);
         }
-        if ($withRecords) {
-            foreach ($rows as &$row) {
-                $row['record'] = $this->offspringRecordTemplate($row, $crosses);
-                unset($row['_values'], $row['_haps']);
-            }
-            unset($row);
-        }
+        if ($withRecords) $this->addRecordTemplates($rows, $crosses);
         uasort($rows, fn($a, $b) => $b['probability'] <=> $a['probability']);
         return [array_values($rows), $threshold];
     }
@@ -4034,7 +4111,7 @@ class GeneticsCalculator
             $look = implode('|', $look);
             if (!isset($classes[$look])) $classes[$look] = ['prob' => array_fill(0, count($probs), 0.0), 'genotype' => $genotype, 'splits' => [], 'values' => [], 'haps' => []];
             $c = &$classes[$look];
-            $splits = array_fill_keys($this->extractSplitsV7($raw, $sex), true);
+            $splits = array_fill_keys($this->extractSplitsV7($raw, $sex, $hidden), true);
             $pair = isset(AgapornisLoci::LINKAGE_GROUPS[$field]) ? $this->haplotypePair((string)$key) : null;
             foreach ($probs as $i => $p) {
                 if ($p <= 0) continue;
@@ -4075,8 +4152,9 @@ class GeneticsCalculator
     }
 
     /**
-     * 結果の1行（羽色 × 性別）の子が隠し持つ変異。all はその行の子すべてが持つもの、some は持つ子と持たない子がいるもの（offspring_records つきの計算の行を渡す）
-     * @return array ['all' => [[座位, アレル], ...], 'some' => [...]]
+     * 結果の1行（羽色 × 性別）の子が隠し持つ変異。all はその行の子すべてが持つもの、some は持つ子と持たない子がいるもの（offspring_records つきの計算の行を渡す）。
+     * INO に隠されている変異（ふつうは見える遺伝子型）には、その行の子が持つ遺伝子型を付ける（ダークは1因子か2因子か）
+     * @return array ['all' => [[座位, アレル, [遺伝子型, ...]], ...], 'some' => [...]]
      */
     public static function hiddenCarriers(array $row): array
     {
@@ -4084,8 +4162,12 @@ class GeneticsCalculator
         foreach ($row['splits'] ?? [] as $allele) {
             foreach (AgapornisLoci::LOCI as $locus => $cfg) {
                 if (!isset($cfg['alleles'][$allele]) || $allele === AgapornisLoci::wildAllele($locus)) continue;
-                $known = $row['record']['genotype'][$locus] ?? null;
-                $out[$known !== null && in_array($allele, AgapornisLoci::splitGenotype($locus, $known) ?? [], true) ? 'all' : 'some'][] = [$locus, $allele];
+                $values = $row['hidden'][$locus] ?? null;   // addRecordTemplates が入れた、この行の子の遺伝子型
+                $with = fn(array $list) => array_filter($list, fn($g) => in_array($allele, AgapornisLoci::splitGenotype($locus, $g) ?? [], true));
+                $have = $with($values['seen'] ?? []);
+                $data = AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'];
+                $out[$have && count($have) === count($values['seen']) && count($with($values['open'])) === count($values['open']) ? 'all' : 'some'][] =
+                    [$locus, $allele, array_filter($have, fn($g) => $data[$g]['phenoForm'] !== null) ? array_values($have) : []];
             }
         }
         return $out;
@@ -4095,7 +4177,7 @@ class GeneticsCalculator
     private function phenotypeRow(array &$rows, array $colorInfo, string $sex): string
     {
         $ja = $colorInfo['ja'] ?? 'Unknown';
-        $key = (($colorInfo['key'] ?? null) !== null ? 'key:' . $colorInfo['key'] : 'name:' . $ja) . '|' . $sex;
+        $key = $this->rowKey($colorInfo, $sex);
         if (!isset($rows[$key])) {
             $rows[$key] = [
                 'phenotype' => $ja,
@@ -4205,16 +4287,19 @@ class GeneticsCalculator
     /**
      * v7.0: スプリット情報の抽出
      */
-    private function extractSplitsV7(array $geno, string $sex): array
+    private function extractSplitsV7(array $geno, string $sex, ?array $hidden = null): array
     {
         // スプリット = 見た目に出ていない変異アレル（その座位の見た目が野生型のまま、変異アレルを持つ）。
         // 連鎖する組（パーブルー・Z の座位）も座位ごとの遺伝子型にしてから見る。優性（Pi+・Vv）は見た目に出ているのでスプリットではない。
         // メスの伴性座位はヘミ接合なので、スプリットにならない。以前は parblue を見ず、優性の Pi・V をスプリットに数えていた
         $data = AgapornisLoci::genotypeData()['loci'];
         $splits = [];
-        foreach ($this->convertToGenotypeArrayV7($geno, $sex) as $locus => $g) {
+        $genotype = $this->convertToGenotypeArrayV7($geno, $sex);
+        // INO に隠される座位（ダーク・パイドなど）は、発現する遺伝子型でも見えない。以前は挙げず、INO の子が何を持つか分からなかった
+        $hidden ??= AgapornisLoci::lociHiddenByIno($genotype);
+        foreach ($genotype as $locus => $g) {
             $info = $data[$locus]['genotypes'][$g] ?? null;
-            if ($info === null || $info['phenoForm'] !== null) continue;
+            if ($info === null || ($info['phenoForm'] !== null && !in_array($locus, $hidden, true))) continue;
             foreach ($info['alleles'] as $al) {
                 if ($al !== AgapornisLoci::wildAllele($locus)) $splits[] = $al;
             }
@@ -4735,11 +4820,11 @@ class GeneticsCalculator
      * 番号が無ければ、同じ1羽かが分からないので、子ごとに別の相手として読む。
      * - 事前: 父の配偶子の分布（父の相が不明なら並べ方の平均、組換え率を使う）と母の配偶子（Z ではメスの Z そのもの）から、
      *   この個体が受け取る染色体の対の確率。親がいなければ並べ方は同じ重み。
-     * - 尤度: 子ごとに、この個体の配偶子（並べ方と組換え率から）と相手の配偶子で、子の記録した遺伝子型ができる確率。相手の相が不明なら、
-     *   相手の並べ方ごとに子の確率の積を取り、並べ方の重みで足す。
-     *   Z の娘は父の Z をそのまま受け取るので、娘の Z と一致する配偶子の確率。
-     * - 分からない座位（記録の「不明」の一覧。一覧の無い記録では野生型の値）は照合に使わない。
-     *   ただし見た目で遺伝子型が1つに決まる座位（メスの Z、ダークなど）は既知として使う（readRecord）。
+     * - 尤度: 子ごとに、この個体の配偶子（並べ方と組換え率から）と相手の配偶子で、子の記録（座位ごとの、ありうる遺伝子型の集まり）ができる確率。
+     *   相手のありうる遺伝子型と並べ方を1つずつ仮定して子の確率の積を取り、重みで足す。Z の娘は父の Z をそのまま受け取る。
+     * - 分からない座位（記録の「不明」の一覧・一覧の無い記録の野生型の値）は、記録した羽色と同じ見た目になる遺伝子型のどれか、として照合する
+     *   （readRecord の can。「出ていない」ことも観察になる）。羽色の記録が無い座位・INO に隠れる座位は、どの遺伝子型でもよい。
+     * - 相手・親の分からない座位と、記録の無い相手は、アレルの頻度を等しいとする（家系図の推定の、創始個体の事前分布と同じ）。
      * ヘテロの座位が2つ以上ある組だけを返す。記録どうしが成り立たなければ consistent = false（確率は出さない）。
      *
      * @return array [組 => ['loci' => [...], 'arrangements' => [['haps' => [染色体1, 染色体2], 'label' => 表示, 'probability' => p], ...],
@@ -4793,20 +4878,20 @@ class GeneticsCalculator
             // 親が渡す染色体が h と（親の既知の座位で）一致する確率
             $fromParent = function (?array $r, string $psex, array $h) use ($group, $isZ, $loci, $self) {
                 if ($r === null) return 1.0;
-                // 照合するのは、親でもこの個体でも既知の座位だけ。この個体の「不明」の座位に入っている値（羽色どおりの埋め合わせ）は照合に使わない
+                // 照合するのは、この個体で既知の座位だけ。この個体の「不明」の座位に入っている値（羽色どおりの埋め合わせ）は照合に使わない
                 // （以前は使っていて、ino が不明のオスにルチノーの娘がいると「合わない」になり、相の証拠を捨てていた）
-                $known = array_values(array_filter($loci, fn($l) => $r['known'][$l] && $self['known'][$l]));
-                if ($isZ && $psex === 'female') return $this->hapAgree($r['options'][$group][0][0], $h, $known) ? 1.0 : 0.0;
+                $known = array_values(array_filter($loci, fn($l) => $self['known'][$l]));
                 $p = 0.0;
-                foreach ($this->recordGameteMix($r, $group) as $key => $w) {
-                    if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $h, $known)) $p += $w;
+                foreach ($this->birdStates($r, $group, $psex) as [$share, $passes]) {
+                    foreach ($passes as $key => $w) if ($this->hapAgree(GametesGenerator::keyToHaplotype($key), $h, $known)) $p += $share * $w;
                 }
                 return $p;
             };
             $usedParents = ($sireR !== null ? 1 : 0) + ($damR !== null ? 1 : 0);
             // 照合できる座位が1つも無い子は、証拠に数えない
             $usedKids = count(array_filter(array_merge(...array_map(fn($b) => $b[1], array_values($broods))),
-                fn($readings) => (bool)array_filter($readings, fn($r) => (bool)$this->sharedLoci($r[0], $self['known'], $group))));
+                fn($readings) => (bool)array_filter($readings, fn($r) => (bool)$this->seenIn($r[0], $self['known'], $group))));
+            $states = array_map(fn($b) => $this->birdStates($b[0], $group, $sex === 'male' ? 'female' : 'male'), $broods);
             $scores = [];
             foreach ($options as $i => [$a, $b]) {
                 $score = $fromParent($sireR, 'male', $a) * $fromParent($damR, 'female', $b)
@@ -4814,15 +4899,11 @@ class GeneticsCalculator
                 $gametes = $gam($a, $b);
                 // 相手は1羽なので、相手の並べ方（と羽色の読み方）は、その相手との子みなに共通: 並べ方を1つに決めて子の尤度の積を取り、最後に重みで足す
                 // （以前は子1羽ごとに相手の並べ方を平均し直していて、両親とも相が不明だと、子が増えても確率が正しく動かなかった: 正 96.9% が 86.0%）
-                foreach ($broods as [$mate, $young]) {
+                foreach ($broods as $n => [, $young]) {
                     $sum = 0.0;
-                    foreach ($this->mateStates($mate, $group, $sex) as [$share, $mateGametes]) {
-                        $product = $share;
-                        foreach ($young as $readings) {
-                            $like = $this->chickLikelihood($gametes, $readings, $mate, $mateGametes, $group, $self['known']);
-                            if ($like !== null) $product *= $like;
-                        }
-                        $sum += $product;
+                    foreach ($states[$n] as [$share, $mateGametes]) {
+                        foreach ($young as $readings) $share *= $this->chickLikelihood($gametes, $readings, $mateGametes, $group, $self['known']);
+                        $sum += $share;
                     }
                     $score *= $sum;
                 }
@@ -4842,58 +4923,78 @@ class GeneticsCalculator
         return $out;
     }
 
-    /** 相の照合に使う座位: 子（$chick）でもこの個体（$own）でも既知の、その組の座位 */
-    private function sharedLoci(array $chick, array $own, string $group): array
+    /** 相の照合に使う座位: この個体（$own）で既知で、子（$chick）のありうる遺伝子型が絞れている、その組の座位 */
+    private function seenIn(array $chick, array $own, string $group): array
     {
-        return array_values(array_filter(AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], fn($l) => $chick['known'][$l] && $own[$l]));
+        return array_values(array_filter(AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], fn($l) => $chick['can'][$l] !== null && $own[$l]));
     }
 
-    /** 相手の、ありうる読み方と並べ方ごとの [重み, 配偶子の分布]。相手の記録が無ければ [[1, null]] */
-    private function mateStates(?array $mate, string $group, string $sex): array
+    /**
+     * 個体（相手・親）の、ありうる遺伝子型と並べ方ごとの [重み, 配偶子の分布]。分からない座位は、ありうるアレルの並び（染色体ごと）をどれも同じ重みで並べる。
+     * $rec が null（記録が無い）なら、どの座位も分からない個体
+     */
+    private function birdStates(?array $rec, string $group, string $sex): array
     {
-        if ($mate === null) return [[1.0, null]];
-        if ($group === 'Z_linked' && $sex === 'male') return [[1.0, [GametesGenerator::haplotypeKey($mate['options'][$group][0][0]) => 1.0]]];   // メスの Z は1本だけ
+        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
+        $one = $group === 'Z_linked' && $sex === 'female';   // メスの Z は1本だけ
+        $blank = array_map(fn($l) => AgapornisLoci::wildAllele($l), array_combine($loci, $loci));
         $out = [];
-        foreach ($mate['readings'] as [$w, $p]) {
-            foreach ($p[$group] as [$h1, $h2, $share]) $out[] = [$w * $share, $this->linkedGameteMix($group, [[$h1, $h2, 1.0]])];
+        foreach ($rec === null ? [[1.0, [$group => [[$blank, $one ? null : $blank, 1.0]]]]] : $rec['readings'] as [$w, $p]) {
+            foreach ($p[$group] as [$h1, $h2, $share]) {
+                $rows = [[$h1, $h2]];
+                foreach ($loci as $l) {
+                    if ($rec !== null && $rec['known'][$l]) continue;
+                    $next = [];
+                    foreach ($this->allelePairs($l, $sex, $rec['can'][$l] ?? null) as [$a, $b]) {
+                        foreach ($rows as [$x, $y]) $next[] = [[$l => $a] + $x, $y === null ? null : [$l => $b] + $y];
+                    }
+                    $rows = $next;
+                }
+                foreach ($rows as [$x, $y]) {
+                    $out[] = [$w * $share / count($rows), $y === null ? [GametesGenerator::haplotypeKey(array_merge($blank, $x)) => 1.0] : $this->linkedGameteMix($group, [[array_merge($blank, $x), array_merge($blank, $y), 1.0]])];
+                }
+            }
         }
         return $out;
     }
 
-    /** 子1羽の記録ができる確率（この個体の配偶子 $gametes と、並べ方を1つに決めた相手の配偶子から）。照合できる座位が無ければ null */
-    private function chickLikelihood(array $gametes, array $readings, ?array $mate, ?array $mateGametes, string $group, array $own): ?float
+    /** 座位の、2本の染色体に載るアレルの並び（メスの伴性は1本）。$can は、ありうる遺伝子型（アレルを並べ替えた組。null はどれでも） */
+    private function allelePairs(string $locus, string $sex, ?array $can): array
     {
-        $used = false;
+        $out = [];
+        foreach (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'] as $value => $info) {
+            if (!in_array((string)$value, AgapornisLoci::canonicalGenotypes($locus)[$sex], true)) continue;
+            [$a, $b] = [$info['alleles'][0], $info['alleles'][1] ?? null];
+            if ($can !== null && !isset($can[self::pairKey($a, $b)])) continue;
+            $out[] = [$a, $b];
+            if ($b !== null && $a !== $b) $out[] = [$b, $a];
+        }
+        return $out;
+    }
+
+    /** アレルの組の、並びによらない鍵 */
+    private static function pairKey(string $a, ?string $b): string
+    {
+        return $b === null ? $a : (strcmp($a, $b) <= 0 ? "$a|$b" : "$b|$a");
+    }
+
+    /** 子1羽の記録ができる確率（この個体の配偶子 $gametes と、遺伝子型と並べ方を1つに決めた相手の配偶子から） */
+    private function chickLikelihood(array $gametes, array $readings, array $mateGametes, string $group, array $own): float
+    {
         $like = 0.0;
         $weight = 1.0 / count($readings);
         foreach ($readings as [$chick, $chickSex]) {
-            $known = $this->sharedLoci($chick, $own, $group);
-            if (!$known) { $like += $weight; continue; }
-            $used = true;
+            $seen = $this->seenIn($chick, $own, $group);
             $daughter = $group === 'Z_linked' && $chickSex === 'female';   // 娘は父の Z をそのまま受け取る
             foreach ($gametes as $key => $w) {
                 $h = GametesGenerator::keyToHaplotype($key);
-                if ($daughter) {
-                    if ($this->hapAgree($h, $chick['options'][$group][0][0], $known)) $like += $weight * $w;
-                    continue;
-                }
-                foreach ($mateGametes ?? ['' => 1.0] as $mateKey => $mateWeight) {
-                    $m = $mateGametes === null ? [] : GametesGenerator::keyToHaplotype($mateKey);
-                    $fits = true;
-                    foreach ($known as $l) {
-                        $pair = $chick['alleles'][$l];
-                        if ($mate !== null && $mate['known'][$l]) {
-                            $got = [$h[$l], $m[$l]]; sort($got); sort($pair);
-                            $fits = $fits && $got === $pair;
-                        } else {
-                            $fits = $fits && in_array($h[$l], $pair, true);   // 相手の側が分からない座位は、この個体から来うるかだけを見る
-                        }
-                    }
-                    if ($fits) $like += $weight * $w * $mateWeight;
+                foreach ($daughter ? ['' => 1.0] : $mateGametes as $mateKey => $mateWeight) {
+                    $m = $daughter ? [] : GametesGenerator::keyToHaplotype($mateKey);
+                    if (!array_filter($seen, fn($l) => !isset($chick['can'][$l][self::pairKey($h[$l], $m[$l] ?? null)]))) $like += $weight * $w * $mateWeight;
                 }
             }
         }
-        return $used ? $like : null;
+        return $like;
     }
 
     /** 2つのハプロタイプが、指定した座位でみな同じか */
@@ -4905,7 +5006,7 @@ class GeneticsCalculator
 
     /**
      * 相の推定に使う形で記録を読む。値は交配計算と同じ resolveParent で読み（「不明」の座位は羽色どおり）、
-     * どの座位が既知かを別に持つ: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、一覧があれば一覧に無い座位、
+     * どの座位が既知かと、ありうる遺伝子型（can）を別に持つ。既知なのは: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、一覧があれば一覧に無い座位、
      * 一覧の無い記録なら野生型でない値。
      * 読めない記録（羽色も遺伝子型も無いなど）は null。
      */
@@ -4922,7 +5023,8 @@ class GeneticsCalculator
         $data = AgapornisLoci::genotypeData();
         $list = $geno[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
         $inoShown = in_array($r['loci'][self::LOCUS_FIELDS['ino']], $data['colorName']['inoGenotypes'], true);
-        $known = []; $alleles = [];
+        $known = []; $can = [];
+        $looked = (string)($ph['baseColor'] ?? '') !== '';
         $groupOf = [];
         foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) foreach ($cfg['loci'] as $l) $groupOf[$l] = $group;
         // 羽色が2通りに読める記録（ダーク1因子とバイオレット1因子のグリーンなど）は、読み方ごとの親を重みつきで持つ
@@ -4943,26 +5045,24 @@ class GeneticsCalculator
             // 読み方によって遺伝子型が違う座位は、見た目からも記録からも決まらない
             $agree = count(array_unique(array_map(fn($x) => $valueIn($x[1], $locus), $readings))) === 1;
             $info = $data['loci'][$locus]['genotypes'][$value];
-            $alleles[$locus] = count($info['alleles']) === 1 ? [$info['alleles'][0], $info['alleles'][0]] : $info['alleles'];
-            // 見た目で遺伝子型が1つに決まる座位（同じ見た目の遺伝子型が他に無く、INO に隠されない）は、記録が何であれ既知
+            $hidden = $inoShown && in_array($locus, $data['colorKey']['hiddenByIno'], true);
+            // 見た目で遺伝子型が1つに決まる座位（羽色の記録があり、同じ見た目の遺伝子型が他に無く、INO に隠されない）は、記録が何であれ既知
             $sameLooks = [];
             foreach ($data['loci'][$locus]['genotypes'] as $other) {
                 if (count($other['alleles']) === count($info['alleles']) && $other['phenoForm'] === $info['phenoForm']) $sameLooks[$other['canonical']] = true;
             }
-            $byLooks = count($sameLooks) === 1 && !($inoShown && in_array($locus, $data['colorKey']['hiddenByIno'], true));
+            $byLooks = $looked && count($sameLooks) === 1 && !$hidden;
             $known[$locus] = $agree && ($byLooks || (is_array($list) ? !in_array($locus, $list, true) : empty($info['wild'])));
+            // ありうる遺伝子型: 既知ならその値だけ。分からなければ、読み方のどれかと同じ見た目になるもの。羽色の記録が無い・INO に隠れる座位は、どれでもよい（null）
+            $can[$locus] = null;
+            if (!$known[$locus] && (!$looked || $hidden)) continue;
+            $forms = array_map(fn($x) => $data['loci'][$locus]['genotypes'][$valueIn($x[1], $locus)]['phenoForm'], $readings);
+            foreach ($data['loci'][$locus]['genotypes'] as $other) {
+                if (count($other['alleles']) !== count($info['alleles'])) continue;
+                if ($known[$locus] ? $other['canonical'] === $info['canonical'] : in_array($other['phenoForm'], $forms, true)) $can[$locus][self::pairKey($other['alleles'][0], $other['alleles'][1] ?? null)] = true;
+            }
         }
-        return ['options' => $r, 'readings' => $readings, 'known' => $known, 'alleles' => $alleles];
-    }
-
-    /** 記録の配偶子分布（連鎖する組）。羽色の読み方が複数あれば、読み方の重みで平均する */
-    private function recordGameteMix(array $rec, string $group): array
-    {
-        $out = [];
-        foreach ($rec['readings'] as [$w, $p]) {
-            foreach ($this->linkedGameteMix($group, $p[$group]) as $k => $v) $out[$k] = ($out[$k] ?? 0) + $w * $v;
-        }
-        return $out;
+        return ['options' => $r, 'readings' => $readings, 'known' => $known, 'can' => $can];
     }
 
     /**
@@ -5134,7 +5234,9 @@ class PathFinder
             }
         }
         $scenario = $this->generateBreedingScenario($genotype, $steps, $targetKey, $plan);
-        $scenario = $this->addFinalCautions($this->addLookalikeCautions($scenario), $genotype);
+        $told = $plan === null ? null : $this->describeChain($plan['trace'], $targetKey);
+        if ($told !== null) $scenario = $this->nameCarriers($scenario, $told);
+        $scenario = $this->addFinalCautions($this->addLookalikeCautions($scenario), $genotype, $told);
 
         return [
             // 実際の交配計算による計画の検算と、順番・雌雄の割り当ての比較（$evaluate のときだけ）
@@ -5159,6 +5261,7 @@ class PathFinder
     {
         $steps = [];
         $priority = ['parblue', 'dark', 'violet', 'pied_dom', 'pied_rec', 'dilute', 'edged', 'orangeface', 'pale_headed', 'fallow_pale', 'fallow_bronze', 'opaline', 'cinnamon', 'ino'];
+        $priority = array_unique(array_merge($priority, array_keys(AgapornisLoci::LOCI)));   // 並びの表に無い座位も落とさない
         
         foreach ($priority as $locus) {
             if (!isset($genotype[$locus])) continue;
@@ -5253,27 +5356,36 @@ class PathFinder
         }
     }
     
-    private function getAlleleColorKey(string $locus, string $allele): string
+    /**
+     * 変異を手に入れるときの始祖の色で、その遺伝子型どおりの色にしないもの。
+     *   violet: バイオレットグリーンはダークグリーンと見分けにくいので、アクアの個体で書く
+     *   pale_headed: 1因子の目標も2因子の親から始める（2因子 × 野生型の子はみな1因子）
+     */
+    private const FOUNDER_COLOURS = ['violet' => 'violet_aqua', 'pale_headed' => 'paleheaded_green'];
+
+    /** 座位の変異だけを表現する色のキー。COLOR_DEFINITIONS から引く（座位や色を足しても、グリーンの親から始める計画にならない） */
+    private function getAlleleColorKey(string $locus, string $genotype): string
     {
-        $colorKeys = [
-            'parblue' => ['aqaq' => 'aqua', 'tqtq' => 'turquoise', 'tqaq' => 'seagreen'],
-            'ino' => ['inoino' => 'lutino', 'inoW' => 'lutino', 'pldpld' => 'pallid_green', 'pldW' => 'pallid_green'],
-            'opaline' => ['opop' => 'opaline_green', 'opW' => 'opaline_green'],
-            'cinnamon' => ['cincin' => 'cinnamon_green', 'cinW' => 'cinnamon_green'],
-            'dark' => ['Dd' => 'darkgreen', 'DD' => 'olive'],
-            'violet' => ['Vv' => 'violet_aqua', 'VV' => 'violet_aqua'],
-            'pied_dom' => ['Pi+' => 'pied_dom_green', 'PiPi' => 'pied_dom_green'],
-            'pied_rec' => ['pipi' => 'pied_rec_green'],
-            'dilute' => ['dildil' => 'dilute_green'],
-            'edged' => ['eded' => 'edged_green', 'EdEd' => 'edged_green'],
-            'orangeface' => ['ofof' => 'orangefaced_green'],
-            // 1因子（+ph）の目標も、2因子の親から始める（2因子 × 野生型の子はみな1因子）。以前は +ph が無く、グリーンの親から始めて目標が出なかった
-            'pale_headed' => ['phph' => 'paleheaded_green', '+ph' => 'paleheaded_green'],
-            'fallow_pale' => ['flpflp' => 'fallow_pale_green'],
-            'fallow_bronze' => ['flbflb' => 'fallow_bronze_green'],
-        ];
-        
-        return $colorKeys[$locus][$allele] ?? 'green';
+        if (isset(self::FOUNDER_COLOURS[$locus])) return self::FOUNDER_COLOURS[$locus];
+        $wild = fn(string $l) => AgapornisLoci::wildAllele($l);
+        // 変異アレルの数と種類。伴性のヘミ接合（inoW）はホモと同じ見た目
+        $mutants = function (string $l, string $g) use ($wild): array {
+            $a = AgapornisLoci::splitGenotype($l, $g) ?? [];
+            if (count($a) === 1 || ($a[1] ?? '') === 'W') $a = [$a[0], $a[0]];
+            $a = array_values(array_diff($a, [$wild($l)]));
+            sort($a);
+            return $a;
+        };
+        $want = $mutants($locus, $genotype); $near = null;
+        foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+            $has = [];
+            foreach ($def['genotype'] ?? [] as $l => $g) if ($m = $mutants($l, $g)) $has[$l] = $m;
+            if (array_keys($has) !== [$locus]) continue;
+            if ($has[$locus] === $want) return (string)$key;
+            if ($near === null && array_unique($has[$locus]) === array_unique($want)) $near = (string)$key;   // 完全優性は、1因子と2因子が同じ色
+        }
+        if ($near === null) throw new LogicException("no colour expresses only $locus $genotype");
+        return $near;
     }
     
     private function generateWarnings(array $genotype, array $colorDef): array
@@ -5495,7 +5607,7 @@ class PathFinder
             // バイオレットアクアどうし（子はみなアクア系で目標は 0%）を勧めていた）
             $targetDef = AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [];
             $wild = AgapornisLoci::wildAllele($gene['locus']);
-            $sfKey = 'sf_individual';   // 1因子の色が定義に無いとき（ペールヘッド）は「SF 個体」とだけ示す
+            $sfKey = 'sf_individual';   // 1因子の色が定義に無いときは「SF 個体」とだけ示す
             foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
                 $g = $def['genotype'];
                 $alleles = AgapornisLoci::splitGenotype($gene['locus'], (string)($g[$gene['locus']] ?? '')) ?? [];
@@ -5526,7 +5638,9 @@ class PathFinder
                 'summary_params' => ['target' => $targetKey],
             ];
         } else {
-            // Dd/Vvでよい場合: 1世代
+            // Dd/Vvでよい場合: 1世代。始祖が2因子（ペールヘッド）なら、野生型との子はみな1因子
+            $starter = AgapornisLoci::splitGenotype($gene['locus'], AgapornisLoci::COLOR_DEFINITIONS[$gene['colorKey']]['genotype'][$gene['locus']]);
+            $factors = count(array_diff($starter, [AgapornisLoci::wildAllele($gene['locus'])]));
             return [
                 'totalGenerations' => 1,
                 'phases' => [
@@ -5538,7 +5652,7 @@ class PathFinder
                                 'male_key' => $gene['colorKey'],
                                 'female_key' => $partner,
                                 'result_key' => 'pf_scenario_simple_result',
-                                'result_params' => ['target' => $targetKey, 'prob' => '50'],
+                                'result_params' => ['target' => $targetKey, 'prob' => (string)(50 * $factors)],
                             ]
                         ],
                     ],
@@ -5567,29 +5681,96 @@ class PathFinder
                     $cautions[] = ['key' => 'pf_caution_lookalike', 'params' => ['bird' => $colour,
                         'value' => implode(' ', $look[0]), 'to' => implode(' ', $look[1])]];
                 }
-                if ($cautions) $scenario['phases'][$pi]['pairings'][$qi]['cautions'] = $cautions;
+                if ($cautions) $scenario['phases'][$pi]['pairings'][$qi]['cautions'] = array_merge($pairing['cautions'] ?? [], $cautions);
             }
         }
         return $scenario;
     }
 
     /**
+     * 検算した鎖（交配ごとの親）を、人に見せる形で読む。前の世代の子を親に使う交配ごとに:
+     *   parents: 使う子（性別 → genes: 目標のうち持つ変異と遺伝子型、alleles: 座位 → アレル、share: その性別の子のうちの割合、alike: 見た目が同じ子のうちの割合）
+     *   early: 前の世代の交配から、もう目標の色が出る確率
+     * @return array [交配の番号（0 から）=> ['parents' => ..., 'early' => ...]]
+     */
+    private function describeChain(array $trace, string $targetKey): array
+    {
+        $calc = new GeneticsCalculator();
+        $target = AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'];
+        $out = [];
+        for ($i = 1; $i < count($trace); $i++) {
+            $brood = $this->simulateCross($trace[$i - 1]['male'], $trace[$i - 1]['female']);
+            $parents = [];
+            foreach (['male', 'female'] as $sex) {
+                $looks = []; $mine = null;
+                foreach ($brood['genotype'] as $row) {
+                    if ($row['sex'] !== $sex) continue;
+                    $g = $calc->convertToGenotypeArrayV7($row['genotype'], $sex);
+                    $look = AgapornisLoci::resolveColor($g)['ja'] ?? '';
+                    $looks[$look] = ($looks[$look] ?? 0) + $row['probability'];
+                    if ($this->offspringAsParent($row['genotype'], $sex) === $trace[$i][$sex]) $mine = [$g, $look, $row['probability']];
+                }
+                if ($mine === null) continue;   // 新しく入れる個体（前の世代の子ではない）
+                [$g, $look, $p] = $mine;
+                $genes = []; $alleles = [];
+                foreach ($target as $locus => $want) {
+                    $value = AgapornisLoci::canonicalGenotype($locus, (string)$g[$locus]) ?? (string)$g[$locus];
+                    $alleles[$locus] = AgapornisLoci::splitGenotype($locus, $value) ?? [];
+                    $need = array_diff(AgapornisLoci::splitGenotype($locus, (string)$want) ?? [], [AgapornisLoci::wildAllele($locus)]);
+                    if (array_intersect($need, $alleles[$locus])) $genes[] = strtoupper($locus) . ' ' . $value;
+                }
+                $parents[$sex] = ['genes' => $genes, 'alleles' => $alleles, 'share' => $p / 0.5, 'alike' => $p / $looks[$look]];
+            }
+            $out[$i] = ['parents' => $parents, 'early' => array_sum(array_map(fn($row) => $row['colorKey'] === $targetKey ? $row['probability'] : 0.0, $brood['phenotype']))];
+        }
+        return $out;
+    }
+
+    /**
+     * 計画の組に、検算で使った親を書く: 持つ変異（最後の組は「全部」と書かず、オス・メスのそれぞれ）、見た目が同じ子のうち何%がその遺伝子型か、
+     * 途中の組からもう目標が出ること。以前は、最後の組を「全必要遺伝子を保有」と書きながら、確率は別の遺伝子型の親で計算していた
+     */
+    private function nameCarriers(array $scenario, array $told): array
+    {
+        $percent = fn(float $p) => GeneticsCalculator::displayPercent(100 * $p);
+        foreach ($told as $i => $row) {
+            if ($i === count($told)) unset($scenario['phases'][$i]['description_key'], $scenario['phases'][$i]['description_params']);   // 「全ての遺伝子を持つ個体同士」とは限らない
+            $pairing = &$scenario['phases'][$i]['pairings'][0];
+            $shares = [];
+            foreach ($row['parents'] as $sex => $p) {
+                $pairing[$sex . '_note_key'] = 'pf_carrying_genes';
+                $pairing[$sex . '_note_params'] = ['genes' => implode(' + ', $p['genes'])];
+                if ($i === count($told)) $pairing[$sex . '_key'] = 'prev_gen_carrier';
+                if ($p['alike'] < 1 - 1e-9) $shares[] = ($sex === 'male' ? '♂' : '♀') . ' ' . $percent($p['alike']) . '%';
+            }
+            if ($shares) $pairing['cautions'][] = ['key' => 'pf_caution_alike', 'params' => ['shares' => implode(' / ', $shares)]];
+            unset($pairing);
+            if ($row['early'] > 0) $scenario['phases'][$i - 1]['pairings'][0]['cautions'][] = ['key' => 'pf_note_early', 'params' => ['p' => $percent($row['early'])], 'info' => true];
+        }
+        return $scenario;
+    }
+
+    /**
      * 最後の世代の組に付ける注意。
-     *   兄妹: 手順どおりに1つの系統だけで進めると、最後は全兄弟の交配になる（F は HEALTH_RULES の critical で、健康評価では繁殖禁止）
+     *   兄妹: 手順どおりに1つの系統だけで進めると、最後は全兄弟の交配になる（F は血縁の計算から。健康評価では繁殖禁止）
      *   2つの違う変異アレルを要る座位（シーグリーン）: 前の世代の子は、どちらか1つだけを持つ。同じ側どうしの組からは目標が出ず、見た目では見分けられない
      */
-    private function addFinalCautions(array $scenario, array $genotype): array
+    private function addFinalCautions(array $scenario, array $genotype, ?array $told = null): array
     {
         if (!isset($scenario['lineage_advice_key'])) return $scenario;
         $notes = [];
+        // 検算で選んだ最後の組の親が、その座位で持つアレル。どちらかが2種類とも持つ（目標と同じ見た目の）組では、別々の系統の注意は当たらない
+        $last = $told === null ? null : end($told)['parents'];
+        $both = fn(string $locus): bool => $last !== null && (bool)array_filter($last, fn($p) => count(array_diff($p['alleles'][$locus], [AgapornisLoci::wildAllele($locus)])) > 1);
         foreach ($genotype as $locus => $value) {
             if (!isset(AgapornisLoci::LOCI[$locus]) || !empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue;
             $alleles = AgapornisLoci::splitGenotype($locus, (string)$value) ?? [];
-            if (count($alleles) !== 2 || $alleles[0] === $alleles[1] || in_array(AgapornisLoci::wildAllele($locus), $alleles, true)) continue;
+            if (count($alleles) !== 2 || $alleles[0] === $alleles[1] || in_array(AgapornisLoci::wildAllele($locus), $alleles, true) || $both($locus)) continue;
             $colour = fn(string $x) => $this->getAlleleColorKey($locus, $x . $x);
             $notes[] = ['key' => 'pf_caution_two_alleles', 'params' => ['a' => $alleles[0], 'b' => $alleles[1], 'color_a' => $colour($alleles[0]), 'color_b' => $colour($alleles[1])]];
         }
-        $notes[] = ['key' => 'pf_caution_siblings', 'params' => ['f' => (string)(100 * AgapornisLoci::HEALTH_RULES['inbreeding']['critical'])]];
+        $f = (new PairEvaluator([]))->offspringInbreeding(['(sire)', '(dam)'], ['(sire)', '(dam)']);   // 血縁の無い両親の、兄妹どうしの子
+        $notes[] = ['key' => 'pf_caution_siblings', 'params' => ['f' => (string)round(100 * $f, 2)]];
         $last = count($scenario['phases']) - 1;
         foreach ($scenario['phases'][$last]['pairings'] as $qi => $pairing) $scenario['phases'][$last]['pairings'][$qi]['cautions'] = array_merge($pairing['cautions'] ?? [], $notes);
         return $scenario;
@@ -6297,16 +6478,10 @@ public function estimate(string $sex, string $baseColor, string $eyeColor, strin
         
         // 伴性遺伝子のヘミ接合変換（メスの場合）
         if ($isFemale) {
-            $sexLinkedLoci = ['ino', 'opaline', 'cinnamon'];
-            foreach ($sexLinkedLoci as $locus) {
-                if (isset($genotype[$locus])) {
-                    $val = $genotype[$locus];
-                    // ホモ → ヘミ変換
-                    if ($val === 'inoino') $genotype[$locus] = 'inoW';
-                    elseif ($val === 'pldpld') $genotype[$locus] = 'pldW';
-                    elseif ($val === 'opop') $genotype[$locus] = 'opW';
-                    elseif ($val === 'cincin') $genotype[$locus] = 'cinW';
-                }
+            foreach ($genotype as $locus => $val) {
+                if (empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue;
+                $alleles = AgapornisLoci::splitGenotype($locus, $val);   // ホモの表記 → ヘミ接合（アレルは座位の表から読む）
+                if (count($alleles) === 2 && $alleles[0] === $alleles[1]) $genotype[$locus] = $alleles[0] . 'W';
             }
         }
         
@@ -6729,20 +6904,45 @@ final class PairEvaluator
     /**
      * 記録を座位ごとの遺伝子型（正規の表記）にそろえる。「不明」の座位は、交配計算と同じく羽色のとおりに読む
      * （見た目から1つに確定する遺伝子型、無ければ羽色の名前の遺伝子型）。羽色に出ていない座位は野生型（確かめていない変異に、健康の注意を出さない）。
-     * 以前は、羽色だけで登録したパリッドどうしを、繁殖計画は「上限を超える」、健康評価の画面は「問題なし」と判定していた
+     * 以前は、羽色だけで登録したパリッドどうしを、繁殖計画は「上限を超える」、健康評価の画面は「問題なし」と判定していた。
+     * 遺伝子型が何も書かれていない記録（羽色だけの家系図の個体や JSON）も、全座位が「不明」の記録として同じに読む
      */
     public static function genotypeOf(array $bird): array
     {
-        $raw = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
-        $sex = ($bird['sex'] ?? '') === 'female' ? 'female' : 'male';
-        $unknown = is_array($raw[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null) ? $raw[AgapornisLoci::RECORD_UNKNOWN_LOCI] : [];
-        $seen = $unknown ? self::sureLoci($bird, $sex) + (AgapornisLoci::genotypeData()['byColor'][(string)($bird['observed']['baseColor'] ?? '')][$sex] ?? []) : [];
+        $sex = self::sexOf($bird);
+        $unknown = self::unknownLoci($bird);
+        $seen = $unknown ? self::seenLoci($bird, $sex) : [];
         $out = [];
         foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
-            $value = in_array($locus, $unknown, true) ? ($seen[$locus] ?? null) : GeneticsCalculator::recordLocusGenotype($raw, $locus, $sex);
+            $value = in_array($locus, $unknown, true) ? ($seen[$locus] ?? null) : GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locus, $sex);
             $out[$locus] = $value ?? AgapornisLoci::wildGenotype($locus, $sex);
         }
         return $out;
+    }
+
+    private static function sexOf(array $bird): string
+    {
+        return ($bird['sex'] ?? '') === 'female' ? 'female' : 'male';
+    }
+
+    /**
+     * 遺伝子型が分からない座位。「不明」の一覧がある記録では、一覧の座位と、値の書かれていない座位。値が1つも無い記録では、全座位。
+     * 一覧の無い記録（値はある）では、書かれていない座位を交配計算と同じく野生型と読むので、入れない
+     */
+    public static function unknownLoci(array $bird): array
+    {
+        $raw = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
+        $list = $raw[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        $empty = array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => GeneticsCalculator::recordLocusGenotype($raw, $l, self::sexOf($bird)) === null));
+        if (!is_array($list)) return count($empty) === count(AgapornisLoci::LOCI) ? $empty : [];
+        return array_values(array_unique(array_merge(array_intersect(array_keys(AgapornisLoci::LOCI), $list), $empty)));
+    }
+
+    /** 羽色から読める座位 [座位 => 遺伝子型]（見た目から1つに確定するもの、無ければ羽色の名前の遺伝子型） */
+    private static function seenLoci(array $bird, string $sex): array
+    {
+        $colour = is_string($bird['observed']['baseColor'] ?? null) ? $bird['observed']['baseColor'] : '';
+        return self::sureLoci($bird, $sex) + (AgapornisLoci::genotypeData()['byColor'][$colour][$sex] ?? []);
     }
 
     /** 羽色の見た目から遺伝子型が1つに確定する座位（確信度 100） [座位 => 遺伝子型] */
@@ -6785,10 +6985,41 @@ final class PairEvaluator
     /** 遺伝子型が「不明」で、羽色からも決まらない座位 */
     private static function openLoci(array $bird): array
     {
-        $list = $bird['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        $sex = ($bird['sex'] ?? '') === 'female' ? 'female' : 'male';
-        $colour = is_string($bird['observed']['baseColor'] ?? null) ? $bird['observed']['baseColor'] : '';
-        return is_array($list) ? array_values(array_diff(array_filter($list, 'is_string'), array_keys(self::sureLoci($bird, $sex) + (AgapornisLoci::genotypeData()['byColor'][$colour][$sex] ?? [])))) : [];
+        return array_values(array_diff(self::unknownLoci($bird), array_keys(self::seenLoci($bird, self::sexOf($bird)))));
+    }
+
+    /**
+     * 「不明」の座位のうち、登録済みの両親の記録と自分の見た目から、系統の変異を必ず持つと決まる系統 [系統 => true]。
+     * 例: 母がルチノーの、緑のオスは、INO を必ず1本持つ。記録に無い親・親の側も「不明」の座位は、どの遺伝子型もありうるものとする
+     */
+    private function certainLineages(array $bird): array
+    {
+        $open = self::openLoci($bird);
+        $out = [];
+        if (!$open) return $out;
+        $sex = self::sexOf($bird);
+        $id = self::id($bird['id'] ?? null);
+        $line = self::pedigree(isset($bird['pedigree']) || $id === null ? $bird : ($this->lookup($id) ?? $bird));
+        $own = self::genotypeOf($bird);
+        foreach (AgapornisLoci::HEALTH_RULES['lineages'] as $key => $rule) {
+            foreach ($rule['genes'] as $locus => $alleles) {
+                if (!in_array($locus, $open, true)) continue;
+                $info = AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'];
+                $can = [];
+                foreach (self::SIDES as $side) {
+                    $parentSex = $side === 'sire' ? 'male' : 'female';
+                    $parent = isset($line[$side]) ? $this->lookup($line[$side]) : null;
+                    $known = $parent !== null && ($parent['sex'] ?? '') === $parentSex && !in_array($locus, self::openLoci($parent), true);
+                    $can[] = $known ? [self::genotypeOf($parent)[$locus]] : AgapornisLoci::canonicalGenotypes($locus)[$parentSex];
+                }
+                $young = [];
+                foreach ($can[0] as $m) foreach ($can[1] as $f) $young += array_filter(GeneticsCalculator::crossTable()[$locus][$m][$f][$sex]);
+                // 自分の見た目と合うものだけを残す
+                $young = array_filter(array_keys($young), fn($g) => $info[$g]['phenoForm'] === $info[$own[$locus]]['phenoForm']);
+                if ($young && !array_filter($young, fn($g) => !array_intersect($info[$g]['mutant'], $alleles))) $out[$key] = true;
+            }
+        }
+        return $out;
     }
 
     /** 「不明」の座位に変異があったときにだけ当てはまる、健康の注意（judge の項目） */
@@ -6801,6 +7032,7 @@ final class PairEvaluator
                 foreach ($rules['lineages'] as $key => $rule) if (isset($rule['genes'][$l])) $t['lineages'][$key] = true;
                 if ($l === $rules['doubleFactor']['locus']) $t['doubleFactor'] = true;
             }
+            $t['runs'] = $this->runsFor($bird, $t['lineages']);   // 持つとみなした系統の、続けがけの世代数も数え直す
             return $t;
         };
         $items = fn(array $h): array => array_merge($h['blocks'], $h['warnings']);
@@ -6815,7 +7047,8 @@ final class PairEvaluator
     /**
      * 同じ系統（INO・パリッド・ファロー）を両親とも持つ組が、この個体まで何世代続いたか [系統 => 世代数]。登録済みの両親の記録から数える
      * （両親のどちらかが登録に無い・その系統を持たないなら 0）。血縁が無くても数える。以前は手で入れた「近親世代数」だけを見ていて、
-     * 血縁の無いルチノーどうしを何世代続けても「安全」と出た
+     * 血縁の無いルチノーどうしを何世代続けても「安全」と出た。
+     * 両親に手で入れた世代数（登録に無い先祖の分）も引き継ぐ。以前は引き継がず、上限を超えた系統が、子の代で許可に戻った
      */
     private function runsOf(array $bird): array
     {
@@ -6825,22 +7058,37 @@ final class PairEvaluator
             if (isset($this->runs[self::key($id)])) return $this->runs[self::key($id)];
             $this->runs[self::key($id)] = $none;   // 血統の循環は、ここで打ち切る
         }
-        $line = self::pedigree(isset($bird['pedigree']) || $id === null ? $bird : ($this->lookup($id) ?? $bird));
-        $parents = array_filter(array_map(fn($side) => isset($line[$side]) ? $this->lookup($line[$side]) : null, self::SIDES));
-        $out = $none;
-        if (count($parents) === count(self::SIDES)) {
-            $traits = array_map(fn($p) => $this->traits($p), array_values($parents));
-            $own = self::healthTraits($bird)['lineages'];
-            foreach ($none as $key => $_) if ($own[$key] && $traits[0]['lineages'][$key] && $traits[1]['lineages'][$key]) $out[$key] = 1 + max($traits[0]['runs'][$key], $traits[1]['runs'][$key]);
-        }
+        $out = $this->runsFor($bird, $this->certainLineages($bird) + self::healthTraits($bird)['lineages']);
         if ($id !== null) $this->runs[self::key($id)] = $out;
         return $out;
     }
 
-    /** healthTraits に、血統から数えた続けがけの世代数（runs）を足したもの */
+    /** 個体が $own の系統（[系統 => 持つか]）を持つとしたときの、続けがけの世代数 [系統 => 世代数] */
+    private function runsFor(array $bird, array $own): array
+    {
+        $id = self::id($bird['id'] ?? null);
+        $line = self::pedigree(isset($bird['pedigree']) || $id === null ? $bird : ($this->lookup($id) ?? $bird));
+        $parents = array_filter(array_map(fn($side) => isset($line[$side]) ? $this->lookup($line[$side]) : null, self::SIDES));
+        if (count($parents) < count(self::SIDES)) return array_fill_keys(array_keys(AgapornisLoci::HEALTH_RULES['lineages']), 0);
+        return self::childRuns($this->traits($parents[0]), $this->traits($parents[1]), $own);
+    }
+
+    /** 父と母（traits の結果）の子が $own の系統を持つとしたときの、続けがけの世代数 [系統 => 世代数] */
+    public static function childRuns(array $s, array $d, array $own): array
+    {
+        $out = [];
+        foreach (array_keys(AgapornisLoci::HEALTH_RULES['lineages']) as $key) {
+            $out[$key] = !empty($own[$key]) && $s['lineages'][$key] && $d['lineages'][$key] ? 1 + max($s['runs'][$key], $d['runs'][$key], $s['gen'], $d['gen']) : 0;
+        }
+        return $out;
+    }
+
+    /** healthTraits に、両親の記録から必ず持つと決まる系統と、血統から数えた続けがけの世代数（runs）を足したもの */
     public function traits(array $bird): array
     {
-        return self::healthTraits($bird) + ['runs' => $this->runsOf($bird)];
+        $t = self::healthTraits($bird);
+        $t['lineages'] = $this->certainLineages($bird) + $t['lineages'];
+        return $t + ['runs' => $this->runsOf($bird)];
     }
 
     /**
@@ -7015,6 +7263,12 @@ final class BreedingPlan
     private array $kinds = [];
     /** @var array<string, array> 読み方の番号の組 → 子の確率 */
     private array $byKind = [];
+    /** @var array<int, array> 組の子の、1つの座位での遺伝子型の出方 [息子の遺伝子型, 娘の遺伝子型] */
+    private array $kids = [];
+    /** @var array<string, int> 座位と、親の読み方の組 → kids の番号 */
+    private array $kidsId = [];
+    /** @var array<string, array> 座位 → 出方の番号の組 → 目標が出るか（reachAt） */
+    private array $reach = [];
     /** 条件に合う組の数（出すのは先頭の数組だけ） */
     private int $candidates = 0;
 
@@ -7045,8 +7299,8 @@ final class BreedingPlan
         $genotype = is_array($b['genotype'] ?? null) ? $b['genotype'] : [];
         $loci = AgapornisLoci::genotypeData()['loci'];
         $list = $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        $unknown = is_array($list) ? array_values(array_filter(array_keys($loci), fn($l) => in_array($l, $list, true) || GeneticsCalculator::recordLocusGenotype($genotype, $l) === null)) : [];
-        $record = $genotype ? $calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex) : null;
+        $unknown = PairEvaluator::unknownLoci($b);
+        $record = $genotype || ($b['observed']['baseColor'] ?? '') !== '' ? $calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex) : null;
         if ($record === null) {
             // 羽色の無い記録・壊れた記録: 読める座位だけを使い、残りは野生型と仮定したことを結果に添える
             $unknown = array_values(array_filter(array_keys($loci), fn($l) => in_array($l, $unknown, true) || GeneticsCalculator::recordLocusGenotype($genotype, $l) === null));
@@ -7073,9 +7327,10 @@ final class BreedingPlan
         $unsure = array_values(array_filter($unknown, fn($l) => !isset($sure[$l])));
         $isNamed = fn($l) => (bool)array_filter($readings, fn($r) => !$loci[$l]['genotypes'][$r[1][$l]]['wild']);
         return ['id' => $b['id'], 'record' => $b, 'readings' => $readings, 'traits' => $this->pairs->traits($b), 'unrecorded' => $this->pairs->unrecorded($b),
-            'entered' => is_array($list) ? [] : array_values(array_filter(array_diff(array_keys($loci), $unsure, array_keys(PairEvaluator::sureLoci($b, $sex))), fn($l) => !$isNamed($l))),
+            'entered' => is_array($list) || count($unknown) === count($loci) ? [] : array_values(array_filter(array_diff(array_keys($loci), $unsure, array_keys(PairEvaluator::sureLoci($b, $sex))), fn($l) => !$isNamed($l))),
             'named' => array_values(array_filter($unsure, $isNamed)), 'assumed' => array_values(array_filter($unsure, fn($l) => !$isNamed($l))),
-            'score' => $this->geneScore($readings[0][1]), 'kind' => $this->kinds[serialize($readings)] ??= count($this->kinds)];
+            'score' => $this->geneScore($readings[0][1]), 'kind' => $this->kinds[serialize($readings)] ??= count($this->kinds),
+            'at' => array_map(fn($l) => implode(',', array_unique(array_column(array_column($readings, 1), $l))), array_combine(array_keys($loci), array_keys($loci)))];
     }
 
     /** 目標に要る遺伝子をどれだけ持つか（確率も近交係数も同じ組の並びを決めるだけの得点） */
@@ -7172,6 +7427,8 @@ final class BreedingPlan
      *   'pairs' => 組（1世代で出るなら最終世代、出ないなら間の世代）, 'relatedness' => 間の世代の2組の子どうしの血縁 ['kind', 'f']|null,
      *   'candidates' => 目標の子（間の世代では、要る遺伝子を持つ子）が出る組の数。出した組より多ければ、画面で省いたことを言う,
      *   'finalF' => 最終世代の近交係数|null（1番目の組の子と2番目の組の子の値。組が1つならその子どうし）, 'siblingF' => 同じ組の子どうしを掛けたときの値（大きいほう）|null,
+     *   'finalHealth' => その最終の組の健康の評価（PairEvaluator::judge の形）|null,
+     *   'finalParents' => その最終の組の [雄, 雌]。それぞれ ['pair' => 何番目の組の子か, 'carries' => その子が持つもの（pairs の carries と同じ形）]。導入が要るときは null, 'blocked' => 間の世代の組が1つも出せないとき、健康の規則と血縁で外した組の数,
      *   'unrecorded' => 出した組に、父母の記録が無い個体が居るか（居れば、近交係数は血縁が無いと仮定した値）,
      *   'sharedParents' => 出した組（間の世代では、その子どうしを掛ける2組の4羽も）に、不明な親が同じ個体かもしれない2羽が居るか,
      *   'ancestorF' => 出した組の、先祖の不明な親が同じ1羽だったときの近交係数（いちばん高いもの。健康の区切りを越える組だけ）|null]
@@ -7184,7 +7441,7 @@ final class BreedingPlan
         $chances = $this->anyChance();
         $missing = $this->missing();
         $out += ['oneGeneration' => $chances, 'combinationOnly' => !$chances && !$missing, 'missing' => $missing, 'wanted' => $this->wanted(),
-            'pairs' => [], 'candidates' => 0, 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'unrecorded' => false, 'sharedParents' => false, 'ancestorF' => null];
+            'pairs' => [], 'candidates' => 0, 'blocked' => 0, 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'finalHealth' => null, 'finalParents' => null, 'unrecorded' => false, 'sharedParents' => false, 'ancestorF' => null];
         $noted = function (array $plan): array {
             $used = array_merge(array_column($plan['pairs'], 'male'), array_column($plan['pairs'], 'female'));
             $records = array_column(array_merge($this->males, $this->females), 'record', 'id');
@@ -7308,13 +7565,137 @@ final class BreedingPlan
         return $out;
     }
 
-    /** 間の世代の組（要る遺伝子を持つ子が出やすい組と、その子どうしの血縁が最も薄くなる組） */
+    /** 間の世代の組を比べるとき、子どうしから目標が出るかを確かめる回数の上限（大きな群れで計算を止めないため。越えたら、残りは出ないものとして並べる） */
+    private const REACH_CHECKS = 1000000;
+    /** 1番目の組の候補（並びが同じ組）を試す数 */
+    private const FIRST_TRIES = 6;
+
+    /** 組の子がとりうる遺伝子型の、目標の座位 $locus での出方の番号（kids の添字）。出方が同じ組は同じ番号 */
+    private function kidsAt(string $locus, array $m, array $f): int
+    {
+        $key = $locus . '|' . $m['at'][$locus] . '|' . $f['at'][$locus];
+        if (isset($this->kidsId[$key])) return $this->kidsId[$key];
+        $out = [[], []];
+        foreach ($m['readings'] as $x) foreach ($f['readings'] as $y) {
+            $cross = GeneticsCalculator::crossTable()[$locus][$x[1][$locus]][$y[1][$locus]];
+            foreach (['male', 'female'] as $i => $sex) $out[$i] += array_filter($cross[$sex], fn($p) => $p > 0);
+        }
+        $out = array_map(function (array $g): array { $k = array_map('strval', array_keys($g)); sort($k); return $k; }, $out);
+        $id = array_search($out, $this->kids, true);
+        if ($id === false) { $id = count($this->kids); $this->kids[] = $out; }
+        return $this->kidsId[$key] = $id;
+    }
+
+    /** 組の子がとりうる遺伝子型 [座位 => [息子の遺伝子型, 娘の遺伝子型]] */
+    private function youngOf(array $m, array $f): array
+    {
+        $out = [];
+        foreach ($this->want as $locus => $_) $out[$locus] = $this->kids[$this->kidsAt($locus, $m, $f)];
+        return $out;
+    }
+
+    /** 座位 $locus の出方 $a の子と $b の子を掛けて、目標の遺伝子型が出るか。4ビット: 1 = $a の息子 × $b の娘から息子、2 = 同じく娘、4・8 = 雄と雌を逆にしたとき */
+    private function reachAt(string $locus, int $a, int $b): int
+    {
+        if (isset($this->reach[$locus][$a][$b])) return $this->reach[$locus][$a][$b];
+        $vals = $this->want[$locus]; $bits = 0;
+        foreach ([[$a, $b], [$b, $a]] as $way => [$x, $y]) {
+            foreach ($this->kids[$x][0] as $m) foreach ($this->kids[$y][1] as $f) {
+                foreach ($this->locusChance($locus, $m, $f, 'want', fn($g) => in_array($g, $vals, true)) as $sex => $p) if ($p > 0) $bits |= 1 << (2 * $way + $sex);
+            }
+        }
+        return $this->reach[$locus][$a][$b] = $bits;
+    }
+
+    /** 組 $a の子と組 $b の子（座位ごとの出方の番号）を選んで掛ければ、目標が出るか。どの座位でも立っているビット（0 = 出ない。3 と重なれば $a の息子 × $b の娘で出る） */
+    private function reaches(array $a, array $b): int
+    {
+        $bits = 15;
+        foreach ($a as $locus => $id) { $bits &= $this->reach[$locus][$id][$b[$locus]] ?? $this->reachAt($locus, (int)$id, (int)$b[$locus]); if (!$bits) return 0; }
+        return $bits;
+    }
+
+    /**
+     * 組の子に残すアレル（座位ごと）。$goals のアレルのうち、この組から出るもの。
+     * ほかの座位でも、目標に必ず要るアレル（グリーン系の目標の野生型・シーグリーンの tq と aq など）を持たない子が生まれるなら、そのアレルも挙げる
+     */
+    private function keepOf(array $r, array $birds, array $goals): array
+    {
+        $loci = AgapornisLoci::genotypeData()['loci'];
+        $young = $this->youngOf($birds[$r['male']], $birds[$r['female']]);
+        // 子の遺伝子型ごとのアレル（雄と雌）
+        $kids = fn(string $locus): array => array_map(fn($g) => $loci[$locus]['genotypes'][$g]['alleles'], array_merge(...$young[$locus]));
+        $out = [];
+        foreach ($r['carries'] as $i) $out[$goals[$i]['locus']] = ['alleles' => array_values(array_intersect($goals[$i]['alleles'], array_merge(...$kids($goals[$i]['locus']))))] + $goals[$i];
+        foreach ($this->want as $locus => $vals) {
+            if (isset($out[$locus])) continue;
+            $must = array_unique(array_intersect(...array_merge([$loci[$locus]['genotypes'][$vals[0]]['alleles']], array_map(fn($v) => $loci[$locus]['genotypes'][$v]['alleles'], $vals))));
+            $have = array_map(fn($a) => count(array_filter($kids($locus), fn($k) => in_array($a, $k, true))), $must);
+            $keep = array_values(array_filter($must, fn($a, $n) => $have[$n] > 0 && $have[$n] < count($kids($locus)), ARRAY_FILTER_USE_BOTH));
+            if ($keep) $out[$locus] = ['locus' => $locus, 'alleles' => $keep];
+        }
+        return array_values($out);
+    }
+
+    /**
+     * 1羽の目標に2種類の変異アレルが要る座位（シーグリーンの tq と aq）は、2組の子に1つずつ受け持たせる: 相手の組から出ないアレルを先に、
+     * どちらからも出るなら1組目に先のアレルを当てる。どちらも同じアレルの子ばかり残すと、目標は出ない
+     * @return array [1組目の keepOf, 2組目の keepOf]
+     */
+    private function shareAlleles(array $one, array $two): array
+    {
+        $loci = AgapornisLoci::genotypeData()['loci'];
+        foreach ($one as $i => $a) foreach ($two as $j => $b) {
+            if ($a['locus'] !== $b['locus']) continue;
+            foreach ($this->want[$a['locus']] as $v) {
+                $need = array_values(array_unique($loci[$a['locus']]['genotypes'][$v]['mutant']));
+                if (count($need) !== 2) continue 2;   // 同じアレル2本か1本で足りる遺伝子型でも目標になる座位は、分けない
+            }
+            foreach ([$need, array_reverse($need)] as [$x, $y]) {
+                if (in_array($x, $a['alleles'], true) && in_array($y, $b['alleles'], true)) { $one[$i]['alleles'] = [$x]; $two[$j]['alleles'] = [$y]; break; }
+            }
+        }
+        return [$one, $two];
+    }
+
+    /** 最終世代の組（2組の、書いたとおりに残した子どうし）の健康の評価。$a・$b は組、$keep は組ごとの keepOf */
+    private function finalHealth(array $a, array $b, array $birds, array $keep, float $f): array
+    {
+        $rules = AgapornisLoci::HEALTH_RULES;
+        $loci = AgapornisLoci::genotypeData()['loci'];
+        $traits = [];
+        foreach ([$a, $b] as $i => $r) {
+            [$m, $d] = [$birds[$r['male']], $birds[$r['female']]];
+            $young = $this->youngOf($m, $d);
+            $own = [];
+            foreach ($rules['lineages'] as $key => $rule) {
+                $own[$key] = false;
+                foreach ($rule['genes'] as $locus => $alleles) {
+                    // 残すと書いたアレルか、どの子も必ず持つアレル
+                    foreach ($keep[$i] as $k) if ($k['locus'] === $locus && array_intersect($k['alleles'], $alleles)) $own[$key] = true;
+                    $all = array_merge(...($young[$locus] ?? [[], []]));
+                    if ($all && !array_filter($all, fn($g) => !array_intersect($loci[$locus]['genotypes'][$g]['mutant'], $alleles))) $own[$key] = true;
+                }
+            }
+            $traits[] = ['gen' => 0, 'lineages' => $own, 'runs' => PairEvaluator::childRuns($m['traits'], $d['traits'], $own), 'parblue' => $m['traits']['parblue'], 'doubleFactor' => false, 'splits' => 0];
+        }
+        return PairEvaluator::judge($traits[0], $traits[1], $f);
+    }
+
+    /**
+     * 間の世代の組: 子どうしを掛ければ目標が出る組を先に、要る遺伝子を持つ子が出やすい順に選ぶ。2組目は、1組目の子と掛けて目標が出て、
+     * 最終の組が健康の規則で禁止にならず、血縁が最も薄いもの。どの2組でも次の世代では出ないとき（3世代以上かかる）は、要る遺伝子を多くそろえる組。
+     * 以前は、最後に目標が出るかを見ずに並べていて、バイオレットアクアどうしの組（グリーンは決して出ない）を何世代でも勧めた
+     */
     private function middlePairs(array $missing): array
     {
         $raise = array_values(array_filter($missing, fn($m) => $m['status'] === 'needs_generation'));
         // 導入が要る座位しか無いときは、いまの個体どうしで進められる世代が無い
         if (!$raise && $missing) return [];
         $goals = $raise ?: $this->wanted();
+        $birds = array_column(array_merge($this->males, $this->females), null, 'id');
+        // 導入や記録が要る座位は、いまの個体からは出ないので、目標に着くかの判定から外す
+        $loci = array_values(array_diff(array_keys($this->want), array_column(array_filter($missing, fn($m) => $m['status'] !== 'needs_generation'), 'locus')));
         // 子がその座位の要るアレルを1つ以上持つ確率（読み方の平均）
         $carry = function (array $m, array $f, array $goal): float {
             $p = 0.0;
@@ -7324,16 +7705,21 @@ final class BreedingPlan
             }
             return $p;
         };
+        // [座位ごとの確率, 出る座位]。同じ答えの組は、同じ配列を使う（大きな群れで、メモリの上限を越えないため）
+        $same = [];
+        $pool = function (array $m, array $f) use ($carry, $goals, &$same): array {
+            $p = array_map(fn($g) => $carry($m, $f, $g), $goals);
+            return $same[implode('|', $p)] ??= [$p, array_keys(array_filter($p, fn($x) => $x > 0))];
+        };
+        $blocked = 0;   // 健康の規則で外した組
         // 進められる組を、雄 × 雌の順に1つずつ出す
-        $each = function () use ($carry, $goals, $raise): \Generator {
+        $each = function () use ($pool, $raise, &$blocked): \Generator {
             foreach ($this->males as $m) {
                 foreach ($this->females as $f) {
-                    $chances = $this->byKind["carry|{$m['kind']}|{$f['kind']}"] ??= array_map(fn($g) => $carry($m, $f, $g), $goals);
-                    $covered = array_keys(array_filter($chances, fn($p) => $p > 0));
+                    [$chances, $covered] = $this->byKind["carry|{$m['kind']}|{$f['kind']}"] ??= $pool($m, $f);
                     if (!$covered) continue;
                     $ic = $this->pairs->inbreedingOf($m['id'], $f['id']);
-                    if ($ic >= AgapornisLoci::HEALTH_RULES['inbreeding']['high']) continue;
-                    if (!PairEvaluator::judge($m['traits'], $f['traits'], $ic)['canBreed']) continue;
+                    if ($ic >= AgapornisLoci::HEALTH_RULES['inbreeding']['high'] || !PairEvaluator::judge($m['traits'], $f['traits'], $ic)['canBreed']) { $blocked++; continue; }
                     // 2座位以上は連鎖があるので座位ごとの確率を掛けず、確率を出さない
                     $p = count($raise) === 1 ? $chances[0] : null;
                     yield ['male' => $m['id'], 'female' => $f['id'], 'probability' => $p, 'f' => $ic, 'carries' => $covered];
@@ -7341,33 +7727,76 @@ final class BreedingPlan
             }
         };
         $order = fn($a, $b) => (count($b['carries']) <=> count($a['carries'])) ?: (($b['probability'] ?? 0) <=> ($a['probability'] ?? 0)) ?: ($a['f'] <=> $b['f']);
+        // 子の遺伝子型の出方が同じ組（kinds の1つ）ごとに、並びの先頭を持つ。番号は、座位ごとの出方の番号をつないだもの
+        $typeOf = function (array $r) use ($birds, $loci): array { $out = []; foreach ($loci as $l) $out[$l] = $this->kidsAt($l, $birds[$r['male']], $birds[$r['female']]); return $out; };
+        $types = [];
+        foreach ($each() as $r) {
+            $this->candidates++;
+            $k = implode(',', $typeOf($r)) . ';';
+            if (!isset($types[$k]) || $order($r, $types[$k]) < 0) $types[$k] = $r;
+        }
+        if (!$types) return ['blocked' => $blocked];
+        // 目標が出る相手を持つ組を先に並べる。並びの先のものから確かめ、出す数がそろったら、それより後ろは見ない
+        uasort($types, $order);
+        $limit = max(self::MIDDLE_PAIRS, self::FIRST_TRIES);
+        $good = []; $checks = 0; $last = null;
+        foreach ($types as $k => $top) {
+            if ($last !== null && $order($top, $last) > 0) break;
+            $type = $typeOf($top);
+            foreach ($types as $code => $_) if ($checks++ >= self::REACH_CHECKS || $this->reaches($type, array_combine($loci, explode(',', rtrim($code, ';'))))) { if ($checks <= self::REACH_CHECKS) $good[$k] = true; break; }
+            if ($last === null && count($good) >= $limit) $last = $top;   // 出方の違う組がこれだけあれば、出す分はこの並びまでに入る
+        }
         $rows = [];
-        foreach ($each() as $r) { $this->candidates++; self::keepTop($rows, $r, $order, self::MIDDLE_PAIRS); }
-        if (!$rows) return [];
-        $traits = array_column(array_merge($this->males, $this->females), 'traits', 'id');
-        $show = fn(array $rows) => array_map(fn($r) => ['carries' => array_map(fn($i) => $goals[$i], $r['carries']), 'range' => null,
-            'percent' => $r['probability'] === null ? null : GeneticsCalculator::displayPercent(100 * $r['probability']),
-            'health' => PairEvaluator::judge($traits[$r['male']], $traits[$r['female']], $r['f'])] + $r, $rows);
+        foreach ($each() as $r) if (!$good || isset($good[implode(',', $typeOf($r)) . ';'])) self::keepTop($rows, $r, $order, $limit);
+        $ties = array_values(array_filter($rows, fn($r) => $order($r, $rows[0]) === 0));
+        $keep = fn(array $r): array => $this->keepOf($r, $birds, $goals);
+        // 残すものに、足りない遺伝子のほかも挙げる組では、確率（足りない遺伝子だけの割合）を出さない
+        $chance = fn(array $r) => count($keep($r)) > count($r['carries']) ? null : $r['probability'];
+        $show = fn(array $rows) => array_map(fn($r) => ['carries' => $keep($r), 'range' => null, 'probability' => $chance($r),
+            'percent' => $chance($r) === null ? null : GeneticsCalculator::displayPercent(100 * $r['probability']),
+            'health' => PairEvaluator::judge($birds[$r['male']]['traits'], $birds[$r['female']]['traits'], $r['f'])] + $r, $rows);
         $ids = fn(array $r) => [$r['male'], $r['female']];
         $needsNew = in_array('absent', array_column($missing, 'status'), true);
         // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入するときは、相手が決まらないので近交係数を出さない
         $sibling = fn(array $r) => $needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r));
-        if (count($rows) === 1) return ['pairs' => $show($rows), 'finalF' => $sibling($rows[0]), 'siblingF' => $sibling($rows[0])];
-        $first = array_shift($rows);
-        // 2組目: 1組目の子との血縁が最も薄い子が生まれる組。同じ薄さなら、並びの先のもの
-        $second = $f = null; $firstSeen = false;
+        $final = fn(array $a, array $b, ?float $f) => $f === null ? null : $this->finalHealth($a, $b, $birds, [$keep($a), $keep($b)], $f);
+        // 最終の組: 雄・雌のそれぞれを、何番目の組の、何を持つ子から選ぶか
+        $parents = function (array $a, array $b, array $keepA, array $keepB, int $n) use ($typeOf, $needsNew): ?array {
+            if ($needsNew) return null;   // 導入する個体が決まらないうちは、言えない
+            $out = [['pair' => 1, 'carries' => $keepA], ['pair' => $n, 'carries' => $keepB]];
+            $bits = $this->reaches($typeOf($a), $typeOf($b));
+            return $bits && !($bits & 3) ? array_reverse($out) : $out;
+        };
+        if ($this->candidates === 1) return ['finalParents' => $parents($rows[0], $rows[0], ...[...$this->shareAlleles($keep($rows[0]), $keep($rows[0])), 1]), 'pairs' => $show($rows), 'finalF' => $sibling($rows[0]), 'siblingF' => $sibling($rows[0]), 'finalHealth' => $final($rows[0], $rows[0], $sibling($rows[0]))];
+        // 2組目: 1組目の子と掛けて目標が出る・健康の規則で禁止にならない・血縁が最も薄い子が生まれる組。同じなら、並びの先のもの。
+        // 並びが同じ1組目の候補ごとに探し、最もよい2組にする（登録の順で1組目を決めると、最終の近交係数が変わる）
+        $tieTypes = array_map($typeOf, $ties); $best = []; $done = count($ties);   // $done: ここから後ろの候補は、もう調べない
         foreach ($each() as $r) {
-            if (!$firstSeen && $r === $first) { $firstSeen = true; continue; }
-            // 血縁がまったく無い組がもう見つかっていれば、それより並びの先の組だけを調べる
-            if ($f !== null && $f <= 0 && $order($r, $second) >= 0) continue;
-            $x = $this->pairs->offspringInbreeding($ids($first), $ids($r));
-            if ($f === null || $x < $f || ($x === $f && $order($r, $second) < 0)) { $f = $x; $second = $r; }
+            $type = $typeOf($r);
+            for ($i = 0; $i < $done; $i++) {
+                $first = $ties[$i];
+                if ($r['male'] === $first['male'] && $r['female'] === $first['female']) continue;
+                $far = $good && !$this->reaches($tieTypes[$i], $type) ? 1 : 0;
+                // もう見つけた組より後になると分かっている組は、血縁を調べない
+                if (isset($best[$i]) && ([$far, 0, 0.0] > $best[$i]['rank'] || ([$far, 0, 0.0] == $best[$i]['rank'] && $order($r, $best[$i]['second']) >= 0))) continue;
+                $f = $this->pairs->offspringInbreeding($ids($first), $ids($r));
+                if (isset($best[$i]) && [$far, 0, $f] > $best[$i]['rank']) continue;
+                $rank = [$far, $final($first, $r, $f)['canBreed'] ? 0 : 1, $f];
+                if (!isset($best[$i]) || $rank < $best[$i]['rank'] || ($rank == $best[$i]['rank'] && $order($r, $best[$i]['second']) < 0)) $best[$i] = ['rank' => $rank, 'first' => $first, 'second' => $r];
+                if ($best[$i]['rank'] == [0, 0, 0.0]) $done = $i + 1;
+            }
         }
-        if (($at = array_search($second, $rows, true)) !== false) array_splice($rows, $at, 1);
+        ksort($best);   // 同じ良さなら、並びの先の1組目
+        $best = array_reduce($best, fn($a, $b) => $a === null || $b['rank'] < $a['rank'] ? $b : $a);
+        ['first' => $first, 'second' => $second, 'rank' => [, , $f]] = $best;
+        $rows = array_values(array_filter($rows, fn($r) => $ids($r) !== $ids($first) && $ids($r) !== $ids($second)));
         $shared = count(array_intersect($ids($first), $ids($second)));
         // 血縁の知らせが出るときは、それも1枠と数える
         $rest = array_slice($rows, 0, max(0, self::MIDDLE_PAIRS - 2 - ($f > 0 ? 1 : 0)));
-        return ['pairs' => $show(array_merge([$first, $second], $rest)), 'finalF' => $f, 'siblingF' => $needsNew ? null : max($sibling($first), $sibling($second)),
+        $pairs = $show(array_merge([$first, $second], $rest));
+        [$pairs[0]['carries'], $pairs[1]['carries']] = $this->shareAlleles($pairs[0]['carries'], $pairs[1]['carries']);
+        return ['finalParents' => $parents($first, $second, $pairs[0]['carries'], $pairs[1]['carries'], 2), 'pairs' => $pairs, 'finalF' => $f, 'siblingF' => $needsNew ? null : max($sibling($first), $sibling($second)),
+            'finalHealth' => $final($first, $second, $f),
             'relatedness' => $f > 0 ? ['kind' => ['related', 'half_siblings', 'full_siblings'][$shared], 'f' => $f] : null];
     }
 }
@@ -7764,23 +8193,12 @@ final class BirdRecord
     {
         $observed = ['baseColor' => '', 'eyeColor' => 'black', 'darkness' => 'none'];
         if ($name === '') return $observed;
-        $name = strtolower($name);
-        // 長い名前から当てる（「グリーン」が「ダークグリーン」に当たらないように）
-        $defs = AgapornisLoci::COLOR_DEFINITIONS;
-        $length = fn($key) => max(preg_match_all('/./us', $defs[$key]['ja'] ?? ''), preg_match_all('/./us', $defs[$key]['en'] ?? ''));
-        $keys = array_keys($defs);
-        usort($keys, fn($a, $b) => $length($b) <=> $length($a));
-        foreach ($keys as $key) {
-            $names = array_filter([strtolower($defs[$key]['ja'] ?? ''), strtolower($defs[$key]['en'] ?? '')], fn($n) => $n !== '');
-            if (!array_filter($names, fn($n) => str_contains($name, $n))) continue;
-            $dark = $defs[$key]['genotype']['dark'] ?? null;
-            $observed = ['baseColor' => (string)$key, 'eyeColor' => $defs[$key]['eye'] ?? 'black',
-                'darkness' => $dark === null ? 'none' : AgapornisLoci::genotypeData()['darknessByDark'][AgapornisLoci::canonicalGenotype('dark', $dark)] ?? 'none'];
-            break;
-        }
-        if (str_contains($name, 'df') || str_contains($name, 'double')) $observed['darkness'] = 'df';
-        elseif (str_contains($name, 'sf') || str_contains($name, 'single')) $observed['darkness'] = 'sf';
-        return $observed;
+        // 名前の全体が正本の羽色と同じときだけ読む。以前は一部が当たれば読み、「Green split aqua」がアクアに、「DF Violet …」の DF がダーク2因子になった
+        $def = AgapornisLoci::COLOR_DEFINITIONS[$key = AgapornisLoci::colorKeyFromName($name)] ?? null;
+        if ($def === null) return $observed;
+        $dark = $def['genotype']['dark'] ?? null;
+        return ['baseColor' => $key, 'eyeColor' => $def['eye'] ?? 'black',
+            'darkness' => $dark === null ? 'none' : AgapornisLoci::genotypeData()['darknessByDark'][AgapornisLoci::canonicalGenotype('dark', $dark)] ?? 'none'];
     }
 
     /** 外部のファイルの記録を、登録と同じ形にそろえる（何度走らせても同じ結果）。書かれていない座位は足さない */

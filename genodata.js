@@ -126,19 +126,27 @@ function escapeHtml(value) {
 }
 
 /** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
+const timedOut = () => Object.assign(new Error('no answer in time'), { name: 'TimeoutError' });   // 理由つきの中断を知らないブラウザは、AbortError を投げる
 async function askServer(body, wait = 20000) {
     // 途中で切れた絵文字など（対にならないサロゲート）は PHP が JSON として読めず、1羽のために全羽の問い合わせが失敗する。置き換えて送る
     body = body.replace(/\\(\\|ud[89a-f][0-9a-f]{2})/g, (whole, what) => (what === '\\' ? whole : '\ufffd'));
     let response;
-    try { response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) }); }
-    catch (e) { e.unreachable = e.name !== 'TimeoutError'; throw e; }
-    return response.json();
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);   // AbortSignal.timeout の無いブラウザでも、待ち続けない
+    try {
+        try { response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(typeof APP_BUILD === 'undefined' ? {} : { 'X-App-Build': APP_BUILD }) }, body, signal: stop.signal }); }
+        catch (e) { if (stop.signal.aborted) throw timedOut(); e.unreachable = true; throw e; }
+        try {
+            const answer = await response.json();
+            if (answer?.error === 'page_outdated') throw new Error(answer.error);   // 開いたあとに、サーバーのアプリが新しくなった
+            return answer;
+        } catch (e) { throw stop.signal.aborted ? timedOut() : e; }
+    } finally { clearTimeout(timer); }
 }
 
 /** 問い合わせの失敗を画面の言葉にする。計算が打ち切られた・時間内に返らない・サーバーが失敗を返したのは、つながらないのとは別の理由 */
 function askFailure(e) {
     const T = window.T || {};
-    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : e?.unreachable ? T.server_unreachable : T.server_failed;
+    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : e?.message === 'page_outdated' ? T.page_outdated : e?.unreachable ? T.server_unreachable : T.server_failed;
 }
 
 /**

@@ -78,40 +78,50 @@ const PairJudge = {
     /**
      * 2羽の近交係数・交配の可否・健康の評価。送るのは、2羽と祖先の番号（その場かぎりの通し番号）・性別・羽色・遺伝子型・血統欄・近親の世代数だけで、
      * 名前・コード・メモは送らない。つながらない・答えが読めないときは例外
+     * around: 登録の記録の代わりに使う個体（家系図の上の祖先。FamilyMap.placedBirds）
      * @returns {Promise<{f: number, validation: Object, health: Object}>}
      */
-    async ask(sire, dam, mode = 'plan') {
-        const answer = await askServer(JSON.stringify(this.request(sire, dam, mode)));
+    async ask(sire, dam, mode = 'plan', around = []) {
+        const answer = await askServer(JSON.stringify(this.request(sire, dam, mode, around)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
         return { f: answer.f, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this._health(answer.health),
             ifUnknown: (answer.ifUnknown || []).map(x => ({ ...x, ...this._text(x) })) };
     },
 
-    /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
-    numbering() {
-        const numbers = new Map(), of = id => { const k = String(id); if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
-        const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).filter(([, id]) => id).map(([k, id]) => [k, of(id)])) : undefined);
-        const record = bird => ({ id: bird.id == null ? undefined : of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
-            genotype: bird.genotype || {}, observed: bird.observed || (bird.phenotype && typeof bird.phenotype === 'object' ? bird.phenotype : {}), pedigree: pedigree(bird), ...(bird.away || BirdDB.isAway(bird) ? { away: true } : {}) });
-        return { of, pedigree, record };
+    /** 「不明」の座位しだいで当てはまる注意の文。無ければ空 */
+    unsureText({ ifUnknown }) {
+        return ifUnknown.length ? `❓ ${uiText('health_if_unknown')}: ${ifUnknown.map(x => x.message).join(' / ')}` : '';
     },
 
-    request(sire, dam, mode) {
-        const { of: number, pedigree, record } = this.numbering();
+    PLACE: 'place:',   // 家系図の、名前の無い個体の番号の頭（FamilyMap.placedBirds）
+
+    /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
+    numbering() {
+        // 血統欄の、手で書いた祖先は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、書いていないのと同じ
+        const known = BirdDB.knownIds(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
+        const of = id => number('#' + id), ancestor = id => (!id ? null : known.has(String(id)) || String(id).startsWith(this.PLACE) ? of(id) : BirdDB.isUnknownName(id) ? null : number('"' + BirdDB.nameKey(id)));
+        const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id)]).filter(([, n]) => n)) : undefined);
+        const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
+            genotype: bird.genotype || {}, observed: bird.observed || (bird.phenotype && typeof bird.phenotype === 'object' ? bird.phenotype : {}), pedigree: pedigree(bird), ...(bird.away || BirdDB.isAway(bird) ? { away: true } : {}) });
+        return { of, ancestor, pedigree, record };
+    },
+
+    request(sire, dam, mode, around = []) {
+        const { of, ancestor, pedigree, record } = this.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
         // 登録から消した個体は控えから引く。登録に無い、手で書いた祖先は、その祖先を血統欄に書いている個体も送る（父母が、別の子の記録にだけあることがある）
-        const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id);
+        const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id), placed = new Map(around.map(b => [b.id, b]));
         BirdDB.withSnapshot(() => {
-            const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), all = [...BirdDB.getAllBirds(), ...left.values()];
+            const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), all = [...around, ...[...BirdDB.getAllBirds(), ...left.values()].filter(b => !placed.has(b.id))];
             [sire, dam].forEach(b => queue.push(...Object.values(b.pedigree || {})));
             while (queue.length) {
-                const id = queue.pop();
-                if (!id || asked.has(id)) continue;
-                asked.add(id);
-                const bird = BirdDB.getBird(id) || left.get(id);
-                (bird ? [bird] : all.filter(b => Object.values(b.pedigree || {}).includes(id))).forEach(b => {
+                const id = queue.pop(), n = ancestor(id);
+                if (!n || asked.has(n)) continue;
+                asked.add(n);
+                const bird = placed.get(id) || BirdDB.getBird(id) || left.get(id);
+                (bird ? [bird] : all.filter(b => Object.values(b.pedigree || {}).some(v => ancestor(v) === n))).forEach(b => {
                     if (found.has(b.id)) return;
-                    found.set(b.id, b); asked.add(b.id);
+                    found.set(b.id, b); asked.add(ancestor(b.id));
                     queue.push(...Object.values(b.pedigree || {}));
                 });
             }
@@ -136,9 +146,11 @@ const PairJudge = {
     _text(x) {
         if (x.lineage) {
             const p = { type: x.colour ? keyToLabel(x.colour) : '', gen: x.gen }, key = `${x.lineage}_limit_`;
+            // 色名だけを書くと、色違いの INO（ルチノーの代わりのクリーミノ）なら良いと読める
+            const action = name => uiText(key + name, { ...p, type: x.colour ? BreedingPlanner._locusName(x.lineage) : p.type }) + (x.colour ? ' — ' + uiText('ino_same_lineage', p) : '');
             return x.rule === 'lineage_exceeded'
-                ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: uiText(key + 'action', p) }
-                : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: uiText(key + 'action_plan', p) };
+                ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: action('action') }
+                : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: action('action_plan') };
         }
         const pct = ((x.f || 0) * 100).toFixed(2);
         return {

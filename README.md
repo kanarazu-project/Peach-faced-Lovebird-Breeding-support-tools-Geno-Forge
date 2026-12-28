@@ -1,11 +1,11 @@
 # 🦜 Geno-Forge v8.0
 
-**Agapornis Genetics Calculator — ALBS show-class names, international names for AOC colours**
+**Agapornis Genetics Calculator — usual colour names, with the ALBS show-class name where there is one**
 
 Genetic calculation engine for Rosy-faced Lovebirds (Agapornis roseicollis).
-Supports 14 loci with 380 defined phenotypes.
+Supports 14 loci with 396 defined phenotypes.
 
-> **Naming:** ALBS (African Love Bird Society) show-class names where ALBS has a class (185 colours); the other 195 colours are AOC and use international names
+> **Naming:** colours are shown by their usual English (or Japanese) names. Where ALBS (African Love Bird Society) has a show class (186 colours), the English screens add its name, e.g. *Dark Green (ALBS: Medium Green)*. The other 210 colours are AOC
 > **Science:** Based on Dirk Van den Abeele / Ornitho-Genetics VZW research
 
 ---
@@ -17,11 +17,11 @@ Supports 14 loci with 380 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~32,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
-| Phenotype Definitions | 380 (185 with an ALBS show class, 195 AOC) |
+| Phenotype Definitions | 396 (186 with an ALBS show class, 210 AOC) |
 | License | CC BY-NC-SA 4.0 |
 
 ---
@@ -56,7 +56,7 @@ Upload only these files; the rest (`scripts/`, `.claude/`, `docs/`, `debug_test.
 
 `index.php` `infer.php` `genetics.php` `lang.php` `lang_guardian.php` `lang_pathfinder.php` `version.php` `readme.php` `readme_lang.php` `style.css` `genodata.js` `guardian.js` `birds.js` `pedigree.js` `planner.js` `family.js` `app.js`
 
-`debug_test.php` runs heavy calculations, so over the web it answers only requests from the same machine, and refuses requests relayed by a proxy. If you publish the whole repository, block the development files as well:
+`debug_test.php` runs heavy calculations, so it runs only on the command line and on PHP's built-in development server (`php -S`), for requests from the same machine. On a real web server (FPM, Apache) it always answers 403. If you publish the whole repository, block the development files as well:
 
 ```apache
 # Apache (.htaccess)
@@ -74,14 +74,23 @@ location ~ (^|/)(debug_test\.php|\.gitignore|[^/]*\.(md|txt|tsv))$ { return 404;
 
 **Where the data lives:** bird records and family maps stay in the visitor's browser (`localStorage`); the server stores nothing. The family inference and the breeding results send genotypes, sexes and colours to the server for calculation, without names or codes. Clearing the browser's data deletes the records, so export a JSON backup.
 
+The browser keeps the records per address (scheme, host and port). `http://` and `https://`, or two host names, have separate records; two copies of the app in different folders of one host **share** the records. Decide the final address before you use the app, put a test copy on another host name, and move records with the JSON export and import.
+
+**After an update:** a page that was opened before the update no longer matches the new files. It then stops calculating and saving, and asks the user to reload (`page_outdated`: `infer.php` answers 409, and `birds.js` refuses to write). Upload all files together.
+
 **Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to 30 seconds of calculation. If the time or memory limit stops it, the answer is 500 with `calc_too_long`, and the page says that the calculation did not finish in time (not that the server is unreachable). While a breeding plan takes long, an hourglass dialog shows the elapsed seconds and a cancel button; cancelling drops the answer, but the server still works until it finishes or reaches the limit. Nginx example:
 
 ```nginx
 # in http { }
 limit_req_zone $binary_remote_addr zone=infer:10m rate=5r/s;
+# index.php calculates too (action=calculate, calculate_csv, pathfind, estimate): an empty key is not limited
+map $arg_action $calc_key { default $binary_remote_addr; "" ""; }
+limit_req_zone $calc_key zone=calc:10m rate=2r/s;
 # in server { }, inside the location that passes PHP to FastCGI for infer.php
 limit_req zone=infer burst=20 nodelay;
 client_max_body_size 8m;
+# in server { }, inside the location that passes PHP to FastCGI for index.php
+limit_req zone=calc burst=10 nodelay;
 ```
 
 **Security headers:** `index.php` and `readme.php` send a Content Security Policy. The browser loads parts only from the same site and Google Fonts, sends background requests and forms only to the same site, and refuses to show the pages in a frame of another site. This narrows the damage of an escaping mistake but does not remove it: the pages use inline scripts, so the policy allows `'unsafe-inline'`, and navigation to another site is not blocked. Serve the site over HTTPS; that is a setting of the web server.
@@ -130,7 +139,7 @@ All genetic data is centralized in `genetics.php`. JavaScript never hardcodes ge
 genetics.php (SSOT)
     │
     ├─ LOCI (14 locus definitions)
-    ├─ COLOR_DEFINITIONS (380 colours)
+    ├─ COLOR_DEFINITIONS (396 colours)
     ├─ RECOMBINATION_RATES (linkage rates)
     ├─ GenotypeEstimator::pedigreeData() (locus order, academic notation)
     ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, colour keys, colour-name rules)
@@ -161,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,017 lines)
+### File List (18 files, 31,953 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,995 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,413 | Genetics calculation engine (SSOT) |
 | style.css | 2,920 | All styles |
-| debug_test.php | 6,059 | Debug test suite |
-| index.php | 1,863 | Main UI + JS constant injection |
-| birds.js | 2,380 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
-| planner.js | 518 | Breeding planner + linkage evaluation |
+| debug_test.php | 6,302 | Debug test suite |
+| index.php | 1,855 | Main UI + JS constant injection |
+| birds.js | 2,495 | Bird DB + 72 demo specimens |
+| lang_pathfinder.php | 1,737 | PathFinder i18n (11 languages) |
+| planner.js | 524 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,551 | Family tree UI + Auto Populate |
+| family.js | 1,575 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,517 | Main application logic |
-| pedigree.js | 443 | Pedigree chart rendering |
-| guardian.js | 153 | Asks the server about a pair and words the answer |
-| readme.php | 377 | README page |
-| infer.php | 224 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
-| version.php | 8 | App version (single source) |
+| app.js | 1,585 | Main application logic |
+| pedigree.js | 448 | Pedigree chart rendering |
+| guardian.js | 165 | Asks the server about a pair and words the answer |
+| readme.php | 379 | README page |
+| infer.php | 230 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| version.php | 23 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 165 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 173 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -394,7 +403,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - **An olive bird's violet is decided by green-series chicks.** An olive-looking bird (`DD`) is left open at violet, and the advice for it is the test breeding `tb_dominant_violet`. Unlike the dark-green-looking sire above, its chicks do decide: with a mate without a dark factor (for example aqua) every chick is `Dd`, so a chick that looks dark green is `vv` and a chick that looks violet dark green carries violet. Olive cock × aqua hen: with no chicks the cock is `Vv` 50% / `vv` 25% / `VV` 25%; 8 dark green chicks give `vv` 99.2% and no further advice; 7 dark green chicks and 1 violet dark green chick give `Vv` 100%. The regression test `Coverage gaps of generated mutants (family inference)` fixes these numbers (checked 20 December 2026; no code change).
 
 **Pale headed is incomplete dominant.** A bird with one pale headed factor (SF) shows it, and a bird with two (DF) looks different again (*Lovebirds Compendium* pp.325–329; the appendices use SF / DF pale headed throughout). Until December 2026 the locus was autosomal recessive here, so a single factor bird was treated as an invisible split. Now:
-- `+ph` is expressed and is its own form: "SF Pale Headed Green", international name `SF pale headed green`. Of the 20 defined pale headed colours, 16 are the two-factor form (`phph`; international name `DF pale headed …`) and 4 are single-factor INO colours (`+ph`: SF pale headed lutino, creamino, creamino seagreen, pure white).
+- `+ph` is expressed and is its own form: "SF Pale Headed Green", international name `SF pale headed green`. Of the 32 defined pale headed colours, 16 are the two-factor form (`phph`: *DF Pale Headed …*) and 16 are single-factor (`+ph`: *SF Pale Headed …*). Until December 2026 only the four INO colours had a single-factor form, and the two-factor colours were called just *Pale Headed …*.
 - A bird without pale headed in its colour is `++` at this locus for certain (it was "may be split").
 - SF × green gives 50% green and 50% SF, as in the source (p.327).
 - The allele notation (`+`, `ph`) is unchanged, so stored records keep working. A stored `+ph` bird is now shown as SF pale headed.
@@ -404,7 +413,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - `GenotypeEstimator`: those loci get confidence 0 and the page says why (they were "confirmed").
 - `FamilyEstimatorV3`: the colour is not used as an observation for those loci.
 - Offspring calculation with colour input: computed with the genotype the name states, and the assumption `eumelanin_combination` is shown.
-- 36 of the 380 defined colours are such combinations (dominant pied with cinnamon, pallid or edged). The genotype itself is never changed: the calculation carries every locus.
+- 36 of the 396 defined colours are such combinations (dominant pied with cinnamon, pallid or edged). The genotype itself is never changed: the calculation carries every locus.
 
 In family inference, the dark genotype read this way is an observation like any other. Examples: olive × olive → olive child `DD` 100%; olive × green → dark green child `Dd` 100%; lutino (dark unknown) sire, green dam, child entered as one dark factor → sire `Dd` 50% / `DD` 50% (prior ¼ : ½ : ¼ for `dd` : `Dd` : `DD`, likelihood of a `Dd` child from a `dd` dam 0 : ½ : 1; the earlier 66.7% / 33.3% did not count that a `DD` sire gives a `Dd` child twice as often). The dark–parblue linkage (14%) is not used in family inference; each locus is inferred independently.
 
@@ -421,7 +430,7 @@ The number of generations of the plan the planner shows (`scenario.totalGenerati
 | Lutino, Dilute Green | 2 | a split bird first, then split × expressing or split × split |
 | Pure White (`tqtq` + `inoino`) | 2 | the evaluated two-generation chain (12.5% pure white in the second generation) |
 
-It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours, e.g. pure white 3 against the plan's 2.)
+It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours defined then, e.g. pure white 3 against the plan's 2.)
 
 A plan for a visible dominant colour starts from birds the reader can recognise (violet aqua: one generation, a violet bird × an aqua). A plan whose last step pairs siblings says so and states the 25% inbreeding coefficient; a target that needs two different alleles at one locus says that the two parents must carry one each.
 
@@ -442,7 +451,7 @@ PathFinder is a rule-based template, not a search: it adds the mutations in a fi
 For targets with two or more mutations, the pathfinder page now reproduces the chain with the real offspring calculation and compares every order of the mutations × every sex assignment (at most 4! × 2³ = 192 chains; no pruning needed). Each chain takes, per generation, the offspring that carries the most target alleles, and the final pairing is the best of the top 3 × top 3 carriers of the last generation. The chain with the highest probability of the target in the final generation is shown, with the fixed-order plan next to it.
 
 - Opaline aqua: the fixed plan (aqua cock × opaline hen) gives 6.25% of the chicks, hens only; opaline cock × aqua hen gives 12.5%, both sexes.
-- Of the 360 targets with two or more mutations, the fixed plan cannot produce the target at all for 61 (e.g. seagreen combinations, which need siblings carrying different alleles), and the comparison finds a better chain for 215. Every target has a chain that produces it (`scripts/ref-check` section 10 checks this; before December 2026 the four SF pale headed INO targets had none, because the planner started them from a green bird without the pale headed allele).
+- Of the 374 targets with two or more mutations, the fixed plan cannot produce the target at all for 65 (e.g. seagreen combinations, which need siblings carrying different alleles), and the comparison finds a better chain for 219. Every target has a chain that produces it (`scripts/ref-check` section 10 checks this; before December 2026 the four SF pale headed INO targets had none, because the planner started them from a green bird without the pale headed allele).
 
 Limits: only sequential chains with a sib mating at the end are compared. Parallel lines, back-crosses and plans that start from birds already carrying two mutations are not. A single sex-linked mutation is not evaluated; its template takes 2 generations although an expressing cock × any hen gives expressing daughters in 1. The evaluation is computed on request only (`findPath($target)` without the flag returns `evaluation: null`).
 
@@ -500,8 +509,8 @@ Before this, the match compared notation strings, so offspring carrying `+aq`, `
 ### ALBS show classes, AOC and international names
 
 `AgapornisLoci::ALBS_PEACHFACED_CLASSES` holds the ALBS 2016 Show Classifications for peachfaced (Sections 5–13, class names verbatim). The ALBS comparison table with international nomenclature uses the same class names.
-- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 185 of the 380 colours. `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
-- **AOC colours.** The other 195 colours are AOC (Any Other Color) and have `albs` = null. A combination without a colour definition (a name built by `generateColorName()`) is AOC too: `resolveColor()` returns `albs` = null for it (before December 2026 it put the built English name there). The defined AOC colours:
+- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 186 of the 396 colours. The English screens show it after the usual name (`displayName()`). `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
+- **AOC colours.** The other 210 colours are AOC (Any Other Color) and have `albs` = null. A combination without a colour definition (a name built by `generateColorName()`) is AOC too: `resolveColor()` returns `albs` = null for it (before December 2026 it put the built English name there). The defined AOC colours:
   - every colour with recessive pied, dilute, pale fallow, bronze fallow or pale headed (ALBS has no peachfaced class for these);
   - most turquoise/seagreen combinations (e.g. pied Australian cinnamon whitefaced par-blue);
   - cinnamon ino;
@@ -531,7 +540,7 @@ The pedigree certificate does not re-implement this rule. `BirdRecord::view()` c
 
 ### In-app README (`readme.php`)
 
-The 🧮 Inference Logic section explains the rules above in all 11 languages. Untranslated keys fall back to English, then Japanese, so raw key names are never shown. It also states the offspring limit of a family map (the number is read from `AgapornisLoci::MAX_OFFSPRING`, not written in the text) and the `<0.1%` / `>99.9%` display of probabilities. `?lang=` accepts only the 11 supported language codes.
+The 🧮 Inference Logic section explains the rules above in all 11 languages. Untranslated keys fall back to English, so raw key names are never shown. It also states the offspring limit of a family map (the number is read from `AgapornisLoci::MAX_OFFSPRING`, not written in the text) and the `<0.1%` / `>99.9%` display of probabilities. `?lang=` accepts only the 11 supported language codes.
 
 ### Bird records (28 December 2026)
 
@@ -579,7 +588,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 199 (PHP 176 + JS 23) |
+| Total Tests | 206 (PHP 183 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
@@ -643,7 +652,7 @@ Assumptions the reference shares with the production code, so that agreement doe
 
 **Generated mutants (`scripts/auto-mutation`, added 20 December 2026).** The hand-written errors of the mutation test sit only where their author thought of putting them, so detecting all of them does not show that the tests are broad. `scripts/auto-mutation` rewrites one operator or constant of `genetics.php` at a time (`===`↔`!==`, `&&`↔`||`, `<`↔`<=`, `+`↔`-`, `/ 2`→`/ 3`, `return true`↔`return false`, `continue`→`break`, …) and runs syntax, `scripts/php-test`, `scripts/ref-check --quick`, `scripts/js-check` and `scripts/pedigree-check` against the copy; a timeout counts as detected. A mutant that no check detects must be listed in `.claude/auto-mutants.tsv` with a class and a reason — `equivalent:` (the rewrite does not change the meaning), `unused:` (the result is used neither by the page nor by a check) or `gap:` (a known hole in the tests, not closed yet) — otherwise the run fails. A listed mutant that is detected again, or that can no longer be built from the current source, also fails. Mutant ids are built from the function name and the text of the line, so they do not move when lines are inserted. CI (`.github/workflows/auto-mutation.yml`) runs the full set once a week and on manual start, in twenty parallel jobs. Before a change to `genetics.php` goes to `main`, that workflow (started by hand on the working branch) or `bash scripts/auto-mutation --changed origin/main` runs every mutant of the classes that changed. (Until 26 December 2026, CI ran a sample of 40 on every push and the full set on every push that changed `genetics.php`.) `scripts/agent-check` runs only `--list`: the ledger ids still exist, and the number of mutants and of ledger entries per class match `.claude/pins.tsv` (so the `gap:` count cannot grow unseen). First full sweep (20 December 2026): of 853 mutants, 632 were detected and 221 were not. Twelve of those are now detected by a regression test added for them (among them a real hole: the founder prior of the joint dark–violet inference was never exercised for a look-alike great-grandparent, and a contradiction on the dam's side was never looked for when the target was the sire). The remaining 209 are in the ledger: 29 `equivalent:`, 23 `unused:` and 157 `gap:` — known holes, mostly in input validation of malformed records, the wording and ranking of the breeding-path planner, test-breeding advice, and boundary values. A `gap:` entry means that an error of that kind at that place would not be noticed by the checks today. Closing the gaps (same day): four more regression tests, with expectations calculated by hand or derived from the colour and locus tables, now detect 105 of the 157 (records and phase, the cut list, family inference, breeding plans checked for every colour). 51 turned out to change nothing (for example a guard followed by a stricter one, or a branch that today's tables never reach) and are listed as `equivalent:` or `unused:` with the reason. The ledger now holds 104 entries: 78 `equivalent:`, 25 `unused:` and 1 `gap:` (which of two tied candidates is called the top one, for the prior-sensitivity mark; no family was found where it shows). That last gap is now closed by changing the rule itself: the prior-sensitivity mark is judged on the unrounded probabilities and no longer depends on the order of tied candidates, so the ledger has no `gap:` entry (now 90 entries: 80 `equivalent:`, 10 `unused:`; 835 mutants, after that rewrite and after removing the planner's unused cis-advantage figures). 26 of the `equivalent:` entries hold only for today's tables (colour definitions, locus table, market classes, ALBS classes); a test (`Premises of the generated-mutant ledger`) checks each of those table facts and names the ledger ids to re-run when one stops holding. The earlier note that the cut-list branch cannot be reached was wrong: it can, and the old test only used a cross where every genotype is omitted, so adding the listed share instead of subtracting it went unnoticed. A second full sweep on the code after these changes (835 mutants, six jobs) found no survivor outside the ledger and no ledger entry that is detected. (Current numbers are pinned in `.claude/pins.tsv`.)
 
-**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 139 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, cin–op set to the derived 31.2%, a 0.9% double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, pale headed set back to autosomal recessive, stored wild type treated as confirmed, the low-probability cut applied to small crosses too, a record's list of unknown loci ignored, unknown loci filled with wild type instead of the recorded colour, the notes on hidden dark and look-alike violet dropped, INO colours read as single dark, violet not read from the colour, a dark-green look calculated as single dark only, the two readings weighted 7:3, the violet-dark-green / DF-violet-green pair dropped, the estimator not giving violet two candidates, INO not hiding dominant pied, the estimator and family inference treating every locus of an INO bird as hidden, the hidden loci set back to dark only, the `ino_hidden` note dropped, five errors in the estimator (look-alikes ignored, INO dark, eumelanin combinations, Pi+ / PiPi and recessive splits claimed as certain), the readings not narrowed by the recorded dark or violet, and three errors in the phase estimate: the sire/dam swap not counted, a mate's known loci not compared, recorded phase probabilities not used by the calculator; mixed-case legacy edged notation (`Eded`, `edEd`) refused; and a hen-only record (`inoW`) on a chick of unknown sex dropped in its male reading instead of ruling that reading out; a two-allele record on such a chick also read as a hen; contradictions away from the target not reported; a locus missing from a record with an unknown list filled with wild type; recorded phase probabilities dropped when an unknown locus is filled as homozygous; the planner's look-alike caution dropped; the per-locus cross table not normalised per sex; the omitted probability reported as 0; an averaged unknown phase and loci read from the colour not declared; an unreadable genotype given a colour; offspring rows labelled with the other sex; the share of the final parents in a plan reported as half) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. Each error runs in its own copy, several at a time (`bash scripts/mutation-test -j N`; the default is the number of CPUs; one at a time, the full set took over an hour; with 4 in parallel, about 20 minutes). It is not part of `scripts/agent-check`. Once a week and on manual start, CI runs the full set (`.github/workflows/mutation.yml`), split into twenty parallel jobs (`--shard 1/20` to `--shard 20/20`; the errors are dealt out in turn, so each runs exactly once). Each error is also tagged with the core-contract promises it breaks (`docs/core-contract.md`), and the run fails unless one of the checks named for that promise catches it. `scripts/agent-check` runs only `scripts/mutation-test --targets`, which checks in seconds that every error still has exactly one place to go in `genetics.php` (so a refactor cannot silently retire a mutant) and that every error has a record of having been run and caught by the checks named for its promises (`.claude/mutation-proof.tsv`). An error that is added, edited or tagged without being run fails this check; `bash scripts/mutation-test --pending` runs just the missing ones and writes the record.
+**Mutation test (`scripts/mutation-test`).** Checks that the checks can fail. It puts 145 deliberate errors, one at a time, into a copy of `genetics.php` (changed recombination rates, cin–op set to the derived 31.2%, a 0.9% double crossover, cis/trans swapped, unknown phase taken as cis, weights not normalised, dominance inverted, Z/W ratio changed, a hen inheriting her mother's Z in family inference, INO not hiding dark, unknown colour filled with wild type, a split hen accepted, `W` on an autosomal locus accepted, family normalisation dropped, a biased prior, pale headed set back to autosomal recessive, stored wild type treated as confirmed, the low-probability cut applied to small crosses too, a record's list of unknown loci ignored, unknown loci filled with wild type instead of the recorded colour, the notes on hidden dark and look-alike violet dropped, INO colours read as single dark, violet not read from the colour, a dark-green look calculated as single dark only, the two readings weighted 7:3, the violet-dark-green / DF-violet-green pair dropped, the estimator not giving violet two candidates, INO not hiding dominant pied, the estimator and family inference treating every locus of an INO bird as hidden, the hidden loci set back to dark only, the `ino_hidden` note dropped, five errors in the estimator (look-alikes ignored, INO dark, eumelanin combinations, Pi+ / PiPi and recessive splits claimed as certain), the readings not narrowed by the recorded dark or violet, and three errors in the phase estimate: the sire/dam swap not counted, a mate's known loci not compared, recorded phase probabilities not used by the calculator; mixed-case legacy edged notation (`Eded`, `edEd`) refused; and a hen-only record (`inoW`) on a chick of unknown sex dropped in its male reading instead of ruling that reading out; a two-allele record on such a chick also read as a hen; contradictions away from the target not reported; a locus missing from a record with an unknown list filled with wild type; recorded phase probabilities dropped when an unknown locus is filled as homozygous; the planner's look-alike caution dropped; the per-locus cross table not normalised per sex; the omitted probability reported as 0; an averaged unknown phase and loci read from the colour not declared; an unreadable genotype given a colour; offspring rows labelled with the other sex; the share of the final parents in a plan reported as half) and runs `scripts/ref-check` and the PHP tests on it. The production file is not touched. Each error runs in its own copy, several at a time (`bash scripts/mutation-test -j N`; the default is the number of CPUs; one at a time, the full set took over an hour; with 4 in parallel, about 20 minutes). It is not part of `scripts/agent-check`. Once a week and on manual start, CI runs the full set (`.github/workflows/mutation.yml`), split into twenty parallel jobs (`--shard 1/20` to `--shard 20/20`; the errors are dealt out in turn, so each runs exactly once). Each error is also tagged with the core-contract promises it breaks (`docs/core-contract.md`), and the run fails unless one of the checks named for that promise catches it. `scripts/agent-check` runs only `scripts/mutation-test --targets`, which checks in seconds that every error still has exactly one place to go in `genetics.php` (so a refactor cannot silently retire a mutant) and that every error has a record of having been run and caught by the checks named for its promises (`.claude/mutation-proof.tsv`). An error that is added, edited or tagged without being run fails this check; `bash scripts/mutation-test --pending` runs just the missing ones and writes the record.
 
 CI (`.github/workflows/verify.yml`) runs `scripts/agent-check --light` on every push to main and to the working branches (`claude/**`), and on pull requests: everything except the harness mutation, which takes about 80% of the time and only tests the checks themselves. The whole of `scripts/agent-check` runs in CI once a week and on manual start, so run `bash scripts/agent-check --auto` locally before a change goes to main. When everything that changed since the last version that passed in full is documentation or rule tables, `--auto` leaves out the checks that do not read those files (independent recomputation, browser test, randomised UI test, and the harness-mutation rows that only call calculation and screen checks); in every other case, and when there is no record of a full pass in this clone, it runs everything. To enable the pre-commit hook in a clone, run `bash scripts/install-hooks` once. It runs the routing check and the rule table on staged files only; the full check is `scripts/agent-check`.
 

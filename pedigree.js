@@ -129,6 +129,9 @@ const PedigreeGenerator = {
     // HTML生成
     // ========================================
 
+    /** 日付と時刻。日付の書き方は、どの言語でも、ほかの画面と同じ 2024-03-15（言語に任せると、タイ語だけ仏暦になる） */
+    localTime(d) { return `${this.localDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; },
+
     /** 発行日。生年月日と同じ YYYY-MM-DD（以前は言語の書き方で、タイ語だけ仏暦になった）。端末の地域の日付 */
     localDate(d) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -370,7 +373,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .pedigree-node.empty { background: #f7fafc; color: #4a5568; border-style: dashed; }
 .node-name { font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .node-code { font-size: 9px; color: #4a5568; font-family: monospace; }
-.node-pheno { font-size: 9px; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-pheno { font-size: 9px; color: #4a5568; overflow-wrap: anywhere; }
 .notes-section p { font-size: 13px; color: #4a5568; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
 .info-value { overflow-wrap: anywhere; }
 .cert-footer { margin-top: 24px; padding-top: 16px; border-top: 2px solid #e2e8f0; text-align: center; }
@@ -417,14 +420,16 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
     print(birdId, options = {}) {
         const html = this.generateHTML(birdId, options);
         if (!html) return;
-        const win = window.open('', '_blank');
-        if (!win) {   // 別の窓を開けない設定のとき: 画面に出ている血統書を印刷する
-            document.querySelector('#pedigreePreview iframe')?.contentWindow.print();
-            return;
-        }
-        win.document.write(html);
-        win.document.close();
-        win.onload = () => win.print();
+        try {
+            const win = window.open('', '_blank');
+            if (!win) {   // 別の窓を開けない設定のとき: 画面に出ている血統書を印刷する
+                document.querySelector('#pedigreePreview iframe').contentWindow.print();
+                return;
+            }
+            win.document.write(html);
+            win.document.close();
+            win.onload = () => win.print();
+        } catch (e) { console.error('print:', e); showToast(uiText('print_failed'), 'error'); }
     },
 
     downloadHTML(birdId, options = {}) {

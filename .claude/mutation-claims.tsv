@@ -72,7 +72,7 @@ C10	ref-check: 14. 「不明」の座位を記録の羽色から読む: 前提�
 C10	php-test: Unknown is not wild type	INO の個体で隠される座位の前提（ino_hidden）を出さない
 C10	ref-check: 14. INO の個体のダークを不明にしたとき	羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす
 C10	ref-check: 14. ダーク1因子のグリーンで、ダークもバイオレットも記録から決まらないとき	羽色から読んだ前提（ino_dark_unknown・ino_hidden・dark_or_violet）を落とす
-C11	ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある	繁殖計画で、1因子のペールヘッドの目標をグリーンの親から始める
+C11	ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある	計画の比較で、確率の低い目標の最善の経路を捨てる
 C11	php-test: PathFinder: plans are reproduced with the calculator	優性・劣性の判定の反転
 C11	php-test: Full review of genetics.php: fixed defects stay fixed	優性・劣性の判定の反転
 C11	php-test: Full review of genetics.php: fixed defects stay fixed	計画の組に、見た目で決まらない親（ダーク1因子かバイオレット1因子か）の注意を付けない
@@ -174,3 +174,10 @@ C20	php-test: Display: plan and phase percentages, and the chick counts of domin
 C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	ダークグリーンの助言の羽数を、半分の割合で決める
 C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	優性の座位の助言の割合を取り違える
 C24	php-test: Notation: the form choices use the symbols of the pedigree certificate	入力欄の野生型を、血統書と違う記号で書く
+C11	php-test: Tables that follow the locus list: founders of a plan, hens of an estimate, and the three rates on Z	繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る
+C12	php-test: Colour names: every look of the basic palette has its own colour, and an English name shows the ALBS name	英語の色名に、ALBS 名を添えない
+C3	php-test: Chicks that look alike: the record drafted from a result says "unknown" for dark and violet	見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する
+C18	php-test: PairEvaluator: runs that cross a generation boundary, and loci nobody recorded	続けがけの世代数を、親に手で書いた世代数から数えない
+C17	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too	健康の規則で外した組の数を、繁殖計画で言わない
+C6	php-test: Phase posterior: what a look rules out, and a mate nobody recorded, worked out by hand	相の推定: 相手の既知の座位を照合に使わない
+C19	php-test: Test breeding: dark is judged alone only when violet is ruled out, whatever the colour of the bird	試し交配の助言で、ダークグリーンに見える個体にも座位ごとの助言を出す（グリーン系の子では決まらないこと・2世代目を言わない）

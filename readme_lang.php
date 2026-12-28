@@ -18,7 +18,7 @@ function rt(string $key): string {
     if ($dict === null) {
         $lang = getReadmeLang();
         $facts = GeneticsCalculator::textFacts($lang) + ['{LANGS}' => (string)count(README_LANG)];   // 文の中の数字は正本から差し込む
-        $dict = README_LANG[$lang] ?? README_LANG['ja'];
+        $dict = README_LANG[$lang] ?? README_LANG['en'];
     }
     // 未翻訳のキーは英語 → 日本語の順に補う（キー名がそのまま表示されないように）
     return strtr($dict[$key] ?? README_LANG['en'][$key] ?? README_LANG['ja'][$key] ?? $key, $facts);
@@ -28,7 +28,7 @@ const README_LANG = [
     'ja' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>{LOCI}座位・{COLOURS}色に対応し、ALBS（African Love Bird Society）の出陳区分がある色は ALBS 名、区分の無い色は AOC として国際名で表す。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を{LANGS}言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
+        'description' => 'ラブバード（コザクラインコ / Agapornis roseicollis）の遺伝計算エンジン。<br>{LOCI}座位・{COLOURS}色に対応する。日本語の画面は、羽色を日本語の名前で表す。ほかの言語の画面は英語の名前で表し、ALBS（African Love Bird Society）の出陳区分がある色には、「Dark Green (ALBS: Medium Green)」のように ALBS 名を添える。区分の無い色は AOC。<br><strong>v8.0:</strong> 家系図・血統書・個体登録の操作を作り直し、血統書を{LANGS}言語に対応。<br><strong>v7.3:</strong> 連鎖遺伝・pedigreeベース自動配置・デモ家系図セレクタ対応。',
         
         'features' => '機能一覧',
         
@@ -207,7 +207,7 @@ const README_LANG = [
     'en' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — ALBS Classes / International Names',
-        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports {LOCI} loci and {COLOURS} colors. Colours with an ALBS (African Love Bird Society) show class use the ALBS name; colours without a class are AOC and use international names.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in {LANGS} languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
+        'description' => 'Genetics calculation engine for Lovebirds (Rosy-faced Lovebird / Agapornis roseicollis).<br>Supports {LOCI} loci and {COLOURS} colours. Colours are shown by their usual names; if the ALBS (African Love Bird Society) has a show class for a colour, the ALBS name is added, e.g. “Dark Green (ALBS: Medium Green)”. Colours without a class are AOC.<br><strong>v8.0:</strong> Reworked family map, pedigree certificate and bird registration; certificates in {LANGS} languages.<br><strong>v7.3:</strong> Linkage genetics, pedigree-based auto-populate, demo family selector.',
         
         'features' => 'Features',
         
@@ -386,7 +386,7 @@ const README_LANG = [
     'de' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetik-Rechner — ALBS-Klassen / internationale Namen',
-        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt {LOCI} Loci und {COLOURS} Farben, ALBS-Schauklassennamen (African Love Bird Society), wo ALBS eine Klasse hat; andere Farben sind AOC mit internationalen Namen.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in {LANGS} Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
+        'description' => 'Genetik-Berechnungsmaschine für Unzertrennliche (Rosenköpfchen / Agapornis roseicollis).<br>Unterstützt {LOCI} Loci und {COLOURS} Farben. Farben stehen mit ihrem englischen Namen; hat die ALBS (African Love Bird Society) dafür eine Schauklasse, steht der ALBS-Name dabei, z. B. „Dark Green (ALBS: Medium Green)“. Farben ohne Klasse sind AOC.<br><strong>v8.0:</strong> Stammbaum, Abstammungsnachweis und Vogelregistrierung überarbeitet; Nachweise in {LANGS} Sprachen.<br><strong>v7.3:</strong> Kopplungsgenetik, automatisches Ausfüllen aus dem Stammbaum, Demo-Familienauswahl.',
         
         'features' => 'Funktionen',
         
@@ -565,7 +565,7 @@ const README_LANG = [
     'fr' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculateur Génétique Agapornis — Classes ALBS / noms internationaux',
-        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Supporte {LOCI} loci et {COLOURS} couleurs, noms des classes d\'exposition ALBS (African Love Bird Society) quand l\'ALBS a une classe ; les autres couleurs sont AOC, avec les noms internationaux.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en {LANGS} langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
+        'description' => 'Moteur de calcul génétique pour Inséparables (Inséparable rosegorge / Agapornis roseicollis).<br>Gère {LOCI} loci et {COLOURS} couleurs. Les couleurs portent leur nom anglais ; si l\'ALBS (African Love Bird Society) a une classe d\'exposition, son nom est ajouté, p. ex. « Dark Green (ALBS: Medium Green) ». Les couleurs sans classe sont AOC.<br><strong>v8.0:</strong> Arbre familial, certificat de pedigree et enregistrement des oiseaux revus ; certificats en {LANGS} langues.<br><strong>v7.3:</strong> Génétique de liaison, remplissage automatique d\'après le pedigree, sélecteur de famille démo.',
         
         'features' => 'Fonctionnalités',
         
@@ -744,7 +744,7 @@ const README_LANG = [
     'it' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calcolatore Genetico Agapornis — Classi ALBS / nomi internazionali',
-        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta {LOCI} loci e {COLOURS} colori, nomi delle classi da esposizione ALBS (African Love Bird Society) dove ALBS ha una classe; gli altri colori sono AOC e usano i nomi internazionali.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in {LANGS} lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
+        'description' => 'Motore di calcolo genetico per Inseparabili (Inseparabile dal collo rosa / Agapornis roseicollis).<br>Supporta {LOCI} loci e {COLOURS} colori. I colori hanno il nome inglese; se la ALBS (African Love Bird Society) ha una classe da esposizione, si aggiunge il nome ALBS, ad es. “Dark Green (ALBS: Medium Green)”. I colori senza classe sono AOC.<br><strong>v8.0:</strong> Albero genealogico, certificato di pedigree e registrazione degli uccelli rivisti; certificati in {LANGS} lingue.<br><strong>v7.3:</strong> Genetica di linkage, compilazione automatica basata sul pedigree, selettore della famiglia demo.',
         
         'features' => 'Funzionalità',
         
@@ -923,7 +923,7 @@ const README_LANG = [
     'es' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculadora Genética Agapornis — Clases ALBS / nombres internacionales',
-        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Soporta {LOCI} loci y {COLOURS} colores, con los nombres de las clases de exposición de la ALBS (African Love Bird Society) donde la ALBS tiene una clase; los demás colores son AOC y usan nombres internacionales.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
+        'description' => 'Motor de cálculo genético para Agapornis (Inseparable de Namibia / Agapornis roseicollis).<br>Admite {LOCI} loci y {COLOURS} colores. Los colores llevan su nombre en inglés; si la ALBS (African Love Bird Society) tiene una clase de exposición, se añade el nombre ALBS, p. ej. «Dark Green (ALBS: Medium Green)». Los colores sin clase son AOC.<br><strong>v8.0:</strong> Árbol familiar, certificado de pedigrí y registro de aves renovados; certificados en {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligamiento, autorrelleno basado en el pedigrí, selector de familia demo.',
         
         'features' => 'Funcionalidades',
         
@@ -1102,7 +1102,7 @@ const README_LANG = [
     'id' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Kalkulator Genetika Agapornis — Kelas ALBS / Nama Internasional',
-        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung {LOCI} lokus dan {COLOURS} warna. Warna yang memiliki kelas pameran ALBS (African Love Bird Society) memakai nama ALBS; warna tanpa kelas adalah AOC dan memakai nama internasional.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam {LANGS} bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
+        'description' => 'Mesin perhitungan genetika untuk Lovebird (Lovebird Muka Salem / Agapornis roseicollis).<br>Mendukung {LOCI} lokus dan {COLOURS} warna. Warna ditulis dengan nama Inggrisnya; bila ALBS (African Love Bird Society) memiliki kelas pameran untuk warna itu, nama ALBS ditambahkan, misalnya “Dark Green (ALBS: Medium Green)”. Warna tanpa kelas adalah AOC.<br><strong>v8.0:</strong> Peta silsilah, sertifikat silsilah, dan pendaftaran burung diperbarui; sertifikat dalam {LANGS} bahasa.<br><strong>v7.3:</strong> Genetika linkage, pengisian otomatis berbasis silsilah, pemilih keluarga demo.',
 
         'features' => 'Fitur',
 
@@ -1281,7 +1281,7 @@ const README_LANG = [
     'th' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'เครื่องคำนวณพันธุกรรม Agapornis — คลาส ALBS / ชื่อสากล',
-        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ {LOCI} โลคัสและ {COLOURS} สี ใช้ชื่อคลาสประกวดของ ALBS (African Love Bird Society) เมื่อ ALBS มีคลาสนั้น สีอื่นเป็น AOC และใช้ชื่อสากล<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ {LANGS} ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
+        'description' => 'เครื่องมือคำนวณพันธุกรรมสำหรับนกเลิฟเบิร์ด (เลิฟเบิร์ดหน้ากุหลาบ / Agapornis roseicollis)<br>รองรับ {LOCI} โลคัสและ {COLOURS} สี แสดงสีด้วยชื่อภาษาอังกฤษ หาก ALBS (African Love Bird Society) มีคลาสประกวดของสีนั้น จะเติมชื่อ ALBS เช่น “Dark Green (ALBS: Medium Green)” สีที่ไม่มีคลาสเป็น AOC<br><strong>v8.0:</strong> ปรับปรุงผังครอบครัว ใบรับรองพงศาวลี และการลงทะเบียนนก ใบรับรองรองรับ {LANGS} ภาษา<br><strong>v7.3:</strong> พันธุกรรมการเชื่อมโยง, เติมข้อมูลอัตโนมัติจากพงศาวลี, ตัวเลือกครอบครัวสาธิต',
 
         'features' => 'คุณสมบัติ',
 
@@ -1452,7 +1452,7 @@ const README_LANG = [
     'pt' => [
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Calculadora de Genética Agapornis — Classes ALBS / Nomes Internacionais',
-        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta {LOCI} loci e {COLOURS} cores, com os nomes das classes de exposição da ALBS (African Love Bird Society) onde a ALBS tem uma classe; as demais cores são AOC e usam nomes internacionais.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
+        'description' => 'Motor de cálculo genético para agapórnis (agapórnis-de-face-rosada / Agapornis roseicollis).<br>Suporta {LOCI} loci e {COLOURS} cores. As cores têm o nome em inglês; se a ALBS (African Love Bird Society) tiver uma classe de exposição, acrescenta-se o nome ALBS, p. ex. “Dark Green (ALBS: Medium Green)”. As cores sem classe são AOC.<br><strong>v8.0:</strong> Árvore familiar, certificado de pedigree e registro de aves reformulados; certificados em {LANGS} idiomas.<br><strong>v7.3:</strong> Genética de ligação, auto-preenchimento baseado em pedigree, seletor de família demo.',
 
         'features' => 'Funcionalidades',
 
@@ -1691,7 +1691,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis-genetica-calculator — ALBS-klassen / internationale namen',
-        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt {LOCI} loci en {COLOURS} kleuren, met ALBS-keuringsklassenamen (African Love Bird Society) waar ALBS een klasse heeft; andere kleuren zijn AOC en krijgen internationale namen.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in {LANGS} talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
+        'description' => 'Rekenmodule voor de genetica van agaporniden (perzikkopagapornis / Agapornis roseicollis).<br>Ondersteunt {LOCI} loci en {COLOURS} kleuren. Kleuren staan met hun Engelse naam; heeft de ALBS (African Love Bird Society) er een keuringsklasse voor, dan staat de ALBS-naam erbij, bijv. “Dark Green (ALBS: Medium Green)”. Kleuren zonder klasse zijn AOC.<br><strong>v8.0:</strong> Stamboom, stamboomcertificaat en vogelregistratie vernieuwd; certificaten in {LANGS} talen.<br><strong>v7.3:</strong> koppelingsgenetica, automatisch invullen op basis van de stamboom, keuze van demofamilie.',
         'features' => 'Functies',
         'feat_db' => 'Vogelbeheer',
         'feat_db_1' => 'Vogeldatabase: centraal beheer van naam, geslacht, geboortedatum, lijn en genotype (een locus kan als onbekend worden vastgelegd; dan wordt de kleur vastgelegd)',
@@ -1872,7 +1872,7 @@ const README_LANG = [
         // 以下は 2026-12-06 に足した項目（それまでは英語で表示されていた）
         'title' => APP_NAME . ' v' . APP_VERSION,
         'subtitle' => 'Agapornis Genetics Calculator — Mga Klase ng ALBS / Pandaigdigang Pangalan',
-        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa {LOCI} na locus at {COLOURS} na kulay, gamit ang mga pangalan ng show class ng ALBS (African Love Bird Society) kung may klase ang ALBS; ang ibang kulay ay AOC at gumagamit ng pandaigdigang pangalan.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa {LANGS} wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
+        'description' => 'Makinang pangkalkula ng genetika para sa mga lovebird (Rosy-faced Lovebird / Agapornis roseicollis).<br>Sumusuporta sa {LOCI} na locus at {COLOURS} na kulay. Ipinapakita ang kulay sa pangalang Ingles; kung may show class ang ALBS (African Love Bird Society) para rito, idinaragdag ang pangalang ALBS, hal. “Dark Green (ALBS: Medium Green)”. Ang mga kulay na walang klase ay AOC.<br><strong>v8.0:</strong> Binago ang family map, sertipiko ng pedigree at pagrehistro ng ibon; mga sertipiko sa {LANGS} wika.<br><strong>v7.3:</strong> linkage genetics, awtomatikong pagpuno batay sa pedigree, pagpili ng demo na pamilya.',
         'features' => 'Mga Tampok',
         'feat_db' => 'Pamamahala ng Ibon',
         'feat_db_1' => 'Database ng Ibon: Sentralisadong pamamahala ng pangalan, kasarian, petsa ng kapanganakan, linya at genotype (maaaring itala ang isang locus bilang hindi alam; itatala naman ang kulay)',

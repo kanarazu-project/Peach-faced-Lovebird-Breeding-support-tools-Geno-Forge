@@ -6,15 +6,13 @@
  * FamilyEstimatorV3 を呼び出して遺伝子型を推論する
  */
 
-// エラーはサーバーの記録にだけ書く（内部の情報を答えに混ぜない。index.php と同じ）
-ini_set('display_errors', '0');
-ini_set('log_errors', '1');
+require_once 'version.php';
+serverSetup();   // エラーはサーバーの記録にだけ書く（内部の情報を答えに混ぜない。index.php と同じ）
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');   // 答えの中の入力を、HTML として読ませない
-header_remove('X-Powered-By');
 // 1回の計算は 30 秒まで（PHP の標準と同じ）。サーバーの設定が無制限でも、大きな入力1つで計算し続けさせない。短い設定は延ばさない
-if (($limit = (int)ini_get('max_execution_time')) === 0 || $limit > 30) ini_set('max_execution_time', '30');
+if (function_exists('ini_get') && function_exists('ini_set') && (($limit = (int)ini_get('max_execution_time')) === 0 || $limit > 30)) ini_set('max_execution_time', '30');
 // 時間かメモリの上限で打ち切られたら、その理由を答える（黙って終わると、画面は「つながらない」と区別できない）
 register_shutdown_function(function () {
     if (!preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') || headers_sent()) return;
@@ -27,6 +25,14 @@ register_shutdown_function(function () {
 if (!preg_match('~^application/json\s*(;|$)~i', $_SERVER['CONTENT_TYPE'] ?? '')) {
     http_response_code(415);
     echo json_encode(['success' => false, 'error' => 'Content-Type must be application/json']);
+    exit;
+}
+
+// 更新の前に開いた画面からの依頼は、計算せずに読み込み直しを頼む（古い部品が、新しい答えを読み違えない）
+$pageBuild = $_SERVER['HTTP_X_APP_BUILD'] ?? '';
+if ($pageBuild !== '' && $pageBuild !== appBuild()) {
+    http_response_code(409);
+    echo json_encode(['success' => false, 'error' => 'page_outdated']);
     exit;
 }
 
