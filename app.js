@@ -1152,9 +1152,9 @@ async function checkPairingHealth() {
     const turn = ++healthAsked, asked = [sireId, damId, BirdDB.getMode(), BirdDB._revision || 0].join();
     const current = () => turn === healthAsked && asked === [document.getElementById('healthSire').value, document.getElementById('healthDam').value, BirdDB.getMode(), BirdDB._revision || 0].join();
     resultEl.innerHTML = `<div class="loading">⏳ ${escapeHtml(T.calculating)}</div>`;
-    let evaluation, ic, unrecorded;
+    let evaluation, ic, unrecorded, sharedParents;
     try {
-        ({ health: evaluation, f: ic, unrecorded } = await PairJudge.ask(sire, dam));
+        ({ health: evaluation, f: ic, unrecorded, sharedParents } = await PairJudge.ask(sire, dam));
     } catch (e) {
         if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(T.server_unreachable)}</div>`;
         return;
@@ -1169,6 +1169,8 @@ async function checkPairingHealth() {
     html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + uiText('inbreeding_coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
     html += `<div class="notation-f" style="font-size:.8rem;color:#a5b0bb;">${escapeHtml(t('notation_f'))}</div>`;
     if (unrecorded.length) html += `<div id="healthUnrecorded" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('health_unrecorded').replace('{names}', () => unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')))}</div>`;
+    
+    if (sharedParents.length) html += `<div id="healthSharedParent" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('shared_parent_unknown'))}</div>`;
     
     if (evaluation.blocks && evaluation.blocks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + uiText('risk_critical') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';

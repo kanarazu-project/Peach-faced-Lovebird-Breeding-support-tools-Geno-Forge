@@ -83,7 +83,7 @@ const PairJudge = {
     async ask(sire, dam, mode = 'plan') {
         const answer = await askServer(JSON.stringify(this.request(sire, dam, mode)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
-        return { f: answer.f, unrecorded: answer.unrecorded, validation: this._validation(answer.validation), health: this._health(answer.health) };
+        return { f: answer.f, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, validation: this._validation(answer.validation), health: this._health(answer.health) };
     },
 
     /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */

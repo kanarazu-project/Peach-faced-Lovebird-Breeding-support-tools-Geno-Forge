@@ -4822,6 +4822,32 @@ if ($runTests) {
             '目標に無い羽色' => $refused,
         ]);
     });
+    // 不明な親どうしを別の個体と仮定していることを言う。同じ個体なら、近交係数は実際にもっと高い
+    $reg('PairEvaluator: unknown parents that may be the same bird', function () use ($bad, $bird, $of) {
+        $m = fn(string $id, array $p) => $bird($id, 'male', 'aqua', ['pedigree' => $p]); $w = fn(string $id, array $p) => $bird($id, 'female', 'aqua', ['pedigree' => $p]);
+        $say = fn(array $a, array $b, array $birds = []) => (new PairEvaluator($birds))->evaluate($m('a', $a), $w('b', $b), true)['sharedParents'];
+        $e = fn(array $a, array $b, array $birds = []) => (new PairEvaluator($birds))->inbreeding($m('a', $a), $w('b', $b));
+        $plan = fn(array $birds, string $target = 'aqua') => (new BreedingPlan($birds, $target))->make();
+        $green = fn(string $id, array $p) => $bird($id, 'male', 'green', ['pedigree' => $p]);
+        $half = ['dam' => 'p', 'sire_sire' => 'x']; $other = ['dam' => 'q', 'sire_sire' => 'x'];
+        return $bad([
+            '父が2羽とも不明で、父方の祖父が同じ' => $say($half, $other) === ['sire'],
+            '同じ父なら 3.125% でなく 12.5%' => $e($half, $other) === 0.03125 && $e(['sire' => 's'] + $half, ['sire' => 's'] + $other) === 0.125,
+            '母が2羽とも不明' => $say(['sire' => 'p'], ['sire' => 'q', 'dam_dam' => 'x']) === ['dam'],
+            '父母とも、祖父母だけ分かる' => $say(['sire_sire' => 'x', 'dam_sire' => 'y'], ['sire_sire' => 'x', 'dam_sire' => 'y']) === ['sire', 'dam'],
+            '祖父が食い違えば、同じ父ではない' => $say(['sire_sire' => 'y'] + $half, $other) === [] && $say(['sire_dam' => 'g'] + $half, ['sire_dam' => 'h'] + $other) === [],
+            '祖父と祖母を1羽ずつしか知らなければ、同じ父かもしれない' => $say(['dam' => 'p', 'sire_dam' => 'g'], $other) === ['sire'],
+            '曾祖父だけ分かる祖父どうしは、食い違いと数えない' => $say(['dam' => 'p', 'sire_sire_sire' => 'u'], ['dam' => 'q', 'sire_sire_sire' => 'v']) === ['sire'],
+            '片方の父が分かれば言わない' => $say(['sire' => 's'] + $half, $other) === [] && $say($half, ['sire' => 's'] + $other) === [],
+            '父母の記録が無い個体が入る組は、もう一方の注意が受け持つ' => $say([], $other) === [] && $say($half, []) === [],
+            '番号だけの個体は、登録済みの記録で見る' => (new PairEvaluator([$m('a', $half), $w('b', $other)]))->possiblySharedParents(['id' => 'a'], ['id' => 'b']) === ['sire'],
+            '番号の無い2羽・同じ個体' => (new PairEvaluator())->possiblySharedParents(['pedigree' => $half], ['pedigree' => $other]) === ['sire'] && (new PairEvaluator())->possiblySharedParents($m('a', $half), $m('a', $half)) === [],
+            '1世代の計画' => $plan([$m('a', $half), $w('b', $other)])['sharedParents'] === true && $plan([$m('a', $half), $w('b', ['sire' => 's', 'dam' => 'q'])])['sharedParents'] === false,
+            '間の世代の計画は、組をまたぐ2羽も見る' => (fn($p) => [$p['oneGeneration'], count($p['pairs']), $p['sharedParents']])($plan([$green('m1', $half), $green('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't']), $w('f2', ['sire' => 'u', 'dam' => 'v'])])) === [false, 2, true]
+                && $plan([$green('m1', ['sire' => 'c', 'dam' => 'p']), $green('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't']), $w('f2', ['sire' => 'u', 'dam' => 'v'])])['sharedParents'] === false,
+            '1世代の計画は、出した組の2羽だけを見る' => $plan([$m('m1', $half), $m('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't'])])['sharedParents'] === false,
+        ]);
+    });
     // 速くするための使い回し（血縁の表・同じ読み方の組の確率・上位だけを残す並べ方）が、答えを変えない。期待値は、使い回さずに全部を溜めて並べ替えた結果
     $reg('BreedingPlan: the shortcuts give the same answer as the long way', function () use ($bad, $bird) {
         $call = function (object $o, string $name, ...$args) { $m = new ReflectionMethod($o, $name); $m->setAccessible(true); return $m->invoke($o, ...$args); };

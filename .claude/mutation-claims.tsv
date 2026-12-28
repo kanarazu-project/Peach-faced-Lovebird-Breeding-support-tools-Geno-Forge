@@ -147,3 +147,4 @@ C16	php-test: BirdRecord: reading a stored bird	記録の読みで、ハプロ�
 C3	php-test: BirdRecord: old records, imported files	取り込みで、読めない遺伝子型を野生型に読み替える
 C24	php-test: BirdRecord: reading a stored bird	血統書で、見た目と違う記録を見た目で上書きする
 C16	php-test: One way to read a stored locus	記録の読みで、ハプロタイプより座位の欄を先にする
+C18	php-test: PairEvaluator: unknown parents that may be the same bird	不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない

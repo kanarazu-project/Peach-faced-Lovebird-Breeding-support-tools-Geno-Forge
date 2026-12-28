@@ -6636,12 +6636,42 @@ final class PairEvaluator
         return !self::pedigree(isset($bird['pedigree']) || $id === null ? $bird : ($this->lookup($id) ?? $bird));
     }
 
-    /** 1組の評価をまとめて返す（infer.php の action: pair）。unrecorded は、父母の記録が無い側 */
+    /**
+     * 2羽とも不明な親のうち、同じ個体かもしれない側（sire / dam）。近交係数は、不明な親どうしを別の個体と仮定するので、同じ個体なら実際はもっと高い。
+     * 分かっている祖父母が食い違う側は、同じ個体ではあり得ないので除く。父も母も記録に無い個体が入る組は、unrecorded が血縁の仮定を言うので空
+     */
+    public function possiblySharedParents(array $a, array $b): array
+    {
+        if ($this->unrecorded($a) || $this->unrecorded($b)) return [];
+        $a['id'] = self::id($a['id'] ?? null) ?? '(sire)';
+        $b['id'] = self::id($b['id'] ?? null) ?? '(dam)';
+        if ((string)$a['id'] === (string)$b['id']) return [];
+        $table = $this->parentTable([$a, $b]);
+        // $id の親。不明（空欄か、仮の個体）なら null
+        $parent = function (string $id, int $i) use ($table): ?string {
+            $p = $table[self::key($id)][$i] ?? null;
+            return $p === "($id:" . self::SIDES[$i] . ')' ? null : $p;
+        };
+        $out = [];
+        foreach (self::SIDES as $i => $side) {
+            if ($parent((string)$a['id'], $i) !== null || $parent((string)$b['id'], $i) !== null) continue;
+            $clash = false;
+            foreach (self::SIDES as $j => $_) {
+                [$x, $y] = array_map(fn($bird) => $parent("({$bird['id']}:$side)", $j), [$a, $b]);
+                if ($x !== null && $y !== null && $x !== $y) $clash = true;
+            }
+            if (!$clash) $out[] = $side;
+        }
+        return $out;
+    }
+
+    /** 1組の評価をまとめて返す（infer.php の action: pair）。unrecorded は、父母の記録が無い側。sharedParents は possiblySharedParents */
     public function evaluate(array $sire, array $dam, bool $plan): array
     {
         $f = $this->inbreeding($sire, $dam);
         return ['f' => $f, 'validation' => $this->validate($sire, $dam, $plan, $f), 'health' => self::judge($this->traits($sire), $this->traits($dam), $f),
-            'unrecorded' => array_values(array_filter(self::SIDES, fn($side) => $this->unrecorded($side === 'sire' ? $sire : $dam)))];
+            'unrecorded' => array_values(array_filter(self::SIDES, fn($side) => $this->unrecorded($side === 'sire' ? $sire : $dam))),
+            'sharedParents' => $this->possiblySharedParents($sire, $dam)];
     }
 }
 
@@ -6818,7 +6848,8 @@ final class BreedingPlan
      *   'missing' => [['locus', 'status' => absent|needs_generation|unknown, 'alleles']], 'wanted' => 目標に野生型でない遺伝子型が要る座位,
      *   'pairs' => 組（1世代で出るなら最終世代、出ないなら間の世代）, 'relatedness' => 間の世代の2組の子どうしの血縁 ['kind', 'f']|null,
      *   'finalF' => 最終世代の近交係数|null（1番目の組の子と2番目の組の子の値。組が1つならその子どうし）, 'siblingF' => 同じ組の子どうしを掛けたときの値（大きいほう）|null,
-     *   'unrecorded' => 出した組に、父母の記録が無い個体が居るか（居れば、近交係数は血縁が無いと仮定した値）]
+     *   'unrecorded' => 出した組に、父母の記録が無い個体が居るか（居れば、近交係数は血縁が無いと仮定した値）,
+     *   'sharedParents' => 出した組（間の世代では、その子どうしを掛ける2組の4羽も）に、不明な親が同じ個体かもしれない2羽が居るか]
      */
     public function make(): array
     {
@@ -6828,10 +6859,15 @@ final class BreedingPlan
         $chances = $this->anyChance();
         $missing = $this->missing();
         $out += ['oneGeneration' => $chances, 'combinationOnly' => !$chances && !$missing, 'missing' => $missing, 'wanted' => $this->wanted(),
-            'pairs' => [], 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'unrecorded' => false];
+            'pairs' => [], 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'unrecorded' => false, 'sharedParents' => false];
         $noted = function (array $plan): array {
             $used = array_merge(array_column($plan['pairs'], 'male'), array_column($plan['pairs'], 'female'));
-            return array_merge($plan, ['unrecorded' => (bool)array_filter(array_merge($this->males, $this->females), fn($b) => $b['unrecorded'] && in_array($b['id'], $used, true))]);
+            // 近交係数を出した2羽: 出した組と、間の世代なら、1番目と2番目の組をまたぐ2羽（最後の世代の近交係数に入る）
+            $couples = array_map(fn($p) => [$p['male'], $p['female']], $plan['pairs']);
+            if (!$plan['oneGeneration'] && count($couples) > 1) foreach ($couples[0] as $a) foreach ($couples[1] as $b) $couples[] = [$a, $b];
+            $records = array_column(array_merge($this->males, $this->females), 'record', 'id');
+            return array_merge($plan, ['unrecorded' => (bool)array_filter(array_merge($this->males, $this->females), fn($b) => $b['unrecorded'] && in_array($b['id'], $used, true)),
+                'sharedParents' => (bool)array_filter($couples, fn($c) => $this->pairs->possiblySharedParents($records[$c[0]], $records[$c[1]]))]);
         };
         if ($chances) {
             $out['pairs'] = $this->topPairs();
