@@ -207,7 +207,7 @@ const base = process.env.BASE, ng = [];
       // 計算が打ち切られたときは、つながらないと言わない（計画・健康評価・推論）
       const late = /時間内に終わりませんでした/; await p.unroute('**/infer.php');
       const cut = r => (/"action":"(plan|pair)"|"target":/.test(r.request().postData()) ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"error":"calc_too_long"}' }) : r.continue()); await p.route('**/infer.php', cut);
-      await p.click('#planner .btn-primary'); await p.waitForFunction(() => /時間内|つながりません/.test(document.getElementById('plannerResult').innerText)); must(late.test(await p.innerText('#plannerResult')), '計算が打ち切られたのに、計画が別の理由を言う');
+      await p.click('#planner .btn-primary'); await p.waitForFunction(() => /時間内|つながりません|答えが返りません/.test(document.getElementById('plannerResult').innerText)); must(late.test(await p.innerText('#plannerResult')), '計算が打ち切られたのに、計画が別の理由を言う');
       await at(p, 'health'); await p.selectOption('#healthSire', { index: 1 }); await p.selectOption('#healthDam', { index: 1 }); await p.click('#health .btn-primary'); await p.waitForSelector('#healthCheckResult .warning-box'); must(late.test(await p.innerText('#healthCheckResult')), '計算が打ち切られたのに、健康評価が別の理由を言う');
       await at(p, 'family'); await p.evaluate(() => { const b = sex => ({ name: sex, sex, phenotype: { baseColor: 'green' }, genotype: {} }); Object.assign(FamilyMap.data, { sire: b('male'), dam: b('female') }); FamilyMap.renderUI(); });
       await p.click('[data-position=sire] .target-select-btn'); await p.click('#inferBtn'); await p.waitForSelector('#inferenceResult .error'); must(late.test(await p.innerText('#inferenceResult')), '計算が打ち切られたのに、推論が別の理由を言う'); },
