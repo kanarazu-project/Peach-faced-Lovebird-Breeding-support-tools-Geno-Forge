@@ -23,24 +23,29 @@ skip() { if [ "$required" = 1 ]; then echo "NG   browser-test: $1"; exit 1; fi; 
 command -v php >/dev/null 2>&1 || skip "php が無い"
 command -v node >/dev/null 2>&1 || skip "node が無い"
 node -e "require('playwright')" >/dev/null 2>&1 || skip "Playwright が無い（require('playwright') が解決できない）"
-port="$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();})")"
+free_port() { node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();})"; }
+port="$(free_port)"; tests_port="$(free_port)"
 log="$(mktemp)"
 # メモリ上限は PHP の標準（128MB）に固定する。上限の緩い環境でだけ通る重い処理を、ここで見つける。
 # 実行時間（CPU 時間）の上限は 120 秒に固定する。debug_test.php だけは、全テストを1回の要求で走らせるので、自分で 300 秒に延ばす
 # （2026-12-22 の CI で、ほかの検査と同時に走ったときに 120 秒を超えて 500 になった）
-PHP_CLI_SERVER_WORKERS=4 php -d memory_limit=128M -d max_execution_time=120 -S "127.0.0.1:$port" -t "$root" >"$log" 2>&1 &
+PHP_CLI_SERVER_WORKERS=4 php -d memory_limit=128M -d max_execution_time=120 -S "127.0.0.1:$port" -t "$root" >>"$log" 2>&1 &
 pid=$!
+# 全テストを1回の要求で走らせる debug_test.php は、別のサーバーで開く。PHP の簡易サーバーは、先に開いてある接続を、重い処理をしている作業員に
+# 割り当てたままにするので、同じサーバーだと、同時に開いたほかの画面が処理の終わりまで待たされる（再現では18回中14回。CI では120秒待って落ちた）
+php -d memory_limit=128M -d max_execution_time=120 -S "127.0.0.1:$tests_port" -t "$root" >>"$log" 2>&1 &
+tests_pid=$!
 # 失敗したときは、サーバーが出した PHP の致命的エラー（メモリ・実行時間など）を出す
-trap 'st=$?; [ "$st" -ne 0 ] && grep -a "PHP Fatal\|PHP Warning" "$log" | head -5 | cut -c1-300; kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
-for _ in $(seq 1 50); do
-  node -e "require('http').get('http://127.0.0.1:$port/genodata.js',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))" && break
+trap 'st=$?; [ "$st" -ne 0 ] && grep -a "PHP Fatal\|PHP Warning" "$log" | head -5 | cut -c1-300; kill "$pid" "$tests_pid" 2>/dev/null; rm -f "$log"' EXIT
+for at in "$port" "$tests_port"; do for _ in $(seq 1 50); do
+  node -e "require('http').get('http://127.0.0.1:$at/genodata.js',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))" && break
   node -e "setTimeout(()=>{},100)"
-done
+done; done
 # 色名の組み立ての照合: 期待値は PHP（generateColorName）に同じ遺伝子型で作らせる（期待値の文字列を直書きすると、
 # 名前の規則を変えたときに検査のほうが古くなる。2026-12-09 に語順を変えたとき、直書きの期待値で NG になった）
 probe='{"parblue":"aqaq","dark":"Dd","pied_dom":"Pi+","fallow_bronze":"flbflb"}'
 expect_name="$(PROBE="$probe" php -r 'require "genetics.php"; echo AgapornisLoci::generateColorName(json_decode(getenv("PROBE"), true), false)["en"];')"
-FLOW="$flow" INDEX="$index" COUNT="$count" BASE="http://127.0.0.1:$port" PROBE="$probe" EXPECT_NAME="$expect_name" node - <<'JS'
+FLOW="$flow" INDEX="$index" COUNT="$count" BASE="http://127.0.0.1:$port" TESTS_BASE="http://127.0.0.1:$tests_port" PROBE="$probe" EXPECT_NAME="$expect_name" node - <<'JS'
 const { chromium } = require('playwright');
 const base = process.env.BASE, ng = [];
 (async () => {
@@ -52,7 +57,7 @@ const base = process.env.BASE, ng = [];
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
     // 待つのは実時間なので、ほかの検査と同時に走る CI（harness-mutation）では長くかかる。計算の暴走は PHP の max_execution_time（CPU 時間）が止める
-    await page.goto(base + path, { waitUntil: 'load', timeout: 300000 });
+    await page.goto((path.startsWith('/debug_test.php') ? process.env.TESTS_BASE : base) + path, { waitUntil: 'load', timeout: 300000 });
     return { page, errors };
   };
   // ── 実際のクリックで通す操作 ── 各項目は新しい（保存データの無い）ブラウザで、独立に走らせる。ほかの項目とも独立なので、同時に始める

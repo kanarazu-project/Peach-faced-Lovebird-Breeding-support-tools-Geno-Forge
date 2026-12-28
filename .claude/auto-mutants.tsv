@@ -106,3 +106,6 @@ db123d9465	equivalent:合計が 0 のときは、条件に入っても 0 を入�
 518e49c41c	equivalent:重み 0 の父母の組は、jointSum で重み 0 として飛ばされる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::parentPairs: if (array_sum($post) > 0) $rows[] → >= 0
 fc64402dd8	equivalent:確率 0 の遺伝子型を 0 のまま足すだけで、候補は微小の割合の足切りで落ちる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: if ($p <= 0) continue; → < 0
 ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を足すだけで、候補は微小の割合の足切りで落ちる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: if ($w <= 0) continue 2; → < 0
+9f036d72a5	equivalent:推定した相の重みは使わない設計なので、並べ方の重みは読み方の中で等しい。読み方で並べ方の数が違うのは相手の座位が不明のときだけで、その座位は照合に使わない。無作為の6000件で答えに違いなし	GeneticsCalculator::mateStates: [$w * $share, … → [$w / $share, …
+250e046162	equivalent:境目の値（差がちょうど SHARE_TIE）でだけ違う。無作為の250家系で答えに違いなし	FamilyEstimatorV3::sexJoint: $w / $total > $top['p'] + self::SHARE_TIE → >=
+878ba9d3fe	equivalent:重み 0 の組は、足しても合計・確率に 0 を足すだけで、候補は微小の割合の足切りで落ちる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: if ($whole <= 0) continue; → < 0

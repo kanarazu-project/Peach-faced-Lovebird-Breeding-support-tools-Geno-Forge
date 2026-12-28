@@ -5197,12 +5197,16 @@ if ($runTests) {
         $want = fn(int $n) => ($x = $c * ($c * $same ** $n + $t * $diff ** $n)) / ($x + $t * ($c * $diff ** $n + $t * $same ** $n));
         $kids = fn(int $n, bool $key) => array_map(fn($g) => ['bird' => $b('male', $g), 'mate' => $b('female', $h)] + ($key ? ['mateKey' => '1'] : []), [['dark' => 'DD', 'parblue' => 'aqaq'], ...array_fill(0, $n, $h)]);
         $pair = fn(string $second) => [$kids(1, true)[0], ['mateKey' => $second] + $kids(1, true)[1]];
+        // 相手の記録にある「推定した並べ方の確率」は使わない（この個体の記録から推定した値かもしれず、同じ証拠を二重に数える）
+        $hap = fn(string $dark, string $par) => ['dark' => $dark, 'parblue' => $par];
+        $mate = $b('female', $h + [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['autosomal_1' => [[$hap('D', 'aq'), $hap('d', '+'), 0.99], [$hap('D', '+'), $hap('d', 'aq'), 0.01]]]]);
         // 家系図の推定: 子はみな、同じ父母の子
         $tree = (new FamilyEstimatorV3())->estimate(['sire' => $b('male', $h), 'dam' => $b('female', $h), 'offspring' => array_column($kids(3, true), 'bird')], 'sire');
         $line = fn(string $f) => (string)preg_replace('/\s+/', ' ', (string)file_get_contents(__DIR__ . '/' . $f));
         return $bad([
             '子2羽は 93.1%' => abs($cis($kids(1, true)) - $want(1)) < 1e-9 && round(100 * $want(1), 1) === 93.1,
             '子4羽は 96.9%' => abs($cis($kids(3, true)) - $want(3)) < 1e-9 && round(100 * $want(3), 1) === 96.9,
+            '相手の記録の、推定した並べ方の確率は使わない' => abs($cis(array_map(fn($k) => ['mate' => $mate] + $k, $kids(1, true))) - $want(1)) < 1e-9,
             '家系図の推定も同じ' => ($tree['linkage']['autosomal_1']['arrangements'][0]['percent'] ?? null) === '96.9',
             // 相手が別なら、Dd +aq の子は相手の並べ方を平均して、本人の並べ方を何も教えない: DD aqaq の1羽だけの c : t
             '別の相手との子は、別に数える' => abs($cis($pair('2')) - $c) < 1e-9 && abs($cis($kids(1, false)) - $c) < 1e-9,
@@ -5298,6 +5302,8 @@ if ($runTests) {
         $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI; $loci = array_keys(AgapornisLoci::LOCI);
         $rows = fn(array $g, string $c = 'darkgreen', array $open = []) => (new BirdRecord(['sex' => 'male', 'observed' => ['baseColor' => $c], 'genotype' => $g + [$uk => array_values(array_diff($open ?: $loci, array_keys($g)))]]))->view()['certificate'];
         return $bad([
+            // 羽色と食い違う記録でも、書かれた値を、もう片方から導いた値で消さない
+            'ダークとバイオレットの両方が書かれていれば、どちらも記録のまま' => (fn($c) => [$c['dark'][0], $c['violet'][0]])($rows(['dark' => 'Dd', 'violet' => 'Vv'])) === ['Dd', 'Vv'],
             '確度0は空' => !array_filter((new BirdRecord(['sex' => 'male', 'observed' => ['baseColor' => 'green'], 'genotype' => ['parblue' => '++']]))->view()['certificate'], fn($r) => $r[1] === 0 && $r[0] !== ''),
             'バイオレット1因子ならダークは無い' => $rows(['violet' => 'Vv'])['dark'] === ['dd', 80, 'manual'],
             'ダーク1因子ならバイオレットは無い' => $rows(['dark' => 'Dd'])['violet'] === ['vv', 80, 'manual'],
