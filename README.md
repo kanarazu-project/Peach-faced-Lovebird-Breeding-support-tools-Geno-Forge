@@ -17,7 +17,7 @@ Supports 14 loci with 396 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~32,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~33,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -170,19 +170,19 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 32,347 lines)
+### File List (18 files, 32,552 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,551 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,552 | Genetics calculation engine (SSOT) |
 | style.css | 2,920 | All styles |
-| debug_test.php | 6,382 | Debug test suite |
+| debug_test.php | 6,587 | Debug test suite |
 | index.php | 1,872 | Main UI + JS constant injection |
 | birds.js | 2,547 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,737 | PathFinder i18n (11 languages) |
 | planner.js | 540 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,625 | Family tree UI + Auto Populate |
+| family.js | 1,624 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
 | app.js | 1,623 | Main application logic |
 | pedigree.js | 448 | Pedigree chart rendering |
@@ -588,7 +588,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 207 (PHP 184 + JS 23) |
+| Total Tests | 211 (PHP 188 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

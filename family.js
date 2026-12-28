@@ -895,7 +895,7 @@ const FamilyMap = {
         form.elements['bird_name'].value = (bird && bird.name) || '';
         setSelect(form.elements['bird_baseColor'], pheno.baseColor || '', pheno.baseColor ? this.getColorLabel(pheno.baseColor) : unknownLabel);
         // 登録の「なし」は、ダーク因子を申告していない印（羽色から読む）。家系図で入れた「なし」はそのまま出す
-        const darkness = !pheno.darkness || (pheno.darkness === 'none' && bird?.fromDB && !bird.editedHere) ? 'unknown' : pheno.darkness;
+        const darkness = !pheno.darkness || (pheno.darkness === 'none' && bird?.fromDB && !bird.darknessHere) ? 'unknown' : pheno.darkness;
         setSelect(form.elements['bird_darkness'], darkness, darkness);
         setSelect(form.elements['bird_eyeColor'], pheno.eyeColor || 'black', pheno.eyeColor);
         // SSOT: genetics.phpのLOCI定義に準拠
@@ -1015,8 +1015,7 @@ const FamilyMap = {
         if (changed('bird_name')) bird.name = now['bird_name'].trim();
         const phenotype = { ...((prev && prev.phenotype) || {}) };
         ['baseColor', 'darkness', 'eyeColor'].filter(k => changed('bird_' + k)).forEach(k => { phenotype[k] = now['bird_' + k]; });
-        // 登録の「なし」（申告なし）は、図の記録では「羽色から」と書く。「なし」のまま残すと、次に開いたとき「ダーク無し」の申告と読まれ、濃い色と合わないと断られる
-        if (prev && shown['bird_darkness'] === 'unknown' && !changed('bird_darkness') && phenotype.darkness === 'none') phenotype.darkness = 'unknown';
+        if (prev && changed('bird_darkness')) bird.darknessHere = true;   // ここで選んだ「なし」は、申告（登録から来た「なし」は、申告なし）
         if (!prev || JSON.stringify(phenotype) !== JSON.stringify(prev.phenotype || {})) bird.phenotype = phenotype;
         if (prev && phenotype.baseColor !== (prev.phenotype || {}).baseColor) delete bird.colourName;   // 前の羽色に付いていた独自の名前（登録の updateBird と同じ）
 

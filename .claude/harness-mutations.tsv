@@ -412,7 +412,7 @@ hm-plan-unsexed	C25	bash scripts/browser-test --flow '取り込みで使わな�
 hm-pair-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	app.js	    if (!pair) {   // 黙っていると、注意の無い組に見える	    if (!pair) { return;	配合結果の血縁の確認に失敗しても
 hm-trio-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	family.js	            this._conflictKey = '';\n            const el	            this._conflictKey = ''; return;\n            const el	家系図の親子の照合に失敗しても
 hm-mode-broken	C25	bash scripts/browser-test --flow '確かめられなかったこと'	birds.js	if (this.brokenKeys.length && typeof warnBroken === 'function') warnBroken();		開き直すまで言わない
-hm-map-dark-none	C23	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	=== 'none') phenotype.darkness = 'unknown';	=== 'none') {}	2回目の直しを
+hm-map-dark-none	C23	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	bird?.fromDB && !bird.darknessHere)	bird?.fromDB && !bird.editedHere)	2回目の直しを
 hm-map-name-refused	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	old && traits(old) === traits(bird) ? null : 		名前の直しまで断る
 hm-map-possible	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	found && !(found.possible && 	found && !(false && 	確かめずに断る
 hm-map-same-name	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	same.has(position) ? { individual: same.get(position) } : {}	{}	同じ名前の祖先を別の鳥

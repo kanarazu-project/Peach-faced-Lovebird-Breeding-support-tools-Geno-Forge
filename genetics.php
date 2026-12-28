@@ -5393,7 +5393,7 @@ class PathFinder
         // 変異アレルの数と種類。伴性のヘミ接合（inoW）はホモと同じ見た目
         $mutants = function (string $l, string $g) use ($wild): array {
             $a = AgapornisLoci::splitGenotype($l, $g) ?? [];
-            if (count($a) === 1 || ($a[1] ?? '') === 'W') $a = [$a[0], $a[0]];
+            if (count($a) === 1) $a = [$a[0], $a[0]];
             $a = array_values(array_diff($a, [$wild($l)]));
             sort($a);
             return $a;
@@ -5745,7 +5745,7 @@ class PathFinder
                     $need = array_diff(AgapornisLoci::splitGenotype($locus, (string)$want) ?? [], [AgapornisLoci::wildAllele($locus)]);
                     if (array_intersect($need, $alleles[$locus])) $genes[] = strtoupper($locus) . ' ' . $value;
                 }
-                $parents[$sex] = ['genes' => $genes, 'alleles' => $alleles, 'share' => $p / 0.5, 'alike' => $p / $looks[$look]];
+                $parents[$sex] = ['genes' => $genes, 'alleles' => $alleles, 'alike' => $p / $looks[$look]];
             }
             $out[$i] = ['parents' => $parents, 'early' => array_sum(array_map(fn($row) => $row['colorKey'] === $targetKey ? $row['probability'] : 0.0, $brood['phenotype']))];
         }
@@ -7571,11 +7571,10 @@ final class BreedingPlan
         }, $rows);
     }
 
-    /** 目標にかかわる連鎖した座位で、変異が同じ染色体に載っているかが決まっていない親が居るか（居れば、確率は並べ方の平均） */
+    /** 連鎖した座位の変異が、同じ染色体に載っているかが決まっていない親が居るか（居れば、確率は並べ方の平均）。どの目標も、どちらの連鎖する組にもかかわる */
     private function phaseOpen(array $m, array $f): bool
     {
-        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
-            if (!array_intersect($cfg['loci'], array_keys($this->want))) continue;
+        foreach (array_keys(AgapornisLoci::LINKAGE_GROUPS) as $group) {
             foreach ([$m, $f] as $b) foreach ($b['readings'] as [, , $options]) if (count(array_filter($options[$group], fn($h) => $h[2] > 0)) > 1) return true;
         }
         return false;
@@ -7638,7 +7637,7 @@ final class BreedingPlan
         $out = [[], []];
         foreach ($m['readings'] as $x) foreach ($f['readings'] as $y) {
             $cross = GeneticsCalculator::crossTable()[$locus][$x[1][$locus]][$y[1][$locus]];
-            foreach (['male', 'female'] as $i => $sex) $out[$i] += array_filter($cross[$sex], fn($p) => $p > 0);
+            foreach (['male', 'female'] as $i => $sex) $out[$i] += $cross[$sex];
         }
         $out = array_map(function (array $g): array { $k = array_map('strval', array_keys($g)); sort($k); return $k; }, $out);
         $id = array_search($out, $this->kids, true);
@@ -7832,7 +7831,10 @@ final class BreedingPlan
         foreach ($types as $k => $top) {
             if ($last !== null && $order($top, $last) > 0) break;
             $type = $typeOf($top);
-            foreach ($types as $code => $_) if ($checks++ >= self::REACH_CHECKS || $this->reaches($type, array_combine($loci, explode(',', rtrim($code, ';'))))) { if ($checks <= self::REACH_CHECKS) $good[$k] = true; break; }
+            foreach ($types as $code => $_) {
+                if (++$checks > self::REACH_CHECKS) break 2;
+                if ($this->reaches($type, array_combine($loci, explode(',', rtrim($code, ';'))))) { $good[$k] = true; break; }
+            }
             if ($last === null && count($good) >= $limit) $last = $top;   // 出方の違う組がこれだけあれば、出す分はこの並びまでに入る
         }
         $rows = [];
@@ -7880,10 +7882,9 @@ final class BreedingPlan
                 $type = $typeOf($r);
                 for ($i = 0; $i < $done; $i++) {
                     $first = $ties[$i];
-                    if ($r['male'] === $first['male'] && $r['female'] === $first['female']) continue;
                     $far = $good && !$this->reaches($tieTypes[$i], $type) ? 1 : 0;
-                    // もう見つけた組より後になると分かっている組は、血縁を調べない
-                    if (isset($best[$i]) && ([$far, 0, 0.0] > $best[$i]['rank'] || ([$far, 0, 0.0] == $best[$i]['rank'] && $order($r, $best[$i]['second']) >= 0))) continue;
+                    // 1組目そのものは飛ばす。もう見つけた組より後になると分かっている組は、血縁を調べない
+                    if ($ids($r) === $ids($first) || (isset($best[$i]) && ([$far, 0, 0.0] > $best[$i]['rank'] || ([$far, 0, 0.0] == $best[$i]['rank'] && $order($r, $best[$i]['second']) >= 0)))) continue;
                     $f = $this->pairs->offspringInbreeding($ids($first), $ids($r));
                     if (isset($best[$i]) && [$far, 0, $f] > $best[$i]['rank']) continue;
                     $rank = [$far, $final($first, $r, $f)['canBreed'] ? 0 : 1, $f];
