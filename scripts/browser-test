@@ -175,7 +175,7 @@ const base = process.env.BASE, ng = [];
       await said.save({ id: g, ped: { sire_sire: '' } }); must(await F(y, g) === 0, '消した親の父を空にしても、計算は古い血統を使う');
       // 同じ名前が2羽: 黙って切り離さず、欄の名前つきで聞く
       await said.save({ name: 'アオ', sex: 'male', colour: 'green' }); await said.save({ name: 'アオ', sex: 'male', colour: 'green' }); await said.save({ name: 'k', sex: 'female', colour: 'green', ped: { dam_sire: 'ｱｵ' } });
-      must(/母方祖父.*2羽以上/.test(await said.asked()), '2羽に当てはまる祖先の名前を、黙って切り離す: ' + await said.asked());
+      must(/母方祖父.*複数の個体/.test(await said.asked()), '2羽に当てはまる祖先の名前を、黙って切り離す: ' + await said.asked());
       must(await p.evaluate(() => BirdDB.searchBirds({ query: 'ａｏ' }).length + BirdDB.searchBirds({ query: 'ｱｵ' }).length) === 2, '検索が、全角半角の違いで見つけない'); },
     '登録とつなぎは1回の保存': async p => {
       const said = await fillForm(p), kid = await said.save({ name: '孫', sex: 'male', colour: 'green', ped: { sire_sire: '祖父' } });
