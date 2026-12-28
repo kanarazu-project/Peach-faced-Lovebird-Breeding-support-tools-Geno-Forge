@@ -93,6 +93,20 @@ function calcMessage(array $item, string $lang): string {
     return strtr(t('calc_' . ($item['code'] ?? '')), $params);
 }
 
+/**
+ * 配合結果の1行の注記: 見た目に出ない変異（全員が持つ・一部が持つ）と、見た目で区別できないもう一方の色
+ * @return array [[CSS のクラス, 文], ...]
+ */
+function offspringNotes(array $row, string $lang): array {
+    $key = $lang === 'ja' ? 'ja' : 'en'; $out = [];
+    foreach (GeneticsCalculator::hiddenCarriers($row) as $who => $carried) if ($carried) {
+        $list = implode(', ', array_map(fn($c) => (AgapornisLoci::ALLELE_NAMES[$c[0]][$c[1]] ?? AgapornisLoci::LOCI[$c[0]]['name'])[$key] . ($c[2] ? ' ' . implode('/', $c[2]) : ''), $carried));
+        $out[] = ['calc-hidden', strtr(t('calc_hidden_' . $who), ['{list}' => $list])];
+    }
+    if (isset($row['twin'])) $out[] = ['calc-twin', strtr(t('calc_twin'), ['{colour}' => $row['twin'][$key]])];
+    return $out;
+}
+
 function genotypeInput(string $field, string $locus, string $sex): string {
     $value = $_REQUEST[$field] ?? AgapornisLoci::wildGenotype($locus, $sex);
     return AgapornisLoci::canonicalGenotype($locus, (string)$value);
@@ -210,6 +224,9 @@ if ($action === 'calculate') {
 } elseif ($action === 'calculate_csv') {
     // v7.3.15: 全件CSV出力（フィルタリングなし）
     $calculator = new GeneticsCalculator();
+    // 注記（見た目に出ない変異・見分けのつかない色）は、画面と同じ計算の行から採る
+    $noted = [];
+    foreach ($calculator->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest($_REQUEST))['phenotype'] ?? [] as $o) $noted[$o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja']] = $o;
     $result = $calculator->calculateOffspring(['phenotype_only' => 1] + GeneticsCalculator::fromRequest($_REQUEST));
 
     // CSVヘッダー出力
@@ -222,7 +239,7 @@ if ($action === 'calculate') {
     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
     // ヘッダー行
-    $csvRow(['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Share of all chicks, both sexes (%)', 'Share within that sex (%)', 'Eye Color', 'Color Key']);
+    $csvRow(['Sex', 'Phenotype (JA)', 'Phenotype (EN)', 'Share of all chicks, both sexes (%)', 'Share within that sex (%)', 'Eye Color', 'Color Key', 'Notes']);
 
     // データ行
     $offspring = $result['phenotype'] ?? [];
@@ -238,15 +255,16 @@ if ($action === 'calculate') {
             $percent($prob),
             $percent(2 * $prob),
             $o['eyeColor'] ?? '',
-            $o['colorKey'] ?? ''
+            $o['colorKey'] ?? '',
+            implode(' / ', array_column(offspringNotes($noted[$o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja']] ?? [], $lang), 1))   // 画面と同じ、見た目に出ない変異と、見分けのつかない色
         ]);
     }
     // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
     if (!empty($result['omitted'])) {
-        $csvRow(['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '']);
+        $csvRow(['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '', '']);
     }
     // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
-    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '']);
+    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '', '']);
     fclose($output);
     exit;
 } elseif ($action === 'pathfind') {
@@ -1664,15 +1682,13 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     ?>
                     <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><div class="calc-within" style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t($o['sex'] === 'male' ? 'calc_of_male' : 'calc_of_female'), ['{p}' => GeneticsCalculator::displayPercent(2 * (float)$probValue)])) ?></div><?php
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
-                        foreach (GeneticsCalculator::hiddenCarriers($o) as $who => $carried) if ($carried):
-                            $list = implode(', ', array_map(fn($c) => (AgapornisLoci::ALLELE_NAMES[$c[0]][$c[1]] ?? AgapornisLoci::LOCI[$c[0]]['name'])[$langKey] . ($c[2] ? ' ' . implode('/', $c[2]) : ''), $carried));
-                        ?><div class="calc-hidden" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars(strtr(t('calc_hidden_' . $who), ['{list}' => $list])) ?></div><?php endif;
+                        foreach (offspringNotes($o, $lang) as [$noteClass, $note]): ?><div class="<?= $noteClass ?>" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars($note) ?></div><?php endforeach;
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
                         $rec = $o['record'] ?? null;
                         $colourKey = $rec['colour'] ?? $o['colorKey'] ?? '';
                         if (!isset(AgapornisLoci::COLOR_DEFINITIONS[$colourKey])) $colourKey = '';
-                        if (isset($o['twin'])): ?><div class="calc-twin" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars(strtr(t('calc_twin'), ['{colour}' => $o['twin'][$langKey]])) ?></div><?php endif;
-                        if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']))):
+                        // 羽色の一覧に無い組み合わせは、「不明」の座位が見た目に出ていないかを、登録画面が聞く
+                        if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']) || !empty((new BirdForm(['sex' => $o['sex'], 'known' => $rec['genotype'], 'unknown' => $rec['unknown']]))->record()['combination']))):
                             $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
                                 'sire' => ($fMode === 'fromdb') ? (string)($_REQUEST['f_db_id'] ?? '') : '',
                                 'dam' => ($mMode === 'fromdb') ? (string)($_REQUEST['m_db_id'] ?? '') : ''];
@@ -1748,13 +1764,14 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     $displayGenotype = $isConfirmed ? htmlspecialchars($l['genotype'])
         : ($isNarrowed ? htmlspecialchars(implode(' / ', $alternatives)) : '?');
     // 見た目に出ない個体が報告されている座位の「変異なし」は、確定と書かない（血統書と同じ）
-    $mayHide = $isConfirmed && in_array($l['locusKey'], AgapornisLoci::NON_PENETRANCE_REPORTED, true) && $l['genotype'] === AgapornisLoci::wildGenotype($l['locusKey']);
+    $mayHide = $isConfirmed && in_array($l['locusKey'], AgapornisLoci::NON_PENETRANCE_REPORTED, true) && $l['genotype'] === AgapornisLoci::wildGenotype($l['locusKey']) || ($l['caveat'] ?? null) === 'ino_cinnamon';   // 見た目のとおりとした値
     $confidenceLabel = $mayHide ? t('cert_look') : ($isConfirmed ? '✓ ' . t('confirmed') : ($isNarrowed ? t('two_possible') : t('unknown')));
 ?>
 <div style="padding:0.5rem;margin:0.25rem 0;background:<?= $bgColor ?>;border-radius:4px;border-left:<?= $borderLeft ?>;">
     <strong style="color:<?= $isConfirmed ? '#4ecdc4' : '#a5b0bb' ?>;"><?= htmlspecialchars($l['locusName'] ?? $l['locusKey'] ?? '?') ?>:</strong>
     <span style="color:<?= ($isConfirmed || $isNarrowed) ? '#e0e0e0' : '#a5b0bb' ?>;"><?= $displayGenotype ?></span>
     <span style="font-size:0.75rem;color:#a5b0bb;margin-left:0.5rem;"><?= $confidenceLabel ?></span>
+    <?php if (($l['caveat'] ?? null) === 'ino_cinnamon'): ?><div class="est-caveat" style="font-size:0.75rem;color:#ffd27a;"><?= htmlspecialchars(t('est_ino_cinnamon')) ?></div><?php endif; ?>
 </div>
 <?php endforeach; ?>
 

@@ -28,9 +28,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'その鳥は配置できません。個体の血統データを手動で変更してください。',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'メラニン欠損による免疫脆弱化（ルチノー/クリーミノ/ピュアホワイト共通）',
-    'hg_pallid_reason' => 'メラニン減少による免疫脆弱化',
-    'hg_fallow_reason' => 'メラニン合成異常による虚弱化',
+    'hg_ino_reason' => '同じ形質を続けて掛けることへの、用心のための上限です。害の大きさを数えた資料は確かめられていません',
+    'hg_pallid_reason' => '同じ形質を続けて掛けることへの、用心のための上限です。害の大きさを数えた資料は確かめられていません',
+    'hg_fallow_reason' => '同じ形質を続けて掛けることへの、用心のための上限です。害の大きさを数えた資料は確かめられていません',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => '繁殖禁止',
@@ -39,21 +39,21 @@ $guardian_translations = [
     'risk_safe' => '安全',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 免疫崩壊リスク',
+    'ino_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 上限を超えています',
     'ino_limit_warning' => '{type}系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'ino_limit_detail' => '血縁が無くても数えます',
     'ino_limit_action' => 'この組はやめて、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
     'ino_limit_action_plan' => '次の世代は、{type}を持たない個体と掛けてください（別血統の{type}でも、続けがけになります）',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'パリッド系どうしの交配 {gen}世代目 - 虚弱化リスク',
+    'pallid_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 上限を超えています',
     'pallid_limit_warning' => 'パリッド系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'pallid_limit_detail' => '血縁が無くても数えます',
     'pallid_limit_action' => 'この組はやめて、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
     'pallid_limit_action_plan' => '次の世代は、パリッドを持たない個体と掛けてください（別血統のパリッドでも、続けがけになります）',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'ファロー系どうしの交配 {gen}世代目 - 虚弱化固定リスク',
+    'fallow_limit_exceeded' => '{type}系どうしの交配 {gen}世代目 - 上限を超えています',
     'fallow_limit_warning' => 'ファロー系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
     'fallow_limit_detail' => '血縁が無くても数えます',
     'fallow_limit_action' => 'この組はやめて、ファローを持たない個体と掛けてください（別血統のファローでも、続けがけになります）',
@@ -77,7 +77,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => '多重スプリット交配 ({m}×{f})',
-    'multi_split_detail' => '予測困難な結果や虚弱個体が生じるリスク',
+    'multi_split_detail' => '子の羽色の種類が増え、見た目だけでは遺伝子型の分からない子が多くなります',
     'multi_split_action' => '目標形質を絞り込み、段階的に固定化',
 
     // --- 一般形質制限 ---
@@ -110,9 +110,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Cannot place this bird. Please manually modify the pedigree data.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Immune weakness due to melanin deficiency (Lutino/Creamino/Pure White)',
-    'hg_pallid_reason' => 'Immune weakness due to melanin reduction',
-    'hg_fallow_reason' => 'Weakness due to melanin synthesis abnormality',
+    'hg_ino_reason' => 'A precautionary limit on repeating the same trait. No source that measures the harm has been confirmed',
+    'hg_pallid_reason' => 'A precautionary limit on repeating the same trait. No source that measures the harm has been confirmed',
+    'hg_fallow_reason' => 'A precautionary limit on repeating the same trait. No source that measures the harm has been confirmed',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Breeding prohibited',
@@ -121,21 +121,21 @@ $guardian_translations = [
     'risk_safe' => 'Safe',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × same trait, generation {gen} - Immune collapse risk',
+    'ino_limit_exceeded' => '{type} × same trait, generation {gen} - over the limit',
     'ino_limit_warning' => '{type} × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'ino_limit_detail' => 'Counted even when the birds are unrelated',
     'ino_limit_action' => 'Do not use this pair. Mate the bird with one without {type} (an unrelated {type} bird still continues the run)',
     'ino_limit_action_plan' => 'Pair the next generation with a bird without {type} (an unrelated {type} bird still continues the run)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × same trait, generation {gen} - Weakness risk',
+    'pallid_limit_exceeded' => '{type} × same trait, generation {gen} - over the limit',
     'pallid_limit_warning' => 'Pallid × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'pallid_limit_detail' => 'Counted even when the birds are unrelated',
     'pallid_limit_action' => 'Do not use this pair. Mate the bird with one without Pallid (an unrelated Pallid bird still continues the run)',
     'pallid_limit_action_plan' => 'Pair the next generation with a bird without Pallid (an unrelated Pallid bird still continues the run)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × same trait, generation {gen} - Weakness fixation risk',
+    'fallow_limit_exceeded' => '{type} × same trait, generation {gen} - over the limit',
     'fallow_limit_warning' => 'Fallow × same trait, generation {gen} - This is the limit; one more generation is not allowed',
     'fallow_limit_detail' => 'Counted even when the birds are unrelated',
     'fallow_limit_action' => 'Do not use this pair. Mate the bird with one without Fallow (an unrelated Fallow bird still continues the run)',
@@ -159,7 +159,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Multi-split breeding ({m}×{f})',
-    'multi_split_detail' => 'Risk of unpredictable results or weak individuals',
+    'multi_split_detail' => 'The chicks vary more in colour, and more of them have a genotype that the look does not reveal',
     'multi_split_action' => 'Narrow down target traits and fix gradually',
 
     // --- 一般形質制限 ---
@@ -192,9 +192,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Dieser Vogel kann nicht platziert werden. Bitte ändern Sie die Stammbaumdaten manuell.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Immunschwäche durch Melaninmangel (Lutino/Creamino/Reinweiß)',
-    'hg_pallid_reason' => 'Immunschwäche durch Melaninreduktion',
-    'hg_fallow_reason' => 'Schwäche durch Melaninsynthesestörung',
+    'hg_ino_reason' => 'Eine vorsorgliche Grenze für wiederholte Verpaarung desselben Merkmals. Eine Quelle, die den Schaden misst, ist nicht belegt',
+    'hg_pallid_reason' => 'Eine vorsorgliche Grenze für wiederholte Verpaarung desselben Merkmals. Eine Quelle, die den Schaden misst, ist nicht belegt',
+    'hg_fallow_reason' => 'Eine vorsorgliche Grenze für wiederholte Verpaarung desselben Merkmals. Eine Quelle, die den Schaden misst, ist nicht belegt',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Zucht verboten',
@@ -203,21 +203,21 @@ $guardian_translations = [
     'risk_safe' => 'Sicher',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - Immunkollapsgefahr',
+    'ino_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - über der Grenze',
     'ino_limit_warning' => '{type} × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'ino_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'ino_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
     'ino_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne {type} verpaaren (auch ein unverwandter {type}-Vogel setzt die Reihe fort)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × gleiches Merkmal, Generation {gen} - Schwächerisiko',
+    'pallid_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - über der Grenze',
     'pallid_limit_warning' => 'Pallid × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'pallid_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'pallid_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
     'pallid_limit_action_plan' => 'Die nächste Generation mit einem Vogel ohne Pallid verpaaren (auch ein unverwandter Pallid-Vogel setzt die Reihe fort)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × gleiches Merkmal, Generation {gen} - Schwächefixierungsrisiko',
+    'fallow_limit_exceeded' => '{type} × gleiches Merkmal, Generation {gen} - über der Grenze',
     'fallow_limit_warning' => 'Fallow × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
     'fallow_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'fallow_limit_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne Fallow verpaaren (auch ein unverwandter Fallow-Vogel setzt die Reihe fort)',
@@ -241,7 +241,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Multi-Spalt-Zucht ({m}×{f})',
-    'multi_split_detail' => 'Risiko unvorhersehbarer Ergebnisse oder schwacher Individuen',
+    'multi_split_detail' => 'Die Jungvögel fallen in mehr Farben, und bei mehr von ihnen verrät das Aussehen den Genotyp nicht',
     'multi_split_action' => 'Zielmerkmal eingrenzen und schrittweise fixieren',
 
     // --- 一般形質制限 ---
@@ -274,9 +274,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Impossible de placer cet oiseau. Veuillez modifier manuellement les données du pedigree.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Faiblesse immunitaire due à une déficience en mélanine (Lutino/Creamino/Blanc pur)',
-    'hg_pallid_reason' => 'Faiblesse immunitaire due à une réduction de mélanine',
-    'hg_fallow_reason' => 'Faiblesse due à une anomalie de synthèse de mélanine',
+    'hg_ino_reason' => 'Limite de précaution à la répétition du même caractère. Aucune source mesurant le dommage n\'a été confirmée',
+    'hg_pallid_reason' => 'Limite de précaution à la répétition du même caractère. Aucune source mesurant le dommage n\'a été confirmée',
+    'hg_fallow_reason' => 'Limite de précaution à la répétition du même caractère. Aucune source mesurant le dommage n\'a été confirmée',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Élevage interdit',
@@ -285,21 +285,21 @@ $guardian_translations = [
     'risk_safe' => 'Sûr',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × même caractère, génération {gen} - Risque d\'effondrement immunitaire',
+    'ino_limit_exceeded' => '{type} × même caractère, génération {gen} - limite dépassée',
     'ino_limit_warning' => '{type} × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'ino_limit_detail' => 'Compté même sans parenté',
     'ino_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
     'ino_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans {type} (un {type} non apparenté prolonge aussi la série)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × même caractère, génération {gen} - Risque de faiblesse',
+    'pallid_limit_exceeded' => '{type} × même caractère, génération {gen} - limite dépassée',
     'pallid_limit_warning' => 'Pallid × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'pallid_limit_detail' => 'Compté même sans parenté',
     'pallid_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
     'pallid_limit_action_plan' => 'Accouplez la génération suivante avec un oiseau sans Pallid (un Pallid non apparenté prolonge aussi la série)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × même caractère, génération {gen} - Risque de fixation de faiblesse',
+    'fallow_limit_exceeded' => '{type} × même caractère, génération {gen} - limite dépassée',
     'fallow_limit_warning' => 'Fallow × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
     'fallow_limit_detail' => 'Compté même sans parenté',
     'fallow_limit_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans Fallow (un Fallow non apparenté prolonge aussi la série)',
@@ -323,7 +323,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Accouplement multi-porteurs ({m}×{f})',
-    'multi_split_detail' => 'Risque de résultats imprévisibles ou d\'individus faibles',
+    'multi_split_detail' => 'Les jeunes auront plus de couleurs différentes, et plus d\'entre eux un génotype que l\'apparence ne révèle pas',
     'multi_split_action' => 'Affiner les traits cibles et fixer progressivement',
 
     // --- 一般形質制限 ---
@@ -356,9 +356,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Impossibile posizionare questo uccello. Per favore modifica manualmente i dati del pedigree.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Debolezza immunitaria per carenza di melanina (Lutino/Creamino/Bianco puro)',
-    'hg_pallid_reason' => 'Debolezza immunitaria per riduzione di melanina',
-    'hg_fallow_reason' => 'Debolezza per anomalia nella sintesi della melanina',
+    'hg_ino_reason' => 'Limite prudenziale alla ripetizione dello stesso carattere. Nessuna fonte che misuri il danno è stata confermata',
+    'hg_pallid_reason' => 'Limite prudenziale alla ripetizione dello stesso carattere. Nessuna fonte che misuri il danno è stata confermata',
+    'hg_fallow_reason' => 'Limite prudenziale alla ripetizione dello stesso carattere. Nessuna fonte che misuri il danno è stata confermata',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Allevamento vietato',
@@ -367,21 +367,21 @@ $guardian_translations = [
     'risk_safe' => 'Sicuro',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - Rischio di collasso immunitario',
+    'ino_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - oltre il limite',
     'ino_limit_warning' => '{type} × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'ino_limit_detail' => 'Conta anche senza parentela',
     'ino_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza {type} (anche un {type} non imparentato continua la serie)',
     'ino_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza {type} (anche un {type} non imparentato continua la serie)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × stesso carattere, generazione {gen} - Rischio di debolezza',
+    'pallid_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - oltre il limite',
     'pallid_limit_warning' => 'Pallid × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'pallid_limit_detail' => 'Conta anche senza parentela',
     'pallid_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza Pallid (anche un Pallid non imparentato continua la serie)',
     'pallid_limit_action_plan' => 'Accoppia la prossima generazione con un uccello senza Pallid (anche un Pallid non imparentato continua la serie)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × stesso carattere, generazione {gen} - Rischio di fissazione debolezza',
+    'fallow_limit_exceeded' => '{type} × stesso carattere, generazione {gen} - oltre il limite',
     'fallow_limit_warning' => 'Fallow × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
     'fallow_limit_detail' => 'Conta anche senza parentela',
     'fallow_limit_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza Fallow (anche un Fallow non imparentato continua la serie)',
@@ -405,7 +405,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Allevamento multi-portatore ({m}×{f})',
-    'multi_split_detail' => 'Rischio di risultati imprevedibili o individui deboli',
+    'multi_split_detail' => 'I piccoli avranno più colori diversi e più spesso un genotipo che l\'aspetto non rivela',
     'multi_split_action' => 'Restringere i tratti obiettivo e fissare gradualmente',
 
     // --- 一般形質制限 ---
@@ -438,9 +438,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'No se puede colocar esta ave. Por favor modifique manualmente los datos del pedigrí.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Debilidad inmune por deficiencia de melanina (Lutino/Creamino/Blanco puro)',
-    'hg_pallid_reason' => 'Debilidad inmune por reducción de melanina',
-    'hg_fallow_reason' => 'Debilidad por anomalía en la síntesis de melanina',
+    'hg_ino_reason' => 'Límite de precaución para repetir el mismo carácter. No se ha confirmado ninguna fuente que mida el daño',
+    'hg_pallid_reason' => 'Límite de precaución para repetir el mismo carácter. No se ha confirmado ninguna fuente que mida el daño',
+    'hg_fallow_reason' => 'Límite de precaución para repetir el mismo carácter. No se ha confirmado ninguna fuente que mida el daño',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Cría prohibida',
@@ -449,21 +449,21 @@ $guardian_translations = [
     'risk_safe' => 'Seguro',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × mismo carácter, generación {gen} - Riesgo de colapso inmune',
+    'ino_limit_exceeded' => '{type} × mismo carácter, generación {gen} - supera el límite',
     'ino_limit_warning' => '{type} × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'ino_limit_detail' => 'Cuenta aunque no haya parentesco',
     'ino_limit_action' => 'No use esta pareja. Cruce con un ave sin {type} (un {type} no emparentado también continúa la serie)',
     'ino_limit_action_plan' => 'Cruce la próxima generación con un ave sin {type} (un {type} no emparentado también continúa la serie)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × mismo carácter, generación {gen} - Riesgo de debilidad',
+    'pallid_limit_exceeded' => '{type} × mismo carácter, generación {gen} - supera el límite',
     'pallid_limit_warning' => 'Pallid × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'pallid_limit_detail' => 'Cuenta aunque no haya parentesco',
     'pallid_limit_action' => 'No use esta pareja. Cruce con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
     'pallid_limit_action_plan' => 'Cruce la próxima generación con un ave sin Pallid (un Pallid no emparentado también continúa la serie)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × mismo carácter, generación {gen} - Riesgo de fijación de debilidad',
+    'fallow_limit_exceeded' => '{type} × mismo carácter, generación {gen} - supera el límite',
     'fallow_limit_warning' => 'Fallow × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
     'fallow_limit_detail' => 'Cuenta aunque no haya parentesco',
     'fallow_limit_action' => 'No use esta pareja. Cruce con un ave sin Fallow (un Fallow no emparentado también continúa la serie)',
@@ -487,7 +487,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Cría multi-portador ({m}×{f})',
-    'multi_split_detail' => 'Riesgo de resultados impredecibles o individuos débiles',
+    'multi_split_detail' => 'Las crías saldrán en más colores y más de ellas tendrán un genotipo que el aspecto no revela',
     'multi_split_action' => 'Reducir rasgos objetivo y fijar gradualmente',
 
     // --- 一般形質制限 ---
@@ -520,9 +520,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Tidak dapat menempatkan burung ini. Silakan ubah data silsilah secara manual.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Kelemahan imun karena defisiensi melanin (Lutino/Creamino/Pure White)',
-    'hg_pallid_reason' => 'Kelemahan imun karena pengurangan melanin',
-    'hg_fallow_reason' => 'Kelemahan karena kelainan sintesis melanin',
+    'hg_ino_reason' => 'Batas kehati-hatian untuk pengulangan sifat yang sama. Belum ada sumber terkonfirmasi yang mengukur bahayanya',
+    'hg_pallid_reason' => 'Batas kehati-hatian untuk pengulangan sifat yang sama. Belum ada sumber terkonfirmasi yang mengukur bahayanya',
+    'hg_fallow_reason' => 'Batas kehati-hatian untuk pengulangan sifat yang sama. Belum ada sumber terkonfirmasi yang mengukur bahayanya',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'Perkawinan dilarang',
@@ -531,21 +531,21 @@ $guardian_translations = [
     'risk_safe' => 'Aman',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × sifat sama, generasi {gen} - Risiko keruntuhan imun',
+    'ino_limit_exceeded' => '{type} × sifat sama, generasi {gen} - melewati batas',
     'ino_limit_warning' => '{type} × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'ino_limit_detail' => 'Dihitung walau tidak berkerabat',
     'ino_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa {type} ({type} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'ino_limit_action_plan' => 'Kawinkan generasi berikutnya dengan burung tanpa {type} ({type} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × sifat sama, generasi {gen} - Risiko kelemahan',
+    'pallid_limit_exceeded' => '{type} × sifat sama, generasi {gen} - melewati batas',
     'pallid_limit_warning' => 'Pallid × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'pallid_limit_detail' => 'Dihitung walau tidak berkerabat',
     'pallid_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa Pallid (Pallid yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'pallid_limit_action_plan' => 'Kawinkan generasi berikutnya dengan burung tanpa Pallid (Pallid yang tidak berkerabat pun tetap melanjutkan rangkaian)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × sifat sama, generasi {gen} - Risiko fiksasi kelemahan',
+    'fallow_limit_exceeded' => '{type} × sifat sama, generasi {gen} - melewati batas',
     'fallow_limit_warning' => 'Fallow × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
     'fallow_limit_detail' => 'Dihitung walau tidak berkerabat',
     'fallow_limit_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa Fallow (Fallow yang tidak berkerabat pun tetap melanjutkan rangkaian)',
@@ -569,7 +569,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'Perkawinan multi-split ({m}×{f})',
-    'multi_split_detail' => 'Risiko hasil tak terduga atau individu lemah',
+    'multi_split_detail' => 'Warna anak lebih beragam, dan lebih banyak anak yang genotipenya tidak terlihat dari penampilan',
     'multi_split_action' => 'Persempit sifat target dan fiksasi secara bertahap',
 
     // --- 一般形質制限 ---
@@ -602,9 +602,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'ไม่สามารถวางนกนี้ได้ กรุณาแก้ไขข้อมูลพงศาวลีด้วยตนเอง',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากขาดเมลานิน (Lutino/Creamino/Pure White)',
-    'hg_pallid_reason' => 'ภูมิคุ้มกันอ่อนแอเนื่องจากเมลานินลดลง',
-    'hg_fallow_reason' => 'อ่อนแอเนื่องจากความผิดปกติในการสังเคราะห์เมลานิน',
+    'hg_ino_reason' => 'ขีดจำกัดเพื่อความระมัดระวังในการผสมลักษณะเดิมซ้ำ ยังไม่พบแหล่งข้อมูลที่วัดผลเสียได้',
+    'hg_pallid_reason' => 'ขีดจำกัดเพื่อความระมัดระวังในการผสมลักษณะเดิมซ้ำ ยังไม่พบแหล่งข้อมูลที่วัดผลเสียได้',
+    'hg_fallow_reason' => 'ขีดจำกัดเพื่อความระมัดระวังในการผสมลักษณะเดิมซ้ำ ยังไม่พบแหล่งข้อมูลที่วัดผลเสียได้',
 
     // --- HealthGuardian RISK_LEVELS label ---
     'risk_critical' => 'ห้ามผสมพันธุ์',
@@ -613,21 +613,21 @@ $guardian_translations = [
     'risk_safe' => 'ปลอดภัย',
 
     // --- INO系チェックメッセージ ---
-    'ino_limit_exceeded' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงภูมิคุ้มกันล่มสลาย',
+    'ino_limit_exceeded' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เกินขีดจำกัด',
     'ino_limit_warning' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'ino_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
     'ino_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี {type} (แม้ {type} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'ino_limit_action_plan' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี {type} (แม้ {type} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
 
     // --- パリッド系チェックメッセージ ---
-    'pallid_limit_exceeded' => 'Pallid × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงอ่อนแอ',
+    'pallid_limit_exceeded' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เกินขีดจำกัด',
     'pallid_limit_warning' => 'Pallid × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'pallid_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
     'pallid_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี Pallid (แม้ Pallid ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'pallid_limit_action_plan' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี Pallid (แม้ Pallid ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
 
     // --- ファロー系チェックメッセージ ---
-    'fallow_limit_exceeded' => 'Fallow × ลักษณะเดียวกัน รุ่นที่ {gen} - เสี่ยงตรึงความอ่อนแอ',
+    'fallow_limit_exceeded' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เกินขีดจำกัด',
     'fallow_limit_warning' => 'Fallow × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
     'fallow_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
     'fallow_limit_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี Fallow (แม้ Fallow ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
@@ -651,7 +651,7 @@ $guardian_translations = [
 
     // --- 多重スプリット交配 ---
     'multi_split_message' => 'เพาะพันธุ์มัลติสปลิท ({m}×{f})',
-    'multi_split_detail' => 'เสี่ยงผลลัพธ์ที่ไม่คาดคิดหรือนกอ่อนแอ',
+    'multi_split_detail' => 'ลูกจะมีหลายสีมากขึ้น และมีลูกมากขึ้นที่ดูจากลักษณะแล้วบอกจีโนไทป์ไม่ได้',
     'multi_split_action' => 'จำกัดลักษณะเป้าหมายและตรึงทีละน้อย',
 
     // --- 一般形質制限 ---
@@ -684,9 +684,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Não foi possível posicionar esta ave. Por favor ajuste os dados do pedigree manualmente.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Sistema imunológico enfraquecido devido à deficiência de melanina (Lutino/Creamino/Branco Puro)',
-    'hg_pallid_reason' => 'Sistema imunológico enfraquecido devido à redução de melanina',
-    'hg_fallow_reason' => 'Fraqueza devido à anormalidade na síntese de melanina',
+    'hg_ino_reason' => 'Limite de precaução para repetir a mesma característica. Nenhuma fonte que meça o dano foi confirmada',
+    'hg_pallid_reason' => 'Limite de precaução para repetir a mesma característica. Nenhuma fonte que meça o dano foi confirmada',
+    'hg_fallow_reason' => 'Limite de precaução para repetir a mesma característica. Nenhuma fonte que meça o dano foi confirmada',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Seguro',
@@ -713,17 +713,17 @@ $guardian_translations = [
     'risk_critical' => 'Acasalamento proibido',
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
-    'ino_limit_exceeded' => '{type} × mesmo caráter, geração {gen} - Risco de colapso imunológico',
+    'ino_limit_exceeded' => '{type} × mesma característica, geração {gen} - acima do limite',
     'ino_limit_warning' => '{type} × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'ino_limit_detail' => 'Conta mesmo sem parentesco',
     'ino_limit_action' => 'Não use este par. Acasale com uma ave sem {type} (um {type} sem parentesco também continua a série)',
     'ino_limit_action_plan' => 'Acasale a próxima geração com uma ave sem {type} (um {type} sem parentesco também continua a série)',
-    'pallid_limit_exceeded' => 'Pálido × mesmo caráter, geração {gen} - Risco de fraqueza',
+    'pallid_limit_exceeded' => '{type} × mesma característica, geração {gen} - acima do limite',
     'pallid_limit_warning' => 'Pallid × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'pallid_limit_detail' => 'Conta mesmo sem parentesco',
     'pallid_limit_action' => 'Não use este par. Acasale com uma ave sem Pallid (um Pallid sem parentesco também continua a série)',
     'pallid_limit_action_plan' => 'Acasale a próxima geração com uma ave sem Pallid (um Pallid sem parentesco também continua a série)',
-    'fallow_limit_exceeded' => 'Fallow × mesmo caráter, geração {gen} - Risco de fixação da fraqueza',
+    'fallow_limit_exceeded' => '{type} × mesma característica, geração {gen} - acima do limite',
     'fallow_limit_warning' => 'Fallow × mesmo caráter, geração {gen} - É o limite; mais uma geração não é permitida',
     'fallow_limit_detail' => 'Conta mesmo sem parentesco',
     'fallow_limit_action' => 'Não use este par. Acasale com uma ave sem Fallow (um Fallow sem parentesco também continua a série)',
@@ -741,7 +741,7 @@ $guardian_translations = [
     'f_moderate_detail' => 'Equivale a primos',
     'f_moderate_action' => 'É necessária uma gestão contínua da linhagem',
     'multi_split_message' => 'Acasalamento de portadores múltiplos ({m}×{f})',
-    'multi_split_detail' => 'Risco de resultados imprevisíveis ou de indivíduos fracos',
+    'multi_split_detail' => 'Os filhotes terão mais cores diferentes e mais deles um genótipo que a aparência não revela',
     'multi_split_action' => 'Restrinja as características alvo e fixe-as gradualmente',
     'general_limit_message' => 'Características gerais, geração {gen}',
     'general_limit_detail' => 'Possível diminuição da vitalidade',
@@ -762,9 +762,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Kon deze vogel niet positioneren. Pas de stamboomgegevens handmatig aan.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Verzwakt immuunsysteem door melaninedeficiëntie (Lutino/Creamino/Puur Wit)',
-    'hg_pallid_reason' => 'Verzwakt immuunsysteem door verminderde melanine',
-    'hg_fallow_reason' => 'Zwakte door abnormale melaninesynthese',
+    'hg_ino_reason' => 'Een voorzorgsgrens voor het herhalen van hetzelfde kenmerk. Een bron die de schade meet is niet bevestigd',
+    'hg_pallid_reason' => 'Een voorzorgsgrens voor het herhalen van hetzelfde kenmerk. Een bron die de schade meet is niet bevestigd',
+    'hg_fallow_reason' => 'Een voorzorgsgrens voor het herhalen van hetzelfde kenmerk. Een bron die de schade meet is niet bevestigd',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Veilig',
@@ -791,17 +791,17 @@ $guardian_translations = [
     'risk_critical' => 'Paring verboden',
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
-    'ino_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - risico op instorting van het immuunsysteem',
+    'ino_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - over de grens',
     'ino_limit_warning' => '{type} × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'ino_limit_detail' => 'Telt ook zonder verwantschap',
     'ino_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder {type} (ook een niet-verwante {type} zet de reeks voort)',
     'ino_limit_action_plan' => 'Koppel de volgende generatie aan een vogel zonder {type} (ook een niet-verwante {type} zet de reeks voort)',
-    'pallid_limit_exceeded' => 'Pallid × zelfde kenmerk, generatie {gen} - risico op verzwakking',
+    'pallid_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - over de grens',
     'pallid_limit_warning' => 'Pallid × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'pallid_limit_detail' => 'Telt ook zonder verwantschap',
     'pallid_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder Pallid (ook een niet-verwante Pallid zet de reeks voort)',
     'pallid_limit_action_plan' => 'Koppel de volgende generatie aan een vogel zonder Pallid (ook een niet-verwante Pallid zet de reeks voort)',
-    'fallow_limit_exceeded' => 'Fallow × zelfde kenmerk, generatie {gen} - risico dat zwakte wordt vastgelegd',
+    'fallow_limit_exceeded' => '{type} × zelfde kenmerk, generatie {gen} - over de grens',
     'fallow_limit_warning' => 'Fallow × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
     'fallow_limit_detail' => 'Telt ook zonder verwantschap',
     'fallow_limit_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder Fallow (ook een niet-verwante Fallow zet de reeks voort)',
@@ -819,7 +819,7 @@ $guardian_translations = [
     'f_moderate_detail' => 'Komt overeen met neef × nicht',
     'f_moderate_action' => 'Voortdurend bloedlijnbeheer vereist',
     'multi_split_message' => 'Paring met meervoudige splits ({m}×{f})',
-    'multi_split_detail' => 'Risico op onvoorspelbare resultaten of zwakke vogels',
+    'multi_split_detail' => 'De jongen krijgen meer verschillende kleuren en bij meer van hen verraadt het uiterlijk het genotype niet',
     'multi_split_action' => 'Beperk de doeleigenschappen en leg ze stapsgewijs vast',
     'general_limit_message' => 'Algemene eigenschappen, generatie {gen}',
     'general_limit_detail' => 'Mogelijke afname van vitaliteit',
@@ -840,9 +840,9 @@ $guardian_translations = [
     'bv_pedigree_conflict' => 'Hindi maiposisyon ang ibong ito. Manu-manong ayusin ang pedigree data.',
 
     // --- HealthGuardian INBREEDING_LIMITS reason ---
-    'hg_ino_reason' => 'Mahinang immune system dahil sa kakulangan ng melanin (Lutino/Creamino/Pure White)',
-    'hg_pallid_reason' => 'Mahinang immune system dahil sa nabawasang melanin',
-    'hg_fallow_reason' => 'Kahinaan dahil sa abnormal na melanin synthesis',
+    'hg_ino_reason' => 'Hangganan bilang pag-iingat sa pag-uulit ng parehong katangian. Wala pang nakumpirmang sangguniang sumukat sa pinsala',
+    'hg_pallid_reason' => 'Hangganan bilang pag-iingat sa pag-uulit ng parehong katangian. Wala pang nakumpirmang sangguniang sumukat sa pinsala',
+    'hg_fallow_reason' => 'Hangganan bilang pag-iingat sa pag-uulit ng parehong katangian. Wala pang nakumpirmang sangguniang sumukat sa pinsala',
 
     // --- リスクレベル表示 ---
     'risk_safe' => 'Ligtas',
@@ -869,17 +869,17 @@ $guardian_translations = [
     'risk_critical' => 'Ipinagbabawal ang pagpapalahi',
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',
-    'ino_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - Panganib ng pagbagsak ng immune system',
+    'ino_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - lampas sa hangganan',
     'ino_limit_warning' => '{type} × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'ino_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
     'ino_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang {type} (kahit hindi kamag-anak na {type} ay nagpapatuloy ng sunod-sunod)',
     'ino_limit_action_plan' => 'Ipares ang susunod na henerasyon sa ibong walang {type} (kahit hindi kamag-anak na {type} ay nagpapatuloy ng sunod-sunod)',
-    'pallid_limit_exceeded' => 'Pallid × parehong katangian, ika-{gen} henerasyon - Panganib ng panghihina',
+    'pallid_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - lampas sa hangganan',
     'pallid_limit_warning' => 'Pallid × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'pallid_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
     'pallid_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang Pallid (kahit hindi kamag-anak na Pallid ay nagpapatuloy ng sunod-sunod)',
     'pallid_limit_action_plan' => 'Ipares ang susunod na henerasyon sa ibong walang Pallid (kahit hindi kamag-anak na Pallid ay nagpapatuloy ng sunod-sunod)',
-    'fallow_limit_exceeded' => 'Fallow × parehong katangian, ika-{gen} henerasyon - Panganib na maging permanente ang panghihina',
+    'fallow_limit_exceeded' => '{type} × parehong katangian, ika-{gen} henerasyon - lampas sa hangganan',
     'fallow_limit_warning' => 'Fallow × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
     'fallow_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
     'fallow_limit_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang Fallow (kahit hindi kamag-anak na Fallow ay nagpapatuloy ng sunod-sunod)',
@@ -897,7 +897,7 @@ $guardian_translations = [
     'f_moderate_detail' => 'Katumbas ng magpinsan',
     'f_moderate_action' => 'Kailangan ng tuloy-tuloy na pamamahala ng linya',
     'multi_split_message' => 'Pagpapares ng multi-split ({m}×{f})',
-    'multi_split_detail' => 'Panganib ng mga resultang mahirap hulaan o ng mahihinang ibon',
+    'multi_split_detail' => 'Mas maraming kulay ang lalabas sa mga inakay, at mas marami ang hindi malalaman ang genotype sa anyo lamang',
     'multi_split_action' => 'Bawasan ang mga target na katangian at i-fix nang paunti-unti',
     'general_limit_message' => 'Mga pangkalahatang katangian, ika-{gen} henerasyon',
     'general_limit_detail' => 'Posibleng paghina ng sigla',

@@ -417,8 +417,10 @@ function ancestorFromEntry(text, field = '') {
 
 /** 祖先の欄（field）の文字に当てはまる個体。番号・「名前 (コード)」・コード・名前の順に見て、当てはまった段の個体を返す。2羽以上なら、欄の性別に合うものを先に取る */
 function ancestorMatches(text, field) {
+    // 名前だけが同じ、欄と逆の性別の個体は別の鳥。黙って結ぶと、性別が合わないと断られて、祖先の名前を書けない
+    const other = !field ? null : /sire$/.test(field) ? 'female' : 'male';
     const s = BirdDB.nameKey(text), same = v => !!v && BirdDB.nameKey(v) === s, all = [...BirdDB.getAllBirds(), ...BirdDB.leftBirds()];
-    const list = [b => same(b.id), b => same(birdTag(b)), b => same(b.code), b => same(b.name)].map(fits => all.filter(fits)).find(l => l.length) || [];
+    const list = [b => same(b.id), b => same(birdTag(b)), b => same(b.code), b => same(b.name) && b.sex !== other].map(fits => all.filter(fits)).find(l => l.length) || [];
     const fitting = list.filter(b => b.sex === (/sire$/.test(field) ? 'male' : 'female'));
     return list.length > 1 && field && fitting.length ? fitting : list;
 }
@@ -618,7 +620,10 @@ function phaseChoices() {
 }
 
 /** 登録画面の入力（BirdDB.recordsFromForm に渡す形）。父・母と、編集中ならこの個体が親である子と相手は、相の推定に使う性別・羽色・遺伝子型だけ */
-function formRequest() {
+function formRequest(unseen = false) {
+    // 登録から消した親は、残した控えの記録で推定する（親を消したあとにメモを直すだけで、相の推定が消えないように）
+    const left = BirdDB.leftBirds(), parent = id => BirdDB.getBird(id) || left.find(b => b.id === id), kept = currentEditBirdId && BirdDB.getBird(currentEditBirdId);
+    const moved = !!kept && [['birdSire', 'sire'], ['birdDam', 'dam']].some(([id, side]) => { const now = document.getElementById(id)?.value || ''; return now !== NAMED_PARENT && now !== (kept.pedigree?.[side] || kept[side]?.id || ''); });
     const value = id => document.getElementById(id)?.value || '', rec = b => (b ? { sex: b.sex, observed: b.observed || {}, genotype: b.genotype || {} } : null);
     const { ancestor: mateOf } = PairJudge.numbering();
     const children = !currentEditBirdId ? [] : BirdDB.getAllBirds().flatMap(b => {
@@ -628,7 +633,7 @@ function formRequest() {
         return [{ bird: rec(b), mate: rec(BirdDB.getBird(mate)), mateKey: mateOf(mate) || undefined }];
     });
     return { sex: value('birdSex') || 'male', known: formGenotype(), unknown: formUnknownLoci(), colour: value('birdColor'),
-        choices: phaseChoices(), stored: phaseStored, sire: rec(BirdDB.getBird(value('birdSire'))), dam: rec(BirdDB.getBird(value('birdDam'))), children };
+        choices: phaseChoices(), stored: phaseStored, sire: rec(parent(value('birdSire'))), dam: rec(parent(value('birdDam'))), children, ...(moved ? { parentsChanged: true } : {}), ...(unseen ? { unseen } : {}) };
 }
 
 /**
@@ -658,7 +663,7 @@ async function refreshPhaseFields() {
     container.innerHTML = Object.entries(phases).map(([group, g]) => {
         const mine = group in chosen && (chosen[group] === null || g.labels.includes(chosen[group])), selected = mine ? chosen[group] : g.selected, e = g.estimate;
         const note = !e ? '' : !e.consistent ? t('phase_estimate_conflict') : !e.informative ? ''
-            : t(e.fixed ? 'phase_estimate_fixed' : 'phase_estimate') + ': ' + e.options.map(([label, p]) => `${label} ${p}%`).join(' / ');
+            : t(e.fixed ? 'phase_estimate_fixed' : 'phase_estimate') + ': ' + e.options.map(([label, p]) => `${label} ${p}%`).join(' / ') + (e.noDouble ? ` — ${t('phase_no_double')}` : '');
         return `<div class="form-group">
             <label class="form-label">${t('phase')}（${escapeHtml(g.loci.map(name).join('–'))}）</label>
             <select data-group="${group}"${mine ? ' data-chosen="1"' : ''}>
@@ -801,6 +806,8 @@ async function saveBird(event) {
     let record, conflicts = [];
     try {
         [record] = await asked;
+        // 選べる羽色が無い組み合わせ: 「不明」の座位の変異が見た目に出ていないかを聞いてから登録する
+        if (record.combination && !(stored && JSON.stringify(formRequest()) === formAtOpen) && await customConfirm(t('reg_combination').replace('{name}', () => record.name)) && screen === formOpened) [record] = await BirdDB.recordsFromForm([formRequest(true)]);
         // 親子の記録が遺伝として成り立つか。親・羽色・遺伝子型・性別のどれも変えない保存では聞かない
         if (!record.error) conflicts = await recordConflicts({ ...birdData, genotype: record.genotype, observed: record.observed, id: currentEditBirdId });
     }
@@ -818,6 +825,9 @@ async function saveBird(event) {
         return;
     }
     Object.assign(birdData, { genotype: record.genotype, observed: record.observed });
+    // 性別・羽色・遺伝子型の入力に触っていない: 書き方がそろうだけなので、個体に付いている独自の色の名前を残す
+    const looks = r => JSON.stringify([r.sex, r.known, r.unknown, r.colour]);
+    if (stored?.phenotype && looks(formRequest()) === looks(JSON.parse(formAtOpen))) birdData.phenotype = stored.phenotype;
     if (conflicts.length && !await customConfirm(t('save_conflict').replace('{items}', () => conflicts.join('\n')))) return;
     // 選んである親が、開いている間に別の窓で登録から消された
     const lost = [birdData.sire, birdData.dam].filter(p => p?.id && !BirdDB.getBird(p.id) && ![stored?.sire?.id, stored?.dam?.id].includes(p.id));
@@ -903,7 +913,7 @@ async function trioConflicts(all) {
     for (let i = 0; i < trios.length; i += size) {
         const part = trios.slice(i, i + size), answer = await askServer(JSON.stringify({ action: 'checkConsistency', trios: part.map(([c, s, d]) => ({ sire: record(s, 'male'), dam: record(d, 'female'), child: record(c, 'unknown') })) }));
         if (!answer.success) throw new Error(answer.error);
-        answer.results.forEach((r, j) => { if (r.consistent === false) out.push(`⛔ ${part[j].filter(Boolean).map(birdTag).reduce((c, p, k) => (k === 1 ? `${c} ← ${p}` : `${c} × ${p}`))}: ${(r.loci || []).map(locusLabel).join(', ')}`); });
+        answer.results.forEach((r, j) => { if (r.consistent === false) out.push(`⛔ ${part[j].filter(Boolean).map(birdTag).reduce((c, p, k) => (k === 1 ? `${c} ← ${p}` : `${c} × ${p}`))}: ${(r.loci || []).map(locusLabel).join(', ')}${(r.nonPenetranceLoci || []).length ? ` (ℹ️ ${t('fam_non_penetrance')})` : ''}`); });
     }
     return out;
 }
@@ -1302,7 +1312,6 @@ function refreshHealthSelectors() {
         el.value = birds.some(b => b.id === current) ? current : '';
     });
 }
-const initHealthSelectors = refreshHealthSelectors;
 
 /** 登録した個体を選ぶ欄をすべて新しくする（配合結果・健康評価）。登録が変わったら、前の登録で出した計画と健康評価の結果は消す */
 let resultsFor = null;
@@ -1394,7 +1403,7 @@ async function checkPairingHealth() {
     });
 
     if ((!evaluation.blocks || evaluation.blocks.length === 0) && (!evaluation.warnings || evaluation.warnings.length === 0) && (!evaluation.risks || evaluation.risks.length === 0)) {
-        if (!assumed) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + uiText('low_health_risk') + '</div>';
+        if (!assumed && !ifUnknown.length) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + uiText('low_health_risk') + '</div>';
     }
     
     html += '</div>';
@@ -1513,12 +1522,14 @@ async function showCalcKinship() {
         return;
     }
     const h = pair.health, items = [...h.blocks, ...h.warnings, ...h.risks], unsure = PairJudge.unsureText(pair);
-    if (!items.length && !unsure) return;
+    // 父母の記録が無い個体: 健康評価の画面と同じ断りを、ここでも言う
+    const blank = pair.unrecorded.length ? '⚠️ ' + t('health_unrecorded').replace('{names}', () => pair.unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')) : '';
+    if (!items.length && !unsure && !blank) return;
     const box = document.createElement('div');
     box.id = 'calcKinship';
     box.className = 'warning-box';
     box.setAttribute('role', 'status');
-    box.innerHTML = `${items.length ? `<strong>${h.riskStyle.icon} ${escapeHtml(h.riskStyle.label)}</strong><ul style="margin:.5rem 0;padding-left:1.5rem;">${items.map(x => `<li>${escapeHtml(x.message)}</li>`).join('')}</ul>` : ''}${unsure ? `<p id="calcIfUnknown" style="margin:.5rem 0;">${escapeHtml(unsure)}</p>` : ''}
+    box.innerHTML = `${items.length ? `<strong>${h.riskStyle.icon} ${escapeHtml(h.riskStyle.label)}</strong><ul style="margin:.5rem 0;padding-left:1.5rem;">${items.map(x => `<li>${escapeHtml(x.message)}</li>`).join('')}</ul>` : ''}${unsure ? `<p id="calcIfUnknown" style="margin:.5rem 0;">${escapeHtml(unsure)}</p>` : ''}${blank ? `<p id="calcUnrecorded" style="margin:.5rem 0;">${escapeHtml(blank)}</p>` : ''}
         <button type="button" class="btn btn-small btn-outline">🩺 ${escapeHtml(t('health_check'))}</button>`;
     box.querySelector('button').onclick = () => {
         showTab('health');

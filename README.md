@@ -170,25 +170,25 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 32,209 lines)
+### File List (18 files, 32,347 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,520 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,551 | Genetics calculation engine (SSOT) |
 | style.css | 2,920 | All styles |
-| debug_test.php | 6,344 | Debug test suite |
-| index.php | 1,855 | Main UI + JS constant injection |
+| debug_test.php | 6,382 | Debug test suite |
+| index.php | 1,872 | Main UI + JS constant injection |
 | birds.js | 2,547 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,737 | PathFinder i18n (11 languages) |
 | planner.js | 540 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,587 | Family tree UI + Auto Populate |
+| family.js | 1,625 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,612 | Main application logic |
+| app.js | 1,623 | Main application logic |
 | pedigree.js | 448 | Pedigree chart rendering |
 | guardian.js | 165 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
-| infer.php | 230 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 233 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 23 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
 | genodata.js | 173 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
@@ -398,7 +398,7 @@ The pedigree is a tree, so the sum is computed by passing weights up and down it
 - Offspring calculation with colour input: both readings — one dark factor without violet (`Dd`, `vv`) and no dark factor with one violet factor (`dd`, `Vv`; `AgapornisLoci::violetLookalike()`) — are calculated and averaged with equal weight, and the assumption `dark_or_violet` is shown. Example: dark green × aqua gives ¼ of the chicks with a dark factor and ¼ with violet (before December 2026 it was calculated as `Dd` only: ½ dark, no violet). The equal weight is a convention: the source gives no figure for which is more common.
 - Breeding plan (`PathFinder`): a plan names its parents by colour and gives the probability for the genotype of that colour name. When a parent's colour is one of the look-alikes (in the current plans: dark green, `Dd` `vv` or `dd` `Vv`), the pairing carries a caution (`cautions`, text `pf_caution_lookalike` in all 11 languages) saying that the percentage holds for a bird known to be `Dd` `vv` and that a `dd` `Vv` bird gives a different result. (Before 19 December 2026 the plan said "dark green × green: 50% dark green" without the caution, while the calculator, given the same two colours, said 25%: the average of 50% for a `Dd` parent and 0% for a `dd` `Vv` parent.)
 - A stored bird with the colour "dark green": if the record states dark (`dd` or `Dd`) or violet (`Vv` or `vv`), only the reading that agrees is used and nothing is averaged. Only when both dark and violet are marked unknown are both readings averaged. The registration form accepts such a record (for example "dark green" with dark `dd`) and refuses one that fits neither reading (dark `Dd` with violet `Vv`).
-- The violet colours themselves have names now: violet green, violet dark green, violet olive (single violet) and DF violet green, DF violet dark green, DF violet olive, plus the DF violet blue-series colours (DF violet aqua, …), each in the same opaline / dominant pied / edged combinations as the single-factor violet blue-series colours (58 colours). Choosing violet green or DF violet green is the user's statement about the bird and is not averaged. **Violet dark green** (one dark, one violet) is averaged in the same way with DF violet green (`dd`, `VV`), because the source says "DF violet green looks like a D green with one violet factor" (p.555): violet dark green × aqua gives ¼ of the chicks with a dark factor and ¾ with violet. The assumption text names both readings, for example "Dd Vv" and "dd VV". `GenotypeEstimator` shows both dark and violet of such a colour as two candidates at confidence 50 (for dark green, violet is now `vv`/`Vv` at 50). Green-series violet is not admitted at shows (p.552), so these have no ALBS class; whether ALBS has classes for DF violet is unverified.
+- The violet colours themselves have names now: violet green, violet dark green, violet olive (single violet) and DF violet green, DF violet dark green, DF violet olive, plus the DF violet blue-series colours (DF violet aqua, …), each in the same opaline / dominant pied / edged combinations as the single-factor violet blue-series colours (60 colours). Choosing violet green or DF violet green is the user's statement about the bird and is not averaged. **Violet dark green** (one dark, one violet) is averaged in the same way with DF violet green (`dd`, `VV`), because the source says "DF violet green looks like a D green with one violet factor" (p.555): violet dark green × aqua gives ¼ of the chicks with a dark factor and ¾ with violet. The assumption text names both readings, for example "Dd Vv" and "dd VV". `GenotypeEstimator` shows both dark and violet of such a colour as two candidates at confidence 50 (for dark green, violet is now `vv`/`Vv` at 50). Green-series violet is not admitted at shows (p.552), so these have no ALBS class; whether ALBS has classes for DF violet is unverified.
 - Not affected: the darkness field set to `sf` / `df` (the user's statement), the parblue series, two dark factors (olive).
 - **An olive bird's violet is decided by green-series chicks.** An olive-looking bird (`DD`) is left open at violet, and the advice for it is the test breeding `tb_dominant_violet`. Unlike the dark-green-looking sire above, its chicks do decide: with a mate without a dark factor (for example aqua) every chick is `Dd`, so a chick that looks dark green is `vv` and a chick that looks violet dark green carries violet. Olive cock × aqua hen: with no chicks the cock is `Vv` 50% / `vv` 25% / `VV` 25%; 8 dark green chicks give `vv` 99.2% and no further advice; 7 dark green chicks and 1 violet dark green chick give `Vv` 100%. The regression test `Coverage gaps of generated mutants (family inference)` fixes these numbers (checked 20 December 2026; no code change).
 
@@ -573,9 +573,9 @@ A pair where one bird is an ancestor of the other (father × daughter, grandfath
 The breeding planner uses the same function for a generation that does not exist yet: the F of the final pairing is computed for one chick of each of the two planned pairs (or two chicks of the same pair, i.e. full siblings, when there is only one). When a mate has to be bought in, F is shown as “—”, not as 0%.
 
 **Same-trait consecutive breeding limits (risky even with unrelated bloodlines):**
-- INO series: Up to 2 generations (immune deficiency due to tyrosinase deficiency)
+- INO series: Up to 2 generations in a row, related or not (a precautionary limit of this project; no source that measures the harm has been confirmed)
 - Pallid series: Up to 2 generations
-- Fallow series: Vision impairment risk
+- Fallow series: also limited (precautionary)
 - Dark DF × DF: avoid the pairing itself; there is no generation count (feather quality and size suffer, *Lovebirds Compendium* p.277). To produce DF birds, pair two single-factor birds; pair a DF bird with one without a dark factor.
 
 ※ Inbreeding (blood relation) and same-trait consecutive breeding are separate concepts. Both are warned independently.
@@ -588,7 +588,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 206 (PHP 183 + JS 23) |
+| Total Tests | 207 (PHP 184 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

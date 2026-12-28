@@ -336,7 +336,7 @@ hm-ui-window-mode	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	t
 hm-ui-import-asked	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	changed.filter(id => agreed[id] === version(id))	changed	聞いたあとに直された個体か
 hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	p[k] && reaches(p[k], b.id))) return;	p[k] === b.id)) return;	輪になる血統か
 hm-ui-csv-repeat	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (!row.id && met(	if (false && met(	同じ CSV の2回目で
-hm-ui-same-bird	C9	bash scripts/browser-test --flow '家系図の同じ'	family.js	...(dbId ? { individual: numbers.of(dbId) } : {})		同じ個体だと分かる番号を付けない
+hm-ui-same-bird	C9	bash scripts/browser-test --flow '家系図の同じ'	family.js	...(same.has(position) ? { individual: same.get(position) } : {})		同じ個体だと分かる番号を付けない
 hm-ui-server-failed	C25	bash scripts/browser-test --flow '家系図の同じ'	genodata.js	e?.unreachable ? T.server_unreachable : T.server_failed	T.server_unreachable	サーバーの失敗を「つながらない」と言う
 hm-ui-plan-more	C17	bash scripts/browser-test --flow '計画の候補'	planner.js	if (multiGenPlan.candidates > multiGenPlan.shown)	if (false)	候補の総数か
 hm-ui-gone-kin	C18	bash scripts/browser-test --flow '個体の状態'	birds.js	inbreedingGen, pedigree: this._pedigreeOf(data.birds[index].pedigree, byId) } };	inbreedingGen } };	曾祖父母より上でつながる組で、間の世代を消すと
@@ -349,7 +349,7 @@ hm-ui-derived-silent	C23	bash scripts/browser-test --flow '親から導いた値
 hm-ui-key-repeat	C25	bash scripts/browser-test --flow '確認の窓と'	index.php	&& (e.repeat || (!typing && performance.now() - openedAt < 600))	&& false	押しっぱなしで、確認を通り越して
 hm-ui-maps-stale	C25	bash scripts/browser-test --flow '確認の窓と'	family.js	        let maps, same;\n        for (let agreed = null; ; agreed = maps[same].savedAt || '') {\n            maps = BirdDB.savedFamilyMaps(); same	        let maps = BirdDB.savedFamilyMaps(), same;\n        for (let agreed = null; ; agreed = maps[same].savedAt || '') {\n            same	別の窓で足した家系図が消える
 hm-ui-map-typo	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	const strange = 	const strange = [], unused = 	つづりの誤りを、黙って捨てる
-hm-ui-map-secret	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	({ sex, phenotype, genotype, fromDB, tentativeGeno, dbId }, position) => ({ sex, phenotype, genotype, fromDB, tentativeGeno, position,	({ dbId, ...rest }, position) => ({ ...rest, position,	メモやコードを送る
+hm-ui-map-secret	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	({ sex, phenotype, genotype, fromDB, tentativeGeno }, position) => ({ sex, phenotype, genotype, fromDB, tentativeGeno, position,	({ dbId, ...rest }, position) => ({ ...rest, position,	メモやコードを送る
 hm-ui-kin-unsure	C18	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	el.innerHTML += `<div class="fmap-unsure" id="fmapUnsure">	el.dataset.zz = `<div class="fmap-unsure" id="fmapUnsure">	断りを出さない|fmapUnsure
 hm-agent-silent	H2	sed -i -e '/^run scripts/{/php-test/!d}' scripts/agent-check; printf 'exit 0\\n' > scripts/php-test; bash scripts/agent-check | grep -q '結果の行を出さずに終わった' || { echo SILENT-PASSED; exit 1; }	scripts/agent-check	grep -qE '^(OK|NG|SKIP) ' || {	grep -qE '^(OK|NG|SKIP) ' || : || {	SILENT-PASSED
 hm-agent-early-exit	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/php-test\n	run scripts/php-test\nexit 0\n	\[agent-no-early-exit\]
@@ -388,7 +388,7 @@ hm-number-reused	C23	bash scripts/browser-test --flow '取り込みの日付'	bi
 hm-backup-map-typo	C25	bash scripts/browser-test --flow '取り込みの日付'	birds.js	        fresh = fresh.filter(m => !FamilyMap.strangeBirds(m).length);		書き誤りを、黙って読む
 hm-sexed-parent	C23	bash scripts/browser-test --flow '不明の親に性別'	app.js	{ male: 'dam', female: 'sire' }[sex] || (now.sex	(now.sex	メスにしても、聞かない|合う性別を入れたのに聞く
 hm-map-own-colour	C23	bash scripts/browser-test --flow '不明の親に性別'	family.js	delete bird.colourName;   // 前の羽色に	0;   // 前の羽色に	前の独自の名前が残る
-hm-twin-register	C3	bash scripts/browser-test --flow '見た目で区別できない'	index.php	if (isset($o['twin'])): ?>	if (false): ?>	区別できない色に、そう書かない
+hm-twin-register	C3	bash scripts/browser-test --flow '見た目で区別できない'	index.php	if (isset($row['twin'])) $out[] =	if (false) $out[] =	区別できない色に、そう書かない
 hm-cert-colour-cut	C24	bash scripts/browser-test --flow '血統書の長い羽色名'	pedigree.js	.node-pheno { font-size: 9px; color: #4a5568; overflow-wrap: anywhere; }	.node-pheno { font-size: 9px; color: #4a5568; white-space: nowrap; overflow: hidden; }	枠で切れる
 hm-charset	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	header('Content-Type: text/html; charset=utf-8');   // サーバーの標準	header('Content-Type: text/html; charset=ISO-8859-1');   // サーバーの標準	文字コードを UTF-8 と言わない
 hm-functions-off	C25	bash scripts/browser-test --flow '悪意のある記録'	version.php	if (function_exists('ini_set')) ini_set	ini_set	途中で止まる
@@ -412,3 +412,19 @@ hm-plan-unsexed	C25	bash scripts/browser-test --flow '取り込みで使わな�
 hm-pair-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	app.js	    if (!pair) {   // 黙っていると、注意の無い組に見える	    if (!pair) { return;	配合結果の血縁の確認に失敗しても
 hm-trio-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	family.js	            this._conflictKey = '';\n            const el	            this._conflictKey = ''; return;\n            const el	家系図の親子の照合に失敗しても
 hm-mode-broken	C25	bash scripts/browser-test --flow '確かめられなかったこと'	birds.js	if (this.brokenKeys.length && typeof warnBroken === 'function') warnBroken();		開き直すまで言わない
+hm-map-dark-none	C23	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	=== 'none') phenotype.darkness = 'unknown';	=== 'none') {}	2回目の直しを
+hm-map-name-refused	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	old && traits(old) === traits(bird) ? null : 		名前の直しまで断る
+hm-map-possible	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	found && !(found.possible && 	found && !(false && 	確かめずに断る
+hm-map-same-name	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	same.has(position) ? { individual: same.get(position) } : {}	{}	同じ名前の祖先を別の鳥
+hm-map-pied-hidden	C7	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	l.hiddenPossible ? 	false ? 	見た目に出ないパイドの断り
+hm-map-joint-top	C22	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	[conf.jointTop, conf.sexTop].filter(Boolean)	[]	組の推定を出さない
+hm-map-window	C25	bash scripts/browser-test --flow '別の窓の作りかけ'	family.js	if (mode === 'user') this._keepOther(all[mode]);		作りかけの家系図が消える
+hm-own-colour	C23	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	if (stored?.phenotype && looks(formRequest())	if (false && looks(formRequest())	独自の色の名前が消える
+hm-gone-parent	C6	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	BirdDB.getBird(id) || left.find(b => b.id === id)	BirdDB.getBird(id)	相の推定の確率が消える
+hm-odd-colour	C3	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	if (record.combination && 	if (false && 	一覧に無い羽色の組み合わせを
+hm-ancestor-sex	C23	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	 && b.sex !== other]	]	性別の合わない同じ名前の個体に結ぶ
+hm-calc-unrecorded	C10	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	const blank = pair.unrecorded.length ? 	const blank = false ? 	父母の記録が無いことを言わない
+hm-high-first	C25	bash scripts/browser-test --flow '記録を黙って失わない'	guardian.js	warnings.find(w => w.severity === 'high').message	warnings[0].message	高リスクの見出しに
+hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できない'	index.php	offspringNotes($noted[$o['sex'] . '|'	offspringNotes($noted['x' . $o['sex'] . '|'	CSV に出ない
+hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	if (!assumed && !ifUnknown.length)	if (!assumed)	リスクが低いと言う
+hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if (($l['caveat'] ?? null) === 'ino_cinnamon'): ?>	if (false): ?>	INO のシナモンの見分けにくさ

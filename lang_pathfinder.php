@@ -33,7 +33,7 @@ $pf_ja = [
     'pf_dominant_result' => '子の{pct}%が{locus_name}因子を持つ',
 
     // 警告
-    'pf_warning_ino' => '⚠️ INO/パリッド系は近親交配{GEN_INO}世代制限があります',
+    'pf_warning_ino' => '⚠️ INO・パリッド系どうしの交配は、血縁が無くても続けて{GEN_INO}世代までにしてください（用心のための上限）',
     'pf_warning_fallow' => '⚠️ ファロー系は健康リスクに注意してください',
     'pf_warning_complex' => '⚠️ 複合形質（Tier {tier}）：複数世代が必要です',
 
@@ -53,7 +53,7 @@ $pf_ja = [
     'bp_optimal_pair' => '最適ペア',
     'bp_possible' => '可能',
     'bp_ethics_standard' => '⚠️ 警告',
-    'bp_ethics_description' => '倫理基準（近交係数{F_LIMIT}%以上は禁止）に抵触するペアが含まれています。奇形・虚弱・知能低下のリスク大',
+    'bp_ethics_description' => '倫理基準（近交係数{F_LIMIT}%以上は禁止）に抵触するペアが含まれています。血縁の近い組では、弱い子や育たない子が増えるおそれがあります（近交弱勢）',
     'bp_select_target' => '目標形質を選択してください',
     'bp_unsupported_target' => '未対応の目標形質です',
     'bp_no_birds' => '登録された個体がありません',
@@ -205,7 +205,7 @@ $pf_en = [
     'pf_dominant_result' => '{pct}% of offspring carry {locus_name}',
 
     // Warnings
-    'pf_warning_ino' => '⚠️ INO/Pallid: {GEN_INO}-generation inbreeding limit',
+    'pf_warning_ino' => '⚠️ Pair INO/Pallid birds with each other for no more than {GEN_INO} generations in a row, even if unrelated (precautionary limit)',
     'pf_warning_fallow' => '⚠️ Fallow: Health risks require attention',
     'pf_warning_complex' => '⚠️ Complex trait (Tier {tier}): Multiple generations required',
 
@@ -225,7 +225,7 @@ $pf_en = [
     'bp_optimal_pair' => 'Optimal pair',
     'bp_possible' => 'Possible',
     'bp_ethics_standard' => '⚠️ Warning',
-    'bp_ethics_description' => 'Contains pairs violating ethical standards (IC ≥{F_LIMIT}% prohibited). High risk of deformity, weakness, and cognitive impairment',
+    'bp_ethics_description' => 'This plan contains a pair that breaks the ethics limit (inbreeding coefficient of {F_LIMIT}% or more is not allowed). Close relatives may produce more weak or non-viable chicks (inbreeding depression)',
     'bp_select_target' => 'Please select a target trait',
     'bp_unsupported_target' => 'Unsupported target trait',
     'bp_no_birds' => 'No birds registered',
@@ -377,7 +377,7 @@ $pf_de = [
     'pf_dominant_result' => '{pct}% der Nachkommen tragen {locus_name}',
 
     // Warnungen
-    'pf_warning_ino' => '⚠️ INO/Pallid: {GEN_INO}-Generationen-Inzuchtlimit',
+    'pf_warning_ino' => '⚠️ INO-/Pallid-Vögel höchstens {GEN_INO} Generationen hintereinander miteinander verpaaren, auch wenn sie nicht verwandt sind (vorsorgliche Grenze)',
     'pf_warning_fallow' => '⚠️ Fallow: Gesundheitsrisiken beachten',
     'pf_warning_complex' => '⚠️ Komplexes Merkmal (Stufe {tier}): Mehrere Generationen erforderlich',
 
@@ -395,7 +395,7 @@ $pf_de = [
     'bp_optimal_pair' => 'Optimales Paar',
     'bp_possible' => 'Möglich',
     'bp_ethics_standard' => '⚠️ Warnung',
-    'bp_ethics_description' => 'Enthält Paare, die gegen ethische Standards verstoßen (IK ≥{F_LIMIT}% verboten). Hohes Risiko für Missbildungen, Schwäche und kognitive Beeinträchtigungen',
+    'bp_ethics_description' => 'Der Plan enthält ein Paar, das gegen die Ethikgrenze verstößt (Inzuchtkoeffizient ab {F_LIMIT} % ist nicht erlaubt). Nahe Verwandte können mehr schwache oder nicht lebensfähige Jungvögel haben (Inzuchtdepression)',
 
     // v7.1: Mehrgenerationenplanung
     'bp_gene_analysis' => 'Genanalyse',
@@ -529,7 +529,7 @@ $pf_fr = [
     'pf_dominant_result' => '{pct}% des descendants portent {locus_name}',
 
     // Avertissements
-    'pf_warning_ino' => '⚠️ INO/Pallid: Limite de consanguinité {GEN_INO} générations',
+    'pf_warning_ino' => '⚠️ N\'accouplez pas des oiseaux INO/Pallid entre eux plus de {GEN_INO} générations de suite, même sans parenté (limite de précaution)',
     'pf_warning_fallow' => '⚠️ Fallow: Risques pour la santé à surveiller',
     'pf_warning_complex' => '⚠️ Trait complexe (Tier {tier}): Plusieurs générations nécessaires',
 
@@ -547,7 +547,7 @@ $pf_fr = [
     'bp_optimal_pair' => 'Paire optimale',
     'bp_possible' => 'Possible',
     'bp_ethics_standard' => '⚠️ Avertissement',
-    'bp_ethics_description' => 'Contient des paires violant les normes éthiques (CC ≥{F_LIMIT}% interdit). Risque élevé de malformations, faiblesse et déficience cognitive',
+    'bp_ethics_description' => 'Ce plan contient un couple qui dépasse la limite éthique (coefficient de consanguinité de {F_LIMIT} % ou plus interdit). Des parents proches peuvent donner plus de jeunes faibles ou non viables (dépression de consanguinité)',
 
     // v7.1: Planification multi-génération
     'bp_gene_analysis' => 'Analyse Génétique',
@@ -681,7 +681,7 @@ $pf_it = [
     'pf_dominant_result' => '{pct}% dei discendenti portano {locus_name}',
 
     // Avvertenze
-    'pf_warning_ino' => '⚠️ INO/Pallid: Limite consanguineità {GEN_INO} generazioni',
+    'pf_warning_ino' => '⚠️ Non accoppiare tra loro uccelli INO/Pallid per più di {GEN_INO} generazioni di seguito, anche se non imparentati (limite prudenziale)',
     'pf_warning_fallow' => '⚠️ Fallow: Rischi per la salute da monitorare',
     'pf_warning_complex' => '⚠️ Tratto complesso (Tier {tier}): Richiede più generazioni',
 
@@ -699,7 +699,7 @@ $pf_it = [
     'bp_optimal_pair' => 'Coppia ottimale',
     'bp_possible' => 'Possibile',
     'bp_ethics_standard' => '⚠️ Avvertimento',
-    'bp_ethics_description' => 'Contiene coppie che violano gli standard etici (CC ≥{F_LIMIT}% vietato). Alto rischio di malformazioni, debolezza e deficit cognitivo',
+    'bp_ethics_description' => 'Il piano contiene una coppia che supera il limite etico (coefficiente di consanguineità pari o superiore a {F_LIMIT}% vietato). Parenti stretti possono dare più piccoli deboli o non vitali (depressione da consanguineità)',
 
     // v7.1: Pianificazione multi-generazione
     'bp_gene_analysis' => 'Analisi Genetica',
@@ -833,7 +833,7 @@ $pf_es = [
     'pf_dominant_result' => '{pct}% de descendientes portan {locus_name}',
 
     // Advertencias
-    'pf_warning_ino' => '⚠️ INO/Pallid: Límite consanguinidad {GEN_INO} generaciones',
+    'pf_warning_ino' => '⚠️ No cruce aves INO/Pallid entre sí más de {GEN_INO} generaciones seguidas, aunque no sean parientes (límite de precaución)',
     'pf_warning_fallow' => '⚠️ Fallow: Riesgos de salud a vigilar',
     'pf_warning_complex' => '⚠️ Rasgo complejo (Tier {tier}): Requiere múltiples generaciones',
 
@@ -851,7 +851,7 @@ $pf_es = [
     'bp_optimal_pair' => 'Pareja óptima',
     'bp_possible' => 'Posible',
     'bp_ethics_standard' => '⚠️ Advertencia',
-    'bp_ethics_description' => 'Contiene parejas que violan las normas éticas (CC ≥{F_LIMIT}% prohibido). Alto riesgo de malformaciones, debilidad y déficit cognitivo',
+    'bp_ethics_description' => 'El plan contiene una pareja que incumple el límite ético (no se permite un coeficiente de consanguinidad de {F_LIMIT} % o más). Los parientes cercanos pueden dar más crías débiles o no viables (depresión por consanguinidad)',
 
     // v7.1: Planificación multi-generación
     'bp_gene_analysis' => 'Análisis Genético',
@@ -985,7 +985,7 @@ $pf_id = [
     'pf_dominant_result' => '{pct}% keturunan membawa {locus_name}',
 
     // Peringatan
-    'pf_warning_ino' => '⚠️ INO/Pallid: Batas inbreeding {GEN_INO} generasi',
+    'pf_warning_ino' => '⚠️ Jangan kawinkan sesama INO/Pallid lebih dari {GEN_INO} generasi berturut-turut, meski tidak berkerabat (batas kehati-hatian)',
     'pf_warning_fallow' => '⚠️ Fallow: Risiko kesehatan perlu diperhatikan',
     'pf_warning_complex' => '⚠️ Sifat kompleks (Tier {tier}): Memerlukan beberapa generasi',
 
@@ -1003,7 +1003,7 @@ $pf_id = [
     'bp_optimal_pair' => 'Pasangan optimal',
     'bp_possible' => 'Mungkin',
     'bp_ethics_standard' => '⚠️ Peringatan',
-    'bp_ethics_description' => 'Mengandung pasangan yang melanggar standar etika (IC ≥{F_LIMIT}% dilarang). Risiko tinggi cacat, kelemahan, dan gangguan kognitif',
+    'bp_ethics_description' => 'Rencana ini memuat pasangan yang melanggar batas etika (koefisien perkawinan sedarah {F_LIMIT}% atau lebih dilarang). Kerabat dekat dapat menghasilkan lebih banyak anak yang lemah atau tidak bertahan (depresi silang dalam)',
     'bp_select_target' => 'Silakan pilih sifat target',
     'bp_unsupported_target' => 'Sifat target tidak didukung',
     'bp_no_birds' => 'Tidak ada burung terdaftar',
@@ -1136,7 +1136,7 @@ $pf_th = [
     'pf_dominant_result' => '{pct}% ของลูกมี {locus_name}',
 
     // คำเตือน
-    'pf_warning_ino' => '⚠️ INO/Pallid: ขีดจำกัดผสมเลือดชิด {GEN_INO} รุ่น',
+    'pf_warning_ino' => '⚠️ อย่าผสม INO/Pallid ด้วยกันเองติดต่อกันเกิน {GEN_INO} รุ่น แม้ไม่ได้เป็นญาติกัน (ขีดจำกัดเพื่อความระมัดระวัง)',
     'pf_warning_fallow' => '⚠️ Fallow: ต้องระวังความเสี่ยงสุขภาพ',
     'pf_warning_complex' => '⚠️ ลักษณะซับซ้อน (Tier {tier}): ต้องการหลายรุ่น',
 
@@ -1154,7 +1154,7 @@ $pf_th = [
     'bp_optimal_pair' => 'คู่ที่เหมาะสม',
     'bp_possible' => 'เป็นไปได้',
     'bp_ethics_standard' => '⚠️ คำเตือน',
-    'bp_ethics_description' => 'มีคู่ที่ละเมิดมาตรฐานจริยธรรม (IC ≥{F_LIMIT}% ห้าม) เสี่ยงสูงต่อความพิการ อ่อนแอ และความบกพร่องทางปัญญา',
+    'bp_ethics_description' => 'แผนนี้มีคู่ที่เกินเกณฑ์จริยธรรม (ห้ามค่าสัมประสิทธิ์เลือดชิดตั้งแต่ {F_LIMIT}% ขึ้นไป) ญาติใกล้ชิดอาจให้ลูกที่อ่อนแอหรือไม่รอดมากขึ้น (ความเสื่อมจากเลือดชิด)',
     'bp_select_target' => 'กรุณาเลือกลักษณะเป้าหมาย',
     'bp_unsupported_target' => 'ลักษณะเป้าหมายไม่รองรับ',
     'bp_no_birds' => 'ไม่มีนกลงทะเบียน',
@@ -1331,7 +1331,7 @@ $pf_pt = [
     'pf_slr_result' => 'Filhotes machos: 100% portadores; filhotes fêmeas: 0% expressam',
     'pf_ar_result' => '100% de filhotes portadores → cruzamento entre irmãos para 25% de expressão',
     'pf_dominant_result' => '{pct}% dos filhotes carregam {locus_name}',
-    'pf_warning_ino' => '⚠️ INO/Pallid: limite de {GEN_INO} gerações de consanguinidade',
+    'pf_warning_ino' => '⚠️ Não acasale aves INO/Pallid entre si por mais de {GEN_INO} gerações seguidas, mesmo sem parentesco (limite de precaução)',
     'pf_warning_fallow' => '⚠️ Fallow: os riscos à saúde exigem atenção',
     'pf_warning_complex' => '⚠️ Característica complexa (Tier {tier}): são necessárias várias gerações',
     'pf_unsupported_target' => 'Característica alvo não suportada: {target}',
@@ -1343,7 +1343,7 @@ $pf_pt = [
     'bp_optimal_pair' => 'Par ideal',
     'bp_possible' => 'Possível',
     'bp_ethics_standard' => '⚠️ Aviso',
-    'bp_ethics_description' => 'Contém pares que violam os padrões éticos (CC ≥{F_LIMIT}% proibido). Alto risco de deformidade, fraqueza e comprometimento cognitivo',
+    'bp_ethics_description' => 'O plano contém um casal que ultrapassa o limite ético (coeficiente de consanguinidade de {F_LIMIT}% ou mais não é permitido). Parentes próximos podem dar mais filhotes fracos ou inviáveis (depressão por endogamia)',
     'bp_select_target' => 'Selecione uma característica alvo',
     'bp_unsupported_target' => 'Característica alvo não suportada',
     'bp_no_birds' => 'Nenhuma ave registrada',
@@ -1476,7 +1476,7 @@ $pf_nl = [
     'pf_slr_result' => 'Mannelijke jongen: 100% split, vrouwelijke jongen: 0% toont de mutatie',
     'pf_ar_result' => '100% split jongen → broer × zus voor 25% zichtbare mutatie',
     'pf_dominant_result' => '{pct}% van de jongen draagt {locus_name}',
-    'pf_warning_ino' => '⚠️ INO/Pallid: maximaal {GEN_INO} generaties inteelt',
+    'pf_warning_ino' => '⚠️ Paar INO/Pallid-vogels niet langer dan {GEN_INO} generaties achter elkaar met elkaar, ook als ze niet verwant zijn (voorzorgsgrens)',
     'pf_warning_fallow' => '⚠️ Fallow: let op de gezondheidsrisico\'s',
     'pf_warning_complex' => '⚠️ Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
     'pf_unsupported_target' => 'Niet-ondersteunde doeleigenschap: {target}',
@@ -1488,7 +1488,7 @@ $pf_nl = [
     'bp_optimal_pair' => 'Optimaal paar',
     'bp_possible' => 'Mogelijk',
     'bp_ethics_standard' => '⚠️ Waarschuwing',
-    'bp_ethics_description' => 'Bevat paren die de ethische normen schenden (IC ≥{F_LIMIT}% verboden). Groot risico op misvormingen, zwakte en verminderd leervermogen',
+    'bp_ethics_description' => 'Het plan bevat een paar dat de ethische grens overschrijdt (inteeltcoëfficiënt van {F_LIMIT}% of meer is niet toegestaan). Nauwe verwanten kunnen meer zwakke of niet-levensvatbare jongen geven (inteeltdepressie)',
     'bp_select_target' => 'Selecteer een doeleigenschap',
     'bp_unsupported_target' => 'Niet-ondersteunde doeleigenschap',
     'bp_no_birds' => 'Geen vogels geregistreerd',
@@ -1633,7 +1633,7 @@ $pf_tl = [
     'pf_slr_result' => 'Mga anak na lalaki: 100% split, Mga anak na babae: 0% nagpapakita',
     'pf_ar_result' => '100% split ang mga anak → pagpapares ng magkapatid para sa 25% na nagpapakita',
     'pf_dominant_result' => '{pct}% ng mga anak ang may {locus_name}',
-    'pf_warning_ino' => '⚠️ INO/Pallid: hanggang {GEN_INO} henerasyon lang ang inbreeding',
+    'pf_warning_ino' => '⚠️ Huwag pagparisin ang INO/Pallid sa isa\'t isa nang higit sa {GEN_INO} sunod na henerasyon, kahit hindi magkamag-anak (hangganan bilang pag-iingat)',
     'pf_warning_fallow' => '⚠️ Fallow: bigyang-pansin ang mga panganib sa kalusugan',
     'pf_warning_complex' => '⚠️ Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',
     'pf_unsupported_target' => 'Hindi suportadong target na katangian: {target}',
@@ -1645,7 +1645,7 @@ $pf_tl = [
     'bp_optimal_pair' => 'Pinakaangkop na pares',
     'bp_possible' => 'Posible',
     'bp_ethics_standard' => '⚠️ Babala',
-    'bp_ethics_description' => 'May mga pares na lumalabag sa pamantayang etikal (ipinagbabawal ang IC ≥{F_LIMIT}%). Mataas ang panganib ng deformidad, panghihina, at paghina ng pag-iisip',
+    'bp_ethics_description' => 'May pares sa plano na lumalabag sa hangganang etikal (bawal ang inbreeding coefficient na {F_LIMIT}% pataas). Maaaring mas maraming mahina o hindi mabubuhay na inakay ang malalapit na magkamag-anak (inbreeding depression)',
     'bp_select_target' => 'Pumili ng target na katangian',
     'bp_unsupported_target' => 'Hindi suportadong target na katangian',
     'bp_no_birds' => 'Walang nakarehistrong ibon',

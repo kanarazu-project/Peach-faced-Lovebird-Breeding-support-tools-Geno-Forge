@@ -116,7 +116,10 @@ try {
     // 入力: items（[{do, bird: {sex, genotype, observed, phenotype}}]。名前・コード・メモは受け取らない）
     // =========================================
     if ($action === 'records') {
-        $items = array_map(fn($in) => BirdRecord::answer(is_array($in) ? $in : []), is_array($input['items'] ?? null) ? array_values($input['items']) : []);
+        $items = array_map(function ($in) {
+            $in = is_array($in) ? $in : [];
+            return BirdRecord::answer($in) + (($in['do'] ?? '') === 'import' && is_array($in['bird'] ?? null) && BirdForm::recordClashes($in['bird']) ? ['clash' => true] : []);
+        }, is_array($input['items'] ?? null) ? array_values($input['items']) : []);
         echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
         exit;
     }

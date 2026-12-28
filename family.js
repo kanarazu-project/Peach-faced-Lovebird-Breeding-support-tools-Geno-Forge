@@ -258,8 +258,8 @@ const FamilyMap = {
     /** 名前を付けて保存した（または読み込んだ）ときの中身。いまの中身と違えば、置き換える前に聞く */
     _clean: null,
     _kept: {},   // このタブが最後に読んだ・書いた控え。変えていなければ書かない（別のタブの作業を、開いただけの家系図で上書きしない）
-    _core() {
-        const { name, savedAt, ...birds } = JSON.parse(JSON.stringify(this.data, (k, b) => (b?.dbId && !b.editedHere ? { dbId: b.dbId } : b)));   // 登録の個体は番号だけを比べる（記録の変更は、家系図の変更ではない）
+    _core(data = this.data) {
+        const { name, savedAt, ...birds } = JSON.parse(JSON.stringify(data, (k, b) => (b?.dbId && !b.editedHere ? { dbId: b.dbId } : b)));   // 登録の個体は番号だけを比べる（記録の変更は、家系図の変更ではない）
         return JSON.stringify(Object.entries(birds).filter(([, b]) => b && (!Array.isArray(b) || b.length)).sort());
     },
     _isUnsaved() { return !this.demoMode && this._core() !== '[]' && this._core() !== this._clean; },
@@ -269,7 +269,7 @@ const FamilyMap = {
     _keepWork() {
         if (this.readOnly) return;   // 繁殖計画の表示は、利用者の家系図ではない
         const mode = BirdDB.getMode(), work = { version: BirdDB.VERSION, data: this.data, targetPosition: this.targetPosition,
-            familyMode: this.familyMode, demoFamily: this.currentDemoFamily, clean: this._clean };
+            familyMode: this.familyMode, demoFamily: this.currentDemoFamily, clean: this._clean, window: this._windowMark, opened: this._openedAt };
         try {
             const now = JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]);
             if (this._kept[mode] === now || (this._kept[mode] === undefined && this._core() === '[]')) { this._kept[mode] = now; return; }
@@ -277,8 +277,10 @@ const FamilyMap = {
             if (BirdDB.lockReason(this.WORK_KEY)) throw new Error(BirdDB.lockReason(this.WORK_KEY));   // 別の窓が、新しい版のアプリで開いている
             const raw = localStorage.getItem(this.WORK_KEY);   // 読むこと自体が失敗したら、下の「書けなかった」へ（もう一方のモードの作業を消さない）
             try { all = JSON.parse(raw || '{}') || {}; } catch (e) { all = {}; }
+            if (mode === 'user') this._keepOther(all[mode]);
             all[mode] = work;
             localStorage.setItem(this.WORK_KEY, JSON.stringify(all));
+            this._seen = JSON.stringify(work);
             this._kept[mode] = now;
             delete this._held[mode]; this._warnedFull = false;
         } catch (e) {
@@ -286,6 +288,26 @@ const FamilyMap = {
             console.warn('[FamilyMap] work not kept:', e.message);
             if (!this._warnedFull && typeof showToast === 'function') { this._warnedFull = true; showToast(uiText(BirdDB.lockReason(this.WORK_KEY) || 'storage_full'), 'error'); }
         }
+    },
+
+    _openedAt: new Date().toISOString(),
+    _windowMark: `${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,   // この窓の印
+    _seen: undefined,   // この窓が最後に読んだ・書いた、自分の家系図の控え（文字列）
+    /**
+     * 控えが、この窓の知らないものに替わっている（別の窓で家系図を作っている）: 上書きすると、その作りかけが消える。
+     * 名前を付けて保存した家系図に移してから書く（同じ窓の分は、同じ名前に上書きする）
+     */
+    _keepOther(other) {
+        if (!other?.data || JSON.stringify(other) === this._seen || !Array.isArray(other.data.offspring)) return;
+        const core = this._core(other.data);
+        if (core === '[]' || core === other.clean || core === this._core()) return;
+        const maps = BirdDB.savedFamilyMaps(), at = maps.findIndex(m => m && other.window && m.window === other.window), title = fmT('fam_other_window').replace('{time}', PedigreeGenerator.localTime(new Date(other.opened || Date.now())));
+        let name = at >= 0 ? maps[at].name : title;
+        for (let n = 2; at < 0 && maps.some(m => m && m.name === name); n++) name = `${title} (${n})`;
+        const map = { ...other.data, name, window: other.window, savedAt: new Date().toISOString(), targetPosition: other.targetPosition, familyMode: other.familyMode };
+        if (at >= 0) maps[at] = map; else maps.push(map);
+        if (!BirdDB.storeFamilyMaps(maps)) throw new Error('storage full');   // 移せなければ上書きしない
+        if (at < 0) showToast(fmT('fam_other_kept').replace('{name}', () => name), 'info');
     },
 
     /** 書けずに、このページの中だけに残っている自分の家系図があるか（ページを離れると消えるので、app.js が確かめる） */
@@ -304,6 +326,7 @@ const FamilyMap = {
         try { work = this._held[mode] || JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { return false; }
         if (!work || !work.data || !Array.isArray(work.data.offspring)) return false;
         if (this.demoMode && work.version !== BirdDB.VERSION) return false;   // デモは版が変わったら作り直す
+        if (mode === 'user') this._seen = JSON.stringify(work);
         this.data = work.data;
         this.targetPosition = work.targetPosition || null;
         this.familyMode = work.familyMode || 'plan';
@@ -992,6 +1015,8 @@ const FamilyMap = {
         if (changed('bird_name')) bird.name = now['bird_name'].trim();
         const phenotype = { ...((prev && prev.phenotype) || {}) };
         ['baseColor', 'darkness', 'eyeColor'].filter(k => changed('bird_' + k)).forEach(k => { phenotype[k] = now['bird_' + k]; });
+        // 登録の「なし」（申告なし）は、図の記録では「羽色から」と書く。「なし」のまま残すと、次に開いたとき「ダーク無し」の申告と読まれ、濃い色と合わないと断られる
+        if (prev && shown['bird_darkness'] === 'unknown' && !changed('bird_darkness') && phenotype.darkness === 'none') phenotype.darkness = 'unknown';
         if (!prev || JSON.stringify(phenotype) !== JSON.stringify(prev.phenotype || {})) bird.phenotype = phenotype;
         if (prev && phenotype.baseColor !== (prev.phenotype || {}).baseColor) delete bird.colourName;   // 前の羽色に付いていた独自の名前（登録の updateBird と同じ）
 
@@ -1036,9 +1061,13 @@ const FamilyMap = {
         catch (e) { if (!closed()) showToast(askFailure(e), 'error'); return; }
         if (closed()) return;
         if (bird.refused) { showToast(bird.refused, 'error'); return form.elements[bird.field]; }
-        const geneticError = await this.checkGeneticConsistency(position, bird);
+        // 羽色・遺伝子型・性別に触っていなければ（名前だけ直した）、前からある食い違いでは断らない（図の上に出してある）
+        const old = this._birdAt(position), traits = b => JSON.stringify([b.sex, b.genotype || {}, b.phenotype?.baseColor, b.phenotype?.eyeColor, (b.phenotype?.darkness || 'none').replace('unknown', 'none')]);
+        const found = old && traits(old) === traits(bird) ? null : await this.checkGeneticConsistency(position, bird);
         if (closed()) return;
-        if (geneticError) { showToast(geneticError, 'error'); return; }
+        // 不完全浸透で説明のつく食い違いは、実際の記録としてはありうる: 確かめてから入れる
+        if (found && !(found.possible && this.familyMode === this.FAMILY_MODES.FACT)) { showToast(found.text, 'error'); return; }
+        if (found && (!await customConfirm(`${found.text}\n\n${fmT('fact_continue')}`) || closed())) return;
         if (position === 'sire' || position === 'dam') {
             const otherParent = position === 'sire' ? this.data.dam : this.data.sire;
             if (otherParent) {
@@ -1220,9 +1249,12 @@ const FamilyMap = {
     /** 推論に送る記録。計算に使うものだけにする（名前・コードはサーバーに送らない） */
     collectBirdsForInference() {
         const birds = [], numbers = PairJudge.numbering();
+        // 手で入れた祖先は、血縁の計算（placedBirds）と同じく、同じ名前なら同じ1羽
+        const placed = [...this.placedBirds().filter(b => !String(b.id).startsWith(PairJudge.PLACE)), ...(this.data.offspring || []).map((b, i) => ({ place: `offspring_${i}`, id: b?.dbId })).filter(b => b.id)];
+        const same = new Map(placed.map(b => [b.place, numbers.ancestor(b.id)]));
         // 同じ登録の個体が2か所に居れば、同じ番号（その場かぎりの通し番号）を付ける。サーバーは、同じ1羽として数える
         // 送る欄は、ここに並べたものだけ（手で書いたファイルの個体には、コードやメモなど、ほかの欄があることがある）
-        const asInput = ({ sex, phenotype, genotype, fromDB, tentativeGeno, dbId }, position) => ({ sex, phenotype, genotype, fromDB, tentativeGeno, position, ...(dbId ? { individual: numbers.of(dbId) } : {}) });
+        const asInput = ({ sex, phenotype, genotype, fromDB, tentativeGeno }, position) => ({ sex, phenotype, genotype, fromDB, tentativeGeno, position, ...(same.has(position) ? { individual: same.get(position) } : {}) });
         GenoData.ancestors().forEach(pos => { if (this.data[pos]) birds.push(asInput(this.data[pos], pos)); });
         (this.data.offspring || []).forEach((bird, idx) => { if (bird) birds.push(asInput(bird, `offspring_${idx}`)); });
         // 空欄の祖先を推定する: 性別だけが分かる個体として送る
@@ -1246,11 +1278,16 @@ const FamilyMap = {
                 + `<div>${escapeHtml(T.fam_all_loci_conf)}: <strong>${conf.allLoci < 0.1 ? '&lt; 0.1' : (conf.allLociExact ? '' : '≈ ') + escapeHtml(conf.allLoci)}%</strong>${conf.allLociExact ? '' : ' <small>(' + escapeHtml(T.fam_all_loci_approx) + ')</small>'}</div>`
                 + `<small>${escapeHtml(T.fam_conf_note)} ${escapeHtml(T.fam_assumptions)}</small></div>`;
         }
+        // 組で推定した座位（ダークとバイオレット、性別が不明の個体の性別と伴性の座位）: 座位ごとの一番を並べただけでは、組の確率が分からない
+        [conf.jointTop, conf.sexTop].filter(Boolean).forEach(top => {
+            const loci = [...(top.sex ? [T.sex] : []), ...top.loci.map(locusName)].join(' + '), genotypes = [...(top.sex ? [top.sex === 'male' ? '♂' : '♀'] : []), ...top.genotypes].join(' ');
+            html += `<div class="fam-joint-top"><small>ℹ️ ${escapeHtml(T.fam_joint_top.replace('{loci}', () => loci).replace('{genotypes}', () => genotypes).replace('{p}', top.probability))}</small></div>`;
+        });
         (result.inputIssues || []).forEach(i => { html += `<div class="warning">⚠️ ${escapeHtml(T.fam_input_issue.replace('{value}', `${i.position} / ${i.locus} = ${i.value}`))}</div>`; });
         html += '<ul class="locus-results">';
         (result.loci || []).forEach(l => {
             const cands = (l.candidates || []).map(c => `${escapeHtml(c.genotype)} <span class="prob">(${escapeHtml(c.probability)}%)</span>`).join(', ');
-            html += `<li><strong>${escapeHtml(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + escapeHtml(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + escapeHtml(T.fam_non_penetrance) + '</small>' : ''}${l.priorSensitive ? ' <small title="' + escapeHtml(T.fam_prior_sensitive) + '">※</small>' : ''}</li>`;
+            html += `<li><strong>${escapeHtml(locusName(l.locusKey))}:</strong> ${l.inconsistent ? '⛔ ' + escapeHtml(T.fam_inconsistent) : cands}${l.nonPenetrancePossible ? ' <small class="fam-non-penetrance">ℹ️ ' + escapeHtml(T.fam_non_penetrance) + '</small>' : ''}${l.hiddenPossible ? ' <small class="fam-pied-hidden">ℹ️ ' + escapeHtml(T.fam_pied_hidden) + '</small>' : ''}${l.priorSensitive ? ' <small title="' + escapeHtml(T.fam_prior_sensitive) + '">※</small>' : ''}</li>`;
         });
         html += '</ul>' + (typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML);
         // 同じ注は、座位ごとに繰り返さず、1度だけ書く
@@ -1264,6 +1301,7 @@ const FamilyMap = {
             else if (!g.informative) text = g.recorded ? '' : T.unknown;
             else text = g.arrangements.slice().sort((a, b) => b.probability - a.probability)
                 .map(a => `${a.label} ${a.percent}%`).join(' / ');
+            if (g.noDouble) text += ` — ${T.phase_no_double}`;
             // 推定は、対象に記録した相を使わない。記録した相があれば、推定と分けて並べる
             if (g.recorded) text = `${T.phase_recorded} ${g.recorded}` + (text ? ` ｜ ${g.consistent ? T.phase_estimate + ': ' : ''}${text}` : '');
             html += `<div class="fam-phase"><strong>${escapeHtml(T.phase)}${LANG === 'ja' ? `（${escapeHtml(label)}）` : ` (${escapeHtml(label)})`}:</strong> ${escapeHtml(text)}</div>`;
@@ -1543,11 +1581,11 @@ const FamilyMap = {
             trios: trios.map(([c, s, d]) => ({ sire: asRecord(at(s), 'male'), dam: asRecord(at(d), 'female'), child: asRecord(at(c), at(c).sex) })) }));
         if (!answer.success) throw new Error(answer.error);
         const name = l => (LOCI_MASTER[l]?.name || {})[LANG === 'ja' ? 'ja' : 'en'] || l;
-        return answer.results.map((r, i) => (r.consistent === false && `${T.fam_inconsistent}: ${this.getPositionLabel(trios[i][0])}${at(trios[i][0]).name ? ` (${at(trios[i][0]).name})` : ''} – ${(r.loci || []).map(name).join(', ')}`
-            + ((r.nonPenetranceLoci || []).length ? ` (ℹ️ ${T.fam_non_penetrance})` : ''))).filter(Boolean);
+        return answer.results.map((r, i) => r.consistent === false && { possible: r.loci.every(l => (r.nonPenetranceLoci || []).includes(l)), text: `${T.fam_inconsistent}: ${this.getPositionLabel(trios[i][0])}${at(trios[i][0]).name ? ` (${at(trios[i][0]).name})` : ''} – ${(r.loci || []).map(name).join(', ')}`
+            + ((r.nonPenetranceLoci || []).length ? ` (ℹ️ ${T.fam_non_penetrance})` : '') }).filter(Boolean);
     },
 
-    /** これから保存する個体を position に置いたとき、その親とも子とも成り立つか。成り立たなければその文（親を後から入れても確かめる） */
+    /** これから保存する個体を position に置いたとき、その親とも子とも成り立つか。成り立たなければ { text, possible: 不完全浸透で説明がつく }（親を後から入れても確かめる） */
     async checkGeneticConsistency(position, bird) {
         const at = p => (p === position ? bird : this._birdAt(p)), trios = this._trios(at);
         if (position.startsWith('offspring_') && !this._birdAt(position) && at('sire') && at('dam')) trios.push([position, 'sire', 'dam']);
@@ -1569,7 +1607,7 @@ const FamilyMap = {
         if (key === this._conflictKey) return show();
         this._conflictKey = key; this._conflictTexts = [];
         let texts = [];
-        try { texts = await this._contradictions(trios, at); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
+        try { texts = (await this._contradictions(trios, at)).map(x => x.text); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
             if (this._conflictKey !== key) return;
             this._conflictKey = '';
             const el = document.getElementById('fmapConflicts');

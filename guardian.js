@@ -58,7 +58,7 @@ const HealthGuardian = {
     // v7.0: 翻訳対応サマリー
     _generateSummary(canBreed, riskLevel, blocks, warnings) {
         if (!canBreed) return `⛔ ${uiText('risk_critical')}: ${blocks[0].message}`;
-        if (riskLevel === 'high') return `⚠️ ${uiText('risk_high')}: ${warnings[0].message}`;
+        if (riskLevel === 'high') return `⚠️ ${uiText('risk_high')}: ${warnings.find(w => w.severity === 'high').message}`;
         if (riskLevel === 'moderate') return `⚡ ${uiText('risk_moderate')}`;
         return `✓ ${uiText('summary_safe')}`;
     },
@@ -140,7 +140,7 @@ const PairJudge = {
         const items = list => list.map(x => ({ ...x, ...this._text(x) }));
         const blocks = items(h.blocks), warnings = items(h.warnings), risks = items(h.risks);
         return { ...h, blocks, warnings, risks, riskStyle: HealthGuardian.getRiskStyle(h.riskLevel),
-            summary: HealthGuardian._generateSummary(h.canBreed, h.riskLevel, blocks, warnings) };
+            summary: HealthGuardian._generateSummary(h.canBreed, h.riskLevel, blocks, [...warnings, ...risks]) };
     },
 
     _text(x) {
