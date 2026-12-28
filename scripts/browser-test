@@ -477,7 +477,7 @@ const base = process.env.BASE, ng = [];
       // 父が2羽とも不明: 同じ父ならもっと高いことを、評価と計画が言う。血統がそろう組では言わない
       const kin = more => ({ pedigree: { sire_sire: m0, ...more } }), k1 = await register(p, 'K1', 'male', 'turquoise', kin({ dam: f0 })), k2 = await hen('K2', 'turquoise', kin({ dam: f1 }));
       const same = /不明な個体どうし.*近交係数はこの値より高く/, says = await health(k1, k2);
-      must(same.test(says) && /3\.13%/.test(says) && !same.test(third), '父が不明な2羽が、同じ父かもしれないことを言わない: ' + says);
+      must(same.test(says) && /3\.13%/.test(says) && !/安全|リスク: 低|リスクが低い/.test(says) && /確かめきれていません/.test(says) && !same.test(third), '父が不明な2羽が、同じ父かもしれないことを言わないか、「安全」と言い切る: ' + says);
       must(!same.test(await plan()), '不明な親の無い計画で、同じ親かもしれないと言う'); await at(p, 'planner'); await p.selectOption('#plannerTarget', 'turquoise'); await p.evaluate(() => runPlanner());
       must(same.test(await plan()), '計画が、不明な父が同じかもしれないことを言わない');
       const path = async k => { await p.goto(p.url().split(/[?#]/)[0] + '?lang=ja&action=pathfind&target=' + k); return p.innerText('#pathfinder'); };

@@ -1161,10 +1161,10 @@ async function checkPairingHealth() {
     }
     if (!current()) return;
     
-    // 父母の記録が無い個体は、血縁の無い始祖と仮定している。調べ済みのように「安全」とは言わない
-    const assumed = unrecorded.length && evaluation.riskLevel === 'safe';
+    // 父母の記録が無い個体は、血縁の無い始祖と仮定している。不明な親どうしは、別の個体と仮定している。調べ済みのように「安全」とは言わない
+    const assumed = evaluation.riskLevel === 'safe' && (unrecorded.length ? 'health_no_record' : sharedParents.length ? 'health_parent_unknown' : '');
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
-    html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t('health_no_record')) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
+    html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t(assumed)) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
     if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
     html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + uiText('inbreeding_coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
     html += `<div class="notation-f" style="font-size:.8rem;color:#a5b0bb;">${escapeHtml(t('notation_f'))}</div>`;
