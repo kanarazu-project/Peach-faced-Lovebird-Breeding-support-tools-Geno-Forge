@@ -161,24 +161,24 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,430 lines)
+### File List (18 files, 30,476 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 7,798 | Genetics calculation engine (SSOT) |
+| genetics.php | 7,802 | Genetics calculation engine (SSOT) |
 | style.css | 2,920 | All styles |
-| debug_test.php | 5,817 | Debug test suite |
+| debug_test.php | 5,847 | Debug test suite |
 | index.php | 1,844 | Main UI + JS constant injection |
 | birds.js | 2,320 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
 | planner.js | 506 | Breeding planner + linkage evaluation |
-| readme_lang.php | 2,083 | README i18n (11 languages) |
+| readme_lang.php | 2,094 | README i18n (11 languages) |
 | family.js | 1,520 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
 | app.js | 1,394 | Main application logic |
 | pedigree.js | 443 | Pedigree chart rendering |
 | guardian.js | 146 | Asks the server about a pair and words the answer |
-| readme.php | 384 | README page |
+| readme.php | 385 | README page |
 | infer.php | 222 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 8 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |

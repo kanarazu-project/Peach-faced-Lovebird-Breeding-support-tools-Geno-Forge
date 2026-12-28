@@ -247,6 +247,7 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <li><?= rt('logic_family_4') ?></li>
 <li><?= rt('logic_family_5') ?></li>
 <li><?= str_replace('{n}', (string)AgapornisLoci::MAX_OFFSPRING, rt('logic_family_6')) ?></li>
+<li><?= rt('logic_family_7') ?></li>
 </ul>
 
 <h3><?= rt('logic_display_h') ?></h3>

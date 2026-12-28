@@ -1113,16 +1113,18 @@ const base = process.env.BASE, ng = [];
       // 控えとの差を聞いている間に、別の窓で直された個体・聞いていない個体は、黙って替えない
       const json = await saved(p, '[onclick="exportBirdDB()"]'), edit = (id, notes) => p.evaluate(([id, notes]) => BirdDB.updateBird(id, { notes }), [id, notes]), notes = () => p.evaluate(() => BirdDB.getAllBirds().map(b => b.notes || '').join());
       await edit(a, '一'); await pickFile(p, 'b.json', json); await edit(b, '聞いていない'); await p.waitForTimeout(20); await edit(a, '二');
-      await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !document.getElementById('askingCover') && document.querySelector('.custom-confirm-overlay'));
+      await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !document.getElementById('askingCover') && (document.querySelector('.custom-confirm-overlay') || /ファイルの内容/.test(document.getElementById('toasts')?.textContent)));
       must(await notes() === '二,聞いていない', '聞いたあとに直された個体か、聞いていない個体を、控えで上書きする: ' + await notes());
       await p.click('.btn-confirm-ok'); await p.waitForFunction(() => /1羽をファイルの内容/.test(document.getElementById('toasts')?.textContent)); await idle(p);
       must(await notes() === ',聞いていない', '聞き直して「はい」でも、控えの内容にならない: ' + await notes()); },
     '取り込みの、輪になる血統・ありえない値・同じ CSV': async p => {
       const bird = (id, more = {}) => ({ id, name: id, code: 'C-' + id, sex: 'male', observed: { baseColor: 'green' }, genotype: {}, ...more }), text = () => p.locator('.toast').last().textContent();
-      await pickFile(p, 'l.json', JSON.stringify({ birds: [bird('x', { pedigree: { sire: 'y' } }), bird('y', { pedigree: { sire: 'z' } }), bird('z', { pedigree: { sire: 'x' }, birthDate: '2999-01-01' }), bird('w', { pedigree: { sire: 'x' }, birthDate: '2024-03-01' })] })); await idle(p);
+      const looped = JSON.stringify({ birds: [bird('x', { pedigree: { sire: 'y' } }), bird('y', { pedigree: { sire: 'z' } }), bird('z', { pedigree: { sire: 'x' }, birthDate: '2999-01-01' }), bird('w', { pedigree: { sire: 'x' }, birthDate: '2024-03-01' })] });
+      await pickFile(p, 'l.json', looped); await idle(p);
       const got = await p.evaluate(() => BirdDB.getAllBirds().map(b => `${b.id}:${b.pedigree.sire || '-'}:${b.birthDate || ''}`).join());
       must(got === 'x:-:,y:z:,z:x:,w:x:2024-03-01', '輪になる血統か、まだ来ていない生年月日を、そのまま登録する: ' + got);
       must(/自分の先祖が自分.*x \(C-x\)/.test(await text()) && /生年月日を読めない個体.*z \(C-z\)/.test(await text()), '外した親の欄か、空にした生年月日を知らせない: ' + await text());
+      await pickFile(p, 'l.json', looped); await idle(p); must(!await p.locator('.custom-confirm-overlay').count(), '輪を外して入れたファイルを読み直すと、「内容が違う」と聞く');
       // 輪は、登録済みの個体をまたいでもできる
       await pickFile(p, 'm.json', JSON.stringify({ birds: [bird('v', { pedigree: { sire: 'w' } })] })); await idle(p);
       const cross = await p.evaluate(async () => { BirdDB.updateBird('x', { sire: { id: 'u' }, pedigree: { ...BirdDB.createEmptyPedigree(), sire: 'u' } }); const r = await BirdDB.importJSON(JSON.stringify({ birds: [{ id: 'u', name: 'u', sex: 'male', genotype: {}, observed: { baseColor: 'green' }, pedigree: { sire: 'v' } }] })); return [r.loops.length, BirdDB.getBird('u').pedigree.sire].join(); });

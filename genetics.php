@@ -2588,27 +2588,31 @@ class FamilyEstimatorV3
     /**
      * 家系図の2か所以上に居る同じ個体（individual が同じ祖先）を探す。父方と母方の祖父が同じ1羽のときなど。
      * 家系図を木として数えると、同じ1羽を別々の個体として数えてしまう（以前はそうしていて、祖父が共通のいとこ婚などで、
-     * 子が劣性ホモになる確率を低く出した）
+     * 子が劣性ホモになる確率を低く出した）。
+     * 近い祖先から1羽ずつ、いちばん手前の位置を代表にする。その個体の親は代表の位置でだけ数えるので、ほかの位置の先にだけ書かれた祖先は
+     * 代表の位置の先へ写し、推定の対象がほかの位置かその先に居れば、代表の側の同じ位置へ移す
      */
     private function prepareSameBirds(): void
     {
         $this->sameBirds = $this->repeated = [];
-        $above = fn(string $pos): int => count(array_filter(array_keys($this->familyMap), fn($k) => strncmp((string)$k, $pos . '_', strlen($pos) + 1) === 0));
-        $at = [];
-        foreach (array_keys(AgapornisLoci::PEDIGREE_PARENTS) as $child) foreach (['', '_sire', '_dam'] as $side) {
-            $id = $this->familyMap[$child . $side]['individual'] ?? null;
-            if (is_string($id) && $id !== '') $at[$id][$child . $side] = substr_count($child . $side, '_');
-        }
-        uasort($at, fn($a, $b) => min($a) <=> min($b));   // 近い祖先から: 2か所目の位置の先は、もう数えないので調べなくてよい
-        foreach ($at as $places) {
-            $places = array_values(array_filter(array_keys($places), function (string $pos): bool {
-                foreach ($this->repeated as $cut => $_) if (strncmp($pos, $cut . '_', strlen($cut) + 1) === 0) return false;
-                return true;
-            }));
-            if (count($places) < 2) continue;
-            usort($places, fn($a, $b) => $above($b) <=> $above($a) ?: strcmp($a, $b));   // 親が多く書いてある位置で、親をたどる
-            $this->sameBirds[] = $places;
-            foreach (array_slice($places, 1) as $pos) $this->repeated[$pos] = true;
+        $positions = array_unique(array_merge(array_keys(AgapornisLoci::PEDIGREE_PARENTS), ...array_values(AgapornisLoci::PEDIGREE_PARENTS)));
+        usort($positions, fn($a, $b) => substr_count($a, '_') <=> substr_count($b, '_') ?: strcmp($a, $b));   // 近い祖先から
+        $under = fn(string $pos, string $top): bool => strpos($pos . '_', $top . '_') === 0;
+        foreach ($positions as $main) {
+            $id = $this->familyMap[$main]['individual'] ?? null;
+            if (!is_string($id) || $id === '' || array_filter(array_keys($this->repeated), fn($cut) => $under($main, $cut))) continue;
+            $same = [$main];
+            foreach ($positions as $pos) {
+                if ($pos === $main || ($this->familyMap[$pos]['individual'] ?? null) !== $id || array_filter(array_keys($this->repeated), fn($cut) => $under($pos, $cut))) continue;
+                $same[] = $pos;
+                $this->repeated[$pos] = true;
+                foreach ($positions as $above) {
+                    $to = $main . substr($above, strlen($pos));
+                    if ($under($above, $pos) && !empty($this->familyMap[$above]) && empty($this->familyMap[$to])) $this->familyMap[$to] = $this->familyMap[$above];
+                }
+                if ($under($this->targetPosition, $pos)) $this->targetPosition = $main . substr($this->targetPosition, strlen($pos));
+            }
+            if (isset($same[1])) $this->sameBirds[] = $same;
         }
     }
 

@@ -333,7 +333,7 @@ hm-scope-app	H23	bash scripts/rule-lint	scripts/harness-mutation	'js-check', 'ph
 hm-scope-reads	H23	bash scripts/rule-lint	scripts/ui-fuzz	const { chromium } = require('playwright');	const { chromium } = require('playwright'); require('fs').readFileSync('docs/ssot.md');	\[scope-reads-ui-fuzz\]
 hm-ui-window-mode	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	try { sessionStorage.setItem(this.MODE_KEY, this._currentMode); } catch (e) { /* 控えられなくても使える */ }		この窓のモードも替わる
 hm-ui-import-asked	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	changed.filter(id => agreed[id] === version(id))	changed	聞いたあとに直された個体か
-hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	const loops = this._breakLoops(imported.birds, ids);	const loops = [];	輪になる血統か
+hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (p[side] ? !reaches(p[side], b.id) :	if (p[side] ? true :	輪になる血統か
 hm-ui-csv-repeat	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (!row.id && faces.has(	if (false && faces.has(	同じ CSV の2回目で
 hm-ui-same-bird	C9	bash scripts/browser-test --flow '家系図の同じ'	family.js	...(dbId ? { individual: numbers.of(dbId) } : {})		同じ個体だと分かる番号を付けない
 hm-ui-server-failed	C25	bash scripts/browser-test --flow '家系図の同じ'	genodata.js	e?.unreachable ? T.server_unreachable : T.server_failed	T.server_unreachable	サーバーの失敗を「つながらない」と言う

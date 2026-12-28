@@ -5036,11 +5036,39 @@ if ($runTests) {
         $back = ['sire' => $green('male', 'b1'), 'dam_sire' => $green('male', 'b1'), 'dam_dam' => $clean, 'dam' => ['sex' => 'female'] + $any, 'offspring' => [$any]];
         // 親の記録は、多く書いてある位置から読む: 祖父 G の父が dildil なら G は +dil（G は緑）。親は母方の位置にだけ書いてある
         $deep = $map('b1', 'b1') + ['dam_sire_sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'dilute_green'], 'genotype' => []]];
-        return $bad([
+        // 独立の総当たり（1羽を1つの変数として、全員の遺伝子型の割り当てを数え上げたもの）の答え: [座位, 対象, 位置 => [個体, 観察], 子, 答え]。
+        // 観察は、遺伝子型か、変異が出ている（true）・出ていない（false）・不明（null）
+        $cases = [
+            ['dilute', 'sire_dam', ['sire_sire' => ['sire_sire', false], 'sire_dam' => ['sire_dam', null], 'dam_sire' => ['sire_sire', false], 'dam_dam' => ['sire_dam', null], 'sire_sire_sire' => ['sire_sire_sire', false], 'sire_sire_dam' => ['sire_sire_dam', false], 'sire_dam_sire' => ['sire_dam_sire', '+dil'], 'sire_dam_dam' => ['sire_dam_dam', false], 'dam_sire_sire' => ['sire_sire_sire', false], 'dam_sire_dam' => ['sire_sire_dam', false], 'dam_dam_sire' => ['sire_dam_sire', '+dil'], 'dam_dam_dam' => ['sire_dam_dam', false]], [['f', true]], ['++' => 6.6667, '+dil' => 50.0, 'dildil' => 43.3333]],
+            ['dilute', 'offspring_0', ['sire' => ['sire', '+dil'], 'dam' => ['dam', 'dildil'], 'sire_sire' => ['sire_sire', null], 'sire_dam' => ['sire_dam', false], 'dam_sire' => ['sire_sire', null], 'dam_dam' => ['dam_dam', '+dil'], 'sire_sire_sire' => ['sire_sire_sire', true], 'sire_sire_dam' => ['sire_sire_dam', false], 'sire_dam_sire' => ['sire_dam_sire', false], 'dam_sire_sire' => ['sire_sire_sire', true], 'dam_sire_dam' => ['sire_sire_dam', false], 'dam_dam_dam' => ['dam_dam_dam', '++']], [['f', null]], ['+dil' => 50.0, 'dildil' => 50.0]],
+        ];
+        $exact = [];
+        foreach ($cases as $n => [$locus, $target, $birds, $kids, $want]) {
+            $make = function (string $sex, $seen, string $id = '') use ($loci, $locus) {
+                $wild = array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci));
+                return ['sex' => $sex, 'individual' => $id, 'phenotype' => is_bool($seen) ? ['baseColor' => $seen ? $locus . '_green' : 'green'] : [],
+                    'genotype' => (is_string($seen) ? [$locus => $seen] : []) + $wild + [AgapornisLoci::RECORD_UNKNOWN_LOCI => is_string($seen) ? [] : [$locus]]];
+            };
+            $all = ['offspring' => array_map(fn($k) => $make($k[0] === 'm' ? 'male' : 'female', $k[1]), $kids)];
+            foreach ($birds as $pos => [$id, $seen]) $all[$pos] = $make(substr($pos, -4) === 'sire' ? 'male' : 'female', $seen, $id);
+            foreach ($want as $genotype => $percent) $exact["総当たり $n: $genotype"] = abs($share($all, $target, $locus, (string)$genotype) - $percent) < 0.11;
+        }
+        // 祖父 G の父の記録が、G の片方の位置の先にだけある: 父が dildil なら G（緑）は +dil。両方の先で食い違うときは、手前（同じ世代なら先に来る dam 側）の位置の記録
+        $of = fn(string $colour) => ['sex' => 'male', 'phenotype' => $colour ? ['baseColor' => $colour] : [], 'genotype' => $colour ? [] : ['dilute' => '++', AgapornisLoci::RECORD_UNKNOWN_LOCI => []]];
+        $two = $map('b1', 'b1') + ['dam_sire_sire' => $of('dilute_green'), 'sire_sire_sire' => $of('')];
+        // ダークグリーンに見える祖父（ダーク1因子かバイオレット1因子が半々）が共通: 孫が DD になるのは 1/2 × 1/2 × 1/2 × 1/4 = 3.1%（別の2羽なら 1.6%）
+        $look = ['sire_sire' => ['phenotype' => ['baseColor' => 'darkgreen']] + $green('male', 'b1'), 'dam_sire' => ['phenotype' => ['baseColor' => 'darkgreen']] + $green('male', 'b1')] + $map('', '');
+        // パイド2因子の父から、パイドの出ていない子: 見た目に出ない個体が居れば成り立つ（「出ていない」を外して数え直すとき、前の控えを使わない）
+        $hidden = array_column((new FamilyEstimatorV3())->estimate(['sire' => ['sex' => 'male', 'phenotype' => [], 'genotype' => ['pied_dom' => 'PiPi', AgapornisLoci::RECORD_UNKNOWN_LOCI => []]], 'offspring' => [$green('male')]], 'sire')['loci'], null, 'locusKey')['pied_dom'];
+        return $bad($exact + [
             '共通の祖父は1羽として数える' => abs($share($map('b1', 'b1'), 'offspring_0', 'dilute', 'dildil') - 100 / 24) < 0.06,
             '番号が違えば別の2羽' => abs($share($map('b1', 'b2'), 'offspring_0', 'dilute', 'dildil') - 100 / 36) < 0.06,
             '番号が無ければ別の2羽' => abs($share($map('', ''), 'offspring_0', 'dilute', 'dildil') - 100 / 36) < 0.06,
             '父が母方の祖父でもある' => abs($share($back, 'offspring_0', 'dilute', 'dildil') - 100 / 12) < 0.06,
+            '反対の位置にだけ書いた親も使う' => abs($share($map('b1', 'b1') + ['sire_sire_sire' => $of('dilute_green')], 'offspring_0', 'dilute', 'dildil') - 100 / 16) < 0.06,
+            '食い違う記録は、代表の位置のもの' => abs($share($two, 'sire_sire', 'dilute', '+dil') - 100) < 1e-9,
+            '2座位を1組で数えるとき' => abs($share($look, 'offspring_0', 'dark', 'DD') - 100 / 32) < 0.06,
+            '「出ていない」を外した数え直し' => !empty($hidden['inconsistent']) && !empty($hidden['nonPenetrancePossible']),
             '片方の位置にだけ書いた親も使う' => abs($share($deep, 'sire_sire', 'dilute', '+dil') - 100) < 1e-9 && abs($share($deep, 'offspring_0', 'dilute', 'dildil') - 100 / 16) < 0.06,
         ]);
     });
@@ -5064,6 +5092,7 @@ if ($runTests) {
         return $bad([
             '見た目で決まる座位には出さない' => $if('green', 'green', 0) === [],
             'ルチノーどうしは、隠れたダーク2因子があれば当てはまる' => $if('lutino', 'lutino', 0) === ['double_factor'],
+            'メスの ino は見た目で決まる' => $if('lutino', 'green', 2) === ['lineage_exceededfallow'],
             '系統の続けがけ' => $if('green', 'green', 2) === ['lineage_exceededfallow'],
             '不明の座位が無ければ出さない' => $if('lutino', 'lutino', 2, []) === [],
         ]);
@@ -5105,6 +5134,7 @@ if ($runTests) {
         };
         return $bad([
             'ドミナントパイドが出ていない' => $row('green', 'pied_dom') === ['++', 90, 'look'],
+            '「変異なし」と記録してあっても、確定とは書かない' => (new BirdRecord(['sex' => 'male', 'observed' => ['baseColor' => 'green'], 'genotype' => ['pied_dom' => '++', AgapornisLoci::RECORD_UNKNOWN_LOCI => []]]))->view()['certificate']['pied_dom'] === ['++', 90, 'look'],
             '浸透の報告が無い座位は確定' => $row('green', 'dark') === ['dd', 100, 'phenotype'],
             'パイドが出ていれば弱めない' => $row('pied_dom_green', 'pied_dom')[2] === 'phenotype',
         ]);
