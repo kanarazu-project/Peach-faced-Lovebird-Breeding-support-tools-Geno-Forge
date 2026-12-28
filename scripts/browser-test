@@ -531,7 +531,7 @@ const base = process.env.BASE, ng = [];
       must(/端末の今日.*X/.test(await p.locator('.toast').last().textContent()), 'まだ来ていない日を知らせない'); },
     '保存の故障: 壊れた記録・満杯・読みの失敗': async p => {
       await p.evaluate(() => BirdDB.setMode('user')); const cock = await register(p, '父', 'male', 'green'), hen = await register(p, '母', 'female', 'aqua');
-      const fill = () => p.evaluate(() => { let lo = 0, hi = 6e6; const put = n => { try { localStorage.setItem('fill', 'x'.repeat(n)); return true; } catch (e) { return false; } }; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (put(m)) lo = m; else hi = m - 1; } put(lo); });
+      const fill = (broken = false) => p.evaluate(broken => { if (broken) { localStorage.setItem('familyMaps', '[{"name":"図'); localStorage.setItem(BirdDB.STORAGE_KEY, localStorage[BirdDB.STORAGE_KEY].slice(0, -9)); } let lo = 0, hi = 6e6; const put = n => { try { localStorage.setItem('fill', 'x'.repeat(n)); return true; } catch (e) { return false; } }; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (put(m)) lo = m; else hi = m - 1; } put(lo); }, broken);
       const leaving = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }), said = () => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).join('\n'));
       const quiet = () => p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
       // 満杯のとき: 作業中の家系図がこのページの中にしか無いなら、離れる前にブラウザが確かめる。空けば書けて、確かめなくなる
@@ -545,7 +545,8 @@ const base = process.env.BASE, ng = [];
         Storage.prototype.getItem = real; return [localStorage[key] === before, maps, BirdDB.getAllBirds().length, !!BirdDB.addBird({ name: '次', sex: 'male', observed: { baseColor: 'green' }, genotype: {} })].join(); });
       must(kept === 'true,false,2,true', '読みの失敗1回で、登録を空にする・読めるようになっても書けない: ' + kept); must(/読み取れませんでした/.test(await said()) && !/エクスポートしました/.test(await said()), '読めないのに、控えを書き出したと言う: ' + await said());
       // 壊れた記録を別の名前で残す空きが無いとき: 残したと言わず、消えない形で伝え、元の中身に触らない
-      await p.evaluate(() => { localStorage.setItem('familyMaps', '[{"name":"図'); localStorage.setItem(BirdDB.STORAGE_KEY, localStorage[BirdDB.STORAGE_KEY].slice(0, -9)); }); await fill(); const raw = await p.evaluate(() => localStorage[BirdDB.STORAGE_KEY]);
+      // 壊すのと満杯にするのは、1回で（間が空くと、画面が先に読んで、写しを残し終える）
+      await fill(true); const raw = await p.evaluate(() => localStorage[BirdDB.STORAGE_KEY]);
       await p.reload(); must(await p.isVisible('#storageBlocked') && /上書きを止めました/.test(await p.textContent('#storageBlocked')), '壊れた記録を残せなかったのに、開いたときに何も言わない');
       await quiet(); await p.evaluate(() => { BirdDB.savedFamilyMaps(); exportBirdDB(); }); must(!/残してあります|エクスポートしました/.test(await said()), '残していないのに残したと言う・空の控えを書き出す: ' + await said());
       must(await p.evaluate(raw => localStorage[BirdDB.STORAGE_KEY] === raw, raw), '壊れた記録の元の中身を消す');
