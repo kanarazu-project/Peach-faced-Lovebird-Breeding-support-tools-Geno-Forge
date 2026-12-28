@@ -106,7 +106,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 編集直後の関門 | `.claude/hooks/post-edit-check.sh`（PostToolUse: Edit・Write） | 編集したファイルだけに rule-lint と ssot-literal-check を当て、違反があれば終了コード 2 で次へ進ませない。コミット時は .githooks/pre-commit、全量は CI の agent-check |
 | 付録の照合 | `scripts/appendix-check`（読み取りが local/ にあるときだけ動く。agent-check には入れていない）。読み取りは `scripts/appendix-ocr` が頁の画像から作る。目で読んだ結果は `scripts/appendix-eye.json` | 出典の付録の交配表 2,921（一致 2,832、原典の誤植 89、未確定 0）と本番の交配計算 |
 | 入口 | `scripts/agent-check` | 上の検査をまとめて実行。main へ入れる前は `--auto`（前に全部合格した版からの差分が文書と規則だけなら、それを読まない検査を省く。判定は `scripts/agent-auto-test` が確かめる）。どれかが SKIP したら NG（意図して飛ばすときだけ AGENT_CHECK_ALLOW_SKIP=1）。呼ぶ検査の並びは規則表 agent-wired-* が縛る |
-| CI | `.github/workflows/verify.yml` | push（main）と pull request で `scripts/agent-check --light`（harness-mutation だけを外す）、週1回と手動で `scripts/agent-check` を全部。重い検査（mutation.yml・auto-mutation.yml）も週1回と手動だけ |
+| CI | `.github/workflows/verify.yml` | push（main と作業ブランチ `claude/**`）と pull request で `scripts/agent-check --light`（harness-mutation だけを外す）、週1回と手動で `scripts/agent-check` を全部。重い検査（mutation.yml・auto-mutation.yml）も週1回と手動だけ |
 | pre-commit | `.githooks/pre-commit`（有効化: `bash scripts/install-hooks`、クローンごとに1回） | route-check と、ステージした変更ファイルへの rule-lint・ssot-literal-check、遺伝の計算の誤りの当てた記録（`mutation-test --targets`） |
 
 ## 4. 残っている課題

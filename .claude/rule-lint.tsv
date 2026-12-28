@@ -22,7 +22,7 @@ ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+if: github\.event_n
 ci-weekly-agent-check	require	.github/workflows/verify.yml	^\s+if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\n\s+run: bash scripts/agent-check[ \t]*$
 ci-verify-weekly	require	.github/workflows/verify.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'
 ci-browser-required	require	.github/workflows/verify.yml	^\s+BROWSER_TEST_REQUIRED: "1"\s*$
-ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main\]
+ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main, 'claude/\*\*'\]
 # 重い検査（検査の効き目・手書きの誤り・機械的な誤りの全数）は、週1回の CI が走らせる。push ごとには走らせない（2026-12-26）
 ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/20\s*$
 # 組の数（--shard の /4）と matrix の組の一覧（1〜4）を揃える。片方だけ変えると、どの組にも入らない誤りが出る

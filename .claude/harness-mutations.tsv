@@ -12,6 +12,7 @@ hm-contract-missing	H4	bash scripts/contract-check	docs/core-contract.md	`php-te
 hm-corrections-empty	H5	bash scripts/doc-check	docs/harness-corrections.md	|---|---|---|---|---|\n	|---|---|---|---|---|\n| 2026-12-19 | a | b | c |  |\n	昇格先が空
 hm-ci-skip-allowed	H6	bash scripts/rule-lint	.github/workflows/verify.yml	BROWSER_TEST_REQUIRED: "1"	BROWSER_TEST_REQUIRED: "0"	\[ci-browser-required\]
 hm-ci-push-shallow	H6	bash scripts/rule-lint	.github/workflows/verify.yml	run: bash scripts/agent-check --light	run: bash scripts/rule-lint	\[ci-runs-agent-check\]
+hm-ci-branch-unchecked	H6	bash scripts/rule-lint	.github/workflows/verify.yml	branches: [main, 'claude/**']	branches: [main]	\[ci-on-push-main\]
 hm-ci-verify-no-schedule	H6	bash scripts/rule-lint	.github/workflows/verify.yml	  schedule:\n	  zz:\n	\[ci-verify-weekly\]
 hm-ci-weekly-light	H6	bash scripts/rule-lint	.github/workflows/verify.yml	run: bash scripts/agent-check\n	run: bash scripts/agent-check --light\n	\[ci-weekly-agent-check\]
 hm-ci-shards	H6	bash scripts/rule-lint	.github/workflows/mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]	\[ci-mutation-shards\]

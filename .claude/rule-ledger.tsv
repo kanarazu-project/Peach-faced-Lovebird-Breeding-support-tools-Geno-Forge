@@ -34,5 +34,5 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 docs/ssot.md	(冒頭)	norule:この文書の位置づけの説明で、規則は各節にある	-
 docs/ssot.md	1. 正本と注入の経路	check:ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test	7b2f42132276
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	414dbd385c75
-docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation,mutation-test	1adf0c5d3870
+docs/ssot.md	3. 守らせる仕組み	check:doc-check,contract-check,harness-mutation,mutation-test	36e1dbdf9006
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	-

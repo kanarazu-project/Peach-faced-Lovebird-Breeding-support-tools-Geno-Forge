@@ -6,7 +6,7 @@ name: verify
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']   # 作業ブランチでも走らせる: main の保護は、ここで合格した版しか受け取らない
   pull_request:
   schedule:
     - cron: '23 17 * * 6'   # 日曜 02:23（日本時間）
