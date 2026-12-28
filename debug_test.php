@@ -5123,6 +5123,9 @@ if ($runTests) {
             'オスに inoW は無い' => $in('male', ['ino' => 'inoW'])[0] === ['ino: inoW'],
             'メスの inoino は inoW と読む' => $in('female', ['ino' => 'inoino'])[0] === [] && $in('female', ['ino' => 'inoW'])[0] === [],
             'オスの +ino・性別不明の inoW は読む' => $in('male', ['ino' => '+ino'])[0] === [] && $in('unknown', ['ino' => 'inoW'])[0] === [],
+            // メスの Z は1本: 組のほかの座位が書かれていなくても、欄と合っている ino は決まっている（「不明」にしない）。オスは、もう1本が書かれていないので決まらない
+            'メスの書きかけの組でも、合っている座位は残す' => $in('female', ['ino' => 'inoW', 'Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => null]]) === [[], []],
+            'オスの書きかけの組で、食い違う座位は不明' => $in('male', ['ino' => '++', 'Z_linked' => ['Z1' => ['ino' => 'ino'], 'Z2' => null]])[1] === ['ino'],
             '空の欄は不明' => $in('male', ['dilute' => ''])[1] === ['dilute'] && $in('male', ['dilute' => ''])[0] === [],
             '一覧を省かない指定は、外から受け取らない' => !isset(GeneticsCalculator::fromRequest(['no_filter' => '1', 'f_mode' => 'genotype', 'm_mode' => 'genotype'])['no_filter']),
         ]);
