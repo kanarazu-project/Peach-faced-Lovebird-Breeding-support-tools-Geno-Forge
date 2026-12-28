@@ -101,3 +101,6 @@ ea099ebdb5	equivalent:1つの座位は1つの連鎖群にしか属さないの�
 6d48dd641c	equivalent:出典の組換え率では 3% + 30% − 33% = 0 なので、何で割っても 0（組換え率の値を直したら、見直す）	GeneticsCalculator::textFacts: $double = round(($ci + $io - $co) / 2, 6); → $double = round(($ci + $io - $co) / 3, 6);
 5e162ce873	equivalent:血縁の無い組を見つけたあとに調べるのを省く条件。省かなくても、選ぶ組は変わらない（遅くなるだけ）	BreedingPlan::middlePairs: $f <= 0 → < 0
 64efcb7ea8	equivalent:並びが同じ組を調べても、先に見つけた組を替えない（替えるのは、並びが先のときだけ）	BreedingPlan::middlePairs: $order($r, $second) >= 0 → > 0
+3aa51f0629	equivalent:観察と合わない遺伝子型を仮に決めても、そのあとの重みが 0 になる。先に飛ばすのは速さのため	FamilyEstimatorV3::locusPosterior: obsWeight(…) <= 0 → < 0
+2e49ff8d61	equivalent:子の尤度の控えを読まずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控えを読む行）
+543bc199b0	equivalent:子の尤度を控えずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控える行）
