@@ -204,6 +204,11 @@ const base = process.env.BASE, ng = [];
       must(await f(G) === '0.125|', '図の祖母だけが同じ組: ' + await f(G)); must(await f({ ...G, dam_sire: bird('', 'male'), sire_sire: bird('', 'male'), sire_dam: bird('不明', 'female'), dam_dam: bird('不明', 'female') }) === '0|', '名前の無い祖父母どうしを、同じ1羽と数える');
       const old = await register(p, '登録の祖父', 'male', 'green'), kept = await p.evaluate(i => FamilyMap._fromRecord(BirdDB.getBird(i)), old);
       must(await f({ sire: bird('父', 'male'), dam: bird('母', 'female'), sire_sire: kept, dam_sire: kept }) === '0.125|', '図の両側に同じ登録の個体を置いても、近交係数に入らない');
+      // 登録から消した個体が図に残っていても、控えの親で血縁を数える（以前は全兄妹が 0% になった）
+      const up = { sire: old, dam: await register(p, '登録の祖母', 'female', 'green') }, pair = [await register(p, '兄', 'male', 'green', { pedigree: up }), await register(p, '妹', 'female', 'green', { pedigree: up })], [sire, dam] = await p.evaluate(ids => ids.map(i => FamilyMap._fromRecord(BirdDB.getBird(i))), pair);
+      must(await f({ sire, dam }) === '0.25|', '図に置いた登録の全兄妹: ' + await f({ sire, dam })); await register(p, '兄の子', 'male', 'green', { pedigree: { sire: pair[0] } }); await p.evaluate(i => BirdDB.deleteBird(i), pair[0]);
+      must(await f({ sire, dam }) === '0.25|', '登録から消した個体が図に残ると、全兄妹の血縁が消える: ' + await f({ sire, dam }));
+      await f({ sire: bird('父', 'male'), dam: bird('母', 'female'), sire_sire: kept, dam_sire: kept });
       await p.evaluate(() => { FamilyMap.familyMode = 'fact'; FamilyMap.renderUI(); }); await p.waitForFunction(() => /12\.50%/.test(document.getElementById('inbreedingWarning')?.textContent)).catch(() => must(false, '図の祖父母の血縁を、画面で知らせない')); },
     '手書きの祖先と、名前だけの親': async p => {
       const kid = await register(p, '孫', 'male', 'green', { pedigree: { sire_sire: 'ピコ', dam_sire: 'ピコ' } }), other = await register(p, '他人', 'male', 'green');

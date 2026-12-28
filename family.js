@@ -463,8 +463,9 @@ const FamilyMap = {
         // 同じ名前が雄の欄と雌の欄の両方にあれば、同じ1羽ではないので、名前では見分けない
         const mixed = k => Object.keys(map).some(j => male(j) !== male(k) && !map[j].dbId && named(j) === named(k));
         const id = k => map[k].dbId || (named(k) && !mixed(k) ? map[k].name : PairJudge.PLACE + k);
+        const left = BirdDB.leftBirds(), record = i => BirdDB.getBird(i) || left.find(b => b.id === i);   // 登録から消した個体も、残した控えの親で数える
         return Object.keys(map).map(k => {
-            const pedigree = { ...((map[k].dbId && BirdDB.getBird(map[k].dbId)?.pedigree) || {}) };
+            const pedigree = { ...((map[k].dbId && record(map[k].dbId)?.pedigree) || {}) };
             GenoData.ancestors().filter(up => map[`${k}_${up}`]).sort((a, b) => a.length - b.length).forEach(up => {
                 const now = id(`${k}_${up}`);
                 if (pedigree[up] !== now) Object.keys(pedigree).filter(x => x.startsWith(up + '_')).forEach(x => { delete pedigree[x]; });   // 別の個体に替えた先は、登録の記録では分からない
