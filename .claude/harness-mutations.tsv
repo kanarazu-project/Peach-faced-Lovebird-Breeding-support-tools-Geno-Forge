@@ -192,7 +192,7 @@ hm-ui-auto-phase	C25	bash scripts/browser-test --flow '相の推定'	app.js	sele
 hm-ui-demo-family	C25	bash scripts/browser-test --flow 'デモの家系'	birds.js	`Demo ${family}`	`Demo family${family}`	が空（父
 hm-ui-siblings	C25	bash scripts/browser-test --flow 'デモの家系'	family.js	...(found || []).filter(b => !placed.has(b.dbId))		登録済みの兄弟が入らない
 hm-ui-plan-colour	C25	bash scripts/browser-test --flow '羽色だけ'	genetics.php	$calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex)	$calc->readRecord(['genotype' => $genotype, 'phenotype' => []], $sex)	交配計算の 25% と違う
-hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	p.probability >= 0.5 && !cautions.length	p.probability >= 0.5	「最適ペア」と勧める
+hm-ui-plan-caution	C25	bash scripts/browser-test --flow '羽色だけ'	planner.js	p.probability >= 0.5 && !cautioned &&	p.probability >= 0.5 &&	「最適ペア」と勧める
 hm-ui-export-maps	C25	bash scripts/browser-test --flow '書き出しの名前'	birds.js	familyMaps: maps 	familyMaps: []	保存した家系図が入らない
 hm-ui-demo-switch	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	birds.js	        if (!this._needsServer()) return;\n        // デモの作成	        return;\n        // デモの作成	前の版のデモのまま
 hm-ui-snapshot-reads	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	birds.js	return this.withSnapshot(() => {\n            for (const [field, id]	return (fn => fn())(() => {\n            for (const [field, id]	何度も読み直す
@@ -398,3 +398,8 @@ hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決め�
 hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !blanks) return;\n		祖先の空いたファイルで置き換えると
 hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => triosOf(BirdDB.getBird(b.id))))	birds.flatMap(b => triosOf(BirdDB.getBird(b.id)))	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
+hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が半兄弟になる組を
+hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	const genLabel = gen.later ?	const genLabel = false ?	最終世代と呼ぶ
+hm-plan-unknown	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	cautions: unsure ? [...cautions, unsure] : cautions,	cautions,	計画が注意なしで勧める
+hm-plan-best-unrecorded	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	&& !cautioned && !p.unrecorded &&	&& !cautioned &&	血縁の記録が無い組を「最適」
+hm-plan-only-related	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	if (multiGenPlan.onlyRelated) html	if (false) html	間に1世代をはさむ計画だと言わない

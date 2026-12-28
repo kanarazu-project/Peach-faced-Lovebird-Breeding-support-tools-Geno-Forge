@@ -1323,9 +1323,9 @@ const base = process.env.BASE, ng = [];
       const run = async t => { await p.evaluate(v => { document.getElementById('plannerTarget').value = v; return runPlanner(); }, t); return p.innerText('#plannerResult'); };
       let text = await run('darkgreen');
       must(/1世代で作出可能/.test(text) && /25(\.0+)?%/.test(text), '羽色だけで登録したダークグリーン × グリーンで、交配計算の 25% と違う: ' + text.slice(0, 160));
-      must(/羽色の名前どおり/.test(text) && !/仮定した確率/.test(text), '羽色から読んだ座位の断りが違う');
+      must(/羽色が2通りに読める/.test(text) && !/羽色の名前どおり/.test(text) && !/仮定した確率/.test(text), '2通りに読んだ平均だと断らない: ' + text.slice(0, 400));
       await p.evaluate(() => { BirdDB.clear(); const g = sex => ({ ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, GenoData.wildGenotype(l, sex)])), ...GenoData.colorGenotype('olive', sex), [GenoData.data().recordUnknownLoci]: [] });   // 全座位を確かめた記録（書かれていない座位があると、それだけで「最適」と言わない）
-        BirdDB.addBird({ name: 'O1', sex: 'male', genotype: g('male') }); BirdDB.addBird({ name: 'O2', sex: 'female', genotype: g('female') }); });
+        BirdDB.addBird({ name: 'O1', sex: 'male', genotype: g('male'), pedigree: { sire: 'v', dam: 'w' } }); BirdDB.addBird({ name: 'O2', sex: 'female', genotype: g('female'), pedigree: { sire: 'x', dam: 'y' } }); });
       text = await run('olive');
       must(!/最適ペア/.test(text) && await p.locator('.pairing-caution').count(), '健康評価で注意の付く組を、注意を出さずに「最適ペア」と勧める');
       const seen = await p.evaluate(async () => { const [a, b] = BirdDB.getAllBirds(); refreshHealthSelectors?.(); document.getElementById('healthSire').value = a.id; document.getElementById('healthDam').value = b.id; await checkPairingHealth(); return document.getElementById('healthCheckResult').innerText; });
@@ -1432,6 +1432,23 @@ const base = process.env.BASE, ng = [];
       // サーバーの失敗は、つながらないのとは別の文
       await p.route('**/infer.php', r => r.fulfill({ status: 500, body: '<html>' })); await p.evaluate(() => FamilyMap.runInference());
       must(/通信はつながっています/.test(await p.textContent('#inferenceResult')), 'サーバーの失敗を「つながらない」と言う: ' + await p.textContent('#inferenceResult')); await p.unroute('**/infer.php'); },
+    '計画の最後の組が勧められないとき': async p => {
+      const run = async (target, birds) => { await p.evaluate(list => { BirdDB.clear(); list.forEach(([name, sex, genotype, more = {}]) => BirdDB.addBird({ name, sex, ...more,
+        genotype: { ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, GenoData.wildGenotype(l, sex)])), [GenoData.data().recordUnknownLoci]: [], ...genotype } })); }, birds);
+        await at(p, 'planner'); await p.evaluate(v => { document.getElementById('plannerTarget').value = v; return runPlanner(); }, target); return p.innerText('#plannerResult'); };
+      const aqua = { parblue: 'aqaq' }, unknown = l => p.evaluate(x => ({ [GenoData.data().recordUnknownLoci]: [x] }), l);
+      const last = () => p.locator('#plannerResult .generation-card').last().innerText();
+      await run('aqua', [['A', 'male', {}], ['B', 'female', aqua], ['C', 'female', aqua]]); let text = await last();
+      must(/最終世代/.test(text) && /12\.5%で、計画で認める範囲（12\.5%未満）を越えます/.test(text) && !/選抜|選んで/.test(text), '最後が半兄弟になる組を、そのまま勧める: ' + text);
+      await run('opaline_aqua', [['A', 'male', {}], ['D', 'male', {}], ['B', 'female', aqua], ['C', 'female', { opaline: 'opW' }]]); text = await last();
+      must(/次の世代（目標はまだ出ない）/.test(text) && !/最終世代/.test(text) && /まだ目標の子は出ません/.test(text), 'まだ目標の出ない組を、最終世代と呼ぶ: ' + text);
+      const veil = { ...aqua, ...await unknown('fallow_pale') }, gen = { inbreedingGen: 2 };
+      text = await run('aqua', [['A', 'male', veil, gen], ['B', 'female', veil, gen]]);
+      must(/❓/.test(text) && /ファロー/.test(text) && !/最適ペア/.test(text), '「不明」の座位しだいで繁殖禁止になる組を、計画が注意なしで勧める: ' + text.slice(0, 500));
+      text = await run('aqua', [['A', 'male', aqua], ['B', 'female', aqua]]); must(!/最適ペア/.test(text) && !/❓/.test(text), '血縁の記録が無い組を「最適」と呼ぶ');
+      text = await run('aqua', [['A', 'male', aqua, { pedigree: { sire: 'v', dam: 'w' } }], ['B', 'female', aqua, { pedigree: { sire: 'x', dam: 'y' } }]]); must(/最適ペア/.test(text), '注意も仮定も無い組を「最適」と言わない: ' + text.slice(0, 400));
+      const kin = { pedigree: { sire: 'v', dam: 'w' } }, half = { parblue: '+aq' };
+      text = await run('aqua', [['A', 'male', half, kin], ['B', 'female', half, kin], ['C', 'male', {}], ['D', 'female', {}]]); must(await p.locator('#planOnlyRelated').count() === 1 && /最終世代/.test(await last()), '近すぎる組しか無いとき、間に1世代をはさむ計画だと言わない'); },
     '計画の候補の数・不明の座位・血統書の空白': async p => {
       const ids = []; for (const [n, sex] of [['m1', 'male'], ['m2', 'male'], ['m3', 'male'], ['f1', 'female'], ['f2', 'female'], ['f3', 'female']]) ids.push(await register(p, n, sex, 'lutino'));
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary');

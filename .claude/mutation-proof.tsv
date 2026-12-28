@@ -8,7 +8,7 @@
 計画の比較で、確率の低い目標の最善の経路を捨てる	606657ac6b3b	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	php-test: PathFinder: plans are reproduced with the calculator	php-test: PathFinder: the last pairing says what the steps leave out	ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある
 入力欄の野生型を、血統書と違う記号で書く	f9550318a33b	php-test: Notation: the form choices use the symbols of the pedigree certificate
 性別不明の登録に、伴性の座位の相と染色体を書く	d5ed2eaf0d2f	php-test: Registration: a bird of unknown sex gets no Z haplotypes, and keeps the autosomal phase
-繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする	bac60882e79c	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability
+繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする	74a291fa9254	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability
 相の推定の確率を、丸めて 100.0% と書く	44d9e56ec54b	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability
 ダークグリーンの助言の羽数を、半分の割合で決める	2d06270b7670	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability
 繁殖計画の組の確率の表示を、ふつうの四捨五入にする	dc9ba6a67584	php-test: Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability

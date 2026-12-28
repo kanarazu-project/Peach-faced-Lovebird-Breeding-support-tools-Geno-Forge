@@ -52,14 +52,16 @@ const BreedingPlanner = {
         const cautionsOf = h => [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
-            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, canBreed: h.canBreed, cautions,
-                assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
-                recommendation: p.carries ? this._carryText(male, female, p) : this._recommendation(p, h.canBreed, cautions) };
+            const unsure = PairJudge.unsureText({ ifUnknown: p.ifUnknown.map(x => ({ ...x, ...PairJudge._text(x) })) });   // 「不明」の座位しだいで当てはまる注意
+            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, canBreed: h.canBreed,
+                cautions: unsure ? [...cautions, unsure] : cautions, assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
+                recommendation: p.carries ? this._carryText(male, female, p) + this._basisText(p) : this._recommendation(p, h.canBreed, cautions.length > 0 || !!unsure) };
         };
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
-            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
+            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, familyMapData: null, generations: [], onlyRelated: answer.onlyRelated,
+            totalGenerations: answer.oneGeneration ? 1 : answer.finalStop === 'later' ? 3 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -76,14 +78,17 @@ const BreedingPlanner = {
             // 最終の組は、雄・雌それぞれ、どの組の何を持つ子かを書く（シーグリーンの tq と aq は、別々の子に残す）
             const planned = (mark, at) => {
                 const from = answer.finalParents?.[at], gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
-                return { name: `${from ? uiText('bp_chick_of_pair', { n: from.pair, gene }) : offspring} ${mark}`, isPlanned: true, geneLabel: gene };
+                return { name: `${from ? uiText(gene ? 'bp_chick_of_pair' : 'plan_any_chick', { n: from.pair, gene }) : offspring} ${mark}`, isPlanned: true, geneLabel: gene };
             };
             const last = answer.finalHealth && PairJudge._health(answer.finalHealth);
+            // この組では終われないとき（まだ目標が出ない・計画で認める近交係数を越える）は、「最終世代」「この子を選べ」と言わない
+            const stop = answer.finalStop && uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: String(+(100 * (answer.finalF || 0)).toFixed(2)), limit: String(100 * this.INBREEDING_THRESHOLD) });
+            const allowed = !last || last.canBreed;
             plan.generations.push({
-                genNumber: 1, goal, probability: null,
-                note: uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
-                pairings: [{ male: planned('♂', 0), female: planned('♀', 1), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true, canBreed: last ? last.canBreed : true,
-                    recommendation: (last && !last.canBreed ? '🚫 ' + uiText('risk_critical') + ' / ' : '') + uiText('bp_select_offspring', { gene: label, gen: 2 }),
+                genNumber: 1, goal: answer.finalStop === 'later' ? goals.map(g => g.description).join(' / ') : goal, probability: null, later: answer.finalStop === 'later',
+                note: stop ? '' : uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
+                pairings: [{ male: planned('♂', 0), female: planned('♀', 1), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true, unrecorded: answer.unrecorded, canBreed: allowed && answer.finalStop !== 'related',
+                    recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ? (answer.finalStop === 'related' ? '🚫 ' : 'ℹ️ ') + stop : uiText('bp_select_offspring', { gene: label, gen: 2 }),
                     cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), 'ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })] }]
             });
         }
@@ -100,18 +105,26 @@ const BreedingPlanner = {
     },
 
     /** 目標の子が出る組に添える文 */
-    _recommendation(p, canBreed, cautions) {
+    _recommendation(p, canBreed, cautioned) {
         const possible = '✓ ' + uiText('bp_possible');
-        // 健康評価で注意の付く組を「最適」とは言わない
-        let text = !canBreed ? '🚫 ' + uiText('risk_critical')
-            : p.probability >= 0.5 && !cautions.length && !p.entered.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
+        // 健康評価で注意の付く組・血縁の記録が無い組・仮定で数えた組を「最適」とは言わない
+        const text = !canBreed ? '🚫 ' + uiText('risk_critical')
+            : p.probability >= 0.5 && !cautioned && !p.unrecorded && !p.entered.length && !p.assumed.length && !p.averaged.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
+        return text + this._basisText(p);
+    },
+
+    /** 確率が拠っている読み方の断り（仮定した座位・羽色から読んだ座位・2通りの平均・並べ方の平均） */
+    _basisText(p) {
         const names = loci => loci.map(l => this._locusName(l)).join(', ');
+        let text = '';
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）
-        if (p.assumed.length) text = (canBreed ? possible : text) + ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
+        if (p.assumed.length) text += ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
         // 「不明」の一覧が無い記録（手で書いたファイルなど）の、野生型として読んだ座位: 確かめた値かどうかが分からない
         if (p.entered.length) text += ' / ⚠ ' + uiText('bp_entered_assumed', { loci: names(p.entered) });
         // 羽色の名前どおりに読んだ座位（因子の数は確かめていない）
         if (p.named.length) text += ' / ℹ️ ' + uiText('bp_read_from_colour', { loci: names(p.named) });
+        if (p.averaged.length) text += ' / ⚠ ' + uiText('plan_averaged', { loci: names(p.averaged) });
+        if (p.phaseOpen) text += ' / ⚠ ' + uiText('plan_phase_average');
         return text;
     },
 
@@ -135,7 +148,7 @@ const BreedingPlanner = {
 
     /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
     _geneLabel(m) {
-        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(', ')})` : '');
+        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(m.anyOf ? ' / ' : ', ')})` : '');
     },
 
     /**
@@ -382,11 +395,12 @@ async function drawPlan() {
                     ? uiText('bp_gene_unknown')
                     : m.status === 'absent'
                     ? uiText('bp_gene_absent')
-                    : uiText('bp_in_stock_needs_gen');
+                    : m.maybe ? uiText('plan_maybe_held') : uiText('bp_in_stock_needs_gen');
                 html += `<li style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">${BreedingPlanner._geneLabel(m)}</strong>: ${statusText}</li>`;
             });
             html += `</ul>`;
         }
+        if (multiGenPlan.onlyRelated) html += `<p id="planOnlyRelated" style="color: #e0e0e0 !important;">⚠️ ${escapeHtml(uiText('plan_only_related'))}</p>`;
         if (analysis.combinationOnly) {
             html += `<p style="color: #e0e0e0 !important;"><strong style="color: #e0e0e0 !important;">🔗 ${uiText('bp_combination_needed')}</strong></p>`;
         }
@@ -401,7 +415,7 @@ async function drawPlan() {
         const sortedGens = [...multiGenPlan.generations].sort((a, b) => b.genNumber - a.genNumber);
 
         sortedGens.forEach(gen => {
-            const genLabel = gen.genNumber === 1
+            const genLabel = gen.later ? uiText('plan_next_generation') : gen.genNumber === 1
                 ? uiText('bp_final_generation')
                 : uiText('bp_generation_n').replace('{n}', gen.genNumber);
 

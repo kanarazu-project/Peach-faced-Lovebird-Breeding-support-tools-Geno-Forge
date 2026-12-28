@@ -336,6 +336,11 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     const best = Math.max(0, ...males.flatMap(m => females.map(f => crossed(m, f, targetKey))));
     if (plan.error) { check(plan.generations === undefined, `${title}: 誤りの返り値に計画が載っている`); return null; }
     const a = plan.analysis, final = plan.generations.find(g => g.genNumber === 1);
+    if (plan.onlyRelated) {   // 出る組が、どれも近すぎる: 間に1世代をはさみ、最後の組も計画で認める範囲に収まる
+      check(best > 0 && !a.canProduceInOneGen && plan.totalGenerations === 2 && final.pairings[0].male.isPlanned && final.pairings[0].inbreedingCoef < P.INBREEDING_THRESHOLD
+        && !males.some(m => females.some(f => crossed(m, f, targetKey) > 0 && plan.generations[0].pairings.some(p => p.male === m && p.female === f))), `${title}: 近すぎる組だけのときの計画が違う`);
+      return plan;
+    }
     check(a.canProduceInOneGen === (best > 0), `${title}: 1世代で出る=${a.canProduceInOneGen}、実際のペアの最大の確率 ${best}`);
     check(!!final && final.pairings.length > 0, `${title}: 最終世代が無い`);
     if (best > 0) {
@@ -426,8 +431,8 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     const mid = plan && plan.generations.find(g => g.genNumber === 2);
     check(!!plan && plan.analysis.canProduceInOneGen === false && plan.analysis.combinationOnly === true && plan.analysis.missing.length === 0,
       `planner 計画 組み合わせだけが足りない手持ち: ${plan && JSON.stringify([plan.analysis.canProduceInOneGen, plan.analysis.combinationOnly, plan.analysis.missing.length])}`);
-    check(!!mid && mid.pairings.some(p => p.male && p.female) && mid.pairings.every(p => p.probability === null),
-      `planner 計画 組み合わせの世代: 実在のペアを挙げ、2座位をまたぐ確率は出さない（${mid && JSON.stringify(mid.pairings.map(p => p.probability))}）`);
+    check(!!mid && mid.pairings.some(p => p.male && p.female) && JSON.stringify(mid.pairings.map(p => p.probability)) === '[1,0.5,1]',   // どの子も持つ座位は 1。雄がアクア・雌がルチノーの組は、アクアは全羽、INO は息子だけ
+      `planner 計画 組み合わせの世代: 実在のペアを挙げ、残すと書いた子の割合を出す（${mid && JSON.stringify(mid.pairings.map(p => p.probability))}）`);
   }
   [B.getAllBirds, B.getBird] = keep;
 }
