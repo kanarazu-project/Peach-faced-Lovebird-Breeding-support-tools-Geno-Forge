@@ -1930,14 +1930,16 @@ const BirdDB = {
 
     /**
      * 登録から消した親（控えに血統がある）の父母を、子孫の画面で直した: 控えと、同じ親を書いてあるほかの記録の写しも直す。
-     * 以前は、画面では直っているのに、血縁の計算は控えの古い血統を使った。was・now は、直す前と後の、すべての位置の血統欄
+     * 以前は、画面では直っているのに、血縁の計算は控えの古い血統を使った。was・now は、直す前と後の、すべての位置の血統欄。
+     * 読み込んだファイルの空欄は「書いていない」だけかもしれないので、消したことにはしない（blanks = false）
      */
-    _correctGone(data, was, now) {
+    _correctGone(data, was, now, blanks = true) {
         const keys = Object.keys(this.createEmptyPedigree()), under = keys.filter(k => k.includes('_')).sort((a, b) => a.split('_').length - b.split('_').length);
         under.forEach(k => {
             const cut = k.lastIndexOf('_'), at = k.slice(0, cut), side = k.slice(cut + 1), parent = now[at], gone = parent && was?.[at] === parent ? this._gone(data, parent) : null;
             if (!gone?.pedigree || (was[k] || null) === (now[k] || null)) return;
             const value = now[k] || null;
+            if (!value && !blanks) return;
             // 位置 at の親の、side の側を value に替える。人が替わったら、その先の祖先は別の個体のものなので外す
             const put = (p, from) => { const f = from ? `${from}_${side}` : side; if (!keys.includes(f) || (p[f] || null) === value) return false; keys.filter(x => x.startsWith(f + '_')).forEach(x => { p[x] = null; }); p[f] = value; return true; };
             put(gone.pedigree, '');
@@ -2343,7 +2345,7 @@ const BirdDB = {
                 const swap = new Set(updating ? changed.filter(id => agreed[id] === version(id)) : []), open = changed.filter(id => !swap.has(id)), newer = open.filter(id => (old.get(id).updatedAt || '') > (incoming.get(id).updatedAt || ''));
                 const shown = new Map([...swap].map(id => [id, this._pedigreeOf(old.get(id).pedigree, old)]));
                 currentData.birds = [...currentData.birds.map(b => (swap.has(b.id) ? incoming.get(b.id) : b)), ...newBirds];
-                shown.forEach((was, id) => this._correctGone(currentData, was, this._pedigreeOf(incoming.get(id).pedigree, this._byId(currentData.birds))));
+                shown.forEach((was, id) => this._correctGone(currentData, was, this._pedigreeOf(incoming.get(id).pedigree, this._byId(currentData.birds)), false));
                 this._breakLoops(currentData.birds, new Set([...swap, ...newBirds.map(b => b.id)])).forEach(name => { if (!loops.includes(name)) loops.push(name); });
                 if (!updating && left.length) currentData.gone = { ...Object.fromEntries(left.map(g => [g.id, g])), ...(currentData.gone || {}) };
                 if (!updating && Array.isArray(imported.breedingResults)) {

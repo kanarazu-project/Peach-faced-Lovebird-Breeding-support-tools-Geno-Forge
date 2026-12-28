@@ -177,6 +177,15 @@ const base = process.env.BASE, ng = [];
       const g = await said.save({ name: 'G', sex: 'female', colour: 'green', sire: mid }), g2 = await said.save({ name: 'G2', sex: 'female', colour: 'green', sire: mid }); await p.evaluate(i => BirdDB.deleteBird(i), mid);
       await said.save({ id: g, ped: { sire_sire: 'Y' } }); must(await F(y, g) === 0.125 && await F(x, g) === 0 && await F(y, g2) === 0.125, '消した親の父を直しても、計算は古い血統を使う: ' + [await F(y, g), await F(x, g), await F(y, g2)]);
       await said.save({ id: g, ped: { sire_sire: '' } }); must(await F(y, g) === 0, '消した親の父を空にしても、計算は古い血統を使う');
+      // 消した親を別の親に替えて、選び直して元に戻した・祖先の空いたファイルで置き換えた: 兄弟と控えの祖先は消えない（以前は、叔母と甥が 0% になった）
+      const top = await said.save({ name: 'T', sex: 'male', colour: 'green' }), aunt = await said.save({ name: 'U', sex: 'female', colour: 'green', sire: top }), pa = await said.save({ name: 'P', sex: 'male', colour: 'green', sire: top, ped: { sire_sire: '高祖' } });
+      const k1 = await said.save({ name: 'K1', sex: 'male', colour: 'green', sire: pa }), k2 = await said.save({ name: 'K2', sex: 'male', colour: 'green', sire: pa }); await p.evaluate(i => BirdDB.deleteBird(i), pa);
+      const kin = async () => [await F(k1, aunt), await F(k2, aunt)].join(), first = await kin(); must(first === '0.0625,0.0625', '叔母と甥: ' + first);
+      await p.evaluate(async i => { await openBirdForm(i); const e = document.getElementById('birdSire'), old = e.value; for (const v of ['', old]) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } }, k2);
+      must(await p.inputValue('#pedigree_sire_sire') !== '', '父を選び直すと、祖父の欄が空のまま'); await p.evaluate(async () => { await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); });
+      must(await kin() === first, '消した親を選び直して保存すると、兄弟の祖先まで消える: ' + await kin());
+      await p.evaluate(async i => { const b = JSON.parse(JSON.stringify(BirdDB.getBird(i))); b.notes = '表計算'; Object.keys(b.pedigree).forEach(k => { if (k !== 'sire') b.pedigree[k] = null; }); await importBirdDB({ files: [new File([JSON.stringify({ birds: [b] })], 'x.json')], value: '' }); }, k2);
+      must(await p.evaluate(i => BirdDB.getBird(i).notes, k2) === '表計算' && await kin() === first, '祖先の空いたファイルで置き換えると、兄弟の祖先まで消える: ' + await kin());
       // 同じ名前が2羽: 黙って切り離さず、欄の名前つきで聞く
       await said.save({ name: 'アオ', sex: 'male', colour: 'green' }); await said.save({ name: 'アオ', sex: 'male', colour: 'green' }); await said.save({ name: 'k', sex: 'female', colour: 'green', ped: { dam_sire: 'ｱｵ' } });
       must(/母方祖父.*複数の個体/.test(await said.asked()), '2羽に当てはまる祖先の名前を、黙って切り離す: ' + await said.asked());
@@ -195,7 +204,13 @@ const base = process.env.BASE, ng = [];
       const load = async birds => { await p.evaluate(() => { said.length = 0; asked.length = 0; }); await p.evaluate(async text => importBirdDB({ files: [new File([text], 'x.json')], value: '' }), JSON.stringify({ birds })); };
       await load([rec('i1', 'ｼﾞｼﾞ', 'male', 'green'), rec('i2', '親1', 'male', 'aqua', { genotype: { parblue: 'aqaq', unknown_loci: [] } }), rec('i3', '親2', 'female', 'aqua', { genotype: { parblue: 'aqaq', unknown_loci: [] } }), rec('i4', '子', 'male', 'green', { genotype: { parblue: '++', unknown_loci: [] }, pedigree: { sire: 'i2', dam: 'i3' } })]);
       must(/ｼﾞｼﾞ/.test(await said.asked()) && await p.evaluate(k => BirdDB.getBird(k).pedigree.sire_sire, kid) === 'i1', '読み込んだ個体が、手書きの祖先と同じ鳥かを聞かない・つながらない: ' + await said.asked());
-      must(/成り立たない親子.*子/.test(await p.evaluate(() => said.join())), '読み込んだ親子の食い違いを知らせない: ' + await p.evaluate(() => said.join())); },
+      must(/成り立たない親子.*子/.test(await p.evaluate(() => said.join())), '読み込んだ親子の食い違いを知らせない: ' + await p.evaluate(() => said.join()));
+      // 記録の読み直しの回数は、読み込む羽数で増えない（以前は1羽につき6回読み直し、400羽で19秒固まった）
+      const reads = n => p.evaluate(async n => { const rec = i => ({ id: `n${n}_${i}`, name: `n${n}_${i}`, sex: i % 2 ? 'female' : 'male', observed: { baseColor: 'green' }, genotype: { unknown_loci: [] }, pedigree: i < 2 ? {} : { sire: `n${n}_0`, dam: `n${n}_1` } });
+        const load = BirdDB.load; let c = 0; BirdDB.load = function () { if (!this._snapshot) c++; return load.call(this); };
+        try { await importBirdDB({ files: [new File([JSON.stringify({ birds: Array.from({ length: n }, (_, i) => rec(i)) })], 'x.json')], value: '' }); } finally { BirdDB.load = load; }
+        return BirdDB.getBird(`n${n}_${n - 1}`) ? c : -1; }, n);
+      const few = await reads(5), many = await reads(40); must(few > 0 && many > 0 && many <= few + 5, `記録の読み直しが、読み込む羽数で増える: 5羽で ${few} 回、40羽で ${many} 回`); },
     '家系図に置いた祖父母の血縁': async p => {
       await at(p, 'family'); const bird = (name, sex, more = {}) => ({ name, sex, phenotype: { baseColor: 'green' }, genotype: {}, ...more });
       const f = async (map, mode = 'plan') => p.evaluate(async ([map, mode]) => { FamilyMap.data = FamilyMap.emptyFamily(map); FamilyMap.familyMode = mode; const r = await FamilyMap.askPair(); return [r.f, r.unrecorded.join()].join('|'); }, [map, mode]);

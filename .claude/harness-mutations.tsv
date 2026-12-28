@@ -394,3 +394,7 @@ hm-charset	C25	bash scripts/browser-test --flow '悪意のある記録'	index.ph
 hm-functions-off	C25	bash scripts/browser-test --flow '悪意のある記録'	version.php	if (function_exists('ini_set')) ini_set	ini_set	途中で止まる
 hm-page-weight	C25	bash scripts/browser-test --flow '保存できない'	genetics.php	if ($solo === null) foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	$solo = []; foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	画面を作る計算が重い
 hm-map-gone-kin	C18	bash scripts/browser-test --flow '家系図に置いた祖父母'	family.js	BirdDB.getBird(i) || left.find(b => b.id === i);	BirdDB.getBird(i);	全兄妹の血縁が消える
+hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	app.js	base[side] === openedPedigree?.[side] &&	false &&	祖父の欄が空のまま
+hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !blanks) return;\n		祖先の空いたファイルで置き換えると
+hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => triosOf(BirdDB.getBird(b.id))))	birds.flatMap(b => triosOf(BirdDB.getBird(b.id)))	読み込む羽数で増える
+hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える

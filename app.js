@@ -438,6 +438,8 @@ function formPedigree() {
 
 /** 登録画面に出ている血統（父・母を選び直したとき、前の親につながる、手で書いた祖先を外すために持つ） */
 let shownPedigree = null;
+/** 登録画面を開いたときの、記録の血統（父・母を選び直して元に戻したとき、その先の祖先も元に戻すために持つ） */
+let openedPedigree = null;
 
 /**
  * 祖父母・曾祖父母の欄を、保存済みの血統（stored）か、いま選んでいる父・母に合わせて書き直す。
@@ -446,6 +448,10 @@ let shownPedigree = null;
 function refreshPedigreeFields(stored) {
     const form = formPedigree();
     const base = stored ? { ...stored, sire: form.sire, dam: form.dam } : BirdDB.dropReplacedParent(form, shownPedigree);
+    if (stored) openedPedigree = stored;
+    // 別の親を選んでから元の親に戻した: 空になった祖先の欄も、記録のとおりに戻す（空のまま保存すると、祖先を消したことになる）
+    else ['sire', 'dam'].filter(side => base[side] && base[side] === openedPedigree?.[side] && base[side] !== shownPedigree?.[side])
+        .forEach(side => Object.keys(base).filter(k => k.startsWith(side + '_')).forEach(k => { base[k] = openedPedigree[k] || null; }));
     const merged = BirdDB.mergePedigree(base);
     const derived = BirdDB.recordedAncestors(merged);
     Object.keys(merged).filter(k => k !== 'sire' && k !== 'dam').forEach(k => {
@@ -1103,7 +1109,7 @@ async function importBirdDB(input) {
  * 直した親の記録から導いてある子を知らせる（notes に足す）。成り立たない親子があれば true
  */
 async function reviewImported(ids, before, notes) {
-    const birds = ids.map(id => BirdDB.getBird(id)).filter(Boolean), pairs = [], said = [];
+    const birds = BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean)), pairs = [], said = [];
     BirdDB.withSnapshot(() => birds.forEach(b => {
         const now = { ...b, code: b.code }, gone = BirdDB.goneBird(now), text = BirdDB.handwrittenAncestor(now);
         if (gone) { pairs.push([b.id, { id: gone.id }]); said.push(b); }
@@ -1111,7 +1117,7 @@ async function reviewImported(ids, before, notes) {
     }));
     if (pairs.length && await customConfirm(t('import_link').replace('{n}', said.length).replace('{names}', () => namesOf(said)))) BirdDB.linkAncestors(pairs);
     let conflicts = [];
-    try { conflicts = await whileAsking(trioConflicts(birds.flatMap(b => triosOf(BirdDB.getBird(b.id))))); } catch (e) { notes.push(askFailure(e)); }
+    try { conflicts = await whileAsking(trioConflicts(BirdDB.withSnapshot(() => birds.flatMap(b => triosOf(BirdDB.getBird(b.id)))))); } catch (e) { notes.push(askFailure(e)); }
     const cut = list => list.slice(0, 5).join(' / ') + (list.length > 5 ? '…' : '');
     if (conflicts.length) notes.push(t('import_conflicts').replace('{n}', conflicts.length).replace('{items}', () => cut(conflicts)));
     const review = birds.filter(b => before.has(b.id)).flatMap(b => derivedFrom(before.get(b.id), b));
