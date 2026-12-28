@@ -1152,9 +1152,9 @@ async function checkPairingHealth() {
     const turn = ++healthAsked, asked = [sireId, damId, BirdDB.getMode(), BirdDB._revision || 0].join();
     const current = () => turn === healthAsked && asked === [document.getElementById('healthSire').value, document.getElementById('healthDam').value, BirdDB.getMode(), BirdDB._revision || 0].join();
     resultEl.innerHTML = `<div class="loading">⏳ ${escapeHtml(T.calculating)}</div>`;
-    let evaluation, ic, unrecorded, sharedParents;
+    let evaluation, ic, unrecorded, sharedParents, ancestorF;
     try {
-        ({ health: evaluation, f: ic, unrecorded, sharedParents } = await PairJudge.ask(sire, dam));
+        ({ health: evaluation, f: ic, unrecorded, sharedParents, ancestorF } = await PairJudge.ask(sire, dam));
     } catch (e) {
         if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(askFailure(e))}</div>`;
         return;
@@ -1162,7 +1162,7 @@ async function checkPairingHealth() {
     if (!current()) return;
     
     // 父母の記録が無い個体は、血縁の無い始祖と仮定している。不明な親どうしは、別の個体と仮定している。調べ済みのように「安全」とは言わない
-    const assumed = evaluation.riskLevel === 'safe' && (unrecorded.length ? 'health_no_record' : sharedParents.length ? 'health_parent_unknown' : '');
+    const assumed = evaluation.riskLevel === 'safe' && (unrecorded.length ? 'health_no_record' : sharedParents.length || ancestorF != null ? 'health_parent_unknown' : '');
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + evaluation.riskStyle.bg + ';border-radius:8px;border-left:4px solid ' + evaluation.riskStyle.color + ';">';
     html += '<div style="font-size:1.2rem;font-weight:bold;color:' + evaluation.riskStyle.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(t(assumed)) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
     if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
@@ -1171,6 +1171,7 @@ async function checkPairingHealth() {
     if (unrecorded.length) html += `<div id="healthUnrecorded" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('health_unrecorded').replace('{names}', () => unrecorded.map(s => (s === 'sire' ? '♂ ' + sire.name : '♀ ' + dam.name)).join(', ')))}</div>`;
     
     if (sharedParents.length) html += `<div id="healthSharedParent" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('shared_parent_unknown'))}</div>`;
+    if (ancestorF != null) html += `<div id="healthSharedAncestor" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('shared_ancestor_unknown').replace('{f}', (ancestorF * 100).toFixed(2)))}</div>`;
     
     if (evaluation.blocks && evaluation.blocks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + uiText('risk_critical') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';

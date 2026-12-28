@@ -4838,6 +4838,7 @@ if ($runTests) {
             '祖父が食い違えば、同じ父ではない' => $say(['sire_sire' => 'y'] + $half, $other) === [] && $say(['sire_dam' => 'g'] + $half, ['sire_dam' => 'h'] + $other) === [],
             '祖父と祖母を1羽ずつしか知らなければ、同じ父かもしれない' => $say(['dam' => 'p', 'sire_dam' => 'g'], $other) === ['sire'],
             '曾祖父だけ分かる祖父どうしは、食い違いと数えない' => $say(['dam' => 'p', 'sire_sire_sire' => 'u'], ['dam' => 'q', 'sire_sire_sire' => 'v']) === ['sire'],
+            '自分の子孫は、自分の父ではあり得ない' => $say(['dam' => 'p'], ['dam' => 'q', 'sire_sire' => 'a']) === [] && $say(['dam' => 'p'], ['dam' => 'q', 'sire_sire' => 'c'], [$m('c', ['sire' => 'a', 'dam' => 'z'])]) === [],
             '片方の父が分かれば言わない' => $say(['sire' => 's'] + $half, $other) === [] && $say($half, ['sire' => 's'] + $other) === [],
             '父母の記録が無い個体が入る組は、もう一方の注意が受け持つ' => $say([], $other) === [] && $say($half, []) === [],
             '番号だけの個体は、登録済みの記録で見る' => (new PairEvaluator([$m('a', $half), $w('b', $other)]))->possiblySharedParents(['id' => 'a'], ['id' => 'b']) === ['sire'],
@@ -4846,6 +4847,37 @@ if ($runTests) {
             '間の世代の計画は、組をまたぐ2羽も見る' => (fn($p) => [$p['oneGeneration'], count($p['pairs']), $p['sharedParents']])($plan([$green('m1', $half), $green('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't']), $w('f2', ['sire' => 'u', 'dam' => 'v'])])) === [false, 2, true]
                 && $plan([$green('m1', ['sire' => 'c', 'dam' => 'p']), $green('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't']), $w('f2', ['sire' => 'u', 'dam' => 'v'])])['sharedParents'] === false,
             '1世代の計画は、出した組の2羽だけを見る' => $plan([$m('m1', $half), $m('m2', $other), $w('f1', ['sire' => 's', 'dam' => 't'])])['sharedParents'] === false,
+        ]);
+    });
+    // 先祖の不明な親: 同じ1羽だったときの近交係数が、健康の区切りを越える組だけ、その値を言う。期待値は手で出した値
+    $reg('PairEvaluator: unknown parents of ancestors, and the coefficient if they were one bird', function () use ($bad, $bird) {
+        $m = fn(string $id, array $p) => $bird($id, 'male', 'aqua', ['pedigree' => $p]); $w = fn(string $id, array $p) => $bird($id, 'female', 'aqua', ['pedigree' => $p]);
+        $say = fn(array $a, array $b, array $birds = []) => (new PairEvaluator($birds))->evaluate($m('a', $a), $w('b', $b), true)['ancestorF'];
+        $a = ['sire' => 's', 'dam' => 'd']; $b = ['sire' => 't', 'dam' => 'e'];
+        $near = [['dam' => 'p'], $a, [$w('d', ['dam' => 'g'])]];   // 自分の父が不明な雄と、母の父が不明な雌
+        $plan = fn(array $birds) => (new BreedingPlan($birds, 'aqua'))->make()['ancestorF'];
+        $kin = [$m('a', ['dam' => 'p']), $w('b', $b), $w('e', ['dam' => 'g'])];
+        // 祖父どうしが半兄弟（F 1/32）で、祖母の父も不明
+        $some = ['sire' => 's', 'dam' => 'd', 'sire_sire' => 'x', 'sire_dam' => 'y']; $more = ['sire' => 't', 'dam' => 'e', 'sire_sire' => 'x', 'sire_dam' => 'z'];
+        $deep = [$w('d', ['dam' => 'g']), $w('e', ['dam' => 'h'])];
+        return $bad([
+            '本人の父と、母の父が同じなら 1/16' => $say(['dam' => 'p'], $b, [$w('e', ['dam' => 'g'])]) === 0.0625 && $say($a, ['dam' => 'p'], [$w('d', ['dam' => 'g'])]) === 0.0625,
+            '母の父どうしが同じでも 1/32 なら、区切りを越えないので言わない' => $say($a, $b, $deep) === null,
+            '父が半兄妹どうし（1/32）に、母の父が同じ（1/32）を足すと 1/16' => $say($some, $more, $deep) === 0.0625 && (new PairEvaluator($deep))->inbreeding($m('a', $some), $w('b', $more)) === 0.03125,
+            '母が不明な側でも同じ' => $say(['sire' => 'p'], $b, [$m('t', ['sire' => 'g'])]) === 0.0625,
+            '祖父が食い違えば、同じ父ではない' => $say(['dam' => 'p', 'sire_sire' => 'x'], $b, [$w('e', ['dam' => 'g', 'sire_sire' => 'y'])]) === null,
+            '分かっている祖父母は、同じ1羽の父母として数える' => $say(['dam' => 'p', 'sire_sire' => 'x'], $b, [$w('e', ['dam' => 'x2', 'sire_dam' => 'y'])]) === 0.0625,
+            '親の片方も分からない先祖は、血縁の無い始祖と数える' => $say(['dam' => 'p'], $b) === null,
+            '同じ先祖の不明な父は、もともと1羽' => $say(['sire' => 's', 'dam' => 'c'], ['sire' => 't', 'dam' => 'c'], [$w('c', ['dam' => 'g'])]) === null,
+            '2羽の父どうしの注意・父母の記録が無い注意が出る組では言わない' => $say(['dam' => 'p'], ['dam' => 'q', 'dam_dam' => 'g']) === null && $say([], $b, [$w('e', ['dam' => 'g'])]) === null,
+            // 母 p と父 t は、父 x が同じで、t の母 z は p の母 y の子（F 3/64）。母方の祖父 k の父が、a の父と同じなら 1/32 を足して 5/64。もう1代上の k2 の父は見ない
+            '祖父母の親まで見て、その先は見ない' => (fn($old) => $say(['dam' => 'p'], $b, [...$old, $m('k', ['dam' => 'h'])]) === 0.078125
+                && $say(['dam' => 'p'], $b, [...$old, $m('k', ['sire' => 'k2', 'dam' => 'h']), $m('k2', ['dam' => 'h2'])]) === null
+                && (new PairEvaluator($old))->inbreeding($m('a', ['dam' => 'p']), $w('b', $b)) === 0.046875)(
+                [$w('p', ['sire' => 'x', 'dam' => 'y']), $m('t', ['sire' => 'x', 'dam' => 'z']), $w('z', ['sire' => 'zz', 'dam' => 'y']), $w('e', ['sire' => 'k', 'dam' => 'g'])]),
+            '同じ個体・番号の無い2羽' => (new PairEvaluator())->sharedAncestorF($m('a', ['dam' => 'p']), $m('a', ['dam' => 'p'])) === null
+                && (new PairEvaluator([$w('e', ['dam' => 'g'])]))->sharedAncestorF(['pedigree' => ['dam' => 'p']], ['pedigree' => $b]) === 0.0625,
+            '計画は、出した組のうちいちばん高い値' => $plan($kin) === 0.0625 && $plan([$m('a', $a), $w('b', $b)]) === null,
         ]);
     });
     // 速くするための使い回し（血縁の表・同じ読み方の組の確率・上位だけを残す並べ方）が、答えを変えない。期待値は、使い回さずに全部を溜めて並べ替えた結果

@@ -247,8 +247,11 @@ hm-ui-wait-tab	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	
 hm-ui-forced-colors	C25	bash scripts/browser-test --flow '血統書・印刷'	style.css	@media (forced-colors: active)	@media (forced-colors: zz)	「いまここ」が見分けられない
 hm-ui-unrecorded	C25	bash scripts/browser-test --flow '言い切り'	genetics.php	'unrecorded' => array_values(array_filter(self::SIDES, fn($side) => $this->unrecorded(	'unrecorded' => array_values(array_filter(self::SIDES, fn($side) => false && $this->unrecorded(	言い切る
 hm-ui-shared-parent	C18	bash scripts/browser-test --flow '言い切り'	app.js	if (sharedParents.length) html	if (sharedParents.length > 9) html	同じ父かもしれないことを言わない
-hm-ui-shared-parent-safe	C18	bash scripts/browser-test --flow '言い切り'	app.js	: sharedParents.length ? 'health_parent_unknown' : '');	: '');	「安全」と言い切る
+hm-ui-shared-parent-safe	C18	bash scripts/browser-test --flow '言い切り'	app.js	: sharedParents.length || ancestorF != null ? 'health_parent_unknown' : '');	: '');	「安全」と言い切る
 hm-ui-shared-parent-plan	C18	bash scripts/browser-test --flow '言い切り'	planner.js	if (multiGenPlan.sharedParents) html	if (multiGenPlan.sharedParent) html	計画が、不明な父が同じ
+hm-ui-shared-ancestor	C18	bash scripts/browser-test --flow '言い切り'	app.js	if (ancestorF != null) html	if (false) html	先祖の父が同じかもしれないことを言わない
+hm-ui-shared-ancestor-safe	C18	bash scripts/browser-test --flow '言い切り'	app.js	sharedParents.length || ancestorF != null ?	sharedParents.length ?	先祖の父が同じかもしれないことを言わないか、「安全」
+hm-ui-shared-ancestor-plan	C18	bash scripts/browser-test --flow '言い切り'	planner.js	if (multiGenPlan.ancestorF != null) html	if (false) html	計画が、先祖の父が同じ
 hm-ui-pedigree-odd	C25	bash scripts/browser-test --flow 'ありえない'	app.js	loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old)	loopError	黙って登録する
 hm-ui-import-newer	C25	bash scripts/browser-test --flow '控えの読み込みと'	app.js	+ (result.newer ?	+ (0 ?	新しいことが出ない
 hm-ui-sex-restore	C25	bash scripts/browser-test --flow '性別の変更と'	app.js	else if (has((genotypeBySex[sex] || {})[id]) && !value) el.value	else if (false) el.value	.

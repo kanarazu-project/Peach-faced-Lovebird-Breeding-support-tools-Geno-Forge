@@ -58,7 +58,7 @@ const BreedingPlanner = {
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
-            targetKey, targetName, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
+            targetKey, targetName, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, familyMapData: null, generations: [], totalGenerations: answer.oneGeneration ? 1 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -429,6 +429,7 @@ async function runPlanner() {
 
     if (multiGenPlan.unrecorded) html += `<p id="planUnrecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.plan_unrecorded)}</p>`;
     if (multiGenPlan.sharedParents) html += `<p id="planSharedParent" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_parent_unknown)}</p>`;
+    if (multiGenPlan.ancestorF != null) html += `<p id="planSharedAncestor" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_ancestor_unknown.replace('{f}', (multiGenPlan.ancestorF * 100).toFixed(2)))}</p>`;
     if (finalPairs.some(p => p.percent != null)) html += `<p style="font-size:.85rem;color:var(--text-muted);">${escapeHtml(T.plan_share_note)}</p>`;
 
     // v7.1: FamilyMapで開くボタン

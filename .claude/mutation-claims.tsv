@@ -148,3 +148,4 @@ C3	php-test: BirdRecord: old records, imported files	取り込みで、読めな
 C24	php-test: BirdRecord: reading a stored bird	血統書で、見た目と違う記録を見た目で上書きする
 C16	php-test: One way to read a stored locus	記録の読みで、ハプロタイプより座位の欄を先にする
 C18	php-test: PairEvaluator: unknown parents that may be the same bird	不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない
+C18	php-test: PairEvaluator: unknown parents of ancestors, and the coefficient if they were one bird	先祖の不明な親の注意を、健康の区切りを越えない組にも出す

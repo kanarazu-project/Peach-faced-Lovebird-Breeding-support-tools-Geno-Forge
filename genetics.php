@@ -6647,31 +6647,89 @@ final class PairEvaluator
         $b['id'] = self::id($b['id'] ?? null) ?? '(dam)';
         if ((string)$a['id'] === (string)$b['id']) return [];
         $table = $this->parentTable([$a, $b]);
-        // $id の親。不明（空欄か、仮の個体）なら null
-        $parent = function (string $id, int $i) use ($table): ?string {
-            $p = $table[self::key($id)][$i] ?? null;
-            return $p === "($id:" . self::SIDES[$i] . ')' ? null : $p;
-        };
-        $out = [];
-        foreach (self::SIDES as $i => $side) {
-            if ($parent((string)$a['id'], $i) !== null || $parent((string)$b['id'], $i) !== null) continue;
-            $clash = false;
-            foreach (self::SIDES as $j => $_) {
-                [$x, $y] = array_map(fn($bird) => $parent("({$bird['id']}:$side)", $j), [$a, $b]);
-                if ($x !== null && $y !== null && $x !== $y) $clash = true;
-            }
-            if (!$clash) $out[] = $side;
-        }
-        return $out;
+        return array_values(array_filter(self::SIDES, fn($side) => self::sameParentGrand($table, (string)$a['id'], (string)$b['id'], $side) !== null));
     }
 
-    /** 1組の評価をまとめて返す（infer.php の action: pair）。unrecorded は、父母の記録が無い側。sharedParents は possiblySharedParents */
+    /** 表の上での $id の親（$i: 0 = 父・1 = 母）。不明（空欄か、仮の個体）なら null */
+    private static function knownParent(array $table, string $id, int $i): ?string
+    {
+        $p = $table[self::key($id)][$i] ?? null;
+        return $p === "($id:" . self::SIDES[$i] . ')' ? null : $p;
+    }
+
+    /**
+     * 2羽とも不明な $side の親が同じ個体かもしれないとき、その個体の父母のうち分かっているもの [父|null, 母|null]。
+     * どちらかの親が分かっている・分かっている祖父母が食い違う・自分の子孫が自分の親になる（同じ個体ではあり得ない）ときは null
+     */
+    private static function sameParentGrand(array $table, string $x, string $y, string $side): ?array
+    {
+        $i = array_search($side, self::SIDES, true);
+        if (self::knownParent($table, $x, $i) !== null || self::knownParent($table, $y, $i) !== null) return null;
+        $grand = [];
+        foreach (self::SIDES as $j => $_) {
+            [$p, $q] = [self::knownParent($table, "($x:$side)", $j), self::knownParent($table, "($y:$side)", $j)];
+            if ($p !== null && $q !== null && $p !== $q) return null;
+            $grand[] = $p ?? $q;
+        }
+        $seen = []; $up = $grand;
+        while ($up) {
+            if (($p = array_pop($up)) === null || isset($seen[self::key($p)])) continue;
+            if ($p === $x || $p === $y) return null;
+            $seen[self::key($p)] = true;
+            array_push($up, ...($table[self::key($p)] ?? []));
+        }
+        return $grand;
+    }
+
+    /** 不明な親を調べる先祖の範囲: 本人から祖父母まで（その親は曾祖父母。血統欄と同じ3世代） */
+    private const UNKNOWN_PARENT_GENERATIONS = 2;
+
+    /**
+     * 先祖の不明な親が、2羽の側で同じ1羽だったときの近交係数（いちばん高いもの）。いまの値と健康の区切り（HEALTH_RULES）が変わらなければ null。
+     * 親の片方だけが分かる先祖を見る。父も母も記録に無い先祖は、どの血統にも必ず居る記録の始まりで、血縁の無い始祖と数える約束なので見ない。
+     * 2羽自身の不明な親どうし（possiblySharedParents）と、父母の記録が無い個体（unrecorded）は、別の注意が受け持つので null
+     */
+    public function sharedAncestorF(array $a, array $b): ?float
+    {
+        if ($this->possiblySharedParents($a, $b)) return null;
+        $a['id'] = self::id($a['id'] ?? null) ?? '(sire)';
+        $b['id'] = self::id($b['id'] ?? null) ?? '(dam)';
+        [$one, $other] = [(string)$a['id'], (string)$b['id']];
+        if ($one === $other) return null;
+        $table = $this->parentTable([$a, $b]);
+        $half = function (string $id) use ($table): array {
+            $level = [$id]; $out = [];
+            for ($g = 0; $g <= self::UNKNOWN_PARENT_GENERATIONS; $g++) {
+                $next = [];
+                foreach ($level as $x) {
+                    $row = $table[self::key($x)] ?? [null, null];
+                    if ($row !== [null, null]) $out[] = $x;
+                    foreach ($row as $p) if ($p !== null) $next[] = $p;
+                }
+                $level = $next;
+            }
+            return array_unique($out);
+        };
+        $f = function (array $table) use ($one, $other): float { $depth = []; $kin = []; return $this->kinship($table, $depth, $kin, $one, $other); };
+        $rank = fn(float $f) => count(array_filter(AgapornisLoci::HEALTH_RULES['inbreeding'], fn($limit) => $f >= $limit));
+        $now = $most = $f($table);
+        foreach ($half($one) as $x) foreach ($half($other) as $y) foreach (self::SIDES as $i => $side) {
+            if ($x === $y || ($grand = self::sameParentGrand($table, $x, $y, $side)) === null) continue;
+            $same = $table;
+            $same[self::key($x)][$i] = $same[self::key($y)][$i] = "($x:$side)";
+            $same[self::key("($x:$side)")] = $grand;
+            $most = max($most, $f($same));
+        }
+        return $rank($most) > $rank($now) ? $most : null;
+    }
+
+    /** 1組の評価をまとめて返す（infer.php の action: pair）。unrecorded は、父母の記録が無い側。sharedParents は possiblySharedParents、ancestorF は sharedAncestorF */
     public function evaluate(array $sire, array $dam, bool $plan): array
     {
         $f = $this->inbreeding($sire, $dam);
         return ['f' => $f, 'validation' => $this->validate($sire, $dam, $plan, $f), 'health' => self::judge($this->traits($sire), $this->traits($dam), $f),
             'unrecorded' => array_values(array_filter(self::SIDES, fn($side) => $this->unrecorded($side === 'sire' ? $sire : $dam))),
-            'sharedParents' => $this->possiblySharedParents($sire, $dam)];
+            'sharedParents' => $this->possiblySharedParents($sire, $dam), 'ancestorF' => $this->sharedAncestorF($sire, $dam)];
     }
 }
 
@@ -6849,7 +6907,8 @@ final class BreedingPlan
      *   'pairs' => 組（1世代で出るなら最終世代、出ないなら間の世代）, 'relatedness' => 間の世代の2組の子どうしの血縁 ['kind', 'f']|null,
      *   'finalF' => 最終世代の近交係数|null（1番目の組の子と2番目の組の子の値。組が1つならその子どうし）, 'siblingF' => 同じ組の子どうしを掛けたときの値（大きいほう）|null,
      *   'unrecorded' => 出した組に、父母の記録が無い個体が居るか（居れば、近交係数は血縁が無いと仮定した値）,
-     *   'sharedParents' => 出した組（間の世代では、その子どうしを掛ける2組の4羽も）に、不明な親が同じ個体かもしれない2羽が居るか]
+     *   'sharedParents' => 出した組（間の世代では、その子どうしを掛ける2組の4羽も）に、不明な親が同じ個体かもしれない2羽が居るか,
+     *   'ancestorF' => 出した組の、先祖の不明な親が同じ1羽だったときの近交係数（いちばん高いもの。健康の区切りを越える組だけ）|null]
      */
     public function make(): array
     {
@@ -6859,14 +6918,15 @@ final class BreedingPlan
         $chances = $this->anyChance();
         $missing = $this->missing();
         $out += ['oneGeneration' => $chances, 'combinationOnly' => !$chances && !$missing, 'missing' => $missing, 'wanted' => $this->wanted(),
-            'pairs' => [], 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'unrecorded' => false, 'sharedParents' => false];
+            'pairs' => [], 'relatedness' => null, 'finalF' => null, 'siblingF' => null, 'unrecorded' => false, 'sharedParents' => false, 'ancestorF' => null];
         $noted = function (array $plan): array {
             $used = array_merge(array_column($plan['pairs'], 'male'), array_column($plan['pairs'], 'female'));
+            $records = array_column(array_merge($this->males, $this->females), 'record', 'id');
+            $higher = array_filter(array_map(fn($p) => $this->pairs->sharedAncestorF($records[$p['male']], $records[$p['female']]), $plan['pairs']), fn($f) => $f !== null);
             // 近交係数を出した2羽: 出した組と、間の世代なら、1番目と2番目の組をまたぐ2羽（最後の世代の近交係数に入る）
             $couples = array_map(fn($p) => [$p['male'], $p['female']], $plan['pairs']);
             if (!$plan['oneGeneration'] && count($couples) > 1) foreach ($couples[0] as $a) foreach ($couples[1] as $b) $couples[] = [$a, $b];
-            $records = array_column(array_merge($this->males, $this->females), 'record', 'id');
-            return array_merge($plan, ['unrecorded' => (bool)array_filter(array_merge($this->males, $this->females), fn($b) => $b['unrecorded'] && in_array($b['id'], $used, true)),
+            return array_merge($plan, ['ancestorF' => $higher ? max($higher) : null, 'unrecorded' => (bool)array_filter(array_merge($this->males, $this->females), fn($b) => $b['unrecorded'] && in_array($b['id'], $used, true)),
                 'sharedParents' => (bool)array_filter($couples, fn($c) => $this->pairs->possiblySharedParents($records[$c[0]], $records[$c[1]]))]);
         };
         if ($chances) {

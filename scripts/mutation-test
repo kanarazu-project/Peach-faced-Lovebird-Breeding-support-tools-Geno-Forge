@@ -13,7 +13,8 @@ exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
-    ('不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない', "if ($x !== null && $y !== null && $x !== $y) $clash = true;", "if ($x === null && $y !== null && $x !== $y) $clash = true;", ['C18']),
+    ('先祖の不明な親の注意を、健康の区切りを越えない組にも出す', "return $rank($most) > $rank($now) ? $most : null;", "return $most > $now ? $most : null;", ['C18']),
+    ('不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない', "if ($p !== null && $q !== null && $p !== $q) return null;", "if ($p === null && $q !== null && $p !== $q) return null;", ['C18']),
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,", ['C6', 'C14']),
     ('組換え率 dark–parblue 14% → 7%（p.231 の値をそのまま率として使う）', "'dark-parblue' => 0.14,", "'dark-parblue' => 0.07,", ['C6']),
     ('cin–op を干渉なしの導出値（31.2%）にする', "'cinnamon-opaline' => 0.33,", "'cinnamon-opaline' => 0.312,", ['C6']),

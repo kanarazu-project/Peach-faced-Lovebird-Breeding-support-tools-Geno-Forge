@@ -494,8 +494,12 @@ const base = process.env.BASE, ng = [];
       const kin = more => ({ pedigree: { sire_sire: m0, ...more } }), k1 = await register(p, 'K1', 'male', 'turquoise', kin({ dam: f0 })), k2 = await hen('K2', 'turquoise', kin({ dam: f1 }));
       const same = /不明な個体どうし.*近交係数はこの値より高く/, says = await health(k1, k2);
       must(same.test(says) && /3\.13%/.test(says) && !/安全|リスク: 低|リスクが低い/.test(says) && /確かめきれていません/.test(says) && !same.test(third), '父が不明な2羽が、同じ父かもしれないことを言わないか、「安全」と言い切る: ' + says);
-      must(!same.test(await plan()), '不明な親の無い計画で、同じ親かもしれないと言う'); await at(p, 'planner'); await p.selectOption('#plannerTarget', 'turquoise'); await p.evaluate(() => runPlanner());
-      must(same.test(await plan()), '計画が、不明な父が同じかもしれないことを言わない');
+      // 先祖の父が不明: 同じ1羽なら 6.25% になる組で、その値を言い、「安全」と言わない
+      const k3 = await register(p, 'K3', 'male', 'turquoise', { pedigree: { dam: f2 } }), k5 = await hen('K5', 'green', { pedigree: { dam: f1 } }), k4 = await hen('K4', 'turquoise', childOf(m1, k5));
+      const above = /先祖に.*同じ1羽なら、近交係数は最大 6\.25% になります/, far = await health(k3, k4);
+      must(above.test(far) && /F = 0\.00%/.test(far) && !/安全|リスク: 低|リスクが低い/.test(far) && !above.test(says) && !above.test(third), '先祖の父が同じかもしれないことを言わないか、「安全」と言い切る: ' + far);
+      must(!same.test(await plan()) && !above.test(await plan()), '不明な親の無い計画で、同じ親かもしれないと言う'); await at(p, 'planner'); await p.selectOption('#plannerTarget', 'turquoise'); await p.evaluate(() => runPlanner());
+      must(same.test(await plan()), '計画が、不明な父が同じかもしれないことを言わない'); must(/先祖に.*同じ1羽なら/.test(await plan()), '計画が、先祖の父が同じかもしれないことを言わない: ' + (await plan()).slice(-400));
       const path = async k => { await p.goto(p.url().split(/[?#]/)[0] + '?lang=ja&action=pathfind&target=' + k); return p.innerText('#pathfinder'); };
       await path('creamino_seagreen').then(x => must(/ターコイズから始める系統/.test(x) && /25%（健康評価では繁殖禁止）/.test(x), 'シーグリーン複合の経路が、組の条件か兄妹交配のことを言わない'));
       must(/推定世代数: 0/.test(await path('green')) && /推定世代数: 1/.test(await path('violet_aqua')), 'グリーンか、バイオレットアクアの世代数が違う'); },
