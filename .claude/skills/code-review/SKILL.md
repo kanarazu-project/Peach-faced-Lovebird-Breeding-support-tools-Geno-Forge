@@ -26,6 +26,19 @@ Read the code under review through each lens separately; for a large file, split
 7. **Claims in text**: every percentage or generation count in a plan or message is reproduced by running the calculator on the pairing it names.
 8. **Sources**: a genetic fact cites docs/evidence.md at its evidence level; a change of fact is a genetics change, not a review fix.
 
+## App-wide lenses (for a defect check of the whole app)
+Give each lens to a separate reader with its own copy of the tree; a reader proves a finding by running it, on the version before the change as well, and also runs the healthy case that must stay quiet. The 2026-12-28 check with these ten lenses found defects that every existing check had passed, three of them made by the fixes just before it.
+1. **Silent failure**: for every catch, default value, early return and dropped row, what does the user see when it happens? A failure, an unread column or a misspelt field is named, never skipped as if it had worked.
+2. **Delivery**: every value, caution and assumption the server computes reaches the screen, print and CSV; every key the screen reads exists in the answer.
+3. **Twins**: a fix or rule on one side (sire/dam, form/import/family map, health check/plan, registered/removed bird) is also right on the other.
+4. **Unexecuted paths**: measure the statements no test runs, then drive them by hand; separate dead code from code nobody connected.
+5. **Assumptions**: list what each number assumes and how far it moves without it; the assumption stands beside the number, and nothing resting on one is called certain.
+6. **Healthy input refused**: simulate real broods and records; no true parentage, safe pair or correct file is refused, warned about or dropped.
+7. **Weight**: compare CPU time, memory and the number of reads with the version before, and at 2 and 4 times the birds.
+8. **Evidence chain**: follow each claim from docs/evidence.md to the constant to the sentence and back; no sentence is stronger than its evidence.
+9. **Cautions together**: run many pairs and look at what appears at the same time; no "best" beside "forbidden", no advice that leads to a dead end, the gravest first.
+10. **Side effects**: diff all saved data before and after every operation; only what the operation promised changes.
+
 ## Findings are claims until verified
 - A finding from a reviewer, a sub-agent or another model is a claim. Reproduce it on the current code with a command and its output before reporting it as confirmed; otherwise label it unverified.
 - Sort confirmed findings into safe fixes and decisions (policy, naming, evidence choices). Report decisions; do not apply them silently.
