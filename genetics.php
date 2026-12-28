@@ -2112,7 +2112,7 @@ final class GametesGenerator
     public static function generateAutosomal1(array $chr1, array $chr2): array
     {
         $rates = AgapornisLoci::RECOMBINATION_RATES;
-        $r = $rates['dark-parblue'] / 2;  // 0.14
+        $r = $rates['dark-parblue'];  // 0.14
 
         $gametes = [];
 
