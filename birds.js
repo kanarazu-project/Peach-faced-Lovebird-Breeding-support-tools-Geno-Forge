@@ -103,6 +103,9 @@ const BirdDB = {
         if (savedMode === 'demo' || savedMode === 'user') {
             this._currentMode = savedMode;
         }
+        // この窓のモードを、この窓の控えに残す。残さないと、別の窓で切り替えたあとの読み込み直しで、この窓まで替わる
+        try { sessionStorage.setItem(this.MODE_KEY, this._currentMode); } catch (e) { /* 控えられなくても使える */ }
+        this._tellBroken();
 
         if (!this.load()) {
             this.save({
@@ -125,6 +128,15 @@ const BirdDB = {
         return this;
     },
 
+    /** 壊れていて読み飛ばす記録があれば知らせる（次に保存すると消えるので、黙って減らさない） */
+    async _tellBroken() {
+        let broken = 0;
+        try { broken = JSON.parse(localStorage.getItem(this.STORAGE_KEY)).birds.filter(b => !b || typeof b !== 'object').length; } catch (e) { /* 全体が読めないときは load が知らせる */ }
+        if (!broken) return;
+        if (document.readyState === 'loading') await new Promise(go => document.addEventListener('DOMContentLoaded', go));
+        showToast(uiText('records_broken', { n: broken }), 'error');
+    },
+
     /** デモの個体を、サーバーに聞いて作る必要があるか */
     _needsServer() {
         const data = this.load();
@@ -141,7 +153,7 @@ const BirdDB = {
         const cover = quiet ? job => job : whileAsking;
         try { await cover(this.initDemoData()); }
         catch (e) { console.warn('[BirdDB] not prepared:', e.message);
-            if (!quiet) showToast(T.server_unreachable, 'error');
+            if (!quiet) showToast(askFailure(e), 'error');
             clearTimeout(this._again);
             this._again = setTimeout(() => this.prepared(true), 15000);   // つながるまで、自分で繰り返す
         }
@@ -1579,7 +1591,7 @@ const BirdDB = {
         this._wanted.clear(); this._redraw.clear();
         try { await this.views(wanted.map(([, bird]) => bird)); }
         catch (e) {
-            if (!again) showToast(T.server_unreachable, 'error');
+            if (!again) showToast(askFailure(e), 'error');
             // つながり直したら、自分で読み直して描き直す（以前は「?」や前の言語の名前が、画面を開き直すまで残った）。続けて失敗した分も合わせて残す
             wanted.forEach(([key, bird]) => this._failed.set(key, bird)); redraw.forEach(draw => this._redrawLater.add(draw));
             clearTimeout(this._later);
@@ -1903,14 +1915,14 @@ const BirdDB = {
                 const parent = own[side] || hints[side] || null;
                 const inherited = !own[side] || !hints[side] || own[side] === hints[side] ? under(hints, side) : {};
                 const mine = Object.fromEntries(Object.entries(under(own, side)));
-                if (!parent && !Object.keys({ ...inherited, ...mine }).length && b?.[side]?.name && gen > 1) return { name: b[side].name, code: b[side].code || '', sex: side === 'sire' ? 'male' : 'female' };   // 名前だけ書いた親
+                if (!parent && !Object.keys({ ...inherited, ...mine }).length && b?.[side]?.name && gen > 1) return { unregistered: true, name: b[side].name, code: b[side].code || '', sex: side === 'sire' ? 'male' : 'female' };   // 名前だけ書いた親
                 return build(parent, side === 'sire' ? 'male' : 'female', { ...inherited, ...mine }, gen - 1, b && b[side]?.id === parent ? b[side] : null);
             };
             const parents = { sire: next('sire'), dam: next('dam') };
             if (b) return { bird: { id: b.id, name: b.name, code: b.code, sex: b.sex, phenotype: b.phenotype, observed: b.observed, genotype: b.genotype }, ...parents };
             // 登録に無い祖先: 消した個体は控えの名前とコード、手で書いた祖先は書いた文字を名前として出す（内部の番号は出さない）
             const known = ref?.name || ref?.code ? ref : this.keptRef(id);
-            return id ? { id, sex, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };
+            return id ? { id, sex, unregistered: true, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };
         };
         return build(bird.id, bird.sex, {}, generations);
     },
@@ -2055,7 +2067,7 @@ const BirdDB = {
 
     /** 控えの家系図を足す。同じ名前で中身も同じものは足さず、中身が違えば「名前 (2)」として足す。足した数を返す。デモでは足さない（自分の家系図に混ざる） */
     addFamilyMaps(maps) {
-        if (this._currentMode === 'demo') return 0;
+        if (this._currentMode === 'demo') return {};
         const now = this.savedFamilyMaps(), names = new Set(now.map(m => m && m.name)), body = ({ name, savedAt, ...rest }) => JSON.stringify(rest);
         const seen = new Set(now.filter(Boolean).map(m => m.name.replace(/ \(\d+\)$/, '') + body(m)));
         const fresh = (Array.isArray(maps) ? maps : []).filter(m => m && typeof m === 'object' && !Array.isArray(m) && typeof m.name === 'string' && !seen.has(m.name.replace(/ \(\d+\)$/, '') + body(m))).map(m => {
@@ -2064,11 +2076,43 @@ const BirdDB = {
             names.add(name);
             return { ...m, name };
         });
-        if (!fresh.length) return 0;
-        return this.storeFamilyMaps([...now, ...fresh]) ? fresh.length : 0;
+        if (!fresh.length) return {};
+        return this.storeFamilyMaps([...now, ...fresh]) ? { maps: fresh.length } : { mapsFailed: fresh.length };
     },
 
-    async importJSON(jsonString, mode = 'merge') {
+    /**
+     * 血統が輪になる（自分の先祖が自分になる）親の欄を外す。外すのは mine の個体の欄だけ
+     * @returns {string[]} 外した個体の名前とコード
+     */
+    _breakLoops(birds, mine) {
+        const byId = new Map(birds.map(b => [b.id, b])), names = new Set();
+        const reaches = (from, goal) => {
+            const seen = new Set(), queue = [from];
+            while (queue.length) {
+                const id = queue.pop();
+                if (id === goal) return true;
+                if (!id || seen.has(id)) continue;
+                seen.add(id);
+                const p = byId.get(id)?.pedigree;
+                if (p) queue.push(p.sire, p.dam);
+            }
+            return false;
+        };
+        birds.filter(b => mine.has(b.id)).forEach(b => ['sire', 'dam'].forEach(side => {
+            const p = b.pedigree || {};
+            if (p[side] ? !reaches(p[side], b.id) : !Object.keys(p).some(k => k.startsWith(side + '_') && p[k] === b.id)) return;
+            Object.keys(p).forEach(k => { if (k === side || k.startsWith(side + '_')) p[k] = null; });
+            b[side] = null;
+            names.add(birdTag(b));
+        }));
+        return [...names];
+    },
+
+    /**
+     * JSON の個体を足す。登録済みで中身の違う個体は、数と版（versions: 番号 → 聞いたときの updatedAt）を返すだけで替えない。
+     * mode 'update' は、利用者に聞いた個体（agreed = 前の答えの versions）だけを替える。聞いたあとに別の窓で直されたものは替えずに、もう一度 changed に数える
+     */
+    async importJSON(jsonString, mode = 'merge', agreed = {}) {
         try {
             const imported = JSON.parse(jsonString);
             if (!imported || !imported.birds || !Array.isArray(imported.birds)) {
@@ -2082,6 +2126,7 @@ const BirdDB = {
             if (bad >= 0) return { success: false, error: `${uiText('import_invalid')} (birds #${bad + 1})` };
             // ID は文字列にそろえる（数字のままだと、画面から渡る ID と一致せず、編集も削除もできない）。同じファイルの中の重複は、先のものだけ読む
             const text = v => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? v : String(v)), inFile = new Set();
+            const badBirths = [];
             let repeated = 0;
             imported.birds = imported.birds.filter(b => {
                 b.id = text(b.id) || this.generateId();
@@ -2091,6 +2136,9 @@ const BirdDB = {
                 ['sire', 'dam'].forEach(side => { if (isRecord(b[side])) b[side].id = text(b[side].id); else if (b[side]) b[side] = text(b[side]); });
                 if (inFile.has(b.id)) { repeated++; return false; }
                 inFile.add(b.id);
+                const born = this.parseDate(b.birthDate);   // まだ来ていない日・無い日は、画面と CSV では受けない
+                if (b.birthDate && !born) badBirths.push(birdTag(b));
+                if (b.birthDate) b.birthDate = born;
                 // 見本や手で書いたファイルには日時が無い。無いままだと、あとで直しても家系図が「登録で変わった」と気づけない
                 if (!b.updatedAt) b.updatedAt = b.createdAt || new Date().toISOString();
                 return true;
@@ -2099,7 +2147,7 @@ const BirdDB = {
             const known = mode === 'replace' ? [] : (this.load()?.birds || []).filter(b => ids.has(b.id)).map(b => this._shape(b));
             let answers;
             try { answers = await this._askRecords([...imported.birds.map(bird => ({ do: 'import', bird: this._shape(bird) })), ...known.map(bird => ({ do: 'import', bird }))]); }
-            catch (e) { return { success: false, error: T.server_unreachable }; }
+            catch (e) { return { success: false, error: askFailure(e) }; }
             if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった
             const unreadable = [];
             imported.birds.forEach((bird, i) => { this._take(bird, answers[i]); if (answers[i].unreadable.length) unreadable.push(`${bird.name} (${answers[i].unreadable.join(', ')})`); });
@@ -2108,32 +2156,36 @@ const BirdDB = {
 
             if (!isRecord(imported.gone)) delete imported.gone;
             this._ownOnly(imported);   // 登録と同じ形にして比べる（前の版の控えは、祖先と親の名前の写しを持つ）
+            const loops = this._breakLoops(imported.birds, ids);
             const familyMaps = imported.familyMaps;
             delete imported.familyMaps;
             if (mode === 'replace') {
                 imported.version = this.VERSION;
                 this.save(imported);
-                return { success: true, count: imported.birds.length, mode: 'replace', unreadable };
+                return { success: true, count: imported.birds.length, mode: 'replace', unreadable, loops, badBirths };
             } else {
                 const existingIds = new Set(currentData.birds.map(b => b.id));
-                const newBirds = imported.birds.filter(b => !existingIds.has(b.id));
+                const updating = mode === 'update', newBirds = updating ? [] : imported.birds.filter(b => !existingIds.has(b.id));
                 // 登録済みの個体: 中身が違うものは changed に数え、mode が 'update' のときだけファイルの中身に替える
                 const same = (a, b) => { const c = ({ updatedAt, createdAt, ...rest }) => JSON.stringify(Object.entries(rest).sort()); return c(a) === c(b); };
                 const incoming = new Map(imported.birds.filter(b => existingIds.has(b.id)).map(b => [b.id, b]));
-                const changed = currentData.birds.filter(b => incoming.has(b.id) && registered.has(b.id) && !same(registered.get(b.id), incoming.get(b.id))).map(b => b.id);
-                const old = new Map(currentData.birds.map(b => [b.id, b])), newer = changed.filter(id => (old.get(id).updatedAt || '') > (incoming.get(id).updatedAt || ''));
-                if (mode === 'update') currentData.birds = currentData.birds.map(b => (changed.includes(b.id) ? incoming.get(b.id) : b));
-                currentData.birds = [...currentData.birds, ...newBirds];
-                if (imported.gone) Object.values(imported.gone).filter(r => isRecord(r) && typeof r.id === 'string').forEach(({ id, name, code, sex }) => {
+                const changed = currentData.birds.filter(b => incoming.has(b.id) && registered.has(b.id) && !same(registered.get(b.id), incoming.get(b.id)))
+                    .map(b => b.id).filter(id => !updating || id in agreed);
+                const old = new Map(currentData.birds.map(b => [b.id, b])), version = id => old.get(id).updatedAt || '';
+                const swap = new Set(updating ? changed.filter(id => agreed[id] === version(id)) : []), open = changed.filter(id => !swap.has(id)), newer = open.filter(id => (old.get(id).updatedAt || '') > (incoming.get(id).updatedAt || ''));
+                currentData.birds = [...currentData.birds.map(b => (swap.has(b.id) ? incoming.get(b.id) : b)), ...newBirds];
+                this._breakLoops(currentData.birds, new Set([...swap, ...newBirds.map(b => b.id)])).forEach(name => { if (!loops.includes(name)) loops.push(name); });
+                if (!updating && imported.gone) Object.values(imported.gone).filter(r => isRecord(r) && typeof r.id === 'string').forEach(({ id, name, code, sex }) => {
                     if (!(currentData.gone || {})[id]) currentData.gone = { ...(currentData.gone || {}), [id]: { id, name: String(name || ''), code: String(code || ''), sex: ['male', 'female'].includes(sex) ? sex : 'unknown' } };
                 });
-                if (Array.isArray(imported.breedingResults)) {
+                if (!updating && Array.isArray(imported.breedingResults)) {
                     const existingResultIds = new Set((currentData.breedingResults || []).map(r => r.id));
                     const newResults = imported.breedingResults.filter(r => !existingResultIds.has(r.id));
                     currentData.breedingResults = [...(currentData.breedingResults || []), ...newResults];
                 }
                 if (!this.save(currentData)) return { success: false, error: uiText('storage_full') };
-                return { success: true, count: newBirds.length, maps: this.addFamilyMaps(familyMaps), mode, existing: incoming.size, changed: changed.length, changedNames: changed.map(id => birdTag(old.get(id))), newer: newer.length, repeated, unreadable };
+                return { success: true, count: newBirds.length, ...(updating ? {} : this.addFamilyMaps(familyMaps)), mode, existing: incoming.size, replaced: swap.size, changed: open.length, versions: Object.fromEntries(open.map(id => [id, version(id)])),
+                    changedNames: open.map(id => birdTag(old.get(id))), newer: newer.length, repeated, unreadable, loops, badBirths };
             }
         } catch (e) {
             // 読めない理由は、利用者に分かる文で返す（プログラムの英語は出さない）
@@ -2196,10 +2248,14 @@ const BirdDB = {
         // 記録は性別・羽色・濃さ欄だけで決まるので、組ごとに1回だけサーバーに聞く
         const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour, darkness: r.row.darkness }])), records = {}, key = this.STORAGE_KEY;
         try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
-        catch (e) { return { success: false, error: T.server_unreachable }; }
+        catch (e) { return { success: false, error: askFailure(e) }; }
         if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ入れない
         const data = this.withSnapshot(() => {
             const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, ids = new Set(d.birds.map(b => b.id));
+            // ID の無い行: 取り込む前の登録に、同じ個体が居れば登録済み。コードがあれば名前・コード・性別、無ければコードのほかの全部の欄（コードは登録のときに付く）で見る
+            // 同じファイルの同じ行どうしは、別の個体として足す
+            const face = (b, coded) => JSON.stringify([b.name || '', b.sex, ...(coded ? [b.code || ''] : ['', b.lineage || '', b.notes || '', b.birthDate || '', b.observed?.baseColor || ''])]);
+            const faces = new Set(d.birds.flatMap(b => [face(b, true), face(b, false)]));
             read.forEach(({ row, sex, kind }) => {
                 if (row.id && ids.has(row.id)) { existing++; return; }
                 const record = JSON.parse(JSON.stringify(own(records, kind) || { error: true }));
@@ -2207,6 +2263,7 @@ const BirdDB = {
                 if (GenoData.data().eyes.includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
                 if (record.darknessRefused) badDarkness.push(row.line);
                 const birthDate = this.parseDate(row.birthDate);
+                if (!row.id && faces.has(face({ ...row, sex, birthDate, observed: record.observed }, !!row.code))) { existing++; return; }
                 if (row.birthDate && !birthDate) badDates.push(row.line);   // 読めない日・まだ来ていない日・古すぎる年
                 const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
                     birthDate,
@@ -2246,7 +2303,7 @@ const BirdDB = {
     async resetDemoData() {
         if (this._currentMode !== 'demo') return false;
         let birds;
-        try { birds = await (this.ready = whileAsking(this.demoBirds())); } catch (e) { showToast(T.server_unreachable, 'error'); return false; }
+        try { birds = await (this.ready = whileAsking(this.demoBirds())); } catch (e) { showToast(askFailure(e), 'error'); return false; }
         this._store(this.STORAGE_KEY_DEMO, { version: this.VERSION, birds, breedingResults: [], settings: { defaultLineage: '', codePrefix: 'DEMO' } });
         return true;
     },

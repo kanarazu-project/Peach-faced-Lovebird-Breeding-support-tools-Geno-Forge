@@ -660,7 +660,10 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     const observed = { baseColor: colour, darkness: 'none' }, wild = Object.fromEntries(loci.map(l => [l, G.wildGenotype(l, sex)])), flat = { ...wild, ...G.colorGenotype(colour, sex) };
     const unknown = cert({ sex, observed, genotype: { ...wild, [key]: loci } }), full = cert({ sex, observed, genotype: { ...flat, [key]: [] } });
     for (const l of loci) {
-      const sure = unknown[l].confidence === 100;
+      // ドミナントパイドの「変異なし」は、見た目に出ない個体が報告されているので、確定と書かず、見た目での読みとして書く
+      const hidden = l === 'pied_dom' && unknown[l].alleles === '++';
+      if (hidden) check(unknown[l].source === 'look' && unknown[l].confidence < 100, `血統書 ${colour}/${sex} の ${l}: 見た目に出ない個体がいるのに ${short(unknown[l])}`);
+      const sure = unknown[l].confidence === 100 || hidden;
       byLook[sure ? 'confirmed' : 'open']++;
       check(sure ? unknown[l].alleles === flat[l] : unknown[l].alleles === '' && unknown[l].academic === '?', `血統書 ${colour}/${sex}（全座位が不明）の ${l}: ${short(unknown[l])}`);
       check(full[l].alleles === flat[l] && full[l].confidence >= 80, `血統書 ${colour}/${sex}（色どおりの記録）の ${l}: ${short(full[l])}（${flat[l]}）`);

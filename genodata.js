@@ -129,14 +129,16 @@ function escapeHtml(value) {
 async function askServer(body, wait = 20000) {
     // 途中で切れた絵文字など（対にならないサロゲート）は PHP が JSON として読めず、1羽のために全羽の問い合わせが失敗する。置き換えて送る
     body = body.replace(/\\(\\|ud[89a-f][0-9a-f]{2})/g, (whole, what) => (what === '\\' ? whole : '\ufffd'));
-    const response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) });
+    let response;
+    try { response = await fetch('infer.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout?.(wait) }); }
+    catch (e) { e.unreachable = e.name !== 'TimeoutError'; throw e; }
     return response.json();
 }
 
-/** 問い合わせの失敗を画面の言葉にする。計算が打ち切られた・時間内に返らないのは、つながらないのとは別の理由 */
+/** 問い合わせの失敗を画面の言葉にする。計算が打ち切られた・時間内に返らない・サーバーが失敗を返したのは、つながらないのとは別の理由 */
 function askFailure(e) {
     const T = window.T || {};
-    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : T.server_unreachable;
+    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : e?.unreachable ? T.server_unreachable : T.server_failed;
 }
 
 /**

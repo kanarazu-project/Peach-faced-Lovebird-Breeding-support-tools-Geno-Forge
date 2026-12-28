@@ -149,3 +149,10 @@ C24	php-test: BirdRecord: reading a stored bird	血統書で、見た目と違�
 C16	php-test: One way to read a stored locus	記録の読みで、ハプロタイプより座位の欄を先にする
 C18	php-test: PairEvaluator: unknown parents that may be the same bird	不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない
 C18	php-test: PairEvaluator: unknown parents of ancestors, and the coefficient if they were one bird	先祖の不明な親の注意を、健康の区切りを越えない組にも出す
+C9	php-test: Family inference: one bird in two places is counted once	同じ個体の2か所目でも、親と事前分布を数える
+C9	php-test: Family inference: one bird in two places is counted once	同じ個体が2か所に居ても、遺伝子型をそろえない
+C19	php-test: Test pairings: the recommended number of chicks comes with the chance of seeing the mutation	試し交配で変異が出る確率を、出ない確率と取り違える
+C3	php-test: Health: rules that would apply if an unknown locus carried the mutation	「不明」の座位の健康の注意を、見た目で決まる座位にも出す
+C17	php-test: Breeding plan: how many pairs qualify, and which pairs have no recorded parents	繁殖計画の候補の総数を数えない
+C3	php-test: Imported files: values impossible for the sex, empty values, and internal options from outside	取り込みで、メスの伴性のスプリットを受け入れる
+C24	php-test: Certificate: a wild type that may stay hidden is not called confirmed	見た目に出ない個体がいる座位の野生型を「確定」とする

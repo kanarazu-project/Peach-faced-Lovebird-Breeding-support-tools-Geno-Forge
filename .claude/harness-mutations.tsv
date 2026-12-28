@@ -119,7 +119,7 @@ hm-pedigree-anchor	C23	bash scripts/browser-test --flow '祖先と親の名前'	
 hm-pedigree-delete	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	.forEach(([b, all]) => { b.pedigree = all; });	;	分かっていた祖父か父の名前が消える
 hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            $confidence	$recorded = GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex);\n            $confidence	血統書 デモ
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	const [alleles, confidence, source] = rows[locus];	const [, confidence, source] = rows[locus], alleles = '';	確定する遺伝子型
-hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
+hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, unregistered: true, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
 hm-cert-generations	C24	bash scripts/browser-test --index	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
 hm-colour-name-haplotype	C16	bash scripts/js-check	genetics.php	? null : AgapornisLoci::resolveColor($flat);	? null : AgapornisLoci::resolveColor(array_combine(array_keys($flat), array_map(fn($l) => GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex), array_keys($flat))));	色名 Fiona
 hm-ui-sex-keeps	C25	bash scripts/browser-test --index	app.js	        if (has(value)) el.value = value;\n	        if (false);\n	性別を変えると、選んだ羽色か
@@ -165,7 +165,7 @@ hm-ui-tab-gone	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (!n
 hm-ui-parent-sex	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (young.length && !await	if (false && !await	Timeout
 hm-ui-broken-store	C25	bash scripts/browser-test --flow '読めない'	birds.js	if (raw) this.keepBroken(this.STORAGE_KEY, raw);		読めない保存データを
 hm-ui-csv-date	C25	bash scripts/browser-test --flow '読めない'	birds.js	else if (b > 12) [mo, d] = [a, b];	else [mo, d] = [a, b];	生年月日の読み方
-hm-ui-import-diff	C25	bash scripts/browser-test --flow '読めない'	app.js	    if (result.changed) {	    if (false) {	Timeout
+hm-ui-import-diff	C25	bash scripts/browser-test --flow '読めない'	app.js	    for (let ask = result; ask.changed;) {	    for (let ask = {}; ask.changed;) {	Timeout
 hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	birds: [...demo, ...mine]	birds: [...demo]	デモに足した個体が消える
 hm-ui-work-tabs	C25	bash scripts/browser-test --flow 'デモに'	family.js	if (this._kept[mode] === now || (this	if ((this	作業を消す
 hm-ui-stale-result	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (result) checkCalcResult();	if (false) checkCalcResult();	前の結果だと分からない
@@ -211,8 +211,8 @@ hm-ui-form-names	C25	bash scripts/browser-test --flow '相の推定'	app.js	(b ?
 hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (button) button.disabled = true;		もう一度押せる
 hm-ui-records-private	C25	bash scripts/browser-test --flow '相の推定'	birds.js	bird: this._sent(i.bird) }))	bird: i.bird }))	記録の読み・取り込み・家系図の入力で、名前
 hm-ui-genotype-private	C25	bash scripts/browser-test --flow '相の推定'	family.js	bird: { sex: (prev || bird).sex,	bird: { ...prev, sex: (prev || bird).sex,	記録の読み・取り込み・家系図の入力で、名前
-hm-ui-form-unreachable	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { return; }	つながらないとき、編集画面が
-hm-ui-list-unreachable	C25	bash scripts/browser-test --flow '相の推定'	birds.js	if (!again) showToast(T.server_unreachable, 'error');		つながらないとき、一覧が
+hm-ui-form-unreachable	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(askFailure(e), 'error'); return; }	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { return; }	つながらないとき、編集画面が
+hm-ui-list-unreachable	C25	bash scripts/browser-test --flow '相の推定'	birds.js	if (!again) showToast(askFailure(e), 'error');		つながらないとき、一覧が
 hm-ui-view-redraw	C25	bash scripts/browser-test --flow '絞り込み'	birds.js	redraw.forEach(draw => draw());		定義に無い羽色の名前が届いても
 hm-ui-wait-open	C25	bash scripts/browser-test --flow '待つ間に触れない'	genodata.js	        document.body.appendChild(cover);	        cover.style.display = 'none'; document.body.appendChild(cover);	待つ間に、ほかの操作ができる
 hm-ui-csv-other-mode	C25	bash scripts/browser-test --flow '待つ間に触れない'	birds.js	if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ	if (false) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ	別の登録に入る
@@ -253,7 +253,7 @@ hm-ui-shared-ancestor	C18	bash scripts/browser-test --flow '言い切り'	app.js
 hm-ui-shared-ancestor-safe	C18	bash scripts/browser-test --flow '言い切り'	app.js	sharedParents.length || ancestorF != null ?	sharedParents.length ?	先祖の父が同じかもしれないことを言わないか、「安全」
 hm-ui-shared-ancestor-plan	C18	bash scripts/browser-test --flow '言い切り'	planner.js	if (multiGenPlan.ancestorF != null) html	if (false) html	計画が、先祖の父が同じ
 hm-ui-pedigree-odd	C25	bash scripts/browser-test --flow 'ありえない'	app.js	loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old)	loopError	黙って登録する
-hm-ui-import-newer	C25	bash scripts/browser-test --flow '控えの読み込みと'	app.js	+ (result.newer ?	+ (0 ?	新しいことが出ない
+hm-ui-import-newer	C25	bash scripts/browser-test --flow '控えの読み込みと'	app.js	+ (ask.newer ?	+ (0 ?	新しいことが出ない
 hm-ui-sex-restore	C25	bash scripts/browser-test --flow '性別の変更と'	app.js	else if (has((genotypeBySex[sex] || {})[id]) && !value) el.value	else if (false) el.value	.
 hm-ui-no-reason	C25	bash scripts/browser-test --flow '記号の見方'	index.php	<?php elseif ($rec !== null): ?>	<?php elseif (false): ?>	理由が出ない
 hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php	$percent(2 * $prob),	$percent($prob),	割合の分母が分からない
@@ -331,3 +331,10 @@ hm-scope-default	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ "$aut
 hm-scope-new-row	H23	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm x; printf 'exit 0\n' > scripts/js-check; printf 'aa\tH1\tgrep -q "Compact Core" CLAUDE.md\tCLAUDE.md\tCompact Core\tCompact\t-\nzz\tH1\tbash scripts/js-check\tCLAUDE.md\tCompact Core\tCompact\tNEVER\n' > .claude/harness-mutations.tsv; bash scripts/harness-mutation --since HEAD > out.txt 2>&1; grep -q 'NG.*zz' out.txt || { echo SINCE-OPEN; exit 1; }	scripts/harness-mutation	r[0] not in same or not	not	SINCE-OPEN
 hm-scope-app	H23	bash scripts/rule-lint	scripts/harness-mutation	'js-check', 'php-test'}	'js-check', 'php-test', 'doc-check'}	\[scope-harness-app\]
 hm-scope-reads	H23	bash scripts/rule-lint	scripts/ui-fuzz	const { chromium } = require('playwright');	const { chromium } = require('playwright'); require('fs').readFileSync('docs/ssot.md');	\[scope-reads-ui-fuzz\]
+hm-ui-window-mode	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	try { sessionStorage.setItem(this.MODE_KEY, this._currentMode); } catch (e) { /* 控えられなくても使える */ }		この窓のモードも替わる
+hm-ui-import-asked	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	changed.filter(id => agreed[id] === version(id))	changed	聞いたあとに直された個体か
+hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	const loops = this._breakLoops(imported.birds, ids);	const loops = [];	輪になる血統か
+hm-ui-csv-repeat	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (!row.id && faces.has(	if (false && faces.has(	同じ CSV の2回目で
+hm-ui-same-bird	C9	bash scripts/browser-test --flow '家系図の同じ'	family.js	...(dbId ? { individual: numbers.of(dbId) } : {})		同じ個体だと分かる番号を付けない
+hm-ui-server-failed	C25	bash scripts/browser-test --flow '家系図の同じ'	genodata.js	e?.unreachable ? T.server_unreachable : T.server_failed	T.server_unreachable	サーバーの失敗を「つながらない」と言う
+hm-ui-plan-more	C17	bash scripts/browser-test --flow '計画の候補'	planner.js	if (multiGenPlan.candidates > multiGenPlan.shown)	if (false)	候補の総数か

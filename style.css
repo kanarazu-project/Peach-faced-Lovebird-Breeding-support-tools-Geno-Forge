@@ -442,6 +442,14 @@ header {
     margin-bottom: var(--space-lg);
 }
 
+/* 文字を大きくしても、長い見出しを画面の外へ出さない */
+.card-header > div { min-width: 0; }
+.card-title,
+.card-subtitle {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+
 .card-icon {
     font-size: 2rem;
     line-height: 1;

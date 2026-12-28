@@ -49,6 +49,13 @@ function t_pf_fix(string $text, array $params = []): string {
 }
 
 $lang = getLang();
+// 時間かメモリの上限で計算が打ち切られたら、白い画面で終わらせず、理由と戻り道を出す（計算は、画面を書き始める前に行う）
+register_shutdown_function(function () use ($lang) {
+    if (!preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') || headers_sent()) return;
+    header('Content-Type: text/html; charset=utf-8');
+    header_remove('Content-Disposition');
+    echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p id="calcCut">⚠️ ' . htmlspecialchars(t('calc_too_long')) . '</p><p><a href="index.php?lang=' . $lang . '">←</a></p>';
+});
 // セキュリティ: langパラメータをホワイトリストで検証
 if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() が辞書の言語だけに絞った値
     setcookie('lang', $lang, [
@@ -237,6 +244,8 @@ if ($action === 'calculate') {
     if (!empty($result['omitted'])) {
         fputcsv($output, ['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '']);
     }
+    // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
+    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) fputcsv($output, ['', calcMessage($note, $lang), '', '', '', '', '']);
     fclose($output);
     exit;
 } elseif ($action === 'pathfind') {
@@ -1724,7 +1733,9 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     // 確定: 遺伝型、2通り: 候補を並べる、不明: "?"
     $displayGenotype = $isConfirmed ? htmlspecialchars($l['genotype'])
         : ($isNarrowed ? htmlspecialchars(implode(' / ', $alternatives)) : '?');
-    $confidenceLabel = $isConfirmed ? '✓ ' . t('confirmed') : ($isNarrowed ? t('two_possible') : t('unknown'));
+    // 見た目に出ない個体が報告されている座位の「変異なし」は、確定と書かない（血統書と同じ）
+    $mayHide = $isConfirmed && in_array($l['locusKey'], AgapornisLoci::NON_PENETRANCE_REPORTED, true) && $l['genotype'] === AgapornisLoci::wildGenotype($l['locusKey']);
+    $confidenceLabel = $mayHide ? t('cert_look') : ($isConfirmed ? '✓ ' . t('confirmed') : ($isNarrowed ? t('two_possible') : t('unknown')));
 ?>
 <div style="padding:0.5rem;margin:0.25rem 0;background:<?= $bgColor ?>;border-radius:4px;border-left:<?= $borderLeft ?>;">
     <strong style="color:<?= $isConfirmed ? '#4ecdc4' : '#a5b0bb' ?>;"><?= htmlspecialchars($l['locusName'] ?? $l['locusKey'] ?? '?') ?>:</strong>

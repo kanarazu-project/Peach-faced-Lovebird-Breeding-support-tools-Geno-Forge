@@ -94,6 +94,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ 確定（表現型）',
+    'cert_look' => '見た目では変異なし（出ない個体もいます）',
 ],
 
 // ============================================================
@@ -175,6 +176,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Confirmed (phenotype)',
+    'cert_look' => 'No sign of it (it may stay hidden)',
 ],
 
 // ============================================================
@@ -256,6 +258,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Bestätigt (Phänotyp)',
+    'cert_look' => 'Nicht sichtbar (kann verborgen bleiben)',
 ],
 
 // ============================================================
@@ -337,6 +340,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Confirmé (phénotype)',
+    'cert_look' => 'Non visible (peut rester caché)',
 ],
 
 // ============================================================
@@ -418,6 +422,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Confermato (fenotipo)',
+    'cert_look' => 'Non visibile (può restare nascosto)',
 ],
 
 // ============================================================
@@ -499,6 +504,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Confirmado (fenotipo)',
+    'cert_look' => 'No visible (puede quedar oculto)',
 ],
 
 // ============================================================
@@ -580,6 +586,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Terkonfirmasi (fenotipe)',
+    'cert_look' => 'Tidak terlihat (bisa tersembunyi)',
 ],
 
 // ============================================================
@@ -661,6 +668,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ ยืนยัน (ฟีโนไทป์)',
+    'cert_look' => 'ไม่เห็นลักษณะ (อาจซ่อนอยู่)',
 ],
 
 // ============================================================
@@ -701,6 +709,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Confirmado (fenótipo)',
+    'cert_look' => 'Não visível (pode ficar oculto)',
     'risk_critical' => 'Acasalamento proibido',
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
@@ -778,6 +787,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Bevestigd (fenotype)',
+    'cert_look' => 'Niet zichtbaar (kan verborgen blijven)',
     'risk_critical' => 'Paring verboden',
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
@@ -855,6 +865,7 @@ $guardian_translations = [
 
     // --- 確定/推定ステータス ---
     'confirmed_phenotype' => '✓ Nakumpirma (phenotype)',
+    'cert_look' => 'Hindi nakikita (maaaring nakatago)',
     'risk_critical' => 'Ipinagbabawal ang pagpapalahi',
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',

@@ -13,6 +13,13 @@ exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
+    ('同じ個体の2か所目でも、親と事前分布を数える', "if (isset($this->repeated[$pos])) return $this->locusCache[$key] = array_fill_keys(", "if (false) return $this->locusCache[$key] = array_fill_keys(", ['C9']),
+    ('同じ個体が2か所に居ても、遺伝子型をそろえない', "foreach ($places as $pos) $this->pinned[$pos] = $g;", "foreach ($places as $pos) unset($this->pinned[$pos]);", ['C9']),
+    ('試し交配で変異が出る確率を、出ない確率と取り違える', "100 * (1 - (1 - $share) ** $n)", "100 * (1 - $share) ** $n", ['C19']),
+    ('「不明」の座位の健康の注意を、見た目で決まる座位にも出す', "foreach (self::openLoci($bird) as $l) {", "foreach (array_keys(AgapornisLoci::LOCI) as $l) {", ['C3']),
+    ('繁殖計画の候補の総数を数えない', "                $this->candidates++;\n", "", ['C17']),
+    ('取り込みで、メスの伴性のスプリットを受け入れる', "$this->sex === 'female' ? count(array_unique($info['alleles'])) === 1 :", "$this->sex === 'female' ? true :", ['C3']),
+    ('見た目に出ない個体がいる座位の野生型を「確定」とする', "$rows[$l] = [$known, 90, 'look'];", "$rows[$l] = [$known, 100, 'phenotype'];", ['C24']),
     ('先祖の不明な親の注意を、健康の区切りを越えない組にも出す', "return $rank($most) > $rank($now) ? $most : null;", "return $most > $now ? $most : null;", ['C18']),
     ('不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない', "if ($p !== null && $q !== null && $p !== $q) return null;", "if ($p === null && $q !== null && $p !== $q) return null;", ['C18']),
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,", ['C6', 'C14']),

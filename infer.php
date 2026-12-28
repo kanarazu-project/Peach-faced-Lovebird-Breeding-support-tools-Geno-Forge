@@ -182,6 +182,7 @@ try {
         $birdData = [
             'fromDB' => !empty($bird['fromDB']),
             'sex' => $bird['sex'] ?? 'unknown',
+            'individual' => $bird['individual'] ?? '',   // 同じ個体が2か所に居るときの、その場かぎりの番号
             'name' => $bird['name'] ?? '',
             'phenotype' => $bird['phenotype'] ?? [],
             'genotype' => $bird['genotype'] ?? [],

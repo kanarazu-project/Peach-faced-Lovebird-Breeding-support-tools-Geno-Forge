@@ -1,5 +1,12 @@
 # 遺伝の計算の誤り（scripts/mutation-test の MUTANTS）を実際に当てた記録。手で書かない。bash scripts/mutation-test --pending が、足りない誤りだけを当てて書く。
 # 列: 誤りの名前<TAB>誤りの指紋（書き換える前と後）<TAB>NG を出した名指しの検査（1つ以上）…
+同じ個体の2か所目でも、親と事前分布を数える	e4efdad0c589	php-test: Family inference: one bird in two places is counted once
+同じ個体が2か所に居ても、遺伝子型をそろえない	01df69443c96	php-test: Family inference: one bird in two places is counted once
+試し交配で変異が出る確率を、出ない確率と取り違える	fd045c18f8d5	php-test: Test pairings: the recommended number of chicks comes with the chance of seeing the mutation
+「不明」の座位の健康の注意を、見た目で決まる座位にも出す	6ce64944ae6d	php-test: Health: rules that would apply if an unknown locus carried the mutation
+繁殖計画の候補の総数を数えない	ea49ac23af30	php-test: Breeding plan: how many pairs qualify, and which pairs have no recorded parents
+取り込みで、メスの伴性のスプリットを受け入れる	9b2041582442	php-test: Imported files: values impossible for the sex, empty values, and internal options from outside
+見た目に出ない個体がいる座位の野生型を「確定」とする	d865d7573878	php-test: Certificate: a wild type that may stay hidden is not called confirmed
 先祖の不明な親の注意を、健康の区切りを越えない組にも出す	443396e183c1	php-test: PairEvaluator: unknown parents of ancestors, and the coefficient if they were one bird
 不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない	79cea0807306	php-test: PairEvaluator: unknown parents of ancestors, and the coefficient if they were one bird	php-test: PairEvaluator: unknown parents that may be the same bird
 組換え率 cin–ino 3% → 5%	54132ea41e6d	php-test: BirdForm: the record made from the registration form	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	php-test: Full review of genetics.php: fixed defects stay fixed	php-test: Linkage phase: posterior from parents and offspring	php-test: Phase input	php-test: Recombination: the published rates	php-test: UI text: the genetic numbers in the dictionary match the calculator	ref-check: 12. 相の推定: 並べ方ごとの事後確率が参照計算と一致	ref-check: 1・7. 配偶子の分布が参照計算と一致	ref-check: 2・6. 子の遺伝子型の分布が参照計算と一致	ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致	ref-check: 前提: 隣り合う座位の組換え率

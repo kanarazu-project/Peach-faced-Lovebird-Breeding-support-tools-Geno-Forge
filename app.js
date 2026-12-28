@@ -259,7 +259,7 @@ function filterBirds() {
     const parentName = (bird, side) => {
         const id = bird.pedigree[side], sex = sexOf.get(id);
         const wrong = ['male', 'female'].includes(sex) && sex !== (side === 'sire' ? 'male' : 'female') ? '⚠️ ' + (sex === 'male' ? '♂ ' : '♀ ') : '';
-        return wrong + (bird[side]?.name || bird[side]?.code || id || '');
+        return wrong + (bird[side]?.name || bird[side]?.code ? birdTag(bird[side]) : id || '');   // 同じ名前の親が居ても、どちらか分かるように
     };
     listEl.innerHTML = birds.map(bird => {
         const id = escapeHtml(bird.id), name = escapeHtml(bird.name || bird.code || '');
@@ -304,7 +304,7 @@ async function openBirdForm(birdId = null) {
             if (screen !== formOpened) return;
             if (!bird) { birdGone(); return; }   // 待つ間に、別のタブで消された
             view = BirdDB.knownView(bird);
-            if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+            if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(askFailure(e), 'error'); return; }
         }
         if (screen !== formOpened) return;
     }
@@ -593,11 +593,11 @@ async function refreshPhaseFields() {
         }
     }
     const chosen = { ...phaseKept, ...phaseChoices() }, focused = container.contains(document.activeElement) && document.activeElement.dataset.group;
-    const name = l => (LOCI_MASTER[l]?.name || {})[LANG === 'ja' ? 'ja' : 'en'] || l, pct = p => (Math.round(p * 1000) / 10) + '%';
+    const name = l => (LOCI_MASTER[l]?.name || {})[LANG === 'ja' ? 'ja' : 'en'] || l;
     container.innerHTML = Object.entries(phases).map(([group, g]) => {
         const mine = group in chosen && (chosen[group] === null || g.labels.includes(chosen[group])), selected = mine ? chosen[group] : g.selected, e = g.estimate;
         const note = !e ? '' : !e.consistent ? t('phase_estimate_conflict') : !e.informative ? ''
-            : t(e.fixed ? 'phase_estimate_fixed' : 'phase_estimate') + ': ' + e.options.map(([label, p]) => `${label} ${pct(p)}`).join(' / ');
+            : t(e.fixed ? 'phase_estimate_fixed' : 'phase_estimate') + ': ' + e.options.map(([label, p]) => `${label} ${p}%`).join(' / ');
         return `<div class="form-group">
             <label class="form-label">${t('phase')}（${escapeHtml(g.loci.map(name).join('–'))}）</label>
             <select data-group="${group}"${mine ? ' data-chosen="1"' : ''}>
@@ -723,7 +723,7 @@ async function saveBird(event) {
     const asked = BirdDB.recordsFromForm([formRequest()]), unlock = lockInputs(document.getElementById('birdForm'));
     let record;
     try { [record] = await asked; }
-    catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+    catch (e) { showToast(askFailure(e), 'error'); return; }
     finally { savingBird = false; if (button) button.disabled = false; unlock(); }
     await confirmAnswered();
     if (screen !== formOpened) return;   // 待つ間に画面を閉じた・別の個体を開いた
@@ -803,7 +803,7 @@ async function showPedigree(birdId) {
     const drawn = node => (node ? [...(node.bird ? [node.bird] : []), ...drawn(node.sire), ...drawn(node.dam)] : []);
     const unread = !bird ? [] : [bird, ...drawn(BirdDB.getAncestors(birdId, 5)).filter(b => !b.observed?.baseColor)].filter(b => !BirdDB.knownView(b));
     if (unread.length) {
-        try { await whileAsking(BirdDB.views(unread)); } catch (e) { showToast(t('server_unreachable'), 'error'); return; }
+        try { await whileAsking(BirdDB.views(unread)); } catch (e) { showToast(askFailure(e), 'error'); return; }
         if (currentPedigreeBirdId !== birdId) return;   // 待つ間に別の個体を開いた・閉じた
     }
     const modal = document.getElementById('pedigreeModal');
@@ -893,7 +893,14 @@ async function importBirdDB(input) {
     let bytes, text;
     try { bytes = await reading; } catch (e) { showToast(t('import_invalid'), 'error'); return; }
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-    catch (e) { text = new TextDecoder(LANG === 'ja' ? 'shift_jis' : 'windows-1252').decode(bytes); }
+    catch (e) {
+        const encoding = { ja: 'shift_jis', th: 'windows-874' }[LANG] || 'windows-1252';
+        text = new TextDecoder(encoding).decode(bytes);
+        // 文字コードは当て推量なので、名前が正しく読めているかを見てもらう
+        const rows = BirdDB.parseCSV(text), at = rows[0].findIndex(h => /^\s*name\s*$/i.test(h) || h.trim().toLowerCase() === t('name').toLowerCase());
+        const first = /\.csv$/i.test(file.name) ? (rows[1] || [])[at < 0 ? 0 : at] : /"name"\s*:\s*"([^"]*)"/.exec(text)?.[1];
+        if (!await customConfirm(t('import_encoding').replace('{encoding}', encoding).replace('{name}', () => first || '—'))) return;
+    }
     // デモの控えを、自分の登録に黙って混ぜない（1羽ずつしか消せない）
     if (!/\.csv$/i.test(file.name) && BirdDB.getMode() === 'user') {
         let kept = null;
@@ -906,15 +913,15 @@ async function importBirdDB(input) {
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
     const added = result.count;
     let left = result.existing || 0, failed = '';
-    if (result.changed) {
-        if (await customConfirm(t('import_changed').replace('{n}', result.changed).replace('{names}', () => result.changedNames.slice(0, 5).join(', ') + (result.changed > 5 ? '…' : ''))
-            + (result.newer ? '\n' + t('import_newer').replace('{n}', result.newer) : ''))) {
-            const replaced = await whileAsking(BirdDB.importJSON(text, 'update'));
-            if (replaced.success) {
-                left -= result.changed;
-                showToast(t('import_replaced').replace('{n}', result.changed), 'success');
-            } else failed = t('error') + ': ' + replaced.error;   // 足した分は入っている。その知らせと一覧の更新は続ける
-        }
+    // 替えるのは、名前を見せて聞いた個体だけ。聞いている間に別の窓で直された個体は、もう一度聞く
+    for (let ask = result; ask.changed;) {
+        if (!await customConfirm(t('import_changed').replace('{n}', ask.changed).replace('{names}', () => ask.changedNames.slice(0, 5).join(', ') + (ask.changed > 5 ? '…' : ''))
+            + (ask.newer ? '\n' + t('import_newer').replace('{n}', ask.newer) : ''))) break;
+        const replaced = await whileAsking(BirdDB.importJSON(text, 'update', ask.versions));
+        if (!replaced.success) { failed = t('error') + ': ' + replaced.error; break; }   // 足した分は入っている。その知らせと一覧の更新は続ける
+        left -= replaced.replaced;
+        if (replaced.replaced) showToast(t('import_replaced').replace('{n}', replaced.replaced), 'success');
+        ask = replaced;
     }
     const rows = list => list.slice(0, 10).join(', ') + (list.length > 10 ? '…' : ''), skipped = result.skipped || [], badDates = result.badDates || [], badDarkness = result.badDarkness || [];
     const notes = failed ? [failed] : [];
@@ -922,10 +929,13 @@ async function importBirdDB(input) {
     if (badDarkness.length) notes.push(t('import_bad_darkness').replace('{n}', badDarkness.length).replace('{rows}', rows(badDarkness)));
     if (skipped.length) notes.push(t('import_skipped').replace('{n}', skipped.length).replace('{rows}', rows(skipped)));
     if (result.maps) notes.push(t('import_maps').replace('{n}', result.maps));
-    const unreadable = result.unreadable || [];
+    if (result.mapsFailed) notes.push(t('import_maps_failed').replace('{n}', result.mapsFailed));
+    const unreadable = result.unreadable || [], loops = result.loops || [], badBirths = result.badBirths || [];
+    if (loops.length) notes.push(t('import_loop').replace('{names}', () => rows(loops)));
+    if (badBirths.length) notes.push(t('import_bad_birth').replace('{names}', () => rows(badBirths)));
     if (unreadable.length) notes.push(t('import_unreadable').replace('{birds}', () => rows(unreadable)));
     if (badDates.length) notes.push(t('import_bad_dates').replace('{rows}', rows(badDates)));
-    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || skipped.length || badDates.length || badDarkness.length || unreadable.length ? 'error' : notes.length ? 'info' : 'success');
+    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || skipped.length || badDates.length || badDarkness.length || unreadable.length || loops.length || badBirths.length || result.mapsFailed ? 'error' : notes.length ? 'info' : 'success');
 }
 
 /** 表計算ソフトが式として読む値（= + - @ で始まる）の前に付ける印。読み込むときに外す（birds.js の importCSV） */
@@ -1152,9 +1162,9 @@ async function checkPairingHealth() {
     const turn = ++healthAsked, asked = [sireId, damId, BirdDB.getMode(), BirdDB._revision || 0].join();
     const current = () => turn === healthAsked && asked === [document.getElementById('healthSire').value, document.getElementById('healthDam').value, BirdDB.getMode(), BirdDB._revision || 0].join();
     resultEl.innerHTML = `<div class="loading">⏳ ${escapeHtml(T.calculating)}</div>`;
-    let evaluation, ic, unrecorded, sharedParents, ancestorF;
+    let evaluation, ic, unrecorded, sharedParents, ancestorF, ifUnknown;
     try {
-        ({ health: evaluation, f: ic, unrecorded, sharedParents, ancestorF } = await PairJudge.ask(sire, dam));
+        ({ health: evaluation, f: ic, unrecorded, sharedParents, ancestorF, ifUnknown } = await PairJudge.ask(sire, dam));
     } catch (e) {
         if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(askFailure(e))}</div>`;
         return;
@@ -1173,6 +1183,7 @@ async function checkPairingHealth() {
     if (sharedParents.length) html += `<div id="healthSharedParent" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('shared_parent_unknown'))}</div>`;
     if (ancestorF != null) html += `<div id="healthSharedAncestor" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(t('shared_ancestor_unknown').replace('{f}', (ancestorF * 100).toFixed(2)))}</div>`;
     
+    if (ifUnknown.length) html += `<div id="healthIfUnknown" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">❓ ${escapeHtml(t('health_if_unknown'))}: ${ifUnknown.map(x => escapeHtml(x.message)).join(' / ')}</div>`;
     if (evaluation.blocks && evaluation.blocks.length > 0) {
         html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + uiText('risk_critical') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
         evaluation.blocks.forEach(function(b) {
@@ -1255,6 +1266,8 @@ function setupCalcForms() {
         form.addEventListener('submit', changed);
         // 同じ条件をもう一度計算したら、その結果の親は、いまの版。ほかの結果の控えは残す（「戻る」で開き直したときに見比べる）
         form.addEventListener('submit', e => {
+            // つながっていないと分かっているときは送らない（ブラウザのエラーの画面に替わり、画面が消える）
+            if (navigator.onLine === false) { e.preventDefault(); e.stopImmediatePropagation(); showToast(t('server_unreachable'), 'error'); return; }
             if (e.defaultPrevented) return;   // 親を選んでいない
             const next = new URLSearchParams([...new FormData(form)].filter(([name]) => name !== 'lang')), kept = readSession(CALC_PARENTS);
             delete kept[next];
@@ -1269,7 +1282,7 @@ function setupCalcForms() {
     // 結果の見出し: DB から選んだ親は、登録の名前で出す
     document.querySelectorAll('#resultParents [data-bird]').forEach(el => {
         const bird = el.dataset.bird && BirdDB.getBird(el.dataset.bird);
-        if (bird) el.textContent = `${bird.name || bird.code} (${el.textContent})`;
+        if (bird) el.textContent = `${birdTag(bird)} (${el.textContent})`;
     });
     checkCalcResult();   // 開き直した結果が、もう古くなっているとき
     showCalcKinship();
