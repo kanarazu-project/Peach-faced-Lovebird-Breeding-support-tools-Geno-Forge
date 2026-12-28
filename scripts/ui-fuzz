@@ -253,7 +253,14 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
               else v = pick(opts);
               if (opts.includes(v)) { sel.value = v; sel.dispatchEvent(new Event('change')); }
             }
-            await saveBird({ preventDefault() {} });
+            // 保存の前の確認（親子の食い違い・同じ名前など）には、乱数で答える。答えないと、窓の前で待ち続ける
+            let saving = true; const saved = saveBird({ preventDefault() {} }).finally(() => { saving = false; });
+            for (let asked = 0; saving; await new Promise(r => setTimeout(r, 10))) {
+              const box = document.querySelector('.custom-confirm-overlay'); if (!box) continue;
+              if (++asked > 20) return { act, bad: '保存の確認が終わらない: ' + box.textContent.slice(0, 120) };
+              box.querySelector(rnd() < 0.7 ? '.btn-confirm-ok' : '.btn-confirm-cancel').click();
+            }
+            await saved;
             closeBirdForm && closeBirdForm();
           } else if (act === 'delete' && birds().length) {
             const b = pick(birds()), n = birds().length, deleting = deleteBird(b.id);

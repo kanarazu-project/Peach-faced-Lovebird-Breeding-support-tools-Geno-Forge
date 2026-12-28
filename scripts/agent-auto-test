@@ -9,7 +9,7 @@ cp "$root/README.md" "$root/CLAUDE.md" "$root/genetics.php" "$root/app.js" "$tmp
 cp "$root/.claude/pins.tsv" "$root/.claude/rule-lint.tsv" "$tmp/.claude/"; cp "$root/docs/ssot.md" "$tmp/docs/"; cp "$root/scripts/agent-check" "$tmp/scripts/"
 cd "$tmp" || exit 1
 all="$(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check | sort | tr '\n' ' ')"
-for s in $all; do printf 'echo %s >> .git/ran; [ ! -e .git/bad-%s ] || { echo "NG   stub"; exit 1; }\n' "$s" "$s" > "scripts/$s"; done
+for s in $all; do printf 'echo %s >> .git/ran; [ ! -e .git/bad-%s ] || { echo "NG   stub"; exit 1; }; echo "OK   stub"\n' "$s" "$s" > "scripts/$s"; done
 git init -q . && git config user.name t && git config user.email t@example.invalid && git config commit.gpgsign false && git config core.hooksPath /dev/null || exit 1
 commit() { git add -A && git commit -qm x; }
 rc=0
