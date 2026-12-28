@@ -392,3 +392,4 @@ hm-twin-register	C3	bash scripts/browser-test --flow '見た目で区別でき�
 hm-cert-colour-cut	C24	bash scripts/browser-test --flow '血統書の長い羽色名'	pedigree.js	.node-pheno { font-size: 9px; color: #4a5568; overflow-wrap: anywhere; }	.node-pheno { font-size: 9px; color: #4a5568; white-space: nowrap; overflow: hidden; }	枠で切れる
 hm-charset	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	header('Content-Type: text/html; charset=utf-8');   // サーバーの標準	header('Content-Type: text/html; charset=ISO-8859-1');   // サーバーの標準	文字コードを UTF-8 と言わない
 hm-functions-off	C25	bash scripts/browser-test --flow '悪意のある記録'	version.php	if (function_exists('ini_set')) ini_set	ini_set	途中で止まる
+hm-page-weight	C25	bash scripts/browser-test --flow '保存できない'	genetics.php	if ($solo === null) foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	$solo = []; foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	画面を作る計算が重い

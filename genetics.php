@@ -5376,13 +5376,17 @@ class PathFinder
             sort($a);
             return $a;
         };
-        $want = $mutants($locus, $genotype); $near = null;
-        foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+        // 変異のある座位が1つだけの色（座位 → 色のキー → 変異アレル）。色の表を読むのは1回だけ（目標ごとに読み直すと、画面を開くたびに0.4秒かかる）
+        static $solo = null;
+        if ($solo === null) foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
             $has = [];
             foreach ($def['genotype'] ?? [] as $l => $g) if ($m = $mutants($l, $g)) $has[$l] = $m;
-            if (array_keys($has) !== [$locus]) continue;
-            if ($has[$locus] === $want) return (string)$key;
-            if ($near === null && array_unique($has[$locus]) === array_unique($want)) $near = (string)$key;   // 完全優性は、1因子と2因子が同じ色
+            if (count($has) === 1) $solo[key($has)][$key] = current($has);
+        }
+        $want = $mutants($locus, $genotype); $near = null;
+        foreach ($solo[$locus] ?? [] as $key => $has) {
+            if ($has === $want) return (string)$key;
+            if ($near === null && array_unique($has) === array_unique($want)) $near = (string)$key;   // 完全優性は、1因子と2因子が同じ色
         }
         if ($near === null) throw new LogicException("no colour expresses only $locus $genotype");
         return $near;

@@ -1,6 +1,6 @@
 # 遺伝の計算の誤り（scripts/mutation-test の MUTANTS）を実際に当てた記録。手で書かない。bash scripts/mutation-test --pending が、足りない誤りだけを当てて書く。
 # 列: 誤りの名前<TAB>誤りの指紋（書き換える前と後）<TAB>NG を出した名指しの検査（1つ以上）…
-繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る	a293b7e8d15e	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	php-test: Tables that follow the locus list: founders of a plan, hens of an estimate, and the three rates on Z
+繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る	99c75f9be479	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	php-test: Tables that follow the locus list: founders of a plan, hens of an estimate, and the three rates on Z
 英語の色名に、ALBS 名を添えない	5abe9dbf6443	php-test: BirdRecord: old records, imported files	php-test: Colour names: every look of the basic palette has its own colour, and an English name shows the ALBS name
 見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する	570465a4b07d	php-test: Chicks that look alike: the record drafted from a result says "unknown" for dark and violet
 続けがけの世代数を、親に手で書いた世代数から数えない	1443c6cdd8b2	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too	php-test: PairEvaluator: runs that cross a generation boundary, and loci nobody recorded

@@ -13,7 +13,7 @@ exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
-    ('繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る', '            if ($has[$locus] === $want) return (string)$key;\n', '            if (array_unique($has[$locus]) === array_unique($want)) return (string)$key;\n', ['C11']),
+    ('繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る', '            if ($has === $want) return (string)$key;\n', '            if (array_unique($has) === array_unique($want)) return (string)$key;\n', ['C11']),
     ('英語の色名に、ALBS 名を添えない', '? "$en (ALBS: {$def[\'albs\']})" : $en;', '? $en : $en;', ['C12']),
     ('見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する', '            if ($mine === $first) return [$other, true];', '            if (false) return [$other, true];', ['C3']),
     ('続けがけの世代数を、親に手で書いた世代数から数えない', "1 + max($s['runs'][$key], $d['runs'][$key], $s['gen'], $d['gen'])", "1 + max($s['runs'][$key], $d['runs'][$key])", ['C18']),
