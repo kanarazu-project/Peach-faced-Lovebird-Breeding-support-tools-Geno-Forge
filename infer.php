@@ -15,6 +15,11 @@ header('X-Content-Type-Options: nosniff');   // 答えの中の入力を、HTML 
 header_remove('X-Powered-By');
 // 1回の計算は 30 秒まで（PHP の標準と同じ）。サーバーの設定が無制限でも、大きな入力1つで計算し続けさせない。短い設定は延ばさない
 if (($limit = (int)ini_get('max_execution_time')) === 0 || $limit > 30) ini_set('max_execution_time', '30');
+// 時間かメモリの上限で打ち切られたら、その理由を答える（黙って終わると、画面は「つながらない」と区別できない）
+register_shutdown_function(function () {
+    if (!preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') || headers_sent()) return;
+    echo json_encode(['success' => false, 'error' => 'calc_too_long']);   // 番号は PHP が 500 にする
+});
 
 // このアプリの画面からだけ使う。ほかのサイトを許す見出し（CORS）は出さない。
 // JSON の送信は、ほかのサイトのページからだとブラウザが先に許可を尋ね、許す見出しが無いので送られない。

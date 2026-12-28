@@ -319,13 +319,17 @@ async function runPlanner() {
     resultPanel.innerHTML = `<div class="empty-state"><p>⏳ ${escapeHtml(T.calculating)}</p></div>`;
     resultPanel.style.display = 'block';
     let multiGenPlan;
+    let cancelled = false;
     try {
-        multiGenPlan = await BreedingPlanner.planMultiGeneration(targetKey);
+        // ほかの画面を見ている間（言語の切り替えのあとの立て直しなど）は、窓で割り込まない
+        const job = BreedingPlanner.planMultiGeneration(targetKey);
+        multiGenPlan = await (resultPanel.offsetParent ? withHourglass(job) : job);
     } catch (e) {
-        multiGenPlan = { error: escapeHtml(T.server_unreachable) };
+        cancelled = e.message === 'cancelled';
+        multiGenPlan = { error: escapeHtml(askFailure(e)) };
     }
     if (asked !== plannerAsked) return;
-    if (stamp() !== before) { resultPanel.innerHTML = ''; resultPanel.style.display = 'none'; if (emptyPanel) emptyPanel.style.display = ''; return; }
+    if (cancelled || stamp() !== before) { resultPanel.innerHTML = ''; resultPanel.style.display = 'none'; if (emptyPanel) emptyPanel.style.display = ''; return; }
 
     if (multiGenPlan.error) {
         let errorHtml = `<div class="empty-state"><p>⚠️ ${multiGenPlan.error}</p>`;

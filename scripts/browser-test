@@ -188,13 +188,29 @@ const base = process.env.BASE, ng = [];
       // 待つ間に目標を替えたら前の計画は出さない。名前・コード・メモは送らない。つながらなければ、その旨を出す
       await at(p, 'planner'); const wait = await holdAnswers(p); wait.on = true;
       await p.selectOption('#plannerTarget', 'lutino'); await p.click('#planner .btn-primary'); await p.selectOption('#plannerTarget', 'aqua');
-      must(/計算中/.test(await p.innerText('#plannerResult')), '計画を待つ間、計算中と出ない');
+      must(/演算しています/.test(await p.innerText('#plannerResult')), '計画を待つ間、計算中と出ない');
       await wait.release(); const sent = wait.sent;
       must(!await p.isVisible('#plannerResult'), '計画を待つ間に目標を替えると、前の目標の計画が出る');
       const secret = await p.evaluate(() => BirdDB.getAllBirds().flatMap(b => [b.id, b.code, b.name, b.notes]).filter(Boolean));
       must(/"action":"plan"/.test(sent) && secret.length > 100 && !secret.some(x => sent.includes(JSON.stringify(x))) && !/"(name|code|notes)"/.test(sent), '繁殖計画で、名前・コード・メモ・内部の番号をサーバーへ送る');
-      await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort()); await p.click('#planner .btn-primary'); await p.waitForFunction(() => !/計算中/.test(document.getElementById('plannerResult').innerText));
-      must(/サーバーにつながりません/.test(await p.innerText('#plannerResult')), 'つながらないとき、繁殖計画が何も知らせない'); },
+      await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort()); await p.click('#planner .btn-primary'); await p.waitForFunction(() => !/演算しています/.test(document.getElementById('plannerResult').innerText));
+      must(/サーバーにつながりません/.test(await p.innerText('#plannerResult')), 'つながらないとき、繁殖計画が何も知らせない');
+      // 長い計算: 砂時計の窓が出て、秒が進む。窓の外に触れてもやめず、キャンセル・Esc でやめると、あとから届いた計画を出さない。答えが届けば閉じる
+      await p.unroute('**/infer.php'); const slow = await holdAnswers(p), glass = p.locator('.calc-dialog'), start = async () => { slow.on = true; await p.click('#planner .btn-primary'); await p.waitForSelector('.calc-dialog', { timeout: 10000 }).catch(() => must(false, '長い計算を待つ間、砂時計の窓が出ない')); };
+      await start(); must(/⏳/.test(await glass.innerText()) && /演算しています/.test(await glass.innerText()), '砂時計の窓が、計算中と言わない');
+      await p.waitForFunction(() => /[1-9]\d* ?秒/.test(document.querySelector('.calc-time')?.textContent), null, { timeout: 10000 }).catch(() => must(false, '砂時計の窓の秒が進まない'));
+      await p.mouse.click(5, 5); await p.keyboard.press('Enter'); must(await glass.count() === 1, '窓の外に触れるか Enter を押すと、計算をやめてしまう');
+      await p.click('.calc-dialog .btn-confirm-cancel'); must(!await glass.count() && !await p.isVisible('#plannerResult'), 'キャンセルしても、待つ画面が残る');
+      await slow.release(); must(!await p.isVisible('#plannerResult'), 'キャンセルした計画が、あとから出る');
+      await start(); await p.keyboard.press('Escape'); must(!await glass.count(), 'Esc で砂時計の窓をやめられない'); await slow.release();
+      await start(); await slow.release(); await p.waitForFunction(() => !document.querySelector('.calc-dialog')); must(await p.isVisible('#plannerResult') && !/演算しています/.test(await p.innerText('#plannerResult')), '答えが届いても、計画が出ない');
+      // 計算が打ち切られたときは、つながらないと言わない（計画・健康評価・推論）
+      const late = /時間内に終わりませんでした/; await p.unroute('**/infer.php');
+      const cut = r => (/"action":"(plan|pair)"|"target":/.test(r.request().postData()) ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"error":"calc_too_long"}' }) : r.continue()); await p.route('**/infer.php', cut);
+      await p.click('#planner .btn-primary'); await p.waitForFunction(() => /時間内|つながりません/.test(document.getElementById('plannerResult').innerText)); must(late.test(await p.innerText('#plannerResult')), '計算が打ち切られたのに、計画が別の理由を言う');
+      await at(p, 'health'); await p.selectOption('#healthSire', { index: 1 }); await p.selectOption('#healthDam', { index: 1 }); await p.click('#health .btn-primary'); await p.waitForSelector('#healthCheckResult .warning-box'); must(late.test(await p.innerText('#healthCheckResult')), '計算が打ち切られたのに、健康評価が別の理由を言う');
+      await at(p, 'family'); await p.evaluate(() => { const b = sex => ({ name: sex, sex, phenotype: { baseColor: 'green' }, genotype: {} }); Object.assign(FamilyMap.data, { sire: b('male'), dam: b('female') }); FamilyMap.renderUI(); });
+      await p.click('[data-position=sire] .target-select-btn'); await p.click('#inferBtn'); await p.waitForSelector('#inferenceResult .error'); must(late.test(await p.innerText('#inferenceResult')), '計算が打ち切られたのに、推論が別の理由を言う'); },
     '配合結果': async p => {
       await at(p, 'feasibility'); await p.click('input[name=f_mode][value=fromdb]'); await p.click('#feasibilityForm [type=submit]'); await p.waitForTimeout(100);
       must(!p.url().includes('calculate') && await p.locator('.toast-error').count(), '親を選んでいないのに計算する');

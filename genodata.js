@@ -133,6 +133,12 @@ async function askServer(body, wait = 20000) {
     return response.json();
 }
 
+/** 問い合わせの失敗を画面の言葉にする。計算が打ち切られた・時間内に返らないのは、つながらないのとは別の理由 */
+function askFailure(e) {
+    const T = window.T || {};
+    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : T.server_unreachable;
+}
+
 /**
  * 答えを待つ間、画面を触れないようにする（待つ間に消した・替えた個体へ、あとから書き込まない）。すぐ終わらなければ、待っていることを出す。
  * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（app.js の lockInputs）

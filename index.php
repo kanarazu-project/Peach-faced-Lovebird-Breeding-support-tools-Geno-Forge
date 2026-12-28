@@ -422,6 +422,13 @@ if ($action === 'calculate') {
         .custom-confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:center;z-index:10000}
         .custom-confirm-modal{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:1.5rem;max-width:90%;width:320px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5)}
         .custom-confirm-message{color:var(--text-primary);margin-bottom:1.5rem;line-height:1.5;white-space:pre-line}
+        .calc-dialog{text-align:center;outline:none}
+        .calc-dialog .custom-confirm-message{margin-bottom:.75rem;font-size:1.1rem}
+        .calc-dialog .custom-confirm-buttons{justify-content:center}
+        .calc-glass{font-size:3rem;line-height:1.2;animation:calcTurn 2.4s ease-in-out infinite}
+        .calc-time{margin:.5rem 0;color:#00e5ff;font-variant-numeric:tabular-nums}
+        .calc-hint{margin-bottom:1.25rem;font-size:.85rem;line-height:1.5;color:var(--text-secondary)}
+        @keyframes calcTurn{0%,60%{transform:rotate(0)}100%{transform:rotate(180deg)}}
         .custom-confirm-buttons{display:flex;gap:.75rem;justify-content:flex-end}
         .custom-confirm-buttons button{padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;cursor:pointer;border:none;transition:all .2s}
         .btn-confirm-ok{background:linear-gradient(135deg,#00e5ff,#00ffc8);color:#000}
@@ -488,6 +495,31 @@ if ($action === 'calculate') {
             ok.addEventListener('click', () => finish(true));
             return ok;
         });
+    }
+
+    /**
+     * 長い計算を待つ間、砂時計の窓を出す（すぐ終わる計算では出さない）。経過した秒を見せ、キャンセル・Esc・「戻る」でやめられる。
+     * 結果は job の答え。やめたら Error('cancelled')。サーバーの計算は止まらないが、答えは使わない
+     */
+    async function withHourglass(job) {
+        const since = performance.now(), seconds = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'unit', unit: 'second', unitDisplay: 'long' });
+        let close = null, clock = 0, wait = 0;
+        const cancel = new Promise((_, stop) => {
+            wait = setTimeout(() => {
+                if (document.querySelector('.custom-confirm-overlay')) return;
+                openDialog(T.calculating, 'calc-dialog', `<div class="calc-glass" aria-hidden="true">⏳</div><div class="calc-time" aria-hidden="true"></div><div class="calc-hint">${T.calc_wait}</div>`, '', 'cancelled', (overlay, finish) => {
+                    close = () => finish('done');
+                    const show = () => { overlay.querySelector('.calc-time').textContent = seconds.format(Math.floor((performance.now() - since) / 1000)); };
+                    show(); clock = setInterval(show, 1000);
+                    // 窓の外に触れただけでは、計算をやめない
+                    overlay.addEventListener('click', e => { if (e.target === overlay) e.stopImmediatePropagation(); }, true);
+                    // 押しっぱなしの Enter がキャンセルに当たらないよう、フォーカスは窓そのものに置く
+                    return Object.assign(overlay.firstElementChild, { tabIndex: -1 });
+                }).then(how => { if (how === 'cancelled') stop(new Error(how)); });
+            }, 300);
+        });
+        try { return await Promise.race([job, cancel]); }
+        finally { clearTimeout(wait); clearInterval(clock); close?.(); }
     }
 
     /** 1行の文字を聞く。結果は入力した文字か、取り消しなら null */

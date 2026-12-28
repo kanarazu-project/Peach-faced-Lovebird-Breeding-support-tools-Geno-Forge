@@ -201,7 +201,7 @@ hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.
 hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]
 hm-ui-csv-twice	C25	bash scripts/browser-test --flow '健康評価・推定'	index.php	    button.disabled = true;   // 待つ間に押しても	    // 待つ間に押しても	全件 CSV を何度も作る
 hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return 0.125;	\[js-health-numbers\]
-hm-ui-plan-stale	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	    if (stamp() !== before) {	    if (false) {	前の目標の計画が出る
+hm-ui-plan-stale	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	    if (cancelled || stamp() !== before) {	    if (false) {	前の目標の計画が出る
 hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ name: bird.name, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-js-calc-back	C13	bash scripts/rule-lint	planner.js	    /** 計画を立てられない理由の符号	    calculateTargetProbability(m, f) { return 0; },\n    /** 計画を立てられない理由の符号	\[js-no-genetic-calc\]
@@ -301,6 +301,14 @@ hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'interna
 hm-infer-open	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	header('Content-Type: application/json; charset=utf-8');	header('Content-Type: application/json; charset=utf-8'); header('Access-Control-Allow-Origin: *');	ほかのサイトの画面が、計算の答えを読める
 hm-infer-any-type	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	if (!preg_match('~^application/json	if (false && !preg_match('~^application/json	ほかのサイトからの問い合わせを、断らずに計算する
 hm-infer-no-limit	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	ini_set('max_execution_time', '30')	strval('30')	計算の時間に上限が無い
+hm-calc-no-dialog	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	resultPanel.offsetParent ? withHourglass(job) : job	job	砂時計の窓が出ない
+hm-calc-outside	C25	bash scripts/browser-test --flow '繁殖計画'	index.php	if (e.target === overlay) e.stopImmediatePropagation();		窓の外に触れる
+hm-calc-cancel	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	if (cancelled || stamp()	if (stamp()	待つ画面が残る
+hm-calc-reason	C25	bash scripts/browser-test --flow '繁殖計画'	genodata.js	 || e?.message === 'calc_too_long'		計画が別の理由を言う
+hm-calc-health-reason	C25	bash scripts/browser-test --flow '繁殖計画'	app.js	escapeHtml(askFailure(e))	escapeHtml(T.server_unreachable)	健康評価が別の理由を言う
+hm-calc-infer-reason	C25	bash scripts/browser-test --flow '繁殖計画'	family.js	if (result.error === 'calc_too_long')	if (false)	推論が別の理由を言う
+hm-infer-cut-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	Maximum execution time|		上限（time）で打ち切られた理由を答えない
+hm-infer-cut-memory	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	|Allowed memory size		上限（memory）で打ち切られた理由を答えない
 hm-safe-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	app.js	name = escapeHtml(bird.name || bird.code || '')	name = (bird.name || bird.code || '')	記録の文字が、画面の部品になる
 hm-safe-certificate	C25	bash scripts/browser-test --flow '悪意のある記録'	pedigree.js	['male', 'female'].includes(data.sex) ? data.sex : ''	data.sex || ''	記録の文字が、画面の部品になる（血統書）
 hm-safe-url	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	id="f_db_baseColor" value="<?= htmlspecialchars($_REQUEST['f_db_baseColor'] ?? '') ?>"	id="f_db_baseColor" value="<?= $_REQUEST['f_db_baseColor'] ?? '' ?>"	URL の文字が、画面の部品になる

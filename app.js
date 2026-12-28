@@ -1156,7 +1156,7 @@ async function checkPairingHealth() {
     try {
         ({ health: evaluation, f: ic, unrecorded, sharedParents } = await PairJudge.ask(sire, dam));
     } catch (e) {
-        if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(T.server_unreachable)}</div>`;
+        if (current()) resultEl.innerHTML = `<div class="warning-box">${escapeHtml(askFailure(e))}</div>`;
         return;
     }
     if (!current()) return;

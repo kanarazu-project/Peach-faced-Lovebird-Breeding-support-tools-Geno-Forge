@@ -1163,11 +1163,12 @@ const FamilyMap = {
         const asked = JSON.stringify(inferData), turn = this._inferSeq = (this._inferSeq || 0) + 1;
         document.getElementById('inferenceResult').innerHTML = `<div class="loading">🔬 ${T.inferring}...</div>`;
         const show = html => { document.getElementById('inferenceResult').innerHTML = html; };
-        let result = null;
+        let result = null, failure = null;
         try {
             result = await askServer(asked);
+            if (result.error === 'calc_too_long') { failure = new Error(result.error); result = null; throw failure; }
             if (!result.success) console.error('Inference error:', result.error);
-        } catch (e) { console.error('Inference failed:', e); }
+        } catch (e) { failure = e; console.error('Inference failed:', e); }
         if (turn !== this._inferSeq) return;   // もう一度押された: あとの問い合わせの答えを出す
         // 待つ間に対象か家系図が変わった: 前の対象の結果を、いまの対象の名前で出さない（以前は、メスの対象にオスの結果が出た）
         if (!this.canUseGeneticEstimation() || asked !== JSON.stringify({ target: this.targetPosition, birds: this.collectBirdsForInference() })) {
@@ -1175,7 +1176,7 @@ const FamilyMap = {
             return;
         }
         if (result && result.success) this.displayInferenceResult(result);
-        else show(`<div class="error">❌ ${escapeHtml(result ? T.inference_error : T.server_unreachable)}</div>`);
+        else show(`<div class="error">❌ ${escapeHtml(result ? T.inference_error : askFailure(failure))}</div>`);
         // 「推論実行」は画面の下にいつも出ているので、押した場所から結果まで動かす
         if (scroll) document.getElementById('inferenceResult').scrollIntoView({ block: 'start' });
     },

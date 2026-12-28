@@ -74,7 +74,7 @@ location ~ (^|/)(debug_test\.php|[^/]*\.(md|txt|tsv))$ { return 404; }
 
 **Where the data lives:** bird records and family maps stay in the visitor's browser (`localStorage`); the server stores nothing. The family inference and the breeding results send genotypes, sexes and colours to the server for calculation, without names or codes. Clearing the browser's data deletes the records, so export a JSON backup.
 
-**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to 30 seconds of calculation. Nginx example:
+**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to 30 seconds of calculation. If the time or memory limit stops it, the answer is 500 with `calc_too_long`, and the page says that the calculation did not finish in time (not that the server is unreachable). While a breeding plan takes long, an hourglass dialog shows the elapsed seconds and a cancel button; cancelling drops the answer, but the server still works until it finishes or reaches the limit. Nginx example:
 
 ```nginx
 # in http { }
@@ -161,28 +161,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 29,959 lines)
+### File List (18 files, 30,007 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 7,616 | Genetics calculation engine (SSOT) |
 | style.css | 2,912 | All styles |
 | debug_test.php | 5,697 | Debug test suite |
-| index.php | 1,801 | Main UI + JS constant injection |
+| index.php | 1,833 | Main UI + JS constant injection |
 | birds.js | 2,263 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,715 | PathFinder i18n (11 languages) |
-| planner.js | 500 | Breeding planner + linkage evaluation |
+| planner.js | 504 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,083 | README i18n (11 languages) |
-| family.js | 1,508 | Family tree UI + Auto Populate |
+| family.js | 1,509 | Family tree UI + Auto Populate |
 | lang_guardian.php | 897 | Guardian i18n (11 languages) |
 | app.js | 1,380 | Main application logic |
 | pedigree.js | 440 | Pedigree chart rendering |
 | guardian.js | 145 | Asks the server about a pair and words the answer |
 | readme.php | 384 | README page |
-| infer.php | 216 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 221 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 8 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 157 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 163 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
