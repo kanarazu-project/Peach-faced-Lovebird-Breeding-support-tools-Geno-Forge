@@ -403,3 +403,12 @@ hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	plann
 hm-plan-unknown	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	cautions: unsure ? [...cautions, unsure] : cautions,	cautions,	計画が注意なしで勧める
 hm-plan-best-unrecorded	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	&& !cautioned && !p.unrecorded &&	&& !cautioned &&	血縁の記録が無い組を「最適」
 hm-plan-only-related	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	if (multiGenPlan.onlyRelated) html	if (false) html	間に1世代をはさむ計画だと言わない
+hm-import-ignored	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	app.js	if (result.ignored?.length) notes.push(	if (false) notes.push(	書き誤りを、黙って捨てる
+hm-import-columns	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	app.js	if (result.ignoredColumns?.length) notes.push(	if (false) notes.push(	CSV の読まない列
+hm-import-clash	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	birds.js	if (answers[i].clash) clashing.push(birdTag(bird));		羽色と遺伝子型の食い違いを言わない
+hm-import-number	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	birds.js	if (!updating && Object.keys(used).length) currentData.settings	if (false) currentData.settings	使ったコードの番号を捨てる
+hm-import-sex	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	birds.js	swap.forEach(id => { if (old.get(id).sex !== incoming.get(id).sex)	swap.forEach(id => { if (false)	父の欄に残る
+hm-plan-unsexed	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	planner.js	if (multiGenPlan.unsexed) html +=	if (false) html +=	黙って計画から外す
+hm-pair-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	app.js	    if (!pair) {   // 黙っていると、注意の無い組に見える	    if (!pair) { return;	配合結果の血縁の確認に失敗しても
+hm-trio-silent	C25	bash scripts/browser-test --flow '確かめられなかったこと'	family.js	            this._conflictKey = '';\n            const el	            this._conflictKey = ''; return;\n            const el	家系図の親子の照合に失敗しても
+hm-mode-broken	C25	bash scripts/browser-test --flow '確かめられなかったこと'	birds.js	if (this.brokenKeys.length && typeof warnBroken === 'function') warnBroken();		開き直すまで言わない

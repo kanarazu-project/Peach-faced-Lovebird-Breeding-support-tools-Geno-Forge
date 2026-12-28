@@ -5794,6 +5794,12 @@ if ($runTests) {
                 && $named('Green split aqua') === ' black none' && $named('aqua df') === ' black none' && $named('pale-headed') === 'paleheaded_green black none',
             '不明のダークの濃さは申告なしに' => $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'none' && $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'df']])['observed']['darkness'] === 'none' && $mig([$uk => ['ino']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'sf' && $mig([$uk => ['dark']], 'male', ['observed' => ['darkness' => 'unknown']])['observed']['darkness'] === 'unknown',
             '取り込み: 読めない値は不明に' => $junk['unreadable'] === ['parblue: zz', 'violet: …', 'edged: true', 'ino: QQ'],
+            '取り込み: 羽色と遺伝子型の食い違いを言う' => (function () use ($uk) {
+                $clash = fn(string $colour, array $g, string $sex = 'male', string $do = 'import') => !empty(BirdRecord::answer(['do' => $do, 'bird' => ['sex' => $sex, 'genotype' => $g, 'observed' => ['baseColor' => $colour]]])['clash']);
+                return [$clash('green', ['parblue' => 'aqaq']), $clash('aqua', ['parblue' => 'aqaq']), $clash('green', ['parblue' => 'aq+']), $clash('green', ['parblue' => 'aqaq', $uk => ['parblue']]), $clash('green', []), $clash('', ['parblue' => 'aqaq']),
+                    $clash('green', ['parblue' => 'aqaq'], 'unknown'), $clash('green', ['parblue' => 'aqaq'], 'male', 'view'), $clash('green', ['ino' => 'inoW'], 'female'), $clash('green', ['parblue' => 'zz']), $clash('green', ['dark' => 'DD', 'parblue' => 'zz'])]
+                    === [true, false, false, false, false, false, false, false, true, false, true];
+            })(),
             '取り込み: 2本目だけのハプロタイプ' => $imp(['Z_linked' => ['Z1' => null, 'Z2' => ['ino' => 'QQ']]])['unreadable'] === ['ino: QQ'],
             '取り込み: 不明の一覧（片方のアレルしか無い座位も）' => array_values(array_intersect($loci, $junk['record']['genotype'][$uk])) === $loci && $junk['record']['genotype']['parblue'] === '++' && $junk['view']['recorded']['opaline'] === '',
             '取り込み: 読める記録に一覧を足さない・長い値は切る' => !isset($imp(['parblue' => 'aq+'])['record']['genotype'][$uk]) && $imp(['parblue' => 'aq+'])['unreadable'] === [] && $imp(['parblue' => str_repeat('あ', 30)])['unreadable'] === ['parblue: ' . str_repeat('あ', 20)] && $imp(['ino' => '?', $uk => ['dark']], 'female')['record']['genotype'][$uk] === ['dark', 'ino'] && $imp(['ino' => '?'], 'female')['record']['genotype']['ino'] === '+W',

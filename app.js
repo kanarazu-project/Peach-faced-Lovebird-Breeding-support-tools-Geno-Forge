@@ -1088,6 +1088,12 @@ async function importBirdDB(input) {
     if (result.repeated?.length) notes.push(t('import_repeated').replace('{names}', () => rows(result.repeated)));
     const doubled = sameCodes().filter(c => !codesBefore.includes(c));
     if (doubled.length) notes.push(t('import_same_code').replace('{codes}', () => rows(doubled)));
+    if (result.sameIds?.length) notes.push(t('import_csv_same_id').replace('{rows}', rows(result.sameIds)));
+    if (result.ignoredColumns?.length) notes.push(t('import_ignored_columns').replace('{columns}', () => rows(result.ignoredColumns)));
+    if (result.badEyes?.length) notes.push(t('import_bad_eye').replace('{rows}', rows(result.badEyes)));
+    if (result.ignored?.length) notes.push(t('import_ignored').replace('{birds}', () => rows(result.ignored)));
+    if (result.clashing?.length) notes.push(t('import_colour_mismatch').replace('{birds}', () => rows(result.clashing)));
+    const unused = ['sameIds', 'ignoredColumns', 'badEyes', 'ignored', 'clashing'].some(k => result[k]?.length);
     if (badDarkness.length) notes.push(t('import_bad_darkness').replace('{n}', badDarkness.length).replace('{rows}', rows(badDarkness)));
     if (skipped.length) notes.push(t('import_skipped').replace('{n}', skipped.length).replace('{rows}', rows(skipped)));
     if (result.maps) notes.push(t('import_maps').replace('{n}', result.maps));
@@ -1101,7 +1107,7 @@ async function importBirdDB(input) {
     if (badBirths.length) notes.push(t('import_bad_birth').replace('{names}', () => rows(badBirths)));
     if (unreadable.length) notes.push(t('import_unreadable').replace('{birds}', () => rows(unreadable)));
     if (badDates.length) notes.push(t('import_bad_dates').replace('{rows}', rows(badDates)));
-    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || wrong || skipped.length || badDates.length || badDarkness.length || unreadable.length || loops.length || badBirths.length || result.mapsFailed || result.mapsUnread || result.mapsStrange || later.length || result.repeated?.length || doubled.length ? 'error' : notes.length ? 'info' : 'success');
+    showToast([`${added} ${t('imported_count')}`, ...notes].join('\n'), failed || wrong || unused || skipped.length || badDates.length || badDarkness.length || unreadable.length || loops.length || badBirths.length || result.mapsFailed || result.mapsUnread || result.mapsStrange || later.length || result.repeated?.length || doubled.length ? 'error' : notes.length ? 'info' : 'success');
 }
 
 /**
@@ -1480,17 +1486,32 @@ function setupCalcForms() {
     showCalcKinship();
 }
 
+/** 読めなかった保存データ: 元の中身を残したことを、1つにつき1度だけ知らせる（開いたときと、モードを替えたとき） */
+const brokenTold = new Set();
+function warnBroken() {
+    const fresh = BirdDB.brokenKeys.filter(k => !brokenTold.has(k));
+    if (!fresh.length) return;
+    fresh.forEach(k => brokenTold.add(k));
+    showToast(t('storage_broken').replace('{key}', fresh.join(', ')), 'error');
+}
+
 /** 配合結果: 登録した2羽の組なら、近い血縁・健康の規則に掛かる組だと、子の割合の上で知らせる（以前は、全兄弟でもふつうの結果に見えた） */
 let kinshipAsked = 0;
 async function showCalcKinship() {
     const [sire, dam] = [...document.querySelectorAll('#resultParents [data-bird]')].map(el => el.dataset.bird && BirdDB.getBird(el.dataset.bird));
     const asked = ++kinshipAsked;
     if (!sire || !dam) { document.getElementById('calcKinship')?.remove(); return; }
-    let pair;
-    try { pair = await PairJudge.ask(sire, dam); } catch (e) { pair = null; }   // 知らせだけなので、つながらなければ出さない（健康評価の画面で確かめられる）
+    let pair, failed;
+    try { pair = await PairJudge.ask(sire, dam); } catch (e) { failed = e; }
     if (asked !== kinshipAsked) return;   // あとから聞いた分がある
     document.getElementById('calcKinship')?.remove();
-    if (!pair) return;
+    if (!pair) {   // 黙っていると、注意の無い組に見える
+        const note = document.createElement('div');
+        note.id = 'calcKinship'; note.className = 'warning-box'; note.setAttribute('role', 'status');
+        note.textContent = '❓ ' + t('pair_unchecked').replace('{reason}', () => askFailure(failed));
+        document.getElementById('resultParents').after(note);
+        return;
+    }
     const h = pair.health, items = [...h.blocks, ...h.warnings, ...h.risks], unsure = PairJudge.unsureText(pair);
     if (!items.length && !unsure) return;
     const box = document.createElement('div');
@@ -1576,7 +1597,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (locked) blocked.textContent = '⚠️ ' + t(locked);
     blocked.hidden = !locked && BirdDB.canStore();
     // 読めなかった保存データ: 元の中身を残したことを知らせる
-    if (BirdDB.brokenKeys.length) showToast(t('storage_broken').replace('{key}', BirdDB.brokenKeys.join(', ')), 'error');
+    if (BirdDB.brokenKeys.length) warnBroken();
     
     // 健康評価: 父・母を選び直したら、前の組の結果は消す
     ['healthSire', 'healthDam'].forEach(id => document.getElementById(id)?.addEventListener('change', () => { document.getElementById('healthCheckResult').innerHTML = ''; }));

@@ -386,13 +386,15 @@ const FamilyMap = {
                 // 子は現在セットされているものを優先（ユーザーが複数セットしている場合）
                 // その後ろに、登録済みの兄弟を足す（以前は探しておいて捨てていた。子は上限まで）
                 const placed = new Set(currentOffspring.map(b => b && (b.dbId || b.id)));
-                this.data.offspring = [...currentOffspring, ...(found || []).filter(b => !placed.has(b.dbId))].slice(0, Math.max(currentOffspring.length, (GenoData.data() || {}).maxOffspring));
+                const max = (GenoData.data() || {}).maxOffspring, all = [...currentOffspring, ...(found || []).filter(b => !placed.has(b.dbId))];
+                this.data.offspring = all.slice(0, Math.max(currentOffspring.length, max));
+                const cut = all.length - this.data.offspring.length;
                 if (!this.data.name) this.data.name = '';
                 this.targetPosition = null;
                 console.log(`[FamilyMap] Auto-populated pedigree from bird: ${birdId}`);
                 this.renderUI();
                 if (typeof showToast !== 'undefined') {
-                    showToast(fmT('auto_populate_success'), 'success');
+                    showToast(fmT('auto_populate_success') + (cut ? '\n' + T.fmap_children_cut.replace('{n}', cut).replace('{max}', max) : ''), cut ? 'info' : 'success');
                 }
             } else {
                 showToast(fmT('auto_populate_no_pedigree'), 'error');
@@ -1403,12 +1405,12 @@ const FamilyMap = {
             const birds = imported && typeof imported === 'object' ? [...GenoData.ancestors().map(k => imported[k]), ...(Array.isArray(imported.offspring) ? imported.offspring : [])].filter(b => b && typeof b === 'object') : [];
             birds.forEach(b => { delete b.position; if (typeof b.name === 'number') b.name = String(b.name); });
             const told = text => Object.assign(new Error(text), { told: true });   // 利用者に見せる文。ほかの失敗（プログラムの英語）は、そのまま出さない
+            const maxOffspring = GenoData.data().maxOffspring;
+            if (Array.isArray(imported?.offspring) && imported.offspring.length > maxOffspring) throw told(fmT('max_children').replace('{n}', maxOffspring));
             if (!birds.length || !this.isReadable(imported)) throw told(T.import_invalid);
             // 知らない座位名・羽色は、捨てて計算すると野生型と読まれるので、読まずに、どの個体の何かを言う
             const strange = this.strangeBirds(imported);
             if (strange.length) throw told(T.import_unreadable.replace('{birds}', () => strange.slice(0, 5).join(', ')));
-            const maxOffspring = GenoData.data().maxOffspring;
-            if ((imported.offspring || []).length > maxOffspring) throw told(fmT('max_children').replace('{n}', maxOffspring));
             if (!await this._mayReplace()) return;
 
             // データをマージ（位置情報を復元）
@@ -1437,7 +1439,7 @@ const FamilyMap = {
             return isText(b.name) && isRecord(look) && ['baseColor', 'eyeColor', 'darkness'].every(k => isText(look[k])) && (!b.genotype || isRecord(b.genotype))
                 && (b.sex === undefined || b.sex === null || ['male', 'female', 'unknown', ''].includes(b.sex));
         };
-        if (!isRecord(map) || (map.offspring && !Array.isArray(map.offspring))) return false;
+        if (!isRecord(map) || (map.offspring && (!Array.isArray(map.offspring) || map.offspring.length > GenoData.data().maxOffspring))) return false;
         return [...GenoData.ancestors().map(k => map[k]).filter(Boolean), ...(map.offspring || [])].every(isBird);
     },
 
@@ -1446,10 +1448,13 @@ const FamilyMap = {
         return [...GenoData.ancestors().map(k => map[k]), ...(map.offspring || [])].filter(Boolean).map((b, i) => [b.name || `#${i + 1}`, this._strangeWords(b)]).filter(([, w]) => w.length).map(([n, w]) => `${n} (${w.join(', ')})`);
     },
 
-    /** 個体の記録にある、正本に無い座位名・羽色のキー（つづりの誤り）。あってよい欄の名前は、index.php が注入する RECORD_FIELDS */
+    /** 個体の記録にある、正本に無い座位名・遺伝子型・羽色・目の色・濃さ（つづりの誤り）。あってよい欄の名前は、index.php が注入する RECORD_FIELDS */
     _strangeWords(b) {
         const colour = typeof b.phenotype === 'object' ? b.phenotype?.baseColor : LABEL_TO_KEY[b.phenotype] || b.phenotype;
-        return [...Object.keys(b.genotype || {}).filter(k => !RECORD_FIELDS.includes(k)), ...(colour && !COLOR_MASTER[colour] && colour !== b.colourName ? [colour] : [])];   // colourName と同じなら、登録の個体の独自の名前（mapBird がそのまま入れる）
+        const { loci, eyes } = GenoData.data(), look = typeof b.phenotype === 'object' && b.phenotype || {}, filled = v => v !== null && v !== undefined && v !== '';
+        const values = Object.entries(b.genotype || {}).filter(([k, v]) => loci[k] && filled(v) && !['unknown', '?'].includes(v) && !(typeof v === 'string' && Object.prototype.hasOwnProperty.call(loci[k].genotypes, v))).map(([k, v]) => `${k}: ${String(v).slice(0, 20)}`);
+        const looks = [...(filled(look.eyeColor) && !eyes.includes(look.eyeColor) ? [`eyeColor: ${look.eyeColor.slice(0, 20)}`] : []), ...(filled(look.darkness) && !['none', 'sf', 'df', 'unknown'].includes(look.darkness) ? [`darkness: ${look.darkness.slice(0, 20)}`] : [])];
+        return [...Object.keys(b.genotype || {}).filter(k => !RECORD_FIELDS.includes(k)), ...values, ...looks, ...(colour && !COLOR_MASTER[colour] && colour !== b.colourName ? [colour] : [])];   // colourName と同じなら、登録の個体の独自の名前（mapBird がそのまま入れる）
     },
 
     /**
@@ -1564,7 +1569,13 @@ const FamilyMap = {
         if (key === this._conflictKey) return show();
         this._conflictKey = key; this._conflictTexts = [];
         let texts = [];
-        try { texts = await this._contradictions(trios, at); } catch (e) { if (this._conflictKey === key) this._conflictKey = ''; return; }   // つながらなければ、次に描くときに聞き直す
+        try { texts = await this._contradictions(trios, at); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
+            if (this._conflictKey !== key) return;
+            this._conflictKey = '';
+            const el = document.getElementById('fmapConflicts');
+            if (el) el.innerHTML = `<div class="warning-box">❓ ${escapeHtml(T.trio_unchecked.replace('{reason}', () => askFailure(e)))}</div>`;
+            return;
+        }
         if (this._conflictKey !== key) return;
         this._conflictTexts = texts;
         show();

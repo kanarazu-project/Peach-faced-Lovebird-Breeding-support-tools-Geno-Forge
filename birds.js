@@ -60,6 +60,7 @@ const BirdDB = {
         this.updateModeUI();
         this._modeListeners.forEach(l => l.enter());
         this._announce();
+        if (this.brokenKeys.length && typeof warnBroken === 'function') warnBroken();   // 替えた先の保存データが読めなかった
         if (!this._needsServer()) return;
         // デモの作成を待つ。待つ間に別のモードへ替わったら、そちらに任せる
         await (this.ready = this._prepare());
@@ -2274,6 +2275,47 @@ const BirdDB = {
                 inbreedingGen: Math.max(0, Math.floor(Number(g.inbreedingGen)) || 0), pedigree: Object.fromEntries(Object.keys(this.createEmptyPedigree()).map(k => [k, word(g.pedigree[k]) || null])) } : {}) }));
     },
 
+    /** 個体の記録にあってよい欄（書き出したファイル・見本・前の版の控えの欄） */
+    RECORD_KEYS: ['id', 'name', 'code', 'sex', 'birthDate', 'sire', 'dam', 'pedigree', 'observed', 'phenotype', 'genotype', 'lineage', 'inbreedingGen', 'notes', 'status', 'fromParents', 'createdAt', 'updatedAt', 'relink', 'links'],
+
+    /**
+     * 取り込む個体の、読み取れずに使わない欄（欄の名前や値の書き誤り）。黙って捨てると、血縁や「もう居ない」の印が消えたまま計算に使われる。
+     * 状態の大文字・小文字と、数字で書いた世代数は、ここでそろえて使う
+     */
+    _unusedFields(b) {
+        const out = [], short = v => String(typeof v === 'object' ? '…' : v).slice(0, 20), filled = v => v !== null && v !== undefined && v !== '';
+        const extra = (o, allowed, at) => Object.keys(o || {}).filter(k => !allowed.includes(k) && filled(o[k])).forEach(k => out.push(`${at}${k.slice(0, 20)}`));
+        extra(b, this.RECORD_KEYS, '');
+        if (filled(b.pedigree)) {
+            if (typeof b.pedigree !== 'object' || Array.isArray(b.pedigree)) { out.push('pedigree'); delete b.pedigree; }
+            else extra(b.pedigree, Object.keys(this.createEmptyPedigree()), 'pedigree.');
+        }
+        if (b.observed) {
+            const eye = b.observed.eyeColor;
+            extra(b.observed, ['baseColor', 'eyeColor', 'darkness', 'source'], 'observed.');
+            if (filled(eye) && !GenoData.data().eyes.includes(eye)) { out.push(`eyeColor: ${short(eye)}`); delete b.observed.eyeColor; }
+            if (filled(b.observed.darkness)) {
+                const read = this._darknessWord(b.observed.darkness);
+                if (read === null) { out.push(`darkness: ${short(b.observed.darkness)}`); b.observed.darkness = 'none'; } else b.observed.darkness = read;
+            }
+        }
+        if (filled(b.status)) {
+            const status = this.nameKey(short(b.status));
+            if (this.STATUSES.includes(status)) b.status = status; else out.push(`status: ${short(b.status)}`);
+        }
+        if (filled(b.inbreedingGen)) {
+            const gen = typeof b.inbreedingGen === 'object' ? NaN : Number(b.inbreedingGen);
+            if (Number.isInteger(gen) && Math.max(gen, 0) === gen) b.inbreedingGen = gen; else { out.push(`inbreedingGen: ${short(b.inbreedingGen)}`); delete b.inbreedingGen; }
+        }
+        return out;
+    },
+
+    /** 濃さ欄の言葉（none・sf・df）。大文字・全角でも読む。読めなければ null */
+    _darknessWord(value) {
+        const word = this.nameKey(value);
+        return word === '' ? 'none' : ['none', 'sf', 'df'].includes(word) ? word : null;
+    },
+
     /**
      * JSON の個体を足す。登録済みで中身の違う個体は、数と版（versions: 番号 → 聞いたときの updatedAt）を返すだけで替えない。
      * mode 'update' は、利用者に聞いた個体（agreed = 前の答えの versions）だけを替える。聞いたあとに別の窓で直されたものは替えずに、もう一度 changed に数える
@@ -2293,8 +2335,10 @@ const BirdDB = {
             // ID は文字列にそろえる（数字のままだと、画面から渡る ID と一致せず、編集も削除もできない）。同じファイルの中の重複は、先のものだけ読む
             const text = v => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? v : String(v)), inFile = new Set();
             const badBirths = [], laterBirths = [];
-            const repeated = [];
+            const repeated = [], ignored = [];
             imported.birds = imported.birds.filter(b => {
+                const unused = this._unusedFields(b);
+                if (unused.length) ignored.push(`${b.name || b.code || b.id || '?'} (${unused.join(', ')})`);
                 b.id = text(b.id) || this.generateId();
                 words.forEach(k => { if (typeof b[k] === 'number' || typeof b[k] === 'boolean') b[k] = String(b[k]); });   // 数字の名前は検索で落ちる
                 if (b.observed?.baseColor) b.observed.baseColor = String(b.observed.baseColor);
@@ -2318,8 +2362,8 @@ const BirdDB = {
             try { answers = await this._askRecords([...imported.birds.map(bird => ({ do: 'import', bird: this._shape(bird) })), ...known.map(bird => ({ do: 'import', bird })), ...whole.map(bird => ({ do: 'import', bird }))]); }
             catch (e) { return { success: false, error: askFailure(e) }; }
             if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった
-            const unreadable = [];
-            imported.birds.forEach((bird, i) => { this._take(bird, answers[i]); if (answers[i].unreadable.length) unreadable.push(`${bird.name} (${answers[i].unreadable.join(', ')})`); });
+            const unreadable = [], clashing = [];
+            imported.birds.forEach((bird, i) => { this._take(bird, answers[i]); if (answers[i].clash) clashing.push(birdTag(bird)); if (answers[i].unreadable.length) unreadable.push(`${bird.name} (${answers[i].unreadable.join(', ')})`); });
             const registered = new Map(known.map((b, i) => [b.id, this._take(b, answers[imported.birds.length + i])]));
             const currentData = this.load() || { birds: [], breedingResults: [], version: this.VERSION };
 
@@ -2332,7 +2376,7 @@ const BirdDB = {
             if (mode === 'replace') {
                 imported.version = this.VERSION;
                 this.save(imported);
-                return { success: true, count: imported.birds.length, mode: 'replace', repeated, unreadable, loops, badBirths, laterBirths };
+                return { success: true, count: imported.birds.length, mode: 'replace', repeated, ignored, clashing, unreadable, loops, badBirths, laterBirths };
             } else {
                 const existingIds = new Set(currentData.birds.map(b => b.id));
                 const updating = mode === 'update', newBirds = updating ? [] : imported.birds.filter(b => !existingIds.has(b.id));
@@ -2345,9 +2389,13 @@ const BirdDB = {
                 const swap = new Set(updating ? changed.filter(id => agreed[id] === version(id)) : []), open = changed.filter(id => !swap.has(id)), newer = open.filter(id => (old.get(id).updatedAt || '') > (incoming.get(id).updatedAt || ''));
                 const shown = new Map([...swap].map(id => [id, this._pedigreeOf(old.get(id).pedigree, old)]));
                 currentData.birds = [...currentData.birds.map(b => (swap.has(b.id) ? incoming.get(b.id) : b)), ...newBirds];
+                swap.forEach(id => { if (old.get(id).sex !== incoming.get(id).sex) this._swapMovedParents(currentData.birds, id); });
                 shown.forEach((was, id) => this._correctGone(currentData, was, this._pedigreeOf(incoming.get(id).pedigree, this._byId(currentData.birds)), false));
                 this._breakLoops(currentData.birds, new Set([...swap, ...newBirds.map(b => b.id)])).forEach(name => { if (!loops.includes(name)) loops.push(name); });
                 if (!updating && left.length) currentData.gone = { ...Object.fromEntries(left.map(g => [g.id, g])), ...(currentData.gone || {}) };
+                // 控えで使ったコードの番号も使用済みにする（消した個体のコードを、別の個体に付け直さない）
+                const used = isRecord(imported.settings?.lastNumber) ? imported.settings.lastNumber : {}, last = currentData.settings?.lastNumber || {};
+                if (!updating && Object.keys(used).length) currentData.settings = { ...(currentData.settings || {}), lastNumber: { ...last, ...Object.fromEntries(Object.entries(used).map(([k, n]) => [k, Math.max(Number(last[k]) || 0, Number(n) || 0)])) } };
                 if (!updating && Array.isArray(imported.breedingResults)) {
                     const existingResultIds = new Set((currentData.breedingResults || []).map(r => r.id));
                     const newResults = imported.breedingResults.filter(r => !existingResultIds.has(r.id));
@@ -2355,7 +2403,7 @@ const BirdDB = {
                 }
                 if (!this.save(currentData)) return { success: false, error: uiText('storage_full') };
                 return { success: true, count: newBirds.length, touched: [...newBirds.map(b => b.id), ...swap], ...(updating ? {} : this.addFamilyMaps(familyMaps)), mode, existing: incoming.size, replaced: swap.size, changed: open.length, versions: Object.fromEntries(open.map(id => [id, version(id)])),
-                    changedNames: open.map(id => birdTag(old.get(id))), newer: newer.length, repeated, unreadable, loops, badBirths, laterBirths };
+                    changedNames: open.map(id => birdTag(old.get(id))), newer: newer.length, repeated, ignored, clashing, unreadable, loops, badBirths, laterBirths };
             }
         } catch (e) {
             // 読めない理由は、利用者に分かる文で返す（プログラムの英語は出さない）
@@ -2403,25 +2451,27 @@ const BirdDB = {
         const colourKeys = spelled(LABEL_TO_KEY);
         const own = (table, k) => (Object.prototype.hasOwnProperty.call(table, k) ? table[k] : undefined);   // 表の値が「constructor」などでも、組み込みの名前に当てない
         const columns = rows[0].map(h => own(names, lower(h)) || null);
+        const ignoredColumns = rows[0].filter((h, k) => !columns[k] && h.trim() !== '' && rows.slice(1).some(cells => (cells[k] || '').trim() !== '')).map(h => h.trim().slice(0, 30));
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: uiText('import_invalid') };
         const sexes = { ...spelled(words.sexes), male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
-        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], laterBirths = [], badDarkness = [], touched = [];
+        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], laterBirths = [], badDarkness = [], badEyes = [], sameIds = [], touched = [], eyes = GenoData.data().eyes;
         let count = 0, existing = 0;
         const read = rows.slice(1).map((cells, i) => {
             if (cells.every(c => c.trim() === '')) return null;
             const row = { line: i + 2 };
             columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim().replace(/(^|[;\t\r\n])'(?='*[=+\-@\t\r])/g, '$1'); });
+            row.darknessRead = this._darknessWord(row.darkness || ''); row.eyeRead = eyes.find(e => e === lower(row.eyeColor || ''));
             const sex = own(sexes, lower(row.sex));
             const colour = own(COLOR_MASTER, row.colour) ? row.colour : own(colourKeys, lower(row.colour));
-            return { row, sex, colour, kind: row.name && sex && colour ? [sex, colour, row.darkness].join(' ') : '' };
+            return { row, sex, colour, kind: row.name && sex && colour ? [sex, colour, row.darknessRead].join(' ') : '' };
         }).filter(Boolean);
         // 記録は性別・羽色・濃さ欄だけで決まるので、組ごとに1回だけサーバーに聞く
-        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour, darkness: r.row.darkness }])), records = {}, key = this.STORAGE_KEY;
+        const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour, darkness: r.row.darknessRead ?? 'none' }])), records = {}, key = this.STORAGE_KEY;
         try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
         catch (e) { return { success: false, error: askFailure(e) }; }
         if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ入れない
         const data = this.withSnapshot(() => {
-            const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, ids = new Set(d.birds.map(b => b.id));
+            const d = this.load() || { version: this.VERSION, birds: [], breedingResults: [] }, before = new Set(d.birds.map(b => b.id)), ids = new Set(before);
             // ID の無い行: 取り込む前の登録に、同じ個体が居れば登録済み。コードがあれば名前・コード・性別、無ければコードのほかの全部の欄（コードは登録のときに付く）で見る
             // 同じファイルの同じ行どうしは、別の個体として足す
             const face = (b, coded) => JSON.stringify([b.name || '', b.sex, ...(coded ? [b.code || ''] : ['', b.lineage || '', b.notes || '', b.birthDate || '', b.observed?.baseColor || '', columns.includes('darkness') ? b.observed?.darkness || 'none' : '', columns.includes('eyeColor') ? b.observed?.eyeColor || '' : ''])]);
@@ -2429,11 +2479,11 @@ const BirdDB = {
             d.birds.forEach(b => [face(b, true), face(b, false)].forEach(f => faces.set(f, (faces.get(f) || 0) + 1)));
             const met = f => { const n = faces.get(f) || 0; if (n) faces.set(f, n - 1); return n > 0; };
             read.forEach(({ row, sex, kind }) => {
-                if (row.id && ids.has(row.id)) { existing++; return; }
+                if (row.id && ids.has(row.id)) { if (before.has(row.id)) existing++; else sameIds.push(row.line); return; }
                 const record = JSON.parse(JSON.stringify(own(records, kind) || { error: true }));
                 if (record.error) { skipped.push(row.line); return; }
-                if (GenoData.data().eyes.includes(row.eyeColor)) record.observed.eyeColor = row.eyeColor;
-                if (record.darknessRefused) badDarkness.push(row.line);
+                if (row.eyeRead) record.observed.eyeColor = row.eyeRead; else if (row.eyeColor) badEyes.push(row.line);
+                if (record.darknessRefused || row.darknessRead === null) badDarkness.push(row.line);
                 const birthDate = this.parseDate(row.birthDate);
                 if (!row.id && met(face({ ...row, sex, birthDate, observed: record.observed }, !!row.code))) { existing++; return; }
                 if (row.birthDate && !birthDate) badDates.push(row.line);   // 読めない日・古すぎる年
@@ -2446,7 +2496,7 @@ const BirdDB = {
             return d;
         });
         if (count && !this.save(data)) return { success: false, error: T.storage_full };
-        return { success: true, count, touched, skipped, existing, badDates, laterBirths, badDarkness };
+        return { success: true, count, touched, skipped, existing, badDates, laterBirths, badDarkness, badEyes, sameIds, ignoredColumns };
     },
 
     /** 表の生年月日を YYYY-MM-DD にする。年が先のもの・点で区切った日.月.年・どちらが日か決まるものだけを読み、決まらない（3/4/2024）・無い日付・古すぎる年は空 */

@@ -8486,7 +8486,19 @@ final class BirdRecord
         if ($do === 'view') return ['view' => $bird->view()];
         $unreadable = $do === 'import' ? $bird->import() : [];
         if ($do === 'colour') [$bird->observed, $bird->renamed] = [$bird->observedFromGenotype(), true];
-        return ['record' => $bird->record(), 'unreadable' => $unreadable, 'view' => $bird->view()];
+        return ['record' => $bird->record(), 'unreadable' => $unreadable, 'view' => $bird->view()] + ($do === 'import' && $bird->clashes() ? ['clash' => true] : []);
+    }
+
+    /** 記録の羽色と、書かれている遺伝子型が両立しないか（登録画面が断る食い違いと同じ判定。「不明」の座位・書かれていない座位は数えない） */
+    private function clashes(): bool
+    {
+        $colour = $this->observed['baseColor'] ?? '';
+        if ($colour === '' || !in_array($this->sex, ['male', 'female'], true)) return false;
+        $known = [];
+        foreach (array_diff(array_keys(AgapornisLoci::LOCI), $this->unknown() ?? []) as $l) if (self::info($l, $v = $this->read($l)) !== null) $known[$l] = $v;
+        if (!$known) return false;
+        $form = new BirdForm(['sex' => $this->sex, 'known' => $known, 'unknown' => array_values(array_diff(array_keys(AgapornisLoci::LOCI), array_keys($known))), 'colour' => $colour, 'darkness' => 'none']);
+        return ($form->record()['error'] ?? null) === 'reg_color_conflict';
     }
 
     /** 保存する記録（JSON にしたとき、空の表が配列にならないようにする） */
