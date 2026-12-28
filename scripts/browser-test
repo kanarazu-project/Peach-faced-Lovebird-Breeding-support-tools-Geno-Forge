@@ -1098,8 +1098,11 @@ const base = process.env.BASE, ng = [];
       // 保存: 名前・コード・メモは送らない。つながらなければ知らせて画面を残す。続けて押しても1回だけ。待つ間に閉じたら保存しない
       const count = () => p.evaluate(() => BirdDB.getAllBirds().length), save = '#birdForm [type=submit]', n = await count();
       await p.evaluate(() => { closeBirdForm(); openBirdForm(); }); await p.fill('#birdName', '秘密の名前'); await p.fill('#birdCode', 'ひみつの番号'); await p.fill('#birdNotes', 'ひみつのメモ'); await p.selectOption('#birdColor', 'aqua');
+      // 同じ番号の個体が居ても、閉じたあとに「同じ番号です」と聞かない
+      const same = await p.evaluate(() => BirdDB.addBird({ name: '同じ番号', code: 'ひみつの番号', sex: 'male', genotype: GenoData.colorGenotype('aqua', 'male') }).id);
       wait.on = true; await p.click(save); must(await p.isDisabled(save), '保存を待つ間に、もう一度押せる');
-      await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release();
+      await p.click('#birdModal .modal-close'); await p.click('.btn-confirm-ok'); await wait.release(); await p.waitForTimeout(200);
+      must(!await p.locator('.custom-confirm-overlay').count(), '閉じて捨てた個体の保存の確認が、あとから出る'); await p.evaluate(i => BirdDB.deleteBird(i), same);
       must(/"action":"form","items":\[\{[^\n]*"colour":"aqua"/.test(wait.sent) && !/秘密|ひみつ|相の父/.test(wait.sent), '登録で、名前・コード・メモをサーバーへ送る');
       must(await count() === n, '保存を待つ間に閉じて捨てた個体が、あとから登録される');
       await p.unroute('**/infer.php'); await p.route('**/infer.php', r => r.abort());
@@ -1137,7 +1140,8 @@ const base = process.env.BASE, ng = [];
       let text = await run('darkgreen');
       must(/1世代で作出可能/.test(text) && /25(\.0+)?%/.test(text), '羽色だけで登録したダークグリーン × グリーンで、交配計算の 25% と違う: ' + text.slice(0, 160));
       must(/羽色の名前どおり/.test(text) && !/仮定した確率/.test(text), '羽色から読んだ座位の断りが違う');
-      await p.evaluate(() => { BirdDB.clear(); const g = GenoData.colorGenotype('olive'); BirdDB.addBird({ name: 'O1', sex: 'male', genotype: g }); BirdDB.addBird({ name: 'O2', sex: 'female', genotype: g }); });
+      await p.evaluate(() => { BirdDB.clear(); const g = sex => ({ ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, GenoData.wildGenotype(l, sex)])), ...GenoData.colorGenotype('olive', sex), [GenoData.data().recordUnknownLoci]: [] });   // 全座位を確かめた記録（書かれていない座位があると、それだけで「最適」と言わない）
+        BirdDB.addBird({ name: 'O1', sex: 'male', genotype: g('male') }); BirdDB.addBird({ name: 'O2', sex: 'female', genotype: g('female') }); });
       text = await run('olive');
       must(!/最適ペア/.test(text) && await p.locator('.pairing-caution').count(), '健康評価で注意の付く組を、注意を出さずに「最適ペア」と勧める');
       const seen = await p.evaluate(async () => { const [a, b] = BirdDB.getAllBirds(); refreshHealthSelectors?.(); document.getElementById('healthSire').value = a.id; document.getElementById('healthDam').value = b.id; await checkPairingHealth(); return document.getElementById('healthCheckResult').innerText; });

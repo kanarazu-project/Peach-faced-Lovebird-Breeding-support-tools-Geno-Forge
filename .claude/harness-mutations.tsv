@@ -59,7 +59,7 @@ hm-inbreeding-own-record	C18	bash scripts/js-check	genetics.php	$start[$i] = $b 
 hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	genetics.php	in_array($s, $pd, true) && in_array($d, $ps, true)	(in_array($s, $pd, true) || in_array($d, $ps, true))	交配の判定 祖父 × 孫
 hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r))	$needsNew ? null : 0.0	計画の近交係数
 hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	            if ($f === null || $x < $f || ($x === $f && $order($r, $second) < 0)) {	            if ($f === null) {	計画の組の選択
-hm-migrate-locus-keys	C16	bash scripts/js-check	genetics.php	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), $locus, self::LOCUS_FIELDS	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), self::LOCUS_FIELDS	BirdRecord::view の色
+hm-migrate-locus-keys	C16	bash scripts/js-check	genetics.php	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), $locus, self::LOCUS_FIELDS	array_keys(AgapornisLoci::genotypeData()['uiKeys'], $locus, true)), self::LOCUS_FIELDS	unknown_field
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false),	  "COLOR_LABELS" => AgapornisLoci::labels(false),	js-check の文脈に
 hm-planner-unknown-status	C3	bash scripts/js-check	genetics.php	(count($knownBirds) < count($birds) ? 'unknown' : 'absent')	'absent'	「absent」だが
 hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (p.assumed.length) text	        if (false) text	の「不明」の座位
@@ -118,7 +118,7 @@ hm-pedigree-recorded	C23	bash scripts/browser-test --flow '祖先と親の名前
 hm-pedigree-copy	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	k.split('_'), byId) === p[k]) p[k] = null;	k.split('_'), byId) === p[k]) return;	子の記録に、親の記録の写しを保存する
 hm-pedigree-anchor	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	if (p[k] && !p[k + '_sire'] && !p[k + '_dam'] && this	if (p[k] && this	前の祖父の父を、替わった祖父の父として出す
 hm-pedigree-delete	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	.forEach(([b, all]) => { b.pedigree = all; });	;	分かっていた祖父か父の名前が消える
-hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            $confidence	$recorded = GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex);\n            $confidence	血統書 デモ
+hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            $confidence	$recorded = GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex);\n            $confidence	全座位が不明
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	const [alleles, confidence, source] = rows[locus];	const [, confidence, source] = rows[locus], alleles = '';	確定する遺伝子型
 hm-cert-ancestors	C24	bash scripts/js-check	birds.js	            return id ? { id, sex, unregistered: true, ...(known ? { name: known.name, code: known.code } : /^(bird|demo)_/.test(id) ? {} : { name: id }), ...parents } : { blank: true, sex, ...parents };	            return id ? { id, sex } : null;	血統図
 hm-cert-generations	C24	bash scripts/browser-test --index	app.js	PedigreeGenerator.print(currentPedigreeBirdId, { generations: pedigreeGenerations() });	PedigreeGenerator.print(currentPedigreeBirdId);	世代の数が
@@ -207,7 +207,7 @@ hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	guardian.js
 hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-js-calc-back	C13	bash scripts/rule-lint	planner.js	    /** 計画を立てられない理由の符号	    calculateTargetProbability(m, f) { return 0; },\n    /** 計画を立てられない理由の符号	\[js-no-genetic-calc\]
 hm-ui-pair-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	closed = () => opened !== this._inputSeq || this.readOnly;	closed = () => position.startsWith('offspring_') && opened !== this._inputSeq;	捨てた母が、あとから家系図に入る
-hm-ui-form-after-close	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (screen !== formOpened) return;   // 待つ間に画面を閉じた・別の個体を開いた		閉じて捨てた個体が、あとから登録される
+hm-ui-form-after-close	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (screen !== formOpened) return;   // 待つ間に画面を閉じた・別の個体を開いた		保存の確認が、あとから出る
 hm-ui-form-names	C25	bash scripts/browser-test --flow '相の推定'	app.js	(b ? { sex: b.sex,	(b ? { name: b.name, sex: b.sex,	名前・コード・メモをサーバーへ送る
 hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (button) button.disabled = true;		もう一度押せる
 hm-ui-records-private	C25	bash scripts/browser-test --flow '相の推定'	birds.js	bird: this._sent(i.bird) }))	bird: i.bird }))	記録の読み・取り込み・家系図の入力で、名前

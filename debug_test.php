@@ -4654,6 +4654,13 @@ if ($runTests) {
             '空の番号・番号でない値は、共通の親と数えない' => $f($m('a', $of('', '')), $w('b', $of('', ''))) === 0.0 && $f($m('a', ['pedigree' => ['sire' => ['q']]]), $w('b', ['pedigree' => ['sire' => ['q']]])) === 0.0,
             '不明だった父が、もう一方の血統欄で分かる 3/16' => $f($m('a', $of('p', null, ['sire_sire_sire' => 'x'])), $w('b', $of('p', 'q', ['sire_sire' => 'q']))) === 0.1875,
             '登録に無い父の父が2通りに書かれていれば、父側の血統欄に従う 3/16' => $f($m('a', $of('p', null, ['sire_sire' => 'q'])), $w('b', $of('p', 'q', ['sire_sire' => 'r']))) === 0.1875,
+            // 登録に無い祖先（手で書いた名前）の父母は、ほかの個体の記録から補う。old の父が z なら、z は a の祖父で b の父
+            '登録に無い祖先の父を、ほかの個体の曾祖父の欄から補う 1/16' => $f($m('a', $of('old', null)), $w('b', $of('z', null)), [$m('x', $of('n', null, ['sire_sire' => 'old', 'sire_sire_sire' => 'z']))]) === 0.0625,
+            '途中の祖先が登録済みの父の記録と食い違う写しからは、補わない' => $f($m('a', $of('old', null)), $w('b', $of('z', null)), [$m('p', $of('new', null)), $m('x', $of('p', null, ['sire_sire' => 'old', 'sire_sire_sire' => 'z']))]) === 0.0,
+            '自分の祖先が自分になる書き方は、補わない（合流する血統の先にあっても）' => $f($m('a', $of('n', null)), $w('b', $of(null, 'q')),
+                [$m('x', $of('n', null, ['sire_sire' => 'l', 'sire_dam' => 'q'])), $m('l', $of('n', null)), $w('q', $of('r', 's')), $m('r', $of('t', null)), $w('s', $of('t', null))]) === 0.0,
+            '互いを父と書いた2つの名前は、先に読んだ側だけを補う 1/16' => $f($m('a', $of('n', null)), $w('b', $of('v', null)),
+                [$m('x', $of('n', null, ['sire_sire' => 'v'])), $m('y', $of('v', null, ['sire_sire' => 'n']))]) === 0.0625,
             '2組の子: 全兄妹を親に持つ 3/8' => $e->offspringInbreeding(['p1', 'p2'], ['p1', 'p2']) === 0.375,
         ]);
     });
@@ -4802,6 +4809,9 @@ if ($runTests) {
             'cis' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin', 'opaline' => 'op']), 'Z2' => $z([])]]), $bird('f', 'female')])) === ['m×f 16.8'],
             'trans' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin']), 'Z2' => $z(['opaline' => 'op'])]]), $bird('f', 'female')])) === ['m×f 8.3'],
             '相が不明' => $list($plan('opaline_cinnamon_green', [$cinOp('m', []), $bird('f', 'female')])) === ['m×f 12.5(8.3–16.8)'],
+            // 子から推定した相の重みが片方だけのとき: 重み 0 の並べ方は、確率にも幅にも入れない。並びの前後のどちらにあっても、もう一方を数える
+            '相の重みが片方だけ（重み 0 の並べ方が先でも後でも）' => array_map(fn($w) => $list($plan('opaline_cinnamon_green', [$cinOp('m', [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [
+                [$z(['cinnamon' => 'cin', 'opaline' => 'op']), $z([]), $w], [$z(['cinnamon' => 'cin']), $z(['opaline' => 'op']), 1 - $w]]]]), $bird('f', 'female')])), [1, 0]) === [['m×f 16.8'], ['m×f 8.3']],
             '間の世代: 組と、最後の世代の近交係数' => !$gap['oneGeneration'] && $list($gap) === ['m1×f1 100.0', 'm2×f2 100.0', 'm1×f2 100.0'] && $gap['finalF'] === 0.0 && $gap['relatedness'] === null,
             '組が1つなら、その子どうし（全兄妹）' => $lone['finalF'] === 0.25 && $list($lone) === ['m×f 100.0'],
             '足りない座位' => $status($lone) === ['parblue' => 'needs_generation'] && $status($none) === ['parblue' => 'needs_generation', 'opaline' => 'absent'] && $none['finalF'] === null,
@@ -4980,6 +4990,9 @@ if ($runTests) {
         $refused = function (array $known, string $sex = 'male') { try { new BirdForm(['sex' => $sex, 'known' => $known]); return false; } catch (InvalidArgumentException $e) { return true; } };
         $mixed = $form('male', ['parblue' => 'aq+'], 'green')->record()['genotype'];
         return $bad([
+            // メスにしか無い値（W を持つ）が書かれた性別不明の個体は、その値をメスの記録として読む。オスの値ならオスとして読む
+            '性別不明: 伴性の値から、メスかオスかを読む' => array_map(fn($v) => $form('unknown', ['ino' => $v], 'lutino')->record()['genotype'], ['inoW', 'inoino'])
+                === array_map(fn($sex, $v) => ['ino' => $v] + $form($sex, ['ino' => $v], 'lutino')->record()['genotype'], ['female', 'male'], ['inoW', 'inoino']),
             '羽色だけ' => $seen($form('female', [], 'lutino')) === 'lutino red none input' && $form('female', [], 'lutino')->record()['genotype'] == $wild('female') + [AgapornisLoci::RECORD_UNKNOWN_LOCI => $loci],
             '不明の座位は一覧に残し、入力した座位は正規の表記' => $mixed['parblue'] === '+aq' && $mixed[AgapornisLoci::RECORD_UNKNOWN_LOCI] === array_values(array_diff($loci, ['parblue'])),
             '不明があるのに羽色が無い' => $seen($form('male', ['dark' => 'Dd'])) === 'reg_color_required',

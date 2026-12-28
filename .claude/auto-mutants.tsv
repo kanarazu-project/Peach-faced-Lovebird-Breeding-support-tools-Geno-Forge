@@ -100,3 +100,9 @@ ea099ebdb5	equivalent:1つの座位は1つの連鎖群にしか属さないの�
 3aa51f0629	equivalent:観察と合わない遺伝子型を仮に決めても、そのあとの重みが 0 になる。先に飛ばすのは速さのため	FamilyEstimatorV3::locusPosterior: obsWeight(…) <= 0 → < 0
 2e49ff8d61	equivalent:子の尤度の控えを読まずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控えを読む行）
 543bc199b0	equivalent:子の尤度を控えずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控える行）
+89a3bef9b3	equivalent:境目の値（ちょうど 1 − 1e-9）でだけ違う。無作為の250家系で答えに違いなし	FamilyEstimatorV3::alignSexTop: $best['p'] < 1 - self::NEGLIGIBLE_SHARE → <=
+4f5db23e1e	equivalent:性別の半々の重みは、性別不明の子ごとに全部の組へ同じ倍率で掛かり、合計で割ると消える。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: $male = $female = 0.5; → 0.25
+db123d9465	equivalent:合計が 0 のときは、条件に入っても 0 を入れ直すだけ。無作為の250家系で答えに違いなし	FamilyEstimatorV3::inferLocus: if ($total > 0 && !$bySex → >= 0
+518e49c41c	equivalent:重み 0 の父母の組は、jointSum で重み 0 として飛ばされる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::parentPairs: if (array_sum($post) > 0) $rows[] → >= 0
+fc64402dd8	equivalent:確率 0 の遺伝子型を 0 のまま足すだけで、候補は微小の割合の足切りで落ちる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: if ($p <= 0) continue; → < 0
+ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を足すだけで、候補は微小の割合の足切りで落ちる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: if ($w <= 0) continue 2; → < 0
