@@ -213,6 +213,14 @@ const base = process.env.BASE, ng = [];
       await load([rec('n9', '雄9', 'male', { dam: hen }), rec('n12', '雄12', 'male', { sire: 'n9', sire_dam: '雌7', sire_dam_dam: '雌5' })]);
       must(await F(kin, hen) === 0.125, '登録済みの個体を名前で書くと、その先の祖先を黙って捨てる: ' + await F(kin, hen)); await drop(five);
       await load([rec('n13', '雌13', 'female', { dam_dam: '雌5' })]); must(await F(kin, 'n13') === 0.0625, 'ファイルに書いた、消した個体の名前がつながらない: ' + await F(kin, 'n13'));
+      // 母を替えて空いた欄を、「消した祖母の父を消した」と読まない
+      const gp = await said.save({ name: '祖母の父', sex: 'male', colour: 'green' }), gm = await said.save({ name: '祖母', sex: 'female', colour: 'green', sire: gp }), [m1, m2] = [await said.save({ name: '母1', sex: 'female', colour: 'green', dam: gm }), await said.save({ name: '母2', sex: 'female', colour: 'green' })];
+      const c1 = await said.save({ name: '替える子', sex: 'male', colour: 'green', dam: m1 }); await drop(gm); await said.save({ id: c1, dam: m2, ped: { dam_dam: '祖母' } });
+      must(await F(gp, m1) === 0.125, '母を替えただけで、消した祖母の父が控えから消える: ' + await F(gp, m1));
+      // 誰にも書かれていない控えは、同じ名前の候補に数えない
+      const ghost = await said.save({ name: '名残', sex: 'male', colour: 'green' }), leaf = await said.save({ name: '名残の子', sex: 'male', colour: 'green', sire: ghost }); await drop(ghost); await drop(leaf);
+      const real = await said.save({ name: '名残', sex: 'male', colour: 'green', no: true }); await load([rec('n14', '雌14', 'female', { sire: 'n9', sire_sire: '名残' })]);
+      must(await F(real, 'n14') === 0.125, '誰にも書かれていない控えが、同じ名前の個体とのつながりを止める: ' + await F(real, 'n14'));
       // 登録済みの子の記録と違う祖先を書いた: 黙って捨てず、どちらを使うかを言う
       const son = await said.save({ name: '雄30', sex: 'male', colour: 'green' }); await said.save({ name: '雄31', sex: 'male', colour: 'green', sire: son });
       await said.save({ name: '雄32', sex: 'male', colour: 'green', sire: 'n9', ped: { sire_dam_dam: '別の雌' } });

@@ -1898,6 +1898,9 @@ const BirdDB = {
         return this.getAllBirds().filter(b => b.id !== id && (b.sire?.id === id || b.dam?.id === id || Object.values(b.pedigree || {}).includes(id)));
     },
 
+    /** この個体を祖先に書いている個体（登録済みと、消した個体の控え）。控えだけが残って誰にも書かれていない個体は、血縁にも、同じ名前の候補にも数えない */
+    writersOf(id) { return [...this.descendantsOnRecord(id), ...this.leftBirds().filter(b => b.id !== id && Object.values(b.pedigree).includes(id))]; },
+
     // ── 「同じ鳥か」の規則 ── 名前・コード・手で書いた祖先の文字を比べるのは、どこでもこの3つを使う（送る番号は guardian.js の PairJudge.numbering）
 
     /** 比べるための形: 全角半角・大小文字・空白の数・濁点の分け方・見えない文字の違いを無くす。保存してある文字は書き換えない */
@@ -1930,7 +1933,7 @@ const BirdDB = {
         const above = new Set();
         if (id) this.withSnapshot(() => Object.values(pedigree || {}).forEach(up => this.getAllAncestorIds(up, above)));
         for (const ref of found.values()) {
-            const birds = [...this.descendantsOnRecord(ref.id), ...this.leftBirds().filter(b => b.id !== ref.id && Object.values(b.pedigree).includes(ref.id))];
+            const birds = this.writersOf(ref.id);
             if (birds.length && !(id && (above.has(ref.id) || birds.some(b => b.id === id || above.has(b.id))))) return { id: ref.id, name: birdTag(ref), birds };
         }
         return null;
@@ -2009,7 +2012,9 @@ const BirdDB = {
             const cut = k.lastIndexOf('_'), at = k.slice(0, cut), side = k.slice(cut + 1), parent = now[at], gone = parent && was?.[at] === parent ? this._gone(data, parent) : null;
             if (!gone?.pedigree || (was[k] || null) === (now[k] || null)) return;
             const value = now[k] || null;
-            if (!value && !blanks) return;
+            // 間の祖先が別の個体に替わって空いた欄は、「親を消した」ではない（以前は、母を替えただけで、消した祖母の父が控えから消えた）
+            const sameWay = at.split('_').every((_, i, a) => { const up = a.slice(0, i + 1).join('_'); return (was[up] || null) === (now[up] || null); });
+            if (!value && !(blanks && sameWay)) return;
             // 位置 at の親の、side の側を value に替える。人が替わったら、その先の祖先は別の個体のものなので外す
             const put = (p, from) => { const f = from ? `${from}_${side}` : side; if (!keys.includes(f) || (p[f] || null) === value) return false; keys.filter(x => x.startsWith(f + '_')).forEach(x => { p[x] = null; }); p[f] = value; return true; };
             put(gone.pedigree, '');

@@ -419,7 +419,7 @@ function ancestorFromEntry(text, field = '') {
 function ancestorMatches(text, field) {
     // 名前だけが同じ、欄と逆の性別の個体は別の鳥。黙って結ぶと、性別が合わないと断られて、祖先の名前を書けない
     const other = !field ? null : /sire$/.test(field) ? 'female' : 'male';
-    const s = BirdDB.nameKey(text), same = v => !!v && BirdDB.nameKey(v) === s, all = [...BirdDB.getAllBirds(), ...BirdDB.leftBirds()];
+    const s = BirdDB.nameKey(text), same = v => !!v && BirdDB.nameKey(v) === s, all = [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)];
     const list = [b => same(b.id), b => same(birdTag(b)), b => same(b.code), b => same(b.name) && b.sex !== other].map(fits => all.filter(fits)).find(l => l.length) || [];
     const fitting = list.filter(b => b.sex === (/sire$/.test(field) ? 'male' : 'female'));
     return list.length > 1 && field && fitting.length ? fitting : list;
@@ -1166,7 +1166,7 @@ async function reviewImported(ids, before, notes) {
     const added = new Set(ids), fits = new Map();   // 書かれた文字と欄の性別 → 当てはまる登録の個体
     BirdDB.withSnapshot(() => {
         const texts = new Set(birds.flatMap(b => Object.values(b.pedigree || {})).filter(Boolean).map(v => BirdDB.nameKey(v)));
-        [...BirdDB.getAllBirds(), ...BirdDB.leftBirds()].filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
+        [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)].filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
             const found = BirdDB.handwrittenAncestor({ ...r, code: r.code }), mine = found && found.birds.filter(b => added.has(b.id) || (b.away && !before.has(b.id)));   // ファイルの、消した個体の控えも
             if (mine?.length) found.texts.forEach(text => { const key = found.sex + BirdDB.nameKey(text); fits.set(key, [...(fits.get(key) || []), { bird: r, text, link: { texts: [text], birds: mine, sex: found.sex } }]); });
         });

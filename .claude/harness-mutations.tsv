@@ -394,7 +394,7 @@ hm-functions-off	C25	bash scripts/browser-test --flow '悪意のある記録'	ve
 hm-page-weight	C25	bash scripts/browser-test --flow '保存できない'	genetics.php	if ($solo === null) foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	$solo = []; foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {	画面を作る計算が重い
 hm-map-gone-kin	C18	bash scripts/browser-test --flow '家系図に置いた祖父母'	family.js	BirdDB.getBird(i) || left.find(b => b.id === i);	BirdDB.getBird(i);	全兄妹の血縁が消える
 hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	app.js	base[side] === openedPedigree?.[side] &&	false &&	祖父の欄が空のまま
-hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !blanks) return;\n		祖先の空いたファイルで置き換えると
+hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !(blanks && sameWay)) return;\n		祖先の空いたファイルで置き換えると
 hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; }))	birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
 hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が近親になる組を
@@ -482,8 +482,10 @@ hm-decimal-comma	C25	bash scripts/rule-lint	lang_pathfinder.php	SF×SF da un 25%
 hm-one-word	C25	bash scripts/rule-lint	lang_pathfinder.php	supone el tipo salvaje	supone el tipo silvestre	lang-one-word
 hm-name-beyond	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	return !!bird && this._calls(written, bird);	return false;	その先の祖先を黙って捨てる
 hm-gone-writes	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	all = [...live, ...this.leftBirds()], known	all = live, known	控えにだけ名前のある祖先を登録すると、血縁が切れる
-hm-gone-points	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	...this.leftBirds().filter(b => b.id !== ref.id && Object.values(b.pedigree).includes(ref.id))];	];	控えからだけ指されている個体を登録し直しても
-hm-import-gone-name	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	[...BirdDB.getAllBirds(), ...BirdDB.leftBirds()].filter(r => !added	BirdDB.getAllBirds().filter(r => !added	消した個体の名前がつながらない
+hm-gone-points	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	...this.leftBirds().filter(b => b.id !== id && Object.values(b.pedigree).includes(id))]; },	]; },	控えからだけ指されている個体を登録し直しても
+hm-import-gone-name	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	[...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)].filter(r => !added	BirdDB.getAllBirds().filter(r => !added	消した個体の名前がつながらない
 hm-ancestor-silent	C23	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	if (unused.length && !await	if (false && !await	記録と違う祖先を、黙って捨てる
 hm-kin-order	C18	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	if (inGone || this.descendantsOnRecord(id).length) data.gone =	if (inGone) data.gone =	血縁の種 [0-9]+: .*近交係数が
 hm-kin-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	related += want > 0;	related += 0;	血縁の検査が空回りしている
+hm-gone-emptied	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	if (!value && !(blanks && sameWay)) return;	if (!value && !blanks) return;	母を替えただけで、消した祖母の父が控えから消える
+hm-gone-ghost	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)].filter(r => !added	...BirdDB.leftBirds()].filter(r => !added	誰にも書かれていない控えが、同じ名前の個体とのつながりを止める
