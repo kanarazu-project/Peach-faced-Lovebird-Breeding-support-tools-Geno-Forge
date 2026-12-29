@@ -50,7 +50,7 @@ md=f'''# Errata for *Lovebirds Compendium* (appendix crossing tables and two pla
 
 Book: Dirk Van den Abeele, *Lovebirds Compendium – genus Agapornis* (2016, first English edition). Page numbers are the printed ones.
 
-These misprints were found while testing a breeding calculator (Geno-Forge) against the book. Every crossing table of the appendices (pp.638–763) was compared with the calculation, and the page was read by eye wherever the two disagreed. **The genetics of the book is consistent: once the misprints below are corrected, all 2,921 tables agree with the calculation.** The slips are of typing and typesetting, not of reasoning. Many recur at the same position in the aqua, turquoise and blue appendices.
+These misprints were found while testing a breeding calculator (Geno-Forge) against the book. Every crossing table of the appendices (pp.638–763) was compared with the calculation, and the page was read by eye wherever the two disagreed. **The genetics of the book is consistent: once the misprints below are corrected, 2,920 of the 2,921 tables agree with the calculation.** The exception is one of the 24 tables whose heading lost a `D`: it does not fit completely even when the `D` is supplied (for 7 more of these 24, only the rows that could be read were compared). The slips are of typing and typesetting, not of reasoning. Many recur at the same position in the aqua, turquoise and blue appendices.
 
 This is a by-product of software testing, not a proofreading of the book; see "Limits" at the end. A Japanese version with the method is in `docs/compendium-errata.md` and `docs/audit-compendium.md`.
 

@@ -1308,7 +1308,7 @@ const FamilyMap = {
         });
         html += '</ul>' + (typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML);
         // 同じ注は、座位ごとに繰り返さず、1度だけ書く
-        if ((result.loci || []).some(l => l.priorSensitive)) html += `<p><small>${escapeHtml(T.fam_prior_sensitive)}</small></p>`;
+        if ((result.loci || []).some(l => l.priorSensitive)) html += `<p><small>※ ${escapeHtml(T.fam_prior_sensitive)}</small></p>`;
         // 連鎖の相（ヘテロが2座位以上の組）: 家系図の父・母と子から推定した並べ方の確率（genetics.php の phasePosterior）
         Object.entries(result.linkage || {}).forEach(([group, g]) => {
             if (!g || !Array.isArray(g.arrangements)) return;
@@ -1319,7 +1319,7 @@ const FamilyMap = {
             else text = g.arrangements.slice().sort((a, b) => b.probability - a.probability)
                 .map(a => `${a.label} ${a.percent}%`).join(' / ');
             if (g.noDouble) text += ` — ${T.phase_no_double}`;
-            if (g.priorSensitive) text += ` ※${T.fam_prior_sensitive.replace(/^[※*]\s*/, '')}`;
+            if (g.priorSensitive) text += ` ※${T.fam_prior_sensitive}`;
             // 推定は、対象に記録した相を使わない。記録した相があれば、推定と分けて並べる
             if (g.recorded) text = `${T.phase_recorded} ${g.recorded}` + (text ? ` ｜ ${g.consistent ? T.phase_estimate + ': ' : ''}${text}` : '');
             html += `<div class="fam-phase"><strong>${escapeHtml(T.phase)}${LANG === 'ja' ? `（${escapeHtml(label)}）` : ` (${escapeHtml(label)})`}:</strong> ${escapeHtml(text)}</div>`;

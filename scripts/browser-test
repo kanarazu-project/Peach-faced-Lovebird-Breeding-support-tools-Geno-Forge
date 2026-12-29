@@ -510,6 +510,10 @@ const base = process.env.BASE, ng = [];
       // 家系推定の結果にも出る
       await p.evaluate(() => showTab('family')); await p.click('#modeBtnDemo'); await ready(p); await p.evaluate(() => FamilyMap.loadDemoPedigree());
       await p.click('[data-position=sire] .target-select-btn'); await p.click('#inferBtn'); await p.waitForSelector('#inferenceResult .locus-results'); must(await p.isVisible('#inferenceResult .notation-help summary'), '推論の結果に、記号の見方が無い');
+      const [answer] = await Promise.all([p.waitForResponse(r => /infer\.php/.test(r.url()) && Array.isArray(r.request().postDataJSON()?.birds)), p.click('#inferBtn')]); await idle(p);
+      const said = (await answer.json()).loci.map(l => l.inconsistent ? '⛔' : l.candidates.map(c => `${c.genotype} (${c.probability}%)`).join(', ')), drawn = await p.locator('#inferenceResult .locus-results li').allInnerTexts();
+      must(said.length > 5 && said.length === drawn.length && said.every((s, i) => drawn[i].includes(': ' + s)), '推論の画面の確率が、サーバーの答えと違う: ' + drawn.find((t, i) => !t.includes(': ' + said[i])));
+      const marks = await p.evaluate(() => { const r = document.getElementById('inferenceResult').innerText; return [/※/.test(r), r.includes('※ ' + T.fam_prior_sensitive)]; }); must(marks[0] === marks[1], '印「※」の説明が、同じ印で始まらない');
       // フッター: 日本語のほかの画面では、名前のほかに日本語の文を出さない
       for (const l of ['en', 'de', 'fr', 'it', 'es', 'id', 'th', 'pt', 'nl', 'tl']) {
         await p.goto(new URL('index.php?lang=' + l, p.url()).href); await ready(p); await p.click('.footer-credits summary');
@@ -962,7 +966,7 @@ const base = process.env.BASE, ng = [];
       const first = await health(m0, f0);
       must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0, ♀ F0/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
       const third = await health(m2, f2);
-      must(/🚫 繁殖禁止/.test(third) && /⛔ 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
+      must(/🚫 繁殖禁止/.test(third) && /⛔ 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /ルチノー系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
       // 目標を替えたら前の計画だと示す。ほかの画面の計算・言語の切り替えのあとも、選択と結果が残る
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.evaluate(() => runPlanner());
       const plan = () => p.innerText('#plannerResult');
@@ -1400,7 +1404,7 @@ const base = process.env.BASE, ng = [];
       const clean = async where => { for (const pg of p.context().pages()) for (const f of pg.frames()) { const got = await f.evaluate(() => [...document.querySelectorAll('[data-xss]')].map(e => e.dataset.xss).concat(window.__x ? ['実行された'] : [])).catch(() => []); must(!got.length, `記録の文字が、画面の部品になる（${where}）: ${got.join()}`); } };
       const shut = () => p.evaluate(() => document.querySelectorAll('.modal.active').forEach(m => m.classList.remove('active')));
       // 取り込んだファイルと、保存データの両方から: すべての欄に、画面の部品を作る文字を入れる
-      const count = await p.evaluate(async ([v]) => { const x = s => v.split('@@').join(s), good = sex => ({ sex, observed: { baseColor: 'green' }, genotype: GenoData.colorGenotype('green', sex) });
+      const count = await p.evaluate(async ([v]) => { const x = s => v.split('@@').join(s), good = sex => ({ sex, observed: { baseColor: 'aqua' }, genotype: GenoData.colorGenotype('aqua', sex) });
         const birds = ['male', 'female'].map(sex => ({ ...good(sex), id: x('id' + sex), name: x('name' + sex), code: x('code' + sex), lineage: x('lineage' + sex), notes: x('notes'), pedigree: { sire: sex === 'female' ? x('idmale') : x('sire'), dam: x('dam'), sire_sire: x('grand') } }));
         const map = { name: x('map'), savedAt: x('at'), targetPosition: 'sire', familyMode: x('mode'), sire: { sex: 'male', name: x('mapname'), dbId: x('idmale'), phenotype: { baseColor: x('mapcolour'), eyeColor: x('eye'), darkness: x('dark') }, genotype: { [x('locus')]: x('value'), parblue: x('parblue') } }, offspring: [{ sex: x('sex'), name: x('chick'), phenotype: { baseColor: x('chickcolour') } }] };
         // gone は、登録から消えた親の控え。血統書の祖先の欄に出る
@@ -1416,6 +1420,8 @@ const base = process.env.BASE, ng = [];
       await at(p, 'family'); await p.evaluate(() => FamilyMap.loadSnapshot(BirdDB.savedFamilyMaps()[0])); await idle(p); await clean('家系図');
       await p.evaluate(() => FamilyMap.openInputModal('sire')); await clean('家系図の入力'); await shut();
       await p.evaluate(() => { FamilyMap.showLoadModal(); }); await p.waitForTimeout(200); await clean('家系図の一覧'); await shut();
+      await p.evaluate(async name => { BirdDB.addBird({ name, code: 'mate', sex: 'female', observed: { baseColor: 'aqua' }, genotype: GenoData.colorGenotype('aqua', 'female') }); showTab('planner'); document.getElementById('plannerTarget').value = 'aqua'; return runPlanner(); }, X('mate')); await clean('計画'); must((await p.textContent('#plannerResult')).includes('<img data-xss='), '計画の画面に、悪い文字の名前が出ず、確かめられない');
+      await p.evaluate(() => { showTab('health'); for (const id of ['healthSire', 'healthDam']) document.getElementById(id).selectedIndex = 1; return checkPairingHealth(); }); await p.waitForSelector('.health-result', { state: 'attached' }); await clean('健康評価');
       // URL から: どの項目に入れても、答えの HTML に部品として出ない
       const names = await p.evaluate(() => [...new Set([...document.querySelectorAll('[name]')].map(e => e.name))]);
       await Promise.all(['calculate', 'estimate', 'pathfinder', X('action')].flatMap(action => ['genotype', 'phenotype', 'fromdb'].map(async mode => {
@@ -1424,7 +1430,8 @@ const base = process.env.BASE, ng = [];
       // 見出し: 枠に入れさせない・ほかへ送らせない・PHP の版を見せない
       for (const path of ['/index.php?action=calculate_csv', '/index.php', '/readme.php', '/infer.php']) must(/charset=utf-8/i.test((await p.request.get(base + path)).headers()['content-type'] || ''), `文字コードを UTF-8 と言わない（${path}）`);
       for (const path of ['/index.php', '/readme.php', '/infer.php']) { const h = (await p.request.get(base + path)).headers(), csp = h['content-security-policy'] || '';
-        must(h['x-content-type-options'] === 'nosniff' && !h['x-powered-by'] && (path === '/infer.php' || /frame-ancestors 'self'/.test(csp) && /base-uri 'none'/.test(csp)), `守りの見出しが足りない（${path}）`); }
+        must(h['x-content-type-options'] === 'nosniff' && !h['x-powered-by'] && csp === ({ '/index.php': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'", '/readme.php': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" }[path] || ''), `守りの見出しが足りない（${path}）`); }
+      must(/;\s*HttpOnly/i.test((await p.request.get(base + '/index.php?lang=ja')).headers()['set-cookie'] || ''), '言語の控え（cookie）を、画面のプログラムから読める');
       const blocked = await p.evaluate(() => new Promise(done => { document.addEventListener('securitypolicyviolation', e => done(e.effectiveDirective)); fetch('https://example.invalid/').catch(() => 0); setTimeout(() => done('止まらない'), 3000); }));
       must(blocked === 'connect-src', 'ほかのサイトへの送信を、ブラウザが止めない: ' + blocked);
       // 試験のページは、中継サーバー越しの依頼を断る
@@ -1642,6 +1649,16 @@ const base = process.env.BASE, ng = [];
       await p.waitForSelector('#fmapHealth');
       const box = await p.evaluate(() => { const w = document.getElementById('inbreedingWarning'); return [w.previousElementSibling.className, document.getElementById('fmapHealth').textContent]; });
       must(box[0] === 'fmap-pair' && /F = 12\.50%/.test(box[1]), '近親の知らせが父母の欄の下に無いか、近交係数が無い: ' + box);
+      // 続けがけの禁止は、何の系統のことかを書いて、見える箱で出す
+      for (const [locus, name] of [['pallid', 'パリッド系'], ['fallow_pale', 'ファロー系']]) {
+        const reason = await p.evaluate(async locus => { const colour = locus === 'pallid' ? 'pallid_green' : 'fallow_pale_green';
+          for (const [slot, sex] of [['sire', 'male'], ['dam', 'female']]) { const b = BirdDB.addBird({ name: locus + sex, sex, observed: { baseColor: colour }, genotype: GenoData.colorGenotype(colour, sex), inbreedingGen: 3 }); FamilyMap.data[slot] = BirdDB.mapBird(BirdDB.getBird(b.id || b)); }
+          FamilyMap.data.sire_sire = FamilyMap.data.dam_sire = null; FamilyMap.renderUI(); }, locus);
+        await p.waitForFunction(n => document.getElementById('fmapHealth')?.innerText.includes(n), name, { timeout: 5000 }).catch(() => 0);
+        must(await p.isVisible('#fmapHealth') && new RegExp(name + 'どうしの交配 [34]世代目').test(await p.innerText('#fmapHealth')), `${name}の続けがけの禁止が見えないか、系統の名前が無い: ` + await p.textContent('#inbreedingWarning')); }
+      const girl = await register(p, '娘', 'female', 'green', childOf(s)); await at(p, 'family'); await p.evaluate(([s, d]) => { FamilyMap.data.sire = BirdDB.mapBird(BirdDB.getBird(s)); FamilyMap.data.dam = BirdDB.mapBird(BirdDB.getBird(d)); FamilyMap.renderUI(); }, [s, girl]);
+      await p.waitForSelector('.breeding-block', { timeout: 5000 }).catch(() => must(false, '父と娘の組を止める箱が、家系図に見えない'));
+      await p.evaluate(async ([g, s, d]) => { const of = i => BirdDB.mapBird(BirdDB.getBird(i)); Object.assign(FamilyMap.data, { sire: of(s), dam: of(d), sire_sire: of(g), dam_sire: of(g) }); FamilyMap.targetPosition = 'sire'; FamilyMap.renderUI(); }, [g, s, d]);
       const sent = await p.evaluate(() => { const at = Object.fromEntries(FamilyMap.collectBirdsForInference().map(b => [b.position, b.individual])); return [at.sire_sire === at.dam_sire, at.sire_sire !== at.sire, /^b\d+$/.test(at.sire), JSON.stringify(FamilyMap.collectBirdsForInference()).includes('祖父')].join(); });
       must(sent === 'true,true,true,false', '推論に、同じ個体だと分かる番号を付けないか、名前を送る: ' + sent);
       await p.evaluate(() => { FamilyMap.targetPosition = 'sire_dam'; return FamilyMap.runInference(); });
@@ -1659,6 +1676,7 @@ const base = process.env.BASE, ng = [];
       await run('aqua', [['A', 'male', {}], ['B', 'female', aqua], ['C', 'female', aqua]]); let text = await last(); must(/0\.00%/.test(text) && !/越えます/.test(text), '血縁の無い組で終われるのに言わない: ' + text);
       const sister = { pedigree: { sire: '甲', dam: '乙' } }; await run('aqua', [['A', 'male', {}], ['B', 'female', aqua, sister], ['C', 'female', aqua, sister]]); text = await last();
       must(/最終世代/.test(text) && /18\.75%で、計画で認める範囲（12\.5%未満）を越えます.*計画を立て直してください。迎えるのは/.test(text) && !/選抜|選んで/.test(text), '最後が近親になる組を、そのまま勧める: ' + text);
+      must(await p.locator('#plannerResult .generation-card').last().locator('.pairing-stats span').evaluate(e => getComputedStyle(e).color) === 'rgb(255, 138, 128)', '高い近交係数を、赤で書かない');
       await run('opaline_aqua', [['A', 'male', {}], ['D', 'male', {}], ['B', 'female', aqua], ['C', 'female', { opaline: 'opW' }]]); text = await last();
       must(/次の世代（目標はまだ出ない）/.test(text) && !/最終世代/.test(text) && /まだ目標の子は出ません/.test(text), 'まだ目標の出ない組を、最終世代と呼ぶ: ' + text);
       const veil = { ...aqua, ...await unknown('fallow_pale') }, gen = { inbreedingGen: 2 };
@@ -1691,6 +1709,22 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(i => showPedigree(i), id); const f = p.frameLocator('iframe').first(), html = await p.evaluate(i => PedigreeGenerator.generatePedigreeHTML ? PedigreeGenerator.generatePedigreeHTML(BirdDB.getBird(i), 3) : '', id);
       const text = html || await p.innerHTML('#pedigreeModal');
       must(/\d{4}-\d{2}-\d{2}/.test(text) && text.includes('♂') && text.includes('♀') && /一行目\s*\n?.*二行目/s.test(text), '血統書に、発行日・祖先の性別・メモのどれかが無い'); },
+    '文字を大きくした狭い画面・選ぶ窓・父母の欄の名前': async p => {
+      await p.setViewportSize({ width: 390, height: 844 }); await at(p, 'birddb');
+      const gap = await p.evaluate(() => { const h = document.querySelector('#birddb .card-header'); return h.querySelector('.card-title').getBoundingClientRect().left - h.querySelector('.card-icon').getBoundingClientRect().left - h.querySelector('.card-icon').scrollWidth; }); must(gap >= 0, 'スマホで、見出しの絵が文字に重なる: ' + gap);
+      // 父と母の欄は、まとまりの名前で聞き分けられる
+      await at(p, 'feasibility'); for (const name of ['♂ 父', '♀ 母']) must(await p.getByRole('group', { name: new RegExp(name) }).count() === 1, '父母の欄に、まとまりの名前が無い: ' + name);
+      // 見つからない検索は、そう言う
+      const picked = p.evaluate(() => customSelect('どれ', Array.from({ length: 20 }, (_, i) => '鳥' + i))).catch(() => 0); await p.fill('.custom-select-modal input', 'zzz'); must(await p.isVisible('.custom-select-none') && /該当/.test(await p.textContent('.custom-select-none')), '選ぶ窓の検索で、0件だと言わない');
+      await p.fill('.custom-select-modal input', '鳥1'); must(!await p.isVisible('.custom-select-none'), '見つかっても、0件だと言う'); await p.keyboard.press('Escape'); await picked;
+      // 200%: 帯は画面を覆わず、確認の窓は先頭から見え、ボタンは画面の中に収まる（文字の大きさは、狭い幅の画面で代える）
+      await p.addStyleTag({ content: 'html{font-size:200%!important}' });
+      const asked = p.evaluate(() => { T.cancel = 'Abbrechen'; return customConfirm('「太郎」を削除しますか？ ' + 'この個体を親に持つ記録があります。'.repeat(12)); }).catch(() => 0);
+      const box = await p.evaluate(() => { const m = document.querySelector('.custom-confirm-modal'), r = m.getBoundingClientRect(); return [m.scrollTop, [...m.querySelectorAll('button')].every(b => { const q = b.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right; })].join(); });
+      must(box === '0,true', '確認の窓が先頭から始まらないか、ボタンが切れる: ' + box); await p.keyboard.press('Escape'); await asked;
+      await at(p, 'family'); await p.evaluate(() => document.querySelectorAll('#family details').forEach(d => { d.open = true; }));
+      const cut = await p.evaluate(() => [...document.querySelectorAll('.fmap-toolbar button, .family-mode-toggle button')].filter(b => b.getClientRects().length && (b.getBoundingClientRect().right > innerWidth || b.getBoundingClientRect().left < 0 || b.scrollWidth > b.clientWidth + 1)).map(b => b.textContent.trim())); must(!cut.length, '文字を大きくすると、家系図のボタンが切れる: ' + cut);
+      const sticks = () => p.evaluate(() => getComputedStyle(document.querySelector('.inference-panel')).position); must(await sticks() === 'sticky', 'ふつうの大きさで、推論の帯が下に残らない'); await p.setViewportSize({ width: 195, height: 422 }); must(await sticks() === 'static', '拡大した狭い画面で、推論の帯が画面を覆う'); },
     '見た目': async p => {
       const bad = await p.evaluate(() => { const out = [];
         document.querySelectorAll('select').forEach(s => { if (getComputedStyle(s).backgroundImage === 'none') out.push('選択欄の▼が無い: ' + (s.id || s.name)); });

@@ -451,6 +451,7 @@ header {
 }
 
 .card-icon {
+    flex-shrink: 0;   /* 狭い画面で枠だけ縮むと、絵が見出しに重なる */
     font-size: 2rem;
     line-height: 1;
 }
@@ -2854,6 +2855,10 @@ footer p {
 .fmap-stale { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
 .result-parents { margin: 0 0 .75rem; font-weight: 600; overflow-wrap: anywhere; }
 #toasts .toast { white-space: pre-line; }
+/* 文字を大きくした狭い画面: 帯が画面の半分を覆うので固定をやめ、長いボタンは折り返す（em は、文字の大きさに合わせて変わる） */
+.fmap-toolbar .fmap-btn { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.family-mode-toggle .fmap-btn { white-space: normal; max-width: 100%; }
+@media (max-width: 18em) { .inference-panel { position: static; } }
 @media (max-width: 768px) {
     .fmap-ancestors { grid-template-columns: 1fr; }
     .inference-panel { justify-content: space-between; padding: .55rem .7rem; }

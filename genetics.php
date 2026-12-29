@@ -4829,14 +4829,13 @@ class GeneticsCalculator
 
     /**
      * 説明文（辞書）の数字。文には {REC_CIN_INO} のような印を書き、数字はここから差し込む（文に書き写した数字は、正本を直しても変わらない）。
-     * 小数と桁の区切りは、その言語の書き方にする
+     * 小数点は、どの言語でも「.」にする（計算した値も「.」で出る。混ざると「0.01」と「90.000」の「.」が別の意味になる）。桁の区切りは、小数に「,」を使う言語では空白にする
      */
     public static function textFacts(string $lang): array
     {
-        $comma = in_array($lang, ['de', 'fr', 'it', 'es', 'id', 'pt', 'nl'], true);
-        $thousands = $lang === 'fr' ? "\u{a0}" : ($comma ? '.' : ',');
-        $n = fn(float $v, int $places): string => number_format($v, $places, $comma ? ',' : '.', $thousands);
-        $percent = fn(float $p): string => (fn(string $s): string => strpos($s, $comma ? ',' : '.') === false ? $s : rtrim(rtrim($s, '0'), ',.'))($n(100 * $p, 2));
+        $thousands = in_array($lang, ['de', 'fr', 'it', 'es', 'id', 'pt', 'nl'], true) ? "\u{a0}" : ',';
+        $n = fn(float $v, int $places): string => number_format($v, $places, '.', $thousands);
+        $percent = fn(float $p): string => rtrim(rtrim($n(100 * $p, 2), '0'), '.');
         $r = AgapornisLoci::RECOMBINATION_RATES;
         [$ci, $io, $co] = [$r['cinnamon-ino'], $r['ino-opaline'], $r['cinnamon-opaline']];
         $double = round(($ci + $io - $co) / 2, 6);

@@ -149,10 +149,10 @@ const BreedingPlanner = {
         return { recommendation: icon + ' ' + uiText(key, { f: pct }), probability: 0, isWarning: true };
     },
 
-    /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
     /** 2つの文をつなぐ（文の終わりの印が無い文も、続けて読める形にする） */
     _and(a, b) { return a.replace(/[.。]?$/, LANG === 'ja' ? '。' : '. ') + b; },
 
+    /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
     _locusName(locus) {
         const names = (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locus] || {}).name || {};
         return names[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en'] || locus;

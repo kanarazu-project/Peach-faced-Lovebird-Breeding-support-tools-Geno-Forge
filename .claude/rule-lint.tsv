@@ -93,8 +93,8 @@ test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\
 calc-from-request	forbid	*.php	calculateOffspring\((?![^;\n]*fromRequest\()[^;\n]*\$_(REQUEST|GET|POST)
 # 座位名と入力欄名の対応は GeneticsCalculator::LOCUS_FIELDS だけに書く（欄名 → 座位名の逆向きの表を別に書かない。2026-12-22 に写しを1つ消した）
 locus-field-copy	forbid	*.php	'(vio|flp|flb|pidom|pirec|dil|ed|of|ph)'\s*=>\s*'(violet|fallow_pale|fallow_bronze|pied_dom|pied_rec|dilute|edged|orangeface|pale_headed)'
-# genetics.php に 6 つのクラスをまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
-ssot-six-classes	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b
+# genetics.php に、遺伝のクラスをすべてまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
+ssot-one-file	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b[\s\S]*^final class PairEvaluator\b[\s\S]*^final class BreedingPlan\b[\s\S]*^final class BirdForm\b[\s\S]*^final class KinPhases\b[\s\S]*^final class BirdRecord\b
 php-no-mbstring	forbid	*.php	\bmb_[a-z_]+\(
 # 文言の正本は lang.php の辞書だけ（2026-12-27）: 訳が無いときの英文を JS に書き写すと、辞書を直しても古い文が残る（計画・健康評価で 60 か所あった）。uiText(key) で引く
 js-text-fallback	forbid	*.js	\bT\??\.\w+ *(\|\||\?\?) *['"`][A-Za-z\u3040-\u9fff]|\b_tp?\(
@@ -115,3 +115,6 @@ scope-reads-browser-test	forbid	scripts/browser-test	^(?!.*readFileSync\('README
 scope-reads-app-php	forbid	*.php	\b(readfile|file_get_contents|fopen|file|include|require|include_once|require_once)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
 scope-reads-app-js	forbid	*.js	\b(fetch|import|open)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)
 scope-harness-app	require	scripts/harness-mutation	^    APP = \{'browser-test', 'ui-fuzz', 'ref-check', 'js-check', 'php-test'\}$
+# 辞書の書き方（2026-12-29、11言語の点検）: 小数点は計算した値と同じ「.」、% の前に空白を入れない。用語は1つの言語で1つ
+lang-decimal-point	forbid	*lang*.php	[0-9],[0-9]+ ?%|[0-9}][ \u00a0\u202f]%
+lang-one-word	forbid	*lang*.php	tipo silvestre|violetto|แอลลีล|สปลิต|มิวเทชัน|โอปาลีน|การกลาย(?!พันธุ์)|ficheiro|cromossoma|\b[Rr]egist[oa]s?\b|\b[Rr]egistad|\bjouw\b|\b[Jj]e eigen\b

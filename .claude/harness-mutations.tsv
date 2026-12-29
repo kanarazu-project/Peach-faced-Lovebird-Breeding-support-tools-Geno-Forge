@@ -397,7 +397,7 @@ hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決め�
 hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !blanks) return;\n		祖先の空いたファイルで置き換えると
 hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; }))	birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
-hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が半兄弟になる組を
+hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が近親になる組を
 hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	const genLabel = gen.later ?	const genLabel = false ?	最終世代と呼ぶ
 hm-plan-unknown	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	cautions: unsure ? [...cautions, unsure] : cautions,	cautions,	計画が注意なしで勧める
 hm-plan-best-unrecorded	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	&& !cautioned && !p.parentUnknown &&	&& !cautioned &&	血縁の記録が無い組を「最適」
@@ -463,3 +463,20 @@ hm-name-darkness	C16	bash scripts/browser-test --flow '聞いている間の別�
 hm-partial-genotype	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if ($this->genotype && $this->unknown() === null) {	if (false) {	続けがけの上限が効かない
 hm-mixed-z	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if (in_array(1, $copies, true) && in_array(2, $copies, true))	if (false)	性別不明の個体のメモ|読めない Z
 hm-delete-full	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	inGone || data.gone?.[id] ? 'delete_full' : 'storage_full'	'storage_full'	満杯で消せない理由
+hm-infer-shown	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(${escapeHtml(c.probability)}%)</span>	(${escapeHtml(100 - c.probability)}%)</span>	推論の画面の確率が、サーバーの答えと違う
+hm-block-hidden	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	style.css	.breeding-block {\n    padding	.breeding-block {\n    display: none;\n    padding	父と娘の組を止める箱
+hm-lineage-word	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	guardian.js	keyToLabel(x.colour) : this.lineageName(x.lineage), gen	keyToLabel(x.colour) : '', gen	続けがけの禁止が見えないか、系統の名前が無い
+hm-plan-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	planner.js	${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))}	${p.male.isPlanned ? p.male.name : birdTag(p.male)}	記録の文字が、画面の部品になる（計画）
+hm-plan-red	C17	bash scripts/browser-test --flow '計画の最後の組'	planner.js	inbreeding.high ? '#ff8a80'	inbreeding.high ? '#7ee2a8'	高い近交係数を、赤で書かない
+hm-csp-wide	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	script-src 'self' 'unsafe-inline';	script-src * 'unsafe-inline' 'unsafe-eval';	守りの見出しが足りない
+hm-cookie-open	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	'httponly' => true	'httponly' => false	言語の控え
+hm-icon-shrink	C25	bash scripts/browser-test --flow '文字を大きくした'	style.css	    flex-shrink: 0;   /* 狭い画面で枠だけ縮むと	    /* 狭い画面で枠だけ縮むと	見出しの絵が文字に重なる
+hm-pick-none	C25	bash scripts/browser-test --flow '文字を大きくした'	index.php	none.hidden = [...list.children].some(row => !row.hidden);	none.hidden = true;	0件だと言わない
+hm-dialog-top	C25	bash scripts/browser-test --flow '文字を大きくした'	index.php	setup(overlay, finish).focus({ preventScroll: true });	setup(overlay, finish).focus();	確認の窓が先頭から始まらない
+hm-dialog-wrap	C25	bash scripts/browser-test --flow '文字を大きくした'	index.php	.custom-confirm-buttons{display:flex;flex-wrap:wrap;	.custom-confirm-buttons{display:flex;	確認の窓が先頭から始まらないか、ボタンが切れる
+hm-warning-word	C25	bash scripts/doc-check	lang_guardian.php	Paring verboden	Paring veilig	危険を伝える言葉 risk_critical
+hm-upload-list	C25	bash scripts/doc-check	README.md	`planner.js` `family.js` `app.js`	`planner.js` `app.js`	公開するファイルの一覧が実物と違う
+hm-nginx-open	C25	bash scripts/doc-check	README.md	location ~ (^|/)(\.git|\.github|\.githooks|\.claude|scripts|docs|local)	location ~ (^|/)(\.git|\.github|\.githooks|\.claude|local)	Nginx の例が、開発用のフォルダを遮らない
+hm-seconds	C25	bash scripts/doc-check	README.md	up to 30 seconds of calculation	up to 90 seconds of calculation	計算時間の上限が infer.php と違う
+hm-decimal-comma	C25	bash scripts/rule-lint	lang_pathfinder.php	SF×SF da un 25% de	SF×SF da un 25 % de	lang-decimal-point
+hm-one-word	C25	bash scripts/rule-lint	lang_pathfinder.php	supone el tipo salvaje	supone el tipo silvestre	lang-one-word

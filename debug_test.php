@@ -3621,7 +3621,7 @@ if ($runTests) {
     });
 
     // Test 22-29 (AUDIT-A): 遺伝子型 → 色 → 逆推定の往復。逆推定は元の遺伝子型を否定しない（確定と言うなら一致、候補を出すなら含む）
-    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (380 colours x 2 sexes x 12 genotypes)', function () {
+    $reg('Round trip: genotype -> colour -> estimate never contradicts the genotype (' . count(AgapornisLoci::COLOR_DEFINITIONS) . ' colours x 2 sexes x 12 genotypes)', function () {
         mt_srand(20261204);
         $data = AgapornisLoci::genotypeData();
         $est = new GenotypeEstimator();
@@ -6071,7 +6071,7 @@ if ($runTests) {
                 && (float)$facts['{F_LIMIT}'] === 100 * AgapornisLoci::HEALTH_RULES['inbreeding']['high'] && $facts['{GEN_INO}'] === '2' && $facts['{GEN_PALLID}'] === '2' && $facts['{GEN_GENERAL}'] === '4'
                 && $facts['{SHOWN_MIN}'] === '0.01' && $facts['{COLOURS_MAX}'] === '90,000' && $facts['{COLOURS}'] === (string)count(AgapornisLoci::COLOR_DEFINITIONS) && $facts['{LOCI}'] === (string)count(AgapornisLoci::LOCI) && $facts['{RF_DOUBLE}'] === '0',
             '使われていない印: ' . implode(' ', $idle = array_filter(array_keys($facts), fn($m) => strpos($source, $m) === false)) => $idle === [],
-            '言語の書き方' => $de['{F_LIMIT}'] === '12,5' && $de['{COLOURS_MAX}'] === '90.000' && $de['{REC_INO_OP}'] === '30' && GeneticsCalculator::textFacts('fr')['{COLOURS_MAX}'] === "90\u{a0}000",
+            '小数点はどの言語でも「.」（計算した値と同じ）' => $de['{F_LIMIT}'] === '12.5' && $de['{COLOURS_MAX}'] === "90\u{a0}000" && $de['{REC_INO_OP}'] === '30' && GeneticsCalculator::textFacts('fr')['{COLOURS_MAX}'] === "90\u{a0}000",
         ]);
     });
     $reg('One rule for an undeclared dark factor, and one for the eye colour of an undefined colour', function () use ($bad) {

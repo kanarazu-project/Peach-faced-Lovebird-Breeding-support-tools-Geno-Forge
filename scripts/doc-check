@@ -25,6 +25,9 @@
 #  15. 生成物 docs/compendium-errata.en.md が、scripts/errata-en でソースから作り直した結果と一致する
 #  16. docs/ssot.md に書いた mutation-test の誤りの数が、本番と同じ（README の数は 2 で確かめる）
 #  17. アプリの名前と版: version.php の APP_NAME・APP_VERSION と README.md の題名が同じ。画面・血統書・アプリ内 README に名前と版の数字を直に書かず、style.css の番号を固定しない
+#  18. 公開の手順（README「Publishing on a web server」）: 置くファイルの一覧が、追跡中の最上位の *.php / *.js / *.css（試験を除く）と同じ。
+#      開発用のフォルダを、Apache と Nginx の例の両方が遮る。「up to 30 seconds」が infer.php の上限と、書いたクラスの数が genetics.php と同じ
+#  19. 危険を伝える言葉（risk_*・hg_*_reason）の全言語の訳は、読んで確かめた版の指紋（.claude/warning-words.tsv）と同じ。訳を直したら、読み直して指紋を直す
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
@@ -335,6 +338,25 @@ if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test 
 // 15. 生成物とソース: docs/compendium-errata.en.md は scripts/errata-en が appendix-eye.json から作る。作り直した結果と一致する
 $check(strncmp((string)getenv("ERRATA_CHECK"), "OK", 2) === 0, "docs/compendium-errata.en.md が作り直した結果と違う（python3 scripts/errata-en で作り直せ）: " . getenv("ERRATA_CHECK"));
 $check(preg_match("/誤りを(\\d+)種入れ/", (string)file_get_contents("docs/ssot.md"), $ms) && (int)$ms[1] === $mutants && $mutants > 0, "docs/ssot.md のミューテーションテストの誤りの数 " . ($ms[1] ?? "なし") . "（実際は {$mutants}）");
+// 18. 公開の手順
+$top = array_diff(array_filter(preg_split("/\\s+/", (string)getenv("TOP_FILES"))), ["debug_test.php"]); sort($top);
+$upload = preg_match("/^Upload only these files;.*?\\n\\n(.+?)\\n/ms", $readme, $x) && preg_match_all("/`([^`]+)`/", $x[1], $ux) ? $ux[1] : []; sort($upload);
+$check(count($top) > 10 && $upload === $top, "README の公開するファイルの一覧が実物と違う: " . implode(" ", array_merge(array_diff($top, $upload), array_diff($upload, $top))));
+$dirs = array_filter(glob("{.[a-z]*,*}", GLOB_BRACE | GLOB_ONLYDIR), fn($d) => !in_array($d, ["node_modules"], true));
+foreach (["Apache" => "/RedirectMatch 404 \"([^\"]+)\"/", "Nginx" => "/location ~ (\\(\\^\\|\\/\\)\\S+) \\{ return 404/"] as $server => $re) {
+    $rule = preg_match($re, $readme, $x) ? $x[1] : "";
+    $open = array_filter($dirs, fn($d) => $rule === "" || !preg_match("#" . $rule . "#", "/" . $d . "/x"));
+    $check(!$open, "README の {$server} の例が、開発用のフォルダを遮らない: " . implode(" ", $open));
+}
+$check(preg_match("/up to (\\d+) seconds of calculation/", $readme, $x) && preg_match("/ini_set\\(\\x27max_execution_time\\x27, \\x27(\\d+)\\x27\\)/", file_get_contents("infer.php"), $y) && $x[1] === $y[1], "README の計算時間の上限が infer.php と違う");
+$check(preg_match("/遺伝のクラスをすべて（(\\d+) 個）/u", (string)file_get_contents("docs/ssot.md"), $x) && (int)$x[1] === preg_match_all("/^(?:final )?class \\w+/m", file_get_contents("genetics.php")), "docs/ssot.md のクラスの数が genetics.php と違う");
+// 19. 危険を伝える言葉: 訳を「安全」に替えても、ほかの検査は気付かない
+$words = [];
+foreach (is_file(".claude/warning-words.tsv") ? file(".claude/warning-words.tsv", FILE_IGNORE_NEW_LINES) : [] as $line) if ($line !== "" && $line[0] !== "#") { [$k, $v] = explode("\t", $line) + [1 => ""]; $words[$k] = $v; }
+foreach (preg_grep("/^risk_|^hg_\\w+_reason$/", array_keys($translations["en"])) as $k) foreach ($translations as $l => $dict) {
+    $now = substr(sha1($dict[$k] ?? ""), 0, 12);
+    $check(($words["$k.$l"] ?? "") === $now, "危険を伝える言葉 {$k}（{$l}）「{$dict[$k]}」は、読んで確かめた訳でない。意味を確かめて .claude/warning-words.tsv を $k.$l<TAB>$now にする");
+}
 // 14. 訂正の記録（docs/harness-corrections.md）: 記録の行はみな 5 列（日付・起きたこと・根本原因・教訓・昇格先）で、日付の形が正しく、
 //     昇格先が空でない（教訓をどこへ昇格したか・しなかったかを必ず書く）。バッククォートの中の縦棒は列の区切りに数えない
 $hc = is_file("docs/harness-corrections.md") ? file("docs/harness-corrections.md") : [];

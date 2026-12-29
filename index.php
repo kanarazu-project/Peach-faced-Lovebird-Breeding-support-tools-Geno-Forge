@@ -458,7 +458,7 @@ if ($action === 'calculate') {
         .calc-time{margin:.5rem 0;color:#00e5ff;font-variant-numeric:tabular-nums}
         .calc-hint{margin-bottom:1.25rem;font-size:.85rem;line-height:1.5;color:var(--text-secondary)}
         @keyframes calcTurn{0%,60%{transform:rotate(0)}100%{transform:rotate(180deg)}}
-        .custom-confirm-buttons{display:flex;gap:.75rem;justify-content:flex-end}
+        .custom-confirm-buttons{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end}
         .custom-confirm-buttons button{padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;cursor:pointer;border:none;transition:all .2s}
         .btn-confirm-ok{background:linear-gradient(135deg,#00e5ff,#00ffc8);color:#000}
         .btn-confirm-ok:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,229,255,.4)}
@@ -516,7 +516,7 @@ if ($action === 'calculate') {
             }, true);
             document.addEventListener('keydown', onEscape);
             document.body.appendChild(overlay);
-            setup(overlay, finish).focus();
+            setup(overlay, finish).focus({ preventScroll: true });   // 長い文でも先頭（どの個体のことか）から見せる
         });
     }
 
@@ -595,10 +595,13 @@ if ($action === 'calculate') {
             });
             const search = overlay.querySelector('input[type="search"]');
             if (search) {
+                const none = Object.assign(document.createElement('p'), { className: 'custom-select-none', textContent: T.no_match, hidden: true });
+                none.setAttribute('role', 'status'); list.after(none);
                 search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
                 search.addEventListener('input', () => {
                     const q = BirdDB.nameKey(search.value);
                     [...list.children].forEach((row, i) => { row.hidden = !!q && !BirdDB.nameKey(options[i].label || options[i]).includes(q); });
+                    none.hidden = [...list.children].some(row => !row.hidden);
                 });
                 return search;
             }
@@ -1349,8 +1352,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
 
                     
                     <!-- ♂ Father -->
-                    <div class="parent-block">
-                        <h3>♂ <?= t('father') ?></h3>
+                    <div class="parent-block" role="group" aria-labelledby="fatherHeading">
+                        <h3 id="fatherHeading">♂ <?= t('father') ?></h3>
                         <div class="input-mode-toggle">
                             <label><input type="radio" name="f_mode" value="phenotype"<?= $fMode === 'phenotype' ? ' checked' : '' ?> onchange="toggleInputMode('f')"> <?= t('from_phenotype') ?></label>
                             <label><input type="radio" name="f_mode" value="genotype"<?= $fMode === 'genotype' ? ' checked' : '' ?> onchange="toggleInputMode('f')"> <?= t('direct_genotype') ?></label>
@@ -1401,8 +1404,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     </div>
 
                     <!-- ♀ Mother -->
-                    <div class="parent-block">
-                        <h3>♀ <?= t('mother') ?></h3>
+                    <div class="parent-block" role="group" aria-labelledby="motherHeading">
+                        <h3 id="motherHeading">♀ <?= t('mother') ?></h3>
                         <div class="input-mode-toggle">
                             <label><input type="radio" name="m_mode" value="phenotype"<?= $mMode === 'phenotype' ? ' checked' : '' ?> onchange="toggleInputMode('m')"> <?= t('from_phenotype') ?></label>
                             <label><input type="radio" name="m_mode" value="genotype"<?= $mMode === 'genotype' ? ' checked' : '' ?> onchange="toggleInputMode('m')"> <?= t('direct_genotype') ?></label>
