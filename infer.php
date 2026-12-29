@@ -130,16 +130,15 @@ try {
 
     // =========================================
     // 家系図の入力画面 API (action: genotype): 直した座位だけを記録の遺伝子型に反映する。計算は BirdRecord::edit
-    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）・phenotype（羽色・眼の色・ダーク因子）
-    // 答えの fits は羽色と遺伝子型が合うか、conflicts は眼の色・ダーク因子が羽色と合わないところ
+    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）・colour（羽色）
+    // 答えの fits は羽色と遺伝子型が合うか
     // =========================================
     if ($action === 'genotype') {
         $list = fn($v): array => is_array($v) ? $v : [];
         $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
             is_string($input['sex'] ?? null) ? $input['sex'] : '', !empty($input['registered']));
         $fits = BirdForm::colourFits(is_string($input['sex'] ?? null) ? $input['sex'] : '', $list($input['values'] ?? null), is_string($input['colour'] ?? null) ? $input['colour'] : '');
-        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits,
-            'conflicts' => AgapornisLoci::phenotypeConflicts(array_filter($list($input['phenotype'] ?? null), 'is_string'))], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -147,9 +146,9 @@ try {
     // 組の評価 API (action: pair): 近交係数・交配の可否・健康の規則。計算は PairEvaluator
     // 入力: sire・dam（記録。登録済みなら番号だけでもよい）、birds（2羽の祖先の記録）、mode（plan か fact）
     // =========================================
-    // 個体の記録の羽色・濃さは文字だけを受ける（配列などは、書かれていないものとして扱う）
+    // 個体の記録の羽色・濃さは文字だけを受け、羽色の名前は羽色のキーにそろえる（配列などは、書かれていないものとして扱う）
     $record = function ($b) {
-        if (is_array($b)) $b['observed'] = array_filter(is_array($b['observed'] ?? null) ? $b['observed'] : [], 'is_string');
+        if (is_array($b)) $b['observed'] = AgapornisLoci::observedInput($b['observed'] ?? null);
         return $b;
     };
     $records = fn($list): array => is_array($list) ? array_map($record, $list) : [];

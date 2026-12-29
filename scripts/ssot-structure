@@ -71,7 +71,6 @@ ALLOWED = {'genodata.js': [], 'birds.js': ['genodata.js'], 'guardian.js': ['geno
            'family.js': ['genodata.js', 'birds.js', 'guardian.js', 'pedigree.js'], 'planner.js': ['genodata.js', 'birds.js', 'guardian.js'],
            'app.js': ['genodata.js', 'birds.js', 'guardian.js', 'pedigree.js', 'family.js', 'planner.js']}
 bodies = {p: ' '.join(t if t[0] not in '\'"' else "''" for t, _ in tokens(p)) for p in JS}
-templates = {p: ' '.join(re.findall(r'\$\{([^{}]*)', open(p, encoding='utf-8').read())) for p in JS}   # `…${名前}…` の中
 owner = {}
 for p in JS:
     if p not in ALLOWED: print(f'NG   ssot-structure: {p} の依存の向きが決まっていない（ALLOWED に、使ってよい相手を書け）'); sys.exit(1)
@@ -79,7 +78,7 @@ for p in JS:
 for p in JS:
     for n, q in owner.items():
         if q != p and q not in ALLOWED[p]:
-            c = len(re.findall(r'(?<![\w$])(?<!\. )' + n + r'\b(?! :)', bodies[p]))
+            c = len(re.findall(r'(?<![\w$])(?<!\. )' + n + r'\b(?! :)(?! \([\w ,]*\) \{)', bodies[p]))   # 同じ名前のメソッドの宣言は、呼び出しではない
             if c: found[('layer', f'{p} → {q} {n}')] = c; where[('layer', f'{p} → {q} {n}')] = p
 FIX = {'fact': '直し方: 値は AgapornisLoci の定数に置き、ここでは座位・アレルの表をたどるか、定数を名前で引く', 'clone': '直し方: 同じ処理を関数1つにして、両方から呼ぶ',
        'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: BirdDB の保存の関数を通す',

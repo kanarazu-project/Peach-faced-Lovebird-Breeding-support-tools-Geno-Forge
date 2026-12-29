@@ -42,7 +42,7 @@
 - 観察値: 無し（出典に原データなし）。
 - 文献の値: 3%・30%・33%。
 - モデルから導く値: 乗換えが区間ごとに独立なら cin–op は 31.2%、二重組換えは 0.9%。3つの文献値をそのまま満たすなら二重組換えは (3 + 30 − 33) ÷ 2 = 0%。
-- 実装が採る値: 後者（`generateZLinkedMale`、`genetics.php:1782`）。配偶子は 組換えなし 67% / cin–ino だけ 3% / ino–op だけ 30% / 両方 0%、合計 100%。
+- 実装が採る値: 後者（`GametesGenerator::gametes()`）。配偶子は 組換えなし 67% / cin–ino だけ 3% / ino–op だけ 30% / 両方 0%、合計 100%。
 - 33% は直接の観察か、足し算か: 出典からは決まらない。centiMorgan と乗換えの割合を同じ数で書いている（p.442）ので、地図距離の足し算である可能性は残る。二重組換え・干渉についての記述は無い。
 - 採否の理由: 出典の2座位の表（opaline–cinnamon: 16.75% / 8.25%、p.441）は 33% で書かれている。独立モデル（31.2%）はこの表を再現しない。どちらのモデルも、3座位がすべてヘテロの場合についてはデータが無い。そこで、2座位の結果はすべて文献値に合わせ、**3座位がすべてヘテロのオスが入る計算では、結果が「二重組換え 0%」という未確認の値に依存することを前提として表示する**（`z_double_crossover`、`genetics.php:3335`）。二重組換えが起きないと主張するものではない。
 - 影響の大きさ: 3座位ヘテロのオスの配偶子で、両端だけ組み換わった型（例 `cin|ino|op` を cis-trans 混合の親から得る型）が 0% か 0.45% ずつかの違い。2座位までの計算と、PathFinder の計画（変異を1つずつ足す）は影響を受けない。
@@ -58,7 +58,7 @@
 ## ISSUE-04: Rubino と命名
 
 - p.229・p.428: opaline-SL ino は乗換えで成り立つ組み合わせで、"rubino" は古い呼び名。国際名は変異名をハイフンでつなぐ。
-- 実装: `rubino` という座位・色キー・名前は無い（コード全体を検索）。opaline + ino は色キー `opaline_lutino` など、国際名 "opaline ino green"。命名の順（opaline → cinnamon → ino）は `INTL_NAME_PARTS`（`genetics.php:426`）で、出典の例（opaline-cinnamon、cinnamon-SL ino）と合う。
+- 実装: `rubino` という座位・色キー・名前は無い（コード全体を検索）。opaline + ino は色キー `opaline_lutino` など。命名の順（opaline → cinnamon → ino）は `COLOR_NAME_PARTS` で、出典の例（opaline-cinnamon、cinnamon-SL ino）と合う。
 - 残る点: 国際名はハイフンでなく空白でつないでいる（"opaline ino green"。出典は "opaline-SL ino green"）。別名（rubino・lacewing）から色を引く辞書は無い。`genetics.php` の連鎖の相の推定に、色名の文字列 `lacewing` を探す古い処理が残っている（色キーに lacewing は無いので一致しない。未修正、次の課題）。
 
 ## ISSUE-05: pp.429–430 の表（原典の誤記）
@@ -90,7 +90,7 @@
 
 | 変異 | 判定 | 出典と要点 | 水準 | 実装 |
 |---|---|---|---|---|
-| ダーク因子 | 体色では隠蔽、腰の青みに残る | p.264 "not visible by looking at the colour"、pp.387–388（残った色素で腰に青み、ダークで強まる） | B | `COLOR_LOCI_HIDDEN_BY_INO` に含む |
+| ダーク因子 | 体色では隠蔽、腰の青みに残る | p.264 "not visible by looking at the colour"、pp.387–388（残った色素で腰に青み、ダークで強まる） | B | `AgapornisLoci::hiddenByIno()` に含む |
 | バイオレット | 根拠不足 | Compendium に直接の記述なし。AGASSCOM は「見えない」（水準 C） | C | 同じ色にまとめない。逆推定で結論しない |
 | オパーリン | 隠蔽されない | pp.428–430: opaline-SL ino は別の表現型として扱われ、aqua・turquoise での見た目も書かれている | B | 別の色（`opaline_lutino` など） |
 | シナモン | 部分的 | p.267 "clearly recognizable"。ただし p.445 は cinnamon-SL ino turquoise を通常の ino turquoise と "very difficult to distinguish" とする | B | 別の色（シナモンイノ）。ターコイズ系での見分けにくさは記録だけ |

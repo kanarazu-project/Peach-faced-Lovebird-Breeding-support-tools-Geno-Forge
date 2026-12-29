@@ -7,18 +7,18 @@ JS は `index.php` が注入した定数を表として引くだけにし、PHP 
 ## 1. 正本と注入の経路
 
 `genetics.php` に、遺伝のクラスをすべて（12 個）まとめて置くのは、SSOT の厳格な仕様である（利用者の決定、2026-12-22）。行数やクラスの数を理由に、ファイルを分ける提案・分割をするな。
-同じファイルの中でも、同じ対応表を2つ書くな（例: 座位名と入力欄名の対応は `GeneticsCalculator::LOCUS_FIELDS` だけ）。
+同じファイルの中でも、同じ対応表を2つ書くな（例: 入力欄の名前は、座位名に `f_`・`m_`・`geno_` を付けたもの。対応表を別に持たない）。
 クラスどうしの使い方は一方向にせよ。土台の `AgapornisLoci` はほかのクラスを使わず、使うクラスをたどって自分に戻る輪を作るな（以前は、土台が表を作る途中で `PathFinder` を呼び、`PathFinder` がその表を使えないために、紛れる色の判定が2つあった）。守られているかは php-test「Dependencies between the classes go one way」が確かめる。
 
 ```
 genetics.php（正本）
-  AgapornisLoci        LOCI / COLOR_DEFINITIONS / ALBS_PEACHFACED_CLASSES（albsClass・internationalName）/ GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI /
-                       LINKAGE_GROUPS / RECOMBINATION_RATES / INDEPENDENT_LOCI / COLOR_PART_LABELS /
+  AgapornisLoci        LOCI / COLOURS（colours()・categoryOf()）/ ALBS_PEACHFACED_CLASSES（albsClass）/ genotypeOptions()・notationOf() /
+                       LINKAGE_GROUPS / RECOMBINATION_RATES / independentLoci() / hiddenByIno() /
                        splitGenotype() / wildAllele() / isExpressedAlleles() / resolveDarkGenotype() / phenotypeConflicts() /
                        canonicalGenotypes() / canonicalGenotype() / wildGenotype() / genotypeData()
   GeneticsCalculator   子の確率・座位ごとの交配表（crossTable()）・連鎖する組の交配表（linkedCrossTable()）。繁殖計画が引く
   FamilyEstimatorV3    家系推定
-  GenotypeEstimator    表現型からの推定・確信度・ACADEMIC_NOTATION・pedigreeData()
+  GenotypeEstimator    表現型からの推定・確信度・pedigreeData()
   PathFinder           目標までの経路・最短世代数
   PairEvaluator / BreedingPlan  近交係数・交配の可否・健康の規則／繁殖計画
   BirdForm / BirdRecord         登録の記録と相／保存した記録の読み・取り込み・家系図の入力
@@ -30,14 +30,13 @@ genetics.php（正本）
 | JS 定数 | 正本 |
 |---|---|
 | LOCI_MASTER | AgapornisLoci::LOCI |
-| COLOR_MASTER | AgapornisLoci::COLOR_DEFINITIONS |
-| COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS / COLOR_PART_LABELS | AgapornisLoci の各メソッド・定数 |
-| GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI | AgapornisLoci::GENOTYPE_OPTIONS / UI_GENOTYPE_LOCI |
-| LINKAGE_GROUPS / RECOMBINATION_RATES / INDEPENDENT_LOCI | AgapornisLoci の同名定数 |
+| COLOR_MASTER | AgapornisLoci::colours()（COLOURS に、遺伝子型から求めた分類などを足したもの） |
+| COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS | AgapornisLoci の各メソッド・定数 |
+| GENOTYPE_OPTIONS | AgapornisLoci::genotypeOptions()（座位 → 選べる遺伝子型と学術表記。LOCI から作る） |
 | APP_BUILD | version.php の appBuild()（部品の中身の印。古い画面が計算も保存もしないように、infer.php と BirdDB.lockReason() が見比べる。遺伝の事実ではない） |
 | PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・学術表記） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData()（下記） |
-| PLAN_TARGETS | PathFinder::targets()（繁殖計画の目標（required / slr / tier / minGen / difficulty / inbreedingLimit）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない）） |
+| PLAN_TARGETS | PathFinder::targets()（繁殖計画の目標（required = 全座位）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない）） |
 | RECORD_FIELDS | GeneticsCalculator::recordFields()（個体の遺伝子型の記録にあってよい欄の名前。座位の欄・連鎖する組・相の印・相の確率・「不明」の一覧。これ以外の名前は、つづりの誤り）。family.js が、家系図のファイルを読むときに引く |
 | LINKED_CROSS_TABLE | GeneticsCalculator::linkedCrossTable()（連鎖する組 → 父のハプロタイプの組 → 母のハプロタイプ（伴性は1本）→ 性別ごとの子の遺伝子型の組。calcZLinkedV7 / calcAutosomal1V7 で組換え率込み。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
 | CROSS_TABLE | GeneticsCalculator::crossTable()（座位 → 父の遺伝子型 → 母の遺伝子型 → 性別ごとの子の分布。calculateOffspring を1座位ずつ走らせて集計。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
@@ -49,11 +48,10 @@ genetics.php（正本）
 | loci[座位].genotypes[表記] | canonical / alleles / mutant / dose / wild / expressed / bySex（性別ごとの読み。伴性座位だけ） / phenoForm。並び順違い（ino+）と旧表記（eded）も引ける | 全 JS |
 | loci[座位].wild / byAlleles | 野生型（オス/メス）、アレルの組 → 正規の遺伝子型 | planner.js, birds.js |
 | byColor[色][性別] | 色の定義の遺伝子型（伴性メスはヘミ接合） | family.js（整合性チェックの補完） |
-| plannerSlrKeys | 繁殖計画の伴性キー（ino / cin / op）→ 座位 | planner.js |
 | inoTypes | パーブルー → INO 色（表示の優先順） | genetics.php（PairEvaluator） |
 | colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | genetics.php（BirdRecord ほか） |
-| colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOR_DEFINITIONS）。PHP の generateColorName も同じ表を使う | genetics.php（BirdRecord ほか） |
-| health | 健康と近交の規則（AgapornisLoci::HEALTH_RULES: 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ）。判定は PHP（PairEvaluator）。JS は表示の色分けと説明の数字だけを GenoData.health() で引く | genetics.php, planner.js |
+| colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOURS）。PHP の generateColorName も同じ表を使う | genetics.php（BirdRecord ほか） |
+| health | 健康と近交の規則（AgapornisLoci::healthRules(): 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ）。判定は PHP（PairEvaluator）。JS は表示の色分けと説明の数字だけを GenoData.health() で引く | genetics.php, planner.js |
 | darknessByDark | ダーク因子の遺伝子型 → 濃さの言葉（none・sf・df） | birds.js・app.js（表の取り込みの照合・見本の表） |
 
 ### 画面と記録の状態
@@ -106,7 +104,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり。ダークとバイオレットが紛れる見た目の個体がいる家系は、2座位を1組で数え上げる。子のいない家系図で対象のいない側の記録が矛盾する例と、性別不明の個体（オス・メスの家系図を半々で混ぜ、記録のアレルの数で性別を決める）の例を含む）・繁殖計画の再現（全目標）・座位ごとの遺伝様式（出典の本文から書いた表 `REF_MODES` と、本番が遺伝子型に当てた見た目の突き合わせ）・連鎖の相の推定（乱数 500 例。親と子の記録から、順序つきの染色体の組を数え上げる）・記録の種類（手入力・「不明」の一覧つきの登録データ・一覧なしの旧い登録データ）を混ぜた家系推定・相の確率を記録した親の交配（連鎖する組の中の不明の座位をホモで埋め、記録の確率を残りの座位の並べ方へまとめ直す例を含む）・記録の「不明」の座位を羽色から読む交配（約 70 色。参照は出典の様式の表から「同じ見た目で変異アレルが最も少ない遺伝子型」を作り、本番からは色キーだけを受け取る。INO が隠すダーク（REF_HIDDEN_BY_INO）と、グリーン系で紛れるダーク・バイオレットの組（REF_LOOKALIKES、pp.554–555）は出典から書いた規則で、読み方と前提の申告を照合する）・見た目からの推定（GenotypeEstimator。参照は座位ごとに同じ見た目の遺伝子型の集合を作り、確信度 100 は候補1つ、50 は候補2つと一致することを確かめる。0 は候補2つ以上なら可。候補1つなのに 0 の座位は数えて表示する） |
-| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があり、捕まえたあとに誤りも検査の中身（php-test は試験の本文と共通の関数、ref-check は全体）も変わっていないことを確かめる。誤りを足した・中身や印や名指しや検査を変えたら、`--pending` が足りない分だけを当てて記録を書く。多ければ作業ブランチの CI で20台を走らせ、ログを `--take` で取り込む。記録は手で書かない） | genetics.php の写しに誤りを149種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
+| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があり、捕まえたあとに誤りも検査の中身（php-test は試験の本文と共通の関数、ref-check は全体）も変わっていないことを確かめる。誤りを足した・中身や印や名指しや検査を変えたら、`--pending` が足りない分だけを当てて記録を書く。多ければ作業ブランチの CI で20台を走らせ、ログを `--take` で取り込む。記録は手で書かない） | genetics.php の写しに誤りを148種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、genodata.js の引き方、組の評価（PairEvaluator: 近交係数は教科書の値と血縁行列、可否、健康の規則）、繁殖計画（BreedingPlan の確率・組の順・足りない座位を calculateOffspring と手持ちの記録に照合し、planner.js が画面の計画にしたものを見る）。検査の間 PHP を1つ動かし、infer.php と同じ計算を1件ずつ聞く |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（23件）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
 | 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。約 4 分。CI の `fresh-seeds.yml` が push ごとに新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
@@ -122,7 +120,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 付録の照合 | `scripts/appendix-check`（読み取りが local/ にあるときだけ動く。agent-check には入れていない）。読み取りは `scripts/appendix-ocr` が頁の画像から作る。目で読んだ結果は `scripts/appendix-eye.json` | 出典の付録の交配表 2,921（一致 2,832、原典の誤植 89、未確定 0）と本番の交配計算 |
 | 入口 | `scripts/agent-check` | 上の検査をまとめて実行。main へ入れる前は `--auto`（前に全部合格した版からの差分が文書と規則だけなら、それを読まない検査を省く。判定は `scripts/agent-auto-test` が確かめる）。どれかが SKIP したら NG（意図して飛ばすときだけ AGENT_CHECK_ALLOW_SKIP=1）。呼ぶ検査の並びは規則表 agent-wired-* が縛る |
 | CI | `.github/workflows/verify.yml` | push（main と作業ブランチ `claude/**`）と pull request で `scripts/agent-check --light`（harness-mutation だけを外す）、週1回と手動で `scripts/agent-check` を全部。重い検査（mutation.yml・auto-mutation.yml）も週1回と手動だけ |
-| pre-commit | `.githooks/pre-commit`（有効化: `bash scripts/install-hooks`、クローンごとに1回） | route-check と、ステージした変更ファイルへの rule-lint・ssot-literal-check、遺伝の計算の誤りの当てた記録（`mutation-test --targets`） |
+| pre-commit | `.githooks/pre-commit`（有効化: `bash scripts/install-hooks`、クローンごとに1回） | route-check と、ステージした変更ファイルへの rule-lint・ssot-literal-check、遺伝の計算の誤りの当てた記録（`mutation-test --targets --warn-old`）。記録が無ければ止め、記録が古いだけなら警告する（agent-check と CI は、当て直すまで不合格のまま） |
 
 ## 4. 残っている課題
 
@@ -135,7 +133,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | PathFinder の型 | 変異を1つずつ足す鎖だけを比べる。並行系統・戻し交配は比べない。伴性の変異1つの計画は2世代（発現オス × 任意のメスなら1世代で発現メスが出る） | 範囲を画面と README に明記。型そのものの見直しは未着手 |
 | 独立検算が共有する仮定 | 組換え率の値（本番も検算も出典の同じ頁の値を使う）、dark–parblue の率が雌雄で同じ、等頻度の事前分布、優性パイドの1因子と2因子が同じ見た目 | 一致しても確かめたことにならない。一次資料での確認が要る |
 | 二重組換えの割合 | 出典（Lovebirds Compendium p.231）の3つの値（3%・30%・33%）から 0% に決まる。直接数えた実測ではなく、33% が足し算（地図距離）なら真の値は不明。OGVZW の FAQ（2023）の「opaline–cinnamon +/- 40%」（種もデータも無し）とは合わない | 3点交雑の実測が見つかれば置き換える |
-| INO が隠す座位 | `COLOR_LOCI_HIDDEN_BY_INO` = ダーク（p.389）・ドミナントパイド（p.620）・レセッシブパイド・ダイリュート・ペールファロー・ブロンズファロー・エッジド（p.388 と p.266 からの推論。利用者の判断、2026-12-07）。見えるのはパーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモン。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）で、隠していない。docs/evidence.md 2d 節 | バイオレットの見え方が確かめられたら足す |
+| INO が隠す座位 | `AgapornisLoci::hiddenByIno()` = ダーク（p.389）・ドミナントパイド（p.620）・レセッシブパイド・ダイリュート・ペールファロー・ブロンズファロー・エッジド（p.388 と p.266 からの推論。利用者の判断、2026-12-07）。見えるのはパーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモン。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）で、隠していない。docs/evidence.md 2d 節 | バイオレットの見え方が確かめられたら足す |
 | グリーン系のバイオレット | 出典（Compendium pp.551–555）で確認: 野生型のグリーンとは違って見えるが、ダーク1因子のグリーンとほとんど同じに見える。色の署名で別の色にする。逆推定は、「ただのグリーン」の見た目なら vv（バイオレットを持てばダークグリーンの見た目になるため。`AgapornisLoci::looksPlainGreen`、2026-12-20）、ダークグリーンに見える色は2通り、オリーブ・濃さ欄の申告あり・INO では結論しない | 解決（残りは上の「判断待ち」） |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
@@ -162,10 +160,10 @@ breeding.js → 削除。定義に無い組み合わせの色名 → generateCol
 家系推定 → 家系図全体からの厳密な事後確率（locusPosterior）。overallConfidence は廃止し、meanLocus と allLoci に分けた。矛盾は inconsistent。
 PathFinder → 順番と雌雄の割り当てを実際の交配計算で比べる（evaluateChains）。登録画面 → 5座位（fallow_bronze・pied_dom・edged・orangeface・pale_headed）の欄を追加、色は遺伝子型から導出（データ版 7.3.15）。
 解決済み（2026-12-04 追加監査）: 家系図の入力画面 → 欄の名前を座位名にそろえ、全14座位を保存（6座位が保存されずに落ちていた）。
-遺伝子型の文法 → splitGenotype は常染色体の W 表記を読まない。色名 → 色の署名と1対1（COLOR_NAME_PARTS・INTL_NAME_PARTS）。
+遺伝子型の文法 → splitGenotype は常染色体の W 表記を読まない。色名 → 色の署名と1対1（COLOR_NAME_PARTS）。
 整合性チェック → FamilyEstimatorV3 と同じ推定（checkOffspringConsistency）。登録データの野生型 → 家系推定では既知として使わない。
 交配計算の一覧 → 組み合わせが 20,000 通り以下なら全部、超えるときは省いた確率を omitted に載せる（以前は 0.01% 未満を常に黙って省いていた）。超えるときの表現型の表は不完全なまま（残る課題）。
-組換え率 → 原典（Lovebirds Compendium pp.230–231）で確認し、cin–op を出典の 33% に直した（以前は干渉なしの仮定で導いた 31.2%）。配偶子の型は3つの値から決まる（generateZLinkedMale）。出典の計算例を回帰テストにした。
+組換え率 → 原典（Lovebirds Compendium pp.230–231）で確認し、cin–op を出典の 33% に直した（以前は干渉なしの仮定で導いた 31.2%）。配偶子の型は3つの値から決まる（GametesGenerator::gametes）。出典の計算例を回帰テストにした。
 dark–parblue の組換え率 → 出典 p.294 の明記と計算例に合わせて 14% に直した（以前は p.231 の 7% を率として使っていた）。docs/evidence.md 3a 節。
 グリーン系のダーク1因子 → 逆推定は Dd か dd（darkGenotypesOfPhenotype）。国際名 → SF violet / DF violet。ユーメラニン変異どうしの組み合わせ → 逆推定で確定しない（EUMELANIN_LOCI・eumelaninCombination）。docs/evidence.md 2・2c 節。
 原典照合の監査（2026-12-04）→ docs/audit-compendium.md。PathFinder の DD の計画の表示（1因子どうし）と警告、3座位ヘテロの前提（z_double_crossover）を追加。（連鎖の相の推定に残っていた lacewing の文字列照合は 2026-12-07 に置き換えた）

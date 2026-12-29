@@ -34,40 +34,11 @@ const PedigreeGenerator = {
         return (typeof PEDIGREE_DATA !== 'undefined') ? PEDIGREE_DATA : null;
     },
     
-    /**
-     * 座位のラベルを取得
-     */
-    getLocusLabel(locusKey, lang = 'ja') {
-        if (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locusKey]) {
-            const names = LOCI_MASTER[locusKey].name;
-            return names[lang] || names['en'] || locusKey;
-        }
-        return locusKey;
-    },
-    
-    
     /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
     symbolKey(genotypes, labels, lang) {
         const { symbols = {}, wild = [] } = this.data() || {};
         const used = [...new Set(genotypes.flatMap(g => g.split('/')))].filter(a => symbols[a]);
         return labels.symbolKey.replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
-    },
-
-    /**
-     * 色名を取得（v7.3: keyToLabel対応）
-     */
-    getColorLabel(colorKey, lang = 'ja') {
-        // v7.3: keyToLabel関数でローカライズ（動的変換対応）
-        if (typeof keyToLabel === 'function') {
-            return keyToLabel(colorKey);
-        }
-        if (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colorKey]) {
-            return COLOR_MASTER[colorKey][lang] || COLOR_MASTER[colorKey]['en'] || colorKey;
-        }
-        if (typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[colorKey]) {
-            return COLOR_LABELS[colorKey];
-        }
-        return colorKey;
     },
 
     // ========================================
@@ -130,12 +101,7 @@ const PedigreeGenerator = {
     // ========================================
 
     /** 日付と時刻。日付の書き方は、どの言語でも、ほかの画面と同じ 2024-03-15（言語に任せると、タイ語だけ仏暦になる） */
-    localTime(d) { return `${this.localDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; },
-
-    /** 発行日。生年月日と同じ YYYY-MM-DD（以前は言語の書き方で、タイ語だけ仏暦になった）。端末の地域の日付 */
-    localDate(d) {
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    },
+    localTime(d) { return `${localDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; },
 
     generateHTML(birdId, options = {}) {
         if (typeof BirdDB === 'undefined') {
@@ -149,7 +115,7 @@ const PedigreeGenerator = {
         const generations = options.generations || 4;
         const ancestors = BirdDB.getAncestors ? BirdDB.getAncestors(birdId, generations) : null;
         const lang = options.lang || (typeof LANG !== 'undefined' ? LANG : 'ja');
-        const issueDate = this.localDate(new Date());
+        const issueDate = localDate(new Date());
         const labels = this.getLabels(lang);
         const loci = this.getLoci();
 
@@ -218,7 +184,7 @@ const PedigreeGenerator = {
                         const confClass = lc.confidence === 100 ? 'confirmed' : 
                                          lc.confidence >= 50 ? 'estimated' : 'unknown';
                         return `<tr class="${confClass}">
-                            <td>${this.getLocusLabel(locus, lang)}</td>
+                            <td>${locusLabel(locus, lang)}</td>
                             <td class="mono">${escapeHtml(lc.academic)}</td>
                             <td class="confidence ${confClass}">${lc.display}</td>
                         </tr>`;
@@ -254,7 +220,7 @@ const PedigreeGenerator = {
 
     /** 羽色の名前。色のキーがあれば、いまの言語の名前。無ければ遺伝子型から作った名前か、記録に書かれた独自の名前 */
     colourOf(bird, lang) {
-        return (bird.observed?.baseColor ? this.getColorLabel(bird.observed.baseColor, lang) : BirdDB.phenotypeLabel(bird)) || '';
+        return (bird.observed?.baseColor ? keyToLabel(bird.observed.baseColor) : BirdDB.phenotypeLabel(bird)) || '';
     },
 
     /**

@@ -106,8 +106,7 @@ def php(request):
     return json.loads(p.stdout)
 
 V = php({})['vocab']
-LOCI, FIELDS = V['loci'], V['fields']
-LOCUS_OF = {f: l for l, f in FIELDS.items()}
+LOCI = V['loci']
 LINKED = {l for g in REF_GROUPS.values() for l in g[0]}
 INDEP = [l for l in LOCI if l not in LINKED]
 fails, counts = [], defaultdict(int)
@@ -226,7 +225,7 @@ def read_bird(inp, sex, phases=None):
     """本番の入力（入力欄名 → 表記、または連鎖群 → ハプロタイプ）を、参照計算の個体にする"""
     bird, phases = {}, phases or {}
     def pair(locus):
-        s = inp.get(FIELDS[locus])
+        s = inp.get(locus)
         w = LOCI[locus]['wild']
         if s is None: return (w,) if (sex == 'female' and locus in REF_GROUPS['Z_linked'][0]) else (w, w)
         t = tokens(locus, s)
@@ -251,7 +250,7 @@ def prod_key(sex, g):
     """本番の結果の1行（性別・遺伝子型の表記）を、参照計算の鍵にする。表記は 'a|b|c/d|e|f'・'a/b' で、区切りで割るだけ"""
     z = [tuple(h.split('|')) for h in g['Z_linked'].split('/') if h != 'W']
     a = [tuple(h.split('|')) for h in g['autosomal_1'].split('/')]
-    return (sex, tuple(sorted(z)), tuple(sorted(a))) + tuple(tuple(sorted(g[FIELDS[l]].split('/'))) for l in INDEP)
+    return (sex, tuple(sorted(z)), tuple(sorted(a))) + tuple(tuple(sorted(g[l].split('/'))) for l in INDEP)
 
 # ================= 0. 本番の表と参照計算の前提の突き合わせ =================
 for g, (loci, rates) in REF_GROUPS.items():
@@ -316,7 +315,7 @@ def rand_bird(sex, form):
             for i, l in enumerate(loci):
                 pr = [h1[i], 'W'] if hemi else rng.sample([h1[i], h2[i]], 2)
                 if not (hemi is False and pr[0] == pr[1] == LOCI[l]['wild'] and rng.random() < 0.5):   # 野生型は半分の確率で省く（省略＝野生型の取り決め）
-                    inp[FIELDS[l]] = ''.join(pr)
+                    inp[l] = ''.join(pr)
             if hemi: bird[g] = [(1.0, h1, None)]
             else:
                 ph = rng.choice([None, 'cis', 'trans'])
@@ -324,7 +323,7 @@ def rand_bird(sex, form):
                 bird[g] = arrangements(list(zip(h1, h2)), ph)
     for l in INDEP:
         pr = (rand_allele(l, 0.14), rand_allele(l, 0.14))
-        inp[FIELDS[l]] = ''.join(rng.sample(pr, 2)); bird[l] = pr
+        inp[l] = ''.join(rng.sample(pr, 2)); bird[l] = pr
     return inp, bird, phases
 
 creq, cexp = {}, {}
@@ -352,7 +351,7 @@ for l in LOCI:
     if l not in REF_SEX_LINKED:
         mut = next(x for x in LOCI[l]['alleles'] if x != REF_MODES[l][1])
         for side, who in (('m', 'hen'), ('f', 'cock')):
-            bad[f'{who} {l} {mut}W'] = ({f'{side}_{FIELDS[l]}': mut + 'W'}, 'invalid_genotype')
+            bad[f'{who} {l} {mut}W'] = ({f'{side}_{l}': mut + 'W'}, 'invalid_genotype')
 for name, (inp, _) in bad.items(): creq['bad:' + name] = inp
 
 # ================= 11. 表記の文法（参照計算の規則: 2つのアレルの並び、または伴性の座位に限り「アレル＋W」） =================
@@ -602,12 +601,12 @@ def haps_of(group):
 def hap_input(group, h1, h2):
     loci = REF_GROUPS[group][0]; f1, f2 = HAP_FIELDS[group]
     return {group: {f1: dict(zip(loci, h1)), f2: None if h2 is None else dict(zip(loci, h2))}}
-def add(cid, f_in, m_in, f_ph=None, m_ph=None):
+def add(cid, f_in, m_in, f_pale_headed=None, m_pale_headed=None):
     inp = {}
-    for side, d, ph in (('f', f_in, f_ph or {}), ('m', m_in, m_ph or {})):
+    for side, d, ph in (('f', f_in, f_pale_headed or {}), ('m', m_in, m_pale_headed or {})):
         for k, v in d.items(): inp[f'{side}_{k}'] = v
         for g, p in ph.items(): inp[f'{side}_{PHASE_PARAM[g]}'] = p
-    creq[cid] = inp; cexp[cid] = offspring(read_bird(f_in, 'male', f_ph), read_bird(m_in, 'female', m_ph))
+    creq[cid] = inp; cexp[cid] = offspring(read_bird(f_in, 'male', f_pale_headed), read_bird(m_in, 'female', m_pale_headed))
 space = {}
 zh, ah = haps_of('Z_linked'), haps_of('autosomal_1')
 zmales = list(itertools.combinations_with_replacement(zh, 2)); apairs = list(itertools.combinations_with_replacement(ah, 2))
@@ -621,8 +620,8 @@ def notations(group, sex):
     per = []
     for l in REF_GROUPS[group][0]:
         al = LOCI[l]['alleles']
-        if group == 'Z_linked' and sex == 'female': per.append([(FIELDS[l], a + 'W') for a in al])
-        else: per.append([(FIELDS[l], a + b) for a, b in itertools.combinations_with_replacement(al, 2)])
+        if group == 'Z_linked' and sex == 'female': per.append([(l, a + 'W') for a in al])
+        else: per.append([(l, a + b) for a, b in itertools.combinations_with_replacement(al, 2)])
     return [dict(c) for c in itertools.product(*per)]
 nz_m, nz_f, na = notations('Z_linked', 'male'), notations('Z_linked', 'female'), notations('autosomal_1', 'male')
 if not quick:
@@ -634,13 +633,13 @@ indep_pairs = 0
 for l in INDEP:                                                 # 独立な座位: 座位ごとに全ての組
     gs = [a + b for a, b in itertools.combinations_with_replacement(LOCI[l]['alleles'], 2)]
     for i, m in enumerate(gs):
-        for j, f in enumerate(gs): add(f'xi{l}_{i}_{j}', {FIELDS[l]: m}, {FIELDS[l]: f}); indep_pairs += 1
+        for j, f in enumerate(gs): add(f'xi{l}_{i}_{j}', {l: m}, {l: f}); indep_pairs += 1
 # ペアワイズ: 単位（連鎖群2つ＋独立な座位9つ）の全ての対について、その2単位だけを動かした交配（独立に掛け合わさることの確認）
 units = list(REF_GROUPS) + INDEP
 def unit_input(u, sex):
     if u in REF_GROUPS:
         hs = haps_of(u); return hap_input(u, rng.choice(hs), None if (u == 'Z_linked' and sex == 'female') else rng.choice(hs))
-    al = LOCI[u]['alleles']; return {FIELDS[u]: rng.choice(al) + rng.choice(al)}
+    al = LOCI[u]['alleles']; return {u: rng.choice(al) + rng.choice(al)}
 pairwise = 0
 for u, v in itertools.combinations(units, 2):
     for k in range(2):
@@ -668,7 +667,7 @@ for i in range(60):
     def rev(d, sex):
         out = {}
         for k, v in d.items():
-            t = tokens(LOCUS_OF[k], v)
+            t = tokens(k, v)
             out[k] = v if 'W' in t else ''.join(reversed(t))
         return out
     creq[f'od{i}a'] = {**{f'f_{k}': v for k, v in fi.items()}, **{f'm_{k}': v for k, v in mi.items()}}
@@ -1082,7 +1081,7 @@ for cid0, sex, g in COLOUR_CASES:
     rec['unknown_loci'] = unknown
     side, other = ('f', 'm') if sex == 'male' else ('m', 'f')
     osex = 'female' if sex == 'male' else 'male'
-    oin = {FIELDS[l]: notation(l, rng.choice(genos_of(l, osex))) for l in LOCI if rng.random() < 0.3}
+    oin = {l: notation(l, rng.choice(genos_of(l, osex))) for l in LOCI if rng.random() < 0.3}
     cid = f'uc{len(UNK_COLOURED)}'
     creq[cid] = {f'{side}_mode': 'fromdb', f'{side}_db_genotype': json.dumps(rec), f'{side}_db_baseColor': colour,
                  f'{other}_mode': 'genotype', **{f'{other}_{k}': v for k, v in oin.items()}}
@@ -1090,7 +1089,7 @@ for cid0, sex, g in COLOUR_CASES:
     # 読み方ごとの子の分布を、同じ重みで平均する
     mix = defaultdict(float)
     for reading in readings:
-        bird = read_bird({FIELDS[l]: notation(l, v) for l, v in {**final, **reading}.items()}, sex)
+        bird = read_bird({l: notation(l, v) for l, v in {**final, **reading}.items()}, sex)
         for k, p in (offspring(bird, obird) if sex == 'male' else offspring(obird, bird)).items(): mix[k] += p / len(readings)
     cexp[cid] = dict(mix)
     UNK_COLOURED[cid] = (colour, unknown, expect_asm)
@@ -1102,7 +1101,7 @@ def many_het(k):
     inp = {}
     for l in INDEP[:k]:
         al = LOCI[l]['alleles']
-        for side in 'fm': inp[f'{side}_{FIELDS[l]}'] = al[0] + al[1]
+        for side in 'fm': inp[f'{side}_{l}'] = al[0] + al[1]
     inp.update({'f_ino': '+ino', 'f_cinnamon': '+cin', 'f_opaline': '+op', 'f_dark': 'Dd', 'f_parblue': '+aq', 'm_dark': 'Dd', 'm_parblue': '+tq'})
     return inp
 for k in (2, 3, 4, 7, 9): dreq[f'het{k}'] = many_het(k)
@@ -1263,11 +1262,11 @@ CUTS = {}
 for drop in (('parblue', 'pale_headed'), ('opaline', 'cinnamon')):
     hets = {'parblue': '+aq', 'dark': 'Dd', 'violet': 'Vv', 'fallow_pale': '+flp', 'fallow_bronze': '+flb', 'pied_dom': 'Pi+', 'pied_rec': '+pi',
             'dilute': '+dil', 'edged': '+Ed', 'orangeface': '+of', 'pale_headed': '+ph', 'ino': '+ino', 'cinnamon': '+cin', 'opaline': '+op'}
-    finp = {FIELDS[l]: v for l, v in hets.items() if l not in drop}
+    finp = {l: v for l, v in hets.items() if l not in drop}
     father = read_bird(finp, 'male')
     mix = defaultdict(float)
     for reading in REF_LOOKALIKES[0]:
-        mother_in = {FIELDS[l]: notation(l, ref_min(l, look, 'female')) for l, look in reading.items()}
+        mother_in = {l: notation(l, ref_min(l, look, 'female')) for l, look in reading.items()}
         for k, p in offspring(father, read_bird(mother_in, 'female')).items(): mix[k] += p / len(REF_LOOKALIKES[0])
     CUTS['cut_' + '_'.join(drop)] = (finp, dict(mix))
 R2 = php({'cuts': {cid: {'m_mode': 'phenotype', 'm_baseColor': 'darkgreen', **{f'f_{k}': v for k, v in finp.items()}} for cid, (finp, _) in CUTS.items()}})
@@ -1498,7 +1497,7 @@ def row_to_input(sex, g):
     zl, al = REF_GROUPS['Z_linked'][0], REF_GROUPS['autosomal_1'][0]
     inp = {'Z_linked': {'Z1': dict(zip(zl, z[0].split('|'))), 'Z2': None if z[1] == 'W' else dict(zip(zl, z[1].split('|')))},
            'autosomal_1': {'chr1': dict(zip(al, a[0].split('|'))), 'chr2': dict(zip(al, a[1].split('|')))}}
-    for l in INDEP: inp[FIELDS[l]] = g[FIELDS[l]].replace('/', '')
+    for l in INDEP: inp[l] = g[l].replace('/', '')
     return inp
 def alleles_of(bird):
     out = defaultdict(set)

@@ -7,7 +7,7 @@
 #      - 意図した例外は、その行か直前の行に lint-allow:ssot-literal と理由を書く
 #      - 書き方を変えた写しも同じに見る: `inoino`（バッククォート）・{ inoino: 1 }（欄の名前）・x.inoino・座位名やアレル名を2つ以上並べた一覧・
 #        JS の数で組換え率か近交係数の境目と同じ値（0.03 など）
-#   2. データ: ブロック内の「座位: '値'」は、その座位の正規の遺伝子型かアレルであること。「baseColor: '色'」は COLOR_DEFINITIONS にあること
+#   2. データ: ブロック内の「座位: '値'」は、その座位の正規の遺伝子型かアレルであること。「baseColor: '色'」は COLOURS にあること
 # 使い方: scripts/ssot-literal-check            （全ファイル）
 #         scripts/ssot-literal-check <file>...  （渡したファイルだけ。pre-commit 用）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -15,7 +15,7 @@ command -v php >/dev/null 2>&1 || { echo "NG   ssot-literal-check: php が無い
 vocab="$(mktemp)"; trap 'rm -f "$vocab"' EXIT
 php -r '
 require "genetics.php";
-$d = AgapornisLoci::genotypeData(); $out = ["vocab" => [], "valid" => [], "colors" => array_keys(AgapornisLoci::COLOR_DEFINITIONS)];
+$d = AgapornisLoci::genotypeData(); $out = ["vocab" => [], "valid" => [], "colors" => array_keys(AgapornisLoci::colours())];
 foreach ($d["loci"] as $locus => $l) {
     foreach ($l["genotypes"] as $g => $_) $out["vocab"][$g] = 1;
     $c = AgapornisLoci::canonicalGenotypes($locus);
@@ -93,11 +93,11 @@ for path in files:
                 if key in valid:
                     ndata += 1
                     if val not in valid[key] and not allow:
-                        ng.append(f"NG   {path}:{ln}: [ssot-data] {key}: '{val}' は正本の遺伝子型・アレルに無い（genetics.php GENOTYPE_OPTIONS / LOCI）")
+                        ng.append(f"NG   {path}:{ln}: [ssot-data] {key}: '{val}' は正本の遺伝子型・アレルに無い（genetics.php LOCI）")
                 elif key == 'baseColor':
                     ndata += 1
                     if val not in colors and not allow:
-                        ng.append(f"NG   {path}:{ln}: [ssot-data] baseColor: '{val}' は COLOR_DEFINITIONS に無い")
+                        ng.append(f"NG   {path}:{ln}: [ssot-data] baseColor: '{val}' は COLOURS に無い")
             continue
         found = [(what, m.group(0)) for what, rx, js in FORMS for m in rx.finditer(line)]
         if path.endswith('.js'): found += [('組換え率か近交係数の境目', m.group(0)) for m in NUM.finditer(line) if float(m.group(0)) in NUMBERS]

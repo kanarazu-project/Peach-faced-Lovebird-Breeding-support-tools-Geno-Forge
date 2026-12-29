@@ -31,7 +31,7 @@
 | `pldpld` / `pldW`（パリッド） | pallid | 見える（"violet ramped dull yellow bird"） | C | 遺伝子型は保持。パーブルー系では名前に出る。逆推定はパーブルー系だけ結論を出す |
 | `pldino`（パリッドイノ、オスだけ） | 中間の色 Pallidino。パリッドよりはっきり淡く、風切はずっと淡い（Lovebirds Compendium pp.397–399、水準 B）。AGASSCOM の同じ頁の Example 13 は `ZiaZi` を "100% pallid (par-ino)" と書いていて合わないが、利用者の判断で Compendium に従う（2026-12-05） | バイオレットとの組の記述なし | B / D | 独自の見た目（`ALLELE_DOMINANCE` を空にした）。定義色は無く、名前は Pallidino、国際名は pallidino |
 
-- 採否: **「INO がバイオレットを隠す」を、色の署名（`COLOR_LOCI_HIDDEN_BY_INO`）には入れない。** 理由: 水準 C で、原データも原典も未確認。入れると「バイオレットルチノー」と「ルチノー」が同じ色キーになり、後で覆ったときに記録の色キーが変わる。
+- 採否: **「INO がバイオレットを隠す」を、色の署名（`AgapornisLoci::hiddenByIno()`）には入れない。** 理由: 水準 C で、原データも原典も未確認。入れると「バイオレットルチノー」と「ルチノー」が同じ色キーになり、後で覆ったときに記録の色キーが変わる。
   いまの実装は AGASSCOM の記述と矛盾しない: 遺伝子型は消えず（交配計算は全座位を運ぶ）、INO の個体の逆推定はバイオレットについて何も結論しない（`GenotypeEstimator::estimate`・`FamilyEstimatorV3::observation`）。
   食い違うのは名前だけで、AGASSCOM が「見えない」とする個体を「バイオレットルチノー」と呼ぶ。これは遺伝子型の命名で、見分けられるという主張ではない。
 - Lovebirds Compendium の照合（2026-12-04、全 769 頁を文字起こしして検索し、該当頁は画像でも確認）: **INO とバイオレットの組み合わせの見た目を書いた箇所は無い。**
@@ -67,7 +67,7 @@
   - p.264（パネットスクエアの例）: "a male SL ino green with one dark factor (is not visible by looking at the colour)"
   - pp.387–388: SL ino では変形した小さなメラノソームが残り、"there is still a blue hue on the rump. This is the result of these remnant pigments. The presence of any dark factors will therefore also be enhanced."
 - 証拠水準: **B**。OGVZW の FAQ（2023、同じ著者）と同じ内容で、書籍でも確認できた。
-- 採否: 採用済み（`COLOR_LOCI_HIDDEN_BY_INO` に dark を入れた。いまはほかに6座位も入っている。一覧と典拠は 2d 節）。体色では見えず、腰の青みにだけ出る。
+- 採否: 採用済み（`AgapornisLoci::hiddenByIno()` に dark を入れた。いまはほかに6座位も入っている。一覧と典拠は 2d 節）。体色では見えず、腰の青みにだけ出る。
 
 ## 2c. バイオレット（グリーン系での見え方、1因子と2因子）
 
@@ -93,7 +93,7 @@
     debug_test.php Test 22-11b、scripts/ref-check の PLAIN_GREEN_VIOLET。
   - **現行と合わない点（実装は変えていない。判断待ち）**:
     1. （解決、2026-12-04）見た目が「ダークグリーン」の個体は、逆推定で `Dd` か `dd` のどちらかとして扱う（`darkGenotypesOfPhenotype`。濃さ欄で明示したときは確定）。以前は `Dd` と確定で読んでいた。debug_test.php Test 22-32。
-    2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（`INTL_NAME_PARTS`）。以前は1因子を "violet" と書いていた。
+    2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（`INTL_NAME_PARTS`。国際名を作る処理は、画面のどこにも出ないので 2026-12-29 に消した）。以前は1因子を "violet" と書いていた。
     3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
     4. （解決、2026-12-07）交配計算で「ダークグリーン」に見える個体を `Dd`・`vv` の1通りとして計算していた（取り決め）。いまは「`Dd`・`vv`」と
        「`dd`・`Vv`」（`AgapornisLoci::violetLookalike`）の2通りを同じ重みで平均し、前提 `dark_or_violet` を出す。同じ重みは取り決め
@@ -125,7 +125,7 @@
 
 | 座位 | SL ino の個体で見た目に出るか | 典拠 |
 |---|---|---|
-| ダーク | ほとんど出ない（腰の青みだけ） | p.389（既に REF_HIDDEN_BY_INO・COLOR_LOCI_HIDDEN_BY_INO） |
+| ダーク | ほとんど出ない（腰の青みだけ） | p.389（既に REF_HIDDEN_BY_INO・AgapornisLoci::hiddenByIno()） |
 | パーブルー（アクア・ターコイズ・ブルー） | 出る | p.389・pp.392–395 |
 | オレンジフェイス | 出る | p.389 |
 | ペールヘッド（SF と DF も） | 出る | p.389・p.391・p.325 |
@@ -135,12 +135,12 @@
 | レセッシブパイド・ダイリュート・ファロー・エッジド | **未確認**。p.388「見えるのは黄色と赤のサイッタシンだけ」と、これらがユーメラニン変異であること（p.266）から、出ないと推論はできる | [INFER] |
 | バイオレット | **未確認**（記述が見つからない） | — |
 
-- 実装（2026-12-07、利用者の指示で変更）: `COLOR_LOCI_HIDDEN_BY_INO` を上の表の「出ない」7座位にした（推論の5つも利用者の判断で入れた）。
+- 実装（2026-12-07、利用者の指示で変更）: `AgapornisLoci::hiddenByIno()` を上の表の「出ない」7座位にした（推論の5つも利用者の判断で入れた）。
   見た目の読み（`AgapornisLoci::observedLocus`。見た目からの推定と家系推定が使う）は、INO の個体でこの7座位だけを読まない。独立検算 `REF_HIDDEN_BY_INO` も同じ。
 - 変更前の突き合わせ（記録）:
   1. 見た目からの推定（`GenotypeEstimator::estimate`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確信度 0）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
   2. ドミナントパイドは INO では見えない（p.620）。推定の「決められない」は出典と合う。独立検算（`REF_HIDDEN_BY_INO = ['dark']`）はこれを入れておらず、15 節の「本番が慎重すぎる」ドミナントパイド 48 件は、独立検算の側の誤り。
-     交配結果の色のまとめ方（本番の `COLOR_LOCI_HIDDEN_BY_INO = ['dark']`、独立検算の 3・10 節）も、INO の個体のドミナントパイドを別の見た目として数えている。
+     交配結果の色のまとめ方（本番は当時 `['dark']` だけ、独立検算の 3・10 節）も、INO の個体のドミナントパイドを別の見た目として数えている。
   3. 色の定義で INO と組む変異は、シナモン・オパーリン・オレンジフェイス（各4色）だけ。どれも出典が「見える」とする変異で、合っている。ペールヘッドの INO（p.391 の SF / DF pale headed SL ino green）は色の定義に無い。
      → （解決、2026-12-07）SF・DF のペールヘッドの INO を、オレンジフェイスの INO と同じ4つの基本色で8色足した（`sf_paleheaded_lutino`・`paleheaded_lutino` など。ALBS 区分は未確認で null）。
 

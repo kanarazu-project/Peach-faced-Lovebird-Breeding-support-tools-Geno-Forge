@@ -6,7 +6,7 @@
 #   2. rule-lint    … ステージした変更ファイルだけ（規則表 .claude/rule-lint.tsv）
 #   3. ssot-literal-check … ステージした変更ファイルだけ（遺伝子型を genetics.php 以外に書かない）
 #   3a. ssot-structure … 写しを作れる口が増えていない（全ファイル。約1秒）
-#   4. mutation-test --targets … 遺伝の計算の誤りを足した・変えたのに、当てた記録が無い
+#   4. mutation-test --targets … 遺伝の計算の誤りに、当てた記録が無い（記録が古いだけなら警告。当て直しは push したあとの20台で、CI は当て直すまで不合格）
 #   5. doc-check --fix … 1–4 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
@@ -25,7 +25,8 @@ if [ "${#files[@]}" -gt 0 ]; then
   (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1
   (cd "$staged" && bash scripts/ssot-literal-check "${files[@]}") || rc=1
   out="$(cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash scripts/ssot-structure 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
-  out="$(cd "$staged" && bash scripts/mutation-test --targets 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
+  out="$(cd "$staged" && bash scripts/mutation-test --targets --warn-old 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
+  printf '%s\n' "$out" | grep '^WARN'
 fi
 if [ "$rc" -ne 0 ]; then
   echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"

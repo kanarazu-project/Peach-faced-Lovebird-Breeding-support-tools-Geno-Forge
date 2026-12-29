@@ -9,11 +9,11 @@ tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 php -r '
 require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php";
 $e = new GenotypeEstimator(); $birds = [];
-foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
+foreach (AgapornisLoci::colours() as $color => $def) {
     foreach (["male", "female"] as $sex) {
         foreach (["none", "sf", "df", "unknown", ""] as $dk) {
             $bird = ["sex" => $sex, "genotype" => [], "observed" => ["baseColor" => (string)$color, "darkness" => $dk]]; $expect = [];
-            foreach ($e->estimate($sex, (string)$color, $def["eye"] ?? "black", $dk === "" ? "none" : $dk)["loci"] ?? [] as $l) {
+            foreach ($e->estimate($sex, (string)$color, $dk === "" ? "none" : $dk)["loci"] ?? [] as $l) {
                 // 見た目に出ない個体が報告されている座位の「変異なし」は、血統書では確定と書かない（規則と確度は正本の mayNotShow・LOOK_CONFIDENCE）
                 $expect[] = [$l["locusKey"], $l["confidence"] === 100 && AgapornisLoci::mayNotShow($l["locusKey"], $l["genotype"]) ? AgapornisLoci::LOOK_CONFIDENCE : $l["confidence"], $l["confidence"] === 100 ? $l["genotype"] : ""];
             }

@@ -260,7 +260,7 @@ Z染色体連鎖:
       （Lovebirds Compendium pp.397–399）。定義色には無く、名前は「パリッドイノグリーン」、国際名は pallidino green。メスはなれない。
       以前は pld を優位として、パリッドと同じ見た目にしていた（出典と合わなかった）
     - 優性（AD）はヘテロとホモが同じ見た目。PiPi は Pi+ と同じドミナントパイド
-    - INO が発現していると、ダーク・パイド2種・ダイリュート・ファロー2種・エッジドは色を変えない（COLOR_LOCI_HIDDEN_BY_INO）
+    - INO が発現していると、ダーク・パイド2種・ダイリュート・ファロー2種・エッジドは色を変えない（AgapornisLoci::hiddenByIno）
   表現型からの確信度 50 の候補も、同じ見た目の遺伝子型から作る（Pi+ / PiPi）。
   レースウィング（シナモン＋INO）は色の定義がある（シナモンイノグリーンなど4色。以前は定義が無く「ルチノー」と名付けられていた）。
 
@@ -285,7 +285,7 @@ Z染色体連鎖:
 
 【色名と ALBS の区分】
   ALBS の出陳区分（2016）に区分がある色だけ、色の定義の albs に ALBS 名を持つ（186色。英語の画面は、ふだんの名前に ALBS 名を添える。グリーン系のバイオレット1因子の 9 色を含む）。
-  区分の無い色（210色）は AOC（Any Other Color）で albs は null。画面の名前は、ふだんの名前（日本語・英語）のまま。国際名（internationalName）は画面に出さず、名前が見た目と1対1であることの検査に使う。
+  区分の無い色（210色）は AOC（Any Other Color）で albs は null。画面の名前は、ふだんの名前（日本語・英語）のまま。名前は見た目と1対1（php-test で確かめる）。
     国際名の例: pale fallow green / recessive pied D aqua / cinnamon ino green
   ALBS の対照表に無い変異の国際名の典拠:
     dilute — Van den Abeele (2014) "Agapornis roseicollis: dilute versus pallid"（BVA が国際名を導入したときの名）

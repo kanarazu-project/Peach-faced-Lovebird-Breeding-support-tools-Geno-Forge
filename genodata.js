@@ -12,6 +12,27 @@ function uiText(key, values = {}) {
     return Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), window.T?.[key] || key);
 }
 
+/** 座位の名前（日本語の画面は日本語、ほかは英語） */
+const locusLabel = (locus, lang = LANG) => (LOCI_MASTER[locus]?.name || {})[lang === 'ja' ? 'ja' : 'en'] || locus;
+
+/** 羽色の名前（COLOR_LABELS。genetics.php の labels() が作ったもの。英語は ALBS 名つき） */
+const keyToLabel = key => key ? COLOR_LABELS[key] || key : '';
+
+/** 遺伝子型の入力欄（登録画面・家系図の共通）: 座位ごとの名前と、その性別で選べる値。性別不明では、伴性の座位は選べない（オスとメスで書き方が違う）。
+ *  attributes(座位) はその画面の select の属性、empty は選んでいないときの言葉 */
+function genotypeFields(sex, attributes, empty) {
+    return Object.entries(GENOTYPE_OPTIONS).map(([locus, sets]) => `<div class="form-group"><label class="form-label">${locusLabel(locus)}</label><select ${attributes(locus)}>${[['', empty], ...(sets.options || sets[sex] || [])].map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}</select></div>`).join('');
+}
+
+/** 座位の欄に値を入れる。いまの性別の選択肢に無い記録の値（性別不明の個体の、伴性の座位）は、選択肢に足して見せる */
+function setGenotype(el, locus, v) {
+    if (v && ![...el.options].some(o => o.value === v)) {
+        const found = Object.values(GENOTYPE_OPTIONS[locus]).flat().find(([key]) => key === v);
+        el.add(new Option(found ? found[1] : v, v));
+    }
+    el.value = v;
+}
+
 const GenoData = {
     data() {
         return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA : null;
@@ -151,7 +172,7 @@ function askFailure(e) {
 
 /**
  * 答えを待つ間、画面を触れないようにする（待つ間に消した・替えた個体へ、あとから書き込まない）。すぐ終わらなければ、待っていることを出す。
- * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（app.js の lockInputs）
+ * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（lockInputs）
  */
 let waitingJobs = 0;
 const holdKeys = e => { if (!e.ctrlKey && !e.metaKey && !/^F\d/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } };
@@ -166,6 +187,158 @@ async function whileAsking(job) {
     }
     try { return await job; }
     finally { if (!--waitingJobs) { document.getElementById('askingCover')?.remove(); document.removeEventListener('keydown', holdKeys, true); } }
+}
+
+// ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
+
+function showToast(msg, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    if (type === 'error') toast.classList.add('toast-error');
+    else if (type === 'success') toast.classList.add('toast-success');
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.textContent = msg;
+    let stack = document.getElementById('toasts');   // 続けて出た知らせは積む（以前は重なって、前の文が読めなかった）
+    if (!stack) { stack = document.createElement('div'); stack.id = 'toasts'; document.body.appendChild(stack); }
+    // 同じ文が出ていれば、出し直す
+    [...stack.children].filter(el => el.textContent === toast.textContent).forEach(el => el.remove());
+    stack.appendChild(toast);
+    setTimeout(() => toast.classList.add('show'), 10);
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+    }, type === 'error' ? 6000 : msg.includes('\n') ? 5000 : 2000);   // 直し方を書いたエラーは、読み終わる前に消さない
+}
+
+/**
+ * フォーカスの場所の目印。一覧や家系図は描き直すと要素が入れ替わるので、同じ欄・同じボタンを探し直して戻す
+ * （以前はページの先頭に落ち、キーボードでは最初からやり直しだった）
+ */
+function focusKey(el) {
+    if (!el || el === document.body) return null;
+    if (el.id) return '#' + CSS.escape(el.id);
+    const place = el.closest('[data-position], [data-id]'), attr = place && (place.dataset.position ? 'position' : 'id');
+    const at = place ? `[data-${attr}="${CSS.escape(place.dataset[attr])}"]` : '';
+    if (place === el) return at;
+    if (at && el.dataset.act) return `${at} [data-act="${el.dataset.act}"]`;
+    const cls = ['card-body', 'child-body', 'del', 'act-btn', 'target-select-btn', 'child-target-btn'].find(c => el.classList.contains(c));
+    if (cls && at) return `${at} .${cls}`;
+    return el.getAttribute('onclick') ? `[onclick="${CSS.escape(el.getAttribute('onclick'))}"]` : null;
+}
+
+function restoreFocus(opener, key) {
+    // 隠れたタブに移ったボタン（推論結果の「編集」など）には戻せないので、いまの画面に当てる
+    const shown = el => el && el.getClientRects().length && el, el = shown(opener) || shown(key && document.querySelector(key)) || document.querySelector('.tab-content.active');
+    if (!el) return;
+    if (el.classList.contains('tab-content')) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+}
+
+/** 開いたモーダルへフォーカスを移す（最初の欄ではなく枠に当てる: スマホで開くたびにキーボードを出さない）。閉じたときに戻す場所も覚える */
+function focusModal(modal) {
+    const box = modal.querySelector('.modal-content');
+    if (!box) return;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.tabIndex = -1;
+    if (!modal.contains(document.activeElement)) { modal._opener = document.activeElement; modal._openerKey = focusKey(document.activeElement); }
+    const title = box.querySelector('.modal-header h2, .modal-header h3');
+    if (title) { if (!title.id) title.id = modal.id + 'Heading'; box.setAttribute('aria-labelledby', title.id); }
+    box.focus({ preventScroll: true });
+}
+
+/** 欄の見出し（.form-group の label）を、その欄に結ぶ: 読み上げで欄の名前が出て、見出しを押しても欄に入れる */
+
+function linkLabels(root) {
+    root.querySelectorAll('.form-group').forEach(group => {
+        const label = group.querySelector('label');
+        const field = group.querySelector('select, textarea, input:not([type="hidden"])');
+        if (!label || !field || label.control) return;
+        if (!field.id) field.id = 'field_' + crypto.getRandomValues(new Uint32Array(1))[0];
+        label.htmlFor = field.id;
+    });
+}
+
+/** 閉じたモーダルを開いた場所へ、フォーカスを戻す */
+function releaseModal(modal) {
+    const opener = modal._opener, key = modal._openerKey;
+    modal._opener = null;
+    // 閉じたあとに一覧や家系図が描き直されることもあるので、描き終わってから戻す
+    if (opener) { restoreFocus(opener, key); setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, key); }, 0); }
+}
+
+/** 保存の答えを待つ間、欄を止める（待つ間に書き足した分は、保存されずに消えていた）。返す関数で元に戻す */
+function lockInputs(form) {
+    const focused = document.activeElement, fields = [...form.elements].filter(el => el.tagName !== 'BUTTON' && !el.disabled);
+    fields.forEach(el => { el.disabled = true; });
+    return () => { fields.forEach(el => { el.disabled = false; }); if (form.contains(focused) && document.activeElement === document.body) focused.focus({ preventScroll: true }); };
+}
+
+/** 「破棄しますか」などの確認が出ていれば、答えるまで待つ（聞いている間に、裏で保存しない） */
+async function confirmAnswered() {
+    while (document.querySelector('.custom-confirm-overlay')) await new Promise(go => setTimeout(go, 50));
+}
+
+/** 入力の途中で閉じるときだけ、破棄してよいか聞く（入力したかは、開いてからの入力の有無で見る） */
+function trackInput(modal) {
+    modal._edited = false;
+    if (!modal._tracked) { modal._tracked = true; modal.addEventListener('input', () => { modal._edited = true; }); }
+}
+
+async function confirmDiscard(modal) {
+    return !modal || !modal._edited || customConfirm(uiText('discard_changes'));
+}
+
+/**
+ * 性別を替えて遺伝子型の欄を作り直したとき（登録画面・家系図の共通）: 新しい選択肢にある値は残し、無くなった値だけをよける。
+ * 性別を戻したら、よけた値を戻す。どちらの性別でも選べる座位は、よけないので、消した値が戻ることは無い。
+ * before は作り直す前の値（欄 → 値）、selects は新しい欄 [欄, 要素]。よけた値の欄の並びを返す
+ */
+function carryBySex(aside, from, to, before, selects) {
+    const lost = [];
+    if (from) aside[from] = {};
+    selects.forEach(([key, el]) => {
+        const value = before[key] || '', has = v => !!v && [...el.options].some(o => o.value === v);
+        if (has(value)) el.value = value;
+        else if (value) { if (from) aside[from][key] = value; lost.push(el); }
+        else if (has(aside[to]?.[key])) el.value = aside[to][key];
+    });
+    return lost;
+}
+
+/** 書き出すファイルの名前に付ける日時（端末の時刻。例 2026-03-15_0930）と、名前に使えない文字の置き換え */
+function fileStamp() {
+    const d = new Date(), two = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;
+}
+
+const fileWord = text => String(text || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
+
+/** ファイルとして保存する。保存の確認を出すブラウザ（iPhone など）があるので、しばらくしてから片づける（すぐ片づけると、保存できないことがある） */
+function saveFile(blob, name) {
+    try {
+        const a = document.createElement('a'), url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return true;
+    } catch (e) { console.error('saveFile:', e); showToast(uiText('save_file_failed'), 'error'); return false; }
+}
+
+/** 眼の色の欄（data-eye-of = 羽色の欄の名前）に、いま選んである羽色の眼の色を出す。眼の色は羽色から決まるので、選ばせない・記録しない */
+function showEyes() {
+    document.querySelectorAll('output[data-eye-of]').forEach(out => { const eye = COLOR_MASTER[out.closest('form').elements[out.dataset.eyeOf].value]?.eye; out.textContent = eye ? uiText('eye_' + eye) : '—'; });
+}
+
+/** 登録が1羽も無いときに、登録の画面へ進むボタン */
+function registerFirstButton() {
+    return `<p><button type="button" class="btn btn-small btn-outline" onclick="showTab('birddb')">📁 ${escapeHtml(uiText('tab0'))}</button></p>`;
+}
+
+/** 端末の地域の日付 YYYY-MM-DD（言語の書き方に任せると、タイ語だけ仏暦になる） */
+function localDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 if (typeof window !== 'undefined') {

@@ -18,24 +18,6 @@ const BreedingPlanner = {
     },
 
     /**
-     * v7.3: 色名取得ヘルパー（keyToLabel対応）
-     * 動的変換で任意のカラーキーをローカライズ
-     * @param {string} colorKey - 色キー
-     * @returns {string} 表示用色名
-     */
-    getColorName(colorKey) {
-        // v7.3: keyToLabel関数でローカライズ（動的変換対応）
-        if (typeof keyToLabel === 'function') {
-            return keyToLabel(colorKey);
-        }
-        // フォールバック
-        if (typeof COLOR_LABELS !== 'undefined' && COLOR_LABELS[colorKey]) {
-            return COLOR_LABELS[colorKey];
-        }
-        return colorKey;
-    },
-
-    /**
      * 繁殖計画。計算は infer.php の plan（genetics.php の BreedingPlan）。つながらないときは例外
      * 2世代以上の計画の最終世代は、どの子を残すかで確率が変わるので、確率を出さない（probability: null）。
      * @param {string} targetKey - 目標色キー
@@ -44,13 +26,13 @@ const BreedingPlanner = {
     async planMultiGeneration(targetKey) {
         if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('bp_unsupported_target') };
         // 登録から消した個体と、休ませている・譲った・死んだ個体は、血縁を数えるためだけに送る（候補にはならない。印は numbering の record が付ける）
-        const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = PairJudge.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !['male', 'female'].includes(b.sex)).length;
+        const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = BirdDB.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !['male', 'female'].includes(b.sex)).length;
         const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) }), 60000) : { success: true, error: 'no_birds' };
         if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
         if (answer.error && answer.error !== 'no_ethical_pairs') return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away, unsexed };
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
         // 目標の遺伝子（導入する個体・残す子が持つもの）
-        const genes = (answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w)).join(', ') || this.getColorName(targetKey), need = uiText('plan_need_gene', { gene: genes });
+        const genes = (answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w)).join(', ') || keyToLabel(targetKey), need = uiText('plan_need_gene', { gene: genes });
         if (answer.error === 'no_ethical_pairs') { const said = this._errorText(answer); return { ...said, suggestion: this._and(said.suggestion, need), away, unsexed }; }
         const cautionsOf = h => [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
         const pair = p => {
@@ -60,7 +42,7 @@ const BreedingPlanner = {
                 cautions: unsure ? [...cautions, unsure] : cautions, assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
                 recommendation: p.carries ? this._carryText(male, female, p) + this._basisText(p) : this._recommendation(p, h.canBreed, cautions.length > 0 || !!unsure) };
         };
-        const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
+        const targetName = keyToLabel(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded.map(n => byNumber.get(n)).filter(Boolean), sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, unsexed, familyMapData: null, generations: [], onlyRelated: answer.onlyRelated,
@@ -100,7 +82,7 @@ const BreedingPlanner = {
         // 残す子が、見た目では選べない
         const hidden = [...(answer.finalParents || []).flatMap(x => x.carries), ...(answer.oneGeneration || answer.finalParents ? [] : answer.pairs.flatMap(x => x.carries))].filter(c => c.hidden);
         plan.hidden = [...new Set(hidden.map(c => this._geneLabel(c)))].join(', ');
-        plan.mixed = answer.mixed.map(l => this._locusName(l)).join(' + ');
+        plan.mixed = answer.mixed.map(l => locusLabel(l)).join(' + ');
         plan.familyMapData = this.convertToFamilyMapFormat(plan);
         return plan;
     },
@@ -124,7 +106,7 @@ const BreedingPlanner = {
 
     /** 確率が拠っている読み方の断り（仮定した座位・羽色から読んだ座位・2通りの平均・並べ方の平均） */
     _basisText(p) {
-        const names = loci => loci.map(l => this._locusName(l)).join(', ');
+        const names = loci => loci.map(l => locusLabel(l)).join(', ');
         let text = '';
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）
         if (p.assumed.length) text += ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
@@ -152,15 +134,9 @@ const BreedingPlanner = {
     /** 2つの文をつなぐ（文の終わりの印が無い文も、続けて読める形にする） */
     _and(a, b) { return a.replace(/[.。]?$/, LANG === 'ja' ? '。' : '. ') + b; },
 
-    /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
-    _locusName(locus) {
-        const names = (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locus] || {}).name || {};
-        return names[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en'] || locus;
-    },
-
     /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
     _geneLabel(m) {
-        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(m.anyOf ? ' / ' : ', ')}${m.single ? ', ' + uiText('plan_one_factor') : ''})` : '');
+        return locusLabel(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(m.anyOf ? ' / ' : ', ')}${m.single ? ', ' + uiText('plan_one_factor') : ''})` : '');
     },
 
     /**
@@ -196,7 +172,7 @@ const BreedingPlanner = {
         const data = {
             name: `${plan.targetName} ${uiText('bp_breeding_plan')}`,
             savedAt: new Date().toISOString(),
-            offspring: [{ id: 'plan_target', name: `🎯 ${plan.targetName}`, sex: 'unknown', phenotype: { baseColor: plan.targetKey }, genotype: plan.analysis.target.required }],
+            offspring: [{ id: 'plan_target', name: `🎯 ${plan.targetName}`, sex: 'unknown', phenotype: { baseColor: plan.targetKey } }],
             ...BirdDB.createEmptyPedigree()
         };
         const last = pairsOf(1)[0];
@@ -415,25 +391,6 @@ async function drawPlan() {
     resultPanel.innerHTML = html;
     resultPanel.style.display = 'block';
     resultPanel.dataset.target = targetKey;
-}
-
-/**
- * v7.1: 計画をFamilyMapタブで開く
- * v7.3.18: readOnlyモードで開く（閲覧専用）
- * v7.3.24: デモモード時もプランデータを正しくロード（v7.3.19のバグ修正）
- */
-function openPlanInFamilyMap() {
-    if (!window._currentBreedingPlan) return;
-
-    if (typeof FamilyMap !== 'undefined') {
-        // 作業中の家系図は残したまま、計画を閲覧専用で出す（「自分の家系図に戻る」で戻る）
-        FamilyMap.showPlan(window._currentBreedingPlan);
-
-        // FamilyMapタブに切り替え
-        if (typeof showTab === 'function') {
-            showTab('family');
-        }
-    }
 }
 
 if (typeof window !== 'undefined') {

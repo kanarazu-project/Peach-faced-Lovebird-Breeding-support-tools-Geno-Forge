@@ -18,19 +18,10 @@ $pf_ja = [
     'pf_multi_carrier_or_expressing' => '必要な変異をすべて受け継いだ個体（発現個体でもよい）',
     'pf_warning_dd_pairing' => '⚠️ ダーク2因子（DD）どうしの交配は避けてください。羽がややゆるくなり、羽並みが整いにくくなります（羽の質の話で、致死や虚弱の報告ではありません）。DD を作るなら1因子どうし、DD を使うならダークなしの相手と組みます。',
     // ステップタイトル
-    'pf_wild_type' => '野生型',
-    'pf_wild_type_result' => '基本色は追加因子不要',
-    'pf_introduce_slr' => '{locus_name}因子の導入',
-    'pf_introduce_ar' => '{locus_name}因子の導入（世代{gen}）',
-    'pf_introduce_dominant' => '{locus_name}因子の導入',
 
     // 親の説明
-    'pf_expressed_female' => '発現メス',
 
     // 結果説明
-    'pf_slr_result' => '♂子は100%スプリット、♀子の発現は0%',
-    'pf_ar_result' => '子は100%スプリット → 兄妹交配で25%発現',
-    'pf_dominant_result' => '子の{pct}%が{locus_name}因子を持つ',
 
     // 警告
     'pf_warning_ino' => '⚠️ INO・パリッド系どうしの交配は、血縁が無くても続けて{GEN_INO}世代までにしてください（用心のための上限）',
@@ -189,19 +180,10 @@ $pf_en = [
     'pf_multi_carrier_or_expressing' => 'Bird carrying all required mutations (visual is fine too)',
     'pf_warning_dd_pairing' => '⚠️ Avoid pairing two double dark factor (DD) birds: the feathers become looser and the plumage less tight (this is about feather quality, not a report of lethality or weak chicks). To produce DD, pair two single factor birds; pair a DD bird with one without a dark factor.',
     // Step titles
-    'pf_wild_type' => 'Wild Type',
-    'pf_wild_type_result' => 'Base color requires no additional factors',
-    'pf_introduce_slr' => 'Introduce {locus_name}',
-    'pf_introduce_ar' => 'Introduce {locus_name} (Gen {gen})',
-    'pf_introduce_dominant' => 'Introduce {locus_name}',
 
     // Parent descriptions
-    'pf_expressed_female' => 'Expressed Female',
 
     // Result descriptions
-    'pf_slr_result' => 'Male offspring: 100% split, Female offspring: 0% expressing',
-    'pf_ar_result' => '100% split offspring → sibling cross for 25% expression',
-    'pf_dominant_result' => '{pct}% of offspring carry {locus_name}',
 
     // Warnings
     'pf_warning_ino' => '⚠️ Pair INO/Pallid birds with each other for no more than {GEN_INO} generations in a row, even if unrelated (precautionary limit)',
@@ -360,19 +342,10 @@ $pf_de = [
     'pf_multi_carrier_or_expressing' => 'Vogel mit allen benötigten Mutationen (auch sichtbar)',
     'pf_warning_dd_pairing' => '⚠️ Zwei doppelfaktorige Dunkelfaktor-Vögel (DD) nicht miteinander verpaaren: Das Gefieder wird lockerer und liegt weniger glatt an (es geht um die Federqualität, nicht um Letalität oder schwache Junge). DD aus zwei Einfaktorigen züchten; einen DD-Vogel mit einem Vogel ohne Dunkelfaktor verpaaren.',
     // Schritttitel
-    'pf_wild_type' => 'Wildtyp',
-    'pf_wild_type_result' => 'Grundfarbe benötigt keine zusätzlichen Faktoren',
-    'pf_introduce_slr' => '{locus_name}-Faktor einführen',
-    'pf_introduce_ar' => '{locus_name}-Faktor einführen (Generation {gen})',
-    'pf_introduce_dominant' => '{locus_name}-Faktor einführen',
 
     // Elternbeschreibungen
-    'pf_expressed_female' => 'Exprimierendes Weibchen',
 
     // Ergebnisbeschreibungen
-    'pf_slr_result' => 'Männchen: 100% Spalt, Weibchen: 0% exprimierend',
-    'pf_ar_result' => '100% Spalt → Geschwisterpaarung für 25% Expression',
-    'pf_dominant_result' => '{pct}% der Nachkommen tragen {locus_name}',
 
     // Warnungen
     'pf_warning_ino' => '⚠️ INO-/Pallid-Vögel höchstens {GEN_INO} Generationen hintereinander miteinander verpaaren, auch wenn sie nicht verwandt sind (vorsorgliche Grenze)',
@@ -511,19 +484,10 @@ $pf_fr = [
     'pf_multi_carrier_or_expressing' => 'Oiseau portant toutes les mutations requises (exprimées ou non)',
     'pf_warning_dd_pairing' => '⚠️ Évitez d\'accoupler deux oiseaux à double facteur foncé (DD) : le plumage devient plus lâche et moins lisse (il s\'agit de la qualité des plumes, pas de létalité ni de jeunes faibles). Pour obtenir des DD, accouplez deux simples facteurs ; accouplez un DD avec un oiseau sans facteur foncé.',
     // Titres des étapes
-    'pf_wild_type' => 'Type Sauvage',
-    'pf_wild_type_result' => 'La couleur de base ne nécessite pas de facteurs supplémentaires',
-    'pf_introduce_slr' => 'Introduire le facteur {locus_name}',
-    'pf_introduce_ar' => 'Introduire le facteur {locus_name} (Gén {gen})',
-    'pf_introduce_dominant' => 'Introduire le facteur {locus_name}',
 
     // Descriptions des parents
-    'pf_expressed_female' => 'Femelle exprimant',
 
     // Descriptions des résultats
-    'pf_slr_result' => 'Mâles: 100% porteurs, Femelles: 0% exprimant',
-    'pf_ar_result' => '100% porteurs → croisement fratrie pour 25% expression',
-    'pf_dominant_result' => '{pct}% des descendants portent {locus_name}',
 
     // Avertissements
     'pf_warning_ino' => '⚠️ N\'accouplez pas des oiseaux INO/Pallid entre eux plus de {GEN_INO} générations de suite, même sans parenté (limite de précaution)',
@@ -662,19 +626,10 @@ $pf_it = [
     'pf_multi_carrier_or_expressing' => 'Uccello con tutte le mutazioni richieste (anche visibili)',
     'pf_warning_dd_pairing' => '⚠️ Evitare di accoppiare due soggetti a doppio fattore scuro (DD): il piumaggio diventa più lasso e meno aderente (riguarda la qualità delle penne, non letalità né piccoli deboli). Per ottenere DD accoppiare due singoli fattori; accoppiare un DD con un soggetto senza fattore scuro.',
     // Titoli dei passaggi
-    'pf_wild_type' => 'Tipo Selvatico',
-    'pf_wild_type_result' => 'Il colore base non richiede fattori aggiuntivi',
-    'pf_introduce_slr' => 'Introdurre fattore {locus_name}',
-    'pf_introduce_ar' => 'Introdurre fattore {locus_name} (Gen {gen})',
-    'pf_introduce_dominant' => 'Introdurre fattore {locus_name}',
 
     // Descrizioni dei genitori
-    'pf_expressed_female' => 'Femmina esprimente',
 
     // Descrizioni dei risultati
-    'pf_slr_result' => 'Maschi: 100% portatori, Femmine: 0% esprimenti',
-    'pf_ar_result' => '100% portatori → incrocio fratelli per 25% espressione',
-    'pf_dominant_result' => '{pct}% dei discendenti portano {locus_name}',
 
     // Avvertenze
     'pf_warning_ino' => '⚠️ Non accoppiare tra loro uccelli INO/Pallid per più di {GEN_INO} generazioni di seguito, anche se non imparentati (limite prudenziale)',
@@ -813,19 +768,10 @@ $pf_es = [
     'pf_multi_carrier_or_expressing' => 'Ave con todas las mutaciones requeridas (también visibles)',
     'pf_warning_dd_pairing' => '⚠️ Evite emparejar dos aves de doble factor oscuro (DD): el plumaje queda más suelto y menos liso (se trata de la calidad de la pluma, no de letalidad ni de crías débiles). Para obtener DD empareje dos de un factor; empareje un DD con un ave sin factor oscuro.',
     // Títulos de pasos
-    'pf_wild_type' => 'Tipo Salvaje',
-    'pf_wild_type_result' => 'El color base no requiere factores adicionales',
-    'pf_introduce_slr' => 'Introducir factor {locus_name}',
-    'pf_introduce_ar' => 'Introducir factor {locus_name} (Gen {gen})',
-    'pf_introduce_dominant' => 'Introducir factor {locus_name}',
 
     // Descripciones de padres
-    'pf_expressed_female' => 'Hembra que expresa',
 
     // Descripciones de resultados
-    'pf_slr_result' => 'Machos: 100% portadores, Hembras: 0% lo expresan',
-    'pf_ar_result' => '100% portadores → cruce hermanos para 25% expresión',
-    'pf_dominant_result' => '{pct}% de descendientes portan {locus_name}',
 
     // Advertencias
     'pf_warning_ino' => '⚠️ No cruce aves INO/Pallid entre sí más de {GEN_INO} generaciones seguidas, aunque no sean parientes (límite de precaución)',
@@ -964,19 +910,10 @@ $pf_id = [
     'pf_multi_carrier_or_expressing' => 'Burung yang membawa semua mutasi yang diperlukan (boleh yang tampak)',
     'pf_warning_dd_pairing' => '⚠️ Hindari memasangkan dua burung faktor gelap ganda (DD): bulu menjadi lebih longgar dan kurang rapat (ini soal kualitas bulu, bukan laporan kematian atau anakan lemah). Untuk menghasilkan DD, pasangkan dua burung satu faktor; pasangkan burung DD dengan burung tanpa faktor gelap.',
     // Judul langkah
-    'pf_wild_type' => 'Tipe Liar',
-    'pf_wild_type_result' => 'Warna dasar tidak memerlukan faktor tambahan',
-    'pf_introduce_slr' => 'Memperkenalkan faktor {locus_name}',
-    'pf_introduce_ar' => 'Memperkenalkan faktor {locus_name} (Gen {gen})',
-    'pf_introduce_dominant' => 'Memperkenalkan faktor {locus_name}',
 
     // Deskripsi induk
-    'pf_expressed_female' => 'Betina terekspresi',
 
     // Deskripsi hasil
-    'pf_slr_result' => 'Jantan: 100% split, Betina: 0% terekspresi',
-    'pf_ar_result' => '100% split → persilangan saudara untuk 25% ekspresi',
-    'pf_dominant_result' => '{pct}% keturunan membawa {locus_name}',
 
     // Peringatan
     'pf_warning_ino' => '⚠️ Jangan kawinkan sesama INO/Pallid lebih dari {GEN_INO} generasi berturut-turut, meski tidak berkerabat (batas kehati-hatian)',
@@ -1114,19 +1051,10 @@ $pf_th = [
     'pf_multi_carrier_or_expressing' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว (แสดงลักษณะก็ได้)',
     'pf_warning_dd_pairing' => '⚠️ หลีกเลี่ยงการจับคู่นกดาร์กแฟกเตอร์คู่ (DD) สองตัว: ขนจะหลวมขึ้นและเรียบแนบน้อยลง (เป็นเรื่องคุณภาพขน ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ) หากต้องการ DD ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DD กับนกที่ไม่มีดาร์กแฟกเตอร์',
     // ชื่อขั้นตอน
-    'pf_wild_type' => 'ไวลด์ไทป์',
-    'pf_wild_type_result' => 'สีพื้นฐานไม่ต้องการปัจจัยเพิ่มเติม',
-    'pf_introduce_slr' => 'นำปัจจัย {locus_name} เข้ามา',
-    'pf_introduce_ar' => 'นำปัจจัย {locus_name} เข้ามา (รุ่น {gen})',
-    'pf_introduce_dominant' => 'นำปัจจัย {locus_name} เข้ามา',
 
     // คำอธิบายพ่อแม่
-    'pf_expressed_female' => 'ตัวเมียที่แสดงออก',
 
     // คำอธิบายผลลัพธ์
-    'pf_slr_result' => 'ตัวผู้: 100% สปลิท, ตัวเมีย: 0% แสดงออก',
-    'pf_ar_result' => '100% สปลิท → ผสมพันธุ์พี่น้องเพื่อ 25% แสดงออก',
-    'pf_dominant_result' => '{pct}% ของลูกมี {locus_name}',
 
     // คำเตือน
     'pf_warning_ino' => '⚠️ อย่าผสม INO/Pallid ด้วยกันเองติดต่อกันเกิน {GEN_INO} รุ่น แม้ไม่ได้เป็นญาติกัน (ขีดจำกัดเพื่อความระมัดระวัง)',
@@ -1264,10 +1192,6 @@ $pf_pt = [
     'pf_multi_carrier_or_expressing' => 'Ave com todas as mutações necessárias (visíveis ou não)',
     'pf_warning_dd_pairing' => '⚠️ Evite acasalar duas aves de duplo fator escuro (DD): as penas ficam mais soltas e a plumagem menos lisa (trata-se da qualidade das penas, não de letalidade nem de filhotes fracos). Para obter DD, acasale duas aves de fator simples; acasale uma ave DD com uma sem fator escuro.',
     // ステップタイトル
-    'pf_wild_type' => 'Tipo selvagem',
-    'pf_wild_type_result' => 'A cor base não requer fatores adicionais',
-    'pf_introduce_slr' => 'Introduzir fator {locus_name}',
-    'pf_introduce_ar' => 'Introduzir fator {locus_name} (geração {gen})',
 
     // ステップ解説
 
@@ -1317,11 +1241,6 @@ $pf_pt = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_introduce_dominant' => 'Introduzir {locus_name}',
-    'pf_expressed_female' => 'Fêmea que expressa',
-    'pf_slr_result' => 'Filhotes machos: 100% portadores; filhotes fêmeas: 0% expressam',
-    'pf_ar_result' => '100% de filhotes portadores → cruzamento entre irmãos para 25% de expressão',
-    'pf_dominant_result' => '{pct}% dos filhotes carregam {locus_name}',
     'pf_warning_ino' => '⚠️ Não acasale aves INO/Pallid entre si por mais de {GEN_INO} gerações seguidas, mesmo sem parentesco (limite de precaução)',
     'pf_warning_fallow' => '⚠️ Fallow: os riscos à saúde exigem atenção',
     'pf_warning_complex' => '⚠️ Característica complexa (Tier {tier}): são necessárias várias gerações',
@@ -1458,15 +1377,6 @@ $pf_nl = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_wild_type' => 'Wildkleur',
-    'pf_wild_type_result' => 'De basiskleur vereist geen extra factoren',
-    'pf_introduce_slr' => '{locus_name} inbrengen',
-    'pf_introduce_ar' => '{locus_name} inbrengen (generatie {gen})',
-    'pf_introduce_dominant' => '{locus_name} inbrengen',
-    'pf_expressed_female' => 'Pop die de mutatie toont',
-    'pf_slr_result' => 'Mannelijke jongen: 100% split, vrouwelijke jongen: 0% toont de mutatie',
-    'pf_ar_result' => '100% split jongen → broer × zus voor 25% zichtbare mutatie',
-    'pf_dominant_result' => '{pct}% van de jongen draagt {locus_name}',
     'pf_warning_ino' => '⚠️ Paar INO/Pallid-vogels niet langer dan {GEN_INO} generaties achter elkaar met elkaar, ook als ze niet verwant zijn (voorzorgsgrens)',
     'pf_warning_fallow' => '⚠️ Fallow: let op de gezondheidsrisico\'s',
     'pf_warning_complex' => '⚠️ Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
@@ -1614,15 +1524,6 @@ $pf_tl = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_wild_type' => 'Wild Type',
-    'pf_wild_type_result' => 'Hindi kailangan ng dagdag na factor ang pangunahing kulay',
-    'pf_introduce_slr' => 'Ipasok ang {locus_name}',
-    'pf_introduce_ar' => 'Ipasok ang {locus_name} (Henerasyon {gen})',
-    'pf_introduce_dominant' => 'Ipasok ang {locus_name}',
-    'pf_expressed_female' => 'Babaeng Nagpapakita',
-    'pf_slr_result' => 'Mga anak na lalaki: 100% split, Mga anak na babae: 0% nagpapakita',
-    'pf_ar_result' => '100% split ang mga anak → pagpapares ng magkapatid para sa 25% na nagpapakita',
-    'pf_dominant_result' => '{pct}% ng mga anak ang may {locus_name}',
     'pf_warning_ino' => '⚠️ Huwag pagparisin ang INO/Pallid sa isa\'t isa nang higit sa {GEN_INO} sunod na henerasyon, kahit hindi magkamag-anak (hangganan bilang pag-iingat)',
     'pf_warning_fallow' => '⚠️ Fallow: bigyang-pansin ang mga panganib sa kalusugan',
     'pf_warning_complex' => '⚠️ Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',

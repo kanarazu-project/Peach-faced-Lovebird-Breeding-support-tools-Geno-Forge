@@ -102,23 +102,8 @@ const PairJudge = {
         return ifUnknown.length ? `❓ ${uiText('health_if_unknown')}: ${ifUnknown.map(x => x.message).join(' / ')}` : '';
     },
 
-    PLACE: 'place:',   // 家系図の、名前の無い個体の番号の頭（FamilyMap.placedBirds）
-
-    /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
-    numbering() {
-        // 登録に無い名前（家系図の画面で書いた祖先）は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、記録に入れるとき（BirdDB._write）と家系図に置くとき（placedBirds）に、書いていないのと同じになっている
-        const find = BirdDB.finder(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
-        // at は、その名前が書いてある欄（sire_dam など）。雄の欄と雌の欄に同じ名前があっても、同じ1羽ではない
-        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, /dam$/.test(at) ? 'dam' : 'sire'); return found ? of(found) : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)); };
-        const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id, k)]).filter(([, n]) => n)) : undefined);
-        const sideOf = bird => (bird.sex === 'female' ? 'dam' : 'sire');
-        const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id, sideOf(bird)) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
-            genotype: bird.genotype || {}, observed: bird.observed || (bird.phenotype && typeof bird.phenotype === 'object' ? bird.phenotype : {}), pedigree: pedigree(bird), ...(bird.away || BirdDB.isAway(bird) ? { away: true } : {}) });
-        return { of, ancestor, pedigree, record, sideOf };
-    },
-
     request(sire, dam, mode, around = []) {
-        const { of, ancestor, pedigree, record, sideOf } = this.numbering();
+        const { of, ancestor, pedigree, record, sideOf } = BirdDB.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
         const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => [b.id, sideOf(b)]), placed = new Map(around.map(b => [b.id, b]));
         BirdDB.withSnapshot(() => {

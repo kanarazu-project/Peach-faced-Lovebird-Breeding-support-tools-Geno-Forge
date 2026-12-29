@@ -75,7 +75,7 @@ precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route
 precommit-rule-lint	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/rule-lint "\$\{files\[@\]\}"\) \|\| rc=1$
 precommit-ssot-literal	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/ssot-literal-check "\$\{files\[@\]\}"\) \|\| rc=1$
 precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$
-precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/mutation-test --targets 2>&1\)" \|\| \{ .*rc=1; \}$
+precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/mutation-test --targets --warn-old 2>&1\)" \|\| \{ .*rc=1; \}$
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$
 agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$
@@ -95,7 +95,7 @@ ci-fresh-ui-fuzz	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts
 test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)
 # 画面・URL から届いた入力は、入力元の欠落を明示する fromRequest を通してから計算に渡す（核契約 C4。2026-12-22）
 calc-from-request	forbid	*.php	calculateOffspring\((?![^;\n]*fromRequest\()[^;\n]*\$_(REQUEST|GET|POST)
-# 座位名と入力欄名の対応は GeneticsCalculator::LOCUS_FIELDS だけに書く（欄名 → 座位名の逆向きの表を別に書かない。2026-12-22 に写しを1つ消した）
+# 入力欄の名前は座位名そのもの。短い欄名（vio・cin など）と座位名の対応表を、どこにも書かない（2026-12-29 に最後の表 LOCUS_FIELDS を消した）
 locus-field-copy	forbid	*.php	'(vio|flp|flb|pidom|pirec|dil|ed|of|ph)'\s*=>\s*'(violet|fallow_pale|fallow_bronze|pied_dom|pied_rec|dilute|edged|orangeface|pale_headed)'
 # genetics.php に、遺伝のクラスをすべてまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
 ssot-one-file	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b[\s\S]*^final class PairEvaluator\b[\s\S]*^final class BreedingPlan\b[\s\S]*^final class BirdForm\b[\s\S]*^final class KinPhases\b[\s\S]*^final class BirdRecord\b

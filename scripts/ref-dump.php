@@ -19,7 +19,6 @@ $data = AgapornisLoci::genotypeData();
 $out['vocab'] = [
     'loci' => array_combine(array_keys($data['loci']), array_map(fn($l, $k) => ['wild' => AgapornisLoci::wildAllele($k), 'sexLinked' => $l['sexLinked'],
         'alleles' => array_values(array_unique(array_merge(...array_values(array_map(fn($g) => $g['alleles'], $l['genotypes'])))))], $data['loci'], array_keys($data['loci']))),
-    'fields' => GeneticsCalculator::LOCUS_FIELDS,
     'groups' => array_map(fn($g) => $g['loci'], AgapornisLoci::LINKAGE_GROUPS),
     'rates' => AgapornisLoci::RECOMBINATION_RATES,
     // 本番が各遺伝子型に当てた見た目（アレルの並び → 表現型の形。野生型と同じ見た目は null）
@@ -65,9 +64,8 @@ foreach ($req['defaults'] ?? [] as $id => $input) {
 foreach ($req['gametes'] ?? [] as $id => $g) {
     // PHP 7.4 でも読めるよう match 式を使わない（README の要件。規則表 php74-no-match）。知らない種類は例外（match と同じ）
     switch ($g['kind']) {
-        case 'Zmale': $out['gametes'][$id] = GametesGenerator::generateZLinkedMale($g['h1'], $g['h2']); break;
+        case 'Zmale': case 'A1': $out['gametes'][$id] = GametesGenerator::gametes($g['h1'], $g['h2']); break;
         case 'Zfemale': $out['gametes'][$id] = GametesGenerator::generateZLinkedFemale($g['h1']); break;
-        case 'A1': $out['gametes'][$id] = GametesGenerator::generateAutosomal1($g['h1'], $g['h2']); break;
         default: throw new InvalidArgumentException('unknown gamete kind: ' . $g['kind']);
     }
 }
@@ -92,7 +90,7 @@ foreach ($req['colours'] ?? [] as $id => $g) {
 // 見た目からの推定（GenotypeEstimator）: 座位ごとに [座位, アレル, 確信度, 見た目が同じ候補のアレル]。遺伝子型の文字列は本番の読み方でアレルに分ける
 $est = new GenotypeEstimator();
 foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
-    $r = $est->estimate($sex, $colour, 'black', $darkness, false);
+    $r = $est->estimate($sex, $colour, $darkness, false);
     $out['estimates'][$id] = isset($r['error']) ? null : array_map(fn($l) => [$l['locusKey'], AgapornisLoci::splitGenotype($l['locusKey'], $l['genotype']),
         $l['confidence'], array_map(fn($g) => AgapornisLoci::splitGenotype($l['locusKey'], $g), $l['alternatives'])], $r['loci']);
 }
@@ -101,7 +99,7 @@ foreach ($req['phases'] ?? [] as $id => $c) {
 }
 if (!empty($req['paths'])) {
     $pf = new PathFinder();
-    foreach (AgapornisLoci::COLOR_DEFINITIONS as $key => $def) {
+    foreach (AgapornisLoci::colours() as $key => $def) {
         $e = $pf->findPath((string)$key, true)['evaluation'] ?? null;
         if ($e === null) continue;
         $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']])),

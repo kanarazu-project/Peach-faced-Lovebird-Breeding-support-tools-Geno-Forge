@@ -84,10 +84,10 @@ function calcMessage(array $item, string $lang): string {
         '{loci}' => implode(' – ', array_map($locusName, $item['loci'] ?? [])),
         '{n}' => (string)($item['arrangements'] ?? ''),
     ];
-    // 眼の色・濃さ欄が羽色と合わない: 欄の選択肢と同じ言葉で出す
-    if (in_array($item['code'] ?? '', ['eye_conflict', 'dark_conflict'], true)) {
-        $word = fn($v) => t(($item['code'] === 'eye_conflict' ? 'eye_' : 'dark_') . $v);
-        $params = ['{colour}' => AgapornisLoci::COLOR_DEFINITIONS[$item['colour']][$nameKey] ?? $item['colour'], '{value}' => $word($item['value']), '{to}' => $word($item['to'])];
+    // 濃さ欄が羽色と合わない: 欄の選択肢と同じ言葉で出す
+    if (($item['code'] ?? '') === 'dark_conflict') {
+        $word = fn($v) => t('dark_' . $v);
+        $params = ['{colour}' => AgapornisLoci::colours()[$item['colour']][$nameKey] ?? $item['colour'], '{value}' => $word($item['value']), '{to}' => $word($item['to'])];
         return (isset($item['parent']) ? t($item['parent'] === 'f' ? 'father' : 'mother') . ': ' : '') . strtr(t('calc_' . $item['code']), $params);
     }
     return strtr(t('calc_' . ($item['code'] ?? '')), $params);
@@ -114,10 +114,11 @@ function genotypeInput(string $field, string $locus, string $sex): string {
 }
 
 /**
- * 遺伝子型の選択欄（選択肢と表記は AgapornisLoci::GENOTYPE_OPTIONS が正本）
+ * 遺伝子型の選択欄（選択肢と表記は AgapornisLoci::genotypeOptions() が正本）
  */
-function renderGenotypeSelect(string $name, string $locus, string $sex, string $selected): string {
-    $opt = AgapornisLoci::GENOTYPE_OPTIONS[$locus] ?? [];
+function renderGenotypeSelect(string $name, string $locus, string $sex): string {
+    $selected = genotypeInput($name, $locus, $sex);
+    $opt = AgapornisLoci::genotypeOptions()[$locus] ?? [];
     $list = $opt[$sex] ?? ($opt['options'] ?? []);
     $html = '<select name="' . htmlspecialchars($name) . '">';
     foreach ($list as [$value, $label]) {
@@ -148,11 +149,6 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
         return $html;
     }    
     switch ($field) {
-        case 'eyeColor':
-            $sel = function($v) use ($selected) { return $selected === $v ? ' selected' : ''; };
-            return '<select name="' . $prefix . '_eyeColor" class="form-select">'
-                . implode('', array_map(fn($eye) => '<option value="' . $eye . '"' . $sel($eye) . '>' . t('eye_' . $eye) . '</option>', AgapornisLoci::genotypeData()['eyes'])) . '</select>';
-            
         case 'darkness':
             $sel = function($v) use ($selected) { return $selected === $v ? ' selected' : ''; };
             return '<select name="' . $prefix . '_darkness" class="form-select">
@@ -204,7 +200,7 @@ $result = null;
 /** 見た目からの推定の入力。計算と入力の欄が同じ値を使う。羽色が無ければ空のまま（グリーンとみなさない） */
 function estimateInput(): array
 {
-    return ['sex' => $_REQUEST['sex'] ?? 'male', 'baseColor' => $_REQUEST['est_baseColor'] ?? '', 'eyeColor' => $_REQUEST['est_eyeColor'] ?? 'black', 'darkness' => $_REQUEST['est_darkness'] ?? 'unknown'];
+    return ['sex' => $_REQUEST['sex'] ?? 'male', 'baseColor' => $_REQUEST['est_baseColor'] ?? '', 'darkness' => $_REQUEST['est_darkness'] ?? 'unknown'];
 }
 
 $action = $_REQUEST['action'] ?? '';
@@ -251,7 +247,7 @@ if ($action === 'calculate') {
         $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
-            AgapornisLoci::displayName((AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey'] ?? ''] ?? []) + ['en' => $o['phenotype_en'] ?? ''], false),   // 画面と同じ名前（ALBS の区分名が違えば添える）
+            AgapornisLoci::displayName((AgapornisLoci::colours()[$o['colorKey'] ?? ''] ?? []) + ['en' => $o['phenotype_en'] ?? ''], false),   // 画面と同じ名前（ALBS の区分名が違えば添える）
             // 分母は画面と同じ2つ: 子全体と、同じ性別の子（オスとメスは半々なので2倍）
             $percent($prob),
             $percent(2 * $prob),
@@ -633,31 +629,6 @@ if ($action === 'calculate') {
         $csvWords['sexes'] += ['雄' => 'male', '雌' => 'female'];   // 手で書いた表
         echo json_encode($csvWords);
     ?>;
-
-    /**
-     * 任意のカラーキーをローカライズされたラベルに変換
-     * COLOR_LABELSに存在しないキーも動的に変換する
-     */
-    function keyToLabel(key) {
-        if (!key) return '';
-        const langKey = (LANG === 'ja') ? 'ja' : 'en';
-
-        // 1. 羽色の名前（英語は ALBS 名つき）は genetics.php の labels() が作ったもの
-        if (COLOR_LABELS[key]) return COLOR_LABELS[key];
-
-        // 2. キーを分解してパーツごとに変換（SSOT: COLOR_PART_LABELSを使用）
-        if (typeof COLOR_PART_LABELS === 'undefined') {
-            return key; // フォールバック
-        }
-        const parts = key.split('_');
-        const result = parts.map(part => {
-            const p = part.toLowerCase();
-            if (COLOR_PART_LABELS[p]) return COLOR_PART_LABELS[p][langKey] || COLOR_PART_LABELS[p].en || p;
-            return part.charAt(0).toUpperCase() + part.slice(1);
-        });
-
-        return (LANG === 'ja') ? result.join('') : result.join(' ');
-    }
 </script>
 </head>
 
@@ -1018,12 +989,12 @@ if ($action === 'calculate') {
                 <?php
                 // 目標色名を取得
                 $targetKey = $result['targetKey'] ?? '';
-                $targetColorDef = AgapornisLoci::COLOR_DEFINITIONS[$targetKey] ?? null;
+                $targetColorDef = AgapornisLoci::colours()[$targetKey] ?? null;
                 $targetName = $targetColorDef ? AgapornisLoci::displayName($targetColorDef, $lang === 'ja') : $targetKey;
 
                 // ヘルパー関数: 色キーから翻訳済み名称を取得
                 $getColorName = function($colorKey) use ($lang) {
-                    $colorDef = AgapornisLoci::COLOR_DEFINITIONS[$colorKey] ?? null;
+                    $colorDef = AgapornisLoci::colours()[$colorKey] ?? null;
                     if ($colorDef) {
                         return AgapornisLoci::displayName($colorDef, $lang === 'ja');
                     }
@@ -1051,7 +1022,7 @@ if ($action === 'calculate') {
                     <?php endforeach; ?>
                     <?php endif; ?>
 
-                    <?php if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [])): ?>
+                    <?php if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::colours()[$targetKey]['genotype'] ?? [])): ?>
                     <div class="warning-box" id="pf-mixed" style="margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(strtr(t('calc_mixed'), ['{loci}' => implode(' + ', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'], $mixed))])) ?></div>
                     <?php endif; ?>
                     <?php // v7.2: 交配シナリオ表示 ?>
@@ -1286,150 +1257,48 @@ if ($action === 'calculate') {
                 $locusName = fn($l) => htmlspecialchars(AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l);
                 $fPhase = in_array($_REQUEST['f_z_phase'] ?? '', ['cis', 'trans'], true) ? $_REQUEST['f_z_phase'] : 'unknown';
                 // フォーム値を保持
-                $fMode = in_array($_REQUEST['f_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['f_mode'] : 'phenotype';
-                $mMode = in_array($_REQUEST['m_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST['m_mode'] : 'phenotype';
-                $fBaseColor = $_REQUEST['f_baseColor'] ?? 'green';
-                $fEyeColor = $_REQUEST['f_eyeColor'] ?? 'black';
-                $fDarkness = $_REQUEST['f_darkness'] ?? 'unknown';
-                $mBaseColor = $_REQUEST['m_baseColor'] ?? 'green';
-                $mEyeColor = $_REQUEST['m_eyeColor'] ?? 'black';
-                $mDarkness = $_REQUEST['m_darkness'] ?? 'unknown';
-                // 遺伝子型直接入力の値（v6.7.3: aq対応）
-                $fDbId = $_REQUEST['f_db_id'] ?? '';
-                $mDbId = $_REQUEST['m_db_id'] ?? '';
-                $fParblue = genotypeInput('f_parblue', 'parblue', 'male');
-                $fIno = genotypeInput('f_ino', 'ino', 'male');
-                $fDark = genotypeInput('f_dark', 'dark', 'male');
-                $fOpaline = genotypeInput('f_opaline', 'opaline', 'male');
-                $fCinnamon = genotypeInput('f_cinnamon', 'cinnamon', 'male');
-                $fPied = genotypeInput('f_pirec', 'pied_rec', 'male');
-                $mParblue = genotypeInput('m_parblue', 'parblue', 'female');
-                $mIno = genotypeInput('m_ino', 'ino', 'female');
-                $mDark = genotypeInput('m_dark', 'dark', 'female');
-                $mOpaline = genotypeInput('m_opaline', 'opaline', 'female');
-                $mCinnamon = genotypeInput('m_cinnamon', 'cinnamon', 'female');
-                $mPied = genotypeInput('m_pirec', 'pied_rec', 'female');
-                // v6.8追加: 14座位対応
-$fVio = genotypeInput('f_vio', 'violet', 'male');
-$fPidom = genotypeInput('f_pidom', 'pied_dom', 'male');
-$fFlp = genotypeInput('f_flp', 'fallow_pale', 'male');
-$fFlb = genotypeInput('f_flb', 'fallow_bronze', 'male');
-$fDil = genotypeInput('f_dil', 'dilute', 'male');
-$fEd = genotypeInput('f_ed', 'edged', 'male');
-$fOf = genotypeInput('f_of', 'orangeface', 'male');
-$fPh = genotypeInput('f_ph', 'pale_headed', 'male');
-$mVio = genotypeInput('m_vio', 'violet', 'female');
-$mPidom = genotypeInput('m_pidom', 'pied_dom', 'female');
-$mFlp = genotypeInput('m_flp', 'fallow_pale', 'female');
-$mFlb = genotypeInput('m_flb', 'fallow_bronze', 'female');
-$mDil = genotypeInput('m_dil', 'dilute', 'female');
-$mEd = genotypeInput('m_ed', 'edged', 'female');
-$mOf = genotypeInput('m_of', 'orangeface', 'female');
-$mPh = genotypeInput('m_ph', 'pale_headed', 'female');
+                $formParents = [];
+                foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => in_array($_REQUEST[$p . '_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST[$p . '_mode'] : 'phenotype',
+                    'baseColor' => $_REQUEST[$p . '_baseColor'] ?? 'green', 'darkness' => $_REQUEST[$p . '_darkness'] ?? 'unknown', 'id' => (string)($_REQUEST[$p . '_db_id'] ?? '')];
+                $fromDb = fn(string $p): string => $formParents[$p]['mode'] === 'fromdb' ? $formParents[$p]['id'] : '';   // 登録から選んだ親の番号（選んでいなければ空）
                 ?>
                 <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
 
                     
-                    <!-- ♂ Father -->
-                    <div class="parent-block" role="group" aria-labelledby="fatherHeading">
-                        <h3 id="fatherHeading">♂ <?= t('father') ?></h3>
+                    <?php foreach (['f' => ['father', 'male'], 'm' => ['mother', 'female']] as $p => [$parent, $sex]): ['mode' => $mode, 'baseColor' => $colour, 'darkness' => $darkness] = $formParents[$p]; ?>
+                    <!-- 親の欄 -->
+                    <div class="parent-block" role="group" aria-labelledby="<?= $parent ?>Heading">
+                        <h3 id="<?= $parent ?>Heading"><?= $sex === 'male' ? '♂' : '♀' ?> <?= t($parent) ?></h3>
                         <div class="input-mode-toggle">
-                            <label><input type="radio" name="f_mode" value="phenotype"<?= $fMode === 'phenotype' ? ' checked' : '' ?> onchange="toggleInputMode('f')"> <?= t('from_phenotype') ?></label>
-                            <label><input type="radio" name="f_mode" value="genotype"<?= $fMode === 'genotype' ? ' checked' : '' ?> onchange="toggleInputMode('f')"> <?= t('direct_genotype') ?></label>
-                            <label><input type="radio" name="f_mode" value="fromdb"<?= $fMode === 'fromdb' ? ' checked' : '' ?> onchange="toggleInputMode('f')"> 📁 <?= t('from_db') ?></label>
+                            <label><input type="radio" name="<?= $p ?>_mode" value="phenotype"<?= $mode === 'phenotype' ? ' checked' : '' ?> onchange="toggleInputMode('<?= $p ?>')"> <?= t('from_phenotype') ?></label>
+                            <label><input type="radio" name="<?= $p ?>_mode" value="genotype"<?= $mode === 'genotype' ? ' checked' : '' ?> onchange="toggleInputMode('<?= $p ?>')"> <?= t('direct_genotype') ?></label>
+                            <label><input type="radio" name="<?= $p ?>_mode" value="fromdb"<?= $mode === 'fromdb' ? ' checked' : '' ?> onchange="toggleInputMode('<?= $p ?>')"> 📁 <?= t('from_db') ?></label>
                         </div>
-                        
                         <!-- DB選択 -->
-                        <div id="f_db_inputs" class="input-panel"<?= $fMode !== 'fromdb' ? ' style="display:none;"' : '' ?>>
+                        <div id="<?= $p ?>_db_inputs" class="input-panel"<?= $mode !== 'fromdb' ? ' style="display:none;"' : '' ?>>
                             <div class="form-group">
-                                <label><?= t('registered_males') ?></label>
-                                <select id="f_db_select" name="f_db_id">
-
+                                <label><?= t($sex === 'male' ? 'registered_males' : 'registered_females') ?></label>
+                                <select id="<?= $p ?>_db_select" name="<?= $p ?>_db_id">
                                     <option value=""><?= t('select_placeholder') ?></option>
                                 </select>
                             </div>
                             <!-- fromdbモード用隠しフィールド -->
-                            <input type="hidden" name="f_db_baseColor" id="f_db_baseColor" value="<?= htmlspecialchars($_REQUEST['f_db_baseColor'] ?? '') ?>">
-                            <input type="hidden" name="f_db_eyeColor" id="f_db_eyeColor" value="<?= htmlspecialchars($_REQUEST['f_db_eyeColor'] ?? '') ?>">
-                            <input type="hidden" name="f_db_genotype" id="f_db_genotype" value="<?= htmlspecialchars($_REQUEST['f_db_genotype'] ?? '') ?>">
-
+                            <input type="hidden" name="<?= $p ?>_db_baseColor" id="<?= $p ?>_db_baseColor" value="<?= htmlspecialchars($_REQUEST[$p . '_db_baseColor'] ?? '') ?>">
+                            <input type="hidden" name="<?= $p ?>_db_genotype" id="<?= $p ?>_db_genotype" value="<?= htmlspecialchars($_REQUEST[$p . '_db_genotype'] ?? '') ?>">
                         </div>
-                        
                         <!-- Phenotype inputs (共通) -->
-                        <div id="f_phenotype_inputs" class="input-panel"<?= $fMode === 'genotype' || $fMode === 'fromdb' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label><?= t('base_color_observed') ?></label><?= renderPhenotypeSelect('f', 'baseColor', $lang === 'ja', $fBaseColor) ?></div>
-                            <div class="form-group"><label><?= t('eye_color') ?></label><?= renderPhenotypeSelect('f', 'eyeColor', $lang === 'ja', $fEyeColor) ?></div>
-                            <div class="form-group"><label><?= t('dark_factor') ?></label><?= renderPhenotypeSelect('f', 'darkness', $lang === 'ja', $fDarkness) ?></div>
+                        <div id="<?= $p ?>_phenotype_inputs" class="input-panel"<?= $mode === 'genotype' || $mode === 'fromdb' ? ' style="display:none;"' : '' ?>>
+                            <div class="form-group"><label><?= t('base_color_observed') ?></label><?= renderPhenotypeSelect($p, 'baseColor', $lang === 'ja', $colour) ?></div>
+                            <div class="form-group"><label><?= t('eye_color') ?></label><output class="form-input" data-eye-of="<?= $p ?>_baseColor"></output></div>
+                            <div class="form-group"><label><?= t('dark_factor') ?></label><?= renderPhenotypeSelect($p, 'darkness', $lang === 'ja', $darkness) ?></div>
                         </div>
-                        
                         <!-- Genotype inputs (v6.7.3: aq対応) -->
-                        <div id="f_genotype_inputs" class="input-panel"<?= $fMode !== 'genotype' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label><?= $locusName('parblue') ?></label><?= renderGenotypeSelect('f_parblue', 'parblue', 'male', $fParblue) ?></div>
-                            <div class="form-group"><label><?= $locusName('ino') ?></label><?= renderGenotypeSelect('f_ino', 'ino', 'male', $fIno) ?></div>
-                            <div class="form-group"><label><?= $locusName('dark') ?></label><?= renderGenotypeSelect('f_dark', 'dark', 'male', $fDark) ?></div>
-                            <div class="form-group"><label><?= $locusName('opaline') ?></label><?= renderGenotypeSelect('f_opaline', 'opaline', 'male', $fOpaline) ?></div>
-                            <div class="form-group"><label><?= $locusName('cinnamon') ?></label><?= renderGenotypeSelect('f_cinnamon', 'cinnamon', 'male', $fCinnamon) ?></div>
-                            <div class="form-group"><label><?= $locusName('pied_rec') ?></label><?= renderGenotypeSelect('f_pirec', 'pied_rec', 'male', $fPied) ?></div>
-                        <div class="form-group"><label><?= $locusName('violet') ?></label><?= renderGenotypeSelect('f_vio', 'violet', 'male', $fVio) ?></div>
-<div class="form-group"><label><?= $locusName('pied_dom') ?></label><?= renderGenotypeSelect('f_pidom', 'pied_dom', 'male', $fPidom) ?></div>
-<div class="form-group"><label><?= $locusName('fallow_pale') ?></label><?= renderGenotypeSelect('f_flp', 'fallow_pale', 'male', $fFlp) ?></div>
-<div class="form-group"><label><?= $locusName('fallow_bronze') ?></label><?= renderGenotypeSelect('f_flb', 'fallow_bronze', 'male', $fFlb) ?></div>
-<div class="form-group"><label><?= $locusName('dilute') ?></label><?= renderGenotypeSelect('f_dil', 'dilute', 'male', $fDil) ?></div>
-<div class="form-group"><label><?= $locusName('edged') ?></label><?= renderGenotypeSelect('f_ed', 'edged', 'male', $fEd) ?></div>
-<div class="form-group"><label><?= $locusName('orangeface') ?></label><?= renderGenotypeSelect('f_of', 'orangeface', 'male', $fOf) ?></div>
-<div class="form-group"><label><?= $locusName('pale_headed') ?></label><?= renderGenotypeSelect('f_ph', 'pale_headed', 'male', $fPh) ?></div>
+                        <div id="<?= $p ?>_genotype_inputs" class="input-panel"<?= $mode !== 'genotype' ? ' style="display:none;"' : '' ?>>
+                            <?php foreach (array_keys(AgapornisLoci::LOCI) as $l): ?><div class="form-group"><label><?= $locusName($l) ?></label><?= renderGenotypeSelect($p . '_' . $l, $l, $sex) ?></div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
-
-                    <!-- ♀ Mother -->
-                    <div class="parent-block" role="group" aria-labelledby="motherHeading">
-                        <h3 id="motherHeading">♀ <?= t('mother') ?></h3>
-                        <div class="input-mode-toggle">
-                            <label><input type="radio" name="m_mode" value="phenotype"<?= $mMode === 'phenotype' ? ' checked' : '' ?> onchange="toggleInputMode('m')"> <?= t('from_phenotype') ?></label>
-                            <label><input type="radio" name="m_mode" value="genotype"<?= $mMode === 'genotype' ? ' checked' : '' ?> onchange="toggleInputMode('m')"> <?= t('direct_genotype') ?></label>
-                            <label><input type="radio" name="m_mode" value="fromdb"<?= $mMode === 'fromdb' ? ' checked' : '' ?> onchange="toggleInputMode('m')"> 📁 <?= t('from_db') ?></label>
-                        </div>
-                        
-                        <!-- DB選択 -->
-                        <div id="m_db_inputs" class="input-panel"<?= $mMode !== 'fromdb' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group">
-                                <label><?= t('registered_females') ?></label>
-                                <select id="m_db_select" name="m_db_id">
-                                    <option value=""><?= t('select_placeholder') ?></option>
-                                </select>
-                            </div>
-                            <!-- fromdbモード用隠しフィールド -->
-                            <input type="hidden" name="m_db_baseColor" id="m_db_baseColor" value="<?= htmlspecialchars($_REQUEST['m_db_baseColor'] ?? '') ?>">
-                            <input type="hidden" name="m_db_eyeColor" id="m_db_eyeColor" value="<?= htmlspecialchars($_REQUEST['m_db_eyeColor'] ?? '') ?>">
-                            <input type="hidden" name="m_db_genotype" id="m_db_genotype" value="<?= htmlspecialchars($_REQUEST['m_db_genotype'] ?? '') ?>">
-
-                        </div>
-
-                        <!-- Phenotype inputs (共通) -->
-                        <div id="m_phenotype_inputs" class="input-panel"<?= $mMode === 'genotype' || $mMode === 'fromdb' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label><?= t('base_color_observed') ?></label><?= renderPhenotypeSelect('m', 'baseColor', $lang === 'ja', $mBaseColor) ?></div>
-                            <div class="form-group"><label><?= t('eye_color') ?></label><?= renderPhenotypeSelect('m', 'eyeColor', $lang === 'ja', $mEyeColor) ?></div>
-                            <div class="form-group"><label><?= t('dark_factor') ?></label><?= renderPhenotypeSelect('m', 'darkness', $lang === 'ja', $mDarkness) ?></div>
-                        </div>
-                        
-                        <!-- Genotype inputs (v6.7.3: aq対応) -->
-                        <div id="m_genotype_inputs" class="input-panel"<?= $mMode !== 'genotype' ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label><?= $locusName('parblue') ?></label><?= renderGenotypeSelect('m_parblue', 'parblue', 'female', $mParblue) ?></div>
-                            <div class="form-group"><label><?= $locusName('ino') ?></label><?= renderGenotypeSelect('m_ino', 'ino', 'female', $mIno) ?></div>
-                            <div class="form-group"><label><?= $locusName('dark') ?></label><?= renderGenotypeSelect('m_dark', 'dark', 'female', $mDark) ?></div>
-                            <div class="form-group"><label><?= $locusName('opaline') ?></label><?= renderGenotypeSelect('m_opaline', 'opaline', 'female', $mOpaline) ?></div>
-                            <div class="form-group"><label><?= $locusName('cinnamon') ?></label><?= renderGenotypeSelect('m_cinnamon', 'cinnamon', 'female', $mCinnamon) ?></div>
-                            <div class="form-group"><label><?= $locusName('pied_rec') ?></label><?= renderGenotypeSelect('m_pirec', 'pied_rec', 'female', $mPied) ?></div>
-                            <div class="form-group"><label><?= $locusName('violet') ?></label><?= renderGenotypeSelect('m_vio', 'violet', 'female', $mVio) ?></div>
-<div class="form-group"><label><?= $locusName('pied_dom') ?></label><?= renderGenotypeSelect('m_pidom', 'pied_dom', 'female', $mPidom) ?></div>
-<div class="form-group"><label><?= $locusName('fallow_pale') ?></label><?= renderGenotypeSelect('m_flp', 'fallow_pale', 'female', $mFlp) ?></div>
-<div class="form-group"><label><?= $locusName('fallow_bronze') ?></label><?= renderGenotypeSelect('m_flb', 'fallow_bronze', 'female', $mFlb) ?></div>
-<div class="form-group"><label><?= $locusName('dilute') ?></label><?= renderGenotypeSelect('m_dil', 'dilute', 'female', $mDil) ?></div>
-<div class="form-group"><label><?= $locusName('edged') ?></label><?= renderGenotypeSelect('m_ed', 'edged', 'female', $mEd) ?></div>
-<div class="form-group"><label><?= $locusName('orangeface') ?></label><?= renderGenotypeSelect('m_of', 'orangeface', 'female', $mOf) ?></div>
-<div class="form-group"><label><?= $locusName('pale_headed') ?></label><?= renderGenotypeSelect('m_ph', 'pale_headed', 'female', $mPh) ?></div>
-                        </div>
-                    </div>
+                    <?php endforeach; ?>
 
                     <!-- v7.0: 連鎖遺伝（常時有効） -->
                     <div class="linkage-mode-section" style="margin-top: 1rem; padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
@@ -1512,7 +1381,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 }
 
                 /** 登録した個体の一覧。選んであった個体は選んだままにする（最初の1回は、計算に使った個体） */
-                const dbSelected = { f: <?= json_encode($fDbId, JSON_HEX_TAG) ?>, m: <?= json_encode($mDbId, JSON_HEX_TAG) ?> };
+                const dbSelected = <?= json_encode(array_combine(array_keys($formParents), array_column($formParents, 'id')), JSON_HEX_TAG) ?>;
                 function populateDbSelect(parent) {
                     const select = document.getElementById(`${parent}_db_select`);
                     if (!select || typeof BirdDB === 'undefined') return;
@@ -1523,12 +1392,6 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
                     birds.forEach(b => select.add(new Option(`${birdTag(b)} - ${getPhenotypeDisplay(b)}${statusTag(b)}`, b.id)));
                     select.value = birds.some(b => b.id === current) ? current : '';
-                }
-                /**
-                 * v7.3: 色名取得（keyToLabel対応）
-                 */
-                function getColorLabel(color, isJa) {
-                    return keyToLabel(color) || color || '?';
                 }
                 /** 選んだ個体の記録を計算の入力に入れる。入れられたら true */
                 function loadBirdToForm(parent, birdId) {
@@ -1541,19 +1404,15 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     if (!bird) return false;
 
                     let baseColor = '';   // 色の定義に無い組み合わせの記録は、羽色が空（グリーンとみなさない）
-                    let eyeColor = 'black';
 
                     if (bird.observed && bird.observed.baseColor) {
                         baseColor = bird.observed.baseColor;
-                        eyeColor = bird.observed.eyeColor || 'black';
                     }
 
                     const bcEl = document.getElementById(prefix + '_db_baseColor');
-                    const ecEl = document.getElementById(prefix + '_db_eyeColor');
                     const genoEl = document.getElementById(prefix + '_db_genotype');
 
                     if (bcEl) bcEl.value = baseColor;
-                    if (ecEl) ecEl.value = eyeColor;
 
                     // genotype データをJSON形式で設定
                     if (genoEl && bird.genotype) {
@@ -1668,7 +1527,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 <?php if (empty($calcErrors)):
                     // どの親の組の結果か（スマホでは入力の欄が画面の外にある）
                     $parentText = function (string $side, string $mode) use ($lang, $locusName): string {
-                        $label = fn($c) => AgapornisLoci::displayName(AgapornisLoci::COLOR_DEFINITIONS[$c] ?? [], $lang === 'ja');
+                        $label = fn($c) => AgapornisLoci::displayName(AgapornisLoci::colours()[$c] ?? [], $lang === 'ja');
                         // 色の定義に無い組み合わせの個体: 記録の遺伝子型から名前を作る
                         if ($mode === 'fromdb' && ($_REQUEST[$side . '_db_baseColor'] ?? '') === '') {
                             $record = json_decode((string)($_REQUEST[$side . '_db_genotype'] ?? ''), true) ?: [];
@@ -1678,20 +1537,20 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         }
                         if ($mode !== 'genotype') return $label((string)($_REQUEST[$side . ($mode === 'fromdb' ? '_db' : '') . '_baseColor'] ?? 'green'));
                         $sex = $side === 'f' ? 'male' : 'female'; $parts = [];
-                        foreach (GeneticsCalculator::LOCUS_FIELDS as $l => $field) {
-                            $v = genotypeInput($side . '_' . $field, $l, $sex);
+                        foreach (array_keys(AgapornisLoci::LOCI) as $l) {
+                            $v = genotypeInput($side . '_' . $l, $l, $sex);
                             if ($v !== AgapornisLoci::wildGenotype($l, $sex)) $parts[] = $locusName($l) . ' ' . $v;
                         }
                         return $parts ? implode(', ', $parts) : $label('green');
                     };
                 ?>
-                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fMode === 'fromdb' ? $fDbId : '') ?>"><?= htmlspecialchars($parentText('f', $fMode)) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($mMode === 'fromdb' ? $mDbId : '') ?>"><?= htmlspecialchars($parentText('m', $mMode)) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
+                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fromDb('f')) ?>"><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($fromDb('m')) ?>"><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
                     $probValue = $o['probability'] * 100;
                     // v7.3.14: 言語に応じた羽色名を選択（非日本語はen）
                     $langKey = ($lang === 'ja') ? 'ja' : 'en';
-                    $phenoDisplay = AgapornisLoci::displayName((AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey']] ?? []) + ['ja' => $o['phenotype_ja'], 'en' => $o['phenotype_en']], $lang === 'ja');
+                    $phenoDisplay = AgapornisLoci::displayName((AgapornisLoci::colours()[$o['colorKey']] ?? []) + ['ja' => $o['phenotype_ja'], 'en' => $o['phenotype_en']], $lang === 'ja');
                     ?>
                     <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><div class="calc-within" style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t($o['sex'] === 'male' ? 'calc_of_male' : 'calc_of_female'), ['{p}' => GeneticsCalculator::displayPercent(2 * (float)$probValue)])) ?></div><?php
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
@@ -1699,12 +1558,12 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
                         $rec = $o['record'] ?? null;
                         $colourKey = $rec['colour'] ?? $o['colorKey'] ?? '';
-                        if (!isset(AgapornisLoci::COLOR_DEFINITIONS[$colourKey])) $colourKey = '';
+                        if (!isset(AgapornisLoci::colours()[$colourKey])) $colourKey = '';
                         // 羽色の一覧に無い組み合わせは、「不明」の座位が見た目に出ていないかを、登録画面が聞く
                         if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']) || !empty((new BirdForm(['sex' => $o['sex'], 'known' => $rec['genotype'], 'unknown' => $rec['unknown']]))->record()['combination']))):
                             $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
-                                'sire' => ($fMode === 'fromdb') ? (string)($_REQUEST['f_db_id'] ?? '') : '',
-                                'dam' => ($mMode === 'fromdb') ? (string)($_REQUEST['m_db_id'] ?? '') : ''];
+                                'sire' => $fromDb('f'),
+                                'dam' => $fromDb('m')];
                         ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php elseif ($rec !== null): ?><div class="register-offspring-no" style="margin-top:.35rem;font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t('register_offspring_no'), ['{loci}' => implode(', ', array_map($locusName, $rec['unknown']))])) ?></div><?php endif; ?></div><?php endforeach; ?>
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
@@ -1724,7 +1583,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
             <section id="estimator" class="tab-content<?= $activeTab === 'estimator' ? ' active' : '' ?>">
                 <?php
                 // フォーム値を保持
-                ['sex' => $estSex, 'baseColor' => $estBaseColor, 'eyeColor' => $estEyeColor, 'darkness' => $estDarkness] = estimateInput();
+                ['sex' => $estSex, 'baseColor' => $estBaseColor, 'darkness' => $estDarkness] = estimateInput();
                 ?>
                 <form method="GET" action="#estimator-result" class="card" autocomplete="off"><input type="hidden" name="action" value="estimate"><input type="hidden" name="lang" value="<?= $lang ?>">
                     <h3>🔬 <?= t('estimate_title') ?></h3>
@@ -1745,7 +1604,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     
                     <div class="form-group">
                         <label class="form-label"><?= t('eye_color') ?></label>
-                        <?= renderPhenotypeSelect('est', 'eyeColor', $lang === 'ja', $estEyeColor) ?>
+                        <output class="form-input" data-eye-of="est_baseColor"></output>
                     </div>
                     
                     <div class="form-group">
@@ -1760,7 +1619,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     <?php if ($result && !empty($result['loci'])): ?>
                     <div class="output-panel" style="margin-top:1rem;">
                         <div class="output-header"><span class="output-title">🧬 <?= t('estimation_result') ?></span></div>
-                        <?php foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $estBaseColor, 'eyeColor' => $estEyeColor, 'darkness' => $estDarkness]) as $c): ?>
+                        <?php foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $estBaseColor, 'darkness' => $estDarkness]) as $c): ?>
                         <div class="warning-box est-conflict" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(calcMessage($c, $lang)) ?></div>
                         <?php endforeach; ?>
                         <?php if (!empty($result['eumelaninCombination'])): ?>

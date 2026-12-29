@@ -32,7 +32,7 @@ root = os.environ['ROOT']
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 rng = random.Random(seed)
-V = json.loads(subprocess.run(['php', '-r', 'require "genetics.php"; $d=AgapornisLoci::genotypeData(); echo json_encode(["loci"=>array_map(fn($l)=>array_keys($l["genotypes"]),$d["loci"]),"fields"=>GeneticsCalculator::LOCUS_FIELDS,"colours"=>array_keys(AgapornisLoci::COLOR_DEFINITIONS),"groups"=>array_map(fn($g)=>$g["loci"],AgapornisLoci::LINKAGE_GROUPS)]);'], cwd=root, capture_output=True, text=True).stdout)
+V = json.loads(subprocess.run(['php', '-r', 'require "genetics.php"; $d=AgapornisLoci::genotypeData(); echo json_encode(["loci"=>array_map(fn($l)=>array_keys($l["genotypes"]),$d["loci"]),"colours"=>array_keys(AgapornisLoci::colours()),"groups"=>array_map(fn($g)=>$g["loci"],AgapornisLoci::LINKAGE_GROUPS)]);'], cwd=root, capture_output=True, text=True).stdout)
 base = os.environ['BASE']; logpath = os.environ['SERVER_LOG']
 GARB = ['', 'x', '++++', 'W', 'WW', '<script>', '0', '-1', 'null', 'inoino', 'aqaq', 'ÄÖ', '  ', 'Pi+', 'EdEd']
 def val(choices):
@@ -59,8 +59,8 @@ def side(p, params):
         params[f'{p}_db_genotype'] = rng.choice([json.dumps(rec), json.dumps(rec), '{bad json', '[]', '"str"', '5'])
         if rng.random() < 0.7: params[f'{p}_db_baseColor'] = val(V['colours'])
     else:
-        for l, f in V['fields'].items():
-            if rng.random() < 0.5: params[f'{p}_{f}'] = val(V['loci'][l])
+        for l in V['loci']:
+            if rng.random() < 0.5: params[f'{p}_{l}'] = val(V['loci'][l])
         if rng.random() < 0.2: params[f'{p}_z_phase'] = val(['cis', 'trans', 'unknown'])
 def case():
     a = rng.choice(['calculate', 'calculate', 'calculate', 'pathfind', 'estimate', 'calculate_csv'])
@@ -69,7 +69,7 @@ def case():
         side('f', p); side('m', p)
     elif a == 'pathfind': p['target'] = val(V['colours'])
     elif a == 'estimate':
-        p['sex'] = val(['male', 'female']); p['est_baseColor'] = val(V['colours']); p['est_eyeColor'] = val(['black', 'red']); p['est_darkness'] = val(['none', 'sf', 'df', 'unknown'])
+        p['sex'] = val(['male', 'female']); p['est_baseColor'] = val(V['colours']); p['est_darkness'] = val(['none', 'sf', 'df', 'unknown'])
     return p
 def enc(p):
     items = []
@@ -110,7 +110,7 @@ def ask_case():
             r = record(i)
             if not isinstance(r, dict): return r
             g = dict(r['genotype']) if isinstance(r.get('genotype'), dict) else {}
-            for k in rng.sample(['op', 'cin', 'vio', 'dil', 'pi', 'ino_slr', 'Z_linked', 'autosomal_1', 'phase_known', 'phase_weights', 'unknown_loci'], rng.randint(0, 5)):
+            for k in rng.sample(['opaline', 'cinnamon', 'violet', 'dilute', 'pied_rec', 'cin', 'Z_linked', 'autosomal_1', 'phase_known', 'phase_weights', 'unknown_loci'], rng.randint(0, 5)):
                 g[k] = rng.choice(JUNK + ['++', '+W', 'Vv', {'Z1': {'ino': 'ino'}, 'Z2': None}, {'Z1': None, 'Z2': {'ino': ['a']}}, {'chr1': {'dark': 'D', 'parblue': 'x'}, 'chr2': {}}, {'dark': 'Dd', 'vio': 5}])
             return {**r, 'genotype': g, 'phenotype': rng.choice(['ダークグリーン SF', 'Lutino', 'x', None, ['a']])}
         if rng.random() < 0.6: return {'action': 'records', 'items': rng.choice([[{'do': rng.choice(['view', 'import', 'colour', 'x', None]), 'bird': stored(i)} for i in range(6)]] * 6 + ['x', [None], []])}
@@ -245,12 +245,12 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             const colour = rnd() < 0.9 ? pick(colours) : '';
             const cs = document.getElementById('birdColor'); if (cs) { cs.value = colour; cs.dispatchEvent(new Event('change')); }
             const cg = colour ? (GenoData.colorGenotype(colour, sex) || {}) : {};
-            for (const c of UI_GENOTYPE_LOCI) {
-              const sel = document.getElementById('geno_' + c.key); if (!sel) continue;
+            for (const l of Object.keys(LOCI_MASTER)) {
+              const sel = document.getElementById('geno_' + l); if (!sel) continue;
               const opts = [...sel.options].map(o => o.value);
               const r2 = rnd(); let v;
               if (r2 < 0.45) v = "";
-              else if (r2 < 0.985) v = cg[c.source] || GenoData.wildGenotype(c.source, sex);   // 羽色どおり
+              else if (r2 < 0.985) v = cg[l] || GenoData.wildGenotype(l, sex);   // 羽色どおり
               else if (r2 < 0.995) v = pick(opts.filter(Boolean));                     // 別の値（スプリットなど。食い違えば保存されない）
               else v = pick(opts);
               if (opts.includes(v)) { sel.value = v; sel.dispatchEvent(new Event('change')); }
@@ -383,7 +383,7 @@ const scenario = async ([seed, STEPS]) => {
       fields.forEach(f => { const cut = cutOf(f), c = cut ? cut.split('_').reduce((o, k) => o?.[k], x) : x, w = c?.[lastOf(f)];
         if (!w || (cut ? !p[cut] || !chance(0.4) : !(known(w) || paper.has(w)) || !chance(0.8))) return;
         p[f] = cut ? w.n : known(w) || w.n; facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
-      return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
+      return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
     note('取り込み ' + list.map(x => x.n).join('・'), facts); await importBirdDB({ files: [new File([JSON.stringify({ birds })], 'a.json')], value: '' });
     list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); say(facts); };
   const drop = x => { log.push('消す ' + x.n); BirdDB.deleteBird(id.get(x)); gone.add(x); forget(); };
@@ -444,11 +444,11 @@ const KEPT = {
   genoforge_birds_user: /^\.(version|settings\.lastNumber\.\w+|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|createdAt|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
-const MAP_BIRD = /^(id|dbId|dbUpdated|name|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|eyeColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
 // 遺伝子型の欄は、正本の座位・組の名前だけ（words は画面の GENOTYPE_DATA・LINKAGE_GROUPS）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
-  const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|eyeColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
+  const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
   const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
   const walk = (v, path, key) => { if (v === null || v === undefined) return; if (Array.isArray(v)) { v.forEach(x => walk(x, path + '[]', key)); return; }
     if (typeof v === 'object') { const full = v.dbId && Object.keys(v).length > 1 || v.sex && /^genoforge_family|^familyMaps/.test(key); if (full && /familyMaps|family_work/.test(key)) { out.full = (out.full || []).concat([[key, v]]); const inner = (x, p) => { if (x === null || x === undefined) return; if (Array.isArray(x)) return x.forEach(y => inner(y, p + '[]')); if (typeof x === 'object') return Object.entries(x).forEach(([k, y]) => inner(y, p ? p + '.' + k : k)); if (!new RegExp(MAP_BIRD.source.replace('GENOTYPE', () => genotype)).test(p)) out.add(key + path + '.' + p); }; inner(v, ''); return; } Object.entries(v).forEach(([k, x]) => walk(x, path + '.' + k, key)); return; }
@@ -504,7 +504,7 @@ const run = async (browser, seed) => {
     if (b.birthDate) delete b.birthDate;
     await win.w.evaluate(id => openBirdForm(id), id);
     const typed = await win.w.evaluate(async ([b, put, recolour, unknown]) => { const $ = i => document.getElementById(i);       Object.entries(put).forEach(([el, k]) => { if (b[k] !== undefined) set($(el), String(b[k])); });
-      if (recolour || unknown) { if (recolour) set($('birdColor'), recolour); UI_GENOTYPE_LOCI.forEach(c => { const el = $('geno_' + c.key); if (el) set(el, ''); }); }
+      if (recolour || unknown) { if (recolour) set($('birdColor'), recolour); Object.keys(LOCI_MASTER).forEach(l => { const el = $('geno_' + l); if (el) set(el, ''); }); }
       return Object.fromEntries(Object.entries(put).map(([el, k]) => [k, $(el).value])); }, [b, put, recolour, !!sexed]);
     let gone = false;
     if (other) gone = await other();   // 開いている間に、もう一方の窓で
