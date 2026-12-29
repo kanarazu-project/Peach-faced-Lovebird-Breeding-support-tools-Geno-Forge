@@ -2115,10 +2115,9 @@ const base = process.env.BASE, ng = [];
       const rec = (known, colour) => formOf({ known, unknown: unk.filter(l => !(l in known)), sex: 'female', colour });
       out.lookalike = [
         !(await rec({}, 'darkgreen')).error,
-        // 濃さ欄（sf / df）は、ダークを遺伝子型で入力したときだけ書く。ダークが不明の登録では 'none'（色名から書き込むと、利用者の申告として読まれる）
-        (await rec({}, 'darkgreen')).observed.darkness === 'none' && (await rec({}, 'olive')).observed.darkness === 'none',
-        (await rec({ dark: 'Dd' }, 'darkgreen')).observed.darkness === 'sf',
-        !(await rec({ dark: 'dd' }, 'darkgreen')).error && (await rec({ dark: 'dd' }, 'darkgreen')).observed.darkness === 'none',
+        // 濃さの申告は、遺伝子型の dark だけが持つ（羽色の記録に、濃さの写しを書かない）
+        await Promise.all([[{}, 'darkgreen'], [{}, 'olive'], [{ dark: 'Dd' }, 'darkgreen']].map(async ([g, c]) => { const r = await rec(g, c); return !('darkness' in r.observed) && r.genotype.dark === (g.dark || r.genotype.dark) && r.genotype[GENOTYPE_DATA.recordUnknownLoci].includes('dark') === !g.dark; })).then(x => x.every(Boolean)),
+        !(await rec({ dark: 'dd' }, 'darkgreen')).error,
         !(await rec({ violet: 'Vv' }, 'darkgreen')).error,
         (await rec({ dark: 'Dd', violet: 'Vv' }, 'darkgreen')).error === 'reg_color_conflict',
         (await rec({ dark: 'dd', violet: 'vv' }, 'darkgreen')).error === 'reg_color_conflict',

@@ -107,10 +107,20 @@ ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を�
 683520b1f7	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	PathFinder::nameCarriers: $p['alike'] < 1 - 1e-9 → <=
 6a058eb17d	equivalent:境目の値（率の和より、ちょうど 1e-9 大きい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 > $r12 + $r23 + 1e-9 → >=
 acd3ea0089	equivalent:境目の値（率の差より、ちょうど 1e-9 小さい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 < abs($r12 - $r23) - 1e-9 → <=
-b2ba9cf311	equivalent:ありうる遺伝子型は、どの羽色でも表の先頭から続けて並ぶ。最初に外れたところで止めても、残りはすべて外れる。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::allelePairs: continue; → break;
 bae63fe68c	equivalent:同じアレル2本なら、どちらの順でも同じ文字列になる	GeneticsCalculator::pairKey: strcmp($a, $b) <= 0 → <
 43151ce644	equivalent:並びも同じ組を飛ばさずに調べ直すだけ。後の判定は「より良いとき」だけ替えるので、答えは同じ	BreedingPlan::middlePairs: $order($r, $best[$i]['second']) >= 0 → >
 e236a9c3e1	equivalent:もう見つけた組より後になる組を、飛ばさずに調べるだけ。省くための近道なので、答えは同じ（遅くなる）	BreedingPlan::middlePairs: [$far, 0, 0.0] > $best[$i]['rank'] || … → &&
 45282f298f	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::keptChance: min($all) > 1 - 1e-9 → >=
 57eb323ff6	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middlePairs: $chances[$i] < 1 - 1e-9 → <=
 7d900982d4	equivalent:境目の値（確率がちょうど 1 − 1e-9）でだけ違う。組換え率から出る確率はこの幅に入らない	GeneticsCalculator::phasePosterior: max(…) > 1 - 1e-9 → >=
+25dda459f0	equivalent:バイオレットの組も一緒に数えるかを決めるだけ。ダークと見た目が紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える（計算が増えるだけ）	GeneticsCalculator::phasePosterior: && → ||
+ef57d6f30b	equivalent:父から受け取る確率と母から受け取る確率の両方の符号が変わり、いつも2つを掛けて使うので、積は同じ	GeneticsCalculator::phasePosterior: += → -=
+0e34c01c1b	equivalent:動いた幅がちょうど 10 ポイントのときだけ違う。組換え率と頻度から計算した小数で、ちょうどにはならない	GeneticsCalculator::phasePosterior: > → >=
+cbddcff30d	equivalent:重みが 0 の組を早く飛ばすだけ。0 のまま進んでも、次の行（$w > 0）で入らない	GeneticsCalculator::nestStates: <= → <
+0e688a12ae	equivalent:どの組の重みも符号が変わり、和で割ると元の値に戻る	GeneticsCalculator::violetStates: + → -
+43c06f4bf2	equivalent:確率がちょうど 1 - 1e-9 のときだけ違う。1 か、組換え率で決まるそれより小さい値しか出ない	KinPhases::genotype: > → >=
+8f0f269ea8	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
+63c3188b6d	equivalent:バイオレットの組も一緒に数える条件が、いつも真に近づくだけ。紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える	GeneticsCalculator::phasePosterior: > → >=
+2f890790cd	equivalent:重みが 0 の組を一覧に入れるだけで、あとの和に 0 を足す	GeneticsCalculator::nestStates: > → >=
+316cc34728	equivalent:割合が 0 の読み方を足すだけで、足す値は 0	GeneticsCalculator::chickLikelihood: > → >=
+8ba318e6bd	equivalent:近交係数の差がちょうど 1e-12 のときだけ違う。近交係数は 2 の累乗の分数の和なので、そうならない	BreedingPlan::middlePairs: >= → >

@@ -142,6 +142,9 @@ INO の羽色のダークを、野生型ではなく1因子として読む	29cab
 相の推定で、この個体の「不明」の座位を子の記録と照合する	3aad0871dac5	php-test: Full review of genetics.php: fixed defects stay fixed
 相の推定で、性別不明の子を息子として読む	7a0a80ef5e18	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	php-test: Full review of genetics.php: fixed defects stay fixed
 相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う	13c6e13d5116	php-test: Full review of genetics.php: fixed defects stay fixed	php-test: Linkage phase: chicks of one mate share that mate's arrangement (worked out by hand)
+相の推定で、ダークかバイオレットの片方が記録にあっても、もう片方をどちらもありうると数える	c738733db9d8	php-test: Linkage phase: unknown loci, violet and rare alleles
+並べ方の分からない組に、ヘテロが1座位だけの組も数える	c76794c129b0	php-test: Linkage phase: every group, parent and record is handled on its own
+輪になる祖先が1羽あると、残りの祖先の親を補わない	5b345c2ad5ab	php-test: Breeding plan and kinship: a bird read two ways
 記録がダークを不明としている個体の濃さを、利用者の申告として読む	73f4ba76103f	php-test: Full review of genetics.php: fixed defects stay fixed
 羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない	3e22ecdfdb4a	php-test: Full review of genetics.php: fixed defects stay fixed
 羽色入力の INO の色のバイオレットを「無し」として計算したことを、前提に載せない	9858d129d916	php-test: Full review of genetics.php: fixed defects stay fixed	php-test: Unknown is not wild type
