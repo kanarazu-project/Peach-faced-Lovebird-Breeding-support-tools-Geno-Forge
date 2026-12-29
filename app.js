@@ -158,11 +158,9 @@ function filterBirds() {
     }
     
     // 親の名前は BirdDB が、いまの親の記録（消した親は控え）から付ける。性別が欄と合わない親には印を付ける
-    const sexOf = new Map(BirdDB.getAllBirds().map(b => [b.id, b.sex])), bornOf = new Map(BirdDB.getAllBirds().filter(b => b.birthDate).map(b => [b.id, b.birthDate]));
     const parentName = (bird, side) => {
-        const id = bird.pedigree[side], sex = sexOf.get(id);
-        const wrong = ['male', 'female'].includes(sex) && sex !== (side === 'sire' ? 'male' : 'female') ? '⚠️ ' + (sex === 'male' ? '♂ ' : '♀ ') : '';
-        const young = !wrong && bird.birthDate && bornOf.get(id) >= bird.birthDate ? '⚠️ ' : '';   // 子より後に生まれた親（取り込んだ記録など）
+        const id = bird.pedigree[side], parent = BirdDB.getBird(id), wrong = BirdDB.wrongSex(parent, side) ? '⚠️ ' + (parent.sex === 'male' ? '♂ ' : '♀ ') : '';
+        const young = !wrong && BirdDB.bornAfter(parent, bird) ? '⚠️ ' : '';   // 子より後に生まれた親（取り込んだ記録など）
         return wrong + young + (bird[side]?.name || bird[side]?.code ? birdTag(bird[side]) : id || '');   // 同じ名前の親が居ても、どちらか分かるように
     };
     listEl.innerHTML = birds.map(bird => {
@@ -581,7 +579,7 @@ async function saveBird(event) {
         birthDate,
         lineage: fieldValue('birdLineage').trim(),
         notes: fieldValue('birdNotes').trim(),
-        inbreedingGen: Math.max(0, parseInt(fieldValue('birdInbreedingGen'), 10) || 0),
+        inbreedingGen: BirdDB._generations(fieldValue('birdInbreedingGen')) || 0,
         status: fieldValue('birdStatus'),
         fromParents: [...screen.derived].filter(l => formGenotype()[l]),
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
@@ -838,6 +836,7 @@ async function importBirdDB(input) {
     // 欄は先に空にする（読めなかったファイルを、同じ名前で直して選び直せるように）
     const reading = file.arrayBuffer();
     input.value = '';
+    const isCSV = /\.csv$/i.test(file.name);
     let bytes, text;
     try { bytes = await reading; } catch (e) { showToast(uiText('file_unreadable'), 'error'); return; }
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
@@ -845,26 +844,18 @@ async function importBirdDB(input) {
         const encoding = { ja: 'shift_jis', th: 'windows-874' }[LANG] || 'windows-1252';
         text = new TextDecoder(encoding).decode(bytes);
         // 文字コードは当て推量なので、名前が正しく読めているかを見てもらう
-        const rows = BirdDB.parseCSV(text), at = rows[0].findIndex(h => /^\s*name\s*$/i.test(h) || h.trim().toLowerCase() === uiText('name').toLowerCase());
-        const first = /\.csv$/i.test(file.name) ? (rows[1] || [])[at < 0 ? 0 : at] : /"name"\s*:\s*"([^"]*)"/.exec(text)?.[1];
+        const rows = BirdDB.parseCSV(text), at = BirdDB.csvColumns(rows[0]).indexOf('name');
+        const first = isCSV ? (rows[1] || [])[at < 0 ? 0 : at] : /"name"\s*:\s*"([^"]*)"/.exec(text)?.[1];
         if (!await customConfirm(uiText('import_encoding').replace('{encoding}', encoding).replace('{name}', () => first || '—'))) return;
     }
-    // デモの控えを、自分の登録に黙って混ぜない（1羽ずつしか消せない）
-    if (!/\.csv$/i.test(file.name) && BirdDB.getMode() === 'user') {
-        let kept = null;
-        try { kept = JSON.parse(text); } catch (e) { /* 読めないことは、このあと知らせる */ }
-        if (kept?.mode === 'demo' && Array.isArray(kept.birds) && kept.birds.length
-            && !await customConfirm(uiText('import_demo').replace('{n}', kept.birds.length))) return;
-    }
-    // デモの画面で、自分の登録の控えを読もうとしている
-    if (!/\.csv$/i.test(file.name) && BirdDB.getMode() === 'demo') {
-        let own = null;
-        try { own = JSON.parse(text); } catch (e) { /* 読めないことは、このあと知らせる */ }
-        if (own && own.mode !== 'demo' && Array.isArray(own.birds) && own.birds.length
-            && !await customConfirm(uiText('import_into_demo').replace('{n}', own.birds.length).replace('{m}', Array.isArray(own.familyMaps) ? own.familyMaps.length : 0))) return;
-    }
+    // デモの控えを自分の登録に、自分の登録の控えをデモに、黙って混ぜない（1羽ずつしか消せない）
+    let copy = null;
+    try { copy = isCSV ? null : JSON.parse(text); } catch (e) { /* 読めないことは、このあと知らせる */ }
+    const here = BirdDB.getMode(), from = copy?.mode === 'demo' ? 'demo' : 'user';
+    if (Array.isArray(copy?.birds) && copy.birds.length && from !== here
+        && !await customConfirm(uiText(here === 'user' ? 'import_demo' : 'import_into_demo').replace('{n}', copy.birds.length).replace('{m}', Array.isArray(copy.familyMaps) ? copy.familyMaps.length : 0))) return;
     const sameCodes = () => { const met = new Map(); BirdDB.getAllBirds().forEach(b => { const k = BirdDB.nameKey(b.code); if (k) met.set(k, [...(met.get(k) || []), b.code]); }); return [...met.values()].filter(l => l.length > 1).map(l => l[0]); }, codesBefore = sameCodes(), before = new Map([...BirdDB.leftBirds(), ...BirdDB.getAllBirds()].map(b => [b.id, b])), touched = [];
-    let result = /\.csv$/i.test(file.name) ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge'));
+    let result = isCSV ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge'));
     if (!result.success) { showToast(uiText('error') + ': ' + result.error, 'error'); return; }
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
     const added = result.count;
@@ -960,8 +951,9 @@ async function reviewImported(ids, before, notes) {
 const csvCell = value => String(value).replace(/(^|[;\t\r\n])(?='*[=+\-@\t\r])/g, "$1'");
 
 /** CSV の本文。どの欄の引用符も二重にする（以前はメモの欄だけで、名前に " があると列がずれて読み戻せなかった） */
-function csvText(headers, rows) {
-    return [headers, ...rows].map(row => row.map(cell => `"${csvCell(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+function csvFile(headers, rows) {
+    const text = [headers, ...rows].map(row => row.map(cell => `"${csvCell(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    return new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });   // 先頭の印: 表計算ソフトが UTF-8 と読む
 }
 
 function exportBirdsCSV() {
@@ -971,21 +963,9 @@ function exportBirdsCSV() {
         return;
     }
     
-    const headers = ['ID', uiText('name'), uiText('code'), uiText('sex'), uiText('birth_date'), uiText('lineage'), uiText('reg_color'), uiText('notes')];
-    const rows = birds.map(b => [
-        b.id,
-        b.name || '',
-        b.code || '',
-        b.sex === 'male' ? uiText('male') : b.sex === 'female' ? uiText('female') : uiText('unknown'),
-        b.birthDate || '',
-        b.lineage || '',
-        getPhenotypeDisplay(b),
-        b.notes || ''
-    ]);
-    
-    const csv = csvText(headers, rows);
-    const bom = '\uFEFF';
-    const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
+    const sexes = { male: 'male', female: 'female' }, cells = { ...Object.fromEntries(Object.keys(CSV_WORDS.fields).map(k => [k, b => b[k] || ''])), sex: b => uiText(sexes[b.sex] || 'unknown'), colour: getPhenotypeDisplay };
+    const headers = ['ID', ...Object.values(CSV_WORDS.fields).map(key => uiText(key))], rows = birds.map(b => [b.id, ...Object.keys(CSV_WORDS.fields).map(k => cells[k](b))]);
+    const blob = csvFile(headers, rows);
     if (!saveFile(blob, `genoforge_birds_${fileStamp()}.csv`)) return;
     // 色の定義に無い組み合わせの名前は、表からは読み戻せない
     const unnamed = birds.filter(b => !b.observed?.baseColor).length;
@@ -1065,7 +1045,7 @@ function downloadImportTemplate(format) {
     if (format === 'json') {
         // JSON形式
         const data = {
-            version: BirdDB.VERSION,
+            version: APP_VERSION,
             mode: BirdDB.getMode(),
             exportedAt: new Date().toISOString(),
             description: `${APP_NAME} Import Template - 5 sample birds`,
@@ -1089,9 +1069,7 @@ function downloadImportTemplate(format) {
             GENOTYPE_DATA.darknessByDark[b.genotype.dark],
             b.notes || ''
         ]);
-        const csv = csvText(headers, rows);
-        const bom = '\uFEFF';
-        const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
+        const blob = csvFile(headers, rows);
         saveFile(blob, 'genoforge_import_template.csv');
     }
 

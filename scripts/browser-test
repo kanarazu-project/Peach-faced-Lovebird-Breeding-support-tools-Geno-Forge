@@ -1246,7 +1246,8 @@ const base = process.env.BASE, ng = [];
       must(!/手書き/.test(await p.innerText('#fmapGone').catch(() => '')), '手で書いた祖先を、登録から消えた個体と言う');
       // 片親だけでも成り立たない親子は、登録と同じに家系図でも言う
       const wild = await registerWith(p, '++父', 'male', 'green', { parblue: '++' }), blue = await registerWith(p, '青子', 'male', 'aqua');
-      const said = await p.evaluate(async ([s, c]) => { const put = i => BirdDB.mapBird(BirdDB.getBird(i)), b = BirdDB.getBird(c); FamilyMap.data = FamilyMap.emptyFamily({ sire: put(s), offspring: [put(c)] }); FamilyMap.renderUI(); await FamilyMap.showConflicts();
+      const said = await p.evaluate(async ([s, c]) => { const put = i => BirdDB.mapBird(BirdDB.getBird(i)), b = BirdDB.getBird(c); FamilyMap.data = FamilyMap.emptyFamily({ sire: put(s), offspring: [put(c)] }); FamilyMap.renderUI();
+        for (let i = 0; i < 100 && !document.getElementById('fmapConflicts').textContent; i++) await new Promise(r => setTimeout(r, 100));   // 描くときに出した問い合わせの答えを待つ
         return [(await recordConflicts({ ...b, sire: { id: s }, dam: null, pedigree: { sire: s } })).length, document.getElementById('fmapConflicts').textContent]; }, [wild, blue]);
       must(said[0] === 1 && /矛盾.*青子.*\+\+父/.test(said[1]), '片親だけで成り立たない親子を、家系図が言わない: ' + said);
       // 家系図の羽色は、登録画面と同じ一覧
@@ -1482,7 +1483,7 @@ const base = process.env.BASE, ng = [];
     'デモに足した個体・家系図の控え': async p => {
       await p.click('#modeBtnDemo'); await ready(p);
       await register(p, '足した', 'male', 'green'); const n = await p.evaluate(() => BirdDB.getAllBirds().length);
-      await p.evaluate(() => { const d = BirdDB.load(); d.version = '0'; BirdDB.save(d); const k = BirdDB.STORAGE_KEY, r = JSON.parse(localStorage.getItem(k)); r.version = '0'; localStorage.setItem(k, JSON.stringify(r)); }); await p.reload(); await ready(p);
+      await p.evaluate(() => { const k = BirdDB.STORAGE_KEY, r = JSON.parse(localStorage.getItem(k)); r.settings.demo.build = '0'; localStorage.setItem(k, JSON.stringify(r)); }); await p.reload(); await ready(p);
       must(await p.evaluate(() => BirdDB.getAllBirds().length) === n && (await names(p)).includes('足した'), '版が変わると、デモに足した個体が消える');
       await p.click('#modeBtnUser');
       const id = await register(p, '父', 'male', 'green');
@@ -1839,7 +1840,7 @@ const base = process.env.BASE, ng = [];
         return [(await PairJudge.ask(BirdDB.getBird('p'), BirdDB.getBird('q'))).f, JSON.stringify(BirdDB.getBird('p').sire)].join(' '); });
       must(nested === '0.25 {"id":"gp","name":"祖父","code":"G"}', '親の記録を丸ごと持つファイルで、親をたどれない: ' + nested);
       // 前の版のデモは、利用者で開いてからデモに切り替えても作り直す
-      await p.evaluate(() => localStorage.setItem('genoforge_birds_demo', JSON.stringify({ version: '1', birds: [{ id: 'demo_x', name: '前の版', sex: 'male', genotype: {} }] })));
+      await p.evaluate(() => localStorage.setItem('genoforge_birds_demo', JSON.stringify({ settings: { demo: { build: '1', ids: ['demo_x'] } }, birds: [{ id: 'demo_x', name: '前の版', sex: 'male', genotype: {} }] })));
       await p.click('#modeBtnDemo'); await ready(p); must(await p.evaluate(() => BirdDB.getAllBirds().length > 50 && !BirdDB.getBird('demo_x')), '利用者で開いてからデモに切り替えると、前の版のデモのまま'); await p.click('#modeBtnUser'); await ready(p);
       // 12世代の血統: 保存・健康評価のたびに、祖先の数だけ保存データを読み直さない
       const reads = await p.evaluate(async () => { const birds = []; for (let g = 0; g < 12; g++) for (let i = 0; i < 20; i++) birds.push({ id: `b${g}_${i}`, name: 'n', code: `C${g}_${i}`, sex: i % 2 ? 'female' : 'male', genotype: {}, pedigree: g ? { sire: `b${g - 1}_${(i * 2) % 20}`, dam: `b${g - 1}_${(i * 2 + 1) % 20}` } : {} });

@@ -453,10 +453,13 @@ if ($action === 'calculate') {
     const NOTATION_HTML = <?= json_encode(renderNotation($lang), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
     // 個体の表（CSV）の見出しと性別の言葉。全言語のものを読めるように、辞書から作る
     const CSV_WORDS = <?php
-        $csvWords = ['columns' => [], 'sexes' => []];
-        foreach ($translations as $dict) {
-            foreach (['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birth_date' => 'birthDate', 'lineage' => 'lineage', 'reg_color' => 'colour', 'notes' => 'notes'] as $key => $field) $csvWords['columns'][$dict[$key]] = $field;
-            foreach (['male', 'female'] as $key) $csvWords['sexes'][$dict[$key]] = $key;
+        // fields: 書き出す欄の順 → 見出しの言葉（辞書のキー）。columns・sexes: 読める言葉 → 欄・性別。同じ言葉は、先に書いたもの（いまの言語）を優先
+        $csvWords = ['fields' => ['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birthDate' => 'birth_date', 'lineage' => 'lineage', 'colour' => 'reg_color', 'notes' => 'notes'],
+            'columns' => ['id' => 'id', 'name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birthDate' => 'birthDate', 'lineage' => 'lineage', 'baseColor' => 'colour', 'phenotype' => 'colour', 'eyeColor' => 'eyeColor', 'darkness' => 'darkness', 'notes' => 'notes'],
+            'sexes' => ['male' => 'male', 'm' => 'male', '♂' => 'male', 'female' => 'female', 'f' => 'female', '♀' => 'female']];
+        foreach ([$lang => $translations[$lang]] + $translations as $dict) {
+            foreach ($csvWords['fields'] as $field => $key) $csvWords['columns'] += [$dict[$key] => $field];
+            foreach (['male', 'female'] as $key) $csvWords['sexes'] += [$dict[$key] => $key];
         }
         $csvWords['sexes'] += ['雄' => 'male', '雌' => 'female'];   // 手で書いた表
         echo json_encode($csvWords);
@@ -589,9 +592,9 @@ if ($action === 'calculate') {
                                     <label class="form-label"><?= t('bird_status') ?></label>
                                     <select id="birdStatus">
                                         <option value=""><?= t('status_active') ?></option>
-                                        <option value="resting"><?= t('status_resting') ?></option>
-                                        <option value="moved"><?= t('status_moved') ?></option>
-                                        <option value="dead"><?= t('status_dead') ?></option>
+                                        <?php foreach (AgapornisLoci::AWAY_STATUSES as $status): ?>
+                                        <option value="<?= $status ?>"><?= t('status_' . $status) ?></option>
+                                        <?php endforeach; ?>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -605,7 +608,7 @@ if ($action === 'calculate') {
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">🛡️ <?= t('inbreeding_gen') ?></label>
-                                    <input type="number" id="birdInbreedingGen" min="0" max="10" value="0" aria-describedby="inbreedingGenHint">
+                                    <input type="number" id="birdInbreedingGen" min="0" max="<?= AgapornisLoci::MAX_INBREEDING_GEN ?>" value="0" aria-describedby="inbreedingGenHint">
                                     <p id="inbreedingGenHint" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 0;"><?= htmlspecialchars(t('inbreeding_gen_hint')) ?></p>
                                 </div>
                             </div>

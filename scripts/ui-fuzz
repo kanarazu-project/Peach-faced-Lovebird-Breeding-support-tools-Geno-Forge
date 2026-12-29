@@ -202,7 +202,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
         if (!Object.keys(D.loci).some(l => g[l] !== undefined) && !g.Z_linked) out.push(`デモ ${bird.name} の遺伝子型が空で、不明の一覧も無い（交配計算で全座位が野生型になる）`);
         if ((views[i].colour || '') !== (k || '')) out.push(`デモ ${bird.name} の羽色 ${k} が遺伝子型（${views[i].colour}）と合わない`);
       }
-      const before = snap(); await BirdDB.importJSON(BirdDB.exportJSON(), 'replace');
+      const before = snap(), copy = BirdDB.exportJSON(); BirdDB.save(BirdDB._empty()); await BirdDB.importJSON(copy);
       if (snap() !== before) out.push('デモの記録が、書き出し → 読み込みで変わる');
       localStorage.clear();
       return out;
@@ -283,7 +283,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             await showPedigree(pick(birds()).id); if (!document.querySelector('#pedigreeModal.active')) return { act, bad: '血統書が開かない' }; if (typeof closePedigreeModal === 'function') closePedigreeModal();
           } else if (act === 'roundtrip') {
             const before = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
-            const json = BirdDB.exportJSON(); await BirdDB.importJSON(json, 'replace');
+            const json = BirdDB.exportJSON(); BirdDB.save(BirdDB._empty()); await BirdDB.importJSON(json);
             const after = JSON.stringify(birds().map(b => [b.id, b.genotype, b.observed]).sort());
             if (before !== after) {
               const A = JSON.parse(before), B = JSON.parse(after);
@@ -441,12 +441,12 @@ const tools = () => {
 const KEPT = {
   genoforge_mode: /^$/, genoforge_build: /^$/, familyMaps: /^\[\]\.(name|savedAt|window|targetPosition|familyMode|SLOT)$/,
   genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|window|opened|twins\[\]|data\.(name|savedAt|SLOT))$/,
-  genoforge_birds_user: /^\.(version|settings\.lastNumber\.\w+|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|createdAt|updatedAt|phenotype|LOOK))$/ };
+  genoforge_birds_user: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.ids\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
 const MAP_BIRD = /^(id|dbId|dbUpdated|name|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
-// 遺伝子型の欄は、正本の座位・組の名前だけ（words は画面の GENOTYPE_DATA・LINKAGE_GROUPS）
+// 遺伝子型の欄は、正本の座位・組の名前だけ（words は画面の GENOTYPE_DATA）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
   const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
   const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
@@ -482,7 +482,7 @@ const run = async (browser, seed) => {
       places.forEach(p => { const a = win.map[p] && want(win.map[p], p), b = now.map[p] && face(now.map[p]); if (!same(a, b)) errs.push(`${at}家系図の ${p} が ${JSON.stringify(b)?.slice(0, 260)}（正しくは ${JSON.stringify(a)?.slice(0, 260)}）`); }); }
   };
   // 保存データそのもの: 知らない欄が無い。登録にある個体の中身を、家系図が写しで持たない
-  const inspect = async () => { const words = await wins[0].w.evaluate(() => ({ loci: Object.keys(GENOTYPE_DATA.loci), groups: Object.keys(LINKAGE_GROUPS), unknown: GENOTYPE_DATA.recordUnknownLoci })), out = strange(await wins[0].w.evaluate(() => ({ ...localStorage })), words); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
+  const inspect = async () => { const words = await wins[0].w.evaluate(() => ({ loci: Object.keys(GENOTYPE_DATA.loci), groups: Object.keys(GENOTYPE_DATA.linkageGroups), unknown: GENOTYPE_DATA.recordUnknownLoci })), out = strange(await wins[0].w.evaluate(() => ({ ...localStorage })), words); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
     // この窓だけの控え: 作業中の家系図は、モードごとに文字列で入っている
     for (const { w, n } of wins) { const mine = await w.evaluate(() => ({ ...sessionStorage })), work = JSON.parse(mine.genoforge_family_work || '{}'); mine.genoforge_family_work = JSON.stringify(Object.fromEntries(Object.entries(work).map(([m, t]) => [m, JSON.parse(t)])));
       const odd = strange(mine, words, SESSION); if (odd.size) errs.push(`窓${n}だけの控えに、一覧に無い欄がある: ` + [...odd].slice(0, 5).join('・')); }

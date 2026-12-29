@@ -183,7 +183,7 @@ $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧�
 $bare = preg_replace("~^\\s*(//|\\*|/\\*).*$~m", "", $code);
 $built = "/^(calc_|eye_|dark_|fc_|hg_(ino|pallid|fallow)_reason$|(ino|pallid|fallow)_limit_)/";
 $unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($built, $k)
-    && !(strpos($k, "pf_") === 0 && preg_match("/[\\x27\\x22]" . substr($k, 3) . "[\\x27\\x22]/", $bare)));
+    && !(preg_match("/^(?:pf|status)_(.+)$/", $k, $m) && preg_match("/[\\x27\\x22]" . $m[1] . "[\\x27\\x22]/", $bare)));
 $check(!$unused, "画面の辞書に、使われていない項目がある: " . $short($unused));
 $check(preg_match_all("/\\) \\. \\x27\\)?: \\x27 \\. \\$(ino|pallid|fallow) \\. /", $index, $gm) === 3, "index.php の近親交配制限の世代数が、genetics.php の HEALTH_RULES から出ていない");
 // ダーク2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）

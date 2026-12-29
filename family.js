@@ -125,7 +125,7 @@ const FamilyMap = {
 
     _keepWork() {
         if (this.readOnly) return;   // 繁殖計画の表示は、利用者の家系図ではない
-        const mode = BirdDB.getMode(), work = { version: BirdDB.VERSION, data: this.packed(this.data), targetPosition: this.targetPosition,
+        const mode = BirdDB.getMode(), work = { version: BirdDB.DEMO_BUILD, data: this.packed(this.data), targetPosition: this.targetPosition,
             familyMode: this.familyMode, demoFamily: this.currentDemoFamily, window: this._windowMark, opened: this._openedAt };
         this._keepOwn(mode, work);
         const mine = this._workOf(mode);
@@ -194,7 +194,7 @@ const FamilyMap = {
         try { last = JSON.parse(Disk.read('local', this.WORK_KEY) || '{}')[mode]; } catch (e) { if (!own) return false; }
         const work = own || last;
         if (!work || !work.data || !Array.isArray(work.data.offspring)) return false;
-        if (this.demoMode && work.version !== BirdDB.VERSION) return false;   // デモは版が変わったら作り直す
+        if (this.demoMode && work.version !== BirdDB.DEMO_BUILD) return false;   // デモは部品が替わったら作り直す
         if (mode === 'user' && last && (work === last || work.window === last.window)) this._workOf(mode).seen = JSON.stringify(last);   // 控えが別の窓のものなら、知らないまま（次に書くときに _keepOther が残す）
         this.data = this.opened(work.data);
         this.targetPosition = work.targetPosition || null;

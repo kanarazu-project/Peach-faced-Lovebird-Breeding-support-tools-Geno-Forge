@@ -468,6 +468,12 @@ final class AgapornisLoci
         'dam_sire' => ['dam_sire_sire', 'dam_sire_dam'], 'dam_dam' => ['dam_dam_sire', 'dam_dam_dam'],
     ];
 
+    /** 記録に手で書ける、近親の世代数の上限 */
+    public const MAX_INBREEDING_GEN = 10;
+
+    /** 個体の状態のうち、繁殖計画の候補から外すもの（血統・一覧には残る）。呼び名は辞書の status_* */
+    public const AWAY_STATUSES = ['resting', 'moved', 'dead'];
+
     /** 家系図の子の数の上限（家族推定が受け付ける数。画面の家系図は GENOTYPE_DATA.maxOffspring として同じ値を使う） */
     public const MAX_OFFSPRING = 30;
 
@@ -901,7 +907,7 @@ final class AgapornisLoci
             'health' => self::healthRules(),
             'confidence' => self::CONFIDENCE,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
-            'maxOffspring' => self::MAX_OFFSPRING,
+            'maxOffspring' => self::MAX_OFFSPRING, 'maxInbreedingGen' => self::MAX_INBREEDING_GEN, 'awayStatuses' => self::AWAY_STATUSES,
             'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
         ];
         // 羽色名 → もう一方の読み方のダーク・バイオレット（violetLookalike。登録画面の羽色の照合が、両方の読み方を受け付けるため）。
@@ -6363,7 +6369,7 @@ final class PairEvaluator
             $lineages[$key] = false;
             foreach ($rule['genes'] as $locus => $alleles) if (array_intersect($info[$locus]['mutant'], $alleles)) $lineages[$key] = true;
         }
-        return ['gen' => (int)($bird['inbreedingGen'] ?? 0), 'lineages' => $lineages, 'series' => $g[AgapornisLoci::SERIES_LOCUS],
+        return ['gen' => max(0, min(AgapornisLoci::MAX_INBREEDING_GEN, (int)($bird['inbreedingGen'] ?? 0))), 'lineages' => $lineages, 'series' => $g[AgapornisLoci::SERIES_LOCUS],
             'doubleFactor' => $info[$rules['doubleFactor']['locus']]['dose'] === $rules['doubleFactor']['dose'],
             'splits' => count(array_filter($info, fn($i) => $i['mutant'] && !$i['expressed']))];
     }
