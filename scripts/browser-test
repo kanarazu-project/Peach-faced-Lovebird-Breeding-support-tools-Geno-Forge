@@ -2167,10 +2167,10 @@ const base = process.env.BASE, ng = [];
       document.querySelector('input[name="pedigreeGen"][value="3"]').checked = true;
       PedigreeGenerator.generateHTML = G0; window.open = o0; HTMLAnchorElement.prototype.click = c0; BirdDB.deleteBird(pb.id);
       out.pedGens = seen.join(',');
-      // 色名の書き方: 大文字小文字・ハイフン・旧称。グリーンどうし（スプリットなし）の子が、その色ならありえない
+      // 色名の書き方: 大文字小文字・ハイフン・旧称。グリーンどうし（スプリットなし）の子が、その色ならありえない（因子の数の無い「Pale Headed」だけは、色を決めない）
       const wild = sex => ({ sex, phenotype: { baseColor: 'green' }, genotype: wildOf(sex) });
       out.legacy = [];
-      for (const [name, bad] of [['Green', false], ['GREEN', false], ['Normal', false], ['Aqua', true], ['Turquoise', true], ['Creamino', true], ['LUTINO', true], ['pale-headed', true], ['opaline-green', true], ['Opaline-Aqua', true], ['dark-green', true]]) {
+      for (const [name, bad] of [['Green', false], ['GREEN', false], ['Normal', false], ['Aqua', true], ['Turquoise', true], ['Creamino', true], ['LUTINO', true], ['pale-headed', false], ['SF Pale Headed Green', true], ['opaline-green', true], ['Opaline-Aqua', true], ['dark-green', true]]) {
         const r = await ask(wild('male'), wild('female'), { sex: 'female', phenotype: { baseColor: name }, genotype: {} });
         if ((r.consistent === false) !== bad) out.legacy.push(name);
       }
