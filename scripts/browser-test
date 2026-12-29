@@ -72,7 +72,8 @@ const base = process.env.BASE, ng = [];
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
     // 待つのは実時間なので、ほかの検査と同時に走る CI（harness-mutation）では長くかかる。計算の暴走は PHP の max_execution_time（CPU 時間）が止める
-    await page.goto((path.startsWith('/debug_test.php') ? process.env.TESTS_BASE : base) + path, { waitUntil: 'load', timeout: 300000 })
+    // debug_test.php の上限 300 秒は PHP が使った CPU の時間。ここは実時間で、ほかの検査と機械を取り合うので、長く待つ（2026-12-29、遅い CI で 300 秒を超えた）
+    await page.goto((path.startsWith('/debug_test.php') ? process.env.TESTS_BASE : base) + path, { waitUntil: 'load', timeout: path.startsWith('/debug_test.php') ? 900000 : 300000 })
       .catch(e => { throw new Error(`${path} を開けない: ${e.message.split('\n')[0]}（返事を待っていたもの: ${[...waiting].map(r => r.url().slice(0, 120)).join(', ') || 'なし'}）`); });
     return { page, errors };
   };
@@ -352,7 +353,9 @@ const base = process.env.BASE, ng = [];
       await p.evaluate(() => { window.said = []; const show = window.showToast; window.showToast = (...a) => { said.push(a[0]); return show(...a); }; });
       await p.click(`[data-id="${s}"] [data-act=edit]`); await p.waitForSelector('#birdModal.active'); await p.selectOption('#birdColor', 'aqua'); await p.click('#birdForm [type=submit]');
       await p.waitForFunction(() => document.querySelector('.custom-confirm-overlay') || !document.querySelector('#birdModal.active')); if (await p.locator('.custom-confirm-overlay').count()) await p.click('.btn-confirm-ok');
-      await p.waitForFunction(() => !document.querySelector('#birdModal.active')); must(await p.evaluate(() => said.some(x => /見直してください: 子/.test(x))), '親の羽色を直しても、親から導いた子の値を見直すよう言わない'); },
+      await p.waitForFunction(() => !document.querySelector('#birdModal.active')); 
+      // 知らせは、記録の読みをサーバーに聞いてから出る（窓が閉じたあと）
+      must(await p.waitForFunction(() => said.some(x => /見直してください: 子/.test(x)), null, { timeout: 20000 }).then(() => true, () => false), '親の羽色を直しても、親から導いた子の値を見直すよう言わない'); },
     '確認の窓と、押しっぱなし・別の窓の家系図': async (p, context) => {
       const id = await register(p, 'A', 'male', 'green'); await p.focus(`[data-id="${id}"] [data-act=delete]`);
       await p.keyboard.down('Enter'); for (let i = 0; i < 6; i++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');

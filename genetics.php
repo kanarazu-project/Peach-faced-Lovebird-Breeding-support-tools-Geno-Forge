@@ -604,6 +604,15 @@ final class AgapornisLoci
      */
     public const NON_PENETRANCE_REPORTED = ['pied_dom'];
 
+    /** 「見た目のとおりとした値」（mayNotShow）に付ける確度。確定（100）とは書かない */
+    public const LOOK_CONFIDENCE = 90;
+
+    /** 見た目が「変異なし」でも、変異を持つかもしれない（不完全浸透の報告がある座位の野生型）。見た目だけからは確定と書かない */
+    public static function mayNotShow(string $locus, string $genotype): bool
+    {
+        return in_array($locus, self::NON_PENETRANCE_REPORTED, true) && !empty(self::genotypeData()['loci'][$locus]['genotypes'][$genotype]['wild']);
+    }
+
     /**
      * 個体の記録（genotype）で、遺伝子型が分からない座位の一覧を入れる欄の名前。
      * この欄がある記録では、一覧に無い座位の値は確かめた遺伝子型（野生型を含む）。欄が無い記録（手で書いたファイル）は区別できない。
@@ -2414,8 +2423,7 @@ class FamilyEstimatorV3
             foreach ($topEqual as $g) $moved = max($moved, abs($equal[$g] - ($rare[$g] ?? 0.0)));
             $inference['priorSensitive'] = $topEqual && $topRare && (!array_intersect($topEqual, $topRare) || $moved > AgapornisLoci::PRIOR_SENSITIVE_POINTS);
             // 不完全浸透の報告がある座位の「野生型 100%」は、見た目のとおりとした値
-            $inference['hiddenPossible'] = in_array($locusKey, AgapornisLoci::NON_PENETRANCE_REPORTED, true) && empty($inference['inconsistent'])
-                && $inference['topProbability'] >= 100 && !empty(AgapornisLoci::genotypeData()['loci'][$locusKey]['genotypes'][$inference['topGenotype']]['wild']);
+            $inference['hiddenPossible'] = empty($inference['inconsistent']) && $inference['topProbability'] >= 100 && AgapornisLoci::mayNotShow($locusKey, (string)$inference['topGenotype']);
             $results[] = $inference;
 
             if (!empty($inference['note'])) {
@@ -8570,7 +8578,7 @@ final class BirdRecord
      * 血統書に書く、座位ごとの [遺伝子型, 確度, 出どころ]。記録と見た目を突き合わせる:
      *   見た目から確定し、記録と同じか、記録が無い → その遺伝子型・見た目から確定
      *   記録がある（野生型は、「不明」の一覧を持つ記録のときだけ「確かめた野生型」）→ 記録の遺伝子型・80%。見た目と違うときも「確定」と書かない
-     *   見た目に出ない個体が報告されている座位（NON_PENETRANCE_REPORTED）の野生型 → 見た目からは確定と書かない（出どころは look）
+     *   見た目に出ない個体が報告されている座位の野生型（AgapornisLoci::mayNotShow）→ 見た目からは確定と書かない（出どころは look）
      *   どちらも無い → 遺伝子型は空（? と書く。野生型で埋めない）。見た目で2通りまで絞れれば 50
      */
     private function certificate(): array
@@ -8587,7 +8595,7 @@ final class BirdRecord
             $confidence = $byLook[$l]['confidence'] ?? 0;
             $known = $confidence === 100 ? $byLook[$l]['genotype'] : '';
             $definite = $recorded !== '' && (!self::isWild($l, $recorded) || $this->unknown() !== null);
-            if ($known !== '' && in_array($l, AgapornisLoci::NON_PENETRANCE_REPORTED, true) && self::isWild($l, $known) && ($known === $recorded || !$definite)) $rows[$l] = [$known, 90, 'look'];
+            if (AgapornisLoci::mayNotShow($l, $known) && ($known === $recorded || !$definite)) $rows[$l] = [$known, AgapornisLoci::LOOK_CONFIDENCE, 'look'];
             elseif ($known !== '' && ($known === $recorded || !$definite)) $rows[$l] = [$known, 100, 'phenotype'];
             elseif ($definite) $rows[$l] = [$recorded, 80, 'manual'];
             elseif ($confidence > 0) $rows[$l] = ['', $confidence, 'phenotype'];

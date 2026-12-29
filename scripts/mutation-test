@@ -5,12 +5,14 @@
 # 全量を 20 のジョブに分けて（--shard 1/20〜20/20）並行に走らせる。手で走らせるとき: bash scripts/mutation-test [-j 並行数] [--shard i/n]
 # 誤りごとに別の写しで並行して走らせる（既定は CPU の数。1つずつだと 60 分を超える）
 # --targets: 書き換える箇所が genetics.php にちょうど1つずつあるかだけを確かめる（数秒。agent-check が走らせる）
-#   と、どの誤りにも、当てて名指しの検査が捕まえた記録（.claude/mutation-proof.tsv）があること
-# --pending: 記録の足りない誤り（足した・中身や印や名指しを変えた）だけを当てて、記録を書く。--only <名前の一部>: 名前の合う誤りだけを当てる
+#   と、どの誤りにも、当てて名指しの検査が捕まえた記録（.claude/mutation-proof.tsv）
+#   があり、捕まえたあとに誤りも検査の中身も変わっていないこと
+# --take <ログ…>: CI の20台のログから、当てた記録を取り込む（名指しの検査を変えて足りない誤りが多いときは、手元で当てずにこうする）
+# --pending: 記録の足りない誤り（足した・中身や印や名指しや検査を変えた）だけを当てて、記録を書く。--only <名前の一部>: 名前の合う誤りだけを当てる
 # 誤りの4つ目の欄は、その誤りが破る核契約（docs/core-contract.md）の約束。約束に名指しした検査のどれかが NG を出すかも確かめる
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
-import concurrent.futures, fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time
+import concurrent.futures, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
 MUTANTS = [
     ('繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る', '            if ($has === $want) return (string)$key;\n', '            if (array_unique($has) === array_unique($want)) return (string)$key;\n', ['C11']),
@@ -32,7 +34,7 @@ MUTANTS = [
     ('「不明」の座位の健康の注意を、見た目で決まる座位にも出す', "foreach (self::openLoci($bird) as $l) {", "foreach (array_keys(AgapornisLoci::LOCI) as $l) {", ['C3']),
     ('繁殖計画の候補の総数を数えない', "                $this->candidates++;\n", "", ['C17']),
     ('取り込みで、メスの伴性のスプリットを受け入れる', "AgapornisLoci::ofSex($l, $v, $this->sex) !== null;", "AgapornisLoci::ofSex($l, $v, '') !== null;", ['C3']),
-    ('見た目に出ない個体がいる座位の野生型を「確定」とする', "$rows[$l] = [$known, 90, 'look'];", "$rows[$l] = [$known, 100, 'phenotype'];", ['C24']),
+    ('見た目に出ない個体がいる座位の野生型を「確定」とする', "$rows[$l] = [$known, AgapornisLoci::LOOK_CONFIDENCE, 'look'];", "$rows[$l] = [$known, 100, 'phenotype'];", ['C24']),
     ('先祖の不明な親の注意を、健康の区切りを越えない組にも出す', "return $rank($most) > $rank($now) ? $most : null;", "return $most > $now ? $most : null;", ['C18']),
     ('不明な親が同じ個体かもしれないとき、祖父母の食い違いを見ない', "if ($p !== null && $q !== null && $p !== $q) return null;", "if ($p === null && $q !== null && $p !== $q) return null;", ['C18']),
     ('組換え率 cin–ino 3% → 5%', "'cinnamon-ino' => 0.03,", "'cinnamon-ino' => 0.05,", ['C6', 'C14']),
@@ -203,8 +205,41 @@ def claim_hit(kind, cname, ng_lines):
 # 誤りを足して当てずにコミットすると、名指しの漏れが週1回の全量まで見えなかった（2026-12-27）
 PROOF = os.path.join(root, '.claude/mutation-proof.tsv')
 PROOF_HEAD = ['# 遺伝の計算の誤り（scripts/mutation-test の MUTANTS）を実際に当てた記録。手で書かない。bash scripts/mutation-test --pending が、足りない誤りだけを当てて書く。',
-              '# 列: 誤りの名前<TAB>誤りの指紋（書き換える前と後）<TAB>NG を出した名指しの検査（1つ以上）…']
-def fingerprint(old, new): return hashlib.sha256((old + '\0' + new).encode()).hexdigest()[:12]
+              '# 列: 誤りの名前<TAB>誤りの指紋（書き換える前と後）<TAB>NG を出した名指しの検査 @そのときの検査の中身の指紋（1つ以上）…']
+def sha(text): return hashlib.sha256(text.encode()).hexdigest()[:12]
+def fingerprint(old, new): return sha(old + '\0' + new)
+# 検査の中身の指紋。捕まえたあとに検査が弱くなると、記録は「捕まえた」のまま古くなる（いつも合格の形に変えた試験を、--targets が通していた。2026-12-29）。
+#   php-test: 試験の本文（debug_test.php の $reg(…)）と、本文が use で受け取る共通の関数。注釈と空白は除く
+#   ref-check: どの照合も、参照計算のほぼ全部を通るので、scripts/ref-check と ref-dump.php の全体。注釈は除く
+def php_plain(texts):
+    # 語の区切り方は PHP の版で違うので、注釈と空白を1つの空白にした本文にする（手元と CI で同じ指紋になる）
+    code = 'foreach (json_decode(stream_get_contents(STDIN), true) as $k => $t) $o[$k] = trim(preg_replace("/ +/", " ", implode("", array_map(fn($x) => !is_array($x) ? $x : (in_array($x[0], [T_COMMENT, T_DOC_COMMENT, T_WHITESPACE], true) ? " " : $x[1]), token_get_all("<?php " . $t))))); echo json_encode($o);'
+    return json.loads(subprocess.run(['php', '-r', code], input=json.dumps(texts), capture_output=True, text=True, check=True).stdout)
+def check_prints():
+    lines = open(os.path.join(root, 'debug_test.php'), encoding='utf-8').read().split('\n')
+    def block(i): return '\n'.join(lines[i:next(k for k in range(i, len(lines)) if re.match(r'    \S.*;\s*(//.*)?$', lines[k])) + 1])   # 字下げ4つの文の終わりまで
+    shared = {}
+    for i, l in enumerate(lines):
+        m = re.match(r'    (\$\w+) = (?:function|fn)\b', l)
+        if m: shared[m.group(1)] = shared.get(m.group(1), '') + block(i)
+    texts = {}
+    for name in sorted({n for checks in CONTRACT.values() for k, n in checks if k == 'php-test'}):
+        at = [i for i, l in enumerate(lines) if l.startswith("    $reg('" + name.replace("'", "\\'"))]
+        if len(at) != 1:
+            print(f'NG   mutation-test: 名指しした試験の本文が debug_test.php に {len(at)} 個（1個のはず）: {name}'); sys.exit(1)
+        text, seen, todo = block(at[0]), set(), ['$reg']
+        parts = [text]
+        while True:
+            todo += [v for part in parts for u in re.findall(r'\buse \(([^)]*)\)', part) for v in re.findall(r'\$\w+', u)]
+            fresh = sorted({v for v in todo if v in shared and v not in seen})
+            if not fresh: break
+            seen |= set(fresh); parts += [shared[v] for v in fresh]; todo = []
+        texts[name] = '\n'.join(parts)
+    texts['ref-dump.php'] = re.sub(r'^<\?php', '', open(os.path.join(root, 'scripts/ref-dump.php'), encoding='utf-8').read())
+    plain = php_plain(texts)
+    ref = open(os.path.join(root, 'scripts/ref-check'), encoding='utf-8').read()
+    ref = sha('\n'.join(l.rstrip() for l in ref.split('\n') if l.strip() and not l.strip().startswith('#')) + plain.pop('ref-dump.php'))
+    return lambda kind, name: ref if kind == 'ref-check' else sha(plain[name])
 def read_proof():
     if not os.path.isfile(PROOF): return {}
     rows = [l.rstrip('\n').split('\t') for l in open(PROOF, encoding='utf-8') if l.strip() and not l.startswith('#')]
@@ -215,14 +250,24 @@ def write_proof(name, fp, hits):
         proof = read_proof(); proof[name] = (fp, hits)
         lines = PROOF_HEAD + ['\t'.join([n, proof[n][0], *proof[n][1]]) for n, _, _, _ in ALL_MUTANTS if n in proof]
         open(PROOF + '.new', 'w', encoding='utf-8').write('\n'.join(lines) + '\n'); os.replace(PROOF + '.new', PROOF)
+PRINT = check_prints(); UNSTAMPED = []
+NAMED = {n for checks in CONTRACT.values() for _, n in checks}
+def stamp(hits): return [f'{h} @{PRINT(*h.split(": ", 1))}' for h in hits]
 def unproved(mutant, proof):
     name, old, new, tags = mutant
     if name not in proof: return '当てた記録が無い'
     fp, hits = proof[name]
     if fp != fingerprint(old, new): return '当てたあとに、誤りの中身が変わっている'
-    miss = [c for c in tags if not any(f'{k}: {n}' in hits for k, n in CONTRACT.get(c, []))]
-    miss += [f'{c}「{k}: {n}」' for c, k, n in CLAIMS.get(name, []) if f'{k}: {n}' not in hits]
-    return f'約束 {",".join(miss)} に名指しした検査が、この誤りを捕まえた記録が無い' if miss else ''
+    def owed(have):
+        return [c for c in tags if not any(f'{k}: {n}' in have for k, n in CONTRACT.get(c, []))] + [f'{c}「{k}: {n}」' for c, k, n in CLAIMS.get(name, []) if f'{k}: {n}' not in have]
+    caught = {h.rsplit(' @', 1)[0]: h for h in hits}
+    miss = owed(caught)
+    if miss: return f'約束 {",".join(miss)} に名指しした検査が、この誤りを捕まえた記録が無い'
+    if all(' @' not in h for h in hits): UNSTAMPED.append(name); return ''   # 指紋を付ける前の記録。次の全量で全部に付けたら、この行を消して不合格にする
+    known = [h for h in caught if h.split(': ', 1)[1] in NAMED]
+    now = dict(zip(known, stamp(known)))
+    miss = owed({h for h in known if caught[h] == now[h]})
+    return f'捕まえたあとに、検査の中身が変わっている（約束 {",".join(miss)}）' if miss else ''
 if '--targets' in sys.argv[2:]:
     bad = [name for name, old, _, _ in MUTANTS if src.count(old) != 1]
     for name in bad: print(f'NG   mutation-test --targets: 書き換える箇所が {src.count(next(o for n, o, _, _ in MUTANTS if n == name))} 個（1個のはず）: {name}')
@@ -230,11 +275,25 @@ if '--targets' in sys.argv[2:]:
     proof = read_proof()
     owed = [(m[0], why) for m in MUTANTS for why in [unproved(m, proof)] if why]
     for name, why in owed: print(f'NG   mutation-test --targets: {why}: {name}')
+    if UNSTAMPED: print(f'     検査の指紋がまだ無い記録 {len(UNSTAMPED)} 個（次の全量で付ける）')
     extra = [n for n in proof if n not in _seen]
     for name in extra: print(f'NG   mutation-test --targets: 記録にある誤りが、一覧に無い: {name}')
-    if owed or extra: print('     直し方: bash scripts/mutation-test --pending（足りない誤りだけを当てて、捕まえれば .claude/mutation-proof.tsv に書く）')
+    if owed or extra: print('     直し方: bash scripts/mutation-test --pending（足りない誤りだけを当てて、捕まえれば .claude/mutation-proof.tsv に書く）。'
+                             '足りないものが多ければ、手元で当てずに、作業ブランチの CI の mutation（20台）を走らせ、ログを --take で取り込む')
     print(('NG' if owed or extra else 'OK') + f'   mutation-test --targets: 誤り {len(MUTANTS)} 個のうち、当てて名指しの検査が捕まえた記録のあるもの {len(MUTANTS) - len(owed)} 個')
     sys.exit(1 if bad or owed or extra else 0)
+# --take ログ…: CI の20台（mutation.yml）のログにある「記録」の行を取り込む。誤りか検査の中身が、いまと違う行は使わない
+if '--take' in sys.argv[2:]:
+    mine = {m[0]: m for m in ALL_MUTANTS}; took = 0; old_rows = []
+    for path in sys.argv[sys.argv.index('--take') + 1:]:
+        for line in open(path, encoding='utf-8', errors='replace'):
+            if '記録\t' not in line: continue
+            name, fp, *hits = line.rstrip('\r\n').split('記録\t', 1)[1].split('\t')
+            if name not in mine or unproved(mine[name], {name: (fp, hits)}): old_rows.append(name); continue
+            write_proof(name, fp, hits); took += 1
+    for name in old_rows: print(f'NG   mutation-test --take: 誤りか検査の中身が、いまと違う: {name}')
+    print(('NG' if old_rows or not took else 'OK') + f'   mutation-test --take: 記録 {took} 個を取り込んだ')
+    sys.exit(1 if old_rows or not took else 0)
 tracked = subprocess.run(['git', 'ls-files'], cwd=root, capture_output=True, text=True).stdout.split('\n')
 for name, old, new, _ in MUTANTS:
     if src.count(old) != 1:
@@ -269,6 +328,7 @@ if '--shard' in args:
     if not MUTANTS:
         print(f'NG   mutation-test: 組 {k}/{n} に誤りが1つも無い（組の数が誤りの数より多い）'); sys.exit(1)
     shard = f'（組 {k}/{n}）'
+ROWS = []   # 今回当てた記録の行。CI のログから --take で取り込めるように、最後に出す
 def run_one(mutant):
     name, old, new, tags = mutant
     tmp = tempfile.mkdtemp(prefix='mut-')
@@ -295,7 +355,9 @@ def run_one(mutant):
         missed += [f'{c}「{k}: {n}」' for c, k, n in mine if not claim_hit(k, n, ng_lines)]
         first = next((l for l in ng_lines if ': ' in l), '')
         if by and not missed:
-            write_proof(name, fingerprint(old, new), sorted({f'{k}: {n}' for checks in CONTRACT.values() for k, n in checks if claim_hit(k, n, ng_lines)}))
+            hits = stamp(sorted({f'{k}: {n}' for checks in CONTRACT.values() for k, n in checks if claim_hit(k, n, ng_lines)}))
+            write_proof(name, fingerprint(old, new), hits)
+            ROWS.append('\t'.join([name, fingerprint(old, new), *hits]))
         return name, by, first[:150], missed
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -311,6 +373,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         results[name] = (by, first, missed)
         print(f'     [{n}/{len(MUTANTS)}] ' + ('検出 ' if by else 'NG   見逃し ') + name + ('  ← ' + ' + '.join(by) if by else '')
               + (f'  ／ 約束 {",".join(missed)} の検査は捕まえていない' if by and missed else ''), flush=True)
+for row in sorted(ROWS): print('記録\t' + row)
 rows = [(name, results[name][0], results[name][1]) for name, _, _, _ in MUTANTS]
 contract_missed = [(name, results[name][2]) for name, _, _, _ in MUTANTS if results[name][0] and results[name][2]]
 survived = [name for name, by, _ in rows if not by]

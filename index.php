@@ -1773,7 +1773,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
     $displayGenotype = $isConfirmed ? htmlspecialchars($l['genotype'])
         : ($isNarrowed ? htmlspecialchars(implode(' / ', $alternatives)) : '?');
     // 見た目に出ない個体が報告されている座位の「変異なし」は、確定と書かない（血統書と同じ）
-    $mayHide = $isConfirmed && in_array($l['locusKey'], AgapornisLoci::NON_PENETRANCE_REPORTED, true) && $l['genotype'] === AgapornisLoci::wildGenotype($l['locusKey']) || ($l['caveat'] ?? null) === 'ino_cinnamon';   // 見た目のとおりとした値
+    $mayHide = $isConfirmed && AgapornisLoci::mayNotShow($l['locusKey'], $l['genotype']) || ($l['caveat'] ?? null) === 'ino_cinnamon';   // 見た目のとおりとした値
     $confidenceLabel = $mayHide ? t('cert_look') : ($isConfirmed ? '✓ ' . t('confirmed') : ($isNarrowed ? t('two_possible') : t('unknown')));
 ?>
 <div style="padding:0.5rem;margin:0.25rem 0;background:<?= $bgColor ?>;border-radius:4px;border-left:<?= $borderLeft ?>;">

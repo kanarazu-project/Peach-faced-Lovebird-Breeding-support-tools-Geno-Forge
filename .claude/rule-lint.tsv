@@ -119,3 +119,6 @@ scope-harness-app	require	scripts/harness-mutation	^    APP = \{'browser-test', 
 # 辞書の書き方（2026-12-29、11言語の点検）: 小数点は計算した値と同じ「.」、% の前に空白を入れない。用語は1つの言語で1つ
 lang-decimal-point	forbid	*lang*.php	[0-9],[0-9]+ ?%|[0-9}][ \u00a0\u202f]%
 lang-one-word	forbid	*lang*.php	tipo silvestre|violetto|แอลลีล|สปลิต|มิวเทชัน|โอปาลีน|การกลาย(?!พันธุ์)|ficheiro|cromossoma|\b[Rr]egist[oa]s?\b|\b[Rr]egistad|\bjouw\b|\b[Jj]e eigen\b
+# 「見た目だけからは確定と書かない」の判定は AgapornisLoci::mayNotShow だけ。座位の一覧を画面や検査が引いて組み直すと、規則が2か所になる（js-check の写しは、座位を足すと 728 件の誤報を出した）。2026-12-29
+hidden-rule-index	forbid	index.php	NON_PENETRANCE_REPORTED
+hidden-rule-scripts	forbid	scripts/*	NON_PENETRANCE_REPORTED
