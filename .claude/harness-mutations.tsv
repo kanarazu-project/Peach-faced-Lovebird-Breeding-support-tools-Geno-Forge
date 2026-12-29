@@ -535,3 +535,4 @@ hm-map-pair-stale	C23	bash scripts/browser-test --flow '登録の血縁を直す
 hm-map-same-name-sex	C23	bash scripts/browser-test --flow '同じ名前の雄と雌の祖先は、別の鳥'	family.js	numbers.ancestor(b.id, b.place)	numbers.ancestor(b.id)	1羽と数える
 hm-derived-raw	C23	bash scripts/browser-test --flow '親のメモだけの編集で、子の見直しを言わない'	app.js	views[2 * i].recorded[l] !== views[2 * i + 1].recorded[l]	was.genotype?.[l] !== now.genotype?.[l]	メモだけの編集で
 hm-map-blank-edit	C23	bash scripts/browser-test --flow '登録に無い番号の欄に書いた中身'	family.js	b.dbUpdated === '' && !b.editedHere)	b.dbUpdated === '')	保存で消える
+hm-draft-phase-field	C25	bash scripts/browser-test --flow '父に選んだ相は、その父だけのもの'	app.js	[['f_z_phase', fatherPhase()]]	[['f_z_phase', new FormData(form).get('f_z_phase')]]	選んだ相が控えから抜ける

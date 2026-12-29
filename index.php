@@ -1595,6 +1595,8 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     const bird = fatherMode() === 'fromdb' && typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
                     return bird ? JSON.stringify([bird.id, ['Z_linked', ...GenoData.linkageLoci('Z_linked')].map(k => bird.genotype?.[k] ?? null)]) : null;
                 }
+                /** いまの父に選んである相。送る値・控え・結果との見比べは、欄ではなくここから取る（答えを待つ間の欄は止まっていて、値が読めない） */
+                const fatherPhase = () => fatherPhases[fatherKey()] || 'unknown';
                 function setFatherPhase(phase) { const key = fatherKey(); if (key) fatherPhases[key] = phase; updatePhaseUI(); }
                 function updatePhaseUI() {
                     const phaseUI = document.getElementById('fatherPhaseUI');
@@ -1615,13 +1617,15 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                         open = fatherLoci().filter(([l, v]) => { const al = GenoData.alleles(l, v); return al && al.length === 2 && al[0] !== al[1]; }).length >= 2;
                     }
                     phaseUI.style.display = open ? 'block' : 'none';
-                    document.querySelectorAll('input[name="f_z_phase"]').forEach(r => { r.checked = r.value === (fatherPhases[key] || 'unknown'); r.disabled = !open; });   // 出ていない欄の値は送らない
+                    document.querySelectorAll('input[name="f_z_phase"]').forEach(r => { r.checked = r.value === fatherPhase(); r.disabled = !open; });   // 出ていない欄の値は送らない
                 }
                 document.addEventListener('change', function (e) {
                     if (!e.target || !e.target.closest) return;
-                    if (e.target.name === 'f_z_phase') setFatherPhase(e.target.value);
-                    else if (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode') updatePhaseUI();
+                    if (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode') updatePhaseUI();
                 });
+
+                // 選んだ相は、同じ操作で控えを書く form の処理より先に入れる
+                document.addEventListener('change', e => { if (e.target?.name === 'f_z_phase') setFatherPhase(e.target.value); }, true);
 
                 ['f', 'm'].forEach(parent => {
                     document.getElementById(`${parent}_db_select`).addEventListener('change', function () { loadBirdToForm(parent, this.value); });

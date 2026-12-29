@@ -812,7 +812,7 @@ const base = process.env.BASE, ng = [];
     '配合結果の相・割合・血縁': async p => {
       const add = (...a) => registerWith(p, ...a);
       const calc = async () => { await submitCross(p); }, text = () => p.innerText('#feasibility-result');
-      const phase = () => p.evaluate(() => (getComputedStyle(document.getElementById('fatherPhaseUI')).display === 'none' ? '-' : document.querySelector('[name=f_z_phase]:checked').value));
+      const phase = async () => { await p.waitForFunction(() => !Object.keys(phaseWait).length); await idle(p); return p.evaluate(() => (getComputedStyle(document.getElementById('fatherPhaseUI')).display === 'none' ? '-' : document.querySelector('[name=f_z_phase]:checked').value)); };
       const from = (x, mode) => p.click(`input[name=${x}_mode][value=${mode}]`), stale = () => p.locator('.stale-note').count();
       const a = await add('A', 'male', 'green', { opaline: '+op', cinnamon: '+cin' }), b = await add('B', 'male', 'green', { ino: '+ino', cinnamon: '+cin' }), m = await add('M', 'female', 'aqua'), kid = await add('K', 'female', 'green', {}, { sire: { id: b, name: 'B' }, pedigree: { sire: b } });
       await at(p, 'feasibility'); await from('f', 'fromdb'); await p.selectOption('#f_db_select', a); await p.check('[name=f_z_phase][value=cis]'); await p.selectOption('#f_db_select', b);
@@ -1224,6 +1224,9 @@ const base = process.env.BASE, ng = [];
       await p.goto(p.url().split('?')[0] + '?lang=ja'); await go(); await p.click('input[name=f_mode][value=fromdb]'); await p.selectOption('#f_db_select', a); await p.waitForSelector('#fatherPhaseUI', { state: 'visible' }); await p.check('[name=f_z_phase][value=trans]');
       await at(p, 'estimator'); await Promise.all([p.waitForNavigation(), p.click('#estimator [type=submit]')]); await go(); await p.waitForSelector('#fatherPhaseUI', { state: 'visible' });
       must(await p.inputValue('#f_db_select') === a && await phase() === 'block,trans', '控えから戻すと、選んだ相が変わる: ' + await phase());
+      // 答えを待つ間（相の欄が止まっている）に入力を変えても、選んだ相が控えから抜けない
+      const kept = await p.evaluate(() => { const ui = document.getElementById('f_db_select'); BirdDB._views.clear(); ui.dispatchEvent(new Event('change', { bubbles: true })); return [document.querySelector('[name=f_z_phase]').disabled, Object.fromEntries(readSession(CALC_DRAFTS).calculate).f_z_phase].join(); });
+      must(kept === 'true,trans', '答えを待つ間に入力を変えると、選んだ相が控えから抜ける: ' + kept); await idle(p);
       await p.selectOption('#f_db_select', b); await idle(p); await p.waitForSelector('#fatherPhaseUI', { state: 'visible' }); must(await phase() === 'block,unknown', '前の父に選んだ相が、別の父に移る: ' + await phase());
       await p.selectOption('#f_db_select', a); await idle(p); await p.waitForSelector('#fatherPhaseUI', { state: 'visible' }); must(await phase() === 'block,trans', '父を戻すと、選んだ相を忘れる: ' + await phase()); },
     '家系図の矛盾・知らせ・控え': async p => {

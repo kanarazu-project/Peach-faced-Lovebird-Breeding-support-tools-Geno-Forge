@@ -1514,7 +1514,8 @@ function setupCalcForms() {
     const ran = new URLSearchParams(location.search).get('action'), drafts = readSession(CALC_DRAFTS);
     document.querySelectorAll('form input[name="action"]').forEach(action => {
         const form = action.form, key = action.value;
-        const entries = () => [...new FormData(form)].filter(([name]) => !/_db_(genotype|baseColor|eyeColor)$/.test(name));
+        // 相は、父ごとに選んだ値の持ち主（fatherPhase）から取る。欄は、父の記録の読みを待つ間は止まっていて、値が抜ける（以前は控えから相が消え、戻すと「不明」になった）
+        const entries = () => [...[...new FormData(form)].filter(([name]) => name !== 'f_z_phase' && !/_db_(genotype|baseColor|eyeColor)$/.test(name)), ...(key === 'calculate' ? [['f_z_phase', fatherPhase()]] : [])];
         if (ran !== key && Array.isArray(drafts[key])) {
             drafts[key].forEach(([name, value]) => {
                 if (typeof dbSelected !== 'undefined' && /^[fm]_db_id$/.test(name)) dbSelected[name[0]] = value;
@@ -1527,8 +1528,7 @@ function setupCalcForms() {
             if (key === 'calculate') { ['f', 'm'].forEach(x => { toggleInputMode(x); if (form.querySelector(`[name="${x}_mode"]:checked`)?.value === 'fromdb') loadBirdToForm(x, document.getElementById(`${x}_db_select`).value); }); setFatherPhase(Object.fromEntries(drafts[key]).f_z_phase || 'unknown'); }
         }
         const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null;
-        // 相の欄は、父の記録の読みが届いてから出る（それまでは送らない）ので、出ているかではなく、選んである値で比べる
-        const asked = () => JSON.stringify([entries().filter(([name]) => name !== 'f_z_phase'), form.querySelector('[name="f_z_phase"]:checked')?.value]), calculated = asked();
+        const asked = () => JSON.stringify(entries()), calculated = asked();
         const parents = () => JSON.stringify([...document.querySelectorAll('#resultParents [data-bird]')].map(el => (el.dataset.bird ? BirdDB.getBird(el.dataset.bird)?.updatedAt || 'gone' : '')));
         // 計算したときの親の版。読み直し・言語の切り替えでも引き継ぐ（以前は開き直すと「いまの版」と比べ、古い結果の印が消えた）
         const query = new URLSearchParams(location.search); query.delete('lang');
