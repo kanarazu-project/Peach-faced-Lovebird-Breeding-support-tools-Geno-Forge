@@ -432,7 +432,7 @@ hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	index.php
 hm-phase-ask-failed	C6	bash scripts/browser-test --flow '相は、いまの'	index.php	if (!ok.every(Boolean)) {	if (false) {	相を聞けないのに
 hm-phase-stale	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	    calcPhasesMoved = parents.some(	    calcPhasesMoved = false && parents.some(	前の結果に古い印が付かない
 hm-kin-young-record	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	                if (!child) return;\n	                if (!child || (cut > 0 && ix.isBird(child.id))) return;\n	孫の記録だけが知る父母
-hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	this._tellKept(this._fill(ix, newBird, gone, lost), lost); if (gone.sex	if (gone.sex	控えの親と近親世代数が捨てられる
+hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	if (!bird.whole) this._tellKept(this._fill(ix, newBird, gone, lost), lost); if (gone.sex	if (gone.sex	控えの親と近親世代数が捨てられる
 hm-import-up	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	if (up.length && await	if (false && await	手書きの祖先が、登録済みと同じ名前でも聞かない
 hm-import-many	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	filter(list => list.length > 1).forEach(list => notes.push(	filter(list => false).forEach(list => notes.push(	つながなかったことを言わない
 hm-same-name-sexes	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	guardian.js	(/dam$/.test(at) ? '♀' : '♂')	''	同じ名前を、同じ1羽と数える
@@ -515,3 +515,4 @@ hm-parent-name	C23	bash scripts/browser-test --flow '家系図は登録の写し
 hm-relink-sex	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	birds.js	 if (gone.sex !== newBird.sex) this._swapMovedParents(ix, newBird.id);		合わない欄に残る
 hm-rec-field	C23	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	notes: bird.notes || '',	notes: bird.notes || '', copied: 1,	記録の種 [0-9]+: .*保存してよい欄の一覧に無い
 hm-rec-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	kinds < 10)	kinds < 1000)	記録の検査が空回りしている
+hm-relink-whole	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	app.js	birdData.whole = true;		画面で直した値が、消した記録の値に戻る

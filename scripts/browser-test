@@ -417,6 +417,10 @@ const base = process.env.BASE, ng = [];
       const said2 = await fillForm(p), f = await said2.save({ name: '消える父', sex: 'male', colour: 'green' }), k = await said2.save({ name: '子', sex: 'male', colour: 'green', sire: f }); await p.evaluate(i => BirdDB.deleteBird(i), f);
       await p.evaluate(async k => { await openBirdForm(k); BirdDB.updateBird(k, { sire: null, pedigree: BirdDB.createEmptyPedigree() }); await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, k);
       must(await p.evaluate(k => BirdDB.getBird(k).sire?.name, k) === '消える父', '開いている間に記録が無くなった親が、名前の無い親になる: ' + await p.evaluate(k => JSON.stringify(BirdDB.getBird(k).sire), k));
+      // 編集画面を開いている間に消された個体: 画面で直した値のまま戻す（子が居て、前の記録が残っていても）
+      const g = await said2.save({ name: '開いた親', sex: 'male', colour: 'green', sire: c }); await said2.save({ name: '子3', sex: 'male', colour: 'green', sire: g }); await p.evaluate(g => BirdDB.updateBird(g, { inbreedingGen: 3 }), g);
+      await p.evaluate(async g => { await openBirdForm(g); BirdDB.deleteBird(g); for (const [k, v] of [['birdInbreedingGen', '0'], ['birdSire', '']]) { const el = document.getElementById(k); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, g);
+      must(await p.evaluate(g => { const b = BirdDB.getBird(g); return b && b.inbreedingGen === 0 && !b.sire; }, g), '画面で直した値が、消した記録の値に戻る: ' + await p.evaluate(g => JSON.stringify([BirdDB.getBird(g)?.inbreedingGen, BirdDB.getBird(g)?.sire]), g));
       // 消した親を、性別を直して登録し直す: 子の父と母の欄も合わせる
       const m = await said2.save({ name: '戻る親', sex: 'female', colour: 'green' }), kid = await said2.save({ name: '子2', sex: 'male', colour: 'green', dam: m });
       await p.evaluate(async ([m]) => { BirdDB.deleteBird(m); BirdDB.addBird({ name: '戻る親', sex: 'male', observed: { baseColor: 'green' }, genotype: {}, relink: m }); }, [m]); must(await p.evaluate(([k, m]) => { const b = BirdDB.getBird(k); return b.sire?.id === m && !b.dam; }, [kid, m]), '性別を直して登録し直した親が、合わない欄に残る'); },

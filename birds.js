@@ -1982,13 +1982,14 @@ const BirdDB = {
         }
 
         // 登録から消した個体と同じ鳥だと利用者が答えたとき（relink）は、その番号で登録し、子孫の記録とのつながりを戻す
+        // whole: 編集画面から戻すとき。画面は記録の全部を見せているので、消した欄・0 に直した欄を、前の記録で埋め戻さない
         const back = bird.relink && !data.birds.some(b => b.id === bird.relink) ? bird.relink : null;   // 別の窓で戻されていたら、同じ番号を2羽に付けない
         const newBird = this._newRecord(bird, back || this.generateId());
         const line = this._takeLine(newBird), gone = data.kin.find(k => k.id === newBird.id);
         data.birds.push(newBird);
         const ix = this._index(data);
         this._write(ix, [{ bird: newBird, line, shown: bird.shown, own: true, apart: bird.apart, force: bird.force }]);
-        if (gone) { data.kin.splice(data.kin.indexOf(gone), 1); const lost = []; this._tellKept(this._fill(ix, newBird, gone, lost), lost); if (gone.sex !== newBird.sex) this._swapMovedParents(ix, newBird.id); }
+        if (gone) { data.kin.splice(data.kin.indexOf(gone), 1); const lost = []; if (!bird.whole) this._tellKept(this._fill(ix, newBird, gone, lost), lost); if (gone.sex !== newBird.sex) this._swapMovedParents(ix, newBird.id); }
         this._applyLinks(ix, bird.links, newBird);
         return this.save(data) ? this.getBird(newBird.id) : null;
     },

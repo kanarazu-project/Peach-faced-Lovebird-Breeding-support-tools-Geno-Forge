@@ -833,7 +833,7 @@ async function saveBird(event) {
         const now = BirdDB.getBird(editing);
         if (now && (now.updatedAt || '') !== agreed) agreed = now.updatedAt || '';
         // 編集を始めたあとに、別のタブで消された・直された: 黙って捨てず、上書きもせず、聞く
-        if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; editing = null; }   // 同じ個体なので、同じ番号で戻す
+        if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; birdData.whole = true; editing = null; }   // 同じ個体なので、同じ番号で戻す
         else if ((now.updatedAt || '') !== editedVersion && !await customConfirm(t('edit_conflict'))) return;
         else if (now.sex !== sex) {
             // 新しい性別と合わない欄に居る子（不明 → メスで、父の欄に居るときも）。不明にするときは、いまの性別の欄の子
