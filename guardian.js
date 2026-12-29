@@ -106,10 +106,10 @@ const PairJudge = {
 
     /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
     numbering() {
-        // 血統欄の、手で書いた祖先は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、書いていないのと同じ
-        const known = BirdDB.knownIds(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
+        // 登録に無い名前（家系図の画面で書いた祖先）は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、書いていないのと同じ
+        const find = BirdDB.finder(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
         // at は、その名前が書いてある欄（sire_dam など）。雄の欄と雌の欄に同じ名前があっても、同じ1羽ではない
-        const of = id => number('#' + id), ancestor = (id, at) => (!id ? null : known.has(String(id)) || String(id).startsWith(this.PLACE) ? of(id) : BirdDB.isUnknownName(id) ? null : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)));
+        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, /dam$/.test(at) ? 'dam' : 'sire'); return found ? of(found) : BirdDB.isUnknownName(id) ? null : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)); };
         const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id, k)]).filter(([, n]) => n)) : undefined);
         const sideOf = bird => (bird.sex === 'female' ? 'dam' : 'sire');
         const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id, sideOf(bird)) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
@@ -120,26 +120,16 @@ const PairJudge = {
     request(sire, dam, mode, around = []) {
         const { of, ancestor, pedigree, record, sideOf } = this.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
-        // 登録から消した個体は控えから引く。登録に無い、手で書いた祖先と、親の欄が空いている登録済みの祖先は、
-        // その父母を血統欄に書いている個体も送る（父母が、別の子の記録にだけあることがある）
         const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => [b.id, sideOf(b)]), placed = new Map(around.map(b => [b.id, b]));
         BirdDB.withSnapshot(() => {
-            const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), all = [...around, ...[...BirdDB.getAllBirds(), ...left.values()].filter(b => !placed.has(b.id))];
-            const line = b => Object.entries(b.pedigree || {}).filter(([, id]) => id).map(([k, id]) => [id, k]), writers = new Map();
-            all.forEach(b => line(b).forEach(([id, k]) => {
-                if (!b.pedigree[k + '_sire'] && !b.pedigree[k + '_dam']) return;
-                const n = ancestor(id, k); if (n) writers.set(n, (writers.get(n) || new Set()).add(b));
-            }));
+            const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), line = b => Object.entries(b.pedigree || {}).filter(([, id]) => id).map(([k, id]) => [id, k]);
             [sire, dam].forEach(b => queue.push(...line(b)));
             while (queue.length) {
                 const [id, k] = queue.pop(), n = ancestor(id, k);
                 if (!n || asked.has(n)) continue;
                 asked.add(n);
                 const bird = placed.get(id) || BirdDB.getBird(id) || left.get(id);
-                [...(bird ? [bird] : []), ...(bird?.pedigree?.sire && bird.pedigree.dam ? [] : writers.get(n) || [])].forEach(b => {
-                    if (found.has(b.id)) return;
-                    found.set(b.id, b); queue.push([b.id, sideOf(b)], ...line(b));
-                });
+                if (bird && !found.has(bird.id)) { found.set(bird.id, bird); queue.push(...line(bird)); }
             }
         });
         return { action: 'pair', mode, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };

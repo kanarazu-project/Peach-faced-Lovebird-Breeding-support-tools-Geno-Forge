@@ -485,10 +485,10 @@ const FamilyMap = {
     placedBirds(at = {}) {
         const map = Object.fromEntries(GenoData.ancestors().map(k => [k, at[k] || this.data[k]]).filter(([, b]) => b));
         const named = k => (BirdDB.isUnknownName(map[k].name) ? '' : BirdDB.nameKey(map[k].name));
-        const id = k => map[k].dbId || (named(k) ? map[k].name : PairJudge.PLACE + k);   // 雄の欄と雌の欄の同じ名前は、別の番号になる（PairJudge.numbering）
+        const find = BirdDB.finder(), id = k => map[k].dbId || (named(k) ? find(map[k].name, /dam$/.test(k) ? 'dam' : 'sire') || map[k].name : PairJudge.PLACE + k);   // 雄の欄と雌の欄の同じ名前は、別の番号になる（PairJudge.numbering）
         const left = BirdDB.leftBirds(), record = i => BirdDB.getBird(i) || left.find(b => b.id === i);   // 登録から消した個体も、残した控えの親で数える
         return Object.keys(map).map(k => {
-            const pedigree = { ...((map[k].dbId && (record(map[k].dbId) || map[k]).pedigree) || {}) };   // 登録にも控えにも無ければ、図に置いたときの写し
+            const pedigree = { ...((record(id(k)) || (map[k].dbId && map[k]) || {}).pedigree || {}) };   // 登録にも控えにも無ければ、図に置いたときの写し
             GenoData.ancestors().filter(up => map[`${k}_${up}`]).sort((a, b) => a.length - b.length).forEach(up => {
                 const now = id(`${k}_${up}`);
                 if (pedigree[up] !== now) Object.keys(pedigree).filter(x => x.startsWith(up + '_')).forEach(x => { delete pedigree[x]; });   // 別の個体に替えた先は、登録の記録では分からない

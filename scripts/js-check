@@ -160,6 +160,8 @@ for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigr
 // 問い合わせは、通信の代わりに PHP へ直接渡す
 ctx.askServer = async body => { const q = JSON.parse(body), a = ask(q); return q.action === 'records' ? { success: true, items: a } : a; };
 vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this.$P = BreedingPlanner; this.$C = PedigreeGenerator;', ctx);
+// 登録を差し替える: 保存の形（1羽に1つの記録）にして渡すので、画面と同じ読み口を通る。返すのは、元に戻す関数
+const register = records => { const B = ctx.$B, was = B.load, data = { birds: records.map(b => ({ ...b })), kin: [] }; B._tidy(data); B.load = () => data; return () => { B.load = was; }; };
 // 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
 const two = (m, f, targetKey) => { const as = (b, id) => ({ observed: {}, pedigree: {}, ...b, id });
   const a = ask({ action: 'plan', targetKey, birds: [as(m, 'm'), as(f, 'f')] }), p = a.pairs[0]; return a.oneGeneration ? { mean: p.probability, range: p.range } : { mean: 0, range: null }; };
@@ -300,7 +302,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
 // 11. 多世代の計画: 言い切ること（1世代で出る・未保有・手持ちにある）が、交配計算（calculateOffspring）と手持ちの記録に合う
 {
   const G = ctx.$G, B = ctx.$B, P = ctx.$P;
-  const keep = [B.getAllBirds, B.getBird];
+  const restore = register([]);
   const read = (b, locus) => readOf(b, locus);
   // 手持ちのアレルは、その座位の遺伝子型が分かっている個体だけで数える（「不明」の座位の仮の野生型は数えない）
   const unknownAt = (b, locus) => unknownOf(b).includes(locus);
@@ -329,8 +331,8 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     return out;
   };
   const verify = async (title, records, targetKey) => {
-    B.getAllBirds = () => records; B.getBird = id => records.find(b => b.id === id) || null;
-    const stock = records.map(seenView), viewOf = b => stock[records.indexOf(b)];
+    register(records);
+    const stock = records.map(seenView), viewOf = b => stock[records.findIndex(r => r.id === b.id)];
     const target = consts.PLAN_TARGETS[targetKey], plan = await P.planMultiGeneration(targetKey);
     const males = records.filter(b => b.sex === 'male'), females = records.filter(b => b.sex === 'female');
     const best = Math.max(0, ...males.flatMap(m => females.map(f => crossed(m, f, targetKey))));
@@ -434,7 +436,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     check(!!mid && mid.pairings.some(p => p.male && p.female) && JSON.stringify(mid.pairings.map(p => p.probability)) === '[1,0.5,1]',   // どの子も持つ座位は 1。雄がアクア・雌がルチノーの組は、アクアは全羽、INO は息子だけ
       `planner 計画 組み合わせの世代: 実在のペアを挙げ、残すと書いた子の割合を出す（${mid && JSON.stringify(mid.pairings.map(p => p.probability))}）`);
   }
-  [B.getAllBirds, B.getBird] = keep;
+  restore();
 }
 // 12. 近交係数は Wright の F（父母の血縁係数）
 {
@@ -500,7 +502,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   bird('son', 'male', 'gg', 'w1'); bird('dau', 'female', 'gg', 'w1'); bird('half', 'female', 'gg', 'w2');
   bird('gson', 'male', 'son', 'w3'); bird('gdau', 'female', 'son', 'w3'); bird('ggdau', 'female', 'x1', 'gdau'); bird('cous', 'female', 'x2', 'dau');
   // 画面と同じ道筋（PairJudge が祖先の記録を集めて聞く）で判定する
-  const keep = [ctx.$B.getBird, ctx.$B.withSnapshot, ctx.$B.getAllBirds]; ctx.$B.getAllBirds = () => Object.values(db); ctx.$B.getBird = id => db[id] || null; ctx.$B.withSnapshot = fn => fn();
+  const restore = register(Object.values(db));
   const judge = async (a, b, mode) => (await ctx.$J.ask(a, b, mode)), verdict = ({ validation: v }) => { check(v.allowed ? !v.reason : !!v.reason, `交配の判定の文: ${JSON.stringify(v)}`); return v.allowed ? (v.warning ? 'warning' : 'ok') : v.type; };
   const pairs2 = [['父 × 娘', 'gg', 'dau', 'absolute', 'absolute'], ['息子 × 母', 'son', 'w1', 'absolute', 'absolute'], ['全兄妹', 'son', 'dau', 'absolute', 'absolute'],
     ['祖父 × 孫', 'gg', 'gdau', 'warning', 'ethics'], ['孫 × 祖母', 'gson', 'w1', 'warning', 'ethics'], ['半兄妹', 'son', 'half', 'warning', 'ethics'], ['おじ × 姪', 'son', 'cous', 'warning', 'ethics'],
@@ -517,10 +519,10 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   // 手で入力した個体（ID なし）は、同じ個体とも血縁とも言わない
   { const j = await judge({ sex: 'male' }, { sex: 'female' }, 'plan'); check(verdict(j) === 'ok' && j.f === 0, `交配の判定: ID の無い2羽に ${JSON.stringify(j.validation)}`); }
   check(verdict(await judge(db.x1, { ...db.x1, sex: 'female' }, 'fact')) === 'fact' && verdict(await judge(db.w1, db.w2, 'fact')) === 'fact' && verdict(await judge(db.x1, db.x2, 'fact')) === 'fact', '交配の判定: 同じ個体・同じ性別の組を止めない');
-  [ctx.$B.getBird, ctx.$B.withSnapshot, ctx.$B.getAllBirds] = keep;
+  restore();
   // (e) 計画の最終世代: まだ居ない子どうしの近交係数が、表の方法（2羽の子の行を血縁行列に足す）と一致する。表示・並べ替え・警告が同じ値を使う
   {
-    const P = ctx.$P, B = ctx.$B, G = ctx.$G, seen = {}, keepAll = B.getAllBirds;
+    const P = ctx.$P, B = ctx.$B, G = ctx.$G, seen = {}, restore = register([]);
     const draw = n => { rnd(1); return (seed >> 12) % n; };   // 下位のビットは周期が短いので、上位を使う
     let plans = 0, warned = 0, handed = 0;
     for (let round = 0; round < 40; round++) {
@@ -544,7 +546,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
         check(near(got, want), `計画の近交係数 乱数の血統 ${round}: 組 ${list[a].p.tag}・${list[b].p.tag} の子どうし ${got}（表の方法 ${want}）`);
       }
       // 間の世代の組の選び方: グリーンの手持ちにアクアの雌が2羽だけ → アクア。その雌の子はどれもアクアを持つので、近交係数の低い組が1番目、その子と血縁の最も薄い子を作る組が2番目
-      B.getAllBirds = () => Object.values(db);
+      register(Object.values(db));
       const plan = await P.planMultiGeneration('aqua'), high = D.health.inbreeding.high;
       const open = Array.from({ length: N / 2 }, (_, i) => Array.from({ length: N / 2 }, (_, j) => ({ m: 2 * i, f: 2 * j + 1 }))).flat().filter(x => x.f >= N - 4 && A[x.m][x.f] / 2 < high).sort((x, y) => A[x.m][x.f] - A[y.m][y.f]);
       const mid = plan.generations.find(g => g.genNumber === 2).pairings, final = plan.generations.find(g => g.genNumber === 1).pairings[0], note = mid.find(x => x.isWarning);
@@ -565,10 +567,10 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入する計画では、相手が決まらないので近交係数を出さない
     db = {}; mk('p', null, null); mk('q', null, null);
     Object.assign(db.p, { sex: 'male', name: 'p', observed: {}, genotype: G.colorGenotype('green', 'male') }); Object.assign(db.q, { sex: 'female', name: 'q', observed: {}, genotype: G.colorGenotype('aqua', 'female') });
-    B.getAllBirds = () => Object.values(db);
+    register(Object.values(db));
     const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0].inbreedingCoef;
     check(near(lone, 0.25) && half === null, `計画の近交係数: 組が1つの計画 ${lone}（0.25）、片方を外から導入する計画 ${half}（出さない）`);
-    B.getAllBirds = keepAll;
+    restore();
     check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10 && handed >= 2, `計画の近交係数: 照合の対象が足りない（組 ${plans}、手持ちへ掛ける ${handed}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
   }
   // (f) 途中の個体が空欄の血統: 分かる祖先だけを書いた2羽の F は、空欄に仮の個体を置いた血統と一致する。曾祖父母だけでもつながる
@@ -634,8 +636,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
 }
 // 12c. 繁殖計画の組の順: 目標の子が出る確率の高い順（同じ確率なら近交係数の低い順）
 {
-  const B = ctx.$B, P = ctx.$P, keep = [B.getAllBirds, B.getBird], birds = DEMO.filter(b => !unknownOf(b).length);
-  B.getAllBirds = () => birds; B.getBird = id => birds.find(b => b.id === id) || null;
+  const B = ctx.$B, P = ctx.$P, birds = DEMO.filter(b => !unknownOf(b).length), restore = register(birds);
   let plans = 0, varied = 0;
   const near0 = x => Math.abs(x) < 1e-12;
   for (const key of ['darkgreen', 'olive', 'aqua', 'seagreen', 'seagreen_dark', 'turquoise', 'lutino', 'opaline_green', 'cinnamon_aqua', 'violet_aqua', 'dilute_aqua', 'edged_seagreen']) {
@@ -650,7 +651,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
       `planner ${key}: 組が確率の順でない（${top.map(p => p.probability + '/F' + p.inbreedingCoef).join('、')}、最高は ${best}）`);
   }
   check(plans >= 8 && varied >= 4, `planner 組の順: 照合の対象が足りない（計画 ${plans}、確率の違う組を含む ${varied}）`);
-  [B.getAllBirds, B.getBird] = keep;
+  restore();
 }
 // 12d. 血統書: 書く遺伝子型は記録（ハプロタイプにだけ書かれた値も）と同じ。「不明」・未記入の座位を野生型で埋めない。見た目と違う記録を「確定」と書かない
 {
@@ -699,19 +700,19 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   }
   check(named >= 10, `色名: 定義に無い組み合わせの個体が ${named} 羽しかいない`);
   // 血統図: 登録されていない父・空欄の母の先に書いた祖先も出る。世代の数は選んだとおり。登録済みの父の記録が、子の古い写しより優先
-  const keep = B.getBird, db = {};
-  B.getBird = id => db[id] || null;
+  const db = {};
   db.k = { id: 'k', name: 'K', sex: 'male', pedigree: { sire: 'ext', sire_sire: 'GF', dam: null, dam_dam: 'GM', dam_dam_dam: 'GGM' } };
   db.j = { id: 'j', name: 'J', sex: 'male', pedigree: { sire: 'reg', sire_sire: 'stale', sire_sire_sire: 'staler' } };
   db.reg = { id: 'reg', name: 'REG', sex: 'male', pedigree: { sire: 'now' } };
+  const restore = register(Object.values(db));
   const idOf = x => (x ? (x.bird || x).id || null : undefined), t = B.getAncestors('k', 5), u = B.getAncestors('j', 5);
-  check(idOf(t.sire) === 'ext' && idOf(t.sire.sire) === 'GF' && t.dam.blank === true && idOf(t.dam.dam) === 'GM' && idOf(t.dam.dam.dam) === 'GGM', `血統図 手で入力した祖先: ${short(t)}`);
+  check(idOf(t.sire) === 'ext' && idOf(t.sire.sire) === 'GF' && t.dam?.blank === true && idOf(t.dam.dam) === 'GM' && idOf(t.dam.dam.dam) === 'GGM', `血統図 手で入力した祖先: ${short(t)}`);
   check(idOf(u.sire) === 'reg' && idOf(u.sire.sire) === 'now' && !u.sire.sire.sire, `血統図 古い写し: ${short(u)}`);
   for (const gen of [3, 4, 5]) {
     const html = C.renderPedigreeTree(B.getAncestors('k', gen), gen, C.getLabels('en'), 'en'), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
     check(cols === gen && nodes === 2 ** gen - 1 && html.includes('>♂ GF<') && html.includes('>♀ GM<') && html.includes('>♀ GGM<') === gen > 3, `血統図 ${gen} 世代: 列 ${cols}・枠 ${nodes}`);
   }
-  B.getBird = keep;
+  restore();
 }
 // 13. ファイルの記録の取り込みは遺伝子型を変えない（座位キー・欄のキーのどちらで書かれていても）
 {

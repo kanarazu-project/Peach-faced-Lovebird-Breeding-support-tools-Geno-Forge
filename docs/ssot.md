@@ -63,7 +63,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 |---|---|---|
 | モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
 | 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
-| 祖先と親の名前 | その親自身の記録。個体の記録が保存するのは、自分の父母の番号と、手で書いた祖先だけ（`BirdDB._ownOnly`）。登録から消した個体の名前は `gone` | `getBird`・`getAllBirds` が、読むたびに親の記録からたどって付ける（`BirdDB._resolved`） |
+| 祖先と親子のつながり | どの鳥も1羽に1つの記録。登録した個体は `birds`、登録していない祖先（手で書いた祖先・登録から消した個体・名前の分からない中間の祖先）は `kin`。どちらも、持つのは父母の番号だけ。書く入口は `BirdDB._write`、2つの記録を同じ鳥としてまとめる入口は `BirdDB._join` だけ | 祖父母より上と、父母の名前は、`getBird`・`getAllBirds`・`leftBirds` が、読むたびに父母をたどって付ける（`BirdDB._resolved`・`_lineOf`）。登録画面の下見は `BirdDB.tryPedigree` |
 | 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
 | 濃さ欄（`observed.darkness`）を申告と読むか | `AgapornisLoci::darkUndeclared`（`genetics.php`） | 家系推定・配合計算・健康評価・血統書・ファイルの取り込み |
@@ -141,7 +141,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 
 連鎖する座位の、座位の欄とハプロタイプの食い違い → 登録と取り込みのとき、BirdRecord::alignLinkedLoci が座位の欄をハプロタイプにそろえる。
 
-血統欄の祖父母・曾祖父母 → 登録済みの個体の親は、その個体の記録が正本で、子孫は写しを持たない（上の「画面と記録の状態」）。
+血統欄の祖父母・曾祖父母 → 登録済みの個体の親は、その個体の記録が正本で、子孫は写しを持たない。登録していない祖先も、1羽に1つの記録（`kin`）を持つ（上の「画面と記録の状態」）。
 
 breeding.js → 削除。定義に無い組み合わせの色名 → generateColorName だけが作る（画面へは BirdRecord::view）。ブラウザ用 JS テスト → scripts/browser-test。
 レースウィング → シナモンイノ（cinnamon ino）として色の定義に追加（ALBS に区分が無く AOC）。

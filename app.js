@@ -349,10 +349,8 @@ async function openBirdForm(birdId = null) {
             // 父・母: 血統欄にだけ書かれた親や、登録されていない親の ID も出す（以前は空欄になり、保存すると親が消えた）
             [['birdSire', 'sire'], ['birdDam', 'dam']].forEach(([id, side]) => {
                 const el = document.getElementById(id), parent = bird.pedigree?.[side] || bird[side]?.id || '';
-                if (parent && ![...el.options].some(o => o.value === parent)) el.add(new Option(bird[side]?.name || parent, parent));
-                // 番号の無い、名前だけの親（手で書いたファイルなど）も、欄に出して残す
-                if (!parent && (bird[side]?.name || bird[side]?.code)) el.add(new Option(birdTag(bird[side]), NAMED_PARENT));
-                el.value = parent || (bird[side]?.name || bird[side]?.code ? NAMED_PARENT : '');
+                if (parent && ![...el.options].some(o => o.value === parent)) el.add(new Option(bird[side]?.name || bird[side]?.code || parent, parent));
+                el.value = parent;
             });
             
             // 欄は、記録の性別の選択肢で作り直してから値を入れる
@@ -419,7 +417,7 @@ function ancestorFromEntry(text, field = '') {
 function ancestorMatches(text, field) {
     // 名前だけが同じ、欄と逆の性別の個体は別の鳥。黙って結ぶと、性別が合わないと断られて、祖先の名前を書けない
     const other = !field ? null : /sire$/.test(field) ? 'female' : 'male';
-    const s = BirdDB.nameKey(text), same = v => !!v && BirdDB.nameKey(v) === s, all = [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)];
+    const s = BirdDB.nameKey(text), same = v => !!v && BirdDB.nameKey(v) === s, all = [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(k => !k.written)];   // 手で書いた祖先は、書いた文字のまま BirdDB が見分ける
     const list = [b => same(b.id), b => same(birdTag(b)), b => same(b.code), b => same(b.name) && b.sex !== other].map(fits => all.filter(fits)).find(l => l.length) || [];
     const fitting = list.filter(b => b.sex === (/sire$/.test(field) ? 'male' : 'female'));
     return list.length > 1 && field && fitting.length ? fitting : list;
@@ -431,7 +429,7 @@ function formPedigree() {
     BirdDB.withSnapshot(() => Object.keys(pedigree).forEach(k => {
         const el = document.getElementById({ sire: 'birdSire', dam: 'birdDam' }[k] || 'pedigree_' + k);
         if (!el || el.readOnly) return;
-        if (k === 'sire' || k === 'dam') pedigree[k] = el.value === NAMED_PARENT ? null : el.value || null;
+        if (k === 'sire' || k === 'dam') pedigree[k] = el.value || null;
         // 触っていない欄は、記録のまま返す（手で書いた祖先を、あとから登録した同じ名前の別の個体に、黙ってつながない）
         else pedigree[k] = el.value === el.dataset.shown ? el.dataset.id || null : ancestorFromEntry(el.value, k);
     }));
@@ -440,8 +438,8 @@ function formPedigree() {
 
 /** 登録画面に出ている血統（父・母を選び直したとき、前の親につながる、手で書いた祖先を外すために持つ） */
 let shownPedigree = null;
-/** 登録画面を開いたときの、記録の血統（父・母を選び直して元に戻したとき、その先の祖先も元に戻すために持つ） */
-let openedPedigree = null;
+/** 欄に出したときの、登録にある血統。利用者が、見えていた祖先を直した・消したのかを、これと比べて決める */
+let recordedPedigree = null;
 
 /**
  * 祖父母・曾祖父母の欄を、保存済みの血統（stored）か、いま選んでいる父・母に合わせて書き直す。
@@ -450,12 +448,7 @@ let openedPedigree = null;
 function refreshPedigreeFields(stored) {
     const form = formPedigree();
     const base = stored ? { ...stored, sire: form.sire, dam: form.dam } : BirdDB.dropReplacedParent(form, shownPedigree);
-    if (stored) openedPedigree = stored;
-    // 別の親を選んでから元の親に戻した: 空になった祖先の欄も、記録のとおりに戻す（空のまま保存すると、祖先を消したことになる）
-    else ['sire', 'dam'].filter(side => base[side] && base[side] === openedPedigree?.[side] && base[side] !== shownPedigree?.[side])
-        .forEach(side => Object.keys(base).filter(k => k.startsWith(side + '_')).forEach(k => { base[k] = openedPedigree[k] || null; }));
-    const merged = BirdDB.mergePedigree(base);
-    const derived = BirdDB.recordedAncestors(merged);
+    const { pedigree: merged, fixed, recorded } = BirdDB.tryPedigree(currentEditBirdId, base, stored || recordedPedigree || {});
     Object.keys(merged).filter(k => k !== 'sire' && k !== 'dam').forEach(k => {
         const el = document.getElementById('pedigree_' + k);
         if (!el) return;
@@ -464,10 +457,11 @@ function refreshPedigreeFields(stored) {
         el.value = bird ? birdTag(bird) : kept ? birdTag(kept) : merged[k] || '';
         el.dataset.id = merged[k] || '';
         el.dataset.shown = el.value;
-        el.readOnly = !!derived[k];
-        el.style.opacity = derived[k] ? '0.6' : '';
+        el.readOnly = fixed.includes(k);
+        el.style.opacity = el.readOnly ? '0.6' : '';
     });
     shownPedigree = merged;
+    recordedPedigree = recorded;
 }
 
 /**
@@ -568,7 +562,6 @@ function generateGenotypeFields() {
 }
 
 /** 親の欄の値: 番号が無く、名前だけが記録にある親 */
-const NAMED_PARENT = '@named';
 
 /** 親の記録から導いた値の座位（交配結果からの登録）。利用者が選び直した座位は外す */
 let derivedLoci = new Set();
@@ -621,7 +614,7 @@ function phaseChoices() {
 
 /** 登録画面の入力（BirdDB.recordsFromForm に渡す形）。相の推定に使う近い親子の記録（いま選んである父・母でつないだもの）を添える */
 function formRequest(unseen = false) {
-    const value = id => { const v = document.getElementById(id)?.value || ''; return v === NAMED_PARENT ? '' : v; };
+    const value = id => document.getElementById(id)?.value || '';
     return { sex: value('birdSex') || 'male', known: formGenotype(), unknown: formUnknownLoci(), colour: value('birdColor'), choices: phaseChoices(), stored: phaseStored,
         ...BirdDB.kinOf({ id: currentEditBirdId, sex: value('birdSex') || 'male', pedigree: { sire: value('birdSire'), dam: value('birdDam') } }), ...(unseen ? { unseen } : {}) };
 }
@@ -729,7 +722,6 @@ const namesOf = birds => birds.slice(0, 5).map(b => birdTag(b)).join(', ') + (bi
 function parentRef(id, side) {
     if (!id) return null;
     const kept = currentEditBirdId ? BirdDB.getBird(currentEditBirdId)?.[side] : null;
-    if (id === NAMED_PARENT) return { id: null, name: kept?.name || '', code: kept?.code || '' };
     // 開いている間に別の窓で消された親は、開いたときの名前で書く（以前は、内部の番号が確認の文に出て、名前の無い親として残った）
     const shown = document.getElementById({ sire: 'birdSire', dam: 'birdDam' }[side])?.selectedOptions[0]?.dataset;
     const { name = '', code = '' } = BirdDB.getBird(id) || (kept?.id === id ? kept : null) || BirdDB.keptRef(id) || shown || {};
@@ -755,11 +747,11 @@ async function saveBird(event) {
     const damId = document.getElementById('birdDam').value;
 
     // 親と祖先に、自分自身や自分の子孫を入れさせない
-    const pedigree = BirdDB.mergePedigree(formPedigree()), loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
+    const shown = recordedPedigree || {}, tried = BirdDB.tryPedigree(currentEditBirdId, formPedigree(), shown), { pedigree } = tried, loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
     const birthDate = document.getElementById('birdBirthDate').value, stored = currentEditBirdId && BirdDB.getBird(currentEditBirdId), old = [];
     if (stored) for (let x; (x = BirdDB.pedigreeProblem(currentEditBirdId, stored.pedigree, stored.birthDate, old));) old.push(x.key);
-    const wrong = loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old);
+    const wrong = loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old) || (tried.loop && { ...BirdDB.loopError(tried.loop.id), field: tried.loop.field });
     if (wrong) {
         showToast(wrong.error, 'error');
         goToPedigreeField(wrong.field);
@@ -773,11 +765,8 @@ async function saveBird(event) {
     }
 
     // 書いた祖先が、登録済みの子の記録にある親と違う: 記録のほうを使うので、黙って捨てずに言う
-    const entered = formPedigree(), unused = Object.keys(entered).filter(k => {
-        const el = document.getElementById('pedigree_' + k);
-        return el && !el.readOnly && entered[k] && el.value !== el.dataset.shown && pedigree[k] && !BirdDB.sameAncestor(entered[k], pedigree[k]);
-    }), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
-    if (unused.length && !await customConfirm(t('ancestor_recorded').replace('{items}', () => unused.map(k => `${BirdDB.positionName(k)}: ${nameOf(entered[k])} → ${nameOf(pedigree[k])}`).join('\n')))) { goToPedigreeField(unused[0]); return; }
+    const unused = tried.unused.filter(x => x.kept), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
+    if (unused.length && !await customConfirm(t('ancestor_recorded').replace('{items}', () => unused.map(x => `${BirdDB.positionName(x.field)}: ${nameOf(x.id)} → ${nameOf(x.kept)}`).join('\n')))) { goToPedigreeField(unused[0].field); return; }
 
     const birdData = {
         name,
@@ -792,7 +781,7 @@ async function saveBird(event) {
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
         sire: parentRef(sireId, 'sire'),
         dam: parentRef(damId, 'dam'),
-        pedigree
+        pedigree, shown
     };
 
     // 記録（座位・羽色・相）はサーバー（genetics.php の BirdForm）が作る。「不明」の座位があれば羽色が要る
@@ -1163,12 +1152,12 @@ async function reviewImported(ids, before, notes) {
     }));
     if (pairs.length && await customConfirm(t('import_link').replace('{n}', said.length).replace('{names}', () => namesOf(said)))) BirdDB.linkAncestors(pairs);
     // 逆の向き: 読み込んだ個体の祖先の欄に手で書かれた名前が、前から登録してある個体か、登録から消した個体のもの（以前はこの向きを見ず、読み込む順番で近交係数が変わった）
-    const added = new Set(ids), fits = new Map();   // 書かれた文字と欄の性別 → 当てはまる登録の個体
+    const added = new Set(ids), fits = new Map();   // 手で書いた祖先の番号 → 当てはまる登録の個体
     BirdDB.withSnapshot(() => {
         const texts = new Set(birds.flatMap(b => Object.values(b.pedigree || {})).filter(Boolean).map(v => BirdDB.nameKey(v)));
-        [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(g => BirdDB.writersOf(g.id).length)].filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
-            const found = BirdDB.handwrittenAncestor({ ...r, code: r.code }), mine = found && found.birds.filter(b => added.has(b.id) || (b.away && !before.has(b.id)));   // ファイルの、消した個体の控えも
-            if (mine?.length) found.texts.forEach(text => { const key = found.sex + BirdDB.nameKey(text); fits.set(key, [...(fits.get(key) || []), { bird: r, text, link: { texts: [text], birds: mine, sex: found.sex } }]); });
+        [...BirdDB.getAllBirds(), ...BirdDB.leftBirds().filter(k => !k.written)].filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
+            const found = BirdDB.handwrittenAncestor({ ...r, code: r.code }), mine = found && found.birds.filter(b => added.has(b.id) || (BirdDB.keptRef(b.id) && !BirdDB.getBird(b.id) && !before.has(b.id)));   // ファイルの、登録していない祖先も
+            if (mine?.length) found.ids.forEach(id => fits.set(id, [...(fits.get(id) || []), { bird: r, text: BirdDB.keptRef(id).name || id, link: { ids: [id] } }]));
         });
     });
     const up = [...fits.values()].filter(list => list.length === 1).map(([x]) => x);

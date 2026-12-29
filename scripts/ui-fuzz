@@ -332,7 +332,7 @@ JS
   cat > "$work/kin.js" <<'JS'
 // 血縁の乱数検査: 本当の家系を乱数で作り、その親子を、登録・編集・取り込み（名前で書いた祖先を含む）・削除・登録し直しの順番を混ぜて入れる。
 // 途中で、登録の組と家系図の組の近交係数を、ここで別に書いた血縁係数の計算と比べる。順番や入れ方で血縁が抜ければ落ちる。
-// 述べた親子は「だれの記録の、どの位置に書いたか」で持つ。本人の記録が、子孫の欄より優先。書いた記録を消せば（子孫に書かれていなければ）、その記録だけが言っていた親子も消える
+// 述べた親子は、1羽に1つの記録で持つ。本人の父母の欄は書いたとおりになり、ほかの鳥の欄からは、空いている親だけを入れる。だれの欄に書いた親子も、その鳥が登録の誰かの祖先であるかぎり、書いた鳥を消しても残る
 const { chromium } = require('playwright');
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 22;
 const scenario = async ([seed, STEPS]) => {
@@ -346,15 +346,14 @@ const scenario = async ([seed, STEPS]) => {
   for (let i = 0; i < founders; i++) T.push({ n: `鳥${i}号`, sex: i % 2 ? 'female' : 'male' });
   while (T.length < founders + 9) T.push({ n: `鳥${T.length}号`, sex: chance(0.5) ? 'male' : 'female', sire: pick(T.filter(x => x.sex === 'male').slice(-3)), dam: pick(T.filter(x => x.sex === 'female').slice(-3)) });
   const at = new Map(T.map((x, i) => [x, i])), id = new Map(), gone = new Set(), here = x => id.has(x) && !gone.has(x), named = v => T.find(x => v === x.n || v.startsWith(x.n + ' (') || id.get(x) === v) || null;
-  // 述べた親子 { by, f, c, w }: by の記録の位置 f に、c の親 w を書いた。said: 述べたことから分かる、いまの親子
-  const said = new Map(); let told = [];
-  const settle = () => { T.forEach(x => said.set(x, {}));
-    for (const n of [1, 2, 3]) for (const t of told.filter(t => t.f.split('_').length === n)) {
-      const path = t.f.split('_'), side = path.pop(), c = path.reduce((o, k) => o && said.get(o)[k], t.by);
-      if (n === 1 || (c && c === t.c && !told.some(o => o.by === c && o.f === side))) said.get(n === 1 ? t.by : c)[side] = t.w; } };
-  const say = (by, f, c, w) => { const was = told.find(t => t.by === by && t.f === f);
-    told = told.filter(t => t.by !== by || (t.f !== f && !(was && was.w !== w && t.f.startsWith(f + '_')))); told.push({ by, f, c, w }); settle(); };
-  settle();
+  // 述べた親子 [by, f, c, w]: by の記録の位置 f に、c の親 w を書いた。said: 述べたことから分かる、いまの親子
+  const said = new Map(T.map(x => [x, {}]));
+  const say = facts => { for (const n of [1, 2, 3]) for (const [by, f, c, w] of facts.filter(t => t[1].split('_').length === n)) {
+      const path = f.split('_'), side = path.pop();
+      if (n === 1) said.get(by)[side] = w; else if (path.reduce((o, k) => o && said.get(o)[k], by) === c && !said.get(c)[side]) said.get(c)[side] = w; }
+    forget(); };
+  // 登録の誰の祖先でもなくなった、登録に無い鳥のことは、残らない
+  const forget = () => { const kept = new Set(), queue = T.filter(here); while (queue.length) { const x = queue.pop(); if (x && !kept.has(x)) { kept.add(x); queue.push(said.get(x).sire, said.get(x).dam); } } T.forEach(x => { if (!kept.has(x)) said.set(x, {}); }); };
   const note = (act, facts) => log.push(act + ' ' + facts.map(([, f, c, w]) => `${c.n}の${lastOf(f)}=${w.n}`).join('・'));
   const form = async (x, edit) => {
     await openBirdForm(edit ? id.get(x) : null);
@@ -373,7 +372,7 @@ const scenario = async ([seed, STEPS]) => {
     await saveBird({ preventDefault() {}, submitter: null });
     if (document.querySelector('.modal.active')) { errs.push(x.n + ' を保存できない'); closeBirdForm(); return; }
     if (!edit) { id.set(x, BirdDB.getAllBirds().find(b => !before.has(b.id)).id); gone.delete(x); }
-    facts.forEach(f => say(...f)); };
+    say(facts); };
   const take = async list => {
     const ids = new Map(list.map(x => [x, `im${seed}_${log.length}_${x.n}`])), known = x => ids.get(x) || (here(x) ? id.get(x) : null), facts = [];
     const birds = list.map(x => { const p = empty();
@@ -382,8 +381,8 @@ const scenario = async ([seed, STEPS]) => {
         p[f] = cut ? w.n : known(w); facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
       return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black', darkness: 'none' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
     note('取り込み ' + list.map(x => x.n).join('・'), facts); await importBirdDB({ files: [new File([JSON.stringify({ birds })], 'a.json')], value: '' });
-    list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); facts.forEach(f => say(...f)); };
-  const drop = x => { log.push('消す ' + x.n); if (!told.some(t => t.w === x && t.by !== x)) { told = told.filter(t => t.by !== x); settle(); } BirdDB.deleteBird(id.get(x)); gone.add(x); };
+    list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); say(facts); };
+  const drop = x => { log.push('消す ' + x.n); BirdDB.deleteBird(id.get(x)); gone.add(x); forget(); };
   // 血縁係数 φ: 後から生まれたほうの親へたどる。φ(a, a) = (1 + φ(父, 母)) / 2
   const kinship = () => { const memo = new Map(), k = (a, b) => { if (!a || !b) return 0; if (at.get(a) < at.get(b)) [a, b] = [b, a]; const key = at.get(a) * 100 + at.get(b); if (memo.has(key)) return memo.get(key);
     const p = said.get(a), v = a === b ? 0.5 * (1 + k(p.sire, p.dam)) : 0.5 * (k(p.sire, b) + k(p.dam, b)); memo.set(key, v); return v; }; return k; };
@@ -393,7 +392,7 @@ const scenario = async ([seed, STEPS]) => {
       if (r < 0.3) { FamilyMap.data = FamilyMap.emptyFamily({ sire: BirdDB.mapBird(a), dam: BirdDB.mapBird(b) }); got.push(['家系図', (await FamilyMap.askPair()).f]); }
       got.filter(([, v]) => !(Math.abs(v - want) < 1e-9)).forEach(([where, v]) => errs.push(`${where}の ${m.n} × ${f.n} の近交係数が ${v}（正しくは ${want}）`)); } };
   for (let i = 0; i < STEPS && !errs.length; i++) {
-    const out = T.filter(x => !here(x)), live = T.filter(here), r = rnd(), old = live.filter(x => told.some(t => t.w === x));
+    const out = T.filter(x => !here(x)), live = T.filter(here), r = rnd(), old = live.filter(x => T.some(y => said.get(y).sire === x || said.get(y).dam === x));
     if (out.length && (r < 0.5 || live.length < 4)) await form(pick(out), false);
     else if (out.length > 1 && r < 0.65) await take(out.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).slice(0, 1 + Math.floor(rnd() * 4)).map(([, x]) => x));
     else if (r < 0.82 || !old.length) await form(pick(live), true);

@@ -18,18 +18,18 @@
 ## 新しい形
 - `birds`: 登録した個体。`kin`: 登録していない祖先（手で書いた祖先・登録から消した個体・名前の分からない中間の祖先）。どちらも1羽に1つの記録で、親は `sire`・`dam` の番号だけ。
 - 血統欄 14 か所は保存しない。読むたびに、父・母の番号をたどって作る（`bird.pedigree` として、画面にはいまと同じ形で渡す）。
-- 祖先を書く入口は1つ: 位置 → その位置の子の記録の父か母。登録・編集・取り込み・見本・家系図のどれもここを通る。
+- 祖先を書く入口は1つ（`_write`）: 位置 → その位置の子の記録の父か母。登録済みの個体の親が空いていれば、その個体の記録に入る。食い違えば入れずに知らせる。登録・編集・取り込み・見本・家系図のどれもここを通る。
 - 名前が `kin` の記録と同じ個体を登録したら、同じ鳥かを聞き、「はい」ならその記録が登録に移る（番号は同じ）。
 - 誰の親でもない `kin` は、保存のときに外す。
 
 ## Files likely involved
-birds.js（保存・読み書き・取り込み）、app.js（登録画面・確認）、family.js（家系図 → 記録）、guardian.js（送る記録）、genetics.php（`PairEvaluator::nameAncestors` と 14 か所の読みを外す）、scripts/browser-test・js-check・debug_test.php・ui-fuzz、docs/ssot.md・core-contract.md・README.md
+birds.js（保存・読み書き・取り込み）、app.js（登録画面・確認）、family.js（家系図 → 記録）、guardian.js（送る記録）、scripts/browser-test・js-check・debug_test.php・ui-fuzz、docs/ssot.md・core-contract.md・README.md
 
 ## Steps
 1. いまの版を合格させて固定する（個別の直し、乱数検査 200 通り、`agent-check --auto`）。
 2. `birds.js`: 新しい形と、読み書きの入口。古い関数を外す。
 3. 登録画面・取り込み・家系図・送る記録を、新しい入口に替える。
-4. `genetics.php`: 受け取った記録の父・母だけをたどる。
+4. `genetics.php` は変えない（決定）。サーバーは、外から来る記録と家系図の手入力も受ける窓口で、番号の無い祖先を読む仕事が残る。画面は、登録も `kin` も同じ形の記録として送る。
 5. 試験: 期待を新しい形に合わせる。乱数検査の決まりのうち「書いた記録と一緒に消える」を「残る」に替える。
 6. 文書と台帳、全検査、作業ブランチの CI、20 台、main。
 
