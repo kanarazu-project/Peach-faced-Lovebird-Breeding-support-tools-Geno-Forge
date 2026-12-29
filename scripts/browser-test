@@ -1152,6 +1152,7 @@ const base = process.env.BASE, ng = [];
       // 空の名前・消した控え・全消去の確認
       const prompt = async name => { await p.fill('.custom-prompt-input, .custom-confirm-overlay input', name); await p.click('.btn-confirm-ok'); };
       await p.click('[onclick="FamilyMap.saveSnapshot()"]'); await prompt(''); await p.waitForSelector('.toast-error'); await prompt('本命'); await p.waitForFunction(() => /本命/.test(document.querySelector('.current-map-badge')?.textContent));
+      must(!await p.evaluate(() => FamilyMap._isUnsaved()), '保存した直後の家系図を「変更あり」とする');
       await p.click('[onclick="FamilyMap.autoPopulate()"]'); await p.waitForSelector('.toast-success:has-text("自動配置")'); must(await p.evaluate(() => FamilyMap.data.name) === '本命', '自動配置で、付けた名前が替わる');
       await p.click('[onclick="FamilyMap.saveSnapshot()"]'); await p.click('.btn-confirm-ok'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !FamilyMap._isUnsaved());
       await p.click('[onclick="FamilyMap.showLoadModal()"]'); await p.click('.custom-select-row [aria-label*="本命"]'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !BirdDB.savedFamilyMaps().length);
