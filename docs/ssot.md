@@ -82,6 +82,8 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 出ている計算の条件（親の番号・選び方・相） | ページの URL（`PAGE_QUERY`。`genodata.js`） | 結果の見出し・血縁の知らせ・古い結果の印。サーバーが書いた HTML から読み戻さない |
 | 親子の記録から求めた親の並べ方 | サーバーの答え（`BirdDB.phases`。登録の版ごと） | 相の欄・計算へ送る記録。隠し欄は、送る直前に `prepareFeasibility` が入れる |
 | ブラウザに保存する物の名前と出入口 | `SAVED` と `Disk`（`genodata.js`） | `localStorage`・`sessionStorage` に直に触れない |
+| 画面の見た目 | `style.css`（1つの選択子は、同じ条件の中では1か所） | `index.php`・JS に `<style>` を書かない（血統書とアプリ内 README は、単独で開く別の文書なので自分で持つ） |
+| 1回の計算の上限 | `CALC_SECONDS`（`version.php`） | サーバーの打ち切り（`serverSetup`）・画面の待ち時間（`askServer`） |
 | 入力欄の値・画面の開閉 | その欄・窓。読むのは `fieldValue`・`chosenRadio`・`fieldValues`・`isOpen`（`genodata.js`）だけ | 記録・答え・結果は、画面から読み戻さず、その持ち主から取る |
 | 配合画面で父に選んだ相 | `fatherPhases`（`app.js`。目印は `fatherKey`: 番号と Z の座位の遺伝子型） | ラジオはここから描く。ほかの所から入れるのは `setFatherPhase` だけ |
 | 計画の図に並べる親 | 最終の組の子が持つ `from`（サーバーの `finalParents`） | `BreedingPlanner.convertToFamilyMapFormat` |
@@ -103,7 +105,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 手順 | `.claude/skills/genetics-change/SKILL.md`（CLAUDE.md から名指し・経路表に登録） | 遺伝のデータ・判定を変える作業 |
 | 名指しの照合 | `scripts/route-check`（セッションの開始時・pre-commit・agent-check） | 実在する Skill が CLAUDE.md で名指しされ、経路表 .claude/skill-routes.tsv に登録され、名指しの語が経路でも同じ Skill に一致するか。実在する docs/*.md がどれも CLAUDE.md から名指しされているか |
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
-| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し・JS のファイルの許していない向きは、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
+| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し・JS のファイルの許していない向き・見た目（`style.css`）の二重定義と使われない規則は、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
 | 値をずらす検査 | `scripts/ssot-shift` | 組換え率4つを正本と独立検算の両方で別の値にし、計算と11言語の文がすべてついてくるか。写しの書き方（`3 / 100` など）によらない |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |

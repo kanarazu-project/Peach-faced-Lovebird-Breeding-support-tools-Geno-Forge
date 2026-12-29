@@ -17,7 +17,7 @@ Supports 14 loci with 396 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~32,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 31,879 lines)
+### File List (18 files, 30,663 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 8,230 | Genetics calculation engine (SSOT) |
-| style.css | 2,925 | All styles |
+| style.css | 1,948 | All styles |
 | debug_test.php | 6,840 | Debug test suite |
-| index.php | 1,446 | Main UI + JS constant injection |
-| birds.js | 2,647 | Bird DB + 72 demo specimens |
+| index.php | 1,276 | Main UI + JS constant injection |
+| birds.js | 2,672 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,627 | PathFinder i18n (11 languages) |
 | planner.js | 399 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,487 | Family tree UI + Auto Populate |
+| family.js | 1,406 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,580 | Main application logic |
+| app.js | 1,562 | Main application logic |
 | pedigree.js | 372 | Pedigree chart rendering |
 | guardian.js | 159 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
-| infer.php | 236 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
-| version.php | 23 | App version (single source) |
+| infer.php | 234 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| version.php | 27 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 400 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 403 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 

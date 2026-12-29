@@ -348,7 +348,7 @@ foreach (["Apache" => "/RedirectMatch 404 \"([^\"]+)\"/", "Nginx" => "/location 
     $open = array_filter($dirs, fn($d) => $rule === "" || !preg_match("#" . $rule . "#", "/" . $d . "/x"));
     $check(!$open, "README の {$server} の例が、開発用のフォルダを遮らない: " . implode(" ", $open));
 }
-$check(preg_match("/up to (\\d+) seconds of calculation/", $readme, $x) && preg_match("/ini_set\\(\\x27max_execution_time\\x27, \\x27(\\d+)\\x27\\)/", file_get_contents("infer.php"), $y) && $x[1] === $y[1], "README の計算時間の上限が infer.php と違う");
+$check(preg_match("/up to (\\d+) seconds of calculation/", $readme, $x) && preg_match("/const CALC_SECONDS = (\\d+);/", file_get_contents("version.php"), $y) && $x[1] === $y[1], "README の計算時間の上限が infer.php と違う");
 $check(preg_match("/遺伝のクラスをすべて（(\\d+) 個）/u", (string)file_get_contents("docs/ssot.md"), $x) && (int)$x[1] === preg_match_all("/^(?:final )?class \\w+/m", file_get_contents("genetics.php")), "docs/ssot.md のクラスの数が genetics.php と違う");
 // 19. 危険を伝える言葉: 訳を「安全」に替えても、ほかの検査は気付かない
 $words = [];

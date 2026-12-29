@@ -13,65 +13,6 @@ const FamilyMap = {
     data: null,   // いまの家系図（emptyFamily の形）。このファイルの終わりで、空の家系図を入れる
     targetPosition: null,
 
-    /**
-     * UIに表示する色のキーリスト（よく使う色を厳選）
-     * ラベルはCOLOR_MASTERから動的に取得（SSOT）
-     */
-    UI_COLOR_KEYS: [
-        // グリーン系
-        'green', 'darkgreen', 'olive',
-        // アクア系
-        'aqua', 'aqua_dark', 'aqua_olive',
-        // ターコイズ系
-        'turquoise', 'turquoise_dark',
-        // シーグリーン系
-        'seagreen', 'seagreen_dark',
-        // バイオレット系（ダークグリーンに見える親の正体は、この色の子で決まる）
-        'violet_aqua', 'violet_aqua_dark', 'violet_turquoise', 'violet_turquoise_dark', 'violet_seagreen', 'violet_seagreen_dark', 'violet_green',
-        // INO系
-        'lutino', 'creamino', 'pure_white', 'creamino_seagreen',
-        // パリッド系
-        'pallid_green', 'pallid_aqua', 'pallid_turquoise', 'pallid_seagreen',
-        // シナモン系
-        'cinnamon_green', 'cinnamon_aqua', 'cinnamon_turquoise', 'cinnamon_seagreen',
-        // オパーリン系
-        'opaline_green', 'opaline_aqua', 'opaline_turquoise', 'opaline_seagreen',
-        // ファロー系
-        'fallow_pale_green', 'fallow_pale_aqua',
-        // パイド系
-        'pied_rec_green', 'pied_rec_aqua', 'pied_rec_turquoise', 'pied_rec_seagreen',
-    ],
-
-    get baseColorOptions() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
-
-        // COLOR_MASTERが定義されていない場合のフォールバック
-        if (typeof COLOR_MASTER === 'undefined') {
-            console.warn('[FamilyMap] COLOR_MASTER not defined, using empty options');
-            return [];
-        }
-
-        const options = [];
-        for (const key of this.UI_COLOR_KEYS) {
-            const def = COLOR_MASTER[key];
-            if (!def) {
-                console.warn(`[FamilyMap] Color key "${key}" not found in COLOR_MASTER`);
-                continue;
-            }
-
-            const category = def.category || 'other';
-            options.push({
-                value: key,
-                label: keyToLabel(key),
-                group: CATEGORY_LABELS[category] || category,
-                eye: def.eye,
-                category: category,
-            });
-        }
-
-        return options;
-    },
-
     init() {
         BirdDB.onChange(() => this.recordsChanged());
         BirdDB.on('leave', () => this.leaveMode());
@@ -143,7 +84,7 @@ const FamilyMap = {
     opened(map) {
         return this._eachSlot(map, (b, p) => {
             if (!this._isRef(b)) return b;
-            const record = BirdDB.getBird(b.dbId);
+            const record = BirdDB.recordOf(b.dbId);
             return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {}, fromDB: true };
         });
     },
@@ -413,9 +354,8 @@ const FamilyMap = {
         const map = Object.fromEntries(GenoData.ancestors().map(k => [k, at[k] || this.data[k]]).filter(([, b]) => b));
         const named = k => (BirdDB.isUnknownName(map[k].name) ? '' : BirdDB.nameKey(map[k].name));
         const find = BirdDB.finder(), id = k => map[k].dbId || (named(k) ? find(map[k].name, /dam$/.test(k) ? 'dam' : 'sire') || map[k].name : BirdDB.PLACE + k);   // 雄の欄と雌の欄の同じ名前は、別の番号になる（BirdDB.numbering）
-        const left = BirdDB.leftBirds(), record = i => BirdDB.getBird(i) || left.find(b => b.id === i);   // 登録から消した個体も、残した控えの親で数える
         return Object.keys(map).map(k => {
-            const pedigree = { ...((record(id(k)) || (map[k].dbId && map[k]) || {}).pedigree || {}) };   // 登録にも控えにも無ければ、図に置いたときの写し
+            const pedigree = { ...((BirdDB.recordOf(id(k)) || (map[k].dbId && map[k]) || {}).pedigree || {}) };   // 登録にも控えにも無ければ、図に置いたときの写し
             GenoData.ancestors().filter(up => map[`${k}_${up}`]).sort((a, b) => a.length - b.length).forEach(up => {
                 const now = id(`${k}_${up}`);
                 if (pedigree[up] !== now) Object.keys(pedigree).filter(x => x.startsWith(up + '_')).forEach(x => { delete pedigree[x]; });   // 別の個体に替えた先は、登録の記録では分からない
@@ -828,20 +768,10 @@ const FamilyMap = {
         const modal = document.createElement('div');
         modal.id = 'birdInputModal';
         modal.className = 'modal';
-        const baseColorOptions = this.baseColorOptions;
-        const groups = {};
-        baseColorOptions.forEach(opt => { if (!groups[opt.group]) groups[opt.group] = []; groups[opt.group].push(opt); });
-        let baseColorHTML = '<select name="bird_baseColor" class="form-select" onchange="matchColour(this)">';
-        for (const [groupName, opts] of Object.entries(groups)) {
-            baseColorHTML += `<optgroup label="${groupName}">`;
-            opts.forEach(({ value, label }) => { baseColorHTML += `<option value="${value}">${label}</option>`; });
-            baseColorHTML += '</optgroup>';
-        }
-        baseColorHTML += '</select>';
         modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h3>🐦 ${uiText('bird_input')}</h3><button type="button" class="modal-close" aria-label="${T.close}" onclick="FamilyMap.requestCloseInput()">×</button></div>
             <form onsubmit="FamilyMap.saveBirdInput(event)"><div class="form-grid"><div class="form-group" id="sexFieldContainer"><label>${T.sex}</label><select name="bird_sex" class="form-select" onchange="FamilyMap.updateModalGenotypeOptions()"><option value="male">♂ ${T.male}</option><option value="female">♀ ${T.female}</option></select><div id="sexDisplayOnly" style="display:none;padding:.5rem;background:var(--bg-secondary);border-radius:4px;font-size:1.1rem;"></div></div>
             <div class="form-group"><label>${T.name}</label><input type="text" name="bird_name" class="form-input"></div></div>
-            <h4 class="section-title">👁️ ${T.observed_info}</h4><div class="form-grid"><div class="form-group"><label>${T.base_color_observed}</label>${baseColorHTML}</div><div class="form-group"><label>${T.eye_color}</label><output class="form-input" data-eye-of="bird_baseColor"></output></div></div>
+            <h4 class="section-title">👁️ ${T.observed_info}</h4><div class="form-grid"><div class="form-group"><label>${T.base_color_observed}</label><select name="bird_baseColor" class="form-select" onchange="matchColour(this)">${colourOptions()}</select></div><div class="form-group"><label>${T.eye_color}</label><output class="form-input" data-eye-of="bird_baseColor"></output></div></div>
             <h4 class="section-title">🧬 ${T.genotype_info}</h4><div class="form-grid genotype-grid" id="familyGenotypeFields"></div>
             <div class="btn-group"><button type="submit" class="btn btn-primary">✓ ${T.save}</button><button type="button" class="btn btn-outline" onclick="FamilyMap.requestCloseInput()">${T.cancel}</button></div></form></div>`;
         return modal;
@@ -1425,33 +1355,22 @@ const FamilyMap = {
         return found ? uiText('already_in').replace('{pos}', () => this.getPositionLabel(found)) : null;
     },
 
-    /** 父・母・子がそろっている組 [子の位置, 父の位置, 母の位置]（at は位置 → 個体） */
-    _trios(at) {
-        const children = [...(this.data.offspring || []).map((b, i) => `offspring_${i}`), ...GenoData.ancestors().filter(p => GenoData.ancestors().includes(p + '_sire'))];
-        return children.map(c => [c, ...(c.startsWith('offspring_') ? ['sire', 'dam'] : [c + '_sire', c + '_dam'])]).filter(trio => trio.every(at));
+    /** 子と、父か母が置いてある組 [子, 父, 母] の位置（at は位置 → 個体。居ない親もそのまま入れる） */
+    _trios(at, extra = '') {
+        const young = [...new Set([...(this.data.offspring || []).map((b, i) => `offspring_${i}`), extra])].filter(p => p.startsWith('offspring_'));
+        return [...young.map(c => [c, 'sire', 'dam']), ...GenoData.ancestors().filter(p => GenoData.ancestors().includes(p + '_sire')).map(c => [c, c + '_sire', c + '_dam'])].filter(([c, s, d]) => at(c) && (at(s) || at(d)));
     },
 
-    /** 親子の組が遺伝として成り立つかを genetics.php に聞く。成り立たない組の文の一覧。つながらないときは例外 */
-    async _contradictions(trios, at) {
-        if (!trios.length) return [];
-        // 記録のまま送る。成り立つかどうかは genetics.php（家系推定と同じ観察の読み方）が決める。
-        // 羽色から遺伝子型を補わない: 羽色しか分からない親は、隠れたスプリットを持ちうる
-        const asRecord = (bird, sex) => ({ sex, phenotype: bird.phenotype || {}, genotype: bird.genotype || {}, fromDB: !!bird.fromDB });
-        // 子の欄の子たちは、1羽ずつに加えて、そろって生まれうるかも確かめる
-        const young = trios.map(([c]) => c).filter(c => c.startsWith('offspring_')), brood = young.length > 1 ? [{ sire: asRecord(at('sire'), 'male'), dam: asRecord(at('dam'), 'female'), children: young.map(c => asRecord(at(c), at(c).sex)) }] : [];
-        const answer = await askServer(JSON.stringify({ action: 'checkConsistency', broods: brood,
-            trios: trios.map(([c, s, d]) => ({ sire: asRecord(at(s), 'male'), dam: asRecord(at(d), 'female'), child: asRecord(at(c), at(c).sex) })) }));
-        if (!answer.success) throw new Error(answer.error);
-        const together = (answer.broods[0] || []).length ? [{ possible: false, text: broodText(young.map(c => ({ ...at(c), name: at(c).name || this.getPositionLabel(c) })), { ...at('sire'), name: at('sire').name || T.sire }, { ...at('dam'), name: at('dam').name || T.dam }, answer.broods[0]) }] : [];
-        return [...answer.results.map((r, i) => r.consistent === false && { child: trios[i][0].startsWith('offspring_') ? trios[i][0] : null, possible: r.loci.every(l => (r.nonPenetranceLoci || []).includes(l)), text: `${T.fam_inconsistent}: ${this.getPositionLabel(trios[i][0])}${at(trios[i][0]).name ? ` (${at(trios[i][0]).name})` : ''} – ${(r.loci || []).map(l => locusLabel(l)).join(', ')}`
-            + ((r.nonPenetranceLoci || []).length ? ` (ℹ️ ${T.fam_non_penetrance})` : '') }).filter(Boolean), ...together];
+    /** 位置の組を familyConflicts に聞く。答えの文は、名前の無い個体を位置の名前で呼ぶ */
+    async _contradictions(trios, others, at) {
+        const put = trio => trio.map(p => at(p) && { ...at(p), id: p, name: at(p).name || this.getPositionLabel(p) });
+        return (await familyConflicts(trios.map(put), others.map(put))).map(x => ({ ...x, text: x.child ? `${T.fam_inconsistent}: ${x.text}` : x.text }));
     },
 
     /** これから保存する個体を position に置いたとき、その親とも子とも成り立つか。成り立たなければ { text, possible: 不完全浸透で説明がつく }（親を後から入れても確かめる） */
     async checkGeneticConsistency(position, bird) {
-        const at = p => (p === position ? bird : this._birdAt(p)), trios = this._trios(at);
-        if (position.startsWith('offspring_') && !this._birdAt(position) && at('sire') && at('dam')) trios.push([position, 'sire', 'dam']);
-        try { return (await this._contradictions(trios.filter(t => t.includes(position) || (position.startsWith('offspring_') && t[0].startsWith('offspring_'))), at).then(list => list.filter(x => !x.child || x.child === position || !position.startsWith('offspring_'))))[0] || null; }
+        const at = p => (p === position ? bird : this._birdAt(p)), trios = this._trios(at, position), mine = trios.filter(t => t.includes(position));
+        try { return (await this._contradictions(mine, trios.filter(t => !mine.includes(t)), at))[0] || null; }
         catch (error) {
             console.error('Consistency check API error:', error);
             // つながらないときも記録はできる。ただし、確かめていないことは伝える
@@ -1463,11 +1382,11 @@ const FamilyMap = {
     /** 登録・自動配置・ファイルから入れた親子の矛盾を、家系図の上に出す（記録そのものなので、断らずに知らせる） */
     _conflicts: { key: '[]', texts: [] },   // 最後に確かめた親子の並び（key）と、その答え。描き直すたびに、同じことをサーバーに聞かない
     async showConflicts() {
-        const at = p => this._birdAt(p), trios = this.readOnly ? [] : this._trios(at), key = JSON.stringify(trios.map(t => t.map(p => [at(p).sex, at(p).phenotype, at(p).genotype])));
+        const at = p => this._birdAt(p), trios = this.readOnly ? [] : this._trios(at), key = JSON.stringify(trios.map(t => [t, t.map(p => at(p) && [at(p).name, at(p).sex, at(p).phenotype, at(p).genotype])]));
         const show = () => { const el = document.getElementById('fmapConflicts'); if (el) el.innerHTML = this._conflicts.texts.length ? `<div class="warning-box">${this._conflicts.texts.map(x => `<div>⛔ ${escapeHtml(x)}</div>`).join('')}</div>` : ''; };
         if (key === this._conflicts.key) return show();
         const mine = this._conflicts = { key, texts: [] };
-        try { mine.texts = (await this._contradictions(trios, at)).map(x => x.text); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
+        try { mine.texts = (await this._contradictions(trios, [], at)).map(x => x.text); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
             if (this._conflicts !== mine) return;
             mine.key = '';
             const el = document.getElementById('fmapConflicts');

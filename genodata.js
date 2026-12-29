@@ -146,9 +146,9 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** infer.php に聞いて答えの JSON を返す。つながらない・20秒待っても返らない・JSON でないときは例外 */
+/** infer.php に聞いて答えの JSON を返す。つながらない・サーバーの計算の上限を過ぎても返らない・JSON でないときは例外 */
 const timedOut = () => Object.assign(new Error('no answer in time'), { name: 'TimeoutError' });   // 理由つきの中断を知らないブラウザは、AbortError を投げる
-async function askServer(body, wait = 20000) {
+async function askServer(body, wait = (CALC_SECONDS + 10) * 1000) {   // 10 秒: 届くまでと、混んでいるサーバーの順番待ち
     // 途中で切れた絵文字など（対にならないサロゲート）は PHP が JSON として読めず、1羽のために全羽の問い合わせが失敗する。置き換えて送る
     body = body.replace(/\\(\\|ud[89a-f][0-9a-f]{2})/g, (whole, what) => (what === '\\' ? whole : '\ufffd'));
     let response;
@@ -392,6 +392,9 @@ function fieldValue(id) { return document.getElementById(id)?.value || ''; }
 function chosenRadio(name) { return document.querySelector(`input[name="${name}"]:checked`)?.value || ''; }
 /** 欄の並び { 名前: 値 } */
 function fieldValues(entries) { return Object.fromEntries(entries.map(([name, el]) => [name, el.value])); }
+/** 羽色を選ぶ欄の選択肢: 正本の全色を、色の分類ごとに並べる（登録の画面も家系図の入力も、同じ一覧） */
+const colourOptions = () => Object.entries(COLOR_GROUPED).map(([category, keys]) =>
+    `<optgroup label="${escapeHtml(CATEGORY_LABELS[category] || category)}">${keys.map(key => `<option value="${escapeHtml(key)}">${escapeHtml(keyToLabel(key))}</option>`).join('')}</optgroup>`).join('');
 /** その値を選べる欄か */
 function hasOption(el, value) { return [...el.options].some(o => o.value === value); }
 /** 画面・窓が開いているか。開いている画面（タブ）と、開いている窓（開いた順ではなく、ページの並び） */

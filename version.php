@@ -6,6 +6,8 @@
  */
 const APP_NAME = 'Geno-Forge';
 const APP_VERSION = '8.0';
+/** 1回の計算の上限（秒。PHP の標準と同じ）。サーバーは serverSetup がここで打ち切り、画面（genodata.js の askServer）は、その答えが届くまで待つ */
+const CALC_SECONDS = 30;
 
 /**
  * どのページも最初に呼ぶ、サーバーの設定。エラーはサーバーの記録にだけ書き、文字は UTF-8 で送り、PHP の版を外に見せない。
@@ -13,6 +15,8 @@ const APP_VERSION = '8.0';
  */
 function serverSetup(): void {
     foreach (['display_errors' => '0', 'log_errors' => '1', 'default_charset' => 'UTF-8'] as $key => $value) if (function_exists('ini_set')) ini_set($key, $value);
+    // サーバーの設定が無制限でも、大きな入力1つで計算し続けさせない。短い設定は延ばさない
+    if (function_exists('ini_get') && function_exists('ini_set') && (($limit = (int)ini_get('max_execution_time')) === 0 || $limit > CALC_SECONDS) && PHP_SAPI !== 'cli') ini_set('max_execution_time', (string)CALC_SECONDS);
     if (function_exists('header_remove')) header_remove('X-Powered-By');
 }
 

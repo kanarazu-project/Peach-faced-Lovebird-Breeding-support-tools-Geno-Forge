@@ -294,9 +294,7 @@ async function requestCloseBirdForm() {
 /** 羽色（見た目）の欄。色の分類ごとに並べる。眼の色とダーク因子は、羽色と遺伝子型から決まるので欄を分けない */
 function fillColourField() {
     const el = document.getElementById('birdColor');
-    if (!el || el.options.length > 1 || typeof COLOR_GROUPED === 'undefined') return;
-    el.innerHTML = `<option value="">${uiText('reg_color_from_genotype')}</option>` + Object.entries(COLOR_GROUPED).map(([category, keys]) =>
-        `<optgroup label="${escapeHtml(CATEGORY_LABELS[category] || category)}">${keys.map(key => `<option value="${escapeHtml(key)}">${escapeHtml(keyToLabel(key))}</option>`).join('')}</optgroup>`).join('');
+    if (el && el.options.length <= 1) el.innerHTML = `<option value="">${uiText('reg_color_from_genotype')}</option>` + colourOptions();
 }
 
 /** 選択肢・祖先の欄に出す個体の名前とコード */
@@ -712,33 +710,17 @@ async function recordConflicts(bird) {
     return before && key(before) === key(bird) ? [] : trioConflicts(triosOf(bird));
 }
 
-/** 個体 bird が子か親である、[子, 父, 母] の組 */
+/** 個体 bird が子か親である、[子, 父, 母] の組（個体は BirdDB.mapBird の形。登録に無い親は null）。bird は、これから保存する内容で見る */
 function triosOf(bird) {
-    const at = id => (id && id === bird.id ? bird : id ? BirdDB.getBird(id) : null);
-    return [bird, ...(bird.id ? BirdDB.getOffspring(bird.id) : [])].map(c => [c, at(c.sire?.id || c.pedigree?.sire), at(c.dam?.id || c.pedigree?.dam)]).filter(([, s, d]) => s || d);
+    const at = id => (id && id === bird.id ? bird : id ? BirdDB.getBird(id) : null), put = b => b && { ...BirdDB.mapBird(b), code: b.code };
+    return [bird, ...(bird.id ? BirdDB.getOffspring(bird.id) : [])].map(c => [c, at(c.sire?.id || c.pedigree?.sire), at(c.dam?.id || c.pedigree?.dam)].map(put)).filter(([, s, d]) => s || d);
 }
 
-/** [子, 父, 母] の組のうち、遺伝として成り立たないもの。文の一覧（同じ組は1度だけ聞く） */
+/** [子, 父, 母] の組のうち、遺伝として成り立たないもの。文の一覧（同じ子の組は1度だけ聞く。登録済みのきょうだいも合わせて見る） */
 async function trioConflicts(all) {
-    const trios = [...new Map(all.map(x => [x.map(b => b?.id || '').join(' '), x])).values()], record = (b, sex) => ({ sex: b?.sex || sex, phenotype: b?.observed || {}, genotype: b?.genotype || {}, fromDB: !!b });
-    const out = [], size = GenoData.data().maxOffspring;
-    // 同じ父母の子たち（これから保存する個体は、保存する内容で見る）
-    const saving = new Map(trios.map(([c]) => [c.id || '', c])), broods = [...new Map(trios.filter(([, s, d]) => s && d).map(([, s, d]) => [`${s.id} ${d.id}`, [s, d]])).entries()].map(([key, [s, d]]) => {
-        const mine = trios.filter(([, x, y]) => x && y && `${x.id} ${y.id}` === key).map(([c]) => c), own = new Set(mine);
-        const rest = s.id && d.id ? BirdDB.getOffspring(s.id).filter(b => !saving.has(b.id) && (b.sire?.id || b.pedigree?.sire) === s.id && (b.dam?.id || b.pedigree?.dam) === d.id) : [];
-        return { s, d, children: [...own, ...rest].slice(0, size) };
-    }).filter(b => b.children.length > 1);
-    for (let i = 0; i < trios.length; i += size) {
-        const part = trios.slice(i, i + size), answer = await askServer(JSON.stringify({ action: 'checkConsistency', trios: part.map(([c, s, d]) => ({ sire: record(s, 'male'), dam: record(d, 'female'), child: record(c, 'unknown') })) }));
-        if (!answer.success) throw new Error(answer.error);
-        answer.results.forEach((r, j) => { if (r.consistent === false) out.push(`⛔ ${part[j].filter(Boolean).map(birdTag).reduce((c, p, k) => (k === 1 ? `${c} ← ${p}` : `${c} × ${p}`))}: ${(r.loci || []).map(l => locusLabel(l)).join(', ')}${(r.nonPenetranceLoci || []).length ? ` (ℹ️ ${uiText('fam_non_penetrance')})` : ''}`); });
-    }
-    for (let i = 0; i < broods.length; i += size) {
-        const part = broods.slice(i, i + size), answer = await askServer(JSON.stringify({ action: 'checkConsistency', trios: [], broods: part.map(b => ({ sire: record(b.s, 'male'), dam: record(b.d, 'female'), children: b.children.map(c => record(c, 'unknown')) })) }));
-        if (!answer.success) throw new Error(answer.error);
-        answer.broods.forEach((loci, j) => { if (loci.length) out.push('⛔ ' + broodText(part[j].children, part[j].s, part[j].d, loci)); });
-    }
-    return out;
+    const trios = [...new Map(all.map(x => [x[0].id || '', x])).values()], asked = new Set(trios.map(([c]) => c.id));
+    const others = trios.filter(([, s, d]) => s?.id && d?.id).flatMap(([, s, d]) => BirdDB.getOffspring(s.id).filter(b => !asked.has(b.id) && b.pedigree?.sire === s.id && b.pedigree?.dam === d.id).map(b => [BirdDB.mapBird(b), s, d]));
+    return (await familyConflicts(trios, others)).map(x => '⛔ ' + x.text);
 }
 
 /** 一覧に出ているが、もう登録に無い個体（別のタブで消した）を押したとき */

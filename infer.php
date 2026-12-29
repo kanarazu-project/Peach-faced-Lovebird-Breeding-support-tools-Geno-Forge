@@ -11,8 +11,6 @@ serverSetup();   // エラーはサーバーの記録にだけ書く（内部の
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');   // 答えの中の入力を、HTML として読ませない
-// 1回の計算は 30 秒まで（PHP の標準と同じ）。サーバーの設定が無制限でも、大きな入力1つで計算し続けさせない。短い設定は延ばさない
-if (function_exists('ini_get') && function_exists('ini_set') && (($limit = (int)ini_get('max_execution_time')) === 0 || $limit > 30)) ini_set('max_execution_time', '30');
 // 時間かメモリの上限で打ち切られたら、その理由を答える（黙って終わると、画面は「つながらない」と区別できない）
 register_shutdown_function(function () {
     if (!preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') || headers_sent()) return;

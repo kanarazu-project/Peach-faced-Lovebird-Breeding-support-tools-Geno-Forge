@@ -1,31 +1,14 @@
 /**
+ * 画面の見た目（ここだけに書く。index.php・JS には <style> を書かない）。1つの選択子は、同じ条件の中では1か所にだけ書く（scripts/ssot-structure が見る）。
+ * 幅・印刷・触る画面などの条件つきの規則は、ファイルの終わりにまとめる
+ *
  * @license CC BY-NC-SA 4.0
  * Commercial use requires consultation.
  * NPO/Educational use welcome.
- * 
+ *
  * 「制度は責任を放棄した。制度外がそれを果たす。」
  * 制度外文明・かならづプロジェクト
- *
- * Agapornis Geno-Forge v6.8
- * Professional UI Design System
- * 
- * Design Philosophy: Glassmorphism + Neon Accents
- * Target: Mobile-first, Touch-friendly, Accessible
- * 
- * v6.7.4 変更点:
- * - 事実モード/倫理計画モード切替UI
- * - 近親交配警告スタイル強化
- * - BreedingValidator連携UI
- * - 遺伝推定ボタン制御スタイル
- * 
- * v5.15 → v6.7.3 変更点:
- * - バージョン表記更新
- * - 32色対応カラーパレット追加
- * - aqua系カラー変数追加
- * - creamino/pure_white用カラー追加
- * 
  */
- 
 
 /* ========================================
    DESIGN TOKENS
@@ -33,24 +16,19 @@
 :root {
     /* Color Palette */
     --bg-void: #050810;
-    --bg-deep: #0a0f18;
     --bg-base: #0f1520;
     --bg-surface: #151c28;
     --bg-elevated: #1a2332;
     --bg-glass: rgba(21, 28, 40, 0.85);
     --bg-glass-light: rgba(255, 255, 255, 0.03);
-    
+
     /* Accent Colors */
     --cyan-glow: #00e5ff;
-    --cyan-dim: #00b8d4;
     --teal-glow: #00ffc8;
-    --teal-dim: #00c896;
     --pink-glow: #ff4081;
-    --violet-glow: #b388ff;
     --gold-glow: #ffd740;
     --danger-glow: #ff5252;
     --warning-glow: #ffab40;
-    --success-glow: #69f0ae;
 
     /* 画面の部品が使う名前（以前は定義が無く、フォーカスの枠や、選んだ推定対象の色が出なかった） */
     --accent-cyan: var(--cyan-glow);
@@ -62,72 +40,38 @@
     --bg-tertiary: #1e2a3a;
     --bg-card: var(--bg-surface);
     --border-color: #34465a;
-    --success: var(--success-glow);
-    --warning: var(--warning-glow);
-    
+
     /* v6.7.4: モード関連カラー */
     --fact-mode-color: #8b5cf6;
     --fact-mode-bg: rgba(139, 92, 246, 0.15);
     --plan-mode-color: #10b981;
     --plan-mode-bg: rgba(16, 185, 129, 0.15);
-    
+
     /* v6.7.3: 32色対応 Phenotype Colors */
     /* グリーン系（野生型） */
-    --pheno-green: #4caf50;
-    --pheno-darkgreen: #2e7d32;
-    --pheno-olive: #6b8e23;
-    
+
     /* アクア系（旧ブルー系） */
-    --pheno-aqua: #00bcd4;
-    --pheno-aqua-dark: #0097a7;
-    --pheno-aqua-dd: #006064;
-    
+
     /* ターコイズ系 */
-    --pheno-turquoise: #1de9b6;
-    --pheno-turquoise-dark: #00bfa5;
-    --pheno-seagreen: #20b2aa;
-    --pheno-seagreen-dark: #2f8f7e;
-    
+
     /* INO系（赤目） */
-    --pheno-lutino: #ffeb3b;
-    --pheno-creamino: #fff8e1;
-    --pheno-pure-white: #ffffff;
-    --pheno-creamino-seagreen: #e0f2f1;
-    
+
     /* パリッド系（黒目・淡色） */
-    --pheno-pallid: #c8e6c9;
-    --pheno-pallid-aqua: #b2ebf2;
-    --pheno-pallid-turquoise: #a7ffeb;
-    --pheno-pallid-seagreen: #b2dfdb;
-    
+
     /* シナモン系（茶色メラニン） */
-    --pheno-cinnamon: #8d6e63;
-    --pheno-cinnamon-aqua: #7bb3bf;
-    --pheno-cinnamon-turquoise: #80cbc4;
-    --pheno-cinnamon-seagreen: #78a89a;
-    
+
     /* オパーリン系 */
-    --pheno-opaline: #81c784;
-    --pheno-opaline-aqua: #4dd0e1;
-    --pheno-opaline-turquoise: #64ffda;
-    --pheno-opaline-seagreen: #80cbc4;
-    
+
     /* フォロー系（赤目） */
-    --pheno-fallow: #d4e157;
-    --pheno-fallow-aqua: #aed581;
-    
+
     /* パイド系 */
-    --pheno-pied: #7cb342;
-    --pheno-pied-aqua: #26c6da;
-    --pheno-pied-turquoise: #00e5ff;
-    --pheno-pied-seagreen: #4db6ac;
-    
+
     /* Text - ALL BRIGHT */
     --text-bright: #ffffff;
     --text-primary: #f0f4fa;
     --text-secondary: #d0dae8;
     --text-muted: #a8b8cc;
-    
+
     /* Borders & Shadows */
     --border-subtle: rgba(0, 229, 255, 0.2);
     --border-default: rgba(0, 229, 255, 0.35);
@@ -135,12 +79,10 @@
     --shadow-glow: 0 0 40px rgba(0, 229, 255, 0.15);
     --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
     --shadow-button: 0 4px 20px rgba(0, 229, 255, 0.3);
-    
+
     /* Gradients */
     --gradient-neon: linear-gradient(135deg, var(--cyan-glow), var(--teal-glow));
-    --gradient-pink: linear-gradient(135deg, var(--pink-glow), var(--violet-glow));
-    --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
-    
+
     /* Spacing */
     --space-xs: 0.25rem;
     --space-sm: 0.5rem;
@@ -148,19 +90,18 @@
     --space-lg: 1.5rem;
     --space-xl: 2rem;
     --space-2xl: 3rem;
-    
+
     /* Radius */
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-full: 9999px;
-    
+
     /* Transitions */
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     --duration-fast: 0.15s;
     --duration-normal: 0.25s;
-    --duration-slow: 0.4s;
 }
 
 /* ========================================
@@ -196,7 +137,7 @@ body {
 .bg-grid {
     position: fixed;
     inset: 0;
-    background-image: 
+    background-image:
         linear-gradient(rgba(0, 229, 255, 0.02) 1px, transparent 1px),
         linear-gradient(90deg, rgba(0, 229, 255, 0.02) 1px, transparent 1px);
     background-size: 40px 40px;
@@ -248,46 +189,7 @@ body {
     padding: var(--space-lg);
 }
 
-/* ========================================
-   HEADER
-   ======================================== */
-header {
-    text-align: center;
-    padding: var(--space-xl) 0 var(--space-2xl);
-    padding-top: 5rem;
-    margin-bottom: var(--space-xl);
-    position: relative;
-}
-
 /* 言語切替バー - 左上固定 */
-.lang-switch {
-    position: absolute;
-    top: 1rem;
-    left: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    background: var(--bg-surface);
-    border-radius: var(--radius-md);
-    padding: 4px;
-    border: 1px solid var(--border-subtle);
-    z-index: 10;
-}
-
-.lang-switch a {
-    padding: 0.4rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    text-decoration: none;
-    border-radius: var(--radius-sm);
-    transition: all var(--duration-fast) var(--ease-out);
-}
-
-.lang-switch a.active {
-    background: var(--gradient-neon);
-    color: var(--bg-void);
-}
 
 .lang-switch a:hover:not(.active) {
     color: var(--text-bright);
@@ -366,23 +268,6 @@ header {
     border-color: var(--border-active);
     transform: translateY(-2px);
     box-shadow: var(--shadow-glow);
-}
-
-/* アクティブ状態 - グラデーション塗りつぶし */
-.guide-item strong {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--text-bright);
-    margin-bottom: var(--space-sm);
-}
-
-.guide-item p {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-    line-height: 1.5;
 }
 
 /* ========================================
@@ -467,20 +352,6 @@ header {
 .card-subtitle {
     font-size: 0.85rem;
     color: var(--text-secondary);
-}
-
-/* ========================================
-   HEADER ACTIONS (Bird DB Toolbar)
-   ======================================== */
-.header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-    margin-bottom: var(--space-lg);
-    padding: var(--space-md);
-    background: var(--bg-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
 }
 
 /* ========================================
@@ -651,65 +522,6 @@ form .btn-primary:last-child {
 }
 
 /* ========================================
-   DROPDOWN
-   ======================================== */
-.dropdown {
-    position: relative;
-    display: inline-block;
-}
-
-.dropdown-toggle::after {
-    content: '';
-    margin-left: var(--space-xs);
-}
-
-.dropdown-menu {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    min-width: 200px;
-    margin-top: var(--space-xs);
-    padding: var(--space-sm);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-card);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-10px);
-    transition: all var(--duration-fast) var(--ease-out);
-    z-index: 100;
-}
-
-.dropdown:hover .dropdown-menu,
-.dropdown:focus-within .dropdown-menu {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-}
-
-.dropdown-menu button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    width: 100%;
-    padding: 0.7rem var(--space-md);
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-sm);
-    font-family: inherit;
-    font-size: 0.85rem;
-    color: var(--text-primary);
-    text-align: left;
-    cursor: pointer;
-    transition: background var(--duration-fast);
-}
-
-.dropdown-menu button:hover {
-    background: var(--bg-glass-light);
-}
-
-/* ========================================
    FORM ELEMENTS
    ======================================== */
 .form-grid {
@@ -779,30 +591,6 @@ textarea {
     min-height: 80px;
 }
 
-.section-title {
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--cyan-glow);
-    margin: var(--space-lg) 0 var(--space-md);
-    padding-bottom: var(--space-sm);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-/* ========================================
-   SEARCH BAR
-   ======================================== */
-.search-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-    margin-bottom: var(--space-lg);
-}
-
-.search-bar input[type="text"] {
-    flex: 1;
-    min-width: 200px;
-}
-
 .search-bar select {
     min-width: 120px;
 }
@@ -846,49 +634,9 @@ textarea {
 /* ========================================
    BIRD LIST
    ======================================== */
-.bird-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-}
-
-.bird-card {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: var(--space-md);
-    padding: var(--space-md) var(--space-lg);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    transition: all var(--duration-fast) var(--ease-out);
-}
-
-.bird-card:hover {
-    border-color: var(--border-active);
-    background: var(--bg-elevated);
-}
-
-.bird-avatar {
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-    background: var(--bg-glass-light);
-    border-radius: var(--radius-md);
-}
 
 .bird-info {
     min-width: 0;
-}
-
-.bird-name {
-    overflow-wrap: anywhere;
-    font-weight: 700;
-    color: var(--text-bright);
-    margin-bottom: 2px;
 }
 
 .bird-code {
@@ -912,7 +660,7 @@ textarea {
 }
 
 /* 空白の無い長い名前・系統名がカードや枠をはみ出さないように */
-.bird-meta, .child-card, .slot-card, .current-map-badge, .pairing-header, .pairing-recommendation, .info-value { overflow-wrap: anywhere; min-width: 0; }
+.bird-meta, .child-card, .current-map-badge, .pairing-header, .pairing-recommendation, .info-value { overflow-wrap: anywhere; min-width: 0; }
 .custom-select-row { display: flex; gap: .25rem; align-items: flex-start; }
 .custom-select-row[hidden] { display: none; }
 
@@ -972,38 +720,6 @@ textarea {
 }
 
 /* ========================================
-   DIFFICULTY BADGES
-   ======================================== */
-.difficulty-badge {
-    padding: 0.4rem 1rem;
-    border-radius: var(--radius-full);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.difficulty-low {
-    background: rgba(105, 240, 174, 0.15);
-    color: var(--success-glow);
-}
-
-.difficulty-mid {
-    background: rgba(255, 171, 64, 0.15);
-    color: var(--warning-glow);
-}
-
-.difficulty-high {
-    background: rgba(255, 82, 82, 0.15);
-    color: var(--danger-glow);
-}
-
-.difficulty-extreme {
-    background: rgba(179, 136, 255, 0.15);
-    color: var(--violet-glow);
-}
-
-/* ========================================
    WARNING BOXES
    ======================================== */
 .warning-box {
@@ -1016,51 +732,6 @@ textarea {
     font-size: 0.85rem;
 }
 
-/* ========================================
-   HEALTH ALERTS
-   ======================================== */
-.health-alerts {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-    margin: var(--space-lg) 0;
-}
-
-.health-alert {
-    padding: var(--space-md) var(--space-lg);
-    border-radius: var(--radius-md);
-    border-left: 4px solid;
-}
-
-.health-alert .alert-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    margin-bottom: var(--space-xs);
-}
-
-.health-alert .alert-icon { font-size: 1.2rem; }
-.health-alert .alert-title { font-weight: 700; font-size: 0.9rem; }
-.health-alert .alert-detail { font-size: 0.85rem; opacity: 0.9; padding-left: 1.8rem; }
-
-.health-block {
-    background: rgba(255, 82, 82, 0.12);
-    border-color: var(--danger-glow);
-    color: #fca5a5;
-}
-
-.health-warning {
-    background: rgba(255, 171, 64, 0.12);
-    border-color: var(--warning-glow);
-    color: #fcd34d;
-}
-
-.health-safe {
-    background: rgba(105, 240, 174, 0.12);
-    border-color: var(--success-glow);
-    color: #a7f3d0;
-}
-
 /* Health Recommendations */
 .health-recommendations {
     background: var(--bg-surface);
@@ -1068,29 +739,8 @@ textarea {
     padding: var(--space-lg);
 }
 
-.health-recommendations ul {
-    list-style: none;
-}
-
-.health-recommendations li {
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-md) 0;
-    border-bottom: 1px solid var(--border-subtle);
-}
-
 .health-recommendations li:last-child {
     border-bottom: none;
-}
-
-.health-recommendations strong {
-    color: var(--text-bright);
-    margin-bottom: var(--space-xs);
-}
-
-.rec-detail {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
 }
 
 .urgency-critical strong { color: var(--danger-glow); }
@@ -1098,123 +748,8 @@ textarea {
 .urgency-moderate strong { color: var(--gold-glow); }
 
 /* ========================================
-   BREEDING PATH FLOWCHART
-   ======================================== */
-.flowchart {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-}
-
-.generation-step {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: var(--space-lg);
-}
-
-.step-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    margin-bottom: var(--space-md);
-}
-
-.step-number {
-    width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--gradient-neon);
-    border-radius: var(--radius-full);
-    font-family: 'Orbitron', monospace;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--bg-void);
-}
-
-.step-title {
-    font-weight: 700;
-    color: var(--text-bright);
-}
-
-.step-content {
-    padding-left: calc(36px + var(--space-md));
-}
-
-.breeding-pair {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    flex-wrap: wrap;
-    margin-bottom: var(--space-sm);
-}
-
-.parent-badge {
-    padding: 0.5rem 1rem;
-    background: var(--bg-surface);
-    border-radius: var(--radius-sm);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.8rem;
-}
-
-.parent-badge.male {
-    border-left: 3px solid var(--cyan-glow);
-}
-
-.parent-badge.female {
-    border-left: 3px solid var(--pink-glow);
-}
-
-.cross-symbol {
-    font-size: 1.1rem;
-    color: var(--text-secondary);
-}
-
-.result-text {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-}
-
-.result-text strong {
-    color: var(--teal-glow);
-}
-
-.arrow-connector {
-    text-align: center;
-    color: var(--text-secondary);
-    font-size: 1.5rem;
-    padding: var(--space-xs) 0;
-}
-
-/* ========================================
    OFFSPRING GRID
    ======================================== */
-.offspring-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: var(--space-md);
-}
-
-.offspring-card {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: var(--space-lg);
-    transition: all var(--duration-fast) var(--ease-out);
-}
-
-.offspring-card:hover {
-    border-color: var(--border-active);
-}
-
-.offspring-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-md);
-}
 
 .probability {
     font-family: 'Orbitron', monospace;
@@ -1244,63 +779,6 @@ textarea {
 }
 
 /* ========================================
-   ESTIMATE GRID
-   ======================================== */
-.estimate-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: var(--space-md);
-}
-
-.ref-card {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-md);
-    padding: var(--space-lg);
-    border: 1px solid var(--border-subtle);
-}
-
-.ref-card h4 {
-    font-family: 'Orbitron', monospace;
-    font-size: 0.8rem;
-    color: var(--cyan-glow);
-    margin-bottom: var(--space-sm);
-}
-
-.genotype-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.9rem;
-    color: var(--text-primary);
-}
-
-/* ========================================
-   STATS ROW
-   ======================================== */
-.stats-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-top: var(--space-lg);
-    padding-top: var(--space-lg);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.stat-item {
-    flex: 1;
-    min-width: 100px;
-    text-align: center;
-    padding: var(--space-md);
-    background: var(--bg-elevated);
-    border-radius: var(--radius-md);
-}
-
-.stat-value {
-    font-family: 'Orbitron', monospace;
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--teal-glow);
-}
-
-/* ========================================
    EMPTY STATE
    ======================================== */
 .empty-state {
@@ -1323,60 +801,11 @@ textarea {
 }
 
 /* ========================================
-   NOTES BOX
-   ======================================== */
-.notes-box {
-    margin-top: var(--space-lg);
-    padding: var(--space-lg);
-    background: rgba(0, 229, 255, 0.08);
-    border: 1px solid var(--cyan-dim);
-    border-radius: var(--radius-md);
-}
-
-.notes-box h4 {
-    color: var(--cyan-glow);
-    margin-bottom: var(--space-sm);
-    font-size: 0.9rem;
-}
-
-.notes-box ul {
-    padding-left: var(--space-lg);
-    color: var(--text-secondary);
-}
-
-.notes-box li {
-    margin-bottom: var(--space-xs);
-}
-
-/* ========================================
    MODAL
    ======================================== */
-.modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(8px);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-md);
-}
 
-.modal.show,
-.modal.active {
+.modal.show {
     display: flex;
-}
-
-.modal-content {
-    background: var(--bg-deep);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-    padding: var(--space-xl);
-    max-width: 600px;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
 }
 
 /* 血統書: 枠の中だけを動かし、世代の選択と印刷のボタンはいつも見えるようにする */
@@ -1387,36 +816,6 @@ textarea {
 
 .modal-large {
     max-width: 900px;
-}
-
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-lg);
-    padding-bottom: var(--space-md);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.modal-header h3 {
-    font-family: 'Orbitron', monospace;
-    font-size: 1.1rem;
-    color: var(--teal-glow);
-}
-
-.modal-close {
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    font-size: 1.8rem;
-    cursor: pointer;
-    line-height: 1;
-    padding: var(--space-xs);
-    transition: color var(--duration-fast);
-}
-
-.modal-close:hover {
-    color: var(--text-bright);
 }
 
 /* ========================================
@@ -1434,21 +833,6 @@ textarea {
 
 .inbreeding-warning:empty {
     display: none !important;
-}
-
-.db-link-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: var(--space-lg);
-    margin-bottom: var(--space-lg);
-}
-
-.db-select-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-md);
-    margin-top: var(--space-md);
 }
 
 /* ========================================
@@ -1531,39 +915,13 @@ footer p {
     color: var(--text-secondary);
 }
 
-.footer-credits {
-    cursor: pointer;
-}
-
-.footer-credits summary {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-    list-style: none;
-    transition: color 0.2s;
-}
-
 .footer-credits summary::-webkit-details-marker {
     display: none;
-}
-
-.footer-credits summary:hover {
-    color: var(--text-primary);
 }
 
 .footer-credits[open] summary {
     margin-bottom: var(--space-lg);
     color: var(--text-secondary);
-}
-
-.credits-content {
-    max-width: 500px;
-    margin: 0 auto;
-    text-align: left;
-    padding: var(--space-lg);
-    background: var(--bg-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
-    animation: creditsReveal 0.3s ease;
 }
 
 .simple-credits p {
@@ -1579,132 +937,19 @@ footer p {
 }
 
 /* ========================================
-   RESPONSIVE
-   ======================================== */
-@media (max-width: 768px) {
-    :root {
-        font-size: 15px;
-    }
-    
-    #app-container {
-        padding: var(--space-md);
-    }
-    
-    .lang-switch {
-        top: 0.5rem;
-        left: 0.5rem;
-    }
-    
-    header {
-        padding: var(--space-lg) 0;
-        padding-top: 3rem;
-    }
-    
-    .guide-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .form-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .db-select-row {
-        grid-template-columns: 1fr;
-    }
-    
-    .header-actions {
-        flex-direction: column;
-    }
-    
-    .header-actions .btn {
-        width: 100%;
-    }
-    
-    .offspring-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .btn-group {
-        flex-direction: column;
-    }
-    
-    .btn-group .btn {
-        width: 100%;
-    }
-    
-    .modal-content {
-        padding: var(--space-lg);
-    }
-    
-    .bird-card {
-        grid-template-columns: 1fr;
-        gap: var(--space-sm);
-    }
-    
-    .bird-avatar {
-        display: none;
-    }
-    
-    .bird-actions {
-        justify-content: flex-start;
-    }
-    
-    #toasts {
-        left: var(--space-md);
-        right: var(--space-md);
-        align-items: stretch;
-    }
-}
-
-/* ========================================
    UTILITIES
    ======================================== */
 .mono {
     font-family: 'JetBrains Mono', monospace;
 }
 
-.text-center {
-    text-align: center;
-}
-
-.text-muted {
-    color: var(--text-secondary);
-}
-
-.mt-lg {
-    margin-top: var(--space-lg);
-}
-
-.mb-lg {
-    margin-bottom: var(--space-lg);
-}
-
-/* ========================================
-   PEDIGREE CHART - PRO LAYOUT
-   ======================================== */
-.family-map-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-bottom: var(--space-xl);
-    padding-bottom: var(--space-lg);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.family-map-header h2 {
-    margin: 0;
-    font-size: 1.5rem;
-    color: var(--text-bright);
-}
-
-/* Tree Lines */
-
 /* ========================================
    BIRD CARD (Family Map)
    ======================================== */
 .bird-card {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-md);
     background: var(--bg-surface);
     border: 2px dashed var(--border-default);
     border-radius: var(--radius-lg);
@@ -1716,11 +961,7 @@ footer p {
     transition: all 0.2s ease;
 }
 
-.bird-card:hover {
-    border-color: var(--accent-cyan);
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 229, 255, 0.2);
-}
+.bird-card:hover { background: var(--bg-elevated); border-color: var(--accent-cyan); transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0, 229, 255, 0.2); }
 
 .bird-card.filled {
     border-style: solid;
@@ -1823,11 +1064,6 @@ footer p {
     color: var(--text-bright);
 }
 
-.bird-name {
-    font-size: 0.8rem;
-    color: var(--accent-cyan);
-}
-
 /* Target Selection Button */
 .target-select-btn {
     width: 100%;
@@ -1848,7 +1084,7 @@ footer p {
     transform: scale(1.02);
 }
 
-.target-select-btn.active, .child-target-btn.active {
+.target-select-btn.active {
     background: #c2185b;
     color: white;
     box-shadow: 0 0 15px rgba(255, 0, 128, 0.5);
@@ -1858,25 +1094,6 @@ footer p {
 @keyframes pulse-pink {
     0%, 100% { box-shadow: 0 0 15px rgba(255, 0, 128, 0.5); }
     50% { box-shadow: 0 0 25px rgba(255, 0, 128, 0.8); }
-}
-
-/* ========================================
-   v6.7.4: FAMILY MODE TOGGLE
-   事実モード / 倫理計画モード切替
-   ======================================== */
-.family-mode-toggle {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-xs);
-    margin: var(--space-md) 0;
-}
-
-.family-mode-toggle .fmap-btn {
-    min-width: 200px;
-    font-size: 1rem;
-    padding: var(--space-md) var(--space-lg);
-    transition: all 0.3s var(--ease-out);
 }
 
 /* 事実モードボタン */
@@ -1953,33 +1170,6 @@ footer p {
     margin-top: var(--space-sm);
 }
 
-/* ========================================
-   v7.3.18: READONLY MODE INDICATOR
-   Planner出力からの閲覧モード
-   ======================================== */
-.readonly-indicator {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-sm);
-}
-
-.readonly-badge {
-    display: inline-block;
-    padding: var(--space-sm) var(--space-lg);
-    background: rgba(59, 130, 246, 0.15);
-    border: 2px solid #3b82f6;
-    border-radius: var(--radius-lg);
-    color: #60a5fa;
-    font-size: 1rem;
-    font-weight: 600;
-}
-
-.fmap-btn-sm {
-    padding: var(--space-xs) var(--space-md);
-    font-size: 0.85rem;
-}
-
 .bird-card.readonly .card-header,
 .bird-card.readonly .card-body,
 .child-card.readonly .child-header,
@@ -2050,159 +1240,9 @@ footer p {
     color: var(--warning-glow);
 }
 
-/* ========================================
-   v6.7.4: INBREEDING ANALYSIS ENHANCED
-   近交分析結果の強化表示
-   ======================================== */
-.inbreeding-alert {
-    padding: var(--space-lg);
-    border-radius: var(--radius-lg);
-    border-left: 4px solid;
-    margin: var(--space-lg) 0;
-}
-
-.inbreeding-alert.risk-safe {
-    background: rgba(16, 185, 129, 0.1);
-    border-color: var(--success-glow);
-}
-
-.inbreeding-alert.risk-low {
-    background: rgba(0, 200, 100, 0.1);
-    border-color: #00c864;
-}
-
-.inbreeding-alert.risk-moderate {
-    background: rgba(255, 200, 0, 0.12);
-    border-color: #ffc800;
-}
-
-.inbreeding-alert.risk-high {
-    background: rgba(255, 100, 0, 0.15);
-    border-color: #ff6400;
-    animation: pulse-warn 2s infinite;
-}
-
-.inbreeding-alert.risk-critical {
-    background: rgba(255, 0, 50, 0.2);
-    border-color: #ff0032;
-    animation: pulse-warn 1s infinite;
-}
-
 @keyframes pulse-warn {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.8; }
-}
-
-.inbreeding-alert h4 {
-    margin: 0 0 var(--space-sm);
-    font-size: 1rem;
-    color: var(--text-bright);
-}
-
-.inbreeding-alert .coef {
-    font-family: 'Orbitron', monospace;
-    font-size: 1.3rem;
-    color: var(--cyan-glow);
-    margin-bottom: var(--space-sm);
-}
-
-.inbreeding-alert .risk {
-    font-weight: 700;
-    margin-bottom: var(--space-sm);
-}
-
-.inbreeding-alert .mode-note {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    padding: var(--space-sm);
-    background: rgba(0, 0, 0, 0.2);
-    border-radius: var(--radius-sm);
-    margin: var(--space-sm) 0;
-}
-
-.inbreeding-alert .crossings {
-    margin-top: var(--space-md);
-    font-size: 0.85rem;
-}
-
-.inbreeding-alert .crossings ul {
-    margin: var(--space-sm) 0 0 var(--space-lg);
-    padding: 0;
-}
-
-.inbreeding-alert .crossings li {
-    margin: var(--space-xs) 0;
-}
-
-/* ========================================
-   v6.7.4: PLANNER INBREEDING FILTER
-   交配計画画面の近親交配フィルタ
-   ======================================== */
-.inbreeding-filter {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    padding: var(--space-md);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--space-lg);
-}
-
-.inbreeding-filter label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    cursor: pointer;
-}
-
-.inbreeding-filter input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--plan-mode-color);
-}
-
-.inbreeding-filter .filter-hint {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-}
-
-/* ========================================
-   v6.7.4: CANDIDATE INBREEDING BADGE
-   候補リストの近交係数バッジ
-   ======================================== */
-.inbreeding-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--radius-full);
-    font-size: 0.7rem;
-    font-weight: 600;
-    font-family: 'JetBrains Mono', monospace;
-}
-
-.inbreeding-badge.safe {
-    background: rgba(16, 185, 129, 0.2);
-    color: var(--success-glow);
-}
-
-.inbreeding-badge.warning {
-    background: rgba(255, 171, 64, 0.2);
-    color: var(--warning-glow);
-}
-
-.inbreeding-badge.danger {
-    background: rgba(255, 82, 82, 0.2);
-    color: var(--danger-glow);
-}
-
-.inbreeding-badge.blocked {
-    background: rgba(255, 0, 50, 0.2);
-    color: #ff4757;
-    text-decoration: line-through;
 }
 
 /* ========================================
@@ -2240,15 +1280,6 @@ footer p {
     margin-bottom: var(--space-xs);
 }
 
-.child-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-}
-
 .child-body .sex-icon {
     font-size: 1.4rem;
 }
@@ -2279,11 +1310,7 @@ footer p {
     background: rgba(255, 0, 128, 0.3);
 }
 
-.child-target-btn.active {
-    background: var(--accent-pink);
-    color: white;
-    box-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
-}
+.child-target-btn.active { animation: pulse-pink 1.5s infinite; background: var(--accent-pink); color: white; box-shadow: 0 0 10px rgba(255, 0, 128, 0.5); }
 
 /* ========================================
    INFERENCE RESULT
@@ -2303,66 +1330,8 @@ footer p {
 /* ========================================
    MODAL ENHANCEMENTS
    ======================================== */
-.modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(8px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    opacity: 0;
-    visibility: hidden;
-    transition: all 0.2s;
-}
 
-.modal.active {
-    opacity: 1;
-    visibility: visible;
-}
-
-.modal-content {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-    width: 90%;
-    max-width: 480px;
-    max-height: 85vh;
-    overflow-y: auto;
-    padding: var(--space-xl);
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
-}
-
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-xl);
-    padding-bottom: var(--space-md);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.modal-header h3 {
-    margin: 0;
-    font-size: 1.25rem;
-    color: var(--text-bright);
-}
-
-.modal-close {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: none;
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--text-secondary);
-    font-size: 1.3rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s;
-}
+.modal-header h3 { font-family: 'Orbitron', monospace; margin: 0; font-size: 1.25rem; color: var(--text-bright); }
 
 .modal-close:hover {
     background: var(--accent-pink);
@@ -2439,217 +1408,14 @@ footer p {
     border-color: var(--accent-cyan);
     color: var(--accent-cyan);
 }
-
-/* Saved maps list */
-.saved-map-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
-    padding: var(--space-md);
-    background: var(--bg-glass);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--space-sm);
-}
-
-.saved-map-item span {
-    flex: 1;
-    font-weight: 600;
-    color: var(--text-bright);
-}
-
-.saved-map-item small {
-    color: var(--text-secondary);
-    font-size: 0.8rem;
-}
-
-.saved-map-item button {
-    padding: var(--space-xs) var(--space-md);
-    font-size: 0.85rem;
-}
-
-/* ========================================
-   RESPONSIVE - PEDIGREE
-   ======================================== */
-@media (max-width: 768px) {
-    .family-map-header {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    
-    
-    .family-mode-toggle {
-        width: 100%;
-    }
-    
-    .family-mode-toggle .fmap-btn {
-        width: 100%;
-    }
-    
-    
-    
-    
-    
-    .child-card {
-        flex: 0 0 calc(50% - var(--space-sm));
-    }
-    
-}
-
-/* 個体ID表示 */
-.bird-id-badge{font-size:.7rem;color:#00e5ff;background:rgba(0,229,255,.1);padding:.1rem .4rem;border-radius:4px;font-family:monospace;margin-right:.3rem}
-.bird-id{font-size:.7rem;color:#a5b0bb;font-family:monospace;margin-top:.2rem}
-
-/* 一族マップ専用ボタン */
-.family-map-header{text-align:center;margin-bottom:1.5rem}
-.family-map-header h2{margin-bottom:1rem;font-size:1.4rem}
-.fmap-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.2rem;border-radius:10px;font-size:.95rem;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--text-primary);white-space:nowrap}
-.fmap-btn:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
-.current-map-badge{display:inline-block;padding:.4rem .8rem;background:var(--bg-tertiary);border:1px solid var(--accent-turquoise);border-radius:6px;font-size:.9rem;color:var(--accent-turquoise);margin-bottom:.75rem;font-weight:500}
-
-/* モード切替フロートスイッチ */
-/* フローティングモード切替は削除済み - グローバルモード切替に移行 */
-.mode-switch-inner{display:flex;align-items:center;gap:.6rem}
-.mode-label{font-size:.8rem;color:var(--text-secondary)}
-.mode-btn{padding:.4rem .8rem;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-secondary);font-size:.85rem;cursor:pointer;transition:all .2s}
-.mode-btn:hover{background:var(--bg-primary);border-color:var(--accent-turquoise)}
-.mode-btn.active{background:linear-gradient(135deg,var(--accent-turquoise),var(--accent-blue));color:#000;border-color:transparent;font-weight:600}
-@media(max-width:480px){#modeSwitchFloat{bottom:10px;right:10px;left:10px;text-align:center}.mode-switch-inner{justify-content:center;flex-wrap:wrap}}
-
-/* ========================================
-   v6.7.3: PHENOTYPE COLOR CLASSES
-   32色対応カラークラス
-   ======================================== */
-
-/* グリーン系 */
-.pheno-green { color: var(--pheno-green); }
-.pheno-darkgreen { color: var(--pheno-darkgreen); }
-.pheno-olive { color: var(--pheno-olive); }
-
-/* アクア系 */
-.pheno-aqua { color: var(--pheno-aqua); }
-.pheno-aqua-dark { color: var(--pheno-aqua-dark); }
-.pheno-aqua-dd { color: var(--pheno-aqua-dd); }
-
-/* ターコイズ系 */
-.pheno-turquoise { color: var(--pheno-turquoise); }
-.pheno-turquoise-dark { color: var(--pheno-turquoise-dark); }
-.pheno-seagreen { color: var(--pheno-seagreen); }
-.pheno-seagreen-dark { color: var(--pheno-seagreen-dark); }
-
-/* INO系 */
-.pheno-lutino { color: var(--pheno-lutino); }
-.pheno-creamino { color: var(--pheno-creamino); }
-.pheno-pure-white { color: var(--pheno-pure-white); text-shadow: 0 0 8px rgba(255,255,255,0.5); }
-.pheno-creamino-seagreen { color: var(--pheno-creamino-seagreen); }
-
-/* パリッド系 */
-.pheno-pallid { color: var(--pheno-pallid); }
-.pheno-pallid-aqua { color: var(--pheno-pallid-aqua); }
-.pheno-pallid-turquoise { color: var(--pheno-pallid-turquoise); }
-.pheno-pallid-seagreen { color: var(--pheno-pallid-seagreen); }
-
-/* シナモン系 */
-.pheno-cinnamon { color: var(--pheno-cinnamon); }
-.pheno-cinnamon-aqua { color: var(--pheno-cinnamon-aqua); }
-.pheno-cinnamon-turquoise { color: var(--pheno-cinnamon-turquoise); }
-.pheno-cinnamon-seagreen { color: var(--pheno-cinnamon-seagreen); }
-
-/* オパーリン系 */
-.pheno-opaline { color: var(--pheno-opaline); }
-.pheno-opaline-aqua { color: var(--pheno-opaline-aqua); }
-.pheno-opaline-turquoise { color: var(--pheno-opaline-turquoise); }
-.pheno-opaline-seagreen { color: var(--pheno-opaline-seagreen); }
-
-/* フォロー系 */
-.pheno-fallow { color: var(--pheno-fallow); }
-.pheno-fallow-aqua { color: var(--pheno-fallow-aqua); }
-
-/* パイド系 */
-.pheno-pied { color: var(--pheno-pied); }
-.pheno-pied-aqua { color: var(--pheno-pied-aqua); }
-.pheno-pied-turquoise { color: var(--pheno-pied-turquoise); }
-.pheno-pied-seagreen { color: var(--pheno-pied-seagreen); }
-
-/* 背景色バージョン */
-.pheno-bg-green { background-color: var(--pheno-green); }
-.pheno-bg-aqua { background-color: var(--pheno-aqua); }
-.pheno-bg-turquoise { background-color: var(--pheno-turquoise); }
-.pheno-bg-lutino { background-color: var(--pheno-lutino); }
-.pheno-bg-creamino { background-color: var(--pheno-creamino); }
-.pheno-bg-pure-white { background-color: var(--pheno-pure-white); }
-.pheno-bg-pallid { background-color: var(--pheno-pallid); }
-.pheno-bg-cinnamon { background-color: var(--pheno-cinnamon); }
-.pheno-bg-opaline { background-color: var(--pheno-opaline); }
-.pheno-bg-fallow { background-color: var(--pheno-fallow); }
-.pheno-bg-pied { background-color: var(--pheno-pied); }
-
-/* ========================================
- * v6.7.4 追加スタイル
- * fact/planモード・健康評価
- * ======================================== */
-
-/* モード切替セレクタ */
-.mode-selector {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    padding: 0.5rem;
-    background: rgba(255,255,255,0.05);
-    border-radius: 8px;
-}
-
-.mode-selector button {
-    flex: 1;
-    padding: 0.75rem 1rem;
-    border: 2px solid #4a5568;
-    border-radius: 6px;
-    background: transparent;
-    color: #e2e8f0;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-size: 0.9rem;
-}
-
-.mode-selector button:hover {
-    border-color: #63b3ed;
-    background: rgba(99,179,237,0.1);
-}
-
-.mode-selector button.active {
-    border-color: #4ecdc4;
-    background: rgba(78,205,196,0.2);
-    color: #4ecdc4;
-    font-weight: 600;
-}
-
-/* モード別スタイル */
-.mode-fact {
-    border-left: 4px solid #4ecdc4;
-}
-
-.mode-plan {
-    border-left: 4px solid #f6ad55;
-}
-
-.mode-indicator {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0.75rem;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
-.mode-indicator.fact {
-    background: rgba(78,205,196,0.2);
-    color: #4ecdc4;
-}
-
-.mode-indicator.plan {
-    background: rgba(246,173,85,0.2);
-    color: #f6ad55;
-}
+.bird-id {font-size:.7rem;color:#a5b0bb;font-family:monospace;margin-top:.2rem}
+.fmap-btn {display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.2rem;border-radius:10px;font-size:.95rem;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--text-primary);white-space:nowrap}
+.fmap-btn:hover {transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.current-map-badge {display:inline-block;padding:.4rem .8rem;background:var(--bg-tertiary);border:1px solid var(--accent-turquoise);border-radius:6px;font-size:.9rem;color:var(--accent-turquoise);margin-bottom:.75rem;font-weight:500}
+.mode-label {font-size:.8rem;color:var(--text-secondary)}
+.mode-btn {padding:.4rem .8rem;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-secondary);font-size:.85rem;cursor:pointer;transition:all .2s}
+.mode-btn:hover {background:var(--bg-primary);border-color:var(--accent-turquoise)}
+.mode-btn.active {background:linear-gradient(135deg,var(--accent-turquoise),var(--accent-blue));color:#000;border-color:transparent;font-weight:600}
 
 /* 健康評価結果 */
 .health-result {
@@ -2677,88 +1443,6 @@ footer p {
     background: rgba(239,68,68,0.1);
     border-left: 4px solid #ef4444;
 }
-
-/* 危険ボックス */
-.danger-box {
-    background: rgba(239,68,68,0.15);
-    border: 1px solid rgba(239,68,68,0.5);
-    border-left: 4px solid #ef4444;
-    padding: 1rem;
-    border-radius: 8px;
-    margin: 0.5rem 0;
-}
-
-.danger-box h4 {
-    color: #ef4444;
-    margin-bottom: 0.5rem;
-}
-
-/* 健康ブロック・警告リスト */
-.health-blocks,
-.health-warnings,
-.health-risks {
-    margin-bottom: 1rem;
-}
-
-.health-blocks h4 {
-    color: #ef4444;
-    margin-bottom: 0.5rem;
-}
-
-.health-warnings h4 {
-    color: #f59e0b;
-    margin-bottom: 0.5rem;
-}
-
-.health-risks h4 {
-    color: #eab308;
-    margin-bottom: 0.5rem;
-}
-
-/* 近交係数表示 */
-.inbreeding-display {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    background: rgba(255,255,255,0.05);
-    border-radius: 6px;
-    margin: 0.5rem 0;
-}
-
-.inbreeding-value {
-    font-size: 1.25rem;
-    font-weight: 700;
-    font-family: 'Monaco', 'Consolas', monospace;
-}
-
-.inbreeding-value.safe { color: #10b981; }
-.inbreeding-value.caution { color: #eab308; }
-.inbreeding-value.warning { color: #f59e0b; }
-.inbreeding-value.danger { color: #ef4444; }
-
-/* 繁殖ブロック表示 */
-.breeding-blocked {
-    background: rgba(239,68,68,0.2);
-    border: 2px solid #ef4444;
-    border-radius: 8px;
-    padding: 1.5rem;
-    text-align: center;
-    margin: 1rem 0;
-}
-
-.breeding-blocked h3 {
-    color: #ef4444;
-    margin-bottom: 0.5rem;
-}
-
-.breeding-blocked p {
-    color: #fca5a5;
-}
-
-/* ===========================================
-   v7.3.22: FamilyMap UI改善
-   =========================================== */
 
 /* デモ家系図セレクタ */
 .demo-family-selector {
@@ -2800,24 +1484,28 @@ footer p {
     transform: none !important;
 }
 
-/* デモモード時のバッジ非表示 */
-.demo-mode .current-map-badge {
-    display: none;
-}
-
 /* ========================================
    家系図の画面: 親 → 子 → 祖先。推定対象と「推論実行」は画面の下に出し続ける
    ======================================== */
 #family .card { overflow: clip; }   /* hidden だと、中の sticky が効かない */
-.family-map-header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; text-align: left; margin-bottom: .9rem; padding-bottom: 0; border-bottom: 0; }
-.family-map-header h2 { margin: 0; font-size: 1.3rem; }
 .family-map-header .current-map-badge { margin: 0 auto 0 0; padding: .2rem 0; background: none; border: 0; font-size: .85rem; }
-.family-mode-toggle { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: 0; width: auto; }
-.family-mode-toggle .fmap-btn { width: auto; min-width: 0; min-height: 36px; padding: .35rem .9rem; border-width: 1px; border-radius: 999px; font-size: .85rem; }
+.family-mode-toggle { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: 0; width: auto; }
 .fmap-toolbar, .fmap-more-items, .fmap-children { display: flex; flex-wrap: wrap; gap: .6rem; }
-.fmap-toolbar .fmap-btn { background: #1c2836; border: 1.5px solid #3f6f7c; color: #eaf6f8; border-radius: 8px; padding: .55rem .85rem; font-size: .9rem; font-weight: 600; min-height: 44px; }
 .fmap-toolbar .fmap-btn:hover { border-color: var(--accent-cyan); }
 #fmapBackToEdit { background: #0d3a42; border: 1.5px solid #00d5e0; color: #eaf6f8; border-radius: 8px; padding: .55rem 1rem; min-height: 44px; margin-top: .6rem; }
+.fmap-toolbar .fmap-btn {
+    background: #1c2836;
+    border: 1.5px solid #3f6f7c;
+    color: #eaf6f8;
+    border-radius: 8px;
+    padding: .55rem .85rem;
+    font-size: .9rem;
+    font-weight: 600;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
 .fmap-toolbar .fmap-btn-main { background: #0d3a42; border-color: #00d5e0; }
 .fmap-more summary { list-style: none; }
 .fmap-more summary::-webkit-details-marker { display: none; }
@@ -2856,16 +1544,17 @@ footer p {
 .result-parents { margin: 0 0 .75rem; font-weight: 600; overflow-wrap: anywhere; }
 #toasts .toast { white-space: pre-line; }
 /* 文字を大きくした狭い画面: 帯が画面の半分を覆うので固定をやめ、長いボタンは折り返す（em は、文字の大きさに合わせて変わる） */
-.fmap-toolbar .fmap-btn { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
-.family-mode-toggle .fmap-btn { white-space: normal; max-width: 100%; }
-@media (max-width: 18em) { .inference-panel { position: static; } }
-@media (max-width: 768px) {
-    .fmap-ancestors { grid-template-columns: 1fr; }
-    .inference-panel { justify-content: space-between; padding: .55rem .7rem; }
-    .inference-panel .target-info { flex: 1 1 7rem; }
-    .inference-panel .btn-infer { padding: .5rem .8rem; font-size: .95rem; flex: 0 1 auto; white-space: normal; }
-    .fmap-toolbar { gap: .45rem; }
-    .fmap-toolbar .fmap-btn { padding: .5rem .6rem; font-size: .85rem; gap: .3rem; }
+.family-mode-toggle .fmap-btn {
+    transition: all 0.3s var(--ease-out);
+    width: auto;
+    min-width: 0;
+    min-height: 36px;
+    padding: .35rem .9rem;
+    border-width: 1px;
+    border-radius: 999px;
+    font-size: .85rem;
+    white-space: normal;
+    max-width: 100%;
 }
 
 /* 一族推論の結果 */
@@ -2879,31 +1568,363 @@ footer p {
 .fam-non-penetrance { display: block; color: var(--text-secondary); font-size: .85rem; }
 
 .guide-item, .health-recommendations li, .lineage-advice, #pathfinder-result { overflow-wrap: anywhere; }
-@media (max-width: 480px) {
-    .global-mode-switch { flex-wrap: wrap; gap: .5rem; padding: .75rem; }
-    .global-mode-switch .mode-btn { padding: .6rem .9rem; font-size: .95rem; }
-}
-.child-body { text-align: center; }
-/* 指で押す端末: 隣り合う小さいボタンを広げる */
-@media (pointer: coarse) {
-    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }   /* 16px 未満だと、iPhone は触れたときに画面を拡大する */
-    .act-btn { width: 40px; height: 40px; font-size: 1rem; }
-    .card-actions { gap: 8px; }
-    .slot-card > :first-child { flex-wrap: wrap; }
-    .btn-small, .bird-actions button { min-height: 40px; }
-    .modal-close { min-width: 40px; min-height: 40px; }
-}
+.child-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 /* 答えを待つ間、画面を覆って触れないようにする（genodata.js の whileAsking） */
 #askingCover { position: fixed; inset: 0; z-index: 10002; cursor: wait; display: flex; align-items: center; justify-content: center; }
 #askingCover.shown { background: rgba(0, 0, 0, .45); color: #fff; font-size: 1.05rem; }
 /* 幅の狭い画面で、長い語（ドイツ語など）とボタンを枠からはみ出させない */
-.inference-success, .pedigree-certificate, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
-@media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
+.inference-success, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
 
 /* 推論の結果: 試し交配の助言 */
 .fam-test-breeding { margin-top: 1rem; }
 .fam-test-breeding ul { padding-left: 1.25rem; margin-top: .5rem; }
 .fam-test-breeding li { margin-bottom: .4rem; }
+
+/* ── 画面の部品（以前は index.php の中にあった） ── */
+/* ロービジ対策：明るい文字色 */
+.guide-item p { font-size: 0.85rem; line-height: 1.5; color:#b8c0cc !important; }
+.guide-item strong { display: flex; align-items: center; gap: var(--space-sm); font-size: 1rem; font-weight: 700; margin-bottom: var(--space-sm); color:#fff !important; }
+.guide-item.active {background:#0d2a31;border-color:#00e5ff;box-shadow:inset 0 4px 0 #00e5ff}
+
+/* グローバルモード切替（アプリ全体のヘッダー直下） */
+.global-mode-switch {display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem 1.5rem;background:#1a1f26;border-radius:10px;margin:0 auto 1.5rem;max-width:400px;border:2px solid #444}
+.global-mode-switch .mode-label {white-space:nowrap;font-size:1.1rem;color:#fff;font-weight:bold}
+.global-mode-switch .mode-btn {padding:.7rem 1.5rem;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid #666;transition:all .2s;background:#2d333b;color:#fff}
+.global-mode-switch .mode-btn:hover {background:#3d444d;border-color:#888}
+.global-mode-switch .mode-btn.active {background:linear-gradient(135deg,#00ffcc,#00d4aa);color:#000;border-color:#00ffcc;box-shadow:0 0 12px rgba(0,255,204,.5);font-weight:900}
+
+.family-map-header {
+    flex-direction: row;
+    text-align: left;
+    padding-bottom: 0;
+    border-bottom: 0;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:1rem;
+    flex-wrap:wrap;
+    gap:.5rem;
+}
+.family-map-header h2 { color: var(--text-bright); font-size: 1.3rem; margin:0; }
+.generation {display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:.5rem 0}
+.bird-name { overflow-wrap: anywhere; font-weight: 700; margin-bottom: 2px; font-size:.7rem; color:var(--accent-turquoise); margin-top:.2rem; }
+.offspring-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; }
+.test-item {background:var(--bg-tertiary);border-radius:6px;padding:.75rem;margin-bottom:.5rem;color:#e0e0e0}
+.modal {
+    padding: var(--space-md);
+    inset: 0;
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s;
+    display:none;
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    bottom:0;
+    background:rgba(0,0,0,.8);
+    z-index:1000;
+    justify-content:center;
+    align-items:center;
+}
+.modal.active { opacity: 1; visibility: visible; display:flex; }
+.modal input[type="date"] {color-scheme:dark}
+.modal-content {
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+    background:var(--bg-card);
+    border-radius:12px;
+    padding:1.5rem;
+    max-width:500px;
+    width:90%;
+    max-height:80vh;
+    overflow-y:auto;
+    color:#e0e0e0;
+}
+.modal-content.modal-large {max-width:900px}
+.modal-header {
+    padding-bottom: var(--space-md);
+    border-bottom: 1px solid var(--border-subtle);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:1rem;
+}
+.modal-close {
+    line-height: 1;
+    padding: var(--space-xs);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    background:none;
+    border:none;
+    font-size:1.5rem;
+    cursor:pointer;
+    color:#aaa;
+}
+.modal-content .form-group {margin-bottom:1rem}
+.modal-content .form-group label {display:block;margin-bottom:.3rem;color:#e0e0e0;font-size:.9rem}
+.modal-content .form-group select,.modal-content .form-group input {width:100%;padding:.6rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:6px;color:#fff;font-size:1rem}
+.modal-content .form-group select:focus,.modal-content .form-group input:focus {border-color:var(--accent-turquoise);outline:none}
+.modal-content .btn-group {display:flex;gap:.5rem;margin-top:1.5rem}
+.modal-content .btn {padding:.6rem 1.2rem;border-radius:6px;cursor:pointer;font-size:.9rem}
+.modal-content .btn-primary {background:var(--accent-turquoise);color:#000;border:none}
+.modal-content .btn-outline {background:transparent;color:#aaa;border:1px solid #555}
+
+/* 親型配合結果推論用 */
+.parent-block {margin-bottom:1.5rem;padding:1rem;background:rgba(255,255,255,.03);border-radius:8px}
+.parent-block h3 {margin:0 0 .75rem 0;color:#fff}
+.input-mode-toggle {display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:1rem}
+.input-mode-toggle label {display:flex;align-items:center;gap:.4rem;color:#ccc;cursor:pointer;font-size:.9rem}
+.input-mode-toggle input[type="radio"] {accent-color:var(--accent-turquoise)}
+.input-panel {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
+.input-panel .form-group {margin:0}
+.input-panel .form-group label {display:block;font-size:.8rem;color:#aaa;margin-bottom:.25rem}
+.input-panel .form-group select {width:100%;padding:.5rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff;font-size:.85rem}
+
+/* フッター */
+.footer-credits { cursor: pointer; margin-top:2rem; padding:1rem; text-align:center; }
+.footer-credits summary { list-style: none; transition: color 0.2s; cursor:pointer; color:#888; font-size:.9rem; }
+.footer-credits summary:hover {color:#4ecdc4}
+.credits-content {
+    max-width: 500px;
+    margin: 0 auto;
+    border: 1px solid var(--border-subtle);
+    animation: creditsReveal 0.3s ease;
+    margin-top:1rem;
+    padding:1rem;
+    background:var(--bg-card);
+    border-radius:8px;
+    text-align:left;
+}
+.credits-content p {margin:.3rem 0;color:#ccc;font-size:.85rem}
+
+/* 健康評価 */
+.health-recommendations ul {list-style:none;padding:0}
+.health-recommendations li {
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--border-subtle);
+    padding:.75rem;
+    margin:.5rem 0;
+    background:var(--bg-tertiary);
+    border-radius:6px;
+    border-left:3px solid #666;
+}
+.health-recommendations li.urgency-critical {border-left-color:#ef4444}
+.health-recommendations li.urgency-high {border-left-color:#f59e0b}
+.health-recommendations li.urgency-moderate {border-left-color:#eab308}
+.health-recommendations strong { margin-bottom: var(--space-xs); color:#fff; }
+.rec-detail {display:block;font-size:.85rem;color:#a5b0bb;margin-top:.25rem}
+
+/* 個体管理 */
+.header-actions {
+    padding: var(--space-md);
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    display:flex;
+    gap:.5rem;
+    flex-wrap:wrap;
+    margin:1rem 0;
+}
+.db-stats {margin:1rem 0;padding:.75rem;background:var(--bg-tertiary);border-radius:6px}
+.search-bar {display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+.search-bar input,.search-bar select {flex:1 1 160px;width:auto;padding:.6rem;background-color:#1a2535;border:1px solid #3a4555;border-radius:4px;color:#fff}
+.modal-content .form-group select,.input-panel .form-group select,.search-bar select {padding-right:2.2rem;background-position:right .8rem center}
+.search-bar input[type="text"] { min-width: 200px; flex:2 1 220px; }
+.bird-list { flex-direction: column; display:grid; gap:.6rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
+.bird-list .empty-state {grid-column:1/-1}
+.bird-list .bird-card {border:1px solid var(--border-default);cursor:default;min-height:0;gap:.35rem;align-items:stretch}
+.bird-list .bird-card:hover {transform:none}
+.bird-list .bird-card-header {display:flex;align-items:center;gap:.5rem;min-width:0}
+.bird-list .bird-name {overflow-wrap:anywhere;font-size:1rem}
+.bird-list .sex-badge {margin-left:auto;flex:none}
+.bird-list .bird-meta {display:flex;flex-wrap:wrap;gap:.2rem .8rem}
+.bird-list .bird-actions .btn {padding:.45rem .55rem}
+.bird-list .bird-actions {display:flex;flex-wrap:wrap;gap:.4rem;margin-top:auto;padding-top:.4rem;justify-content:flex-start}
+.dropdown {position:relative;display:inline-block}
+.section-title { font-weight: 700; padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border-subtle); color:#4ecdc4; margin:1rem 0 .5rem; font-size:.9rem; }
+.genotype-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
+
+/* 言語切り替え - 左上固定 */
+.lang-switch {
+    align-items: center;
+    position:absolute;
+    top:1rem;
+    left:1rem;
+    display:flex;
+    gap:1px;
+    background:var(--bg-surface);
+    border-radius:8px;
+    padding:3px;
+    border:1px solid var(--border-subtle);
+    z-index:10;
+}
+.lang-switch a {
+    font-weight: 600;
+    transition: all var(--duration-fast) var(--ease-out);
+    color:#a5b0bb;
+    text-decoration:none;
+    min-width:26px;
+    text-align:center;
+    padding:.35rem .3rem;
+    border-radius:4px;
+    font-size:.7rem;
+}
+.lang-switch a:hover {color:#4ecdc4;background:rgba(78,205,196,.1)}
+.lang-switch a.active {color:#000;background:linear-gradient(135deg,#00e5ff,#00ffc8)}
+header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin-bottom: var(--space-xl); position:relative; padding-top:4.5rem; }
+.guide-item:focus-visible {outline:3px solid #00e5ff;outline-offset:2px}
+.modal-content:focus {outline:none}
+
+/* カスタム確認ダイアログ */
+.custom-confirm-overlay {position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;justify-content:center;align-items:center;z-index:10000}
+.custom-confirm-modal {background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:1.5rem;max-width:90%;width:320px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.calc-dialog {text-align:center;outline:none}
+.calc-dialog .custom-confirm-message {margin-bottom:.75rem;font-size:1.1rem}
+.calc-dialog .custom-confirm-buttons {justify-content:center}
+.calc-glass {font-size:3rem;line-height:1.2;animation:calcTurn 2.4s ease-in-out infinite}
+.calc-time {margin:.5rem 0;color:#00e5ff;font-variant-numeric:tabular-nums}
+.calc-hint {margin-bottom:1.25rem;font-size:.85rem;line-height:1.5;color:var(--text-secondary)}
+@keyframes calcTurn {0%,60%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+.custom-confirm-buttons {display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end}
+.custom-confirm-buttons button {padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;cursor:pointer;border:none;transition:all .2s}
+.btn-confirm-ok {background:linear-gradient(135deg,#00e5ff,#00ffc8);color:#000}
+.btn-confirm-ok:hover {transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,229,255,.4)}
+.btn-confirm-cancel {background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border-subtle)}
+.btn-confirm-cancel:hover {background:var(--bg-surface)}
+.custom-prompt-input {width:100%;padding:.75rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:1rem;margin-bottom:1rem}
+.custom-prompt-input:focus {outline:none;border-color:#00e5ff}
+.custom-select-modal {width:360px;display:flex;flex-direction:column;max-height:calc(100dvh - 2rem)}
+.custom-select-options {flex:0 1 auto;min-height:4rem;max-height:60vh;overflow-y:auto;margin-bottom:1rem}
+.custom-select-option {display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--text-primary)}
+.custom-confirm-message { color:var(--text-primary); margin-bottom:1.5rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.custom-select-option:focus-visible,.custom-confirm-buttons button:focus-visible {outline:3px solid #00e5ff;outline-offset:2px}
+.pedigree-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;margin-bottom:.4rem}
+.custom-select-option:hover {background:rgba(0,229,255,.15);color:#00e5ff}
+.version-tag {position:absolute;top:1rem;right:1rem;font-size:.75rem;color:#a5b0bb;font-family:'JetBrains Mono',monospace}
+
+/* ========================================
+   RESPONSIVE
+   ======================================== */
+@media (max-width: 768px) {
+    :root {
+        font-size: 15px;
+    }
+
+    #app-container {
+        padding: var(--space-md);
+    }
+
+    .lang-switch {
+        top: 0.5rem;
+        left: 0.5rem;
+    }
+
+    header {
+        padding: var(--space-lg) 0;
+        padding-top: 3rem;
+    }
+
+    .guide-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid:not(.genotype-grid) {
+        grid-template-columns: 1fr;
+    }
+
+    .header-actions {
+        flex-direction: column;
+    }
+
+    .header-actions .btn {
+        width: 100%;
+    }
+
+    .offspring-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .btn-group {
+        flex-direction: column;
+    }
+
+    .btn-group .btn {
+        width: 100%;
+    }
+
+    .modal-content {
+        padding: var(--space-lg);
+    }
+
+    .bird-card {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+    }
+
+    .bird-actions {
+        justify-content: flex-start;
+    }
+
+    #toasts {
+        left: var(--space-md);
+        right: var(--space-md);
+        align-items: stretch;
+    }
+}
+
+/* ========================================
+   RESPONSIVE - PEDIGREE
+   ======================================== */
+@media (max-width: 768px) {
+    .family-map-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .family-mode-toggle {
+        width: 100%;
+    }
+
+    .family-mode-toggle .fmap-btn {
+        width: 100%;
+    }
+
+    .child-card {
+        flex: 0 0 calc(50% - var(--space-sm));
+    }
+
+}
+@media(max-width:480px) {#modeSwitchFloat {bottom:10px;right:10px;left:10px;text-align:center}}
+@media (max-width: 18em) { .inference-panel { position: static; } }
+@media (max-width: 768px) {
+    .fmap-ancestors { grid-template-columns: 1fr; }
+    .inference-panel { justify-content: space-between; padding: .55rem .7rem; }
+    .inference-panel .target-info { flex: 1 1 7rem; }
+    .inference-panel .btn-infer { padding: .5rem .8rem; font-size: .95rem; flex: 0 1 auto; white-space: normal; }
+    .fmap-toolbar { gap: .45rem; }
+    .fmap-toolbar .fmap-btn { padding: .5rem .6rem; font-size: .85rem; gap: .3rem; }
+}
+@media (max-width: 480px) {
+    .global-mode-switch { flex-wrap: wrap; gap: .5rem; padding: .75rem; }
+    .global-mode-switch .mode-btn { padding: .6rem .9rem; font-size: .95rem; }
+}
+/* 指で押す端末: 隣り合う小さいボタンを広げる */
+@media (pointer: coarse) {
+    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }   /* 16px 未満だと、iPhone は触れたときに画面を拡大する */
+    .act-btn { width: 40px; height: 40px; font-size: 1rem; }
+    .card-actions { gap: 8px; }
+    .btn-small, .bird-actions button { min-height: 40px; }
+    .modal-close { min-width: 40px; min-height: 40px; }
+}
+@media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 
 /* 動きを減らす設定の人には、背景の動き・点滅・なめらかな移動を止める */
 @media (prefers-reduced-motion: reduce) {
@@ -2921,5 +1942,7 @@ footer p {
     body, main, .card, .output-panel, .warning-box, .tab-content, .tab-content * { background: #fff !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
     header h1 { color: #000 !important; background: none !important; -webkit-text-fill-color: #000 !important; }
     .bg-glow, .bg-glow-1, .bg-glow-2, .lang-switch, .global-mode-switch, .guide-item, footer, #toasts, .btn, .tab-content:not(.active) { display: none !important; }
-    .bird-card, .child-card, .locus-card, .output-panel, tr { break-inside: avoid; }
+    .bird-card, .child-card, .output-panel, tr { break-inside: avoid; }
 }
+/* 狭い画面: 右上の Github・README に重ねず、折り返した分だけロゴを下げる */
+@media(max-width:480px) {header {padding-top:6.5rem}.lang-switch {max-width:calc(100% - 5.5rem);flex-wrap:wrap}.lang-switch a {padding:.3rem .25rem;min-width:28px;text-align:center}}
