@@ -390,6 +390,36 @@ const base = process.env.BASE, ng = [];
       const draw = async (page, name) => { await page.evaluate(b => { FamilyMap.data.sire = b; FamilyMap.renderUI(); }, bird(name)); for (const q of [p, other]) await q.waitForFunction(n => JSON.parse(localStorage.genoforge_family_work || '{}').user?.data.sire?.name === n, name); };
       await draw(p, '窓1'); await draw(other, '窓2'); await draw(p, '窓1b'); await draw(other, '窓2b'); await draw(other, '窓2c');
       await p.waitForFunction(() => BirdDB.savedFamilyMaps().length > 1, null, { timeout: 3000 }).catch(() => {}); const maps = await p.evaluate(() => BirdDB.savedFamilyMaps().map(m => m.sire.name).sort().join()); must(maps === '窓1b,窓2', '別の窓の作りかけの家系図が消える・写しが増える: ' + maps); await other.close(); },
+    '家系図は登録の写しを持たない': async p => {
+      const said = await fillForm(p), bird = (name, sex, more = {}) => said.save({ name, sex, colour: 'green', ...more }), stored = k => p.evaluate(k => localStorage.getItem(k), k);
+      const [a, b, c] = [await bird('甲', 'male'), await bird('乙', 'female'), await bird('丙', 'male')];
+      const draw = (w, map) => w.evaluate(map => { FamilyMap.data = FamilyMap.emptyFamily(Object.fromEntries(Object.entries(map).map(([k, i]) => [k, FamilyMap._fromRecord(BirdDB.getBird(i))]))); FamilyMap.renderUI(); }, map), names = w => w.evaluate(() => GenoData.ancestors().map(k => FamilyMap.data[k]?.name).filter(Boolean).join());
+      const keep = name => p.evaluate(async name => { window.customPrompt = async () => name; await FamilyMap.saveSnapshot(); }, name), open = name => p.evaluate(name => FamilyMap.loadSnapshot(BirdDB.savedFamilyMaps().find(m => m.name === name)), name);
+      await at(p, 'family'); await draw(p, { sire: a, dam: b }); await keep('図1');
+      must(!/甲|乙/.test(await stored('familyMaps') + await stored('genoforge_family_work')), '保存した家系図が、登録の個体の中身の写しを持つ');
+      // 保存したあとで直してから消した個体は、最後の中身で開く（以前は、保存したときの古い中身が出た）
+      await p.evaluate(i => BirdDB.updateBird(i, { name: '甲改' }), a); await p.evaluate(() => FamilyMap.clearAllData()); await p.evaluate(i => BirdDB.deleteBird(i), a); await open('図1');
+      must(await names(p) === '甲改,乙' && (await p.evaluate(() => FamilyMap.data.sire.phenotype.baseColor)) === 'green', '消した個体が、保存した家系図から消えるか、古い中身で出る: ' + await names(p));
+      // 戻して、直して、また消しても、最後の中身
+      await p.evaluate(async i => { const old = { id: i, name: '甲戻り', sex: 'male', observed: { baseColor: 'green' }, genotype: { unknown_loci: [] } }; await BirdDB.importJSON(JSON.stringify({ birds: [old] })); BirdDB.deleteBird(i); }, a); await open('図1'); must(await names(p) === '甲戻り,乙', '戻してからまた消した個体が、前の中身で出る: ' + await names(p));
+      // 性別を直した個体: 合わない位置には、前の中身のまま残る
+      await said.save({ id: b, sex: 'male' }); await p.evaluate(() => FamilyMap.clearAllData()); await open('図1'); must((await p.evaluate(() => [FamilyMap.data.dam.name, FamilyMap.data.dam.sex].join())) === '乙,female', '性別を直した個体が、合わない位置に新しい性別で入る: ' + await p.evaluate(() => JSON.stringify(FamilyMap.data.dam).slice(0, 80)));
+      // 登録を読めないときも、番号は残る
+      await p.evaluate(() => { FamilyMap.clearAllData(); const m = { name: '図2', sire: { dbId: 'bird_none' }, offspring: [] }; FamilyMap.loadSnapshot(m); }); await keep('図2');
+      must(await p.evaluate(() => JSON.stringify(BirdDB.savedFamilyMaps().find(m => m.name === '図2').sire)) === '{"dbId":"bird_none"}', '登録から引けない番号を、空の中身で上書きする');
+      // 自分の控えを読み戻しても、家系図は増えない
+      must(await p.evaluate(async () => { const r = await BirdDB.importJSON(BirdDB.exportJSON()); return (r.maps || 0) + '/' + BirdDB.savedFamilyMaps().length; }) === '0/2', '控えを読み戻すと、同じ家系図が増える');
+      // 作業中の家系図は窓のもの: モードの往復でも、読み込み直しでも、別の窓の家系図に入れ替わらない
+      await draw(p, { sire: c }); const other = await p.context().newPage(); await other.goto(p.url()); await ready(other); await other.evaluate(() => BirdDB.setMode('user')); await at(other, 'family'); const e = await bird('丁', 'female'); await other.waitForFunction(i => BirdDB.getBird(i), e); await draw(other, { dam: e });
+      await p.waitForFunction(i => JSON.parse(localStorage.genoforge_family_work).user.data.dam?.dbId === i, e); await p.evaluate(async () => { await BirdDB.setMode('demo'); await BirdDB.setMode('user'); }); must(await names(p) === '丙', 'モードを往復すると、別の窓の家系図に入れ替わる: ' + await names(p));
+      await p.reload(); await ready(p); must(await names(p) === '丙', '読み込み直すと、別の窓の家系図に入れ替わる: ' + await names(p)); await other.close();
+      // 開いている間に、別の所で記録まで無くなった親: 名前の無い親にしない
+      const said2 = await fillForm(p), f = await said2.save({ name: '消える父', sex: 'male', colour: 'green' }), k = await said2.save({ name: '子', sex: 'male', colour: 'green', sire: f }); await p.evaluate(i => BirdDB.deleteBird(i), f);
+      await p.evaluate(async k => { await openBirdForm(k); BirdDB.updateBird(k, { sire: null, pedigree: BirdDB.createEmptyPedigree() }); await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, k);
+      must(await p.evaluate(k => BirdDB.getBird(k).sire?.name, k) === '消える父', '開いている間に記録が無くなった親が、名前の無い親になる: ' + await p.evaluate(k => JSON.stringify(BirdDB.getBird(k).sire), k));
+      // 消した親を、性別を直して登録し直す: 子の父と母の欄も合わせる
+      const m = await said2.save({ name: '戻る親', sex: 'female', colour: 'green' }), kid = await said2.save({ name: '子2', sex: 'male', colour: 'green', dam: m });
+      await p.evaluate(async ([m]) => { BirdDB.deleteBird(m); BirdDB.addBird({ name: '戻る親', sex: 'male', observed: { baseColor: 'green' }, genotype: {}, relink: m }); }, [m]); must(await p.evaluate(([k, m]) => { const b = BirdDB.getBird(k); return b.sire?.id === m && !b.dam; }, [kid, m]), '性別を直して登録し直した親が、合わない欄に残る'); },
     '記録を黙って失わない': async p => {
       await p.evaluate(() => { window.told = []; window.asks = []; const show = window.showToast; window.showToast = (...a) => { told.push(a[0]); return show(...a); }; window.customConfirm = async m => { asks.push(m); return true; };
         window.whole = (sex, colour, more = {}) => ({ ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(k => [k, GenoData.wildGenotype(k, sex)])), ...GenoData.colorGenotype(colour, sex), [GenoData.data().recordUnknownLoci]: [], ...more });

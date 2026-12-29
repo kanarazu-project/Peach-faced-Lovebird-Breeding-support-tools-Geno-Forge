@@ -257,21 +257,85 @@ const FamilyMap = {
 
     /** 名前を付けて保存した（または読み込んだ）ときの中身。いまの中身と違えば、置き換える前に聞く */
     _clean: null,
-    _kept: {},   // このタブが最後に読んだ・書いた控え。変えていなければ書かない（別のタブの作業を、開いただけの家系図で上書きしない）
+    _kept: {},   // この窓が最後に読んだ・書いた控え。変えていなければ書かない（別の窓の作業を、開いただけの家系図で上書きしない）
+    _bare(data) { return JSON.parse(JSON.stringify(data, (k, b) => (b?.dbId && !b.editedHere ? { dbId: b.dbId } : b))); },   // 登録の個体は番号だけを比べる（記録の変更は、家系図の変更ではない）
+    _state() { return JSON.stringify([this._bare(this.data), this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]); },
     _core(data = this.data) {
-        const { name, savedAt, ...birds } = JSON.parse(JSON.stringify(data, (k, b) => (b?.dbId && !b.editedHere ? { dbId: b.dbId } : b)));   // 登録の個体は番号だけを比べる（記録の変更は、家系図の変更ではない）
+        const { name, savedAt, ...birds } = this._bare(data);
         return JSON.stringify(Object.entries(birds).filter(([, b]) => b && (!Array.isArray(b) || b.length)).sort());
     },
     _isUnsaved() { return !this.demoMode && this._core() !== '[]' && this._core() !== this._clean; },
     async _mayReplace() { return !this._isUnsaved() || customConfirm(fmT('replace_map')); },
 
+    // ── 保存する家系図の、登録の個体 ── 書くのは番号（dbId）だけ。中身は、開くたびに登録の記録から引く（写しを書くと、あとで直した記録と食い違う）。
+    // 登録から消える・性別が替わるときは、その保存の直前に、最後の中身を家系図へ渡す（handOver。BirdDB._store が呼ぶ）
+    _isRef(b) { return !!b?.dbId && Object.keys(b).length === 1; },
+    _eachSlot(map, fn) {
+        const out = { ...map };
+        GenoData.ancestors().filter(p => out[p]).forEach(p => { out[p] = fn(out[p], p); });
+        if (Array.isArray(out.offspring)) out.offspring = out.offspring.map(b => (b ? fn(b, 'offspring') : b));
+        return out;
+    },
+    /** 登録の記録に従う個体なら、その記録。家系図の中だけで直した個体と、記録の性別が位置と合わない個体は null */
+    _recordFor(b, p) {
+        const record = b?.dbId && !b.editedHere && BirdDB.getBird(b.dbId);
+        return record && !(p !== 'offspring' && ['male', 'female'].includes(record.sex) && record.sex !== this.getDefaultSex(p)) ? record : null;
+    },
+    /** 保存する形 */
+    packed(map) { return BirdDB.withSnapshot(() => this._eachSlot(this.opened(map), (b, p) => (b.noRecord || (b = this._follow(b, p), this._recordFor(b, p)) ? { dbId: b.dbId } : b))); },
+    /** 画面で使う形。登録を読めないときなど、引けない番号は、名前の無い個体として出し、番号は残す */
+    opened(map) {
+        return this._eachSlot(map, (b, p) => {
+            if (!this._isRef(b)) return b;
+            const record = BirdDB.getBird(b.dbId);
+            return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {}, fromDB: true, noRecord: true };
+        });
+    },
+    /** 登録から消える（性別が替わる）個体の、最後の中身を、番号で置いてある家系図に書く（前に消えて戻った個体の、前の中身も替える）。書けなければ false */
+    handOver(birds) {
+        const last = new Map(birds.map(b => [b.dbId, b])), fits = (b, p) => b && (p === 'offspring' || b.sex === this.getDefaultSex(p) || !['male', 'female'].includes(b.sex)), give = map => (map && typeof map === 'object' ? this._eachSlot(map, (b, p) => (b?.dbId && !b.editedHere && (this._isRef(b) || fits(last.get(b.dbId), p)) && last.get(b.dbId)) || b) : map);
+        const rewrite = (key, change) => {
+            const raw = localStorage.getItem(key);
+            if (!raw || !birds.some(b => raw.includes(b.dbId))) return;
+            let all;
+            try { all = JSON.parse(raw); } catch (e) { return; }   // 読めない家系図は、開くときに知らせる
+            const now = JSON.stringify(change(all));
+            if (now === raw) return;
+            localStorage.setItem(key, now);
+            const mode = BirdDB.getMode();
+            if (key === this.WORK_KEY && this._seen === JSON.stringify(JSON.parse(raw)[mode])) this._seen = JSON.stringify(JSON.parse(now)[mode]);
+        };
+        try {
+            rewrite('familyMaps', maps => (Array.isArray(maps) ? maps.map(give) : maps));
+            rewrite(this.WORK_KEY, all => Object.fromEntries(Object.entries(all || {}).map(([mode, work]) => [mode, work?.data ? { ...work, data: give(work.data) } : work])));
+            return true;
+        } catch (e) { console.warn('[FamilyMap] last records not written:', e.message); return false; }
+    },
+
+    /**
+     * 作業中の家系図の持ち主は、この窓（sessionStorage。写せなければ、このページの変数）。モードの往復・読み込み直し・計算のあとは、ここから戻す。
+     * localStorage の控えは、次に開く窓が続きから始めるためのもの（以前はこれが1つだけの置き場所で、モードを往復すると、別の窓の家系図に入れ替わった）
+     */
+    _own: {},
+    _keepOwn(mode, work) {
+        const text = JSON.stringify({ ...work, data: this.data });
+        if (this._own[mode] === text) return;
+        this._own[mode] = text;
+        try { sessionStorage.setItem(this.WORK_KEY, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(this.WORK_KEY) || '{}'), [mode]: text })); }
+        catch (e) { console.warn('[FamilyMap] work not kept in this tab:', e.message); try { sessionStorage.removeItem(this.WORK_KEY); } catch (e2) { /* 読めもしない: このページの変数だけで持つ */ } }   // 前の版の作業を残さない
+    },
+    _ownWork(mode) {
+        try { return JSON.parse(this._own[mode] || JSON.parse(sessionStorage.getItem(this.WORK_KEY) || '{}')[mode] || 'null'); } catch (e) { return null; }
+    },
+
     _held: {},   // 保存容量がいっぱいで書けなかった控え。このページを開いている間だけ残す（以前は、計画を見て戻る・モードの往復で、作業が消えた）
     _keepWork() {
         if (this.readOnly) return;   // 繁殖計画の表示は、利用者の家系図ではない
-        const mode = BirdDB.getMode(), work = { version: BirdDB.VERSION, data: this.data, targetPosition: this.targetPosition,
+        const mode = BirdDB.getMode(), work = { version: BirdDB.VERSION, data: this.packed(this.data), targetPosition: this.targetPosition,
             familyMode: this.familyMode, demoFamily: this.currentDemoFamily, clean: this._clean, window: this._windowMark, opened: this._openedAt };
+        this._keepOwn(mode, work);
         try {
-            const now = JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]);
+            const now = this._state();
             if (this._kept[mode] === now || (this._kept[mode] === undefined && this._core() === '[]')) { this._kept[mode] = now; return; }
             let all;
             if (BirdDB.lockReason(this.WORK_KEY)) throw new Error(BirdDB.lockReason(this.WORK_KEY));   // 別の窓が、新しい版のアプリで開いている
@@ -316,23 +380,24 @@ const FamilyMap = {
     /** 「戻る」で復元された画面: ほかの画面で進めた作業の控えを読み直す（以前は、古い家系図がそのまま出て、次の操作で新しい控えを上書きした） */
     reread() {
         if (this.readOnly) return;
-        this._kept = {};
+        this._kept = {}; this._own = {};
         if (this._restoreWork()) this.renderUI();
     },
 
     _restoreWork() {
-        let work;
-        const mode = BirdDB.getMode();
-        try { work = this._held[mode] || JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { return false; }
+        const mode = BirdDB.getMode(), own = this._ownWork(mode);
+        let last = null;
+        try { last = JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { if (!own && !this._held[mode]) return false; }
+        const work = this._held[mode] || own || last;
         if (!work || !work.data || !Array.isArray(work.data.offspring)) return false;
         if (this.demoMode && work.version !== BirdDB.VERSION) return false;   // デモは版が変わったら作り直す
-        if (mode === 'user') this._seen = JSON.stringify(work);
-        this.data = work.data;
+        if (mode === 'user' && last && (work === last || work.window === last.window)) this._seen = JSON.stringify(last);   // 控えが別の窓のものなら、知らないまま（次に書くときに _keepOther が残す）
+        this.data = this.opened(work.data);
         this.targetPosition = work.targetPosition || null;
         this.familyMode = work.familyMode || 'plan';
         this.currentDemoFamily = work.demoFamily || 'C';
         this._clean = work.clean || null;
-        if (!this._held[mode]) this._kept[mode] = JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]);
+        if (!this._held[mode]) this._kept[mode] = this._state();
         return true;
     },
 
@@ -1177,41 +1242,28 @@ const FamilyMap = {
     _fromRecord(record) { return BirdDB.mapBird(record); },
 
     /**
-     * 家系図に置いた登録済みの個体は、登録の記録が正本。いまの記録の中身にそろえる。中身を持つのは、登録から消えたときに出すためだけ。
+     * 家系図に置いた登録済みの個体は、登録の記録が正本。いまの記録の中身にそろえる。
      * 家系図の中だけで直した個体（editedHere）は利用者がここで書いた値なので替えず、登録が変わったら知らせる（showStale）。
-     * 登録で性別が替わって、いまの欄に合わなくなった個体も、替えずに知らせる
+     * 登録から消えた個体は、最後の中身のまま残る
      */
+    _follow(b, p) {
+        const record = this._recordFor(b, p);
+        if (!record) return b;
+        const content = x => JSON.stringify([x.name || '', x.sex, x.inbreedingGen || 0, ...[x.phenotype, x.genotype].map(v => Object.entries(v || {}).sort())]), now = this._fromRecord(record);
+        if (content(now) === content(b)) { b.dbUpdated = now.dbUpdated; b.pedigree = now.pedigree; return b; }
+        // 記録が変わっていないのに中身が違う: 手で直したファイルでの、家系図の中だけの変更
+        return b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated ? { ...b, dbUpdated: b.dbUpdated || '', editedHere: true } : now;
+    },
+    /** 置いてある全部の個体を、いまの記録にそろえる。登録の変更で中身が替わったら true */
     _followRecords() {
         if (this.readOnly) return false;   // 繁殖計画の表示は、立てたときの個体を出す
-        const content = b => JSON.stringify([b.name || '', b.sex, b.inbreedingGen || 0, ...[b.phenotype, b.genotype].map(v => Object.entries(v || {}).sort())]);
         let moved = false;
-        const follow = (b, p) => {
-            const record = b?.dbId && !b.editedHere && BirdDB.getBird(b.dbId);
-            if (!record || (/(^|_)(sire|dam)$/.test(p) && ['male', 'female'].includes(record.sex) && record.sex !== this.getDefaultSex(p))) return b;
-            const now = this._fromRecord(record);
-            if (content(now) === content(b)) { b.dbUpdated = now.dbUpdated; b.pedigree = now.pedigree; return b; }
-            // 記録が変わっていないのに中身が違う: 印を付ける前の版や、手で直したファイルでの、家系図の中だけの変更
-            if (b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated) return { ...b, dbUpdated: b.dbUpdated || '', editedHere: true };
-            moved = true;
-            return now;
-        };
-        BirdDB.withSnapshot(() => {
-            Object.keys(this.data).filter(p => /(^|_)(sire|dam)$/.test(p)).forEach(p => { this.data[p] = follow(this.data[p], p); });
-            this.data.offspring = (this.data.offspring || []).map(b => follow(b, 'offspring'));
-        });
+        BirdDB.withSnapshot(() => { Object.assign(this.data, this._eachSlot(this.data, (b, p) => { const now = this._follow(b, p); moved = moved || (now !== b && !now.editedHere); return now; })); });
         return moved;
     },
 
     /** 登録が変わった（BirdDB.onChange）: 置いてある個体が変わったときだけ描き直す（推論の結果は前の記録のものなので消える） */
-    recordsChanged() {
-        const mode = BirdDB.getMode(), state = () => JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]), settled = this._kept[mode] === state();
-        if (!this._followRecords()) { this.showStale(); return; }
-        // ここで直していない家系図の、記録の追従だけなら、別の窓が作業中の控えを書き替えない（以前は、触っていない窓の家系図が取って代わった）
-        let other = null;
-        try { other = JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { /* 読めなければ、いつもどおり控える */ }
-        if (settled && mode === 'user' && other && JSON.stringify(other) !== this._seen) this._kept[mode] = state();
-        this.renderUI();
-    },
+    recordsChanged() { if (this._followRecords()) this.renderUI(); else this.showStale(); },
 
     async clearAll() {
         const count = Object.values(this.data).flat().filter(b => b && typeof b === 'object').length;
@@ -1351,7 +1403,7 @@ const FamilyMap = {
             if (same < 0 || (maps[same].savedAt || '') === agreed) break;
             if (!await customConfirm(fmT('overwrite').replace('{name}', () => name))) return;
         }
-        const snapshot = { ...this.data, name, savedAt: new Date().toISOString(), targetPosition: this.targetPosition, familyMode: this.familyMode };
+        const snapshot = { ...this.packed(this.data), name, savedAt: new Date().toISOString(), targetPosition: this.targetPosition, familyMode: this.familyMode };
         if (same >= 0) maps[same] = snapshot; else maps.push(snapshot);
         if (!BirdDB.storeFamilyMaps(maps)) { showToast(T.storage_full, 'error'); return; }
         this.data.name = name;
@@ -1390,7 +1442,7 @@ const FamilyMap = {
     loadSnapshot(snapshot) {
         if (!snapshot) return;
         if (!this.isReadable(snapshot)) { showToast(T.import_invalid, 'error'); return; }
-        this.data = this.emptyFamily(snapshot);
+        this.data = this.emptyFamily(this.opened(snapshot));
         this.targetPosition = snapshot.targetPosition || null;
         this.familyMode = snapshot.familyMode || 'plan';
         this._followRecords();

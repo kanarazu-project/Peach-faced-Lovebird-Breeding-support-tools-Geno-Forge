@@ -349,7 +349,7 @@ async function openBirdForm(birdId = null) {
             // 父・母: 血統欄にだけ書かれた親や、登録されていない親の ID も出す（以前は空欄になり、保存すると親が消えた）
             [['birdSire', 'sire'], ['birdDam', 'dam']].forEach(([id, side]) => {
                 const el = document.getElementById(id), parent = bird.pedigree?.[side] || bird[side]?.id || '';
-                if (parent && ![...el.options].some(o => o.value === parent)) el.add(new Option(bird[side]?.name || bird[side]?.code || parent, parent));
+                if (parent && ![...el.options].some(o => o.value === parent)) { const ref = bird[side] || {}, option = new Option(ref.name || ref.code || parent, parent); Object.assign(option.dataset, { name: ref.name || '', code: ref.code || '' }); el.add(option); }   // 名前も持つ: 開いている間に別の窓で記録が無くなっても、名前の無い親にしない
                 el.value = parent;
             });
             
@@ -1085,14 +1085,14 @@ async function importBirdDB(input) {
     if (!/\.csv$/i.test(file.name) && BirdDB.getMode() === 'user') {
         let kept = null;
         try { kept = JSON.parse(text); } catch (e) { /* 読めないことは、このあと知らせる */ }
-        if ((kept?.mode === 'demo' || kept?.settings?.codePrefix === 'DEMO') && Array.isArray(kept.birds) && kept.birds.length
+        if (kept?.mode === 'demo' && Array.isArray(kept.birds) && kept.birds.length
             && !await customConfirm(t('import_demo').replace('{n}', kept.birds.length))) return;
     }
     // デモの画面で、自分の登録の控えを読もうとしている
     if (!/\.csv$/i.test(file.name) && BirdDB.getMode() === 'demo') {
         let own = null;
         try { own = JSON.parse(text); } catch (e) { /* 読めないことは、このあと知らせる */ }
-        if (own && own.mode !== 'demo' && own.settings?.codePrefix !== 'DEMO' && Array.isArray(own.birds) && own.birds.length
+        if (own && own.mode !== 'demo' && Array.isArray(own.birds) && own.birds.length
             && !await customConfirm(t('import_into_demo').replace('{n}', own.birds.length).replace('{m}', Array.isArray(own.familyMaps) ? own.familyMaps.length : 0))) return;
     }
     const sameCodes = () => { const met = new Map(); BirdDB.getAllBirds().forEach(b => { const k = BirdDB.nameKey(b.code); if (k) met.set(k, [...(met.get(k) || []), b.code]); }); return [...met.values()].filter(l => l.length > 1).map(l => l[0]); }, codesBefore = sameCodes(), before = new Map([...BirdDB.leftBirds(), ...BirdDB.getAllBirds()].map(b => [b.id, b])), touched = [];

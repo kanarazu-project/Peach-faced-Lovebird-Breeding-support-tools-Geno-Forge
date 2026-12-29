@@ -72,7 +72,9 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 祖先14か所の位置 | `AgapornisLoci::PEDIGREE_PARENTS`（`genetics.php`） | 家系図・血統欄・繁殖計画（`GenoData.ancestors()`） |
 | 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・ファイルの取り込み |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
-| 家系図に置いた登録済みの個体 | 登録の記録。家系図が残す中身は、登録から消えたときに出すためだけに使う。家系図の中だけで直した値（`editedHere`）は、家系図が持ち主 | `FamilyMap._followRecords` が、描くときと登録が変わったときに、いまの記録にそろえる |
+| 家系図に置いた登録済みの個体 | 登録の記録。家系図が保存するのは番号（`dbId`）だけ。家系図の中だけで直した値（`editedHere`）と、登録から消えた個体の最後の中身は、家系図が持ち主 | 開くときは `FamilyMap.opened`、保存するときは `FamilyMap.packed`、描くときと登録が変わったときは `FamilyMap._followRecords`。登録から消える・性別が替わる直前に `BirdDB._store` が `FamilyMap.handOver` で最後の中身を渡す |
+| 作業中の家系図 | その窓（`sessionStorage`。`FamilyMap._keepOwn`・`_ownWork`） | モードの往復・読み込み直しは、ここから戻す。`localStorage` の同じ名前の控えは、次に開く窓が続きから始めるためだけのもの |
+| 保存してよい欄 | `scripts/ui-fuzz` の `KEPT`（ブラウザに保存する全部の欄の一覧） | 一覧に無い欄が保存されると落ちる。欄を足すときは、ほかの欄から求まらないこと・持ち主が1つであることを確かめてから、一覧に足す |
 
 ## 2. JS・他の PHP に置いてよいもの
 
@@ -96,7 +98,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があることを確かめる。誤りを足した・中身や印や名指しを変えたら、`--pending` が足りない分だけを当てて記録を書く。記録は手で書かない） | genetics.php の写しに誤りを149種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（PHP の generateColorName と照合）、genodata.js の引き方、組の評価（PairEvaluator: 近交係数は教科書の値と血縁行列、可否、健康の規則）、繁殖計画（BreedingPlan の確率・組の順・足りない座位を calculateOffspring と手持ちの記録に照合し、planner.js が画面の計画にしたものを見る）。検査の間 PHP を1つ動かし、infer.php と同じ計算を1件ずつ聞く |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（23件）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
-| 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。約 4 分。CI の `fresh-seeds.yml` が push ごとに新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件 |
+| 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。約 4 分。CI の `fresh-seeds.yml` が push ごとに新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
 | アプリの名前と版 | `version.php` の `APP_NAME`・`APP_VERSION` | 画面の題名・血統書・アプリ内 README はここから引く。README.md の題名との一致は `scripts/doc-check` が確かめる。保存先の名前 `genoforge_…` は、公開後に変えない（保存済みの記録が読めなくなる）。公開先の URL はサーバーの場所で、名前とは別。登録データの版 `BirdDB.VERSION` は別で、記録の形を変えたときだけ上げる |
 | 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか。アプリ内 README の辞書（readme_lang.php）は英語版が正本で、全言語が英語版と同じ項目を持つか（欠け・余り・空の値・HTML タグの違いなし）、readme.php が引く項目と英語版の項目が一致するか。画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本で、源ごと・統合後のどちらでも全言語が英語版と同じ項目を持つか、差し込み記号 {…} と HTML タグが英語版と同じか、コードが引く項目と計算が返す符号の項目（calc_…）が英語版にあるか、言語の切り替えが辞書の全言語を扱うか。世代の上限の文言の数字が genetics.php の HEALTH_RULES と同じか。商用利用の扱いが「要相談」で統一されているか。CLAUDE.md の検証入口の一覧と README の agent-check の説明が、scripts/agent-check が呼ぶ検査とちょうど同じか。訂正の記録（docs/harness-corrections.md）の各行が 5 列で、日付の形が正しく、昇格先が空でないか |

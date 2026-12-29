@@ -7,6 +7,7 @@
 #      ページのエラー（pageerror・console.error）、記録の表記・不明の一覧・羽色の不正、書き出し → 読み込みでの変化を問題とする
 #   4. infer.php の計算の途中の失敗: 答えは 500 と決まった文だけにし、理由はサーバーの記録に残す
 #   5. ブラウザ: 乱数で作った家系を、登録・編集・取り込み・削除・登録し直しの順番を混ぜて入れ、近交係数を別に書いた計算と比べる
+#   6. ブラウザ: 2つの窓で、登録・家系図・控え・モードの操作を混ぜ、1手ごとに、保存データの全部の欄を別に書いた台帳と比べる
 #   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
 #   --seed <整数>: サーバーとブラウザの両方を、その種から作った場面で回す（ブラウザは 種・種+1・種+2・種+3）。CI（fresh-seeds.yml）が push ごとに使う
 # Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
@@ -419,6 +420,163 @@ const scenario = async ([seed, STEPS]) => {
   process.exit(bad.length || idle ? 1 : 0);
 })();
 JS
+  cat > "$work/rec.js" <<'JS'
+// 記録の乱数検査: 2つの窓で、登録・編集・性別の直し・消す・家系図に置く・家系図の中で直す・家系図を保存して開く・控えの書き出しと取り込み・モードの往復・開き直しを混ぜ、
+// 1手ごとに、保存データの全部の欄を、ここで別に書いた台帳と比べる。触っていない記録が変わる・消える、古い中身が出る、作業中の家系図が無くなれば落ちる
+const { chromium } = require('playwright');
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 60;
+const PLACES = ['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'], FIELDS = ['name', 'code', 'sex', 'birthDate', 'lineage', 'notes', 'inbreedingGen', 'status', 'colour', 'sire', 'dam'];
+// 窓の中で使う道具。聞かれたことには、決めておいた答えを返す
+const tools = () => {
+  window.asked = []; window.answer = { yes: true, name: '', pick: null };
+  window.customConfirm = async m => { asked.push(m.slice(0, 60)); return answer.yes; }; window.customPrompt = async () => answer.name;
+  window.customSelect = async (title, items, removable) => { const at = items.findIndex(i => i.label.startsWith(answer.pick)); if (at < 0) return null; return answer.remove ? (answer.remove = false, { remove: at }) : at; };
+  window.set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const text = v => v || '', brief = b => ({ name: b.name, sex: b.sex, colour: text(b.phenotype?.baseColor), genotype: JSON.stringify(Object.entries(b.genotype || {}).sort()) });
+  window.show = () => ({ mode: BirdDB.getMode(), birds: BirdDB.getAllBirds().map(b => ({ id: b.id, name: b.name, code: b.code, sex: b.sex, birthDate: text(b.birthDate), lineage: text(b.lineage), notes: text(b.notes), inbreedingGen: b.inbreedingGen || 0,
+      status: text(b.status), colour: text(b.observed?.baseColor), genotype: JSON.stringify(Object.entries(b.genotype || {}).sort()), sire: b.sire?.name || '', dam: b.dam?.name || '' })),
+    map: Object.fromEntries(Object.entries(FamilyMap.data).filter(([, b]) => b && b.sex).map(([k, b]) => [k, { ...brief(b), id: b.dbId || null, edited: !!b.editedHere }])),
+    saved: BirdDB.savedFamilyMaps().map(m => m.name) });
+};
+// 保存してよい欄の全部。ここに無い欄が保存されたら落ちる: 足すときは、持ち主が居るか、ほかの欄から求まらないかを先に決める（docs/ssot.md）
+const KEPT = {
+  genoforge_mode: /^$/, genoforge_build: /^$/, familyMaps: /^\[\]\.(name|savedAt|window|targetPosition|familyMode|SLOT)$/,
+  genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|clean|window|opened|data\.(name|savedAt|SLOT))$/,
+  genoforge_birds_user: /^\.(version|settings\.lastNumber\.\w+|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|createdAt|updatedAt|phenotype|LOOK))$/ };
+KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
+const strange = stores => { const out = new Set(), look = '(?:observed\\.(?:baseColor|eyeColor|darkness|source)|genotype\\.[\\w.]+(?:\\[\\])?)', at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
+  const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
+  const walk = (v, path, key) => { if (v === null || v === undefined) return; if (Array.isArray(v)) { v.forEach(x => walk(x, path + '[]', key)); return; }
+    if (typeof v === 'object') { const full = v.dbId && Object.keys(v).length > 1 || v.sex && /^genoforge_family|^familyMaps/.test(key); if (full && /familyMaps|family_work/.test(key)) { out.full = (out.full || []).concat([[key, v]]); return; } Object.entries(v).forEach(([k, x]) => walk(x, path + '.' + k, key)); return; }
+    const rule = KEPT[key]; if (!rule || !new RegExp(rule.source.replace(/LOOK/g, look).replace(/SLOT/g, slot)).test(path)) out.add(key + path); };
+  Object.entries(stores).forEach(([key, raw]) => { let v; try { v = JSON.parse(raw); } catch (e) { v = raw; } walk(v, '', key); }); return out; };
+const run = async (browser, seed) => {
+  let s = Math.imul(seed + 11, 2654435761) >>> 0;
+  const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, log = [], errs = [], context = await browser.newContext(), wins = [];
+  const open = async w => { await w.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await w.waitForFunction(() => typeof FamilyMap !== 'undefined'); await w.evaluate(tools); };
+  for (const n of ['A', 'B']) { const w = await context.newPage(); w.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0])); await open(w); await w.evaluate(() => BirdDB.setMode('user')); wins.push({ w, n, mode: 'user', map: {}, clean: {} }); }
+  // 台帳: 個体（番号 → 欄）・最後の中身（消した個体）・保存した家系図（名前 → 位置 → { id, 直した中身 }）
+  const book = new Map(), last = new Map(), maps = new Map(), past = [], left = new Map(), moult = new Set(); let count = 0, checked = 0, demo = null;
+  const colours = ['green', 'aqua', 'turquoise', 'opaline_green', 'cinnamon_green', 'pallid_green', 'pied_rec_green'];
+  const face = b => ({ name: b.name, sex: b.sex, colour: b.colour, genotype: b.genotype }), nameOf = id => (id ? (book.get(id) || last.get(id)).name : '');
+  const fits = (id, p) => book.has(id) && book.get(id).sex === (p.endsWith('sire') ? 'male' : 'female'), want = (slot, p) => slot.edited || (fits(slot.id, p) ? face(book.get(slot.id)) : slot.held);
+  // 登録から消える・性別が替わる直前の中身を、番号で置いてある家系図に残す
+  const hold = id => { moult.add(id); return [...wins.map(w => w.map), ...maps.values(), ...past].forEach(m => Object.entries(m).forEach(([p, x]) => { if (x.id === id && !x.edited && fits(id, p)) x.held = face(book.get(id)); })); };
+  const settle = () => Promise.all(wins.map(({ w }) => w.evaluate(async () => { await new Promise(r => setTimeout(r, 30)); await confirmAnswered(); })));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const compare = async act => {
+    await settle();
+    for (const win of wins) { const now = await win.w.evaluate(() => show()), at = `${act}のあと、窓${win.n}で`; checked++;
+      if (win.mode === 'demo') { const body = JSON.stringify(now.birds); if (demo && demo !== body) errs.push(at + 'デモの登録が変わった'); demo = body; continue; }
+      const seen = new Map(now.birds.map(b => [b.id, b]));
+      book.forEach((b, id) => { const got = seen.get(id); if (!got) { errs.push(`${at}${b.name} が登録に無い`); return; }
+        FIELDS.concat('genotype').forEach(f => { const v = ['sire', 'dam'].includes(f) ? nameOf(b[f]) : b[f]; if (got[f] !== v) errs.push(`${at}${b.name} の ${f} が「${got[f]}」（正しくは「${v}」）`); }); });
+      seen.forEach((b, id) => { if (!book.has(id)) errs.push(`${at}消したはずの ${b.name} が居る`); });
+      if (!same([...now.saved].sort(), [...maps.keys()].sort())) errs.push(`${at}保存した家系図が ${now.saved.join('・') || '無い'}（正しくは ${[...maps.keys()].join('・') || '無い'}）`);
+      const places = new Set([...Object.keys(win.map), ...Object.keys(now.map)]);
+      places.forEach(p => { const a = win.map[p] && want(win.map[p], p), b = now.map[p] && face(now.map[p]); if (!same(a, b)) errs.push(`${at}家系図の ${p} が ${JSON.stringify(b)?.slice(0, 260)}（正しくは ${JSON.stringify(a)?.slice(0, 260)}）`); }); }
+  };
+  // 保存データそのもの: 知らない欄が無い。登録にある個体の中身を、家系図が写しで持たない
+  const inspect = async () => { const out = strange(await wins[0].w.evaluate(() => ({ ...localStorage }))); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
+    (out.full || []).filter(([, b]) => !b.editedHere && !moult.has(b.dbId) && book.has(b.dbId) && book.get(b.dbId).sex === b.sex).slice(0, 1).forEach(([key, b]) => errs.push(`${key} が、登録にある ${b.name} の中身の写しを持っている`)); };
+  const live = () => [...book.keys()], shown = async (win, id) => { const b = (await win.w.evaluate(() => show())).birds.find(b => b.id === id); return b; };
+  // 祖先の性別が、いまの欄と合わない（子の親の欄を入れ替えられなかった）。その子孫の保存は、直すまで断られる
+  const clash = (b, deep) => deep > 0 && ['sire', 'dam'].some(k => { const up = book.get(b?.[k]) || left.get(b?.[k]); return !!up && (up.sex !== (k === 'sire' ? 'male' : 'female') || clash(up, deep - 1)); });
+  const form = async (win, id, other) => {
+    const old = id && { ...book.get(id) }, b = id ? {} : { name: `個体${++count}号`, sex: pick(['male', 'female']) };
+    const put = { birdSex: 'sex', birdName: 'name', birdCode: 'code', birdBirthDate: 'birthDate', birdLineage: 'lineage', birdNotes: 'notes', birdInbreedingGen: 'inbreedingGen', birdStatus: 'status', birdSire: 'sire', birdDam: 'dam' };
+    if (id && chance(0.25)) b.name = `${old.name.split('・')[0]}・改${++count}`;
+    if (chance(0.25)) b.notes = `メモ${++count}`; if (chance(0.2)) b.lineage = pick(['東', '西']); if (chance(0.2)) b.inbreedingGen = Math.floor(rnd() * 4); if (chance(0.15)) b.birthDate = `2020-0${1 + Math.floor(rnd() * 9)}-11`; if (chance(0.1)) b.status = pick(['', 'dead', 'moved']);
+    if (chance(0.15)) b.code = `C-${++count}`;
+    const order = live(), above = x => (x ? [x, ...['sire', 'dam'].flatMap(k => above((book.get(x) || left.get(x) || {})[k]))] : []);
+    ['sire', 'dam'].forEach(side => { if (!chance(id ? 0.2 : 0.5)) return; const can = order.filter(x => x !== id && book.get(x).sex === (side === 'sire' ? 'male' : 'female') && !above(x).includes(id)); if (can.length) b[side] = pick(can); });
+    const recolour = !id || chance(0.25) ? pick(colours) : null, sexed = id && !recolour && chance(0.12) ? (old.sex === 'male' ? 'female' : 'male') : null;
+    if (sexed) { b.sex = sexed; }
+    // 生年月日が親子で逆になる入力は断られるので、書かない
+    if (b.birthDate) delete b.birthDate;
+    await win.w.evaluate(id => openBirdForm(id), id);
+    const typed = await win.w.evaluate(async ([b, put, recolour, unknown]) => { const $ = i => document.getElementById(i);       Object.entries(put).forEach(([el, k]) => { if (b[k] !== undefined) set($(el), String(b[k])); });
+      if (recolour || unknown) { if (recolour) set($('birdColor'), recolour); UI_GENOTYPE_LOCI.forEach(c => { const el = $('geno_' + c.key); if (el) set(el, ''); }); }
+      return Object.fromEntries(Object.entries(put).map(([el, k]) => [k, $(el).value])); }, [b, put, recolour, !!sexed]);
+    let gone = false;
+    if (other) gone = await other();   // 開いている間に、もう一方の窓で
+    const result = await win.w.evaluate(async () => { const before = new Set(BirdDB.getAllBirds().map(b => b.id)); asked.length = 0; await saveBird({ preventDefault() {}, submitter: null });
+      const stuck = !!document.querySelector('#birdModal.active'), toast = document.getElementById('toasts')?.textContent || ''; if (stuck) closeBirdForm(); return { stuck, toast, asked, fresh: BirdDB.getAllBirds().filter(b => !before.has(b.id)).map(b => b.id) }; });
+    log.push(`${win.n}:${id ? '直す' : '登録'}${other ? '（開いている間に、もう一方の窓で前の操作）' : ''} ${id ? old.name : b.name} ${JSON.stringify({ ...b, recolour })}`);
+    if (result.stuck) { log.push('断られた: ' + result.toast.slice(-80)); if (!sexed && !other && !(/合いません/.test(result.toast) && clash({ ...old, ...b }, 3))) errs.push(`${id ? old.name : b.name} を保存できない: ${result.toast.slice(-120)}`); return; }
+    const at = id || result.fresh[0], got = await shown(win, at);
+    if (!got) { errs.push(`${b.name || old.name} を保存したのに、登録に無い`); return; }
+    // 書いた欄は書いたとおり、書かない欄は前のまま。遺伝子型は、羽色を書き直したときだけ変わる
+    const base = id ? { ...(book.get(id) || old), ...(gone ? { ...old } : {}) } : { birthDate: '', lineage: '', notes: '', inbreedingGen: 0, status: '', sire: null, dam: null, code: got.code }, next = { ...base, ...b };
+    if (id && other) FIELDS.forEach(f => { if (typed[f] !== undefined) next[f] = f === 'inbreedingGen' ? +typed[f] : ['sire', 'dam'].includes(f) ? typed[f] || null : typed[f]; });   // 「上書きする」と答えた: 画面の値になる
+    const kept = other ? old : base, was = book.get(id)?.sex || (id && last.get(id)?.sex), moved = !!id && next.sex !== was;   // 「上書きする」なら、開いたときの羽色と遺伝子型に戻る
+    if (id && (moved || next.sex !== old.sex)) next.code = got.code;   // 自動で付けたコードは、性別の文字が替わる
+    next.colour = recolour || kept.colour; next.genotype = recolour || sexed || !id ? got.genotype : kept.genotype; next.id = at;
+    if (moved && book.has(id)) hold(id);
+    
+    if (moved) book.forEach(c => { const [side, to] = was === 'male' ? ['sire', 'dam'] : ['dam', 'sire']; if (c[side] === id) { const o = c[to]; if (!o || (book.get(o) || last.get(o)).sex !== next.sex) [c[side], c[to]] = [o || null, id]; } });
+    book.set(at, next); last.set(at, face(next));
+  };
+  const drop = async (win, id) => { log.push(`${win.n}:消す ${book.get(id).name}`); await win.w.evaluate(id => BirdDB.deleteBird(id), id); last.set(id, face(book.get(id))); left.set(id, book.get(id)); hold(id); book.delete(id); };
+  const place = async win => { const p = pick(PLACES), sex = p.endsWith('sire') ? 'male' : 'female', can = live().filter(id => book.get(id).sex === sex && !Object.values(win.map).some(x => x.id === id)); if (!can.length) return;
+    const id = pick(can); log.push(`${win.n}:家系図の ${p} に ${book.get(id).name}`); await win.w.evaluate(async ([p, name]) => { answer.pick = name + ' ('; await FamilyMap.loadFromDB(p); }, [p, book.get(id).name]); win.map[p] = { id }; };
+  const retouch = async win => { const at = Object.keys(win.map).filter(p => win.map[p].edited || fits(win.map[p].id, p)); if (!at.length) return; const p = pick(at), name = `図の名${++count}`, before = want(win.map[p], p);
+    log.push(`${win.n}:家系図の中で ${p} を ${name} に`); const ok = await win.w.evaluate(async ([p, name]) => { await FamilyMap.openInputModal(p); const f = document.querySelector('#birdInputModal form'); set(f.elements.bird_name, name); await FamilyMap.saveBirdInput({ preventDefault() {}, target: f }); const now = FamilyMap.data[p].name === name; if (!now) FamilyMap.closeInputModal(); return now; }, [p, name]);
+    if (ok) { const g = (await win.w.evaluate(() => show())).map[p]; win.map[p] = { id: win.map[p].id, edited: { ...before, name, genotype: g.genotype } }; if (g.colour !== before.colour) errs.push(`名前だけ直したのに、${p} の羽色が変わった`); } };
+  // 別の窓が書いた作りかけは、「別の窓の…」の名前で家系図の一覧に移る: 中身は、どれかの窓が持っていた家系図のどれか
+  const auto = new Set(), sig = m => JSON.stringify(PLACES.map(p => (m[p] ? [m[p].id, m[p].edited?.name || ''] : null)));
+  const other_windows = async () => { await settle(); const stored = await wins[0].w.evaluate(() => BirdDB.savedFamilyMaps());
+    for (const m of stored.filter(m => m.window)) { const key = sig(Object.fromEntries(PLACES.filter(p => m[p]).map(p => [p, { id: m[p].dbId, edited: m[p].editedHere ? { name: m[p].name } : null }]))), from = maps.has(m.name) && sig(maps.get(m.name)) === key ? maps.get(m.name) : [...past].reverse().find(x => sig(x) === key);
+      if (!from) errs.push(`一覧に移った ${m.name} が、どの窓の家系図でもない`); else { auto.add(m.name); maps.set(m.name, copy(from)); } } };
+  const lost = async m => { if (!Object.keys(m).length) return; const key = sig(m); if (![...maps.values(), ...wins.map(w => w.map)].some(x => sig(x) === key)) errs.push('閉じた窓の、作りかけの家系図がどこにも無い'); };
+  const reload = async win => { log.push(`${win.n}:開き直す`); await open(win.w); };
+  const reopen = async win => { log.push(`${win.n}:窓を閉じて、新しい窓を開く`); const was = win.touched ? win.map : {}; await win.w.close(); win.w = await context.newPage(); win.w.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0])); await open(win.w); await win.w.evaluate(() => BirdDB.setMode('user')); await settle();
+    const now = (await win.w.evaluate(() => show())).map, key = sig(Object.fromEntries(Object.entries(now).map(([p, b]) => [p, { id: b.id, edited: b.edited ? { name: b.name } : null }]))), from = [...past].reverse().find(x => sig(x) === key);
+    if (Object.keys(now).length && !from) { errs.push('新しい窓の家系図が、どの窓の家系図でもない'); return; } win.map = from ? copy(from) : {}; win.touched = false; win.before = sig(win.map); wins.filter(w => sig(w.map) === sig(win.map)).forEach(w => { w.touched = false; }); await other_windows(); await lost(was); };   // 引き継いだ家系図は、続きを持つ窓が持ち主
+  const copy = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { ...v }]));
+  const keep = async win => { if (!Object.keys(win.map).length) return; const name = maps.size && chance(0.3) ? pick([...maps.keys()]) : `図${++count}`; log.push(`${win.n}:家系図を ${name} で保存`);
+    await win.w.evaluate(async name => { answer.name = name; await FamilyMap.saveSnapshot(); }, name); maps.set(name, copy(win.map)); };
+  const load = async win => { if (!maps.size) return; const name = pick([...maps.keys()]); log.push(`${win.n}:家系図 ${name} を開く`); await win.w.evaluate(async name => { answer.pick = name + ' - '; await FamilyMap.showLoadModal(); }, name); win.map = copy(maps.get(name)); };
+  const wipe = async win => { log.push(`${win.n}:家系図を空にする`); await win.w.evaluate(() => FamilyMap.clearAll()); win.map = {}; };
+  const trip = async win => { log.push(`${win.n}:控えを書き出して読み込む`); 
+    const r = await win.w.evaluate(async () => { const json = BirdDB.exportJSON(); const r = await BirdDB.importJSON(json, 'merge'); return [r.success, r.count, r.changed, r.maps || 0]; }); if (!same(r, [true, 0, 0, 0])) errs.push(`自分の控えを読み込むと ${JSON.stringify(r)}（足す・替えるものは無いはず）`); };
+  const mode = async win => { log.push(`${win.n}:デモへ行って戻る`); await win.w.evaluate(async () => { await BirdDB.setMode('demo'); }); win.mode = 'demo'; await compare('デモへの切り替え'); await win.w.evaluate(async () => { await BirdDB.setMode('user'); }); win.mode = 'user'; };
+  for (let i = 0; i < STEPS && !errs.length; i++) {
+    const win = pick(wins), other = wins.find(w => w !== win), ids = live(), r = rnd();
+    try {
+      if (ids.length < 5 || r < 0.12) await form(win, null);
+      else if (r < 0.30) await form(win, pick(ids));
+      else if (r < 0.36) { const id = pick(ids); await form(win, id, async () => { await form(other, id); return false; }); }
+      else if (r < 0.40) { const id = pick(ids); await form(win, id, async () => { await drop(other, id); return true; }); }
+      else if (r < 0.50) await drop(win, pick(ids));
+      else if (r < 0.66) await place(win);
+      else if (r < 0.71) await retouch(win);
+      else if (r < 0.79) await keep(win);
+      else if (r < 0.87) await load(win);
+      else if (r < 0.89) await wipe(win);
+      else if (r < 0.93) await trip(win);
+      else if (r < 0.95) await reload(win);
+      else if (r < 0.975) await reopen(win);
+      else await mode(win);
+    } catch (e) { errs.push('止まった: ' + e.message.slice(0, 300)); }
+    wins.forEach(w => { if (w.before !== undefined && w.before !== sig(w.map)) w.touched = true; w.before = sig(w.map); }); past.push(...wins.map(w => copy(w.map)));
+    await other_windows();
+    await compare(log[log.length - 1] || ''); await inspect(); }
+  await context.close();
+  return { seed, errs, log, checked, kinds: log.map(l => l.replace(/^[AB]:/, '').split(/[ （]/)[0]), maps: maps.size, moult: moult.size };
+};
+(async () => {
+  const browser = await chromium.launch(), results = await Promise.all(seeds.map(seed => run(browser, seed).catch(e => ({ seed, errs: ['止まった: ' + e.stack.slice(0, 500)], log: [], checked: 0 }))));
+  await browser.close(); const bad = results.filter(r => r.errs.length);
+  bad.forEach(r => console.log(`NG   ui-fuzz: 記録の種 ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.slice(-14).join(' → ')}`));
+  // 空回りしていないこと: 家系図を保存し、登録から消える個体があり、操作の種類が片寄っていない
+  const sum = k => results.reduce((n, r) => n + (r[k] || 0), 0), kinds = new Set(results.flatMap(r => r.kinds || [])).size, idle = !bad.length && (sum('maps') < seeds.length || sum('moult') < seeds.length || kinds < 10);
+  if (idle) console.log(`NG   ui-fuzz: 記録の検査が空回りしている（保存した家系図 ${sum('maps')}・消えた個体 ${sum('moult')}・操作 ${kinds} 種類）`);
+  if (!bad.length && !idle) console.log(`OK   ui-fuzz: 2つの窓の操作 ${seeds.length} 通りで、保存データと家系図 ${results.reduce((n, r) => n + r.checked, 0)} 回分が、別の台帳と一致`);
+  process.exit(bad.length || idle ? 1 : 0);
+})();
+JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
   seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
@@ -431,7 +589,9 @@ JS
     trap 'pkill -P "$kpid" 2>/dev/null; kill "$pid" "$bpid" "$epid" "$kpid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
     for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$kport/genodata.js" && break; sleep 0.1; done
     BASE="http://127.0.0.1:$port" SEEDS="$seeds" STEPS="$steps" node - < "$work/ui.js" > "$work/ui.out" 2>&1 & upid=$!
+    BASE="http://127.0.0.1:$kport" SEEDS="$seeds" node - < "$work/rec.js" > "$work/rec.out" 2>&1 & rpid=$!
     BASE="http://127.0.0.1:$kport" SEEDS="$seeds" node - < "$work/kin.js" || rc=1
+    wait "$rpid" || rc=1; cat "$work/rec.out"
     wait "$upid" || rc=1; cat "$work/ui.out"
   fi
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
