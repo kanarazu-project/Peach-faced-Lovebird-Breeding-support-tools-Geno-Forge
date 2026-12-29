@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,663 lines)
+### File List (18 files, 30,565 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,230 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,160 | Genetics calculation engine (SSOT) |
 | style.css | 1,948 | All styles |
-| debug_test.php | 6,840 | Debug test suite |
+| debug_test.php | 6,843 | Debug test suite |
 | index.php | 1,276 | Main UI + JS constant injection |
 | birds.js | 2,672 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,627 | PathFinder i18n (11 languages) |
-| planner.js | 399 | Breeding planner + linkage evaluation |
+| planner.js | 383 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
 | family.js | 1,406 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,562 | Main application logic |
-| pedigree.js | 372 | Pedigree chart rendering |
-| guardian.js | 159 | Asks the server about a pair and words the answer |
+| app.js | 1,551 | Main application logic |
+| pedigree.js | 365 | Pedigree chart rendering |
+| guardian.js | 157 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
 | infer.php | 234 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 403 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 408 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 

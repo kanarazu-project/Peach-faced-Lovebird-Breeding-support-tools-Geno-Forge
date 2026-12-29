@@ -82,17 +82,11 @@ const PedigreeGenerator = {
     formatConfidenceDisplay(confidence, source) {
         const T = window.T || {};
         if (source === 'phenotype') {
-            if (confidence === 50) return uiText('two_possible');
+            if (confidence === GenoData.data().confidence.narrowed) return uiText('two_possible');
             return uiText('confirmed_phenotype');
-        }
-        if (confidence === 100) {
-            return uiText('confirmed');
         }
         if (source === 'look') return uiText('cert_look');   // 見た目に出ない個体が報告されている座位（ドミナントパイド）
         if (source === 'manual') return uiText('cert_recorded');   // 記録の写し。割合ではないので、数字は出さない
-        if (confidence > 0) {
-            return `${confidence}%`;
-        }
         return uiText('unknown');
     },
 
@@ -180,8 +174,7 @@ const PedigreeGenerator = {
                 <tbody>
                     ${loci.map(locus => {
                         const lc = locusConfidences[locus] || { academic: '+/+', display: '?' };
-                        const confClass = lc.confidence === 100 ? 'confirmed' : 
-                                         lc.confidence >= 50 ? 'estimated' : 'unknown';
+                        const confClass = !lc.confidence ? 'unknown' : lc.confidence === GenoData.data().confidence.sure ? 'confirmed' : 'estimated';
                         return `<tr class="${confClass}">
                             <td>${locusLabel(locus, lang)}</td>
                             <td class="mono">${escapeHtml(lc.academic)}</td>

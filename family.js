@@ -441,7 +441,7 @@ const FamilyMap = {
                 ${currentMapName && !this.demoMode ? `<div class="current-map-badge">📋 ${currentMapName}</div>` : ''}
                 <div class="family-mode-toggle">
                     <button type="button" class="fmap-btn ${familyModeClass}" onclick="FamilyMap.toggleFamilyMode()" title="${uiText('mode_toggle')}">${familyModeLabel}</button>
-                    <span class="mode-hint">${uiText(isFact ? 'fact_hint' : 'plan_hint').replace('{f}', String(100 * GenoData.health().inbreeding.high))}</span>
+                    <span class="mode-hint">${uiText(isFact ? 'fact_hint' : 'plan_hint')}</span>
                 </div>
             </div>
             <div class="fmap-toolbar">
@@ -577,7 +577,7 @@ const FamilyMap = {
             el.style.display = 'block';
         }
         if (!items.length) return;
-        el.innerHTML += `<div class="breeding-warning" id="fmapHealth"><strong>${h.riskStyle.icon} ${escapeHtml(h.riskStyle.label)}</strong> <small>F = ${(f * 100).toFixed(2)}%</small><ul style="margin:.35rem 0 0;padding-left:1.25rem;">${items.map(x => `<li>${escapeHtml(x.message)}</li>`).join('')}</ul></div>`;
+        el.innerHTML += `<div class="breeding-warning" id="fmapHealth"><strong>${h.riskStyle.icon} ${escapeHtml(h.riskStyle.label)}</strong> <small>F = ${GenoData.percentF(f)}%</small><ul style="margin:.35rem 0 0;padding-left:1.25rem;">${items.map(x => `<li>${escapeHtml(x.message)}</li>`).join('')}</ul></div>`;
         el.style.display = 'block';
     },
 
@@ -1073,7 +1073,7 @@ const FamilyMap = {
             html += `<div class="error">⛔ ${escapeHtml(T.fam_inconsistent)}: ${conf.inconsistentLoci.map(l => escapeHtml(locusLabel(l))).join(', ')}</div>`;
         } else {
             html += `<div class="confidence-summary"><div>${escapeHtml(T.fam_mean_locus_conf)}: <strong>${escapeHtml(conf.meanLocus)}%</strong></div>`
-                + `<div>${escapeHtml(T.fam_all_loci_conf)}: <strong>${conf.allLoci < 0.1 ? '&lt; 0.1' : (conf.allLociExact ? '' : '≈ ') + escapeHtml(conf.allLoci)}%</strong>${conf.allLociExact ? '' : ' <small>(' + escapeHtml(T.fam_all_loci_approx) + ')</small>'}</div>`
+                + `<div>${escapeHtml(T.fam_all_loci_conf)}: <strong>${conf.allLociExact || !/^\d/.test(conf.allLociText) ? '' : '≈ '}${escapeHtml(conf.allLociText)}%</strong>${conf.allLociExact ? '' : ' <small>(' + escapeHtml(T.fam_all_loci_approx) + ')</small>'}</div>`
                 + `<small>${escapeHtml(T.fam_conf_note)} ${escapeHtml(T.fam_assumptions)}</small></div>`;
         }
         // 組で推定した座位（ダークとバイオレット、性別が不明の個体の性別と伴性の座位）: 座位ごとの一番を並べただけでは、組の確率が分からない

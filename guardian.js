@@ -45,22 +45,20 @@ const BreedingValidator = {
 // ============================================================
 
 const HealthGuardian = {
-    // 重さの呼び名はこの4つだけ（以前は同じ重さを「危険」「繁殖非推奨」「交配禁止」「繁殖禁止レベル」と呼んでいた）。critical は禁止（canBreed が false）と同じ
+    // 重さの色・印・呼び名はここだけ（color は見出し、text は本文）。呼び名はこの4つだけ（以前は同じ重さを「危険」「繁殖非推奨」「交配禁止」「繁殖禁止レベル」と呼んでいた）。critical は禁止（canBreed が false）と同じ
     get RISK_LEVELS() {
         return {
-            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', icon: '🚫', label: uiText('risk_critical') },
-            high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', icon: '⚠️', label: uiText('risk_high') },
-            moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', icon: '⚡', label: uiText('risk_moderate') },
-            safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', icon: '✓', label: uiText('risk_safe') }
+            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', text: '#fca5a5', icon: '🚫', label: uiText('risk_critical') },
+            high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', text: '#fcd34d', icon: '⚠️', label: uiText('risk_high') },
+            moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', text: '#fef08a', icon: '⚡', label: uiText('risk_moderate') },
+            safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', text: '#6ee7b7', icon: '✓', label: uiText('risk_safe') }
         };
     },
 
     // v7.0: 翻訳対応サマリー
     _generateSummary(canBreed, riskLevel, blocks, warnings) {
-        if (!canBreed) return `⛔ ${uiText('risk_critical')}: ${blocks[0].message}`;
-        if (riskLevel === 'high') return `⚠️ ${uiText('risk_high')}: ${warnings.find(w => w.severity === 'high').message}`;
-        if (riskLevel === 'moderate') return `⚡ ${uiText('risk_moderate')}`;
-        return `✓ ${uiText('summary_safe')}`;
+        const { icon, label } = this.getRiskStyle(riskLevel), first = !canBreed ? blocks[0] : riskLevel === 'high' ? warnings.find(w => w.severity === 'high') : null;
+        return `${icon} ${riskLevel === 'safe' ? uiText('summary_safe') : label}${first ? `: ${first.message}` : ''}`;
     },
 
     getRiskStyle(level) { return this.RISK_LEVELS[level] || this.RISK_LEVELS.safe; }
@@ -94,7 +92,7 @@ const PairJudge = {
         return [unrecorded.length && { id: 'Unrecorded', text: uiText('health_unrecorded').replace('{names}', names(unrecorded)) },
             halfRecorded.length && !sharedParents.length && { id: 'HalfRecorded', text: uiText('health_partly').replace('{names}', names(halfRecorded)) },
             sharedParents.length && { id: 'SharedParent', text: uiText('shared_parent_unknown') },
-            ancestorF != null && { id: 'SharedAncestor', text: uiText('shared_ancestor_unknown').replace('{f}', (ancestorF * 100).toFixed(2)) }].filter(Boolean);
+            ancestorF != null && { id: 'SharedAncestor', text: uiText('shared_ancestor_unknown').replace('{f}', GenoData.percentF(ancestorF)) }].filter(Boolean);
     },
 
     /** 「不明」の座位しだいで当てはまる注意の文。無ければ空 */
@@ -146,7 +144,7 @@ const PairJudge = {
                 ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: action('action') }
                 : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: action('action_plan') };
         }
-        const pct = ((x.f || 0) * 100).toFixed(2);
+        const pct = GenoData.percentF(x.f);
         return {
             double_factor: () => ({ message: uiText('dark_df_message'), detail: uiText('dark_df_detail'), action: uiText('dark_df_action') }),
             f_critical: () => ({ message: uiText('f_critical_message', { f: pct }), detail: uiText('f_critical_detail'), action: uiText('f_critical_action') }),

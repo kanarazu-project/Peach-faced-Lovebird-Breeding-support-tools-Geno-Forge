@@ -719,7 +719,7 @@ function triosOf(bird) {
 /** [子, 父, 母] の組のうち、遺伝として成り立たないもの。文の一覧（同じ子の組は1度だけ聞く。登録済みのきょうだいも合わせて見る） */
 async function trioConflicts(all) {
     const trios = [...new Map(all.map(x => [x[0].id || '', x])).values()], asked = new Set(trios.map(([c]) => c.id));
-    const others = trios.filter(([, s, d]) => s?.id && d?.id).flatMap(([, s, d]) => BirdDB.getOffspring(s.id).filter(b => !asked.has(b.id) && b.pedigree?.sire === s.id && b.pedigree?.dam === d.id).map(b => [BirdDB.mapBird(b), s, d]));
+    const others = BirdDB.withSnapshot(() => trios.filter(([, s, d]) => s?.id && d?.id).flatMap(([, s, d]) => BirdDB.getOffspring(s.id).filter(b => !asked.has(b.id) && b.pedigree?.sire === s.id && b.pedigree?.dam === d.id).map(b => [BirdDB.mapBird(b), s, d])));
     return (await familyConflicts(trios, others)).map(x => '⛔ ' + x.text);
 }
 
@@ -1191,30 +1191,19 @@ async function checkPairingHealth() {
     let html = '<div class="health-result" style="margin-top:1rem;padding:1rem;background:' + look.bg + ';border-radius:8px;border-left:4px solid ' + look.color + ';">';
     html += '<div style="font-size:1.2rem;font-weight:bold;color:' + look.color + ';">' + (assumed ? 'ℹ️ ' + escapeHtml(uiText(assumed)) : evaluation.riskStyle.icon + ' ' + evaluation.riskStyle.label) + '</div>';
     if (!assumed) html += '<div style="margin-top:0.5rem;color:#e0e0e0;">' + evaluation.summary + '</div>';
-    html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + uiText('inbreeding_coefficient') + ': F = ' + (ic * 100).toFixed(2) + '%</div>';
+    html += '<div style="margin-top:0.5rem;font-size:0.9rem;color:#aaa;">' + uiText('inbreeding_coefficient') + ': F = ' + GenoData.percentF(ic) + '%</div>';
     html += `<div class="notation-f" style="font-size:.8rem;color:#a5b0bb;">${escapeHtml(uiText('notation_f'))}</div>`;
-    notes.forEach(({ id, text }) => { html += `<div id="health${id}" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">⚠️ ${escapeHtml(text)}</div>`; });
-    if (ifUnknown.length) html += `<div id="healthIfUnknown" style="margin-top:.5rem;font-size:.9rem;color:#fcd34d;">${escapeHtml(PairJudge.unsureText({ ifUnknown }))}</div>`;
-    if (evaluation.blocks && evaluation.blocks.length > 0) {
-        html += '<div style="margin-top:1rem;"><strong style="color:#ef4444;">🚫 ' + uiText('risk_critical') + ':</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">';
-        evaluation.blocks.forEach(function(b) {
-            html += '<li style="color:#fca5a5;margin:0.25rem 0;">' + b.message + '<br><span style="font-size:0.85rem;color:#a5b0bb;">' + b.detail + '<br>→ ' + escapeHtml(b.action) + '</span></li>';
-        });
-        html += '</ul></div>';
-    }
-    
+    notes.forEach(({ id, text }) => { html += `<div id="health${id}" style="margin-top:.5rem;font-size:.9rem;color:${HealthGuardian.getRiskStyle('high').text};">⚠️ ${escapeHtml(text)}</div>`; });
+    if (ifUnknown.length) html += `<div id="healthIfUnknown" style="margin-top:.5rem;font-size:.9rem;color:${HealthGuardian.getRiskStyle('high').text};">${escapeHtml(PairJudge.unsureText({ ifUnknown }))}</div>`;
     // 見出しは、項目ごとの重さで分ける（以前は「注意」の項目も「高リスク」の見出しに入り、総合の判定と食い違った）
-    const cautions = [...evaluation.warnings, ...evaluation.risks];
-    [['high', '⚠️', T.risk_high, '#f59e0b', '#fcd34d'], ['moderate', '⚡', T.risk_moderate, '#eab308', '#fef08a']].forEach(([level, icon, label, head, text]) => {
-        const items = cautions.filter(w => (w.severity === 'high') === (level === 'high'));
-        if (items.length) html += `<div style="margin-top:1rem;"><strong style="color:${head};">${icon} ${label}:</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">`
-            + items.map(w => `<li style="color:${text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}<br>→ ${escapeHtml(w.action)}</span></li>`).join('') + '</ul></div>';
+    const cautions = [...evaluation.warnings, ...evaluation.risks], serious = cautions.filter(w => w.severity === 'high');
+    [['critical', evaluation.blocks], ['high', serious], ['moderate', cautions.filter(w => !serious.includes(w))]].forEach(([level, items]) => {
+        const style = HealthGuardian.getRiskStyle(level);
+        if (items.length) html += `<div style="margin-top:1rem;"><strong style="color:${style.color};">${style.icon} ${style.label}:</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">`
+            + items.map(w => `<li style="color:${style.text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}<br>→ ${escapeHtml(w.action)}</span></li>`).join('') + '</ul></div>';
     });
+    if (evaluation.riskLevel === 'safe' && !assumed && !ifUnknown.length) html += `<div style="margin-top:0.5rem;color:${look.color};">${look.icon} ${uiText('low_health_risk')}</div>`;
 
-    if ((!evaluation.blocks || evaluation.blocks.length === 0) && (!evaluation.warnings || evaluation.warnings.length === 0) && (!evaluation.risks || evaluation.risks.length === 0)) {
-        if (!assumed && !ifUnknown.length) html += '<div style="margin-top:0.5rem;color:#10b981;">✓ ' + uiText('low_health_risk') + '</div>';
-    }
-    
     html += '</div>';
     show(html);
 }

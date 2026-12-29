@@ -1105,7 +1105,7 @@ const base = process.env.BASE, ng = [];
       const first = await health(m0, f0);
       must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0, ♀ F0/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
       const third = await health(m2, f2);
-      must(/🚫 繁殖禁止/.test(third) && /⛔ 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /ルチノー系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
+      must(/🚫 繁殖禁止/.test(third) && /🚫 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /ルチノー系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
       // 目標を替えたら前の計画だと示す。ほかの画面の計算・言語の切り替えのあとも、選択と結果が残る
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.evaluate(() => runPlanner());
       const plan = () => p.innerText('#plannerResult');
@@ -1118,7 +1118,7 @@ const base = process.env.BASE, ng = [];
       // 2世代の計画: 最後の近交係数がどの組の値か。家系図で開いた父母の羽色
       await register(p, 'G1', 'male', 'green'); await register(p, 'G2', 'male', 'green'); await register(p, 'A1', 'female', 'aqua'); await register(p, 'A2', 'female', 'aqua');
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'aqua'); await p.evaluate(() => runPlanner());
-      must(/#1 の子と #2 の子/.test(await plan()) && /25%/.test(await plan()), '最後の世代の近交係数が、どの組の子の値か分からない');
+      must(/#1 の子と #2 の子/.test(await plan()) && /25.00%/.test(await plan()), '最後の世代の近交係数が、どの組の子の値か分からない');
       await p.click('[onclick="openPlanInFamilyMap()"]'); must(!/Unknown/.test(await p.innerText('#family')), '計画の個体の羽色が、日本語の画面で Unknown と出る');
       // 父が2羽とも不明: 同じ父ならもっと高いことを、評価と計画が言う。血統がそろう組では言わない
       const kin = more => ({ pedigree: { sire_sire: m0, ...more } }), k1 = await register(p, 'K1', 'male', 'turquoise', kin({ dam: f0 })), k2 = await hen('K2', 'turquoise', kin({ dam: f1 }));
@@ -1939,7 +1939,7 @@ const base = process.env.BASE, ng = [];
       await run('aqua', [['A', 'male', {}], ['B', 'female', aqua], ['C', 'female', aqua]]); let text = await last(); must(/0\.00%/.test(text) && !/越えます/.test(text), '血縁の無い組で終われるのに言わない: ' + text);
       const sister = { pedigree: { sire: '甲', dam: '乙' } }; await run('aqua', [['A', 'male', {}], ['B', 'female', aqua, sister], ['C', 'female', aqua, sister]]); text = await last();
       must(/最終世代/.test(text) && /18\.75%で、計画で認める範囲（12\.5%未満）を越えます.*計画を立て直してください。迎えるのは/.test(text) && !/選抜|選んで/.test(text), '最後が近親になる組を、そのまま勧める: ' + text);
-      must(await p.locator('#plannerResult .generation-card').last().locator('.pairing-stats span').evaluate(e => getComputedStyle(e).color) === 'rgb(255, 138, 128)', '高い近交係数を、赤で書かない');
+      must(await p.locator('#plannerResult .generation-card').last().locator('.pairing-stats span').evaluate(e => getComputedStyle(e).color) === 'rgb(239, 68, 68)', '高い近交係数を、赤で書かない');
       await run('opaline_aqua', [['A', 'male', {}], ['D', 'male', {}], ['B', 'female', aqua], ['C', 'female', { opaline: 'opW' }]]); text = await last();
       must(/次の世代（目標はまだ出ない）/.test(text) && !/最終世代/.test(text) && /まだ目標の子は出ません/.test(text), 'まだ目標の出ない組を、最終世代と呼ぶ: ' + text);
       const veil = { ...aqua, ...await unknown('fallow_pale') }, gen = { inbreedingGen: 2 };

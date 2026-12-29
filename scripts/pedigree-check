@@ -26,7 +26,7 @@ echo json_encode(PageData::constants(true) + ["APP_NAME" => APP_NAME, "APP_VERSI
 exec node - "$tmp" "$root/pedigree.js" "$root/genodata.js" <<'JS'
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const ctx = { APP_NAME: d.APP_NAME, APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
+const ctx = { GENOTYPE_DATA: d.GENOTYPE_DATA, APP_NAME: d.APP_NAME, APP_VERSION: d.APP_VERSION, PEDIGREE_DATA: d.PEDIGREE_DATA, LOCI_MASTER: d.LOCI_MASTER, COLOR_MASTER: d.COLOR_MASTER,
               window: { T: d.TEXTS }, document: {}, console: { warn() {}, log() {} }, URLSearchParams, LANG: 'ja',
               BirdDB: { knownView: bird => bird.view } };
 vm.createContext(ctx);

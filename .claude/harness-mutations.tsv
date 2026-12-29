@@ -62,7 +62,7 @@ hm-inbreeding-own-record	C18	bash scripts/js-check	genetics.php	: self::pedigree
 hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	genetics.php	in_array($s, $pd, true) && in_array($d, $ps, true)	(in_array($s, $pd, true) || in_array($d, $ps, true))	交配の判定 祖父 × 孫
 hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r))	$needsNew ? null : 0.0	計画の近交係数
 hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	|| $rank < $best[$i]['rank'] ||	||	計画の組の選択
-hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	PageData::constants(false) + ["PAGE_DATA"	array_diff_key(PageData::constants(false), ["LINKAGE_GROUPS" => 1]) + ["PAGE_DATA"	js-check の文脈に
+hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	PageData::constants(false) + ["CALC_SECONDS"	array_diff_key(PageData::constants(false), ["ANCESTOR_NAMES" => 1]) + ["CALC_SECONDS"	js-check の文脈に
 hm-planner-unknown-status	C3	bash scripts/js-check	genetics.php	(count($knownBirds) < count($birds) ? 'unknown' : 'absent')	'absent'	「absent」だが
 hm-planner-unknown-caution	C3	bash scripts/js-check	planner.js	        if (p.assumed.length) text	        if (false) text	の「不明」の座位
 hm-hook-reg-session	H18	bash scripts/rule-lint	.claude/settings.json	"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-check.sh\""	"command": "true"	\[hook-registered-session\]
@@ -203,7 +203,7 @@ hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.
 hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.act-btn { width: 40px; height: 40px;	.act-btn { width: 24px; height: 24px;	40px より小さい
 hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]
 hm-ui-csv-twice	C25	bash scripts/browser-test --flow '健康評価・推定'	app.js	    button.disabled = true;   // 待つ間に押しても	    // 待つ間に押しても	全件 CSV を何度も作る
-hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return { limit: 3 }.limit;	\[js-health-numbers\]
+hm-health-literal	C13	bash scripts/rule-lint	planner.js	const BreedingPlanner = {	const BreedingPlanner = {\n    LIMITS: { limit: 3 },	\[js-health-numbers\]
 hm-ui-plan-stale	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	    if (cancelled || fieldValue('plannerTarget') !== mine.target || BirdDB.stamp() !== mine.stamp) {	    if (false) {	前の目標の計画が出る
 hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	birds.js	        const record = bird => ({ id:	        const record = bird => ({ name: bird.name, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	birds.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る
@@ -259,7 +259,7 @@ hm-ui-sex-restore	C25	bash scripts/browser-test --flow '性別の変更と'	geno
 hm-ui-no-reason	C25	bash scripts/browser-test --flow '記号の見方'	index.php	<?php elseif ($rec !== null): ?>	<?php elseif (false): ?>	理由が出ない
 hm-ui-csv-share	C25	bash scripts/browser-test --flow '記号の見方'	index.php	$percent(2 * $prob),	$percent($prob),	割合の分母が分からない
 hm-ui-notation-family	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(typeof NOTATION_HTML === 'undefined' ? '' : NOTATION_HTML)	''	推論の結果に、記号の見方が無い
-hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	return `⛔ ${uiText('risk_critical')}	return `⛔ ${uiText('risk_high')}	3世代続けても
+hm-ui-level-words	C25	bash scripts/browser-test --flow '健康評価・計画の言い切り'	guardian.js	uiText('summary_safe') : label}	uiText('summary_safe') : uiText('risk_high')}	3世代続けても
 hm-ui-cert-symbols	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	flatMap(g => g.split('/')))].filter(a => symbols[a])	flatMap(g => g.split('/')))].filter(a => false)	血統書の記号に、読み方が無い
 hm-ui-no-announce	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	            this.changed();\n	            this._revision = (this._revision || 0) + 1;\n	個体を足したのに、画面が古い
 hm-ui-announce-each	C25	bash scripts/browser-test --flow '登録の変更が一覧'	birds.js	if (this._announcing) return;		描き直しが1回にまとまらない
@@ -287,7 +287,7 @@ hm-eye-undefined	C25	bash scripts/php-test	genetics.php	return self::resolveColo
 hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en = [ 'cancel' => 'Cancel',	同じ項目が2つの辞書にある
 hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い
 hm-read-partial	C16	bash scripts/php-test	genetics.php	            if ($half) $this->markUnknown($half);		片方のアレルしか無い組は、不明にして外す
-hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => $this->phaseOpen(),	'phaseOpen' => array_filter($this->phaseOpen(), fn() => ($this->genotype['phase_known'] ?? null) === false),	相の決まっていない組
+hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => GeneticsCalculator::openPhases($this->genotype, $this->sex),	'phaseOpen' => array_filter(GeneticsCalculator::openPhases($this->genotype, $this->sex), fn() => ($this->genotype['phase_known'] ?? null) === false),	相の決まっていない組
 hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	app.js	if (genotype) open = !!BirdDB.view({ ...bird, genotype }, updatePhaseUI)?.phaseOpen.includes('Z_linked');	if (genotype) open = bird.genotype.phase_known === false;	相の決まっていない父を選んでも
 hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが
 hm-text-number	C25	bash scripts/doc-check	readme_lang.php	'feat_calc_2' => '{LOCI}座位対応	'feat_calc_2' => '14座位対応	説明文に数字が手書きされている
@@ -397,7 +397,7 @@ hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決め�
 hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	if (!said && real && (mine || seen))	if (!said && real && (mine || seen || over))	祖先の空いたファイルで置き換えると
 hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; }))	birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
-hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が近親になる組を
+hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? this._banned() : stop ?	recommendation: !allowed ? this._banned() : false ?	最後が近親になる組を
 hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	const genLabel = gen.later ?	const genLabel = false ?	最終世代と呼ぶ
 hm-plan-unknown	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	cautions: unsure ? [...cautions, unsure] : cautions,	cautions,	計画が注意なしで勧める
 hm-plan-best-unrecorded	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	&& !cautioned && !p.parentUnknown &&	&& !cautioned &&	血縁の記録が無い組を「最適」
@@ -422,9 +422,9 @@ hm-gone-parent	C6	bash scripts/browser-test --flow '記録を黙って失わな�
 hm-odd-colour	C3	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	if (record.combination && 	if (false && 	一覧に無い羽色の組み合わせを
 hm-ancestor-sex	C23	bash scripts/browser-test --flow '記録を黙って失わない'	birds.js	 && b.sex !== other]	]	性別の合わない同じ名前の個体に結ぶ
 hm-calc-unrecorded	C10	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	const blank = PairJudge.kinshipNotes(pair, sire, dam)	const blank = []	父母の記録が無いことを言わない
-hm-high-first	C25	bash scripts/browser-test --flow '記録を黙って失わない'	guardian.js	warnings.find(w => w.severity === 'high').message	warnings[0].message	高リスクの見出しに
+hm-high-first	C25	bash scripts/browser-test --flow '記録を黙って失わない'	guardian.js	riskLevel === 'high' ? warnings.find(w => w.severity === 'high')	riskLevel === 'high' ? warnings[0]	高リスクの見出しに
 hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できない'	index.php	offspringNotes($noted[$at] ?? $o	offspringNotes(['twin' => null] + $o	CSV に出ない
-hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	if (!assumed && !ifUnknown.length)	if (!assumed)	リスクが低いと言う
+hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	'safe' && !assumed && !ifUnknown.length)	'safe' && !assumed)	リスクが低いと言う
 hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if (($l['caveat'] ?? null) === 'ino_cinnamon'): ?>	if (false): ?>	INO のシナモンの見分けにくさ
 hm-phase-kin-chicks	C6	bash scripts/browser-test --flow '相は、いまの'	birds.js	...(young.get(n) || [])]	]	相の答えが変わらない
 hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	    if (chosen.some(side => !phased(side).genotype) || (father	    if (false && (father	選んですぐ押した計算に使われない|相を聞けないのに
@@ -466,7 +466,7 @@ hm-infer-shown	C25	bash scripts/browser-test --flow '記号の見方'	family.js	
 hm-block-hidden	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	style.css	.breeding-block {\n    padding	.breeding-block {\n    display: none;\n    padding	父と娘の組を止める箱
 hm-lineage-word	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	guardian.js	keyToLabel(x.colour) : this.lineageName(x.lineage), gen	keyToLabel(x.colour) : '', gen	続けがけの禁止が見えないか、系統の名前が無い
 hm-plan-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	planner.js	${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))}	${p.male.isPlanned ? p.male.name : birdTag(p.male)}	記録の文字が、画面の部品になる（計画）
-hm-plan-red	C17	bash scripts/browser-test --flow '計画の最後の組'	planner.js	inbreeding.high ? '#ff8a80'	inbreeding.high ? '#7ee2a8'	高い近交係数を、赤で書かない
+hm-plan-red	C17	bash scripts/browser-test --flow '計画の最後の組'	planner.js	getRiskStyle(p.tooClose ? 'critical' : p.kin).color	getRiskStyle('safe').color	高い近交係数を、赤で書かない
 hm-csp-wide	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	script-src 'self' 'unsafe-inline';	script-src * 'unsafe-inline' 'unsafe-eval';	守りの見出しが足りない
 hm-cookie-open	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	'httponly' => true	'httponly' => false	言語の控え
 hm-icon-shrink	C25	bash scripts/browser-test --flow '文字を大きくした'	style.css	    flex-shrink: 0;   /* 狭い画面で枠だけ縮むと	    /* 狭い画面で枠だけ縮むと	見出しの絵が文字に重なる

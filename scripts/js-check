@@ -327,7 +327,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     if (plan.error) { check(plan.generations === undefined, `${title}: 誤りの返り値に計画が載っている`); return null; }
     const a = plan.analysis, final = plan.generations.find(g => g.genNumber === 1);
     if (plan.onlyRelated) {   // 出る組が、どれも近すぎる: 間に1世代をはさみ、最後の組も計画で認める範囲に収まる
-      check(best > 0 && !a.canProduceInOneGen && plan.totalGenerations === 2 && final.pairings[0].male.isPlanned && final.pairings[0].inbreedingCoef < P.INBREEDING_THRESHOLD
+      check(best > 0 && !a.canProduceInOneGen && plan.totalGenerations === 2 && final.pairings[0].male.isPlanned && final.pairings[0].inbreedingCoef < consts.GENOTYPE_DATA.health.inbreeding.high
         && !males.some(m => females.some(f => crossed(m, f, targetKey) > 0 && plan.generations[0].pairings.some(p => p.male === m && p.female === f))), `${title}: 近すぎる組だけのときの計画が違う`);
       return plan;
     }
@@ -548,7 +548,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
       check(`${mid[0].male.name} × ${mid[0].female.name}` === name(first) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
         `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(first)}・${name(second)}、${best}）`);
       const n2 = (first.m === second.m) + (first.f === second.f);
-      check(best > 0 ? !!note && mid[2] === note && note.recommendation.includes(`F=${+(best * 100).toFixed(2)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
+      check(best > 0 ? !!note && mid[2] === note && note.recommendation.includes(`F=${(best * 100).toFixed(2)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
       check(mid.filter(x => x.male).length === (note ? 2 : 3), `計画の組の数 ${round}: ${mid.length}`);
       if (note) warned++;
     }

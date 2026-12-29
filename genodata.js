@@ -48,6 +48,11 @@ const GenoData = {
         return this.data().health;
     },
 
+    /** 近交係数（0〜1）の、% での書き方。どの画面もこれを使う */
+    percentF(f) {
+        return (100 * (f || 0)).toFixed(2);
+    },
+
     locus(locusKey) {
         const d = this.data();
         return d ? (d.loci[locusKey] || null) : null;

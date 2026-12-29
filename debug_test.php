@@ -2529,6 +2529,8 @@ if ($runTests) {
         // (4) 記録の読み方
         $inoA = $mut('ino', 'lutino'); $henIno = $d['byColor']['lutino']['female']['ino'];
         $o1 = $est(['sire' => $rec('male', 'green', ['ino' => '', 'Z_linked' => ['Z1' => ['ino' => $inoA] + $zw, 'Z2' => $zw]])], 'sire');   // 欄は空文字、ハプロタイプに ino
+        $clash = ['ino' => AgapornisLoci::wildGenotype('ino', 'male'), 'Z_linked' => ['Z1' => ['ino' => $inoA] + $zw, 'Z2' => $zw], $U => []];   // 欄とハプロタイプの食い違い: どの計算も、ハプロタイプの値で読む
+        $o1b = $row($est(['sire' => $rec('male', 'green', $clash)], 'sire'), 'ino');
         $o2 = $est(['dam' => $rec('female', null, ['ino' => $d['byColor']['lutino']['male']['ino'], $U => []])], 'dam');   // メスのホモ表記 → ヘミ接合
         $o3 = $est(['dam' => $rec('female', null, ['ino' => $split('ino', 'lutino'), $U => []])], 'dam');                  // メスにヘテロの表記 → 無効
         $o4 = $est(['sire' => $rec('male', null, ['ino' => $henIno, $U => []])], 'sire');                                    // オスにヘミ接合の表記 → 無効
@@ -2582,6 +2584,7 @@ if ($runTests) {
                 (float)$row($oliveNone, 'violet')['topProbability'] === 99.2 && $row($oliveNone, 'violet')['topGenotype'] === AgapornisLoci::wildGenotype('violet')
                 && count($cands($oliveOne, 'violet')) === 1 && $row($oliveOne, 'violet')['topGenotype'] === $d['byColor']['violet_darkgreen']['male']['violet']
                 && in_array('violet', array_column($olive([])['testBreedings'], 'locus'), true) && !in_array('violet', array_column($oliveNone['testBreedings'], 'locus'), true),
+            'a field that disagrees with the haplotypes is read as the cross calculation reads it' => $o1b['topGenotype'] === GeneticsCalculator::recordLocusGenotype($clash, 'ino', 'male') && (float)$o1b['topProbability'] === 100.0,
             'boundary: 99.0% is confirmed' => (float)$g99['topProbability'] === 99.0 && $g99['isConfirmed'] === true,
             'boundary: at 90.0% no test breeding is proposed' =>
                 (float)$row($r90, 'ino')['topProbability'] === 90.0 && count($row($r90, 'ino')['candidates']) === 3 && !in_array('ino', array_column($r90['testBreedings'], 'locus'), true),

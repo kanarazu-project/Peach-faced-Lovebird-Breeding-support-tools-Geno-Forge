@@ -2129,7 +2129,7 @@ const BirdDB = {
         // コードを空にして保存したら、登録のときと同じく付け直す。自動で付けたコードの性別の文字（M・F・U）は、性別を直したら合わせる
         const before = data.birds[index], coded = /^(.*\d\d)([MFU])(\d{3,})$/.exec(before.code || ''), sexNow = updates.sex ?? before.sex;
         if (updates.code === '') updates = { ...updates, code: this.generateCode(sexNow) };
-        else if (coded && sexNow !== before.sex && (updates.code ?? before.code) === before.code && coded[1].startsWith(this._codePrefix()) && coded[2] === this._sexCode(before.sex)) {
+        else if (coded && sexNow !== before.sex && (updates.code ?? before.code) === before.code && coded[1].startsWith(this.CODE_PREFIX[this._currentMode]) && coded[2] === this._sexCode(before.sex)) {
             const next = coded[1] + this._sexCode(sexNow) + coded[3];
             updates = { ...updates, code: data.birds.some(b => b.code === next) ? this.generateCode(sexNow) : next };
         }
