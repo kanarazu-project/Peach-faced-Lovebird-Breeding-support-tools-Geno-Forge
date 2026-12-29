@@ -4992,7 +4992,7 @@ if ($runTests) {
             '間の世代: 組と、最後の世代の近交係数' => !$gap['oneGeneration'] && $list($gap) === ['m1×f1 100.0', 'm2×f2 100.0', 'm1×f2 100.0'] && $gap['finalF'] === 0.0 && $gap['relatedness'] === null,
             '組が1つなら、その子どうし（全兄妹）' => $lone['finalF'] === 0.25 && $list($lone) === ['m×f 100.0'],
             '足りない座位' => $status($lone) === ['parblue' => 'needs_generation'] && $status($none) === ['parblue' => 'needs_generation', 'opaline' => 'absent'] && $none['finalF'] === null,
-            '半兄妹になる2組' => (fn($p) => [$p['relatedness'], $p['finalF']])($plan('aqua', [$bird('m', 'male'), $bird('f1', 'female', 'aqua', $of('p', 'q')), $bird('f2', 'female', 'aqua', $of('p', 'q'))])) === [['kind' => 'half_siblings', 'f' => 0.1875], 0.1875],
+            '半兄妹になる2組' => (fn($p) => [$p['relatedness'], $p['finalF']])($plan('aqua', [$bird('m', 'male'), $bird('f1', 'female', 'aqua', $of('p', 'q')), $bird('f2', 'female', 'aqua', $of('p', 'q'))])) === [['kind' => 'half_siblings', 'f' => 0.1875, 'kin' => 'high'], 0.1875],
             '羽色だけの記録: 羽色どおりに読んだ座位と、仮定した座位' => $list($seen) === ['m×f 25.0(0.0–50.0)'] && $seen['pairs'][0]['averaged'] === ['dark', 'violet'] && $seen['pairs'][0]['named'] === [] && in_array('parblue', $seen['pairs'][0]['assumed'], true),
             '壊れた記録・番号の無い個体は数えない' => array_slice($plan('aqua', ['x', ['sex' => 'male'], ['id' => 5, 'sex' => 'male'], ['id' => '', 'sex' => 'male'], ...$aq]), 1, 2) === ['males' => 2, 'females' => 2],
             '羽色の無い壊れた記録: 読めた座位は仮定と言わず、読めない座位は言う' => (fn($a) => in_array('parblue', $a, true) && !in_array('dark', $a, true))($plan('darkgreen', [$bird('m', 'male', 'green', ['observed' => [], 'genotype' => ['parblue' => 'zz', 'dark' => 'Dd']]), $bird('f', 'female')])['pairs'][0]['assumed'] ?? []),
