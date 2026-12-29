@@ -1670,10 +1670,11 @@ const BirdDB = {
 
     /**
      * 羽色の名前は、羽色の記録（無ければ遺伝子型）から、そのたびに作る（phenotypeLabel）。記録の phenotype が持つのは、
-     * 取り込んだファイルなどに書かれていた、作れない名前だけ。羽色の記録があるか、作れる名前と同じ文字（日本語か英語）なら外す
+     * 取り込んだファイルなどに書かれていた、作れない名前だけ（利用者の呼び名は、ほかに持ち主が居ない）。作れる名前と同じ文字なら外す
      */
     _ownName(bird, view = this.knownView(bird)) {
-        if (!bird.phenotype || COLOR_MASTER[bird.observed?.baseColor] || [view?.name?.ja, view?.name?.en].includes(bird.phenotype)) delete bird.phenotype;
+        const key = bird.observed?.baseColor, def = key ? COLOR_MASTER[key] : view?.name;
+        if (!bird.phenotype || [def?.ja, def?.en, key && keyToLabel(key)].includes(bird.phenotype)) delete bird.phenotype;
         return bird;
     },
 

@@ -163,7 +163,7 @@ function filterBirds() {
         const young = !wrong && BirdDB.bornAfter(parent, bird) ? '⚠️ ' : '';   // 子より後に生まれた親（取り込んだ記録など）
         return wrong + young + (bird[side]?.name || bird[side]?.code ? birdTag(bird[side]) : id || '');   // 同じ名前の親が居ても、どちらか分かるように
     };
-    listEl.innerHTML = birds.map(bird => {
+    listEl.innerHTML = BirdDB.withSnapshot(() => birds.map(bird => {   // 1羽ごとに保存データを読み直さない
         const id = escapeHtml(bird.id), name = escapeHtml(bird.name || bird.code || '');
         const sire = escapeHtml(parentName(bird, 'sire')), dam = escapeHtml(parentName(bird, 'dam'));
         return `
@@ -187,7 +187,7 @@ function filterBirds() {
                 <button type="button" class="btn btn-tiny btn-danger" data-act="delete" aria-label="${name}: ${uiText('delete')}">🗑️ ${uiText('delete')}</button>
             </div>
         </div>`;
-    }).join('');
+    }).join(''));
 }
 
 document.addEventListener('click', e => {
