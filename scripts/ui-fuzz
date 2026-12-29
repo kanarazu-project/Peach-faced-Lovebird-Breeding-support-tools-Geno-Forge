@@ -334,7 +334,7 @@ JS
 // 途中で、登録の組と家系図の組の近交係数を、ここで別に書いた血縁係数の計算と比べる。順番や入れ方で血縁が抜ければ落ちる。
 // 述べた親子は、1羽に1つの記録で持つ。本人の父母の欄は書いたとおりになり、ほかの鳥の欄からは、空いている親だけを入れる。だれの欄に書いた親子も、その鳥が登録の誰かの祖先であるかぎり、書いた鳥を消しても残る
 const { chromium } = require('playwright');
-const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 22;
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 36;
 const scenario = async ([seed, STEPS]) => {
   let s = Math.imul(seed + 6, 2654435761) >>> 0;
   const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -345,6 +345,7 @@ const scenario = async ([seed, STEPS]) => {
   const T = [], founders = 4 + Math.floor(rnd() * 3);
   for (let i = 0; i < founders; i++) T.push({ n: `鳥${i}号`, sex: i % 2 ? 'female' : 'male' });
   while (T.length < founders + 9) T.push({ n: `鳥${T.length}号`, sex: chance(0.5) ? 'male' : 'female', sire: pick(T.filter(x => x.sex === 'male').slice(-3)), dam: pick(T.filter(x => x.sex === 'female').slice(-3)) });
+  const paper = new Set(T.filter(x => T.filter(y => y.sire === x || y.dam === x).length > 1).slice(0, 3));   // 最後まで登録せず、名前で書くだけの、きょうだいの親
   const at = new Map(T.map((x, i) => [x, i])), id = new Map(), gone = new Set(), here = x => id.has(x) && !gone.has(x), named = v => T.find(x => v === x.n || v.startsWith(x.n + ' (') || id.get(x) === v) || null;
   // 述べた親子 [by, f, c, w]: by の記録の位置 f に、c の親 w を書いた。said: 述べたことから分かる、いまの親子
   const said = new Map(T.map(x => [x, {}]));
@@ -361,10 +362,13 @@ const scenario = async ([seed, STEPS]) => {
     if (!edit) { set($('birdName'), x.n); set($('birdSex'), x.sex); set($('birdColor'), 'green'); }
     for (const [side, el] of [['sire', $('birdSire')], ['dam', $('birdDam')]]) {
       if (!x[side]) continue;
-      const now = el.value ? named(el.value) : null, other = T.filter(y => y.sex === x[side].sex && at.get(y) < at.get(x) && y !== x[side]), w = !now && other.length && chance(WRONG) ? pick(other) : x[side];
-      if (!here(w) || now === x[side] || !chance(0.75)) continue;
+      const now = el.value ? named(el.value) : null, other = T.filter(y => y.sex === x[side].sex && at.get(y) < at.get(x) && y !== x[side]), kin = now ? other.filter(y => here(y) && y !== now && ['sire', 'dam'].some(k => said.get(y)[k] && said.get(y)[k] === said.get(now)[k])) : [], w = other.length && chance(now ? 0.35 : WRONG) ? pick(kin.length ? kin : other) : x[side];   // 選んである親も、ときどき別の個体（きょうだいが居れば、きょうだい）に選び直す
+      if (!here(w) || now === w || !chance(0.75)) continue;
       set(el, id.get(w)); if (el.value === id.get(w)) facts.push([x, side, x, w]); }
-    for (const f of fields.filter(k => k.includes('_'))) {
+    // 出ている、手で書いた祖先を消す（その先の欄も）
+    const wiped = !edit || !chance(0.15) ? [] : fields.filter(f => f.includes('_') && $('pedigree_' + f).value && !$('pedigree_' + f).readOnly && $({ sire: 'birdSire', dam: 'birdDam' }[cutOf(f)] || 'pedigree_' + cutOf(f)).value).map(f => [f, named($({ sire: 'birdSire', dam: 'birdDam' }[cutOf(f)] || 'pedigree_' + cutOf(f)).value)]).filter(([, c]) => c).slice(0, 1);
+    wiped.forEach(([f, c]) => { log.push(`消した欄 ${c.n}の${lastOf(f)}`); fields.filter(k => k === f || k.startsWith(f + '_')).forEach(k => { if (!$('pedigree_' + k).readOnly) set($('pedigree_' + k), ''); }); });
+    if (!wiped.length) for (const f of fields.filter(k => k.includes('_'))) {
       const el = $('pedigree_' + f), cut = cutOf(f), shown = $({ sire: 'birdSire', dam: 'birdDam' }[cut] || 'pedigree_' + cut).value, c = shown ? named(shown) : null, w = c?.[lastOf(f)];
       if (el.readOnly || el.value || !w || !chance(0.45)) continue;
       set(el, w.n); facts.push([x, f, c, w]); }
@@ -372,13 +376,13 @@ const scenario = async ([seed, STEPS]) => {
     await saveBird({ preventDefault() {}, submitter: null });
     if (document.querySelector('.modal.active')) { errs.push(x.n + ' を保存できない'); closeBirdForm(); return; }
     if (!edit) { id.set(x, BirdDB.getAllBirds().find(b => !before.has(b.id)).id); gone.delete(x); }
-    say(facts); };
+    wiped.forEach(([f, c]) => { delete said.get(c)[lastOf(f)]; }); say(facts); };
   const take = async list => {
     const ids = new Map(list.map(x => [x, `im${seed}_${log.length}_${x.n}`])), known = x => ids.get(x) || (here(x) ? id.get(x) : null), facts = [];
     const birds = list.map(x => { const p = empty();
       fields.forEach(f => { const cut = cutOf(f), c = cut ? cut.split('_').reduce((o, k) => o?.[k], x) : x, w = c?.[lastOf(f)];
-        if (!w || (cut ? !p[cut] || !chance(0.4) : !known(w) || !chance(0.8))) return;
-        p[f] = cut ? w.n : known(w); facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
+        if (!w || (cut ? !p[cut] || !chance(0.4) : !(known(w) || paper.has(w)) || !chance(0.8))) return;
+        p[f] = cut ? w.n : known(w) || w.n; facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
       return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black', darkness: 'none' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
     note('取り込み ' + list.map(x => x.n).join('・'), facts); await importBirdDB({ files: [new File([JSON.stringify({ birds })], 'a.json')], value: '' });
     list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); say(facts); };
@@ -387,17 +391,20 @@ const scenario = async ([seed, STEPS]) => {
   const kinship = () => { const memo = new Map(), k = (a, b) => { if (!a || !b) return 0; if (at.get(a) < at.get(b)) [a, b] = [b, a]; const key = at.get(a) * 100 + at.get(b); if (memo.has(key)) return memo.get(key);
     const p = said.get(a), v = a === b ? 0.5 * (1 + k(p.sire, p.dam)) : 0.5 * (k(p.sire, b) + k(p.dam, b)); memo.set(key, v); return v; }; return k; };
   let pairs = 0, related = 0;
+  // 血統欄の14か所も、述べた親子と同じ（まだ近交係数に効いていない祖先が消えた・戻ったのも見逃さない）
+  const lines = () => BirdDB.withSnapshot(() => T.filter(here).forEach(x => { const line = BirdDB.getBird(id.get(x)).pedigree; fields.forEach(f => { const want = f.split('_').reduce((o, k) => o && said.get(o)[k], x)?.n, up = line[f] && (BirdDB.getBird(line[f]) || BirdDB.keptRef(line[f]) || { name: line[f] }).name;
+      if ((want || null) !== (up || null)) errs.push(`${x.n} の ${f} が ${up || '空'}（正しくは ${want || '空'}）`); }); }));
   const check = async () => { const k = kinship(), now = T.filter(here), all = now.filter(x => x.sex === 'male').flatMap(m => now.filter(x => x.sex === 'female').map(f => [m, f])).map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).slice(0, 8);
     for (const [r, [m, f]] of all) { const want = k(m, f), [a, b] = [m, f].map(x => BirdDB.getBird(id.get(x))), got = [['登録', (await PairJudge.ask(a, b)).f]]; pairs++; related += want > 0;
       if (r < 0.3) { FamilyMap.data = FamilyMap.emptyFamily({ sire: BirdDB.mapBird(a), dam: BirdDB.mapBird(b) }); got.push(['家系図', (await FamilyMap.askPair()).f]); }
       got.filter(([, v]) => !(Math.abs(v - want) < 1e-9)).forEach(([where, v]) => errs.push(`${where}の ${m.n} × ${f.n} の近交係数が ${v}（正しくは ${want}）`)); } };
   for (let i = 0; i < STEPS && !errs.length; i++) {
-    const out = T.filter(x => !here(x)), live = T.filter(here), r = rnd(), old = live.filter(x => T.some(y => said.get(y).sire === x || said.get(y).dam === x));
+    const out = T.filter(x => !here(x) && !paper.has(x)), live = T.filter(here), r = rnd(), old = live.filter(x => T.some(y => said.get(y).sire === x || said.get(y).dam === x));
     if (out.length && (r < 0.5 || live.length < 4)) await form(pick(out), false);
     else if (out.length > 1 && r < 0.65) await take(out.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).slice(0, 1 + Math.floor(rnd() * 4)).map(([, x]) => x));
     else if (r < 0.82 || !old.length) await form(pick(live), true);
     else drop(pick(chance(LEAF) ? live : old));
-    if (i > 7 || i % 3 === 2) await check(); }
+    lines(); if (i % 3 === 2) await check(); }
   return { pairs, related, errs, log, kinds: new Set(log.map(l => l.split(' ')[0])).size };
 };
 (async () => {

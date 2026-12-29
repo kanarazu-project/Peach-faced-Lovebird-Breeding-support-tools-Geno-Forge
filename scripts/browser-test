@@ -239,6 +239,48 @@ const base = process.env.BASE, ng = [];
       must(!/違います/.test(await said.asked()), '食い違いの無い祖先でも聞く: ' + await said.asked());
       await said.save({ name: '雄33', sex: 'male', colour: 'green', ped: { dam_sire: '雄31', dam_sire_sire: '他人' } });
       must(/違います.*他人 → 雄30/.test(await said.asked()), '登録済みの個体の記録と違う祖先を、黙って捨てる: ' + await said.asked()); },
+    '祖先の1羽の記録を直す': async p => {
+      const said = await fillForm(p), F = (a, b) => p.evaluate(async ([a, b]) => (await PairJudge.ask(BirdDB.getBird(a), BirdDB.getBird(b))).f, [a, b]), ped = (i, k) => p.evaluate(([i, k]) => { const id = BirdDB.getBird(i).pedigree[k]; return id && (BirdDB.getBird(id) || BirdDB.keptRef(id))?.name; }, [i, k]);
+      const rec = (id, name, sex, pedigree, more = {}) => ({ id, name, sex, observed: { baseColor: 'green' }, genotype: { unknown_loci: [] }, pedigree, ...more }), load = (birds, kin) => p.evaluate(async text => { said.length = 0; asked.length = 0; await importBirdDB({ files: [new File([text], 'x.json')], value: '' }); return said.join('\n'); }, JSON.stringify({ birds, kin }));
+      // 名前の打ち間違いを直す: その先の祖先も、きょうだいとのつながりも残る。ほかの所にも書いてあれば聞く
+      const papa = await said.save({ name: '父鳥', sex: 'male', colour: 'green', ped: { sire_sire: '太郎の父', sire_sire_sire: '遠い祖先' }, }), one = await said.save({ name: '子鳥', sex: 'male', colour: 'green', sire: papa }), two = await said.save({ name: '孫鳥', sex: 'male', colour: 'green', sire: one }), aunt = await said.save({ name: 'おば鳥', sex: 'female', colour: 'green', ped: { sire_sire: '太郎の父' } });
+      const was = await F(papa, aunt); await said.save({ id: one, ped: { sire_sire_sire: '太郎の祖父' } });
+      must(/太郎の父 → 太郎の祖父/.test(await said.asked()) && await ped(aunt, 'sire_sire') === '太郎の祖父' && await ped(papa, 'sire_sire_sire') === '遠い祖先' && await F(papa, aunt) === was && was === 0.03125, '祖先の名前を直すと、その先の祖先か、ほかの子孫とのつながりが切れる: ' + await said.asked() + await F(papa, aunt) + '/' + was);
+      await said.save({ id: aunt, ped: { sire_sire: '別の鳥', sire_sire_sire: '' }, no: true }); must(await ped(papa, 'sire_sire') === '太郎の祖父' && await ped(aunt, 'sire_sire') === '別の鳥' && await F(papa, aunt) === 0, '別の鳥だと答えても、ほかの個体の祖先まで替わる: ' + await ped(papa, 'sire_sire'));
+      // 同じ祖先を2か所に、違う親で書いた: 黙って捨てない
+      const ma = await said.save({ name: '母鳥', sex: 'female', colour: 'green' }), pa = await said.save({ name: '父鳥2', sex: 'male', colour: 'green' });
+      await said.save({ name: '曖昧な子', sex: 'male', colour: 'green', sire: pa, dam: ma, ped: { sire_sire: '次郎', dam_sire: '次郎', sire_sire_sire: '甲', dam_sire_sire: '乙' } }); must(/甲[^]*乙/.test(await said.asked()), '同じ祖先の食い違う親を、聞かずに捨てる: ' + await said.asked());
+      // 雄の欄と雌の欄に同じ名前: 名前に印を付けず、あとで登録した本人とつながる
+      const both = await said.save({ name: '同名の孫', sex: 'male', colour: 'green', ped: { sire_sire: 'ヒロ', sire_dam: 'ヒロ' } }); must(await ped(both, 'sire_dam') === 'ヒロ', '同じ名前の雌の祖先に、書いていない文字が付く: ' + await ped(both, 'sire_dam'));
+      const hiro = await said.save({ name: 'ヒロ', sex: 'female', colour: 'green' }); must(await p.evaluate(([b, h]) => BirdDB.getBird(b).pedigree.sire_dam === h, [both, hiro]), '同じ名前の雌の祖先が、登録した本人とつながらない');
+      // ファイルの内容に置き換えると答えても、名前を見せていない個体の祖先は替えない
+      await load([rec('x1', '甲1', 'male', { sire: '共通', sire_sire: '元の祖父' }), rec('x2', '甲2', 'male', { sire: '共通' }), rec('x3', '甲3', 'male', { sire: '独り', sire_sire: '元の祖父' })]);
+      const told = await load([rec('x1', '甲1', 'male', { sire: '共通', sire_sire: '新しい祖父' }), rec('x3', '甲3', 'male', { sire: '独り', sire_sire: '新しい祖父' })]);
+      must(await ped('x2', 'sire_sire') === '元の祖父' && /甲1.*新しい祖父/.test(told) && await ped('x3', 'sire_sire') === '新しい祖父', '置き換えで、名前を見せていない個体の祖先が替わる・使わなかった祖先を言わない: ' + await ped('x2', 'sire_sire') + await ped('x3', 'sire_sire') + told);
+      // 登録していない祖先（kin）の番号が数でも読む。読めないものは言う
+      const odd = await load([rec('x4', '甲4', 'male', undefined, { sire: 5 })], [{ id: 5, name: '五郎', code: 'T5', sex: 'male', sire: 6 }, { id: 6, name: '六郎', sex: 'male' }, null]);
+      must(await ped('x4', 'sire') === '五郎' && await ped('x4', 'sire_sire') === '六郎' && /kin × 1/.test(odd), '番号が数の祖先の記録を、黙って捨てる: ' + await ped('x4', 'sire') + odd);
+      // 同じ番号の祖先の文字と、性別の違う登録: 別の鳥
+      await load([rec('x5', '甲5', 'male', { dam: 'Q77' })]); await load([rec('Q77', '雄Q', 'male', {})]); must(await p.evaluate(() => BirdDB.getBird('x5').pedigree.dam !== 'Q77') && await ped('x5', 'dam') === 'Q77', '番号が同じだけの雄が、母になる: ' + await ped('x5', 'dam'));
+      // ファイルの2羽が、同じ祖先に当てはまる: 先の1羽を黙って選ばない
+      await said.save({ name: '三毛の孫', sex: 'male', colour: 'green', ped: { sire_sire: '三毛' } }); const twins = await load([rec('y1', '三毛', 'male', {}), rec('y2', '三毛', 'male', {})]); must(/三毛[^]*三毛/.test(twins) && await p.evaluate(() => !BirdDB.descendantsOnRecord('y1').length), '同じ名前の2羽の、先の1羽に黙ってつなぐ: ' + twins);
+      // 同じ鳥の前の記録と、書いた父が違う: 使わなかった父を言う
+      await said.save({ name: '七郎の孫', sex: 'male', colour: 'green', ped: { sire_sire: '七郎', sire_sire_sire: '前の父' } }); await said.save({ name: '七郎', sex: 'male', colour: 'green', sire: pa }); must(/前の父.*父鳥2/.test(await p.evaluate(() => said.join())), '前の記録の父を、黙って使わない: ' + await p.evaluate(() => said.join()));
+      // 父を選び直しただけでは、選んだ先の個体の、手で書いた親を消さない
+      const pick = o => said.save({ colour: 'green', ...o }), [a1, a2] = [await pick({ name: '兄甲', sex: 'male', ped: {  sire_sire: '祖父甲' } }), await pick({ name: '兄乙', sex: 'male', ped: { sire_sire: '祖父甲' } })], c1 = await pick({ name: '選び直す子', sex: 'male', sire: a1 });
+      await said.save({ id: c1, sire: a2 }); must(await ped(a2, 'sire_sire') === '祖父甲' && await ped(c1, 'sire_sire_sire') === '祖父甲', '父を選び直すと、選んだ先の個体の、手で書いた祖先が消える: ' + await ped(a2, 'sire_sire'));
+      // 同じ祖先が2か所に見えている: 片方で消せば消える。触っていない欄で、書き戻さない
+      const [e1, e2] = [await pick({ name: '兄丙', sex: 'male', ped: { sire_sire: '祖父乙', sire_sire_sire: '消す祖先' } }), await pick({ name: '妹丙', sex: 'female', ped: { sire_sire: '祖父乙' } })];
+      const g = await pick({ name: '祖父乙', sex: 'male' }), m = [await pick({ name: '父丙', sex: 'male', sire: g }), await pick({ name: '母丙', sex: 'female', sire: g })], c2 = await pick({ name: '消す子', sex: 'male', sire: m[0], dam: m[1] });
+      await said.save({ id: c2, ped: { sire_sire_sire: '' } }); must(!await ped(g, 'sire') && !await ped(e1, 'sire_sire_sire'), '2か所に見えている祖先の片方を消しても、黙って戻る: ' + await ped(g, 'sire'));
+      // 開いている間に、別の所で消された祖先: 触っていない保存で戻さない
+      const q = await pick({ name: '父丁', sex: 'male', ped: { sire_sire: '戻る祖先' } }), c3 = await pick({ name: '開いた子', sex: 'male', sire: q });
+      await p.evaluate(async ([c, q]) => { await openBirdForm(c); BirdDB.updateBird(q, { pedigree: BirdDB.createEmptyPedigree() }); await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, [c3, q]); must(!await ped(q, 'sire_sire'), '開いている間に消された祖先が、無変更の保存で戻る');
+      // 壊れた祖先の記録も数えて知らせる
+      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem(BirdDB.STORAGE_KEY)); d.kin.push(null); localStorage.setItem(BirdDB.STORAGE_KEY, JSON.stringify(d)); }); must(await p.evaluate(async () => { said.length = 0; await BirdDB._tellBroken(); return said.length; }) === 1, '壊れた祖先の記録を、黙って捨てる');
+      // デモを作り直しても、足した個体の祖先は残る
+      await p.evaluate(async () => { await BirdDB.setMode('demo'); await BirdDB.ready; }); const own = await pick({ name: '足した子', sex: 'male', ped: { sire_sire: '足した祖父' } });
+      await p.evaluate(() => BirdDB.initDemoData()); must(await ped(own, 'sire_sire') === '足した祖父', 'デモを作り直すと、足した個体の祖先が消える: ' + await ped(own, 'sire_sire')); },
     '登録とつなぎは1回の保存': async p => {
       const said = await fillForm(p), kid = await said.save({ name: '孫', sex: 'male', colour: 'green', ped: { sire_sire: '祖父' } });
       const writes = await p.evaluate(() => { window.writes = 0; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === BirdDB.STORAGE_KEY) writes++; return set.call(this, k, v); }; return 0; });

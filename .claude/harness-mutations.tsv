@@ -234,7 +234,7 @@ hm-ui-map-conflict	C25	bash scripts/browser-test --flow '家系図の入力の�
 hm-ui-map-eye	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	 onchange="matchColour(this)"		眼の色が変わらない
 hm-ui-phase-recorded	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	genetics.php	$out[$group]['recorded'] = 	$out[$group]['x'] = 	記録した相が出ない
 hm-ui-readonly-click	C25	bash scripts/browser-test --flow '家系図の入力の羽色'	family.js	this.readOnly ? T.unknown : T.click_to_input;	T.click_to_input;	「クリックで入力」と出る
-hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	        const demo = await this.demoBirds();\n        // 待つ間に足した・直した・消した個体を元に戻さないように、答えが届いてから読む\n        const read = () => { try { return JSON.parse(this._read(key)); } catch (e) { return null; } };\n        const mine = (read()?.birds || []).filter(isAdded).map(b => this._shape(b));	        const read = () => { try { return JSON.parse(this._read(key)); } catch (e) { return null; } };\n        const mine = (read()?.birds || []).filter(isAdded).map(b => this._shape(b));\n        const demo = await this.demoBirds();	デモを作り直す間に直した・消した個体が元に戻る|デモを作れなかったあとに1羽足すと、デモが二度と作られない
+hm-ui-demo-undone	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	        const demo = await this.demoBirds();\n        // 待つ間に足した・直した・消した個体を元に戻さないように、答えが届いてから読む\n        const read = () => { try { return JSON.parse(this._read(key)); } catch (e) { return null; } };\n        const now = read(), mine = (now?.birds || []).filter(isAdded).map(b => this._shape(b));   // その祖先（kin）も残す。使われないものは、保存のときに外れる	        const read = () => { try { return JSON.parse(this._read(key)); } catch (e) { return null; } };\n        const now = read(), mine = (now?.birds || []).filter(isAdded).map(b => this._shape(b));\n        const demo = await this.demoBirds();	デモを作り直す間に直した・消した個体が元に戻る|デモを作れなかったあとに1羽足すと、デモが二度と作られない
 hm-ui-old-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	document.querySelectorAll('#toasts .toast-error').forEach(el => el.remove());		保存に成功しても、前のエラーの知らせが残る
 hm-ui-map-parents	C25	bash scripts/browser-test --flow '家系図の矛盾'	family.js	trios.filter(t => t.includes(position) ||	trios.filter(t => t[0] === position ||	Timeout|親を後から入れると
 hm-ui-map-look	C25	bash scripts/browser-test --flow '家系図の矛盾'	infer.php	AgapornisLoci::phenotypeConflicts(	(fn($x) => [])(	Timeout|眼の色
@@ -432,7 +432,7 @@ hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	index.php
 hm-phase-ask-failed	C6	bash scripts/browser-test --flow '相は、いまの'	index.php	if (!ok.every(Boolean)) {	if (false) {	相を聞けないのに
 hm-phase-stale	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	    calcPhasesMoved = parents.some(	    calcPhasesMoved = false && parents.some(	前の結果に古い印が付かない
 hm-kin-young-record	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	                if (!child) return;\n	                if (!child || (cut > 0 && ix.isBird(child.id))) return;\n	孫の記録だけが知る父母
-hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	this._tellKept(this._fill(ix, newBird, gone)); }	}	控えの親と近親世代数が捨てられる
+hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	this._tellKept(this._fill(ix, newBird, gone, lost), lost); }	}	控えの親と近親世代数が捨てられる
 hm-import-up	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	if (up.length && await	if (false && await	手書きの祖先が、登録済みと同じ名前でも聞かない
 hm-import-many	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	filter(list => list.length > 1).forEach(list => notes.push(	filter(list => false).forEach(list => notes.push(	つながなかったことを言わない
 hm-same-name-sexes	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	guardian.js	(/dam$/.test(at) ? '♀' : '♂')	''	同じ名前を、同じ1羽と数える
@@ -491,3 +491,16 @@ hm-write-claims	C18	bash scripts/browser-test --flow '名前で書いた祖先�
 hm-write-conflict	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	if (heard.some(c => c.next !== next)) {	if (false) {	食い違う2つの記録の片方を、黙って選ぶ
 hm-blank-join	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	if (now?.blank && now !== next && !this._join(ix, now, next)) ix.drop(now);	if (now?.blank && now !== next) ix.drop(now);	名前の分かった祖先の、その先が切れる
 hm-tidy-merge	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	data.kin.splice(data.kin.indexOf(k), 1); this._fill(ix, ix.get(k.id), k); });	data.kin.splice(data.kin.indexOf(k), 1); });	同じ番号で戻した個体の親が消える
+hm-write-rename	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (seen && real.written && !apart && typed	if (false && typed	祖先の名前を直すと、その先の祖先か、ほかの子孫とのつながりが切れる
+hm-write-apart	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	    const apart = shared.length > 0 && !await	    const apart = shared.length > 0 && await	その先の祖先か、ほかの子孫とのつながりが切れる
+hm-write-clash	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	if (clash.length && !await	if (false && !await	同じ祖先の食い違う親を、聞かずに捨てる
+hm-write-place	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	pedigree: entered, shown, apart, force 	pedigree, shown, apart, force 	同じ名前の雌の祖先に、書いていない文字が付く
+hm-write-asked	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	 && this._below(ix, child.id).every(id => over.has(id))		置き換えで、名前を見せていない個体の祖先が替わる
+hm-write-saw	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	saw = !!shown && (cut < 0 ||	saw = !!shown && (true ||	父を選び直すと、選んだ先の個体の、手で書いた祖先が消える
+hm-write-untouched	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (saw && !mine && text === was && (text || real)) {	if (false) {	2か所に見えている祖先の片方を消しても、黙って戻る
+hm-kin-number	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	typeof v === 'number' ? String(v) : ''	''	番号が数の祖先の記録を、黙って捨てる
+hm-kin-sex-id	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	data.kin.filter(k => k.written && ix.isBird(k.id) &&	data.kin.filter(k => false &&	番号が同じだけの雄が、母になる
+hm-link-two	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	.every(k => claims.get(k).size === 1));	.every(() => true));	同じ名前の2羽の、先の1羽に黙ってつなぐ
+hm-join-lost	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (lost.length) showToast(	if (false) showToast(	前の記録の父を、黙って使わない
+hm-kin-broken	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	+ (Array.isArray(kin) ? kin.filter(k => !this._isKin(k)).length : kin ? 1 : 0)		壊れた祖先の記録を、黙って捨てる
+hm-demo-kin	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	kin: now?.kin || [], breedingResults	kin: [], breedingResults	デモを作り直すと、足した個体の祖先が消える

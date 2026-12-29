@@ -702,7 +702,7 @@ function updateParentSelectors() {
     }
     
     // 祖先の欄の候補
-    const left = BirdDB.leftBirds();   // 登録から消した個体も、祖先の欄では選べる
+    const left = BirdDB.leftBirds().filter(b => b.name || b.code);   // 登録から消した個体も、祖先の欄では選べる
     [['ancestorMales', [...males, ...left.filter(b => b.sex !== 'female')]], ['ancestorFemales', [...females, ...left.filter(b => b.sex !== 'male')]]].forEach(([id, list]) => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = list.map(b => `<option value="${escapeHtml(birdTag(b))}">`).join('');
@@ -747,7 +747,7 @@ async function saveBird(event) {
     const damId = document.getElementById('birdDam').value;
 
     // 親と祖先に、自分自身や自分の子孫を入れさせない
-    const shown = recordedPedigree || {}, tried = BirdDB.tryPedigree(currentEditBirdId, formPedigree(), shown), { pedigree } = tried, loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
+    const shown = recordedPedigree || {}, entered = formPedigree(), force = !!currentEditBirdId && (BirdDB.getBird(currentEditBirdId)?.updatedAt || '') !== editedVersion, tried = BirdDB.tryPedigree(currentEditBirdId, entered, shown, force), { pedigree } = tried, loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
     const birthDate = document.getElementById('birdBirthDate').value, stored = currentEditBirdId && BirdDB.getBird(currentEditBirdId), old = [];
     if (stored) for (let x; (x = BirdDB.pedigreeProblem(currentEditBirdId, stored.pedigree, stored.birthDate, old));) old.push(x.key);
@@ -765,8 +765,13 @@ async function saveBird(event) {
     }
 
     // 書いた祖先が、登録済みの子の記録にある親と違う: 記録のほうを使うので、黙って捨てずに言う
-    const unused = tried.unused.filter(x => x.kept), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
+    const unused = tried.unused.filter(x => x.kept), clash = tried.unused.filter(x => !x.kept), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
     if (unused.length && !await customConfirm(t('ancestor_recorded').replace('{items}', () => unused.map(x => `${BirdDB.positionName(x.field)}: ${nameOf(x.id)} → ${nameOf(x.kept)}`).join('\n')))) { goToPedigreeField(unused[0].field); return; }
+    // 同じ祖先を2か所に書いて、その親が違う: どちらが正しいか分からないので、どちらも使わない
+    if (clash.length && !await customConfirm(t('ancestor_clash').replace('{items}', () => clash.map(x => `${BirdDB.positionName(x.field)}: ${x.name}`).join('\n')))) { goToPedigreeField(clash[0].field); return; }
+    // 手で書いた祖先の名前を直した。ほかの個体の祖先でもあれば、同じ1羽の名前の直しか、別の鳥かを聞く
+    const others = x => BirdDB.withSnapshot(() => BirdDB.writersOf(x.id)).filter(b => b.id !== currentEditBirdId && !b.away), shared = tried.renamed.filter(x => x.places.length || others(x).length);
+    const apart = shared.length > 0 && !await customConfirm(t('ancestor_rename').replace('{items}', () => shared.map(x => `${x.was} → ${x.name} (${[...x.places.map(k => BirdDB.positionName(k)), namesOf(others(x))].filter(Boolean).join(', ')})`).join('\n')));
 
     const birdData = {
         name,
@@ -781,7 +786,7 @@ async function saveBird(event) {
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
         sire: parentRef(sireId, 'sire'),
         dam: parentRef(damId, 'dam'),
-        pedigree, shown
+        pedigree: entered, shown, apart, force   // 書いたまま渡す（下見で付けた番号を渡すと、それを書いた文字と読んでしまう）
     };
 
     // 記録（座位・羽色・相）はサーバー（genetics.php の BirdForm）が作る。「不明」の座位があれば羽色が要る
@@ -797,7 +802,7 @@ async function saveBird(event) {
         // 選べる羽色が無い組み合わせ: 「不明」の座位の変異が見た目に出ていないかを聞いてから登録する
         if (record.combination && !(stored && JSON.stringify(formRequest()) === formAtOpen) && await customConfirm(t('reg_combination').replace('{name}', () => record.name[LANG === 'ja' ? 'ja' : 'en'] || '')) && screen === formOpened) [record] = await BirdDB.recordsFromForm([formRequest(true)]);
         // 親子の記録が遺伝として成り立つか。親・羽色・遺伝子型・性別のどれも変えない保存では聞かない
-        if (!record.error) conflicts = await recordConflicts({ ...birdData, genotype: record.genotype, observed: record.observed, id: currentEditBirdId });
+        if (!record.error) conflicts = await recordConflicts({ ...birdData, pedigree, genotype: record.genotype, observed: record.observed, id: currentEditBirdId });
     }
     catch (e) { if (screen === formOpened) showToast(askFailure(e), 'error'); return; }
     finally { if (releaseSave === release) release(); }   // 待つ間に閉じたら、閉じた側が解いている
@@ -854,7 +859,7 @@ async function saveBird(event) {
     const renamed = !editing || name !== stored?.name || birdData.code !== stored?.code || sex !== stored?.sex, links = [];
     const back = editing && renamed ? BirdDB.goneBird({ ...birdData, id: editing }) : null;
     if (back && await customConfirm(t('relink_parent').replace('{name}', () => back.name).replace('{n}', back.birds.length).replace('{names}', () => namesOf(back.birds)))) links.push({ id: back.id });
-    const written = renamed ? BirdDB.handwrittenAncestor({ ...birdData, id: editing }) : null;
+    const written = renamed ? BirdDB.handwrittenAncestor({ ...birdData, pedigree, id: editing }) : null;
     if (written && await customConfirm(t('link_ancestor').replace('{text}', () => written.text).replace('{n}', written.birds.length).replace('{names}', () => namesOf(written.birds)))) links.push(written);
     if (links.length) birdData.links = links;
     // 聞いている間にも、別の窓は動く: 親が消えた・この個体が直された・控えから戻されたなら、保存の直前にもう一度聞く（以前は、別の窓の直しを黙って上書きした）
@@ -1105,7 +1110,7 @@ async function importBirdDB(input) {
         if (!replaced.success) { failed = t('error') + ': ' + replaced.error; break; }   // 足した分は入っている。その知らせと一覧の更新は続ける
         left -= replaced.replaced;
         touched.push(...(replaced.touched || []));
-        result.loops = [...new Set([...(result.loops || []), ...(replaced.loops || [])])];   // 置き換えで血統が輪になり、親の欄を外した個体
+        ['loops', 'ignored'].forEach(k => { result[k] = [...new Set([...(result[k] || []), ...(replaced[k] || [])])]; });   // 置き換えで血統が輪になり、親の欄を外した個体と、使わなかった祖先
         if (replaced.replaced) showToast(t('import_replaced').replace('{n}', replaced.replaced), 'success');
         ask = replaced;
     }
@@ -1150,6 +1155,13 @@ async function reviewImported(ids, before, notes) {
         if (gone) { pairs.push([b.id, { id: gone.id }]); said.push(b); }
         if (text) { pairs.push([b.id, text]); if (!gone) said.push(b); }
     }));
+    // ファイルの2羽以上が、同じ祖先に当てはまる: 先の1羽を黙って選ばない
+    const claims = new Map();
+    pairs.forEach(([id, link]) => (link.ids || [link.id]).forEach(k => claims.set(k, new Set([...(claims.get(k) || []), id]))));
+    const doubtful = [...claims].filter(([, who]) => who.size > 1), clear = pairs.filter(([, link]) => (link.ids || [link.id]).every(k => claims.get(k).size === 1));
+    doubtful.forEach(([k, who]) => notes.push(t('import_ancestor_many').replace('{text}', () => birdTag(BirdDB.keptRef(k) || { name: k })).replace('{names}', () => namesOf([...who].map(id => BirdDB.getBird(id))))));
+    pairs.splice(0, pairs.length, ...clear);
+    said.splice(0, said.length, ...said.filter(b => clear.some(([id]) => id === b.id)));
     if (pairs.length && await customConfirm(t('import_link').replace('{n}', said.length).replace('{names}', () => namesOf(said)))) BirdDB.linkAncestors(pairs);
     // 逆の向き: 読み込んだ個体の祖先の欄に手で書かれた名前が、前から登録してある個体か、登録から消した個体のもの（以前はこの向きを見ず、読み込む順番で近交係数が変わった）
     const added = new Set(ids), fits = new Map();   // 手で書いた祖先の番号 → 当てはまる登録の個体
