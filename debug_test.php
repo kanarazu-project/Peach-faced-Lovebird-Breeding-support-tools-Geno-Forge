@@ -5817,6 +5817,8 @@ if ($runTests) {
         return $bad([
             '読めない座位名を知らせる' => $lost === ['Ino: inoino'] && $none === [],
             '書かれていない座位は「不明」' => in_array('ino', ((array)$record['genotype'])[AgapornisLoci::RECORD_UNKNOWN_LOCI], true) && ((array)$record['genotype'])['dark'] === 'Dd',
+            // 羽色からは分からない座位の書き誤り（ダイリュートのつもり）: 羽色との食い違いでは気づけない
+            '羽色に出ていなくても、書かれていない座位は「不明」' => in_array('dilute', ((array)$import(['Diluet' => '+dil', 'dark' => 'dd'], 'green')[1]['genotype'])[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? [], true),
             '無い羽色も知らせて、空にする' => $colour === ['baseColor: lutinoo'] && $blank['observed']->baseColor === '',
             '交配計算はエラーにする' => $errors(['Ino' => 'inoino']) === ['unknown_field'] && $errors(['ino' => 'inoino']) === [],
             // 画面が保存する記録の欄は、どれも通る

@@ -250,7 +250,7 @@ def write_proof(name, fp, hits):
         proof = read_proof(); proof[name] = (fp, hits)
         lines = PROOF_HEAD + ['\t'.join([n, proof[n][0], *proof[n][1]]) for n, _, _, _ in ALL_MUTANTS if n in proof]
         open(PROOF + '.new', 'w', encoding='utf-8').write('\n'.join(lines) + '\n'); os.replace(PROOF + '.new', PROOF)
-PRINT = check_prints(); UNSTAMPED = []
+PRINT = check_prints()
 NAMED = {n for checks in CONTRACT.values() for _, n in checks}
 def stamp(hits): return [f'{h} @{PRINT(*h.split(": ", 1))}' for h in hits]
 def unproved(mutant, proof):
@@ -263,7 +263,6 @@ def unproved(mutant, proof):
     caught = {h.rsplit(' @', 1)[0]: h for h in hits}
     miss = owed(caught)
     if miss: return f'約束 {",".join(miss)} に名指しした検査が、この誤りを捕まえた記録が無い'
-    if all(' @' not in h for h in hits): UNSTAMPED.append(name); return ''   # 指紋を付ける前の記録。次の全量で全部に付けたら、この行を消して不合格にする
     known = [h for h in caught if h.split(': ', 1)[1] in NAMED]
     now = dict(zip(known, stamp(known)))
     miss = owed({h for h in known if caught[h] == now[h]})
@@ -275,7 +274,6 @@ if '--targets' in sys.argv[2:]:
     proof = read_proof()
     owed = [(m[0], why) for m in MUTANTS for why in [unproved(m, proof)] if why]
     for name, why in owed: print(f'NG   mutation-test --targets: {why}: {name}')
-    if UNSTAMPED: print(f'     検査の指紋がまだ無い記録 {len(UNSTAMPED)} 個（次の全量で付ける）')
     extra = [n for n in proof if n not in _seen]
     for name in extra: print(f'NG   mutation-test --targets: 記録にある誤りが、一覧に無い: {name}')
     if owed or extra: print('     直し方: bash scripts/mutation-test --pending（足りない誤りだけを当てて、捕まえれば .claude/mutation-proof.tsv に書く）。'
