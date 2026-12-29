@@ -76,7 +76,7 @@ e81fe98754	equivalent:既定の雌雄の割り当ての長さを伸ばすだけ�
 bf232c56fa	equivalent:確率の差が厳密に 1e-12 に等しい組があるときだけ結果が変わる。そういう組は作れない	PathFinder::simulateChain: if ($bestFinal === null || $cand['total'] > $bestFinal['total'] + 1e-12) $bestFinal = $cand; → if ($bestFinal === null || $cand['total'] >= $bestFinal['total'] + 1e-12) $bestFinal = $cand;
 d21e7cf6f6	equivalent:順位が同じとき、並べ替えは安定（PHP 8.0 以降）なので、先頭は従来の鎖（chains[0]）そのもの。どちらを選んでも同じ鎖になる。全 380 色の検算つきの計画が同じ	PathFinder::evaluateChains: $best = $rank($sorted[0]) > $rank($legacy) ? $sorted[0] : $legacy; → $best = $rank($sorted[0]) >= $rank($legacy) ? $sorted[0] : $legacy;
 11238d0f30	equivalent:同率とみなす幅の境界ちょうど（一番の確率との差が厳密に 1e-9）でしか結果が変わらない。そういう候補は作れない	FamilyEstimatorV3::estimate: $p >= max($shares) - self::SHARE_TIE → $p > max($shares) - self::SHARE_TIE
-96274ef029	equivalent:丸める前の動きが厳密に 10 ポイントに等しいときだけ結果が変わる。事後確率の差がその値に厳密に一致する家系図は作れない	FamilyEstimatorV3::estimate: $moved > self::PRIOR_SENSITIVE_POINTS → $moved >= self::PRIOR_SENSITIVE_POINTS
+74d13dc1e8	equivalent:丸める前の動きが厳密に 10 ポイントに等しいときだけ結果が変わる。事後確率の差がその値に厳密に一致する家系図は作れない	FamilyEstimatorV3::estimate: $moved > AgapornisLoci::PRIOR_SENSITIVE_POINTS → $moved >= AgapornisLoci::PRIOR_SENSITIVE_POINTS
 aa44076dd5	equivalent:候補の割合が、数値の誤差とみなす幅（1e-9）に厳密に等しいときだけ結果が変わる。事後確率は 1/2 の累乗の比で、その値に厳密に一致しない	FamilyEstimatorV3::alignJointTop: $p / $total > self::NEGLIGIBLE_SHARE → $p / $total >= self::NEGLIGIBLE_SHARE
 d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合計の 1e-9 倍）に厳密に等しいときだけ結果が変わる。そういう組は作れない	FamilyEstimatorV3::alignJointTop: $p > $live[$best] + self::SHARE_TIE * $total → $p >= $live[$best] + self::SHARE_TIE * $total
 180da4dcb3	equivalent:確率（読み方の組の合計）が基準 1e-4 に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の枝を隣の条件が刈るので同じ）	GeneticsCalculator::addLooks: if ($prob < $threshold || $prob <= 0) return; → if ($prob <= $threshold || $prob <= 0) return;
@@ -110,7 +110,6 @@ ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を�
 6a058eb17d	equivalent:境目の値（率の和より、ちょうど 1e-9 大きい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 > $r12 + $r23 + 1e-9 → >=
 acd3ea0089	equivalent:境目の値（率の差より、ちょうど 1e-9 小さい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 < abs($r12 - $r23) - 1e-9 → <=
 743a4dc43f	equivalent:伴性の座位でヘテロの羽色は無いので、メスに直す値はいつも同じアレル2本か、もとからヘミ接合。この前提は php-test「Premises of the generated-mutant ledger」（ff0c79cc39 の行）が確かめる	GenotypeEstimator::pedigreeData: count($alleles) === 2 && … → ||
-940bbd0865	equivalent:並べ方の数が読み方で違うのは、ダークの読み方が2通りの個体だけ。分からないダークは後で2本の染色体に同じ重みで並べ直すので、どの読み方も同じ配偶子の分布になり、重みの違いは全体に同じ倍率で掛かって消える（php-test「mates that are unknown or read two ways」の手計算と一致）	GeneticsCalculator::birdStates: $w * $share / count($rows) → $w / $share
 b2ba9cf311	equivalent:ありうる遺伝子型は、どの羽色でも表の先頭から続けて並ぶ。最初に外れたところで止めても、残りはすべて外れる。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::allelePairs: continue; → break;
 bae63fe68c	equivalent:同じアレル2本なら、どちらの順でも同じ文字列になる	GeneticsCalculator::pairKey: strcmp($a, $b) <= 0 → <
 43151ce644	equivalent:並びも同じ組を飛ばさずに調べ直すだけ。後の判定は「より良いとき」だけ替えるので、答えは同じ	BreedingPlan::middlePairs: $order($r, $best[$i]['second']) >= 0 → >
@@ -118,4 +117,3 @@ e236a9c3e1	equivalent:もう見つけた組より後になる組を、飛ばさ�
 45282f298f	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::keptChance: min($all) > 1 - 1e-9 → >=
 57eb323ff6	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middlePairs: $chances[$i] < 1 - 1e-9 → <=
 7d900982d4	equivalent:境目の値（確率がちょうど 1 − 1e-9）でだけ違う。組換え率から出る確率はこの幅に入らない	GeneticsCalculator::phasePosterior: max(…) > 1 - 1e-9 → >=
-ba146d46b9	equivalent:確かめる回数の上限（100万回）ちょうどの1回だけの違い。上限は計算を止めないためのもので、試験の群れでは届かない	BreedingPlan::middlePairs: ++$checks > self::REACH_CHECKS → >=
