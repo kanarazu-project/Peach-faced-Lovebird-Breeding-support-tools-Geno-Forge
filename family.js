@@ -1203,7 +1203,15 @@ const FamilyMap = {
     },
 
     /** 登録が変わった（BirdDB.onChange）: 置いてある個体が変わったときだけ描き直す（推論の結果は前の記録のものなので消える） */
-    recordsChanged() { if (this._followRecords()) this.renderUI(); else this.showStale(); },
+    recordsChanged() {
+        const mode = BirdDB.getMode(), state = () => JSON.stringify([this.data, this.targetPosition, this.familyMode, this.currentDemoFamily, this._clean]), settled = this._kept[mode] === state();
+        if (!this._followRecords()) { this.showStale(); return; }
+        // ここで直していない家系図の、記録の追従だけなら、別の窓が作業中の控えを書き替えない（以前は、触っていない窓の家系図が取って代わった）
+        let other = null;
+        try { other = JSON.parse(localStorage.getItem(this.WORK_KEY) || '{}')[mode]; } catch (e) { /* 読めなければ、いつもどおり控える */ }
+        if (settled && mode === 'user' && other && JSON.stringify(other) !== this._seen) this._kept[mode] = state();
+        this.renderUI();
+    },
 
     async clearAll() {
         const count = Object.values(this.data).flat().filter(b => b && typeof b === 'object').length;

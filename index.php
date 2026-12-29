@@ -251,7 +251,7 @@ if ($action === 'calculate') {
         $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
-            $o['phenotype_en'] ?? '',
+            AgapornisLoci::displayName((AgapornisLoci::COLOR_DEFINITIONS[$o['colorKey'] ?? ''] ?? []) + ['en' => $o['phenotype_en'] ?? ''], false),   // 画面と同じ名前（ALBS の区分名が違えば添える）
             // 分母は画面と同じ2つ: 子全体と、同じ性別の子（オスとメスは半々なので2倍）
             $percent($prob),
             $percent(2 * $prob),
@@ -632,6 +632,7 @@ if ($action === 'calculate') {
         echo json_encode($csvWords);
     ?>;
     const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey()) ?>;
+    const ALBS_ELSEWHERE = <?= json_encode(AgapornisLoci::namesAlbsUsesElsewhere()) ?>;
 const COLOR_GROUPED = <?= json_encode(AgapornisLoci::groupedKeys()) ?>;
 const CATEGORY_LABELS = <?= json_encode(AgapornisLoci::categoryLabels($lang === 'ja')) ?>;
 const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;

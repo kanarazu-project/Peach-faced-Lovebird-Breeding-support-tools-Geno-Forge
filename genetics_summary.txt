@@ -285,8 +285,8 @@ Z染色体連鎖:
 
 【色名と ALBS の区分】
   ALBS の出陳区分（2016）に区分がある色だけ、色の定義の albs に ALBS 名を持つ（186色。英語の画面は、ふだんの名前に ALBS 名を添える。グリーン系のバイオレット1因子の 9 色を含む）。
-  区分の無い色（210色）は AOC（Any Other Color）で albs は null。名前は国際名（internationalName）で表す。
-    例: pale fallow green / recessive pied D aqua / cinnamon ino green
+  区分の無い色（210色）は AOC（Any Other Color）で albs は null。画面の名前は、ふだんの名前（日本語・英語）のまま。国際名（internationalName）は画面に出さず、名前が見た目と1対1であることの検査に使う。
+    国際名の例: pale fallow green / recessive pied D aqua / cinnamon ino green
   ALBS の対照表に無い変異の国際名の典拠:
     dilute — Van den Abeele (2014) "Agapornis roseicollis: dilute versus pallid"（BVA が国際名を導入したときの名）
     bronze fallow / pale fallow — Van den Abeele (2017) "Fallow mysteries"（国際的な取り決めの区分名）

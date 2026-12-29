@@ -51,7 +51,7 @@ const BreedingPlanner = {
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
         // 目標の遺伝子（導入する個体・残す子が持つもの）
         const genes = (answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w)).join(', ') || this.getColorName(targetKey), need = uiText('plan_need_gene', { gene: genes });
-        if (answer.error === 'no_ethical_pairs') { const said = this._errorText(answer); return { ...said, suggestion: said.suggestion + ' ' + need, away, unsexed }; }
+        if (answer.error === 'no_ethical_pairs') { const said = this._errorText(answer); return { ...said, suggestion: this._and(said.suggestion, need), away, unsexed }; }
         const cautionsOf = h => [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
@@ -72,7 +72,7 @@ const BreedingPlanner = {
         } else {
             // 2世代以上: 間の世代（第2世代）で残す子と、そのためのペア
             if (answer.relatedness) pairings.splice(2, 0, this._relatednessWarning(answer.relatedness));
-            if (!pairings.length && answer.blocked) pairings.push({ recommendation: '🚫 ' + (answer.limited === answer.blocked ? uiText('bp_mid_blocked_run') : uiText('bp_mid_blocked') + ' ' + need), probability: 0 });
+            if (!pairings.length && answer.blocked) pairings.push({ recommendation: '🚫 ' + (answer.limited === answer.blocked ? uiText('bp_mid_blocked_run') : this._and(uiText('bp_mid_blocked'), need)), probability: 0 });
             const goals = this.generateIntermediateGoals(answer), label = goals.map(g => g.label).join(' + ');
             goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + uiText('bp_need_new_bird'), probability: 0 }));
             goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
@@ -87,7 +87,7 @@ const BreedingPlanner = {
             };
             const last = answer.finalHealth && PairJudge._health(answer.finalHealth);
             // この組では終われないとき（まだ目標が出ない・計画で認める近交係数を越える）は、「最終世代」「この子を選べ」と言わない
-            const stop = answer.finalStop && uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: String(+(100 * (answer.finalF || 0)).toFixed(2)), limit: String(100 * this.INBREEDING_THRESHOLD) }) + ' ' + (answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
+            const stop = answer.finalStop && this._and(uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: String(+(100 * (answer.finalF || 0)).toFixed(2)), limit: String(100 * this.INBREEDING_THRESHOLD) }), answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
             const allowed = !last || last.canBreed;
             plan.generations.push({
                 genNumber: 1, goal: answer.finalStop === 'later' ? goals.map(g => g.description).join(' / ') : goal, probability: null, later: answer.finalStop === 'later',
@@ -150,6 +150,9 @@ const BreedingPlanner = {
     },
 
     /** 座位の名前（LOCI_MASTER。画面の言語が日本語なら日本語、ほかは英語） */
+    /** 2つの文をつなぐ（文の終わりの印が無い文も、続けて読める形にする） */
+    _and(a, b) { return a.replace(/[.。]?$/, LANG === 'ja' ? '。' : '. ') + b; },
+
     _locusName(locus) {
         const names = (typeof LOCI_MASTER !== 'undefined' && LOCI_MASTER[locus] || {}).name || {};
         return names[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en'] || locus;

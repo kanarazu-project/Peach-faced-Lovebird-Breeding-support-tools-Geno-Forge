@@ -1709,7 +1709,7 @@ const BirdDB = {
         Promise.resolve().then(() => { this._announcing = false; this._listeners.forEach(redraw => redraw()); });
     },
 
-    save(data) { return this._store(this.STORAGE_KEY, data); },
+    save(data, full) { return this._store(this.STORAGE_KEY, data, full); },
 
     /**
      * 更新日時は「中身が変わった」印（家系図・計算の結果・登録画面が、記録が変わったかをこれで見る）。どの道から保存しても、
@@ -1722,7 +1722,7 @@ const BirdDB = {
         data.birds.forEach(b => { const was = before.get(b.id); if (was && was.updatedAt === b.updatedAt && body(was) !== body(b)) b.updatedAt = new Date().toISOString(); });
     },
 
-    _store(key, data) {
+    _store(key, data, full = 'storage_full') {
         const locked = this.lockReason(key);
         if (locked) { if (typeof showToast === 'function') showToast(uiText(locked), 'error'); return false; }
         try {
@@ -1732,7 +1732,7 @@ const BirdDB = {
             return true;
         } catch (e) {
             console.error('BirdDB save error:', e);
-            if (typeof showToast === 'function') showToast(uiText('storage_full'), 'error');
+            if (typeof showToast === 'function') showToast(uiText(full), 'error');
             return false;
         }
     },
@@ -1836,9 +1836,10 @@ const BirdDB = {
         }
 
         // 登録から消した個体と同じ鳥だと利用者が答えたとき（relink）は、その番号で登録し、子孫の記録とのつながりを戻す
-        const newBird = this._newRecord(bird, bird.relink || this.generateId());
+        const back = bird.relink && !data.birds.some(b => b.id === bird.relink) ? bird.relink : null;   // 別の窓で戻されていたら、同じ番号を2羽に付けない
+        const newBird = this._newRecord(bird, back || this.generateId());
         data.birds.push(newBird);
-        if (bird.relink && data.gone) { this._takeOver(newBird, data.gone[newBird.id]); delete data.gone[newBird.id]; }
+        if (back && data.gone) { this._takeOver(newBird, data.gone[newBird.id]); delete data.gone[newBird.id]; }
         this._applyLinks(data, bird.links, newBird.id);
         return this.save(data) ? this.getBird(newBird.id) : null;
     },
@@ -1972,7 +1973,8 @@ const BirdDB = {
     /** 登録済みの個体に、「同じ鳥」と答えた祖先をまとめてつなぐ（読み込みのあと）。pairs は [個体の番号, links の1つ] */
     linkAncestors(pairs) {
         const data = this.load();
-        pairs.forEach(([id, link]) => this._applyLinks(data, [link], id));
+        // 聞いている間に別の窓で消された個体には、つながない（書いてある名前が、どこにも無い番号に替わる）
+        pairs.filter(([id]) => data.birds.some(b => b.id === id)).forEach(([id, link]) => this._applyLinks(data, [link], id));
         return this.save(data);
     },
 
@@ -2063,7 +2065,7 @@ const BirdDB = {
         data.birds.map(b => [b, this._pedigreeOf(b.pedigree, byId)]).filter(([, all]) => Object.values(all).includes(id)).forEach(([b, all]) => { b.pedigree = all; });
         data.birds.splice(index, 1);
         this._keepNumber(data, code);
-        return this.save(data);
+        return this.save(data, inGone || data.gone?.[id] ? 'delete_full' : 'storage_full');
     },
 
     searchBirds(criteria) {
@@ -2382,7 +2384,7 @@ const BirdDB = {
             // ID は文字列にそろえる（数字のままだと、画面から渡る ID と一致せず、編集も削除もできない）。同じファイルの中の重複は、先のものだけ読む
             const text = v => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? v : String(v)), inFile = new Set();
             const badBirths = [], laterBirths = [];
-            const repeated = [], ignored = [];
+            const repeated = [], ignored = [], twoNames = [], albsNames = Object.fromEntries(Object.keys(ALBS_ELSEWHERE).map(n => [this.nameKey(n), true]));
             imported.birds = imported.birds.filter(b => {
                 const unused = this._unusedFields(b);
                 if (unused.length) ignored.push(`${b.name || b.code || b.id || '?'} (${unused.join(', ')})`);
@@ -2393,6 +2395,7 @@ const BirdDB = {
                 ['sire', 'dam'].forEach(side => { if (isRecord(b[side])) b[side].id = text(b[side].id); else if (b[side]) b[side] = text(b[side]); });
                 if (inFile.has(b.id)) { repeated.push(birdTag(b)); return false; }
                 inFile.add(b.id);
+                if (!b.observed && typeof b.phenotype === 'string' && albsNames[this.nameKey(b.phenotype)]) twoNames.push(`${birdTag(b)} (${b.phenotype})`);
                 const born = this.parseDate(b.birthDate);
                 if (b.birthDate && !born) badBirths.push(birdTag(b));
                 if (this.isLater(born)) laterBirths.push(birdTag(b));
@@ -2423,14 +2426,16 @@ const BirdDB = {
             if (mode === 'replace') {
                 imported.version = this.VERSION;
                 this.save(imported);
-                return { success: true, count: imported.birds.length, mode: 'replace', repeated, ignored, clashing, unreadable, loops, badBirths, laterBirths };
+                return { success: true, count: imported.birds.length, mode: 'replace', repeated, ignored, twoNames, clashing, unreadable, loops, badBirths, laterBirths };
             } else {
                 const existingIds = new Set(currentData.birds.map(b => b.id));
                 const updating = mode === 'update', newBirds = updating ? [] : imported.birds.filter(b => !existingIds.has(b.id));
                 // 登録済みの個体: 中身が違うものは changed に数え、mode が 'update' のときだけファイルの中身に替える
                 const same = (a, b) => { const c = ({ updatedAt, createdAt, ...rest }) => JSON.stringify(Object.entries(rest).sort()); return c(a) === c(b); };
                 const incoming = new Map(imported.birds.filter(b => existingIds.has(b.id)).map(b => [b.id, b]));
-                const changed = currentData.birds.filter(b => incoming.has(b.id) && registered.has(b.id) && !same(registered.get(b.id), incoming.get(b.id)))
+                // 祖先の欄は、たどれる分まで広げて比べる: 親を登録から消すと、祖先が子の記録へ移る（子は直していないのに「中身が違う」と出ていた）
+                const spread = birds => { const by = this._byId(birds); return b => ({ ...b, pedigree: this._pedigreeOf(b.pedigree, by) }); }, wasFull = spread([...currentData.birds, ...Object.values(currentData.gone || {})]), nowFull = spread([...imported.birds, ...left]);
+                const changed = currentData.birds.filter(b => incoming.has(b.id) && registered.has(b.id) && !same(registered.get(b.id), incoming.get(b.id)) && !same(wasFull(registered.get(b.id)), nowFull(incoming.get(b.id))))
                     .map(b => b.id).filter(id => !updating || id in agreed);
                 const old = new Map(currentData.birds.map(b => [b.id, b])), version = id => old.get(id).updatedAt || '';
                 const swap = new Set(updating ? changed.filter(id => agreed[id] === version(id)) : []), open = changed.filter(id => !swap.has(id)), newer = open.filter(id => (old.get(id).updatedAt || '') > (incoming.get(id).updatedAt || ''));
@@ -2450,7 +2455,7 @@ const BirdDB = {
                 }
                 if (!this.save(currentData)) return { success: false, error: uiText('storage_full') };
                 return { success: true, count: newBirds.length, touched: [...newBirds.map(b => b.id), ...swap], ...(updating ? {} : this.addFamilyMaps(familyMaps)), mode, existing: incoming.size, replaced: swap.size, changed: open.length, versions: Object.fromEntries(open.map(id => [id, version(id)])),
-                    changedNames: open.map(id => birdTag(old.get(id))), newer: newer.length, repeated, ignored, clashing, unreadable, loops, badBirths, laterBirths };
+                    changedNames: open.map(id => birdTag(old.get(id))), newer: newer.length, repeated, ignored, twoNames, clashing, unreadable, loops, badBirths, laterBirths };
             }
         } catch (e) {
             // 読めない理由は、利用者に分かる文で返す（プログラムの英語は出さない）
@@ -2495,13 +2500,13 @@ const BirdDB = {
         // どの言語の画面で書き出した表でも読む: 見出し・性別・羽色の名前は、全言語のもの（いまの言語を優先）
         const words = typeof CSV_WORDS === 'undefined' ? { columns: {}, sexes: {} } : CSV_WORDS;
         Object.entries(words.columns).forEach(([label, field]) => { label = lower(label); if (!names[label]) names[label] = field; });
-        const colourKeys = spelled(LABEL_TO_KEY);
+        const colourKeys = spelled(LABEL_TO_KEY), albsNames = spelled(ALBS_ELSEWHERE);
         const own = (table, k) => (Object.prototype.hasOwnProperty.call(table, k) ? table[k] : undefined);   // 表の値が「constructor」などでも、組み込みの名前に当てない
         const columns = rows[0].map(h => own(names, lower(h)) || null);
         const ignoredColumns = rows[0].filter((h, k) => !columns[k] && h.trim() !== '' && rows.slice(1).some(cells => (cells[k] || '').trim() !== '')).map(h => h.trim().slice(0, 30));
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: uiText('import_invalid') };
         const sexes = { ...spelled(words.sexes), male: 'male', m: 'male', '♂': 'male', [lower(T.male)]: 'male', female: 'female', f: 'female', '♀': 'female', [lower(T.female)]: 'female' };
-        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], laterBirths = [], badDarkness = [], badEyes = [], sameIds = [], touched = [], eyes = GenoData.data().eyes;
+        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], laterBirths = [], badDarkness = [], badEyes = [], sameIds = [], twoNames = [], touched = [], eyes = GenoData.data().eyes;
         let count = 0, existing = 0;
         const read = rows.slice(1).map((cells, i) => {
             if (cells.every(c => c.trim() === '')) return null;
@@ -2509,6 +2514,7 @@ const BirdDB = {
             columns.forEach((c, k) => { if (c && !row[c]) row[c] = (cells[k] || '').trim().replace(/(^|[;\t\r\n])'(?='*[=+\-@\t\r])/g, '$1'); });
             row.darknessRead = this._darknessWord(row.darkness || ''); row.eyeRead = eyes.find(e => e === lower(row.eyeColor || ''));
             const sex = own(sexes, lower(row.sex));
+            if (own(albsNames, lower(row.colour))) twoNames.push(`${row.name} (${row.colour})`);
             const colour = own(COLOR_MASTER, row.colour) ? row.colour : own(colourKeys, lower(row.colour));
             return { row, sex, colour, kind: row.name && sex && colour ? [sex, colour, row.darknessRead].join(' ') : '' };
         }).filter(Boolean);
@@ -2543,7 +2549,7 @@ const BirdDB = {
             return d;
         });
         if (count && !this.save(data)) return { success: false, error: T.storage_full };
-        return { success: true, count, touched, skipped, existing, badDates, laterBirths, badDarkness, badEyes, sameIds, ignoredColumns };
+        return { success: true, count, touched, skipped, existing, badDates, laterBirths, badDarkness, badEyes, sameIds, twoNames, ignoredColumns };
     },
 
     /** 表の生年月日を YYYY-MM-DD にする。年が先のもの・点で区切った日.月.年・どちらが日か決まるものだけを読み、決まらない（3/4/2024）・無い日付・古すぎる年は空 */

@@ -641,7 +641,7 @@ final class AgapornisLoci
     private const INTL_DARK_NAMES = ['Dd' => 'D', 'DD' => 'DD'];
 
     /**
-     * 遺伝子型の国際名（例: "opaline cinnamon D aqua"、"cinnamon ino green"）。ALBS に区分の無い色（AOC）の名前に使う。
+     * 遺伝子型の国際名（例: "opaline cinnamon D aqua"、"cinnamon ino green"）。画面には出さず、名前が見た目と1対1であることの検査に使う。
      * 見た目（phenoForm）で判定するので、スプリットは名前に出ない。INO の発現時は濃さを付けない。
      */
     public static function internationalName(array $genotype): string
@@ -1892,6 +1892,14 @@ final class AgapornisLoci
         return $result;
     }
 
+    /** 英語の名前のうち、ALBS が別の色の区分名に使うもの → [ここの色キー, ALBS の色キー]（「Dark Green」はここではダーク1因子、ALBS では2因子） */
+    public static function namesAlbsUsesElsewhere(): array
+    {
+        $out = []; $albs = array_flip(array_filter(array_column(array_map(fn($k, $d) => [$k, $d['albs'] ?? null], array_keys(self::COLOR_DEFINITIONS), self::COLOR_DEFINITIONS), 1, 0)));
+        foreach (self::COLOR_DEFINITIONS as $key => $def) if (($albs[$def['en']] ?? $key) !== $key) $out[$def['en']] = [$key, $albs[$def['en']]];
+        return $out;
+    }
+
     /**
      * カテゴリ別キー一覧
      */
@@ -1987,9 +1995,9 @@ final class AgapornisLoci
         return $labels[strtolower(trim($name))] ?? $name;
     }
 
-    /** 羽色の旧称（小文字・下線区切り）→ 色キー。書き方をそろえただけでは正本に当たらないもの */
+    /** 羽色の旧称（小文字・下線区切り）→ 色キー。書き方をそろえただけでは正本に当たらないもの。「Pale Headed」だけの名前は、1因子か2因子かを言っていないので、色を決めない */
     private const LEGACY_COLOR_NAMES = [
-        'dark_green' => 'darkgreen', 'pale_headed' => 'paleheaded_green',
+        'dark_green' => 'darkgreen',
         'wg' => 'green', 'normal' => 'green', 'wildtype' => 'green', 'wild_type' => 'green',
     ];
 
@@ -2061,7 +2069,7 @@ final class AgapornisLoci
             'key' => null,
             'ja' => $generated['ja'],
             'en' => $generated['en'],
-            // 定義に無い色は ALBS に区分が無い（AOC）。以前は組み立てた英語名を ALBS 名の欄に入れていた
+            // 定義に無い色には ALBS の区分名を持たせていない（区分のある色もある。区分の有無は確かめていない）。以前は組み立てた英語名を ALBS 名の欄に入れていた
             'albs' => null,
             'genotype' => $genotype,
             'eye' => $generated['eye'],
@@ -4049,7 +4057,7 @@ class GeneticsCalculator
             $child = array_map(fn($values) => (string)array_key_first($values), $row['_values']);
             $twin = AgapornisLoci::violetTwin($child);
             $other = $twin === null ? null : $rows[$this->rowKey(AgapornisLoci::resolveColor($twin[0] + $child), $row['sex'])] ?? null;
-            if ($other !== null) $row['twin'] = ['ja' => $other['phenotype_ja'], 'en' => $other['phenotype_en']];
+            if ($other !== null) $row['twin'] = ['ja' => $other['phenotype_ja'], 'en' => AgapornisLoci::displayName((AgapornisLoci::COLOR_DEFINITIONS[$other['colorKey']] ?? []) + ['en' => $other['phenotype_en']], false)];
             $row['record'] = $this->offspringRecordTemplate($row, $crosses);
             ['hidden' => $row['hidden']] = $row['record'];
             unset($row['record']['hidden']);
@@ -4598,7 +4606,7 @@ class GeneticsCalculator
                     // 記録にある、親・子の記録から推定した並べ方の確率で平均する
                     $options = array_map(fn($a, $w) => [$a[0], $a[1], $w], $arrangements, $weights);
                     $assumptions[] = ['code' => 'phase_estimated', 'parent' => $side, 'group' => $group, 'loci' => $hetLoci,
-                        'arrangements' => count($arrangements), 'value' => round(100 * max($weights), 1)];
+                        'arrangements' => count($arrangements), 'value' => self::displayPercent(100 * max($weights))];
                 } else {
                     $options = array_map(fn($a) => [$a[0], $a[1], 1.0 / count($arrangements)], $arrangements);
                     $assumptions[] = ['code' => 'phase_unknown', 'parent' => $side, 'group' => $group,
@@ -8705,9 +8713,8 @@ final class BirdRecord
         // 名前の全体が正本の羽色と同じときだけ読む。以前は一部が当たれば読み、「Green split aqua」がアクアに、「DF Violet …」の DF がダーク2因子になった
         $def = AgapornisLoci::COLOR_DEFINITIONS[$key = AgapornisLoci::colorKeyFromName($name)] ?? null;
         if ($def === null) return $observed;
-        $dark = $def['genotype']['dark'] ?? null;
-        return ['baseColor' => $key, 'eyeColor' => $def['eye'] ?? 'black',
-            'darkness' => $dark === null ? 'none' : AgapornisLoci::genotypeData()['darknessByDark'][AgapornisLoci::canonicalGenotype('dark', $dark)] ?? 'none'];
+        // 濃さ欄は、利用者が別に申告するもの。名前からは書かない（以前は書いていて、「Dark Green」だけの個体が、バイオレット1因子かもしれないのにダーク1因子と確定した）
+        return ['baseColor' => $key, 'eyeColor' => $def['eye'] ?? 'black'] + $observed;
     }
 
     /** 外部のファイルの記録を、登録と同じ形にそろえる（何度走らせても同じ結果）。書かれていない座位は足さない */
@@ -8814,6 +8821,12 @@ final class BirdRecord
             return $this->sex === 'female' ? count(array_unique($info['alleles'])) === 1 : ($this->sex !== 'male' || count($info['alleles']) === 2);
         };
         foreach (array_keys(AgapornisLoci::LOCI) as $l) foreach (GeneticsCalculator::recordKeys($l) as $key) $drop($this->genotype, $key, $l, fn($v) => $possible($l, $v));
+        // 性別不明の記録で、Z が1本の値（cinW）と2本の値（+op）が混ざる: どちらの性別でも成り立たないので、伴性の座位は読まない
+        if (!in_array($this->sex, ['male', 'female'], true)) {
+            $z = array_keys(array_filter(AgapornisLoci::LOCI, fn($cfg) => !empty($cfg['sex_linked'])));
+            $copies = array_map(fn($l) => ($i = self::info($l, GeneticsCalculator::writtenValue($this->genotype, $l))) && !$i['wild'] ? count($i['alleles']) - (int)(count($i['alleles']) === 2 && $i['alleles'][0] === $i['alleles'][1]) * 2 : 0, $z);
+            if (in_array(1, $copies, true) && in_array(2, $copies, true)) foreach ($z as $i => $l) if ($copies[$i]) foreach (GeneticsCalculator::recordKeys($l) as $key) $drop($this->genotype, $key, $l, fn($v) => false);
+        }
         // 空の欄は、書き忘れか「分からない」。野生型と読まず、ほかの書き方にも無ければ「不明」にする
         foreach (array_keys(AgapornisLoci::LOCI) as $l) {
             if (in_array('', array_map(fn($key) => $this->genotype[$key] ?? null, GeneticsCalculator::recordKeys($l)), true) && GeneticsCalculator::recordLocusGenotype($this->genotype, $l, $this->sex) === null) $loci[$l] = $l;
@@ -8836,6 +8849,11 @@ final class BirdRecord
             $this->observed['baseColor'] = '';
         }
         $this->normalize();
+        // 「不明」の一覧が無く、書かれていない座位の変異が羽色に出ている: 野生型と読むと、羽色と食い違う（パリッドの続けがけが数えられない）
+        if ($this->genotype && $this->unknown() === null) {
+            $look = AgapornisLoci::COLOR_DEFINITIONS[$this->observed['baseColor'] ?? '']['genotype'] ?? [];
+            foreach ($look as $l => $v) if ($this->recorded($l) === '' && !self::isWild($l, (string)$v)) $loci[$l] = $l;
+        }
         if ($loci || $strange) $this->markUnknown(array_values($loci));
         return $written;
     }

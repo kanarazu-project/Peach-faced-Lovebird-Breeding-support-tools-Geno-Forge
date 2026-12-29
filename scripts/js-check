@@ -36,7 +36,7 @@ php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; req
       foreach ($e->estimate($sex, (string)$c, "black", $dk)["loci"] as $l) if ($l["confidence"] === 100) $out[$c][$sex][$dk][$l["locusKey"]] = $l["genotype"];
     return $out;
   })(),
-  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false),
+  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false), "ALBS_ELSEWHERE" => AgapornisLoci::namesAlbsUsesElsewhere(),
   "COLOUR_ONLY" => (function () {
     $calc = new GeneticsCalculator(); $unknown = json_encode([AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]); $out = [];
     foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach ([$c, "green"] as $mate) {

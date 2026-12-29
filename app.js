@@ -700,12 +700,12 @@ function updateParentSelectors() {
     
     if (sireSelect) {
         sireSelect.innerHTML = `<option value="">${t('unknown_or_external')}</option>` + 
-            males.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(birdTag(b) + statusTag(b))}</option>`).join('');
+            males.map(b => `<option value="${escapeHtml(b.id)}" data-name="${escapeHtml(b.name || '')}" data-code="${escapeHtml(b.code || '')}">${escapeHtml(birdTag(b) + statusTag(b))}</option>`).join('');
     }
     
     if (damSelect) {
         damSelect.innerHTML = `<option value="">${t('unknown_or_external')}</option>` + 
-            females.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(birdTag(b) + statusTag(b))}</option>`).join('');
+            females.map(b => `<option value="${escapeHtml(b.id)}" data-name="${escapeHtml(b.name || '')}" data-code="${escapeHtml(b.code || '')}">${escapeHtml(birdTag(b) + statusTag(b))}</option>`).join('');
     }
     
     // 祖先の欄の候補
@@ -730,7 +730,9 @@ function parentRef(id, side) {
     if (!id) return null;
     const kept = currentEditBirdId ? BirdDB.getBird(currentEditBirdId)?.[side] : null;
     if (id === NAMED_PARENT) return { id: null, name: kept?.name || '', code: kept?.code || '' };
-    const { name = '', code = '' } = BirdDB.getBird(id) || (kept?.id === id ? kept : {});
+    // 開いている間に別の窓で消された親は、開いたときの名前で書く（以前は、内部の番号が確認の文に出て、名前の無い親として残った）
+    const shown = document.getElementById({ sire: 'birdSire', dam: 'birdDam' }[side])?.selectedOptions[0]?.dataset;
+    const { name = '', code = '' } = BirdDB.getBird(id) || (kept?.id === id ? kept : null) || BirdDB.keptRef(id) || shown || {};
     return { id, name, code };
 }
 
@@ -820,13 +822,15 @@ async function saveBird(event) {
     if (stored?.phenotype && looks(formRequest()) === looks(JSON.parse(formAtOpen))) birdData.phenotype = stored.phenotype;
     if (conflicts.length && !await customConfirm(t('save_conflict').replace('{items}', () => conflicts.join('\n')))) return;
     // 選んである親が、開いている間に別の窓で登録から消された
-    const lost = [birdData.sire, birdData.dam].filter(p => p?.id && !BirdDB.getBird(p.id) && ![stored?.sire?.id, stored?.dam?.id].includes(p.id));
-    if (lost.length && !await customConfirm(t('parent_gone').replace('{names}', () => lost.map(birdTag).join(', ')))) return;
+    const told = new Set(), lostParents = () => [birdData.sire, birdData.dam].filter(p => p?.id && !told.has(p.id) && !BirdDB.getBird(p.id) && ![stored?.sire?.id, stored?.dam?.id].includes(p.id));
+    const agreeLost = async lost => { lost.forEach(p => told.add(p.id)); return !lost.length || customConfirm(t('parent_gone').replace('{names}', () => lost.map(birdTag).join(', '))); };
+    if (!await agreeLost(lostParents())) return;
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
-    let editing = currentEditBirdId;
+    let editing = currentEditBirdId, agreed = editedVersion;   // agreed: 上書きしてよいと分かっている、記録の版
     if (editing) {
         const now = BirdDB.getBird(editing);
+        if (now && (now.updatedAt || '') !== agreed) agreed = now.updatedAt || '';
         // 編集を始めたあとに、別のタブで消された・直された: 黙って捨てず、上書きもせず、聞く
         if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; editing = null; }   // 同じ個体なので、同じ番号で戻す
         else if ((now.updatedAt || '') !== editedVersion && !await customConfirm(t('edit_conflict'))) return;
@@ -857,6 +861,14 @@ async function saveBird(event) {
     const written = renamed ? BirdDB.handwrittenAncestor({ ...birdData, id: editing }) : null;
     if (written && await customConfirm(t('link_ancestor').replace('{text}', () => written.text).replace('{n}', written.birds.length).replace('{names}', () => namesOf(written.birds)))) links.push(written);
     if (links.length) birdData.links = links;
+    // 聞いている間にも、別の窓は動く: 親が消えた・この個体が直された・控えから戻されたなら、保存の直前にもう一度聞く（以前は、別の窓の直しを黙って上書きした）
+    for (let again = true; again && screen === formOpened;) {
+        again = false;
+        if (birdData.relink && BirdDB.getBird(birdData.relink)) { editing = birdData.relink; delete birdData.relink; agreed = null; }   // もう戻っている: 2羽にせず、その記録を直す
+        const lost = lostParents(), now = editing && BirdDB.getBird(editing);
+        if (lost.length) { if (!await agreeLost(lost)) return; again = true; }
+        else if (now && (now.updatedAt || '') !== agreed) { agreed = now.updatedAt || ''; if (!await customConfirm(t('edit_conflict'))) return; again = true; }
+    }
     if (screen !== formOpened) return;
     // 聞いている間に、別の窓で血統が変わって輪になった・この個体が消された
     const late = BirdDB.validatePedigree(editing, pedigree);
@@ -1110,6 +1122,7 @@ async function importBirdDB(input) {
     if (doubled.length) notes.push(t('import_same_code').replace('{codes}', () => rows(doubled)));
     if (result.sameIds?.length) notes.push(t('import_csv_same_id').replace('{rows}', rows(result.sameIds)));
     if (result.ignoredColumns?.length) notes.push(t('import_ignored_columns').replace('{columns}', () => rows(result.ignoredColumns)));
+    if (result.twoNames?.length) notes.push(t('import_albs_name').replace('{names}', () => rows(result.twoNames)));
     if (result.badEyes?.length) notes.push(t('import_bad_eye').replace('{rows}', rows(result.badEyes)));
     if (result.ignored?.length) notes.push(t('import_ignored').replace('{birds}', () => rows(result.ignored)));
     if (result.clashing?.length) notes.push(t('import_colour_mismatch').replace('{birds}', () => rows(result.clashing)));
@@ -1154,13 +1167,17 @@ async function reviewImported(ids, before, notes) {
     const up = [...fits.values()].filter(list => list.length === 1).map(([x]) => x);
     if (up.length && await customConfirm(t('import_link_up').replace('{names}', () => namesOf([...new Set(up.map(x => x.bird))])))) BirdDB.linkAncestors(up.map(x => [x.bird.id, x.link]));
     [...fits.values()].filter(list => list.length > 1).forEach(list => notes.push(t('import_ancestor_many').replace('{text}', () => list[0].text).replace('{names}', () => namesOf(list.map(x => x.bird)))));
-    let conflicts = [];
-    try { conflicts = await whileAsking(trioConflicts(BirdDB.withSnapshot(() => birds.flatMap(b => triosOf(BirdDB.getBird(b.id)))))); } catch (e) { notes.push(askFailure(e)); }
+    let conflicts = [], unchecked = false;
+    // 取り込みは済んでいるので、つながらなければ照合だけをやり直せるようにする（以前は「もう一度押して」と出て、押しても照合はされなかった）
+    for (let checked = false; !checked;) {
+        try { conflicts = await whileAsking(trioConflicts(BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })))); checked = true; }
+        catch (e) { console.warn('reviewImported:', e); if (!await customConfirm(t('import_check_retry'))) { notes.push(t('import_unchecked')); unchecked = true; break; } }
+    }
     const cut = list => list.slice(0, 5).join(' / ') + (list.length > 5 ? '…' : '');
     if (conflicts.length) notes.push(t('import_conflicts').replace('{n}', conflicts.length).replace('{items}', () => cut(conflicts)));
     const review = birds.filter(b => before.has(b.id)).flatMap(b => derivedFrom(before.get(b.id), b));
     if (review.length) notes.push(t('derived_review').replace('{items}', () => cut(review)));
-    return conflicts.length > 0;
+    return unchecked || conflicts.length > 0;
 }
 
 /** 表計算ソフトが式として読む値（= + - @ で始まる）の前に付ける印。区切りが ; の地域の表計算では、欄の途中の「;」「タブ」の後ろも欄の先頭になるので、そこにも付ける。読み込むときに外す（birds.js の importCSV） */

@@ -1126,7 +1126,7 @@ if ($runTests) {
         // infer.php が使う本番の関数を呼ぶ（以前は、対応表をこのテストの中に写して照合していて、本番の表の誤り（pale-headed の変換先が正本に無い）に気づけなかった）
         $legacyMap = [
             'opaline-green' => 'opaline_green', 'Opaline Aqua' => 'opaline_aqua', 'Green' => 'green', 'AQUA' => 'aqua', 'Turquoise' => 'turquoise',
-            'Lutino' => 'lutino', 'Creamino' => 'creamino', 'pale-headed' => 'paleheaded_green', 'normal' => 'green', 'wildtype' => 'green', 'WG' => 'green',
+            'Lutino' => 'lutino', 'Creamino' => 'creamino', 'pale-headed' => 'pale-headed', 'normal' => 'green', 'wildtype' => 'green', 'WG' => 'green',
             // 正本のキーはそのまま。空（未入力）・知らない名前は、グリーンに読み替えない
             'opaline_green' => 'opaline_green', '' => '', 'no such colour' => 'no such colour',
         ];
@@ -2376,7 +2376,7 @@ if ($runTests) {
             'the unknown locus is absent from the haplotypes' => $sea(['autosomal_1' => ['chr1' => ['dark' => $D], 'chr2' => ['dark' => $wa('dark')]]]),
             'second chromosome missing' => $sea(['autosomal_1' => ['chr1' => ['dark' => $D, 'parblue' => $wa('parblue')]]]),
         ];
-        $est = [['phase_estimated:50'], []];
+        $est = [['phase_estimated:50.0'], []];
         $wantPlaced = ['phase known' => $est, 'phase unknown' => $est, 'the unknown locus is absent from the haplotypes' => $est, 'second chromosome missing' => [[], ['invalid_haplotype:autosomal_1']]];
         // (4) 相の推定
         $split = fn(string $l, string $colour) => AgapornisLoci::canonicalGenotype($l, $wa($l) . $mut($l, $colour));
@@ -2410,7 +2410,7 @@ if ($runTests) {
         $checks = [
             'broken records: one error per broken part' => $broken === $wantBroken,
             'recorded phase weights: malformed rows are ignored (equal weights)' => !$ignored,
-            'recorded phase weights: a zero weight is a valid weight (cis for certain)' => $zero === [0.2425, ['phase_estimated:100']],
+            'recorded phase weights: a zero weight is a valid weight (cis for certain)' => $zero === [0.2425, ['phase_estimated:100.0']],
             'unknown locus filled as a heterozygote into the haplotypes: estimated half and half; missing chromosome is an error' => $placed === $wantPlaced,
             'phase: two daughters decide (baseline)' => $same($p0),
             'phase: an entry without a bird is skipped, the others are used' => $same($post(array_merge([['bird' => null]], $two))),
@@ -2956,7 +2956,7 @@ if ($runTests) {
 
     // Test 22-11s: 旧い色名は、どれも正本の色キーになる（変換先が正本に無ければ、その個体の羽色が推定に使われない）
     $reg('Colour names of old records become defined colour keys; an empty or unknown name is never read as green', function () {
-        $want = ['pale-headed' => 'paleheaded_green', 'Pale Headed' => 'paleheaded_green', 'dark-green' => 'darkgreen', 'Creamino' => 'creamino', 'Opaline-Aqua' => 'opaline_aqua', 'normal' => 'green', '' => '', 'no such colour' => 'no such colour'];
+        $want = ['pale-headed' => 'pale-headed', 'Pale Headed' => 'Pale Headed', 'Paleheaded Green' => 'paleheaded_green', 'dark-green' => 'darkgreen', 'Creamino' => 'creamino', 'Opaline-Aqua' => 'opaline_aqua', 'normal' => 'green', '' => '', 'no such colour' => 'no such colour'];
         $bad = [];
         foreach ($want as $name => $key) if (($got = AgapornisLoci::colorKeyFromName((string)$name)) !== $key) $bad[] = "$name → $got ($key)";
         foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $key) if (AgapornisLoci::colorKeyFromName(strtoupper(str_replace('_', '-', $key))) !== $key) $bad[] = $key;
@@ -4908,7 +4908,7 @@ if ($runTests) {
             return $out;
         };
         $say = fn(?array $o) => $o === null ? null : [$o['record']['genotype']['dark'] ?? null, $o['record']['genotype']['violet'] ?? null, $o['record']['colour'] ?? null, $o['twin']['en'] ?? null, isset($o['record']['haplotypes']['autosomal_1'])];
-        $name = fn(string $k) => AgapornisLoci::COLOR_DEFINITIONS[$k]['en'];
+        $name = fn(string $k) => AgapornisLoci::displayName(AgapornisLoci::COLOR_DEFINITIONS[$k], false);
         $both = $rows(['f_baseColor' => 'darkgreen', 'm_baseColor' => 'green']);        // ダークグリーンに見える父: ダーク1因子かバイオレット1因子
         $one = $rows(['f_baseColor' => 'darkgreen', 'f_darkness' => 'sf', 'm_baseColor' => 'green']);   // ダーク1因子と申告した父: バイオレットの子は出ない
         $aqua = $rows(['f_baseColor' => 'violet_aqua_dark', 'm_baseColor' => 'aqua']);   // アクア系では、ダークとバイオレットは別の色に見える
@@ -6184,7 +6184,7 @@ if ($runTests) {
     $reg('BirdRecord: old records, imported files, and edits on the family map', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI; $pw = AgapornisLoci::RECORD_PHASE_WEIGHTS;
         $answer = fn(string $do, array $bird) => json_decode(json_encode(BirdRecord::answer(['do' => $do, 'bird' => $bird])), true);
-        $mig = fn(array $g, string $sex = 'male', array $more = ['observed' => ['baseColor' => 'aqua', 'source' => 'input']]) => $answer('import', ['sex' => $sex, 'genotype' => $g] + $more)['record'];
+        $mig = fn(array $g, string $sex = 'male', array $more = ['observed' => ['baseColor' => 'green', 'source' => 'input']]) => $answer('import', ['sex' => $sex, 'genotype' => $g] + $more)['record'];
         $named = fn(string $name) => implode(' ', $mig(['x' => 1], 'male', ['phenotype' => $name])['observed']);
         $imp = fn(array $g, string $sex = 'male') => $answer('import', ['sex' => $sex, 'genotype' => $g, 'observed' => ['baseColor' => 'green']]);
         $edit = fn(array $g, array $values, array $changed, string $to = 'male', bool $db = false, string $sex = 'male') => (new BirdRecord(['sex' => $sex, 'genotype' => $g]))->edit($values, $changed, $to, $db);
@@ -6200,8 +6200,17 @@ if ($runTests) {
             '欄のキーは座位名へ' => $mig($new + ['vio' => 'Vv', 'violet' => 'vv', 'dil' => 'dil+', 'pi' => 5])['genotype']['violet'] === 'Vv' && $mig($new + ['dil' => 'dil+'])['genotype']['dilute'] === '+dil' && $mig($new + ['vio' => 'vv', 'violet' => 'VV'])['genotype']['violet'] === 'VV' && !isset($mig($new + ['vio' => 'vv'])['genotype']['vio']),
             '座位の欄をハプロタイプにそろえる' => $mig($z + ['ino' => 'inoino'])['genotype']['ino'] === '+ino' && !isset($mig($z)['genotype']['ino']) && $mig($z + ['ino' => '++', $uk => ['ino']])['genotype']['ino'] === '++'
                 && $mig(['autosomal_1' => ['chr1' => ['dark' => 'D', 'parblue' => '+'], 'chr2' => ['dark' => 'd', 'parblue' => '+']], 'dark' => 'dd', $uk => []])['genotype']['dark'] === 'Dd',
-            '羽色の名前から' => $named('') === ' black none' && $named('だれも知らない色') === ' black none' && $named('ダークグリーン') === 'darkgreen black sf' && $named('LUTINO') === 'lutino red none' && $named('DF Violet Aqua') === 'df_violet_aqua black none' && $named('Dark Green (ALBS: Medium Green)') === 'darkgreen black sf'
-                && $named('Green split aqua') === ' black none' && $named('aqua df') === ' black none' && $named('pale-headed') === 'paleheaded_green black none',
+            '羽色の名前から' => $named('') === ' black none' && $named('だれも知らない色') === ' black none' && $named('ダークグリーン') === 'darkgreen black none' && $named('LUTINO') === 'lutino red none' && $named('DF Violet Aqua') === 'df_violet_aqua black none' && $named('Dark Green (ALBS: Medium Green)') === 'darkgreen black none'
+                && $named('Green split aqua') === ' black none' && $named('aqua df') === ' black none' && $named('pale-headed') === ' black none',
+            '羽色に出ているのに書かれていない座位は、野生型と読まない' => (function () use ($mig, $uk) {
+                $pallid = ['observed' => ['baseColor' => 'pallid_green']]; $u = fn(array $g, array $more) => $mig($g, 'male', $more)['genotype'][$uk] ?? null;
+                return in_array('ino', $u(['parblue' => '++'], $pallid), true) && $u(['ino' => 'pldpld'], $pallid) === null && $u([], $pallid) === null && $u(['parblue' => '++', $uk => []], $pallid) === [] && $u(['parblue' => '+aq'], ['observed' => ['baseColor' => 'green']]) === null;
+            })(),
+            '性別不明で、Z が1本の値と2本の値が混ざる記録は読まない' => (function () use ($imp) {
+                $r = $imp(['opaline' => '+op', 'cinnamon' => 'cinW'], 'unknown'); $ok = $imp(['opaline' => 'opop', 'cinnamon' => 'cinW', 'ino' => '++'], 'unknown');
+                return $r['unreadable'] === ['opaline: +op', 'cinnamon: cinW'] && $ok['unreadable'] === [] && $ok['record']['genotype']['cinnamon'] === 'cinW' && $imp(['opaline' => '+op', 'cinnamon' => '+cin'], 'unknown')['unreadable'] === [];
+            })(),
+            'ALBS が別の色に使う名前' => ($twice = AgapornisLoci::namesAlbsUsesElsewhere())['Dark Green'] === ['darkgreen', 'olive'] && count($twice) === 6 && !isset($twice['Green']),
             '不明のダークの濃さは申告なしに' => $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'none' && $mig([$uk => ['dark']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'df']])['observed']['darkness'] === 'none' && $mig([$uk => ['ino']], 'male', ['observed' => ['baseColor' => 'x', 'darkness' => 'sf']])['observed']['darkness'] === 'sf' && $mig([$uk => ['dark']], 'male', ['observed' => ['darkness' => 'unknown']])['observed']['darkness'] === 'unknown',
             '取り込み: 読めない値は不明に' => $junk['unreadable'] === ['parblue: zz', 'violet: …', 'edged: true', 'ino: QQ'],
             '取り込み: 羽色と遺伝子型の食い違いを言う' => (function () use ($uk) {

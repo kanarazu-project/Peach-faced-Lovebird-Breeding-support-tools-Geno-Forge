@@ -395,7 +395,7 @@ hm-page-weight	C25	bash scripts/browser-test --flow '保存できない'	genetic
 hm-map-gone-kin	C18	bash scripts/browser-test --flow '家系図に置いた祖父母'	family.js	BirdDB.getBird(i) || left.find(b => b.id === i);	BirdDB.getBird(i);	全兄妹の血縁が消える
 hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	app.js	base[side] === openedPedigree?.[side] &&	false &&	祖父の欄が空のまま
 hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	            if (!value && !blanks) return;\n		祖先の空いたファイルで置き換えると
-hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => triosOf(BirdDB.getBird(b.id))))	birds.flatMap(b => triosOf(BirdDB.getBird(b.id)))	読み込む羽数で増える
+hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; }))	birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
 hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ?	recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : false ?	最後が半兄弟になる組を
 hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	const genLabel = gen.later ?	const genLabel = false ?	最終世代と呼ぶ
@@ -444,9 +444,22 @@ hm-plan-hand	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛
 hm-plan-hidden-note	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	.filter(c => c.hidden);	.filter(c => false);	見た目で選べない子を
 hm-plan-sex-share	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	(p.sexPercent ? `	(false ? `	性別ごとに出さない
 hm-plan-run-limit	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	answer.limited === answer.blocked ?	false ?	続けがけの上限で外れたのに
-hm-plan-need	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	said.suggestion + ' ' + need	said.suggestion	どの遺伝子の鳥
+hm-plan-need	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	this._and(said.suggestion, need)	said.suggestion	どの遺伝子の鳥
 hm-plan-carrier	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	(answer.finalHealth?.carriers || [])	[]	隠れたファロー
 hm-plan-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	if (multiGenPlan.mixed)	if (false)	見た目で見分けられない目標
 hm-pf-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	index.php	if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [])):	if ($mixed = []):	育成経路の見分けられない目標
 hm-calc-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	genetics.php	if ($mixed = AgapornisLoci::eumelaninCombination($genotype)) $rows[$key]['mixed'] = $mixed;		配合結果の見分けられない色
 hm-csv-note	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	index.php	(isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))	''	注記を省いた行が黙って
+hm-late-edit	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	else if (now && (now.updatedAt || '') !== agreed) {	else if (false) {	黙って上書き
+hm-late-back	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (birdData.relink && BirdDB.getBird(birdData.relink)) {	if (false) {	2羽になる|NG 
+hm-lost-parent-name	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	|| BirdDB.keptRef(id) || shown || {};	|| {};	内部の番号
+hm-idle-window	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	family.js	if (settled && mode === 'user' && other &&	if (false && other &&	取って代わる
+hm-spread-compare	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	 && !same(wasFull(registered.get(b.id)), nowFull(incoming.get(b.id)))		直していない子を
+hm-link-gone	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	pairs.filter(([id]) => data.birds.some(b => b.id === id)).forEach(	pairs.forEach(	消された個体の番号
+hm-check-retry	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (!await customConfirm(t('import_check_retry'))) {	{	照合だけの失敗
+hm-albs-name-csv	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	if (own(albsNames, lower(row.colour)))	if (false)	黙って1因子で読む
+hm-albs-name-json	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	typeof b.phenotype === 'string' && albsNames[	typeof b.phenotype === 'string' && {}[	名前だけの記録
+hm-name-darkness	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	return ['baseColor' => $key, 'eyeColor' => $def['eye'] ?? 'black'] + $observed;	return ['baseColor' => $key, 'eyeColor' => $def['eye'] ?? 'black', 'darkness' => isset($def['genotype']['dark']) ? 'sf' : 'none'];	名前だけの記録
+hm-partial-genotype	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if ($this->genotype && $this->unknown() === null) {	if (false) {	続けがけの上限が効かない
+hm-mixed-z	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if (in_array(1, $copies, true) && in_array(2, $copies, true))	if (false)	性別不明の個体のメモ|読めない Z
+hm-delete-full	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	inGone || data.gone?.[id] ? 'delete_full' : 'storage_full'	'storage_full'	満杯で消せない理由

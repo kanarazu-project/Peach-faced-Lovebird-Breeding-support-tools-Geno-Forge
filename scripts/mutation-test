@@ -130,7 +130,7 @@ MUTANTS = [
     ('性別不明の個体の伴性の座位の最有力を、同じ性別にそろえない（1羽がオスでありメスでもある）', "        foreach ($best['loci'] as $i => $l) $this->setTop($results[$at[$l]], $best['genotypes'][$i]);\n", '', ['C22']),
     ('性別不明のきょうだいを、先頭の1羽だけ数える（子を書く順で結果が変わる）', "            foreach ($others as $c) {\n                $male = $female = 0.5;", "            foreach (array_slice($others, 0, 1) as $c) {\n                $male = $female = 0.5;", ['C5']),
     ('性別不明の子を数えるとき、父母の遺伝子型の組を決めない（きょうだいが同じ父母から出ることを忘れる）', "        if (($this->fixedParents[$pos] ?? $g) !== $g) return 0.0;\n", '', ['C9']),
-    ('旧い色名の pale-headed を、正本に無い色キーへ変える', "'pale_headed' => 'paleheaded_green',", "'pale_headed' => 'pale_headed',", ['C16']),
+    ('旧い色名の dark-green を、正本に無い色キーへ変える', "'dark_green' => 'darkgreen',", "'dark_green' => 'dark_green',", ['C16']),
     ('性別不明の個体で、確率を比べずに、最初の組を最有力にする', "        foreach ($combos as $key => $w) if ($top === null || $w / $total > $top['p'] + self::SHARE_TIE)", "        foreach ($combos as $key => $w) if ($top === null)", ['C22']),
     ('相の推定で、ダークグリーンの子の読み方をまとめて、ダークはどれでもとする（後退した版）', "foreach ($violet === null ? [[1.0, null, $chick['can']]] : $chick['readings'] as [, , $can]) {", "foreach ([[1.0, null, $chick['can']]] as [, , $can]) {", ['C6']),
     ('相の推定で、ダークグリーンの子を、両親のバイオレットと合わない読み方でも数える', "        return $n / 4;", "        return 1.0;", ['C6']),

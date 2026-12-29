@@ -141,7 +141,7 @@ C2	php-test: Colour table of very large crosses: exact although the genotype lis
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）
 C2	ref-check: 2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
 C5	php-test: Family inference: with several chicks of unknown sex the result does not depend on the order in which they are entered	性別不明のきょうだいを、先頭の1羽だけ数える（子を書く順で結果が変わる）
-C16	php-test: Colour names of old records become defined colour keys; an empty or unknown name is never read as green	旧い色名の pale-headed を、正本に無い色キーへ変える
+C16	php-test: Colour names of old records become defined colour keys; an empty or unknown name is never read as green	旧い色名の dark-green を、正本に無い色キーへ変える
 C3	php-test: BirdForm: the record made from the registration form	登録の記録に、「不明」の座位の一覧を残さない（仮の野生型が、確かめた野生型に見える）
 C16	php-test: BirdRecord: reading a stored bird	記録の読みで、ハプロタイプより座位の欄を先にする
 C3	php-test: BirdRecord: old records, imported files	取り込みで、読めない遺伝子型を野生型に読み替える
