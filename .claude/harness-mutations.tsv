@@ -136,7 +136,7 @@ hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	this._ancest
 hm-ui-field-names	C25	bash scripts/browser-test --index	app.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
 hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && this.demoMode && this.isDataEmpty()	if (this.demoMode && this.isDataEmpty()	再読み込みで家系図が消える
 hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
-hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	<?= $fPhase === $phaseValue ?	<?= 'unknown' === $phaseValue ?	選んだ相が「不明」に戻る
+hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	index.php	phase: <?= json_encode($fPhase) ?> }	phase: 'unknown' }	選んだ相が「不明」に戻る
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
 hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
@@ -201,7 +201,7 @@ hm-ui-modal-offscreen	C25	bash scripts/browser-test --flow '低い画面'	style.
 hm-ui-touch-size	C25	bash scripts/browser-test --flow '低い画面'	style.css	.act-btn { width: 40px; height: 40px;	.act-btn { width: 24px; height: 24px;	40px より小さい
 hm-php-mbstring	C25	bash scripts/rule-lint	index.php	$csvWords['columns'][$dict[$key]] = $field;	$csvWords['columns'][mb_strtolower($dict[$key])] = $field;	\[php-no-mbstring\]
 hm-ui-csv-twice	C25	bash scripts/browser-test --flow '健康評価・推定'	index.php	    button.disabled = true;   // 待つ間に押しても	    // 待つ間に押しても	全件 CSV を何度も作る
-hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return 0.125;	\[js-health-numbers\]
+hm-health-literal	C13	bash scripts/rule-lint	planner.js	return GenoData.health().inbreeding.high;	return { limit: 3 }.limit;	\[js-health-numbers\]
 hm-ui-plan-stale	C25	bash scripts/browser-test --flow '繁殖計画'	planner.js	    if (cancelled || stamp() !== before) {	    if (false) {	前の目標の計画が出る
 hm-ui-pair-names	C25	bash scripts/browser-test --flow '健康評価'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ name: bird.name, id:	名前・コード・メモ・内部の番号をサーバーへ送る
 hm-ui-plan-names	C25	bash scripts/browser-test --flow '繁殖計画'	guardian.js	        const record = bird => ({ id:	        const record = bird => ({ notes: bird.notes, id:	名前・コード・メモ・内部の番号をサーバーへ送る

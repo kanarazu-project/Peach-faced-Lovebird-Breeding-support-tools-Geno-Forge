@@ -1447,7 +1447,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             <div style="font-weight: bold;">♂ <?= t('phase_z') ?></div>
                             <div style="display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap;">
                                 <?php foreach (['unknown' => t('unknown'), 'cis' => 'Cis ' . t('phase_cis_note'), 'trans' => 'Trans ' . t('phase_trans_note')] as $phaseValue => $phaseText): ?>
-                                <label><input type="radio" name="f_z_phase" value="<?= $phaseValue ?>"<?= $fPhase === $phaseValue ? ' checked' : '' ?>> <?= htmlspecialchars($phaseText) ?></label>
+                                <label><input type="radio" name="f_z_phase" value="<?= $phaseValue ?>"> <?= htmlspecialchars($phaseText) ?></label>
                                 <?php endforeach; ?>
                             </div>
                             <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.3rem;">※ <?= t('phase_lacewing_note') ?></p>
