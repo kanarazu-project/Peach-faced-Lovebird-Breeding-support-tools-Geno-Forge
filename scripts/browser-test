@@ -413,6 +413,9 @@ const base = process.env.BASE, ng = [];
       await draw(p, { sire: c }); const other = await p.context().newPage(); await other.goto(p.url()); await ready(other); await other.evaluate(() => BirdDB.setMode('user')); await at(other, 'family'); const e = await bird('丁', 'female'); await other.waitForFunction(i => BirdDB.getBird(i), e); await draw(other, { dam: e });
       await p.waitForFunction(i => JSON.parse(localStorage.genoforge_family_work).user.data.dam?.dbId === i, e); await p.evaluate(async () => { await BirdDB.setMode('demo'); await BirdDB.setMode('user'); }); must(await names(p) === '丙', 'モードを往復すると、別の窓の家系図に入れ替わる: ' + await names(p));
       await p.reload(); await ready(p); must(await names(p) === '丙', '読み込み直すと、別の窓の家系図に入れ替わる: ' + await names(p)); await other.close();
+      // 2つの窓の家系図が、いったん同じになってから分かれても、閉じた窓の作りかけは残る
+      const third = await p.context().newPage(); await third.goto(p.url()); await ready(third); await at(third, 'family'); await draw(third, { sire: c, dam: e }); await draw(p, { sire: c, dam: e }); await draw(p, { dam: e }); await third.close();
+      must(await p.evaluate(([c, e]) => BirdDB.savedFamilyMaps().some(m => m.sire?.dbId === c && m.dam?.dbId === e), [c, e]), '同じ家系図になってから分かれると、別の窓の作りかけが消える');
       // 開いている間に、別の所で記録まで無くなった親: 名前の無い親にしない
       const said2 = await fillForm(p), f = await said2.save({ name: '消える父', sex: 'male', colour: 'green' }), k = await said2.save({ name: '子', sex: 'male', colour: 'green', sire: f }); await p.evaluate(i => BirdDB.deleteBird(i), f);
       await p.evaluate(async k => { await openBirdForm(k); BirdDB.updateBird(k, { sire: null, pedigree: BirdDB.createEmptyPedigree() }); await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, k);

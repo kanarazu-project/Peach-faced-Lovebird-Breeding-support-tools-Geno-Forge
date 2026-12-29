@@ -162,7 +162,7 @@ hm-name-readme	H7	bash scripts/doc-check	README.md	# 🦜 Geno-Forge v	# 🦜 Ge
 hm-version-readme	H7	bash scripts/doc-check	version.php	APP_VERSION = '8.0'	APP_VERSION = '8.1'	README\.md の題名の名前か版
 hm-css-stale	H7	bash scripts/doc-check	index.php	style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>	style.css?v=674	style\.css の番号が固定
 hm-ui-tab-overwrite	C25	bash scripts/browser-test --flow '別のタブ'	app.js	else if ((now.updatedAt || '') !== editedVersion && !await	else if (false && !await	Timeout
-hm-ui-tab-gone	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; editing = null; }	if (!now) return;	Timeout
+hm-ui-tab-gone	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (!now) { if (!await customConfirm(t('edit_gone'))) return; birdData.relink = editing; birdData.whole = true; editing = null; }	if (!now) return;	Timeout
 hm-ui-parent-sex	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (young.length && !await	if (false && !await	Timeout
 hm-ui-broken-store	C25	bash scripts/browser-test --flow '読めない'	birds.js	if (raw) this.keepBroken(this.STORAGE_KEY, raw);		読めない保存データを
 hm-ui-csv-date	C25	bash scripts/browser-test --flow '読めない'	birds.js	else if (b > 12) [mo, d] = [a, b];	else [mo, d] = [a, b];	生年月日の読み方
@@ -417,7 +417,7 @@ hm-map-possible	C9	bash scripts/browser-test --flow '家系図の直しと、2�
 hm-map-same-name	C9	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	same.has(position) ? { individual: same.get(position) } : {}	{}	同じ名前の祖先を別の鳥
 hm-map-pied-hidden	C7	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	l.hiddenPossible ? 	false ? 	見た目に出ないパイドの断り
 hm-map-joint-top	C22	bash scripts/browser-test --flow '家系図の直しと、2回目'	family.js	[conf.jointTop, conf.sexTop].filter(Boolean)	[]	組の推定を出さない
-hm-map-window	C25	bash scripts/browser-test --flow '別の窓の作りかけ'	family.js	if (mode === 'user') this._keepOther(all[mode]);		作りかけの家系図が消える
+hm-map-window	C25	bash scripts/browser-test --flow '別の窓の作りかけ'	family.js	if (mode === 'user') this._keepOther(other);		作りかけの家系図が消える
 hm-own-colour	C23	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	if (stored?.phenotype && looks(formRequest())	if (false && looks(formRequest())	独自の色の名前が消える
 hm-gone-parent	C6	bash scripts/browser-test --flow '記録を黙って失わない'	birds.js	[...this.getAllBirds(), ...this.leftBirds()].filter(b => b.id !== self.id)	this.getAllBirds().filter(b => b.id !== self.id)	相の推定の確率が消える
 hm-odd-colour	C3	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	if (record.combination && 	if (false && 	一覧に無い羽色の組み合わせを
@@ -516,3 +516,4 @@ hm-relink-sex	C23	bash scripts/browser-test --flow '家系図は登録の写し�
 hm-rec-field	C23	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	notes: bird.notes || '',	notes: bird.notes || '', copied: 1,	記録の種 [0-9]+: .*保存してよい欄の一覧に無い
 hm-rec-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	kinds < 10)	kinds < 1000)	記録の検査が空回りしている
 hm-relink-whole	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	app.js	birdData.whole = true;		画面で直した値が、消した記録の値に戻る
+hm-map-twin	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	family.js	JSON.stringify(other) !== this._seen && this._core(other.data) === this._core()) {	false) {	同じ家系図になってから分かれると

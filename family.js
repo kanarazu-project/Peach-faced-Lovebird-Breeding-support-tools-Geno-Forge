@@ -341,7 +341,10 @@ const FamilyMap = {
             if (BirdDB.lockReason(this.WORK_KEY)) throw new Error(BirdDB.lockReason(this.WORK_KEY));   // 別の窓が、新しい版のアプリで開いている
             const raw = localStorage.getItem(this.WORK_KEY);   // 読むこと自体が失敗したら、下の「書けなかった」へ（もう一方のモードの作業を消さない）
             try { all = JSON.parse(raw || '{}') || {}; } catch (e) { all = {}; }
-            if (mode === 'user') this._keepOther(all[mode]);
+            // 別の窓の控えと、いまだけ中身が同じ: 上書きしない（上書きすると、この窓がこのあと変わったときに、別の窓の作りかけがどこにも残らない）
+            const other = all[mode];
+            if (mode === 'user' && other?.data && other.window !== this._windowMark && JSON.stringify(other) !== this._seen && this._core(other.data) === this._core()) { this._kept[mode] = now; delete this._held[mode]; return; }
+            if (mode === 'user') this._keepOther(other);
             all[mode] = work;
             localStorage.setItem(this.WORK_KEY, JSON.stringify(all));
             this._seen = JSON.stringify(work);
