@@ -5,14 +5,15 @@
 # SSOT（docs/ssot.md・genetics-change Skill）: 遺伝の規則は genetics.php にだけ置き、JS は注入された定数を引く。
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
 js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]
-js-health-numbers	forbid	*.js	\b0\.(25|125|0625)\b|\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]
+# 近交係数の境目・組換え率と同じ数は、scripts/ssot-literal-check が genetics.php の値から見る（この表に数を写さない）
+js-health-numbers	forbid	*.js	\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]
 # 登録を変えた側から、一覧・選ぶ欄を描き直さない（呼び忘れた画面が古いまま残る）。BirdDB の知らせ（changed → onChange）を受けた redrawBirds だけが描く。2026-12-27
 js-redraw-one-place	forbid	*.js	^(?!.*selectorsWait)(?!function ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revision = 
 # 状態の持ち主は1つ（docs/ssot.md「画面と記録の状態」）: モードの正本は BirdDB._currentMode だけ。ほかの所に写しを持つと、片方だけ替わる。2026-12-27
 js-mode-one-owner	forbid	*.js	^(?!        this\._currentMode = (mode|savedMode);)(?!            this\._currentMode = savedMode;).*_currentMode = |\bdemoMode\s*(:|=(?!=))
-inject-recombination	require	index.php	const RECOMBINATION_RATES = <\?= json_encode\(AgapornisLoci::RECOMBINATION_RATES\) \?>
-inject-pedigree-data	require	index.php	const PEDIGREE_DATA = <\?= json_encode\(GenotypeEstimator::pedigreeData\(\)\) \?>
-inject-genotype-data	require	index.php	const GENOTYPE_DATA = <\?= json_encode\(AgapornisLoci::genotypeData\(\)\) \?>
+# 遺伝の定数の注入は PageData::constants だけ。1つずつ書くと、画面の表だけが欠けても検査（同じ一覧を使う js-check など）が気づかない。2026-12-29
+inject-page-data	require	index.php	^    <\?php foreach \(PageData::constants\(\$lang === 'ja'\) as \$name => \$value\) echo 'const ', \$name, ' = ', json_encode\(\$value\), ";\\n"; \?>$
+inject-one-place	forbid	*.php	^\s*const [A-Z_]+ = <\?= *json_encode\((AgapornisLoci|GenotypeEstimator|PathFinder|GeneticsCalculator)::
 js-no-genetic-calc	forbid	*.js	calcInbreeding|calculateInbreeding|calculateTargetProbability|evaluateHealth *\(|CROSS_TABLE|crossProbability|recordFromForm|applyPhase|phaseArrangementLabel|haplotypeKey|colourLookalikes|migrateBird|locusGenotype|recordedGenotype|composeColorName|colorKeyOf|calculatePhenotype|alignLinkedLoci|phenotypeConfidence|phaseArrangements
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
 php74-no-match	forbid	**/*.php	\bmatch\s*\([^;{]*\)\s*\{

@@ -76,14 +76,14 @@ const BreedingPlanner = {
             const goals = this.generateIntermediateGoals(answer), label = goals.map(g => g.label).join(' + ');
             goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + uiText('bp_need_new_bird'), probability: 0 }));
             goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
-            plan.generations.push({ genNumber: 2, goal: goals.map(g => g.description).join(' / '), targetGene: label, pairings, probability: null });
+            plan.generations.push({ genNumber: 2, goal: goals.map(g => g.description).join(' / '), pairings, probability: null });
             const offspring = uiText('bp_offspring_with_gene', { gene: label });
             // 最終の組は、雄・雌それぞれ、どの組の何を持つ子かを書く（シーグリーンの tq と aq は、別々の子に残す）
             const planned = (mark, at) => {
                 const from = answer.finalParents?.[at];
                 if (from?.bird) return byNumber.get(from.bird);   // 子を、手持ちの個体に掛ける
-                const gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
-                return { name: `${from ? uiText(gene ? 'bp_chick_of_pair' : 'plan_any_chick', { n: from.pair, gene }) : offspring} ${mark}`, isPlanned: true, geneLabel: gene };
+                const of = from && answer.pairs[from.pair - 1], gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
+                return { name: `${from ? uiText(gene ? 'bp_chick_of_pair' : 'plan_any_chick', { n: from.pair, gene }) : offspring} ${mark}`, sex: at ? 'female' : 'male', isPlanned: true, from: of && { male: byNumber.get(of.male), female: byNumber.get(of.female) } };
             };
             const last = answer.finalHealth && PairJudge._health(answer.finalHealth);
             // この組では終われないとき（まだ目標が出ない・計画で認める近交係数を越える）は、「最終世代」「この子を選べ」と言わない
@@ -188,144 +188,30 @@ const BreedingPlanner = {
     },
 
     /**
-     * v7.1.2: 計画をFamilyMap形式に変換（目標を子として逆算）
-     * G0: 目標個体（作出予定）
-     * G1: 親（最終交配ペア）
-     * G2: 祖父母（中間世代1）
-     * G3: 曾祖父母（中間世代2）
+     * 計画を家系図の形にする。目標を子の欄に置き、最終の組を親、その親（間の世代の組）を祖父母の欄に置く。
+     * 残す子の親は、その子が書かれた組（from）からだけ引く。手持ちの個体の親は、ここで作らない（登録の記録が持ち主）
      */
     convertToFamilyMapFormat(plan) {
+        const pairsOf = n => (plan.generations.find(g => g.genNumber === n) || {}).pairings || [];
         const data = {
             name: `${plan.targetName} ${uiText('bp_breeding_plan')}`,
             savedAt: new Date().toISOString(),
-            isBreedingPlan: true,
-            targetKey: plan.targetKey,
-            totalGenerations: plan.totalGenerations,
-            // G0: 目標（作出予定）
-            offspring: [{
-                id: 'plan_target',
-                name: `🎯 ${plan.targetName}`,
-                sex: 'unknown',
-                phenotype: { baseColor: plan.targetKey },
-                genotype: plan.analysis.target.required,
-                isPlanned: true,
-                isTarget: true
-            }],
-            // G1-G3: 初期化
+            offspring: [{ id: 'plan_target', name: `🎯 ${plan.targetName}`, sex: 'unknown', phenotype: { baseColor: plan.targetKey }, genotype: plan.analysis.target.required }],
             ...BirdDB.createEmptyPedigree()
         };
-
-        // 世代ごとのペアリングをFamilyMapの位置にマッピング
-        // Gen1 → sire/dam
-        // Gen2 → sire_sire/sire_dam (sireを作る) または dam_sire/dam_dam (damを作る)
-        // Gen3 → great-grandparents
-
-        const generations = plan.generations || [];
-
-        // 最終世代（Gen1）: 目標を直接作出するペア
-        const gen1 = generations.find(g => g.genNumber === 1);
-        if (gen1 && gen1.pairings && gen1.pairings.length > 0) {
-            const topPair = gen1.pairings[0];
-            if (topPair.male) {
-                // v7.3.2: isPlanned フラグをチェック
-                if (topPair.male.isPlanned) {
-                    data.sire = this.createPlannedBird('sire', topPair.male.geneLabel || gen1.targetGene, '♂', 1);
-                    data.sire.name = topPair.male.name || data.sire.name;
-                } else {
-                    data.sire = this.birdToFamilyMapFormat(topPair.male, 'sire', false);
-                }
-            } else {
-                // 中間個体（まだ作出されていない）
-                data.sire = this.createPlannedBird('sire', gen1.targetGene, '♂', 1);
-            }
-            if (topPair.female) {
-                // v7.3.2: isPlanned フラグをチェック
-                if (topPair.female.isPlanned) {
-                    data.dam = this.createPlannedBird('dam', topPair.female.geneLabel || gen1.targetGene, '♀', 1);
-                    data.dam.name = topPair.female.name || data.dam.name;
-                } else {
-                    data.dam = this.birdToFamilyMapFormat(topPair.female, 'dam', false);
-                }
-            } else {
-                data.dam = this.createPlannedBird('dam', gen1.targetGene, '♀', 1);
-            }
-        }
-
-        // 第2世代（Gen2）: G1の親を作出するペア
-        const gen2 = generations.find(g => g.genNumber === 2);
-        if (gen2 && gen2.pairings && gen2.pairings.length > 0) {
-            // v7.3.17: 最初のペアリングをsireの親、2番目をdamの親として配置
-            const pair1 = gen2.pairings[0];
-            if (pair1.male && pair1.female) {
-                // sireの親として配置
-                data.sire_sire = this.birdToFamilyMapFormat(pair1.male, 'sire_sire', true);
-                data.sire_dam = this.birdToFamilyMapFormat(pair1.female, 'sire_dam', true);
-
-                // sireが未作出の場合、プランとしてマーク
-                if (data.sire && !data.sire.isExisting) {
-                    data.sire.fromPairing = { sire: pair1.male.name, dam: pair1.female.name };
-                }
-            } else if (pair1.recommendation) {
-                // 導入が必要な場合
-                data.sire_sire = this.createPlannedBird('sire_sire', gen2.targetGene, '♂', 2, pair1.recommendation);
-            }
-
-            // v7.3.17: 2番目のペアリングがあればdamの親として配置（異なるペアから子を取ることでいとこ婚を回避）
-            const pair2 = gen2.pairings.length > 1 ? gen2.pairings[1] : null;
-            if (pair2 && pair2.male && pair2.female) {
-                data.dam_sire = this.birdToFamilyMapFormat(pair2.male, 'dam_sire', true);
-                data.dam_dam = this.birdToFamilyMapFormat(pair2.female, 'dam_dam', true);
-
-                // damが未作出の場合、プランとしてマーク
-                if (data.dam && !data.dam.isExisting) {
-                    data.dam.fromPairing = { sire: pair2.male.name, dam: pair2.female.name };
-                }
-            }
-        }
-
-        // 第3世代（Gen3）: G2の親を作出するペア
-        const gen3 = generations.find(g => g.genNumber === 3);
-        if (gen3 && gen3.pairings && gen3.pairings.length > 0) {
-            const pair = gen3.pairings[0];
-            if (pair.male && pair.female) {
-                data.sire_sire_sire = this.birdToFamilyMapFormat(pair.male, 'sire_sire_sire', true);
-                data.sire_sire_dam = this.birdToFamilyMapFormat(pair.female, 'sire_sire_dam', true);
-            }
-        }
-
-        // 第4世代（Gen4）: 最大4世代
-        const gen4 = generations.find(g => g.genNumber === 4);
-        if (gen4 && gen4.pairings && gen4.pairings.length > 0) {
-            // G4は表示限界外だが、メモとして保存
-            data.gen4Note = gen4.goal;
-        }
-
+        const last = pairsOf(1)[0];
+        [['sire', last.male], ['dam', last.female]].forEach(([at, bird]) => {
+            data[at] = bird.isPlanned ? { id: `plan_${at}`, name: bird.name, sex: bird.sex, phenotype: {}, genotype: {}, position: at } : this.birdToFamilyMapFormat(bird, at);   // 残す子の羽色は未定
+            if (!bird.from) return;
+            data[`${at}_sire`] = this.birdToFamilyMapFormat(bird.from.male, `${at}_sire`);
+            data[`${at}_dam`] = this.birdToFamilyMapFormat(bird.from.female, `${at}_dam`);
+        });
         return data;
     },
 
-    /**
-     * v7.1.2: 作出予定の個体を作成
-     */
-    createPlannedBird(position, targetGene, sex, generation, note) {
-        const sexLabel = sex === '♂' ? 'male' : 'female';
-        return {
-            id: `plan_${position}`,
-            name: `📋 ${uiText('bp_planned_bird')} (G${generation})`,
-            sex: sexLabel,
-            phenotype: {},   // 羽色は未定（以前は 'unknown' と書き、画面に英語のまま出た）
-            genotype: {},
-            position: position,
-            isPlanned: true,
-            isExisting: false,
-            targetGene: targetGene,
-            generation: generation,
-            note: note || null
-        };
-    },
-
     /** 登録の個体を、計画の家系図に置く形にする（記録の読み方は BirdDB.mapBird） */
-    birdToFamilyMapFormat(bird, position, isFoundation) {
-        return { ...BirdDB.mapBird(bird), position, isExisting: true, isFoundation: isFoundation || false };
+    birdToFamilyMapFormat(bird, position) {
+        return { ...BirdDB.mapBird(bird), position, isExisting: true };
     }
 };
 

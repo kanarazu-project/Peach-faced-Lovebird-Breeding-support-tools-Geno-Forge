@@ -15,7 +15,7 @@ Keep `genetics.php` the single source of truth (SSOT) for every genetic fact and
 ## Steps
 1. Find the SSOT. Search `genetics.php` (`AgapornisLoci`, `GeneticsCalculator`, `FamilyEstimatorV3`, `GenotypeEstimator`, `PathFinder`) for the existing constant or function. Extend it there.
 2. Change `genetics.php` only. Write new genetic facts as constants or functions in `genetics.php`.
-3. When JS needs the fact or the result of a rule, expose it from PHP (usually by extending `AgapornisLoci::genotypeData()`, or a precomputed table such as `GenotypeEstimator::pedigreeData()`) and inject it in `index.php` next to the other `const … = <?= json_encode(...) ?>` lines. Inject the same constants into the browser test page in `debug_test.php`.
+3. When JS needs the fact or the result of a rule, expose it from PHP (usually by extending `AgapornisLoci::genotypeData()`, or a precomputed table such as `GenotypeEstimator::pedigreeData()`) and add it to `PageData::constants()` in `genetics.php`. `index.php`, `debug_test.php`, `scripts/js-check` and `scripts/pedigree-check` all use that one list; do not write a separate injection line.
 4. In JS, read the injected constant through `genodata.js` (`GenoData.canonical / isWild / isExpressed / dose / mutantAlleles / wildGenotype / fromAlleles / colorGenotype`), asking by locus and allele names. Keep JS to rendering, input handling and table lookups; write no genotype strings in JS or in PHP files other than `genetics.php`. In other PHP files, call `AgapornisLoci` (e.g. `wildGenotype()`, `canonicalGenotype()`, `GENOTYPE_OPTIONS`).
 4a. Bird records (demo or sample data) go inside `ssot-data:begin` / `ssot-data:end` blocks and use canonical genotypes and defined colour keys.
 5. Add a regression test that fails on the code before your change, and confirm that it fails there. Put PHP behaviour in `debug_test.php`; put JS behaviour and JS/PHP agreement in `scripts/js-check` (node) or `scripts/browser-test` (real browser). All three run in `scripts/agent-check`.
@@ -31,7 +31,7 @@ Keep `genetics.php` the single source of truth (SSOT) for every genetic fact and
 
 ## Output
 - SSOT entry changed (file / constant / function)
-- Injection points touched (`index.php` lines)
+- Injection points touched (`PageData::constants()` entries)
 - JS consumers checked
 - Regression test (name, and its failing output before the change)
 - `scripts/agent-check` output and exit code

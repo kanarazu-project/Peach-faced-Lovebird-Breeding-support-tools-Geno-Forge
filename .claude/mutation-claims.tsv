@@ -49,7 +49,7 @@ C7	php-test: GenotypeEstimator: confidence reflects what phenotype can determine
 C7	php-test: GenotypeEstimator: confidence reflects what phenotype can determine	見た目からの推定で、劣性が出ていないオスを野生型で確定とする
 C7	php-test: Dark vs violet in the green series	羽色からバイオレットを読まない（いつも野生型）
 C7	php-test: Dark vs violet in the green series	ダークグリーンに見える羽色を、ダーク1因子の1通りだけで計算する（バイオレット1因子の読み方を平均しない）
-C7	ref-check: 15. 推定の確信度 100	見た目からの推定で、INO のブルー系のバイオレットを「無い」と言い切る
+C7	ref-check: 15. 推定の確信度 100	見た目の読みで、INO のブルー系のバイオレットを「無い」と言い切る
 C7	ref-check: 15. 推定の確信度 100	バイオレット1因子のダークグリーンと DF バイオレットグリーンの紛れ（p.555）を落とす
 C7	php-test: Prior sensitivity	家系推定の事前分布の印を、0.5 ポイントの動きで付ける（以前の値）
 C8	php-test: INO birds:	INO がドミナントパイドを隠さない（p.620）
@@ -58,7 +58,7 @@ C8	ref-check: 14. INO の個体のダークを不明にしたとき	羽色から
 C8	ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致	エピスタシスの無効化（INO がダークを隠さない）
 C8	ref-check: 3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致	INO がドミナントパイドを隠さない（p.620）
 C8	php-test: Colour key by phenotype	エピスタシスの無効化（INO がダークを隠さない）
-C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家系推定で、INO の色の個体の座位を（パーブルー以外）観察に使わない
+C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	見た目の読みで、INO の色の個体の座位を（パーブルー以外）すべて決められないとする
 C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家系推定の正規化を落とす
 C9	ref-check: 9. 矛盾した家系図は	家系推定で、対象のいない側の記録の矛盾を見ない
 C9	ref-check: E. 成り立たない候補が残らない	家系推定の正規化を落とす
@@ -88,30 +88,29 @@ C5	ref-check: 5. 性別と Z の本数が合う	子の遺伝子型の行に、�
 C11	php-test: PathFinder: the last pairing says what the steps leave out	計画の最後の組に、きょうだい交配と2つの変異アレルの注意を付けない
 C11	ref-check: 10. 計画の各世代の親が、前の世代の交配から実際に生まれる	計画の最終交配の親が生まれる割合を、半分に申告する
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ハプロタイプにだけ書かれたアレルを読まない
-C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、バイオレットの因子の数（1因子・2因子）を見た目から読まない
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	見た目の読みで、バイオレットの因子の数（1因子・2因子）を読まない
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
 C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
 C9	ref-check: 9. 矛盾した家系図は	家族推定で、ダークとバイオレットが紛れる見た目を2座位の組として扱わない（座位ごとに独立に読む）
 C5	php-test: Full review of genetics.php: fixed defects stay fixed	性別不明の子の性別を、座位ごとに半々で読む（ほかの座位の証拠を使わない）
 C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、丸めた確率をそのまま出す（99.95% を 100% にし、残る候補を消す）
-C9	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
+C9	php-test: Full review of genetics.php: fixed defects stay fixed	見た目の読みで、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を親の記録と照合する
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を子の記録と照合する
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、性別不明の子を息子として読む
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う
-C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さ欄を、交配計算で利用者の申告として読む
-C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さ欄を、家族推定で利用者の申告として読む
+C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録がダークを不明としている個体の濃さを、利用者の申告として読む
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力の INO の色のバイオレットを「無し」として計算したことを、前提に載せない
 C16	php-test: Full review of genetics.php: fixed defects stay fixed	家族推定で、ハプロタイプにだけ書かれたアレルを読まない
-C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
-C7	php-test: Family inference: a plain green bird carries no violet	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
+C9	ref-check: 9. 家系推定の事後確率が総当たりと一致	見た目の読みで、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
+C7	php-test: Family inference: a plain green bird carries no violet	見た目の読みで、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
 C7	php-test: Family inference: a plain green bird carries no violet	濃さ欄でダークを申告したグリーンも「ただのグリーン」と読む（バイオレットなしと言い切る）
-C7	php-test: Round trip: genotype -> colour -> estimate never contradicts the genotype	見た目からの推定で、「ただのグリーン」の個体のバイオレットを決められないとする
+C7	php-test: Round trip: genotype -> colour -> estimate never contradicts the genotype	見た目の読みで、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
 C19	php-test: Test breeding: a dark-green-looking bird gets one joint advice that its chicks can actually decide	試し交配の助言で、ダークグリーンに見える個体にも座位ごとの助言を出す（グリーン系の子では決まらないこと・2世代目を言わない）
-C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	家族推定で、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
-C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
-C9	ref-check: E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない	家族推定で、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
+C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	見た目の読みで、ユーメラニン変異の組み合わせの色の、色名に出ていない座位も読まない
+C9	ref-check: E2. 羽色の家系: 事後確率が総当たりと一致	見た目の読みで、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
+C9	ref-check: E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない	見た目の読みで、「ただのグリーン」の個体のバイオレットを読まない（グリーンの子でダークグリーンに見える親をバイオレット寄りにする）
 C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、0 より大きい確率を 0.0 に丸めて書く
 C20	php-test: Display: a positive probability is never shown as 0.0%, and a probability below 100 is never shown as 100.0%	確率の表示で、100 に届かない確率を 100.0 に丸めて書く
 C9	php-test: Family inference: the offspring limit is enforced on the server, and a full-size family is computed without underflow	家族推定で、子の数の上限を確かめない（子が数百羽あると桁落ちで「矛盾」と返す）

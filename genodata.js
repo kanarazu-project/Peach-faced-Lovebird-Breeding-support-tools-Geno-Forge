@@ -32,7 +32,7 @@ const GenoData = {
         return d ? (d.loci[locusKey] || null) : null;
     },
 
-    /** 遺伝子型の情報 {canonical, alleles, mutant, dose, wild, expressed, hemi}。未知の表記は null */
+    /** 遺伝子型の情報 {canonical, alleles, mutant, dose, wild, expressed, bySex}。未知の表記は null */
     info(locusKey, genotype) {
         const l = this.locus(locusKey);
         return (l && genotype) ? (l.genotypes[genotype] || null) : null;

@@ -165,8 +165,7 @@ $pf_ja = [
     'pf_lineage_advice' => '💡 近親交配回避のヒント: 父方系統と母方系統の2系統を別々に作り、最後の交配で合流させると、兄弟婚・従兄弟婚を避けられます。',
 
     // v7.2追加: 計画済み個体
-    'bp_planned_bird' => '計画済み',
-
+    
     // v7.3.8: 市場入手性
     'pf_avail_warning_difficult' => '⚠️ 入手困難な祖',
     'pf_avail_note_difficult' => '以下の羽色は希少で入手に時間を要する場合があります',
@@ -337,8 +336,7 @@ $pf_en = [
     'pf_lineage_advice' => '💡 Inbreeding avoidance tip: Build 2 separate lineages (sire line and dam line) and join them only in the final pairing to avoid sibling/cousin mating.',
 
     // v7.2: Planned bird
-    'bp_planned_bird' => 'Planned',
-
+    
     // v7.3.8: Market availability
     'pf_avail_warning_difficult' => '⚠️ Difficult to obtain',
     'pf_avail_note_difficult' => 'The following colors are rare and may take time to acquire',
@@ -481,8 +479,7 @@ $pf_de = [
     'pf_note_early' => 'Schon dieses Paar bringt die Zielfarbe bei {p}% der Jungen. Erscheint sie, entfallen die übrigen Schritte',
     'pf_caution_siblings' => 'Mit nur einer Linie wären das Geschwister: Inzuchtkoeffizient {f}%, laut Gesundheitsprüfung verboten. Führen Sie dieselben Schritte in einer zweiten, nicht verwandten Linie durch und verpaaren Sie je ein Junges',
     'pf_lineage_advice' => '💡 Inzuchtvermeidung: Bauen Sie 2 getrennte Linien (Vater- und Mutterlinie) auf und führen Sie sie erst bei der letzten Verpaarung zusammen, um Geschwister-/Cousinenpaarung zu vermeiden.',
-    'bp_planned_bird' => 'Geplant',
-
+    
     // v7.3.10: Marktverfügbarkeit
     'pf_avail_warning_difficult' => '⚠️ Schwer zu beschaffen',
     'pf_avail_note_difficult' => 'Die folgenden Farben sind selten und können Zeit zum Erwerben benötigen',
@@ -633,8 +630,7 @@ $pf_fr = [
     'pf_note_early' => 'Ce couple donne déjà la couleur visée chez {p}% des jeunes. Si elle apparaît, les étapes restantes sont inutiles',
     'pf_caution_siblings' => 'Avec une seule lignée, ce couple serait frère et sœur : consanguinité de {f}%, interdite par l’évaluation de santé. Suivez les mêmes étapes dans une seconde lignée non apparentée et accouplez un jeune de chacune',
     'pf_lineage_advice' => '💡 Évitement de la consanguinité : créez 2 lignées séparées (paternelle et maternelle) et ne les réunissez qu\'au dernier accouplement pour éviter l\'accouplement entre frères/sœurs/cousins.',
-    'bp_planned_bird' => 'Planifié',
-
+    
     // v7.3.10: Disponibilité sur le marché
     'pf_avail_warning_difficult' => '⚠️ Difficile à obtenir',
     'pf_avail_note_difficult' => 'Les couleurs suivantes sont rares et peuvent nécessiter du temps pour les acquérir',
@@ -785,8 +781,7 @@ $pf_it = [
     'pf_note_early' => 'Già questa coppia dà il colore desiderato nel {p}% dei piccoli. Se compare, i passaggi restanti non servono',
     'pf_caution_siblings' => 'Con una sola linea questa coppia sarebbe di fratelli: consanguineità {f}%, vietata dalla valutazione sanitaria. Ripeti i passi in una seconda linea non imparentata e accoppia un piccolo per linea',
     'pf_lineage_advice' => '💡 Evitare la consanguineità: crea 2 linee separate (paterna e materna) e uniscile solo nell\'ultimo accoppiamento per evitare accoppiamenti tra fratelli/cugini.',
-    'bp_planned_bird' => 'Pianificato',
-
+    
     // v7.3.10: Disponibilità sul mercato
     'pf_avail_warning_difficult' => '⚠️ Difficile da ottenere',
     'pf_avail_note_difficult' => 'I seguenti colori sono rari e potrebbero richiedere tempo per l\'acquisizione',
@@ -937,8 +932,7 @@ $pf_es = [
     'pf_note_early' => 'Esta pareja ya da el color buscado en el {p}% de las crías. Si aparece, los pasos restantes no hacen falta',
     'pf_caution_siblings' => 'Con una sola línea, esta pareja sería de hermanos: consanguinidad {f}%, prohibida por la evaluación de salud. Repita los pasos en otra línea no emparentada y cruce una cría de cada una',
     'pf_lineage_advice' => '💡 Evitar endogamia: cree 2 líneas separadas (paterna y materna) y únalas solo en el último cruce para evitar el apareamiento entre hermanos/primos.',
-    'bp_planned_bird' => 'Planificado',
-
+    
     // v7.3.10: Disponibilidad en el mercado
     'pf_avail_warning_difficult' => '⚠️ Difícil de obtener',
     'pf_avail_note_difficult' => 'Los siguientes colores son raros y pueden requerir tiempo para adquirirlos',
@@ -1096,8 +1090,7 @@ $pf_id = [
     'pf_note_early' => 'Pasangan ini sudah menghasilkan warna target pada {p}% anakannya. Jika muncul, langkah selanjutnya tidak diperlukan',
     'pf_caution_siblings' => 'Jika hanya satu garis, pasangan ini adalah saudara: koefisien inbreeding {f}%, dilarang oleh evaluasi kesehatan. Jalankan langkah yang sama di garis kedua yang tidak berkerabat dan kawinkan satu anak dari masing-masing',
     'pf_lineage_advice' => '💡 Tips menghindari inbreeding: Buat 2 garis keturunan terpisah (garis ayah dan garis ibu), lalu gabungkan hanya pada perkawinan terakhir untuk menghindari perkawinan saudara/sepupu.',
-    'bp_planned_bird' => 'Direncanakan',
-
+    
     // v7.3.8: Ketersediaan pasar
     'pf_avail_warning_difficult' => '⚠️ Sulit didapat',
     'pf_avail_note_difficult' => 'Warna berikut langka dan mungkin memerlukan waktu untuk mendapatkannya',
@@ -1247,8 +1240,7 @@ $pf_th = [
     'pf_note_early' => 'คู่นี้ให้สีเป้าหมายในลูก {p}% อยู่แล้ว หากได้ลูกสีนั้น ไม่ต้องทำขั้นตอนที่เหลือ',
     'pf_caution_siblings' => 'ถ้าใช้สายเดียว คู่นี้จะเป็นพี่น้องกัน ค่าเลือดชิด {f}% ซึ่งการประเมินสุขภาพห้าม ให้ทำขั้นตอนเดียวกันในอีกสายที่ไม่ใช่ญาติ แล้วผสมลูกจากแต่ละสาย',
     'pf_lineage_advice' => '💡 เคล็ดลับหลีกเลี่ยงการผสมเลือดชิด: สร้าง 2 สายแยกกัน (สายพ่อและสายแม่) แล้วรวมกันเฉพาะในการผสมครั้งสุดท้าย เพื่อหลีกเลี่ยงการผสมระหว่างพี่น้อง/ลูกพี่ลูกน้อง',
-    'bp_planned_bird' => 'วางแผนแล้ว',
-
+    
     // v7.3.8: ความพร้อมในตลาด
     'pf_avail_warning_difficult' => '⚠️ หายาก',
     'pf_avail_note_difficult' => 'สีต่อไปนี้หายากและอาจต้องใช้เวลาในการหา',
@@ -1312,8 +1304,7 @@ $pf_pt = [
     'pf_note_early' => 'Este casal já dá a cor pretendida em {p}% das crias. Se aparecer, os passos restantes não são necessários',
     'pf_caution_siblings' => 'Com uma só linhagem, este casal seria de irmãos: consanguinidade {f}%, proibida pela avaliação de saúde. Repita os passos noutra linhagem sem parentesco e acasale uma cria de cada',
     'pf_lineage_advice' => '💡 Dica para evitar consanguinidade: forme 2 linhagens separadas (paterna e materna) e una-as só no último acasalamento, para evitar acasalamento entre irmãos/primos.',
-    'bp_planned_bird' => 'Planejado',
-
+    
     // v7.3.8: 市場入手性
     'pf_avail_warning_difficult' => '⚠️ Difícil de encontrar',
     'pf_avail_note_difficult' => 'As seguintes cores são raras e podem levar tempo para encontrar.',
@@ -1573,8 +1564,7 @@ $pf_nl = [
     'pf_note_early' => 'Dit paar geeft de doelkleur al bij {p}% van de jongen. Verschijnt die, dan zijn de overige stappen niet nodig',
     'pf_caution_siblings' => 'Met maar één lijn zijn dit broer en zus: inteeltcoëfficiënt {f}%, verboden volgens de gezondheidscontrole. Doorloop dezelfde stappen in een tweede, niet-verwante lijn en koppel van elk een jong',
     'pf_lineage_advice' => '💡 Tip om inteelt te vermijden: bouw twee aparte lijnen op (vaderlijn en moederlijn) en voeg ze pas bij de laatste paring samen, zodat je paringen tussen broers/zussen of neven/nichten vermijdt.',
-    'bp_planned_bird' => 'Gepland',
-    'pf_avail_warning_difficult' => '⚠️ Moeilijk verkrijgbaar',
+        'pf_avail_warning_difficult' => '⚠️ Moeilijk verkrijgbaar',
     'pf_avail_note_difficult' => 'De volgende kleuren zijn zeldzaam en het kan tijd kosten om ze te vinden',
     'pf_avail_warning_normal' => '※ Vrij zeldzaam',
 ];
@@ -1730,8 +1720,7 @@ $pf_tl = [
     'pf_note_early' => 'Nagbibigay na ang paresang ito ng target na kulay sa {p}% ng mga inakay. Kapag lumabas ito, hindi na kailangan ang natitirang hakbang',
     'pf_caution_siblings' => 'Kung isang linya lang, magkapatid ang paresang ito: inbreeding {f}%, bawal sa health check. Gawin ang parehong hakbang sa ikalawang linyang hindi kamag-anak at ipares ang tig-isang inakay',
     'pf_lineage_advice' => '💡 Payo para maiwasan ang inbreeding: Bumuo ng 2 magkahiwalay na linya (linyang ama at linyang ina) at pagsamahin lamang sa huling pagpapares para maiwasan ang pagpapares ng magkapatid/magpinsan.',
-    'bp_planned_bird' => 'Nakaplano',
-    'pf_avail_warning_difficult' => '⚠️ Mahirap makuha',
+        'pf_avail_warning_difficult' => '⚠️ Mahirap makuha',
     'pf_avail_note_difficult' => 'Bihira ang mga sumusunod na kulay at maaaring matagalan bago makuha',
     'pf_avail_warning_normal' => '※ Medyo bihira',
 ];

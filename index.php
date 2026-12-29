@@ -616,12 +616,11 @@ if ($action === 'calculate') {
     // v7.0: guardian.js等からwindow.Tでアクセス可能にする
     window.T = T;
 
-    // SSOT: genetics.php から注入
-    const COLOR_LABELS = <?= json_encode(AgapornisLoci::labels($lang === 'ja')) ?>;
+    // SSOT: genetics.php から注入（どの表を渡すかは PageData::constants だけが決める）
+    <?php foreach (PageData::constants($lang === 'ja') as $name => $value) echo 'const ', $name, ' = ', json_encode($value), ";\n"; ?>
     const APP_NAME = <?= json_encode(APP_NAME) ?>;
     const APP_VERSION = <?= json_encode(APP_VERSION) ?>;
     const APP_BUILD = <?= json_encode(appBuild()) ?>;
-    const COLOR_MASTER = <?= json_encode(AgapornisLoci::COLOR_DEFINITIONS) ?>;
     // 記号の見方（家系推定の結果に出す）
     const NOTATION_HTML = <?= json_encode(renderNotation($lang), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
     // 個体の表（CSV）の見出しと性別の言葉。全言語のものを読めるように、辞書から作る
@@ -634,13 +633,6 @@ if ($action === 'calculate') {
         $csvWords['sexes'] += ['雄' => 'male', '雌' => 'female'];   // 手で書いた表
         echo json_encode($csvWords);
     ?>;
-    const LABEL_TO_KEY = <?= json_encode(AgapornisLoci::labelToKey()) ?>;
-    const ALBS_ELSEWHERE = <?= json_encode(AgapornisLoci::namesAlbsUsesElsewhere()) ?>;
-const COLOR_GROUPED = <?= json_encode(AgapornisLoci::groupedKeys()) ?>;
-const CATEGORY_LABELS = <?= json_encode(AgapornisLoci::categoryLabels($lang === 'ja')) ?>;
-const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
-    // v7.3.11: SSOT - 色キー部品翻訳（genetics.phpから注入）
-    const COLOR_PART_LABELS = <?= json_encode(AgapornisLoci::COLOR_PART_LABELS) ?>;
 
     /**
      * 任意のカラーキーをローカライズされたラベルに変換
@@ -666,19 +658,6 @@ const LOCI_MASTER = <?= json_encode(AgapornisLoci::LOCI) ?>;
 
         return (LANG === 'ja') ? result.join('') : result.join(' ');
     }
-const GENOTYPE_OPTIONS = <?= json_encode(AgapornisLoci::GENOTYPE_OPTIONS) ?>;
-const UI_GENOTYPE_LOCI = <?= json_encode(AgapornisLoci::UI_GENOTYPE_LOCI) ?>;
-// v7.0: 連鎖遺伝用定数
-const LINKAGE_GROUPS = <?= json_encode(AgapornisLoci::LINKAGE_GROUPS) ?>;
-const RECOMBINATION_RATES = <?= json_encode(AgapornisLoci::RECOMBINATION_RATES) ?>;
-// 血統書用の遺伝情報（座位順・野生型・学術表記・確信度表）。pedigree.js は判定せずこれを引く（SSOT）
-const PEDIGREE_DATA = <?= json_encode(GenotypeEstimator::pedigreeData()) ?>;
-// 遺伝の事実の表（座位ごとの遺伝子型・色ごとの遺伝子型など）。JS は genodata.js 経由でこれを引く（SSOT）
-const GENOTYPE_DATA = <?= json_encode(AgapornisLoci::genotypeData()) ?>;
-// 繁殖計画の目標（planner.js の選択欄が引く。計画の計算は infer.php）
-const PLAN_TARGETS = <?= json_encode(PathFinder::targets()) ?>;
-// 個体の遺伝子型の記録にあってよい欄の名前（これ以外は、座位名のつづりの誤り）
-const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
 </script>
 </head>
 
@@ -1372,7 +1351,6 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             <!-- fromdbモード用隠しフィールド -->
                             <input type="hidden" name="f_db_baseColor" id="f_db_baseColor" value="<?= htmlspecialchars($_REQUEST['f_db_baseColor'] ?? '') ?>">
                             <input type="hidden" name="f_db_eyeColor" id="f_db_eyeColor" value="<?= htmlspecialchars($_REQUEST['f_db_eyeColor'] ?? '') ?>">
-                            <input type="hidden" name="f_db_darkness" id="f_db_darkness" value="<?= htmlspecialchars($_REQUEST['f_db_darkness'] ?? '') ?>">
                             <input type="hidden" name="f_db_genotype" id="f_db_genotype" value="<?= htmlspecialchars($_REQUEST['f_db_genotype'] ?? '') ?>">
 
                         </div>
@@ -1423,7 +1401,6 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             <!-- fromdbモード用隠しフィールド -->
                             <input type="hidden" name="m_db_baseColor" id="m_db_baseColor" value="<?= htmlspecialchars($_REQUEST['m_db_baseColor'] ?? '') ?>">
                             <input type="hidden" name="m_db_eyeColor" id="m_db_eyeColor" value="<?= htmlspecialchars($_REQUEST['m_db_eyeColor'] ?? '') ?>">
-                            <input type="hidden" name="m_db_darkness" id="m_db_darkness" value="<?= htmlspecialchars($_REQUEST['m_db_darkness'] ?? '') ?>">
                             <input type="hidden" name="m_db_genotype" id="m_db_genotype" value="<?= htmlspecialchars($_REQUEST['m_db_genotype'] ?? '') ?>">
 
                         </div>
@@ -1565,22 +1542,18 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
 
                     let baseColor = '';   // 色の定義に無い組み合わせの記録は、羽色が空（グリーンとみなさない）
                     let eyeColor = 'black';
-                    let darkness = 'none';
 
                     if (bird.observed && bird.observed.baseColor) {
                         baseColor = bird.observed.baseColor;
                         eyeColor = bird.observed.eyeColor || 'black';
-                        darkness = bird.observed.darkness || 'none';
                     }
 
                     const bcEl = document.getElementById(prefix + '_db_baseColor');
                     const ecEl = document.getElementById(prefix + '_db_eyeColor');
-                    const dkEl = document.getElementById(prefix + '_db_darkness');
                     const genoEl = document.getElementById(prefix + '_db_genotype');
 
                     if (bcEl) bcEl.value = baseColor;
                     if (ecEl) ecEl.value = eyeColor;
-                    if (dkEl) dkEl.value = darkness;
 
                     // genotype データをJSON形式で設定
                     if (genoEl && bird.genotype) {
@@ -1612,41 +1585,42 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                  * - 遺伝子型を直接入力: 伴性3座位のうち2つ以上がヘテロのとき
                  * 欄で「不明」のままなら、エンジンは並べ方を平均し、結果の「前提」にそう表示する。
                  */
-                const phaseChosen = {};   // 父ごとに選んだ相（前の父に選んだ相を、次の父に使わない）
-                let phaseFather = null;
+                const fatherPhases = {};   // 父の遺伝子型ごとに選んだ相の、ただ1つの置き場所。ラジオは、いつもここから描く
+                let startPhase = { id: dbSelected.f, phase: <?= json_encode($fPhase) ?> };   // 計算した URL の相。その父のものとして1度だけ入れる
+                const fatherMode = () => (document.querySelector('input[name="f_mode"]:checked') || {}).value;
+                const fatherLoci = () => (typeof GenoData === 'undefined' ? [] : GenoData.linkageLoci('Z_linked').map(l => [l, document.querySelector(`#f_genotype_inputs select[name="f_${l}"]`)?.value || '']));
+                /** 相を選ぶ相手の目印: 個体の番号と Z の座位の遺伝子型（メモの編集では変わらない）。選ぶ相手が居なければ null */
+                function fatherKey() {
+                    if (fatherMode() === 'genotype') return JSON.stringify(fatherLoci());
+                    const bird = fatherMode() === 'fromdb' && typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
+                    return bird ? JSON.stringify([bird.id, ['Z_linked', ...GenoData.linkageLoci('Z_linked')].map(k => bird.genotype?.[k] ?? null)]) : null;
+                }
+                function setFatherPhase(phase) { const key = fatherKey(); if (key) fatherPhases[key] = phase; updatePhaseUI(); }
                 function updatePhaseUI() {
                     const phaseUI = document.getElementById('fatherPhaseUI');
                     if (!phaseUI) return;
-                    const mode = (document.querySelector('input[name="f_mode"]:checked') || {}).value;
-                    let father = null;   // 相の分からない父の目印。相の欄が要らなければ null
-                    if (mode === 'fromdb') {
-                        const bird = typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
+                    const key = fatherKey(), db = fatherMode() === 'fromdb';
+                    if (key && startPhase) {
+                        if (!db || document.getElementById('f_db_select').value === startPhase.id) fatherPhases[key] ??= startPhase.phase;
+                        startPhase = null;
+                    }
+                    let open = false;   // 並べ方の決まっていない父か
+                    if (key && db) {
                         // 記録から並べ方が1つに決まった父は、選ぶ欄を出さない（askPhases の答えが入った遺伝子型で見る）
+                        const bird = BirdDB.getBird(document.getElementById('f_db_select').value);
                         let sent = null;
                         try { sent = JSON.parse(document.getElementById('f_db_genotype').value); } catch (e) { /* まだ入れていない */ }
-                        if (bird && !phaseWait.f && sent && BirdDB.view({ ...bird, genotype: sent }, updatePhaseUI)?.phaseOpen.includes('Z_linked')) father = bird.id + '|' + (bird.updatedAt || '');
-                    } else if (mode === 'genotype' && typeof GenoData !== 'undefined') {
-                        const het = GenoData.linkageLoci('Z_linked').map(locus => {
-                            const el = document.querySelector(`#f_genotype_inputs select[name="f_${locus}"]`);
-                            const al = el ? GenoData.alleles(locus, el.value) : null;
-                            return al && al.length === 2 && al[0] !== al[1] ? locus + ':' + el.value : '';
-                        }).filter(Boolean);
-                        if (het.length >= 2) father = het.join('|');
+                        open = !!(!phaseWait.f && sent && BirdDB.view({ ...bird, genotype: sent }, updatePhaseUI)?.phaseOpen.includes('Z_linked'));
+                    } else if (key) {
+                        open = fatherLoci().filter(([l, v]) => { const al = GenoData.alleles(l, v); return al && al.length === 2 && al[0] !== al[1]; }).length >= 2;
                     }
-                    const radios = [...document.querySelectorAll('input[name="f_z_phase"]')];
-                    if (father && father !== phaseFather) {
-                        // 初めて出すときは、いま選ばれている値（計算した URL・控え）を、その父のものとする
-                        const value = phaseChosen[father] || (phaseFather === null && !Object.keys(phaseChosen).length ? radios.find(r => r.checked)?.value : '') || 'unknown';
-                        radios.forEach(r => { r.checked = r.value === value; });
-                        phaseChosen[father] = value; phaseFather = father;
-                    }
-                    phaseUI.style.display = father ? 'block' : 'none';
-                    radios.forEach(r => { r.disabled = !father; });   // 出ていない欄の値は送らない
+                    phaseUI.style.display = open ? 'block' : 'none';
+                    document.querySelectorAll('input[name="f_z_phase"]').forEach(r => { r.checked = r.value === (fatherPhases[key] || 'unknown'); r.disabled = !open; });   // 出ていない欄の値は送らない
                 }
                 document.addEventListener('change', function (e) {
                     if (!e.target || !e.target.closest) return;
-                    if (e.target.name === 'f_z_phase') { phaseChosen[phaseFather] = e.target.value; return; }
-                    if (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode') updatePhaseUI();
+                    if (e.target.name === 'f_z_phase') setFatherPhase(e.target.value);
+                    else if (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode') updatePhaseUI();
                 });
 
                 ['f', 'm'].forEach(parent => {

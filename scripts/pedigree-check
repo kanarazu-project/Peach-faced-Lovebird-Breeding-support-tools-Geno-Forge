@@ -22,8 +22,7 @@ foreach (AgapornisLoci::COLOR_DEFINITIONS as $color => $def) {
         }
     }
 }
-echo json_encode(["PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(), "LOCI_MASTER" => AgapornisLoci::LOCI,
-                  "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "birds" => $birds]);
+echo json_encode(PageData::constants(true) + ["APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "TEXTS" => getLangDict(), "birds" => $birds]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
 exec node - "$tmp" "$root/pedigree.js" "$root/genodata.js" <<'JS'
 const fs = require('fs'), vm = require('vm');

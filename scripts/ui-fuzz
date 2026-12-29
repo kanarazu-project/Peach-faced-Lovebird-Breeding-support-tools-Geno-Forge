@@ -58,7 +58,6 @@ def side(p, params):
         if rng.random() < 0.2: rec['phase_weights'] = rng.choice([{'Z_linked': [[{}, {}, 0.5]]}, 'x', {'autosomal_1': 'y'}, {'Z_linked': [[1, 2]]}])
         params[f'{p}_db_genotype'] = rng.choice([json.dumps(rec), json.dumps(rec), '{bad json', '[]', '"str"', '5'])
         if rng.random() < 0.7: params[f'{p}_db_baseColor'] = val(V['colours'])
-        if rng.random() < 0.3: params[f'{p}_db_darkness'] = val(['none', 'sf', 'df'])
     else:
         for l, f in V['fields'].items():
             if rng.random() < 0.5: params[f'{p}_{f}'] = val(V['loci'][l])
@@ -197,7 +196,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
         if (Array.isArray(unk) && unk.length === Object.keys(D.loci).length) {
           const def = GenoData.colorGenotype(k, bird.sex);
           if (!def) out.push(`デモ ${bird.name}（全座位不明）の羽色 ${k} から遺伝子型を読めない`);
-          else if (bird.observed.darkness !== 'none') out.push(`デモ ${bird.name}（ダーク不明）の濃さ欄が ${bird.observed.darkness}（申告なしの none のはず。sf / df は利用者の申告として読まれる）`);
+          else if ('darkness' in bird.observed) out.push(`デモ ${bird.name} の羽色の記録に、濃さの写しがある（持ち主は遺伝子型の dark だけ）`);
           continue;
         }
         if (!Object.keys(D.loci).some(l => g[l] !== undefined) && !g.Z_linked) out.push(`デモ ${bird.name} の遺伝子型が空で、不明の一覧も無い（交配計算で全座位が野生型になる）`);
@@ -384,7 +383,7 @@ const scenario = async ([seed, STEPS]) => {
       fields.forEach(f => { const cut = cutOf(f), c = cut ? cut.split('_').reduce((o, k) => o?.[k], x) : x, w = c?.[lastOf(f)];
         if (!w || (cut ? !p[cut] || !chance(0.4) : !(known(w) || paper.has(w)) || !chance(0.8))) return;
         p[f] = cut ? w.n : known(w) || w.n; facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
-      return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black', darkness: 'none' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
+      return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
     note('取り込み ' + list.map(x => x.n).join('・'), facts); await importBirdDB({ files: [new File([JSON.stringify({ birds })], 'a.json')], value: '' });
     list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); say(facts); };
   const drop = x => { log.push('消す ' + x.n); BirdDB.deleteBird(id.get(x)); gone.add(x); forget(); };
@@ -444,11 +443,16 @@ const KEPT = {
   genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|window|opened|twins\[\]|data\.(name|savedAt|SLOT))$/,
   genoforge_birds_user: /^\.(version|settings\.lastNumber\.\w+|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|createdAt|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
-const strange = stores => { const out = new Set(), look = '(?:observed\\.(?:baseColor|eyeColor|darkness|source)|genotype\\.[\\w.]+(?:\\[\\])?)', at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
+// 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|eyeColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
+// 遺伝子型の欄は、正本の座位・組の名前だけ（words は画面の GENOTYPE_DATA・LINKAGE_GROUPS）
+const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
+  const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|eyeColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
   const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
   const walk = (v, path, key) => { if (v === null || v === undefined) return; if (Array.isArray(v)) { v.forEach(x => walk(x, path + '[]', key)); return; }
-    if (typeof v === 'object') { const full = v.dbId && Object.keys(v).length > 1 || v.sex && /^genoforge_family|^familyMaps/.test(key); if (full && /familyMaps|family_work/.test(key)) { out.full = (out.full || []).concat([[key, v]]); return; } Object.entries(v).forEach(([k, x]) => walk(x, path + '.' + k, key)); return; }
-    const rule = KEPT[key]; if (!rule || !new RegExp(rule.source.replace(/LOOK/g, look).replace(/SLOT/g, slot)).test(path)) out.add(key + path); };
+    if (typeof v === 'object') { const full = v.dbId && Object.keys(v).length > 1 || v.sex && /^genoforge_family|^familyMaps/.test(key); if (full && /familyMaps|family_work/.test(key)) { out.full = (out.full || []).concat([[key, v]]); const inner = (x, p) => { if (x === null || x === undefined) return; if (Array.isArray(x)) return x.forEach(y => inner(y, p + '[]')); if (typeof x === 'object') return Object.entries(x).forEach(([k, y]) => inner(y, p ? p + '.' + k : k)); if (!new RegExp(MAP_BIRD.source.replace('GENOTYPE', () => genotype)).test(p)) out.add(key + path + '.' + p); }; inner(v, ''); return; } Object.entries(v).forEach(([k, x]) => walk(x, path + '.' + k, key)); return; }
+    const rule = rules[key]; if (!rule || !new RegExp(rule.source.replace(/LOOK/g, look).replace(/SLOT/g, slot)).test(path)) out.add(key + path); };
   Object.entries(stores).forEach(([key, raw]) => { let v; try { v = JSON.parse(raw); } catch (e) { v = raw; } walk(v, '', key); }); return out; };
 const run = async (browser, seed) => {
   let s = Math.imul(seed + 11, 2654435761) >>> 0;
@@ -478,7 +482,10 @@ const run = async (browser, seed) => {
       places.forEach(p => { const a = win.map[p] && want(win.map[p], p), b = now.map[p] && face(now.map[p]); if (!same(a, b)) errs.push(`${at}家系図の ${p} が ${JSON.stringify(b)?.slice(0, 260)}（正しくは ${JSON.stringify(a)?.slice(0, 260)}）`); }); }
   };
   // 保存データそのもの: 知らない欄が無い。登録にある個体の中身を、家系図が写しで持たない
-  const inspect = async () => { const out = strange(await wins[0].w.evaluate(() => ({ ...localStorage }))); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
+  const inspect = async () => { const words = await wins[0].w.evaluate(() => ({ loci: Object.keys(GENOTYPE_DATA.loci), groups: Object.keys(LINKAGE_GROUPS), unknown: GENOTYPE_DATA.recordUnknownLoci })), out = strange(await wins[0].w.evaluate(() => ({ ...localStorage })), words); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
+    // この窓だけの控え: 作業中の家系図は、モードごとに文字列で入っている
+    for (const { w, n } of wins) { const mine = await w.evaluate(() => ({ ...sessionStorage })), work = JSON.parse(mine.genoforge_family_work || '{}'); mine.genoforge_family_work = JSON.stringify(Object.fromEntries(Object.entries(work).map(([m, t]) => [m, JSON.parse(t)])));
+      const odd = strange(mine, words, SESSION); if (odd.size) errs.push(`窓${n}だけの控えに、一覧に無い欄がある: ` + [...odd].slice(0, 5).join('・')); }
     (out.full || []).filter(([, b]) => !b.editedHere && !moult.has(b.dbId) && book.has(b.dbId) && book.get(b.dbId).sex === b.sex).slice(0, 1).forEach(([key, b]) => errs.push(`${key} が、登録にある ${b.name} の中身の写しを持っている`)); };
   const live = () => [...book.keys()], shown = async (win, id) => { const b = (await win.w.evaluate(() => show())).birds.find(b => b.id === id); return b; };
   // 祖先の性別が、いまの欄と合わない（子の親の欄を入れ替えられなかった）。その子孫の保存は、直すまで断られる

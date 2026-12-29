@@ -5,6 +5,8 @@
 #      - ssot-data:begin 〜 ssot-data:end のブロック（個体の記録）は 2 で照合する
 #      - .claude/ssot-literal.tsv に載せたファイル（テスト）は対象外
 #      - 意図した例外は、その行か直前の行に lint-allow:ssot-literal と理由を書く
+#      - 書き方を変えた写しも同じに見る: `inoino`（バッククォート）・{ inoino: 1 }（欄の名前）・x.inoino・座位名やアレル名を2つ以上並べた一覧・
+#        JS の数で組換え率か近交係数の境目と同じ値（0.03 など）
 #   2. データ: ブロック内の「座位: '値'」は、その座位の正規の遺伝子型かアレルであること。「baseColor: '色'」は COLOR_DEFINITIONS にあること
 # 使い方: scripts/ssot-literal-check            （全ファイル）
 #         scripts/ssot-literal-check <file>...  （渡したファイルだけ。pre-commit 用）
@@ -20,6 +22,8 @@ foreach ($d["loci"] as $locus => $l) {
     $out["valid"][$locus] = array_values(array_unique(array_merge($c["male"], $c["female"], array_map("strval", array_keys(AgapornisLoci::LOCI[$locus]["alleles"])))));
 }
 $out["vocab"] = array_keys($out["vocab"]);
+$out["words"] = array_keys(AgapornisLoci::LOCI); foreach (AgapornisLoci::LOCI as $l) foreach ($l["alleles"] as $a => $_) $out["words"][] = (string)$a;
+$out["vocab"] = array_map("strval", $out["vocab"]); $out["numbers"] = array_values(array_merge(array_values(AgapornisLoci::RECOMBINATION_RATES), array_values(AgapornisLoci::HEALTH_RULES["inbreeding"])));
 echo json_encode($out);
 ' > "$vocab" || { echo "NG   ssot-literal-check: 正本の語彙の取得に失敗"; exit 1; }
 exec python3 -I - "$vocab" "$@" <<'PY'
@@ -39,7 +43,13 @@ if os.path.isfile('.claude/ssot-literal.tsv'):
             f = row.split('\t')
             if len(f) >= 3: allowed[os.path.normpath(f[0])] = f[1]
 vocab = sorted(data['vocab'], key=len, reverse=True)
-LIT = re.compile(r"""(['"])(""" + '|'.join(re.escape(v) for v in vocab) + r""")\1""")
+LIT = re.compile(r"""(['"`])(""" + '|'.join(re.escape(v) for v in vocab) + r""")\1""")
+NAMES = '|'.join(v for v in vocab if re.fullmatch(r'[A-Za-z]\w*', v))
+WORD = r"""(['"`])(?:""" + '|'.join(re.escape(w) for w in sorted(set(data['words']), key=len, reverse=True)) + r""")"""
+FORMS = [   # 書き方を変えた写し: (何の写しか, 正規表現, JS だけか)
+    ('遺伝子型', re.compile(r"""(?<![\w$.'"-])(?:""" + NAMES + r""")(?=\s*:)|\.(?:""" + NAMES + r""")\b(?!\()"""), False),
+    ('座位・アレルの一覧', re.compile(r'\[\s*' + WORD + r'\1(?:\s*,\s*' + WORD + r'\2)+\s*,?\s*\]'), False)]
+NUMBERS = set(data['numbers']); NUM = re.compile(r'(?<![\w.])0?\.\d+\b')
 PAIR = re.compile(r"""\b([A-Za-z_]+)\s*:\s*(['"])([^'"\n]*)\2""")
 valid = {k: set(v) for k, v in data['valid'].items()}
 colors = set(data['colors'])
@@ -89,6 +99,11 @@ for path in files:
                     if val not in colors and not allow:
                         ng.append(f"NG   {path}:{ln}: [ssot-data] baseColor: '{val}' は COLOR_DEFINITIONS に無い")
             continue
+        found = [(what, m.group(0)) for what, rx, js in FORMS for m in rx.finditer(line)]
+        if path.endswith('.js'): found += [('組換え率か近交係数の境目', m.group(0)) for m in NUM.finditer(line) if float(m.group(0)) in NUMBERS]
+        for what, text in found:
+            nlit += 1
+            if not allow: ng.append(f"NG   {path}:{ln}: [ssot-literal] {what} {text} は genetics.php にだけ書く（JS は GENOTYPE_DATA / genodata.js、PHP は AgapornisLoci から引く）")
         for m in LIT.finditer(line):
             nlit += 1
             if not allow:

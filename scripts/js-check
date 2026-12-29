@@ -28,15 +28,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(["APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(), "COLOR_MASTER" => AgapornisLoci::COLOR_DEFINITIONS, "LOCI_MASTER" => AgapornisLoci::LOCI,
-  "GENOTYPE_DATA" => AgapornisLoci::genotypeData(), "PLAN_TARGETS" => PathFinder::targets(), "RECORD_FIELDS" => GeneticsCalculator::recordFields(), "RECOMBINATION_RATES" => AgapornisLoci::RECOMBINATION_RATES,
-  "PEDIGREE_DATA" => GenotypeEstimator::pedigreeData(),
+php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(PageData::constants(false) + ["PAGE_DATA" => array_keys(PageData::constants(false)), "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
-    foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach (["male", "female"] as $sex) foreach (["none", "sf", "df", "unknown"] as $dk)
-      foreach ($e->estimate($sex, (string)$c, "black", $dk)["loci"] as $l) if ($l["confidence"] === 100) $out[$c][$sex][$dk][$l["locusKey"]] = $l["genotype"];
+    foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach (["male", "female"] as $sex)
+      foreach ($e->estimate($sex, (string)$c, "black", "none")["loci"] as $l) if ($l["confidence"] === 100) $out[$c][$sex][$l["locusKey"]] = $l["genotype"];
     return $out;
   })(),
-  "LINKAGE_GROUPS" => AgapornisLoci::LINKAGE_GROUPS, "COLOR_LABELS" => AgapornisLoci::labels(false), "LABEL_TO_KEY" => AgapornisLoci::labelToKey(false), "ALBS_ELSEWHERE" => AgapornisLoci::namesAlbsUsesElsewhere(),
   "COLOUR_ONLY" => (function () {
     $calc = new GeneticsCalculator(); $unknown = json_encode([AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]); $out = [];
     foreach (array_keys(AgapornisLoci::COLOR_DEFINITIONS) as $c) foreach ([$c, "green"] as $mate) {
@@ -103,7 +100,7 @@ $target = function (array $m, array $f, string $key): float {
     $in = ['f_mode' => 'fromdb', 'm_mode' => 'fromdb', 'phenotype_only' => 1];
     foreach (['f' => $m, 'm' => $f] as $side => $b) {
         $in[$side . '_db_genotype'] = json_encode($b['genotype'] ?: ['parblue' => '++']);
-        foreach (['baseColor', 'darkness'] as $k) $in[$side . '_db_' . $k] = $b['observed'][$k] ?? '';
+        $in[$side . '_db_baseColor'] = $b['observed']['baseColor'] ?? '';
     }
     $r = (new GeneticsCalculator())->calculateOffspring($in);
     if (!empty($r['errors'])) throw new Exception('交配計算: ' . json_encode($r['errors'], JSON_UNESCAPED_UNICODE));
@@ -192,7 +189,7 @@ const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
 }
 // 0. 検査の文脈は画面と同じ定数を持つ（T は言語ごとの辞書で、文脈は window.T を持つ）
 {
-  const injected = [...fs.readFileSync(`${root}/index.php`, 'utf8').matchAll(/^\s*const ([A-Z][A-Z_0-9]*) = <\?=/gm)].map(m => m[1]).filter(c => c !== 'T');
+  const injected = [...consts.PAGE_DATA, ...fs.readFileSync(`${root}/index.php`, 'utf8').matchAll(/^\s*const ([A-Z][A-Z_0-9]*) = <\?=/gm)].map(m => (typeof m === 'string' ? m : m[1])).filter(c => c !== 'T');
   const src = ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js'].map(f => fs.readFileSync(`${root}/${f}`, 'utf8')).join('\n');
   const used = injected.filter(c => new RegExp(`\\b${c}\\b`).test(src));
   check(injected.length >= 10 && used.length >= 5, `js-check の文脈: index.php の注入する定数を読めていない（${injected.length} 個、JS が使うもの ${used.length} 個）`);
@@ -314,9 +311,9 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   const seenView = b => {
     const key = D.recordUnknownLoci, unknown = b.genotype[key], colour = (b.observed || {}).baseColor;
     if (!unknown || !consts.SURE[colour]) return b;
-    const dk = (b.observed || {}).darkness || 'none', sx = b.sex === 'female' ? 'female' : 'male', out = { ...b, genotype: { ...b.genotype } };
+    const sx = b.sex === 'female' ? 'female' : 'male', out = { ...b, genotype: { ...b.genotype } };
     out.genotype[key] = unknown.filter(l => {
-      const g = consts.SURE[colour][sx][dk][l];
+      const g = consts.SURE[colour][sx][l];
       if (!g) return true;
       out.genotype[l] = g;
       const group = G.linkageGroupOf(l), store = group && out.genotype[group];
@@ -669,7 +666,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   // 全色 × 雌雄: 全座位が不明でも、書く遺伝子型は見た目から確定するものだけ。色どおりの記録なら全座位が記録どおり
   const byLook = { confirmed: 0, open: 0 };
   for (const colour of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male', 'female']) {
-    const observed = { baseColor: colour, darkness: 'none' }, wild = Object.fromEntries(loci.map(l => [l, G.wildGenotype(l, sex)])), flat = { ...wild, ...G.colorGenotype(colour, sex) };
+    const observed = { baseColor: colour }, wild = Object.fromEntries(loci.map(l => [l, G.wildGenotype(l, sex)])), flat = { ...wild, ...G.colorGenotype(colour, sex) };
     const unknown = cert({ sex, observed, genotype: { ...wild, [key]: loci } }), full = cert({ sex, observed, genotype: { ...flat, [key]: [] } });
     for (const l of loci) {
       // ドミナントパイドの「変異なし」は、見た目に出ない個体が報告されているので、確定と書かず、見た目での読みとして書く
@@ -683,7 +680,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   }
   check(byLook.confirmed > 3000 && byLook.open > 3000, `血統書: 見た目から確定 ${byLook.confirmed}・しない ${byLook.open}`);
   // 見た目（ルチノー）と違う記録（ino が野生型と確かめた）: 記録を書くが、確定とは書かない。未記入なら見た目から書く
-  const hen = { sex: 'female', observed: { baseColor: 'lutino', darkness: 'none' } }, w = G.wildGenotype('ino', 'female'), lut = G.colorGenotype('lutino', 'female').ino;
+  const hen = { sex: 'female', observed: { baseColor: 'lutino' } }, w = G.wildGenotype('ino', 'female'), lut = G.colorGenotype('lutino', 'female').ino;
   const clash = cert({ ...hen, genotype: { ino: w, [key]: [] } }).ino, empty = cert({ ...hen, genotype: {} }).ino;
   check(clash.alleles === w && clash.source !== 'phenotype' && clash.confidence < 100, `血統書 見た目と違う記録: ${short(clash)}`);
   check(empty.alleles === lut && empty.confidence === 100, `血統書 遺伝子型の記録が無いルチノーのメス: ${short(empty)}`);

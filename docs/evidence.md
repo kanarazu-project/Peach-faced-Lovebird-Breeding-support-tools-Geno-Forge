@@ -32,7 +32,7 @@
 | `pldino`（パリッドイノ、オスだけ） | 中間の色 Pallidino。パリッドよりはっきり淡く、風切はずっと淡い（Lovebirds Compendium pp.397–399、水準 B）。AGASSCOM の同じ頁の Example 13 は `ZiaZi` を "100% pallid (par-ino)" と書いていて合わないが、利用者の判断で Compendium に従う（2026-12-05） | バイオレットとの組の記述なし | B / D | 独自の見た目（`ALLELE_DOMINANCE` を空にした）。定義色は無く、名前は Pallidino、国際名は pallidino |
 
 - 採否: **「INO がバイオレットを隠す」を、色の署名（`COLOR_LOCI_HIDDEN_BY_INO`）には入れない。** 理由: 水準 C で、原データも原典も未確認。入れると「バイオレットルチノー」と「ルチノー」が同じ色キーになり、後で覆ったときに記録の色キーが変わる。
-  いまの実装は AGASSCOM の記述と矛盾しない: 遺伝子型は消えず（交配計算は全座位を運ぶ）、INO の個体の逆推定はバイオレットについて何も結論しない（`GenotypeEstimator::phenotypeConfidence`・`FamilyEstimatorV3::observation`）。
+  いまの実装は AGASSCOM の記述と矛盾しない: 遺伝子型は消えず（交配計算は全座位を運ぶ）、INO の個体の逆推定はバイオレットについて何も結論しない（`GenotypeEstimator::estimate`・`FamilyEstimatorV3::observation`）。
   食い違うのは名前だけで、AGASSCOM が「見えない」とする個体を「バイオレットルチノー」と呼ぶ。これは遺伝子型の命名で、見分けられるという主張ではない。
 - Lovebirds Compendium の照合（2026-12-04、全 769 頁を文字起こしして検索し、該当頁は画像でも確認）: **INO とバイオレットの組み合わせの見た目を書いた箇所は無い。**
   間接の手がかりは1つ: p.560 は、バイオレットターコイズを A. roseicollis で組み合わせられる変異として "marbled, bronze fallow, pale fallow, pallid, cinnamon, dilute, recessive pied and dominant pied" を挙げ、pallid は入るが SL ino は入らない。AGASSCOM の記述（INO では見えず、パリッドでは見える）と矛盾しないが、書かれていないというだけで、水準は C のまま。
@@ -136,9 +136,9 @@
 | バイオレット | **未確認**（記述が見つからない） | — |
 
 - 実装（2026-12-07、利用者の指示で変更）: `COLOR_LOCI_HIDDEN_BY_INO` を上の表の「出ない」7座位にした（推論の5つも利用者の判断で入れた）。
-  推定（`phenotypeConfidence`）と家系推定（`observation`）は、INO の個体でこの7座位だけを読まない。独立検算 `REF_HIDDEN_BY_INO` も同じ。
+  見た目の読み（`AgapornisLoci::observedLocus`。見た目からの推定と家系推定が使う）は、INO の個体でこの7座位だけを読まない。独立検算 `REF_HIDDEN_BY_INO` も同じ。
 - 変更前の突き合わせ（記録）:
-  1. 見た目からの推定（`GenotypeEstimator::phenotypeConfidence`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確信度 0）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
+  1. 見た目からの推定（`GenotypeEstimator::estimate`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確信度 0）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
   2. ドミナントパイドは INO では見えない（p.620）。推定の「決められない」は出典と合う。独立検算（`REF_HIDDEN_BY_INO = ['dark']`）はこれを入れておらず、15 節の「本番が慎重すぎる」ドミナントパイド 48 件は、独立検算の側の誤り。
      交配結果の色のまとめ方（本番の `COLOR_LOCI_HIDDEN_BY_INO = ['dark']`、独立検算の 3・10 節）も、INO の個体のドミナントパイドを別の見た目として数えている。
   3. 色の定義で INO と組む変異は、シナモン・オパーリン・オレンジフェイス（各4色）だけ。どれも出典が「見える」とする変異で、合っている。ペールヘッドの INO（p.391 の SF / DF pale headed SL ino green）は色の定義に無い。

@@ -1153,10 +1153,6 @@ const BirdDB = {
         const createInferenceBird = (id, name, sex, colorKey, pedigree = null, generation = 0) => {
             const colorDef = (typeof COLOR_MASTER !== 'undefined' && COLOR_MASTER[colorKey]) || {};
             const eyeColor = colorDef.eye || 'black';
-            // 濃さ欄は色の定義のダークから（GENOTYPE_DATA.darknessByDark）。以前は名前の文字列から推し量り、
-            // バイオレットの色（ダークなし）をダーク1因子にしていた
-            // 全座位が不明の個体なので、濃さ欄は申告なし（'none'）。以前は色の定義のダークから sf / df を書き、申告として読まれていた
-            const darkness = 'none';
             // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの記録」
             // として全座位を野生型で計算していた: ルチノーがグリーンになる）
             const unknownAll = { [(GenoData.data() || {}).recordUnknownLoci]: Object.keys((GenoData.data() || {}).loci || {}) };
@@ -1172,8 +1168,7 @@ const BirdDB = {
                 lineage: 'Demo C',
                 observed: {
                     baseColor: colorKey,
-                    eyeColor: eyeColor,
-                    darkness: darkness
+                    eyeColor: eyeColor
                 },
                 genotype: unknownAll,  // 全座位が不明 - Family Inference で推論する
                 pedigree: pedigree || this.createEmptyPedigree(),
@@ -1721,7 +1716,7 @@ const BirdDB = {
     _redrawLater: new Set(),
     _later: 0,
     _again: 0,
-    _viewKey(bird) { const { baseColor, darkness } = bird.observed || {}; return JSON.stringify([bird.sex, bird.genotype, baseColor, darkness]); },
+    _viewKey(bird) { return JSON.stringify([bird.sex, bird.genotype, bird.observed?.baseColor]); },
 
     /**
      * 個体の記録の読み（BirdRecord::view の答え）。まだ聞いていなければ null を返し、ほかの個体の分とまとめて聞く。
@@ -1766,7 +1761,7 @@ const BirdDB = {
     async views(birds) {
         const keyed = new Map(birds.map(b => [this._viewKey(b), b])), missing = [...keyed].filter(([key]) => !this._views.has(key) && !this._asking.has(key));
         if (missing.length) {
-            const asked = this._askRecords(missing.map(([, { sex, genotype, observed }]) => ({ do: 'view', bird: { sex, genotype, observed: { baseColor: observed?.baseColor, darkness: observed?.darkness } } })))
+            const asked = this._askRecords(missing.map(([, { sex, genotype, observed }]) => ({ do: 'view', bird: { sex, genotype, observed: { baseColor: observed?.baseColor } } })))
                 .then(answers => missing.forEach(([key], i) => this._views.set(key, answers[i].view))).finally(() => missing.forEach(([key]) => this._asking.delete(key)));
             missing.forEach(([key]) => this._asking.set(key, asked));
         }
@@ -1947,7 +1942,7 @@ const BirdDB = {
             const up = b => ['sire', 'dam'].map(side => ancestor(b.pedigree?.[side] || b[side]?.id, side)), records = new Map(), young = new Map();
             [self, ...[...this.getAllBirds(), ...this.leftBirds()].filter(b => b.id !== self.id)].forEach(b => {
                 const n = of(b.id), parents = up(b);
-                records.set(n, { id: n, sex: b.sex, observed: { baseColor: b.observed?.baseColor, darkness: b.observed?.darkness }, genotype: b.genotype || {}, pedigree: { sire: parents[0], dam: parents[1] } });
+                records.set(n, { id: n, sex: b.sex, observed: { baseColor: b.observed?.baseColor }, genotype: b.genotype || {}, pedigree: { sire: parents[0], dam: parents[1] } });
                 parents.filter(Boolean).forEach(p => young.set(p, [...(young.get(p) || []), n]));
             });
             const id = of(self.id), near = new Set([id]);
@@ -2372,7 +2367,7 @@ const BirdDB = {
             if (filled(eye) && !GenoData.data().eyes.includes(eye)) { out.push(`eyeColor: ${short(eye)}`); delete b.observed.eyeColor; }
             if (filled(b.observed.darkness)) {
                 const read = this._darknessWord(b.observed.darkness);
-                if (read === null) { out.push(`darkness: ${short(b.observed.darkness)}`); b.observed.darkness = 'none'; } else b.observed.darkness = read;
+                if (read === null) { out.push(`darkness: ${short(b.observed.darkness)}`); delete b.observed.darkness; } else b.observed.darkness = read;
             }
         }
         if (filled(b.status)) {
@@ -2557,12 +2552,16 @@ const BirdDB = {
         const kinds = new Map(read.filter(r => r.kind).map(r => [r.kind, { sex: r.sex, known: {}, unknown: loci, colour: r.colour, darkness: r.row.darknessRead ?? 'none' }])), records = {}, key = this.STORAGE_KEY;
         try { (await this.recordsFromForm([...kinds.values()])).forEach((r, i) => { records[[...kinds.keys()][i]] = r; }); }
         catch (e) { return { success: false, error: askFailure(e) }; }
+        // 濃さは、記録のダークの遺伝子型（登録の個体は、読んだ答えから引く）
+        const darkness = b => GENOTYPE_DATA.darknessByDark[this.knownView(b)?.recorded.dark] || 'none', mine = columns.includes('darkness');
+        try { if (mine) await this.views([...this.getAllBirds(), ...read.filter(r => records[r.kind]?.genotype).map(r => ({ sex: r.sex, ...records[r.kind] }))]); }
+        catch (e) { return { success: false, error: askFailure(e) }; }
         if (key !== this.STORAGE_KEY) return { success: false, error: T.error };   // 待つ間にモードが替わった: 別の登録へ入れない
         const data = this.withSnapshot(() => {
             const d = this.load() || { version: this.VERSION, birds: [] }, before = new Set(d.birds.map(b => b.id)), ids = new Set(before);
             // ID の無い行: 取り込む前の登録に、同じ個体が居れば登録済み。コードがあれば名前・コード・性別、無ければコードのほかの全部の欄（コードは登録のときに付く）で見る
             // 同じファイルの同じ行どうしは、別の個体として足す
-            const face = (b, coded) => JSON.stringify([b.name || '', b.sex, ...(coded ? [b.code || ''] : ['', b.lineage || '', b.notes || '', b.birthDate || '', b.observed?.baseColor || '', columns.includes('darkness') ? b.observed?.darkness || 'none' : '', columns.includes('eyeColor') ? b.observed?.eyeColor || '' : ''])]);
+            const face = (b, coded) => JSON.stringify([b.name || '', b.sex, ...(coded ? [b.code || ''] : ['', b.lineage || '', b.notes || '', b.birthDate || '', b.observed?.baseColor || '', mine ? darkness(b) : '', columns.includes('eyeColor') ? b.observed?.eyeColor || '' : ''])]);
             const faces = new Map();   // 同じ中身の個体の数（同じ中身の兄弟3羽のうち、登録に居るのが1羽なら、足りない2羽を足す）
             d.birds.forEach(b => [face(b, true), face(b, false)].forEach(f => faces.set(f, (faces.get(f) || 0) + 1)));
             const met = f => { const n = faces.get(f) || 0; if (n) faces.set(f, n - 1); return n > 0; };
@@ -2573,7 +2572,7 @@ const BirdDB = {
                 if (row.eyeRead) record.observed.eyeColor = row.eyeRead; else if (row.eyeColor) badEyes.push(row.line);
                 if (record.darknessRefused || row.darknessRead === null) badDarkness.push(row.line);
                 const birthDate = this.parseDate(row.birthDate);
-                if (!row.id && met(face({ ...row, sex, birthDate, observed: record.observed }, !!row.code))) { existing++; return; }
+                if (!row.id && met(face({ ...row, sex, birthDate, observed: record.observed, genotype: record.genotype }, !!row.code))) { existing++; return; }
                 if (row.birthDate && !birthDate) badDates.push(row.line);   // 読めない日・古すぎる年
                 if (this.isLater(birthDate)) laterBirths.push(row.name);
                 const bird = this._newRecord({ name: row.name, code: row.code, sex, lineage: row.lineage, notes: row.notes,
