@@ -79,7 +79,7 @@ try {
         if (isset($input['broods'])) {
             if (!is_array($input['broods']) || count($input['broods']) > AgapornisLoci::MAX_OFFSPRING) throw new InvalidArgumentException('too many broods');
             $result['broods'] = array_map(function ($b) use ($estimator, $bird): array {
-                if (!is_array($b) || !isset($b['sire'], $b['dam']) || !is_array($b['children'] ?? null) || count($b['children']) > AgapornisLoci::MAX_OFFSPRING) throw new InvalidArgumentException('sire, dam and children are required');
+                if (!is_array($b) || !isset($b['sire'], $b['dam']) || !is_array($b['children'] ?? null)) throw new InvalidArgumentException('sire, dam and children are required');
                 return $estimator->checkBroodConsistency($bird($b['sire']), $bird($b['dam']), array_map($bird, $b['children']));
             }, array_values($input['broods']));
         }

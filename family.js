@@ -75,25 +75,29 @@ const FamilyMap = {
     },
     /** 登録の記録に従う個体なら、その記録。家系図の中だけで直した個体と、記録の性別が位置と合わない個体は null */
     _recordFor(b, p) {
-        const record = b?.dbId && !b.editedHere && BirdDB.getBird(b.dbId);
+        const record = b?.dbId && !b.editedHere && BirdDB.recordOf(b.dbId);
         return record && !(p !== 'offspring' && ['male', 'female'].includes(record.sex) && record.sex !== this.getDefaultSex(p)) ? record : null;
     },
     /** 保存する形 */
-    packed(map) { return BirdDB.withSnapshot(() => this._eachSlot(this.opened(map), (b, p) => (b = this._follow(b, p), this._recordFor(b, p) || (b.dbId && b.dbUpdated === '' && !b.editedHere) ? { dbId: b.dbId } : b))); },
-    /** 画面で使う形。登録を読めないときなど、引けない番号は、名前の無い個体（dbUpdated が空）として出し、番号は残す。ここで中身を書いたら（editedHere）、家系図が持ち主になる */
+    packed(map) { return BirdDB.withSnapshot(() => this._eachSlot(this.opened(map), (b, p) => (b = this._follow(b, p), this._recordFor(b, p) || (b.unread && !b.editedHere) ? { dbId: b.dbId } : b))); },
+    /** 画面で使う形。登録を読めないときなど、引けない番号は、名前の無い個体（unread）として出し、番号は残す。ここで中身を書いたら（editedHere）、家系図が持ち主になる */
     opened(map) {
         return this._eachSlot(map, (b, p) => {
             if (!this._isRef(b)) return b;
             const record = BirdDB.recordOf(b.dbId);
-            return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {}, fromDB: true };
+            return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, unread: true, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {}, fromDB: true };
         });
     },
-    /** 登録から消える（性別が替わる）個体の、最後の中身を、番号で置いてある家系図に書く（前に消えて戻った個体の、前の中身も替える）。書けなければ false */
-    handOver(birds) {
-        const last = new Map(birds.map(b => [b.dbId, b])), fits = (b, p) => b && (p === 'offspring' || b.sex === this.getDefaultSex(p) || !['male', 'female'].includes(b.sex)), give = map => (map && typeof map === 'object' ? this._eachSlot(map, (b, p) => (b?.dbId && !b.editedHere && (this._isRef(b) || fits(last.get(b.dbId), p)) && last.get(b.dbId)) || b) : map);
+    /**
+     * 登録から引けなくなる（性別が替わる）個体の、最後の中身を、番号で置いてある家系図に書く（前に消えて戻った個体の、前の中身も替える）。
+     * 同じ鳥だと分かってまとめた記録（heirs: 前の番号 → いまの番号）は、番号を替える。書けなければ false
+     */
+    handOver(birds, heirs = {}) {
+        const heir = b => (heirs[b?.dbId] ? (this._isRef(b) ? { dbId: heirs[b.dbId] } : { ...b, id: heirs[b.dbId], dbId: heirs[b.dbId] }) : b);
+        const last = new Map(birds.filter(b => !heirs[b.dbId]).map(b => [b.dbId, b])), fits = (b, p) => b && (p === 'offspring' || b.sex === this.getDefaultSex(p) || !['male', 'female'].includes(b.sex)), give = map => (map && typeof map === 'object' ? this._eachSlot(map, (b, p) => (b?.dbId && !b.editedHere && (this._isRef(b) || fits(last.get(b.dbId), p)) && last.get(b.dbId)) || heir(b)) : map);
         const rewrite = (key, change) => {
             const raw = Disk.read('local', key);
-            if (!raw || !birds.some(b => raw.includes(b.dbId))) return;
+            if (!raw || ![...birds.map(b => b.dbId), ...Object.keys(heirs)].some(id => raw.includes(id))) return;
             let all;
             try { all = JSON.parse(raw); } catch (e) { return; }   // 読めない家系図は、開くときに知らせる
             const now = JSON.stringify(change(all));
@@ -101,6 +105,7 @@ const FamilyMap = {
             Disk.write('local', key, now);
             if (key === this.WORK_KEY) Object.entries(this._works).forEach(([mode, w]) => { if (w.seen === JSON.stringify(JSON.parse(raw)[mode])) w.seen = JSON.stringify(JSON.parse(now)[mode]); });
         };
+        if (Object.keys(heirs).length) this.data = this._eachSlot(this.data, heir);
         try {
             rewrite(SAVED.MAPS, maps => (Array.isArray(maps) ? maps.map(give) : maps));
             rewrite(this.WORK_KEY, all => Object.fromEntries(Object.entries(all || {}).map(([mode, work]) => [mode, work?.data ? { ...work, data: give(work.data) } : work])));
@@ -975,10 +980,12 @@ const FamilyMap = {
     _follow(b, p) {
         const record = this._recordFor(b, p);
         if (!record) return b;
-        const content = x => JSON.stringify([x.name || '', x.sex, x.inbreedingGen || 0, ...[x.phenotype, x.genotype].map(v => Object.entries(v || {}).sort())]), now = this._fromRecord(record);
+        // 比べる欄は書き並べない: 置いた形（mapBird）の全部。版と、記録から引く血縁だけを除く
+        const plain = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).sort().map(([k, x]) => [k, plain(x)]) : v);
+        const content = ({ dbUpdated, pedigree, unread, ...x }) => JSON.stringify(plain(x)), now = this._fromRecord(record);
         if (content(now) === content(b)) { b.dbUpdated = now.dbUpdated; b.pedigree = now.pedigree; return b; }
         // 記録が変わっていないのに中身が違う: 手で直したファイルでの、家系図の中だけの変更
-        return b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated ? { ...b, dbUpdated: b.dbUpdated || '', editedHere: true } : now;
+        return !b.unread && now.dbUpdated && (b.dbUpdated === undefined || b.dbUpdated === now.dbUpdated) ? { ...b, dbUpdated: b.dbUpdated || '', editedHere: true } : now;
     },
     /** 置いてある全部の個体を、いまの記録にそろえる。登録の変更で中身が替わったら true */
     _followRecords() {
@@ -1402,5 +1409,5 @@ FamilyMap.data = FamilyMap.emptyFamily();
 document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('familyMapContainer')) FamilyMap.init(); });
 
 // 登録の側は家系図を知らない。消える個体の中身と、控えの家系図は、知らせを受けてここで受け取る
-BirdDB.on('leaving', birds => FamilyMap.handOver(birds));
+BirdDB.on('leaving', (birds, heirs) => FamilyMap.handOver(birds, heirs));
 BirdDB.on('maps', maps => FamilyMap.addSaved(maps));

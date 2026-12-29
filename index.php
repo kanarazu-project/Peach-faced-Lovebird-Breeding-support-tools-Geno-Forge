@@ -1001,7 +1001,6 @@ if ($action === 'calculate') {
                 $formParents = [];
                 foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => in_array($_REQUEST[$p . '_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST[$p . '_mode'] : 'phenotype',
                     'baseColor' => $_REQUEST[$p . '_baseColor'] ?? 'green', 'darkness' => $_REQUEST[$p . '_darkness'] ?? 'unknown', 'id' => (string)($_REQUEST[$p . '_db_id'] ?? '')];
-                $fromDb = fn(string $p): string => $formParents[$p]['mode'] === 'fromdb' ? $formParents[$p]['id'] : '';   // 登録から選んだ親の番号（選んでいなければ空）
                 ?>
                 <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
 
@@ -1104,7 +1103,7 @@ if ($action === 'calculate') {
                         return $parts ? implode(', ', $parts) : $label('green');
                     };
                 ?>
-                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <span><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
+                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <b></b><span><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <b></b><span><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
                     $probValue = $o['probability'] * 100;
@@ -1121,9 +1120,7 @@ if ($action === 'calculate') {
                         if (!isset(AgapornisLoci::colours()[$colourKey])) $colourKey = '';
                         // 羽色の一覧に無い組み合わせは、「不明」の座位が見た目に出ていないかを、登録画面が聞く
                         if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']) || !empty((new BirdForm(['sex' => $o['sex'], 'known' => $rec['genotype'], 'unknown' => $rec['unknown']]))->record()['combination']))):
-                            $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec,
-                                'sire' => $fromDb('f'),
-                                'dam' => $fromDb('m')];
+                            $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec];   // 親は、画面が結果の条件（URL）から引く
                         ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php elseif ($rec !== null): ?><div class="register-offspring-no" style="margin-top:.35rem;font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t('register_offspring_no'), ['{loci}' => implode(', ', array_map($locusName, $rec['unknown']))])) ?></div><?php endif; ?></div><?php endforeach; ?>
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">

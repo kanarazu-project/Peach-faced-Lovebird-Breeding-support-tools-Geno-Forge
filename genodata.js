@@ -196,6 +196,19 @@ async function whileAsking(job) {
 
 // ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
 
+/** 計算のあとに入力を変えた: 前の入力の結果だと示し、その結果からの登録を止める */
+function markStale(result, stale) {
+    let note = result.querySelector('.stale-note');
+    if (stale && !note && result.firstElementChild) {
+        note = document.createElement('div');
+        note.className = 'warning-box stale-note';
+        note.setAttribute('role', 'status');
+        note.textContent = '⚠️ ' + uiText('result_stale');
+        result.prepend(note);
+    } else if (!stale && note) note.remove();
+    result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });
+}
+
 function showToast(msg, type = 'info') {
     const toast = document.createElement('div');
     toast.className = 'toast';

@@ -196,17 +196,19 @@ const BreedingPlanner = {
  */
 /**
  * 計画の画面に出ている計画（無ければ null）。
- *   target・stamp 目標の羽色と、立てたときの登録の版／job 立てている間の約束（立て終えたら null）／answered 計画を立てられたか／map 家系図に出す形
+ *   target・stamp 目標の羽色と、立てたときの登録の版／job 立てている間の約束（立て終えたら null）／answered 計画を立てられたか／map 家系図に出す形／chosen 立て始めたときの、目標を選ぶ欄の値
  */
 let shownPlan = null;
 /** 同じ目標・同じ登録の計画を立てている間の2度押しは、いまの計算を待つ（サーバーの計算を2つ走らせない） */
-function runPlanner() {
-    const target = fieldValue('plannerTarget'), stamp = BirdDB.stamp();
+function runPlanner(target = fieldValue('plannerTarget')) {
+    const stamp = BirdDB.stamp();
     if (!target) { showToast(uiText('bp_select_target'), 'error'); document.getElementById('plannerTarget').focus(); return; }
     if (shownPlan?.job && shownPlan.target === target && shownPlan.stamp === stamp) return shownPlan.job;
-    const mine = shownPlan = { target, stamp, job: null, answered: false, map: null };
+    const mine = shownPlan = { target, stamp, job: null, answered: false, map: null, chosen: fieldValue('plannerTarget') };
     return mine.job = drawPlan(mine).finally(() => { mine.job = null; });
 }
+/** 目標を選ぶ欄が、出ている計画の目標と違う: 前の目標の計画だと示す */
+function markPlanStale() { markStale(document.getElementById('plannerResult'), !!shownPlan?.answered && shownPlan.target !== fieldValue('plannerTarget')); }
 /** 出ている計画を消し、最初の案内に戻す */
 function dropPlan() {
     const panel = document.getElementById('plannerResult');
@@ -235,7 +237,7 @@ async function drawPlan(mine) {
         multiGenPlan = { error: escapeHtml(askFailure(e)) };
     }
     if (shownPlan !== mine) return;
-    if (cancelled || fieldValue('plannerTarget') !== mine.target || BirdDB.stamp() !== mine.stamp) { dropPlan(); return; }
+    if (cancelled || fieldValue('plannerTarget') !== mine.chosen || BirdDB.stamp() !== mine.stamp) { dropPlan(); return; }
 
     if (multiGenPlan.error) {
         let errorHtml = `<div class="empty-state"><p>⚠️ ${multiGenPlan.error}</p>`;
@@ -376,6 +378,7 @@ async function drawPlan(mine) {
     resultPanel.innerHTML = html;
     resultPanel.style.display = 'block';
     Object.assign(mine, { answered: true, map: multiGenPlan.familyMapData || null });
+    markPlanStale();
 }
 
 if (typeof window !== 'undefined') {

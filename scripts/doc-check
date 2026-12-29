@@ -151,12 +151,14 @@ foreach ($dicts as $name => $set) {
 // コードが引く項目は英語版にある（辞書に無いと、埋め込みの英語か項目名がそのまま表示される）
 $code = ""; foreach (array_merge(glob("*.php"), glob("*.js")) as $f) if (!preg_match("/^(lang|readme_lang|debug_test)/", $f)) $code .= file_get_contents($f);
 $calls = [];
-foreach (["/\\bT(?:_DICT)?\\.([a-zA-Z0-9_]+)/", "/\\bT(?:_DICT)?\\[\\s*[\\x27\\x22]([a-zA-Z0-9_]+)[\\x27\\x22]\\s*\\]/", "/\\b(?:t|t_pf|tg|_t)\\(\\s*[\\x27\\x22]([a-zA-Z0-9_]*[a-zA-Z0-9])[\\x27\\x22]/"] as $re) { preg_match_all($re, $code, $u2); $calls = array_merge($calls, $u2[1]); }
+foreach (["/\\bT(?:_DICT)?\\.([a-zA-Z0-9_]+)/", "/\\bT(?:_DICT)?\\[\\s*[\\x27\\x22]([a-zA-Z0-9_]+)[\\x27\\x22]\\s*\\]/", "/\\b(?:t|t_pf|tg|_t|uiText|_msg)\\(\\s*[\\x27\\x22]([a-zA-Z0-9_]*[a-zA-Z0-9])[\\x27\\x22]/"] as $re) { preg_match_all($re, $code, $u2); $calls = array_merge($calls, $u2[1]); }
 $calls = array_unique($calls);
 $check(count($calls) > 100 && !array_diff($calls, array_keys($translations["en"])), "コードが引く項目が画面の辞書の英語版に無い: " . $short(array_diff($calls, array_keys($translations["en"]))));
 preg_match_all("/\\x27code\\x27 => \\x27([a-z_]+)\\x27|\\\$err\\(\\x27([a-z_]+)\\x27/", file_get_contents("genetics.php"), $cm);
 $codes = array_unique(array_filter(array_merge($cm[1], $cm[2])));
 $noKey = array_filter($codes, fn($c) => !isset($translations["en"]["calc_" . $c]));
+preg_match_all("/\\x27((?:pf|tb)_[a-z_0-9]+)\\x27/", file_get_contents("genetics.php"), $pm);   // 育成経路が返す文の名前（*_key）
+$noKey = array_merge($noKey, array_filter(array_unique($pm[1]), fn($c) => !isset($translations["en"][$c])));
 $check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号に対応する項目（calc_…）が英語版に無い: " . $short($noKey));
 // 言語の切り替え: 画面の言語リンクと、選んだ言語を覚える処理が、辞書の全言語を扱う
 $index = file_get_contents("index.php");

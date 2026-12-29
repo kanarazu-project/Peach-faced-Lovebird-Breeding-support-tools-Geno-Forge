@@ -2084,7 +2084,7 @@ class FamilyEstimatorV3
      * @param string $targetPosition 推論対象の位置
      * @return array 推論結果
      */
-    public function estimate(array $familyMap, string $targetPosition): array
+    public function estimate(array $familyMap, string $targetPosition, int $maxOffspring = AgapornisLoci::MAX_OFFSPRING): array
     {
         // v7.3.15: 空の家系図チェック
         if (empty($familyMap)) {
@@ -2106,8 +2106,8 @@ class FamilyEstimatorV3
         // 子の数の上限（画面の家系図と同じ。AgapornisLoci::MAX_OFFSPRING）。座位ごとの重みは子1羽ごとに 1/2〜1/32 倍になるので、
         // 子が数百羽あると倍精度の下限を割って 0 になり、成り立つ家系図を「矛盾」と返していた（緑 × アクアに子 1,100 羽）。
         // 上限を超える入力は計算せず、上限を伝える（誤った結論を返さない）
-        if (count($familyMap['offspring'] ?? []) > AgapornisLoci::MAX_OFFSPRING) {
-            return ['error' => '子は ' . AgapornisLoci::MAX_OFFSPRING . ' 羽までです（Too many offspring: the limit is ' . AgapornisLoci::MAX_OFFSPRING . '）'];
+        if (count($familyMap['offspring'] ?? []) > $maxOffspring) {
+            return ['error' => '子は ' . $maxOffspring . ' 羽までです（Too many offspring: the limit is ' . $maxOffspring . '）'];
         }
         $this->familyMap = $familyMap;
         $this->targetPosition = $targetPosition;
@@ -3214,15 +3214,21 @@ class FamilyEstimatorV3
         ];
     }
 
+    /** そろって生まれうるかを1度に確かめる、違う記録の子の数の上限。重みは1羽ごとに 1/32 倍まで下がるので、この数なら倍精度の下限（およそ 2 の -1022 乗）を割らない */
+    private const BROOD_KINDS = 200;
+
     /**
      * 同じ父母の子たちが、そろって生まれうるか。1羽ずつなら成り立つ子どうしが、合わせると成り立たないことがある（隠れたスプリットの仮定が子ごとに食い違う）。
+     * 生まれうるかは、同じ記録の子が何羽いても変わらないので、違う記録だけを見る。
      * @return array 1羽ずつの確かめでは言えない、合わない座位のキー
      */
     public function checkBroodConsistency(array $sire, array $dam, array $children): array
     {
-        $sire['sex'] = 'male'; $dam['sex'] = 'female'; $children = array_values($children);
+        $sire['sex'] = 'male'; $dam['sex'] = 'female'; $children = array_values(array_unique($children, SORT_REGULAR));
         if (count($children) < 2) return [];
-        $bad = $this->estimate(['sire' => $sire, 'dam' => $dam, 'offspring' => $children], 'offspring_0')['confidence']['inconsistentLoci'] ?? [];
+        $answer = $this->estimate(['sire' => $sire, 'dam' => $dam, 'offspring' => $children], 'offspring_0', self::BROOD_KINDS);
+        if (isset($answer['error'])) throw new InvalidArgumentException($answer['error']);   // 確かめていないことを、成り立つと答えない
+        $bad = $answer['confidence']['inconsistentLoci'] ?? [];
         foreach ($bad ? $children : [] as $c) $bad = array_diff($bad, $this->checkOffspringConsistency($sire, $dam, $c)['loci']);
         return array_values($bad);
     }

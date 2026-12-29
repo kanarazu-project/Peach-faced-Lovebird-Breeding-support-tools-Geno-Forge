@@ -17,7 +17,7 @@ Supports 14 loci with 396 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,464 lines)
+### File List (18 files, 30,388 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,166 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,172 | Genetics calculation engine (SSOT) |
 | style.css | 1,948 | All styles |
-| debug_test.php | 6,843 | Debug test suite |
-| index.php | 1,279 | Main UI + JS constant injection |
-| birds.js | 2,584 | Bird DB + 72 demo specimens |
+| debug_test.php | 6,746 | Debug test suite |
+| index.php | 1,276 | Main UI + JS constant injection |
+| birds.js | 2,595 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,627 | PathFinder i18n (11 languages) |
-| planner.js | 383 | Breeding planner + linkage evaluation |
+| planner.js | 386 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,406 | Family tree UI + Auto Populate |
+| family.js | 1,413 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,529 | Main application logic |
+| app.js | 1,513 | Main application logic |
 | pedigree.js | 365 | Pedigree chart rendering |
 | guardian.js | 157 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
 | infer.php | 234 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
-| genodata.js | 408 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 421 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -587,7 +587,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 221 (PHP 198 + JS 23) |
+| Total Tests | 213 (PHP 199 + JS 14) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

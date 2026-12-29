@@ -368,13 +368,11 @@ function registerOffspring(btn) {
     showDerivedMarks();
     const colourEl = document.getElementById('birdColor');
     if (colourEl) colourEl.value = d.colour || '';
-    ['birdSire', 'birdDam'].forEach((id, i) => {
-        const el = document.getElementById(id), want = i === 0 ? d.sire : d.dam;
-        if (el && want && hasOption(el, want)) el.value = want;
-    });
+    const parents = { birdSire: resultParent('f'), birdDam: resultParent('m') };
+    Object.entries(parents).forEach(([id, bird]) => { const el = document.getElementById(id); if (bird && hasOption(el, bird.id)) el.value = bird.id; });
     refreshPedigreeFields();
-    // 相: 父も母も登録の個体なら、登録の記録から求める。手で入力した親の子は、記録からは分からないので、交配表から決まった並べ方を選んでおく
-    birdForm.stored = d.sire && d.dam ? {} : rec.haplotypes || {};
+    // 相: 父も母も、いま登録に居る個体なら、登録の記録から求める。手で入力した親・この登録に居ない親（共有された URL）の子は、記録からは分からないので、交配表から決まった並べ方を選んでおく
+    birdForm.stored = parents.birdSire && parents.birdDam ? {} : rec.haplotypes || {};
     refreshPhaseFields();
 }
 
@@ -1333,7 +1331,8 @@ function setupCalcForms() {
     document.querySelectorAll('form input[name="action"]').forEach(action => {
         const form = action.form, key = action.value;
         // 相は、父ごとに選んだ値の持ち主（fatherPhase）から取る。欄は、父の記録の読みを待つ間は止まっていて、値が抜ける（以前は控えから相が消え、戻すと「不明」になった）
-        const entries = () => [...[...new FormData(form)].filter(([name]) => name !== 'f_z_phase' && !/_db_(genotype|baseColor)$/.test(name)), ...(key === 'calculate' ? [['f_z_phase', fatherPhase()]] : [])];
+        // 登録に（まだ）居ない親は、欄に出せないので、待っている番号（awaited）を選んである値とする
+        const entries = () => [...[...new FormData(form)].filter(([name]) => name !== 'f_z_phase' && !/_db_(genotype|baseColor)$/.test(name)).map(([name, value]) => [name, value || (/^[fm]_db_id$/.test(name) && awaited[`${name[0]}_db_select`]) || value]), ...(key === 'calculate' ? [['f_z_phase', fatherPhase()]] : [])];
         if (ran !== key && Array.isArray(drafts[key])) {
             drafts[key].forEach(([name, value]) => {
                 if (/^[fm]_db_id$/.test(name)) awaited[`${name[0]}_db_select`] = value;
@@ -1347,12 +1346,17 @@ function setupCalcForms() {
         }
         const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null;
         const asked = () => JSON.stringify(entries()), calculated = asked();
-        const parents = () => JSON.stringify(['f', 'm'].map(resultParent).map(bird => (bird === null ? '' : bird?.updatedAt || 'gone')));
+        const parents = () => ['f', 'm'].map(resultParent).map(bird => (bird === null ? '' : bird?.updatedAt || 'gone'));
         // 計算したときの親の版。読み直し・言語の切り替えでも引き継ぐ（以前は開き直すと「いまの版」と比べ、古い結果の印が消えた）
         const query = new URLSearchParams(PAGE_QUERY); query.delete('lang');
         const versions = readSession(SAVED.PARENTS), crossed = versions[query] || parents();
         if (ran === key && key === 'calculate' && !versions[query]) writeSession(SAVED.PARENTS, { ...versions, [query]: crossed });
-        if (result) calcResult = { moved: false, check: () => markStale(result, asked() !== calculated || (key === 'calculate' && (calcResult.moved || parents() !== crossed))) };
+        if (result) calcResult = { moved: false, check: () => {
+            const now = parents();
+            now.forEach((version, i) => { if (crossed[i] === 'gone') crossed[i] = version; });   // 計算したときに居なかった親が、あとから届いた（デモの個体）。中身が計算と違えば moved が言う
+            document.querySelectorAll('#resultParents > b').forEach((el, i) => { const bird = resultParent('fm'[i]); el.textContent = bird ? birdTag(bird) + ' ' : ''; });   // 登録から選んだ親は、登録の名前も出す
+            markStale(result, asked() !== calculated || (key === 'calculate' && (calcResult.moved || now.join() !== crossed.join())));
+        } };
         const changed = () => {
             writeSession(SAVED.FORMS, { ...readSession(SAVED.FORMS), [key]: entries() });
             if (result) calcResult.check();
@@ -1380,11 +1384,6 @@ function setupCalcForms() {
         form.querySelectorAll('select[name$="_baseColor"]').forEach(select => select.addEventListener('change', () => { matchColour(select); changed(); }));
     });
     showEyes();
-    // 結果の見出し: DB から選んだ親は、登録の名前で出す
-    document.querySelectorAll('#resultParents > span').forEach((el, i) => {
-        const bird = resultParent('fm'[i]);
-        if (bird) { el.prepend(`${birdTag(bird)} (`); el.append(')'); }
-    });
     calcResult?.check();   // 開き直した結果が、もう古くなっているとき
     checkCalcPhases();
     showCalcKinship();
@@ -1429,19 +1428,6 @@ async function showCalcKinship(sire = resultParent('f'), dam = resultParent('m')
     document.getElementById('resultParents').after(box);
 }
 
-/** 計算のあとに入力を変えた: 前の入力の結果だと示し、その結果からの登録を止める */
-function markStale(result, stale) {
-    let note = result.querySelector('.stale-note');
-    if (stale && !note && result.firstElementChild) {
-        note = document.createElement('div');
-        note.className = 'warning-box stale-note';
-        note.setAttribute('role', 'status');
-        note.textContent = '⚠️ ' + uiText('result_stale');
-        result.prepend(note);
-    } else if (!stale && note) note.remove();
-    result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });
-}
-
 /** 言語の切り替えや、ほかの画面の計算で読み直しても、健康評価と繁殖計画の選択・結果を戻す（どちらも URL に無い） */
 function carryOverLanguage() {
     const carry = readSession(SAVED.LANG);
@@ -1453,12 +1439,12 @@ function carryOverLanguage() {
     // 待つ間に画面を触っていたら、いましている作業に割り込まない
     let touched = false;
     ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, () => { touched = true; }, { once: true, capture: true }));
-    if (carry.plan) Promise.resolve(runPlanner()).then(() => { if (carry.planView && !touched) openPlanInFamilyMap(); });
+    if (carry.plan) Promise.resolve(runPlanner(carry.plan)).then(() => { if (carry.planView && !touched) openPlanInFamilyMap(); });
     if (carry.infer && !carry.planView) FamilyMap.runInference(false);
 }
 function keepForLanguage() {
     const values = Object.fromEntries(['healthSire', 'healthDam', 'plannerTarget', 'birdSearch', 'birdFilterSex', 'birdFilterLineage'].map(id => [id, fieldValue(id)]));
-    writeSession(SAVED.LANG, { values, health: !!shownHealth, plan: !!shownPlan,
+    writeSession(SAVED.LANG, { values, health: !!shownHealth, plan: shownPlan?.target,
         filter: !!(values.birdSearch || values.birdFilterSex || values.birdFilterLineage), planView: FamilyMap.readOnly, infer: FamilyMap.hasInference() });
 }
 
@@ -1471,9 +1457,7 @@ function keepForLanguage() {
 // ========================================
 document.addEventListener('DOMContentLoaded', () => {
     linkLabels(document);
-    // 計画のあとで目標を替えた: 下の計画は前の目標のものだと示す
-    const goal = document.getElementById('plannerTarget'), plan = document.getElementById('plannerResult');
-    if (goal && plan) goal.addEventListener('change', () => markStale(plan, !!shownPlan?.answered && shownPlan.target !== fieldValue('plannerTarget')));
+    document.getElementById('plannerTarget')?.addEventListener('change', markPlanStale);
     BirdDB.onChange(redrawBirds);
     redrawBirds();
     updatePhaseUI();

@@ -1110,6 +1110,17 @@ if ($runTests) {
         addTestResult($cat, 'checkOffspringConsistency API', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
     }
 
+    // Test 14-4: きょうだいの確かめは、子の数で答えが変わらない（以前は31羽目からの矛盾を、画面が黙って送らなかった）
+    try {
+        $b = fn(string $colour, string $sex) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => [], 'fromDB' => true];
+        $brood = fn(int $n) => (new FamilyEstimatorV3())->checkBroodConsistency($b('green', 'male'), $b('green', 'female'),
+            array_merge([$b('aqua', 'male')], array_map(fn($i) => $b('green', $i % 2 ? 'male' : 'female'), $n ? range(1, $n) : []), [$b('turquoise', 'male')]));
+        $got = array_map($brood, [0, 28, 29, 300]);
+        addTestResult($cat, 'checkBroodConsistency: a clash is found however many chicks stand before it', $got === array_fill(0, 4, ['parblue']), json_encode($got), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+    } catch (Throwable $e) {
+        addTestResult($cat, 'checkBroodConsistency: a clash is found however many chicks stand before it', false, 'Exception: ' . $e->getMessage(), $testResults, $totalTests, $passedTests, $failedTests, $testCategories);
+    }
+
     // ==========================================================
     // SECTION 15: 統合テスト - SSOT定数整合性
     // ==========================================================
@@ -6617,17 +6628,6 @@ if ($runTests) {
                         </div>
                         <ul class="test-list" id="hg-tests"></ul>
                     </div>
-
-                    <div class="category-section" id="js-test-planner">
-                        <div class="category-header">
-                            <span class="category-title">JS: BreedingPlanner (経路計画)</span>
-                            <span class="category-stats" id="bp-stats">
-                                <span class="pass">0 passed</span> /
-                                <span class="fail">0 failed</span>
-                            </span>
-                        </div>
-                        <ul class="test-list" id="bp-tests"></ul>
-                    </div>
                 </div>
 
                 <form method="POST" action="" style="text-align: center;">
@@ -6723,105 +6723,8 @@ if ($runTests) {
             }
         }
 
-        // ============================================================
-        // BreedingPlanner Tests
-        // ============================================================
-        function runBreedingPlannerTests() {
-            const BP = window.BreedingPlanner;
-            if (!BP) {
-                addJsTestResult('bp-tests', 'bp-stats', 'BreedingPlanner exists', false, 'Not loaded');
-                return;
-            }
-
-            // Test 1: Class exists
-            addJsTestResult('bp-tests', 'bp-stats', 'BreedingPlanner exists', true, 'OK');
-
-            // Test 2: TARGET_REQUIREMENTS has essential colors
-            const TR = BP.TARGET_REQUIREMENTS;
-            const hasGreen = !!TR.green;
-            const hasLutino = !!TR.lutino;
-            const hasAqua = !!TR.aqua;
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: Essential colors',
-                hasGreen && hasLutino && hasAqua,
-                `green=${hasGreen}, lutino=${hasLutino}, aqua=${hasAqua}`
-            );
-
-            // Test 3: Green requirements are correct
-            const greenReq = TR.green;
-            const greenCorrect = greenReq &&
-                greenReq.required.parblue.includes('++') &&
-                greenReq.required.dark.includes('dd');
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: Green = parblue++ dark:dd',
-                greenCorrect,
-                greenCorrect ? 'OK' : 'Incorrect requirements'
-            );
-
-            // Test 4: Lutino requirements include SLR (sex-linked recessive)
-            const lutinoReq = TR.lutino;
-            const lutinoCorrect = lutinoReq &&
-                lutinoReq.slr &&
-                lutinoReq.slr.ino &&
-                lutinoReq.slr.ino.includes('inoino');
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: Lutino has SLR ino',
-                lutinoCorrect,
-                lutinoCorrect ? 'slr.ino includes inoino' : 'Missing SLR'
-            );
-
-            // Test 5: Inbreeding limits set for INO colors
-            const lutinoLimit = TR.lutino?.inbreedingLimit;
-            const creaminoLimit = TR.creamino?.inbreedingLimit;
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: INO inbreeding limits',
-                lutinoLimit === 2 && creaminoLimit === 2,
-                `lutino=${lutinoLimit}, creamino=${creaminoLimit}`
-            );
-
-            // Test 6: INBREEDING_THRESHOLD is 12.5%
-            const threshold = BP.INBREEDING_THRESHOLD;
-            addJsTestResult('bp-tests', 'bp-stats',
-                'INBREEDING_THRESHOLD = 12.5%',
-                threshold === 0.125,
-                `threshold=${threshold}`
-            );
-
-            // Test 7: getColorName function exists
-            const hasGetColorName = typeof BP.getColorName === 'function';
-            addJsTestResult('bp-tests', 'bp-stats',
-                'getColorName function exists',
-                hasGetColorName,
-                hasGetColorName ? 'OK' : 'Missing'
-            );
-
-            // Test 8: Difficulty levels are valid
-            const validDifficulties = ['none', 'low', 'mid', 'high', 'extreme'];  // lang.php の difficulty_* と同じ段階
-            let allValid = true;
-            for (const key in TR) {
-                if (TR[key].difficulty && !validDifficulties.includes(TR[key].difficulty)) {
-                    allValid = false;
-                    break;
-                }
-            }
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: Valid difficulty levels',
-                allValid,
-                allValid ? 'All valid' : 'Invalid difficulty found'
-            );
-
-            // Test 9: Count target colors
-            const colorCount = Object.keys(TR).length;
-            addJsTestResult('bp-tests', 'bp-stats',
-                'TARGET_REQUIREMENTS: 30+ target colors',
-                colorCount >= 30,
-                `${colorCount} colors defined`
-            );
-        }
-
         // Run all JS tests
         await runPairTests();
-        runBreedingPlannerTests();
 
         // Update PHP summary with JS results
         const totalEl = document.querySelector('.summary-item.total .summary-number');

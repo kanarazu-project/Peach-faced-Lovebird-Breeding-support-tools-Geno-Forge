@@ -112,7 +112,7 @@ MUTANTS = [
     ('試し交配の助言で、ダークグリーンに見える個体にも座位ごとの助言を出す（グリーン系の子では決まらないこと・2世代目を言わない）', "        if (isset($byLocus[AgapornisLoci::DARKNESS_LOCUS]) && $open($byLocus[AgapornisLoci::DARKNESS_LOCUS]) && $maybeViolet) {", "        if (false) {", ['C19']),
     ('確率の表示で、0 より大きい確率を 0.0 に丸めて書く', "        if ($percent > AgapornisLoci::ROUNDING && $percent < $small / 2) return \"<$small\";", "", ['C20']),
     ('確率の表示で、100 に届かない確率を 100.0 に丸めて書く', "        if ($percent < 100 - AgapornisLoci::ROUNDING && $percent >= 100 - $small / 2) return '>' . (100 - $small);", "", ['C20']),
-    ('家族推定で、子の数の上限を確かめない（子が数百羽あると桁落ちで「矛盾」と返す）', "        if (count($familyMap['offspring'] ?? []) > AgapornisLoci::MAX_OFFSPRING) {", "        if (false) {", ['C9']),
+    ('家族推定で、子の数の上限を確かめない（子が数百羽あると桁落ちで「矛盾」と返す）', "        if (count($familyMap['offspring'] ?? []) > $maxOffspring) {", "        if (false) {", ['C9']),
     ('相の推定で、証拠に使った親の数を数え違える（父が無いときに 1 と数える）', "            $usedParents = ($sireR !== null ? 1 : 0) + ($damR !== null ? 1 : 0);", "            $usedParents = ($sireR === null ? 1 : 0) + ($damR !== null ? 1 : 0);", ['C21']),
     ('試し交配の助言を、90% 以上の座位にも出す（候補が2つ以上あれば出す）', "        $open = fn(array $r) => $r['topProbability'] < self::TEST_BELOW_PERCENT && count($r['candidates']) >= 2;", "        $open = fn(array $r) => $r['topProbability'] < self::TEST_BELOW_PERCENT || count($r['candidates']) >= 2;", ['C21']),
     ('繁殖計画の目標の required から、パーブルー・ダーク以外の座位の変異を落とす', "                $required[$l] = array_values(", "                if ($l === 'parblue' || $l === 'dark') $required[$l] = array_values(", ['C21']),
