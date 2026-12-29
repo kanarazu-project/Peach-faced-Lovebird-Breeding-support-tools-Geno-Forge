@@ -5995,6 +5995,7 @@ if ($runTests) {
             '1羽だけで成り立たない座位は、くり返さない' => $e->checkBroodConsistency($b('aqua', 'male'), $b('aqua', 'female'), $kids('green', 'green')) === [],
             '組み合わせの色が36色ある' => count($mixed) === 36,
             'どれも持たない両親からは生まれない' => !array_filter($mixed, fn($c) => $one($c, $wild)),
+            '合わない座位は、組み合わせの色でも座位の名前で言う' => in_array('parblue', $e->checkOffspringConsistency($wild[0], $wild[1], $b('pied_dom_edged_aqua', 'female'))['loci'], true),
             '隠し持ちうる両親からは生まれうる' => $one('pied_dom_cinnamon_green', $green) && $one('pied_dom_edged_aqua', $green),
         ]);
     });
@@ -6397,6 +6398,11 @@ if ($runTests) {
                 $of = function (array $g, string $c, string $d) use ($mig, $uk) { $r = $mig($g, 'male', ['observed' => ['baseColor' => $c, 'darkness' => $d]]); return isset($r['observed']['darkness']) ? '写し' : (in_array('dark', $r['genotype'][$uk] ?? [], true) ? '?' : $r['genotype']['dark'] ?? '無し') . count($r['genotype'][$uk] ?? []); };
                 return [$of([$uk => ['dark']], 'darkgreen', 'sf'), $of([$uk => ['ino']], 'darkgreen', 'sf'), $of([], 'olive', 'DF'), $of([], 'darkgreen', 'none'), $of(['dark' => 'dd', $uk => []], 'green', 'sf'), $of(['dark' => 'dd'], 'lutino', 'sf'), $of([], 'green', 'sf')]
                     === ['?1', 'Dd1', 'DD' . (count(AgapornisLoci::LOCI) - 1), '無し0', 'dd0', 'Dd' . (count(AgapornisLoci::LOCI) - 1), '無し0'];
+            })(),
+            '外から届いた濃さ: 記録と同じなら黙り、「不明」なら使わず、記録と違えば断って記録を残す' => (function () use ($answer, $uk) {
+                $of = function (array $g, string $d) use ($answer) { $r = $answer('import', ['sex' => 'male', 'genotype' => $g, 'observed' => ['baseColor' => 'lutino', 'darkness' => $d]]); return [$r['unreadable'], $r['record']['genotype']['dark'] ?? null]; };
+                return $of(['dark' => 'Dd', $uk => []], 'sf') === [[], 'Dd'] && $of([$uk => ['dark']], 'sf')[0] === [] && $of(['dark' => 'DD', $uk => []], 'sf') === [['darkness: sf'], 'DD']
+                    && $of(['dark' => 'DD'], 'sf') === [['darkness: sf'], 'DD'] && $of(['dark' => 'dd', $uk => []], 'sf') === [['darkness: sf'], 'dd'];
             })(),
             '取り込み: 読めない値は不明に' => $junk['unreadable'] === ['parblue: zz', 'violet: …', 'edged: true', 'ino: QQ'],
             '取り込み: 羽色と遺伝子型の食い違いを言う' => (function () use ($uk) {
