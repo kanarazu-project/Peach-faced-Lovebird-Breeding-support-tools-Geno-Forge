@@ -47,6 +47,8 @@ agent-wired-php-test	require	scripts/agent-check	^run scripts/php-test(\s|$)
 agent-wired-pedigree-check	require	scripts/agent-check	^run scripts/pedigree-check(\s|$)
 agent-wired-ref-check	require	scripts/agent-check	^run scripts/ref-check(\s|$)
 agent-wired-ssot-literal-check	require	scripts/agent-check	^run scripts/ssot-literal-check(\s|$)
+agent-wired-ssot-structure	require	scripts/agent-check	^run scripts/ssot-structure$
+agent-wired-ssot-shift	require	scripts/agent-check	^run scripts/ssot-shift$
 agent-wired-js-check	require	scripts/agent-check	^run scripts/js-check(\s|$)
 agent-wired-doc-check	require	scripts/agent-check	^run scripts/doc-check(\s|$)
 agent-wired-contract-check	require	scripts/agent-check	^run scripts/contract-check(\s|$)
@@ -72,6 +74,7 @@ install-hooks-sets-path	require	scripts/install-hooks	^git config core\.hooksPat
 precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route-check" >/dev/null \|\| \{ .*rc=1; \}$
 precommit-rule-lint	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/rule-lint "\$\{files\[@\]\}"\) \|\| rc=1$
 precommit-ssot-literal	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/ssot-literal-check "\$\{files\[@\]\}"\) \|\| rc=1$
+precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$
 precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/mutation-test --targets 2>&1\)" \|\| \{ .*rc=1; \}$
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$
 agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$

@@ -538,3 +538,9 @@ hm-map-same-name-sex	C23	bash scripts/browser-test --flow '同じ名前の雄と
 hm-derived-raw	C23	bash scripts/browser-test --flow '親のメモだけの編集で、子の見直しを言わない'	app.js	views[2 * i].recorded[l] !== views[2 * i + 1].recorded[l]	was.genotype?.[l] !== now.genotype?.[l]	メモだけの編集で
 hm-map-blank-edit	C23	bash scripts/browser-test --flow '登録に無い番号の欄に書いた中身'	family.js	b.dbUpdated === '' && !b.editedHere)	b.dbUpdated === '')	保存で消える
 hm-draft-phase-field	C25	bash scripts/browser-test --flow '父に選んだ相は、その父だけのもの'	app.js	[['f_z_phase', fatherPhase()]]	[['f_z_phase', new FormData(form).get('f_z_phase')]]	選んだ相が控えから抜ける
+hm-structure-layer	C13	bash scripts/ssot-structure	genodata.js	 * Agapornis Geno-Forge — genodata.js\n	 * Agapornis Geno-Forge — genodata.js\n */\nfunction zzPlanted() { runPlanner(); }\n/*\n	\[layer\] genodata.js → planner.js
+hm-structure-state	C13	bash scripts/ssot-structure	genodata.js	 * Agapornis Geno-Forge — genodata.js\n	 * Agapornis Geno-Forge — genodata.js\n */\nlet zzPlanted = null;\n/*\n	\[state\] genodata.js zzPlanted
+hm-structure-fact	C13	bash scripts/ssot-structure	genetics.php	$r1 = $rates['cinnamon-ino'];	$r1 = 0.03;	\[fact\] GametesGenerator::generateZLinkedMale 0.03
+hm-structure-grow	C13	git -c user.name=t -c user.email=t@example.invalid commit -qm x --no-verify; bash scripts/ssot-structure	.claude/ssot-structure.tsv	# 列: 種類<TAB>何<TAB>数\n	# 列: 種類<TAB>何<TAB>数\nstate\tgenodata.js zz\t1\n	\[state\].*増えている
+hm-shift-rate	C13	bash scripts/ssot-shift	genetics.php	$r = $rates['dark-parblue'];	$r = 1 - 0.86;	率の写し
+hm-structure-unwired	C13	bash scripts/rule-lint	.githooks/pre-commit	bash scripts/ssot-structure 2>&1)" || {	true) || {	\[precommit-ssot-structure\]

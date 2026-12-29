@@ -64,6 +64,8 @@ run scripts/php-test
 run scripts/pedigree-check
 run scripts/ref-check
 run scripts/ssot-literal-check
+run scripts/ssot-structure
+run scripts/ssot-shift
 run scripts/js-check
 run scripts/doc-check
 run scripts/contract-check

@@ -1,0 +1,430 @@
+# SSOT 違反が書ける口のうち、まだ塞いでいないもの。増やせない（scripts/ssot-structure がこれまでの版と比べる）。最後は、残す理由を書いたものだけにする
+# 列: 種類<TAB>何<TAB>数
+clone	03e32eaef070	1
+clone	17d69d595017	1
+clone	184bf49ec826	1
+clone	1b3708a5942f	1
+clone	1b73403e316d	1
+clone	1c7ae8027d16	1
+clone	23aec0df54b1	1
+clone	293f63605ea8	1
+clone	29b64c391455	1
+clone	3557e278fc2f	1
+clone	35df78621cc1	1
+clone	4998458841b2	1
+clone	50697235eab8	1
+clone	5c0e2bdbc0fa	2
+clone	5f91867fee52	1
+clone	7c6901eaeeb3	1
+clone	832197fcfcb5	1
+clone	83e2e8434ff6	1
+clone	8f88e5bb6409	1
+clone	9da30d21f0c7	1
+clone	a26e65f619fb	1
+clone	a51ee064272c	3
+clone	b1fd410d1e68	1
+clone	c25ca3465615	1
+clone	e474fc5c7c3a	1
+clone	e5f53d5d8c2a	1
+clone	e98f1a42f70f	1
+clone	ed3475d3af9d	1
+clone	f4cf5287b340	1
+clone	f7d5e9ccf677	1
+fact	AgapornisLoci::albsClass dark	2
+fact	AgapornisLoci::albsClass seagreen	1
+fact	AgapornisLoci::categoryLabel aqua	1
+fact	AgapornisLoci::categoryLabel cinnamon	1
+fact	AgapornisLoci::categoryLabel dilute	1
+fact	AgapornisLoci::categoryLabel edged	1
+fact	AgapornisLoci::categoryLabel fallow_bronze	1
+fact	AgapornisLoci::categoryLabel fallow_pale	1
+fact	AgapornisLoci::categoryLabel green	1
+fact	AgapornisLoci::categoryLabel ino	1
+fact	AgapornisLoci::categoryLabel opaline	1
+fact	AgapornisLoci::categoryLabel orangeface	1
+fact	AgapornisLoci::categoryLabel pale_headed	1
+fact	AgapornisLoci::categoryLabel pied_dom	1
+fact	AgapornisLoci::categoryLabel pied_rec	1
+fact	AgapornisLoci::categoryLabel seagreen	1
+fact	AgapornisLoci::categoryLabel turquoise	1
+fact	AgapornisLoci::categoryLabel violet	1
+fact	AgapornisLoci::colorSignature ino	2
+fact	AgapornisLoci::colourLookalike dark	3
+fact	AgapornisLoci::colourLookalike violet	3
+fact	AgapornisLoci::darkGenotypesOfPhenotype dark	1
+fact	AgapornisLoci::doubleRecombination 1e-9	2
+fact	AgapornisLoci::generateColorName cinnamon	2
+fact	AgapornisLoci::generateColorName dark	1
+fact	AgapornisLoci::generateColorName ino	1
+fact	AgapornisLoci::generateColorName parblue	2
+fact	AgapornisLoci::genotypeData cin	1
+fact	AgapornisLoci::genotypeData cinnamon	4
+fact	AgapornisLoci::genotypeData dark	7
+fact	AgapornisLoci::genotypeData ino	11
+fact	AgapornisLoci::genotypeData parblue	5
+fact	AgapornisLoci::greenSeriesDarkVioletKey dark	2
+fact	AgapornisLoci::greenSeriesDarkVioletKey ino	1
+fact	AgapornisLoci::greenSeriesDarkVioletKey parblue	1
+fact	AgapornisLoci::greenSeriesDarkVioletKey violet	2
+fact	AgapornisLoci::internationalName dark	2
+fact	AgapornisLoci::internationalName ino	1
+fact	AgapornisLoci::internationalName parblue	4
+fact	AgapornisLoci::lociHiddenByIno ino	5
+fact	AgapornisLoci::looksPlainGreen dark	1
+fact	AgapornisLoci::looksPlainGreen violet	1
+fact	AgapornisLoci::notation aqtq	1
+fact	AgapornisLoci::notation ino	2
+fact	AgapornisLoci::notation inoW	1
+fact	AgapornisLoci::notation parblue	2
+fact	AgapornisLoci::observedLocus dark	1
+fact	AgapornisLoci::observedLocus parblue	1
+fact	AgapornisLoci::observedLocus violet	5
+fact	AgapornisLoci::phenotypeConflicts dark	1
+fact	AgapornisLoci::rareAlleleFrequencies 0.1	1
+fact	AgapornisLoci::rareAlleleFrequencies 0.9	1
+fact	AgapornisLoci::resolveDarkGenotype dark	1
+fact	AgapornisLoci::splitGenotype Ed	1
+fact	AgapornisLoci::splitGenotype edged	1
+fact	AgapornisLoci::violetTwin dark	5
+fact	AgapornisLoci::violetTwin parblue	3
+fact	AgapornisLoci::violetTwin violet	4
+fact	BirdForm::__construct dark	4
+fact	BirdForm::phases 1e-9	1
+fact	BirdRecord::certificate dark	2
+fact	BirdRecord::certificate violet	2
+fact	BirdRecord::takeDarkness dark	5
+fact	BreedingPlan::bird parblue	2
+fact	BreedingPlan::finalHealth parblue	2
+fact	BreedingPlan::keptChance 1e-9	1
+fact	BreedingPlan::middlePairs 1e-12	1
+fact	BreedingPlan::middlePairs 1e-9	3
+fact	FamilyEstimatorV3::alignSexTop 100.0	1
+fact	FamilyEstimatorV3::confidenceSummary 99.9	1
+fact	FamilyEstimatorV3::generateTestBreedingProposals dark	2
+fact	FamilyEstimatorV3::generateTestBreedingProposals ino	3
+fact	FamilyEstimatorV3::generateTestBreedingProposals violet	2
+fact	FamilyEstimatorV3::proposeTestBreeding violet	1
+fact	FamilyEstimatorV3::undecided 0.1	1
+fact	FamilyEstimatorV3::undecided 99.9	1
+fact	GametesGenerator::autosomalKey d	1
+fact	GametesGenerator::autosomalKey dark	1
+fact	GametesGenerator::autosomalKey parblue	1
+fact	GametesGenerator::generateAutosomal1 dark	4
+fact	GametesGenerator::generateAutosomal1 parblue	4
+fact	GametesGenerator::generateZLinkedMale cinnamon	12
+fact	GametesGenerator::generateZLinkedMale ino	12
+fact	GametesGenerator::generateZLinkedMale opaline	12
+fact	GametesGenerator::haplotypeKey cinnamon	1
+fact	GametesGenerator::haplotypeKey ino	1
+fact	GametesGenerator::haplotypeKey opaline	1
+fact	GametesGenerator::keyToHaplotype cinnamon	1
+fact	GametesGenerator::keyToHaplotype dark	1
+fact	GametesGenerator::keyToHaplotype ino	1
+fact	GametesGenerator::keyToHaplotype opaline	1
+fact	GametesGenerator::keyToHaplotype parblue	1
+fact	GeneticsCalculator::calcAutosomal 0.25	1
+fact	GeneticsCalculator::calculateOffspringV7 1e-9	1
+fact	GeneticsCalculator::chickLikelihood violet	2
+fact	GeneticsCalculator::convertToGenotypeArrayV7 cinnamon	5
+fact	GeneticsCalculator::convertToGenotypeArrayV7 d	2
+fact	GeneticsCalculator::convertToGenotypeArrayV7 dark	3
+fact	GeneticsCalculator::convertToGenotypeArrayV7 ino	5
+fact	GeneticsCalculator::convertToGenotypeArrayV7 opaline	5
+fact	GeneticsCalculator::convertToGenotypeArrayV7 parblue	3
+fact	GeneticsCalculator::displayPercent 0.05	1
+fact	GeneticsCalculator::displayPercent 1e-9	2
+fact	GeneticsCalculator::displayPercent 99.95	1
+fact	GeneticsCalculator::fillUnknownFromColour dark	1
+fact	GeneticsCalculator::fillUnknownFromColour violet	1
+fact	GeneticsCalculator::lookOf dark	3
+fact	GeneticsCalculator::offspringRecordTemplate dark	1
+fact	GeneticsCalculator::offspringRecordTemplate violet	1
+fact	GeneticsCalculator::phasePosterior 0.001	1
+fact	GeneticsCalculator::phasePosterior 1e-9	2
+fact	GeneticsCalculator::phenotypeToGenotype dark	3
+fact	GeneticsCalculator::phenotypeToGenotype violet	1
+fact	GeneticsCalculator::readRecord dark	3
+fact	GeneticsCalculator::readRecord violet	3
+fact	GeneticsCalculator::recordedPhaseWeights 1e-6	1
+fact	GeneticsCalculator::textFacts ino	1
+fact	GeneticsCalculator::violetStates violet	3
+fact	GenotypeEstimator::estimate cinnamon	1
+fact	GenotypeEstimator::estimate dark	2
+fact	GenotypeEstimator::estimate ino	1
+fact	KinPhases::genotype 1e-9	1
+fact	PairEvaluator::healthTraits parblue	2
+fact	PairEvaluator::inoColour parblue	1
+fact	PairEvaluator::judge ino	1
+fact	PairEvaluator::judge parblue	2
+fact	PathFinder::analyzeAutosomal1Requirements ++	1
+fact	PathFinder::analyzeAutosomal1Requirements +aq	1
+fact	PathFinder::analyzeAutosomal1Requirements +tq	1
+fact	PathFinder::analyzeAutosomal1Requirements D	1
+fact	PathFinder::analyzeAutosomal1Requirements DD	1
+fact	PathFinder::analyzeAutosomal1Requirements Dd	1
+fact	PathFinder::analyzeAutosomal1Requirements aq	1
+fact	PathFinder::analyzeAutosomal1Requirements aqaq	1
+fact	PathFinder::analyzeAutosomal1Requirements dark	2
+fact	PathFinder::analyzeAutosomal1Requirements dd	1
+fact	PathFinder::analyzeAutosomal1Requirements parblue	4
+fact	PathFinder::analyzeAutosomal1Requirements tq	1
+fact	PathFinder::analyzeAutosomal1Requirements tqaq	1
+fact	PathFinder::analyzeAutosomal1Requirements tqtq	1
+fact	PathFinder::analyzeZLinkedRequirements ++	3
+fact	PathFinder::analyzeZLinkedRequirements +cin	1
+fact	PathFinder::analyzeZLinkedRequirements +ino	1
+fact	PathFinder::analyzeZLinkedRequirements +op	1
+fact	PathFinder::analyzeZLinkedRequirements +pld	1
+fact	PathFinder::analyzeZLinkedRequirements cin	1
+fact	PathFinder::analyzeZLinkedRequirements cinW	1
+fact	PathFinder::analyzeZLinkedRequirements cincin	1
+fact	PathFinder::analyzeZLinkedRequirements cinnamon	2
+fact	PathFinder::analyzeZLinkedRequirements ino	4
+fact	PathFinder::analyzeZLinkedRequirements inoW	1
+fact	PathFinder::analyzeZLinkedRequirements inoino	1
+fact	PathFinder::analyzeZLinkedRequirements op	1
+fact	PathFinder::analyzeZLinkedRequirements opW	1
+fact	PathFinder::analyzeZLinkedRequirements opaline	2
+fact	PathFinder::analyzeZLinkedRequirements opop	1
+fact	PathFinder::analyzeZLinkedRequirements pld	1
+fact	PathFinder::analyzeZLinkedRequirements pldW	1
+fact	PathFinder::analyzeZLinkedRequirements pldpld	1
+fact	PathFinder::categorizeRequiredGenes ++	1
+fact	PathFinder::categorizeRequiredGenes +W	1
+fact	PathFinder::categorizeRequiredGenes dd	1
+fact	PathFinder::categorizeRequiredGenes vv	1
+fact	PathFinder::evaluateChains 1e-9	1
+fact	PathFinder::geneName pld	1
+fact	PathFinder::generateAutosomalStep green	2
+fact	PathFinder::generateDominantScenario DD	1
+fact	PathFinder::generateDominantScenario PiPi	1
+fact	PathFinder::generateDominantScenario VV	1
+fact	PathFinder::generateDominantScenario green	1
+fact	PathFinder::generateDominantScenario phph	1
+fact	PathFinder::generateRecessiveScenario green	1
+fact	PathFinder::generateSLRScenario green	1
+fact	PathFinder::generateSexLinkedStep green	1
+fact	PathFinder::generateSteps ++	1
+fact	PathFinder::generateSteps +W	1
+fact	PathFinder::generateSteps cinnamon	1
+fact	PathFinder::generateSteps dark	1
+fact	PathFinder::generateSteps dd	1
+fact	PathFinder::generateSteps dilute	1
+fact	PathFinder::generateSteps edged	1
+fact	PathFinder::generateSteps fallow_bronze	1
+fact	PathFinder::generateSteps fallow_pale	1
+fact	PathFinder::generateSteps green	2
+fact	PathFinder::generateSteps ino	1
+fact	PathFinder::generateSteps opaline	1
+fact	PathFinder::generateSteps orangeface	1
+fact	PathFinder::generateSteps pale_headed	1
+fact	PathFinder::generateSteps parblue	1
+fact	PathFinder::generateSteps pied_dom	1
+fact	PathFinder::generateSteps pied_rec	1
+fact	PathFinder::generateSteps violet	1
+fact	PathFinder::generateSteps vv	1
+fact	PathFinder::generateWarnings ino	1
+fact	PathFinder::generateWildTypeScenario green	2
+fact	PathFinder::getGeneAvailability ++	1
+fact	PathFinder::getGeneAvailability DD	1
+fact	PathFinder::getGeneAvailability Dd	1
+fact	PathFinder::getGeneAvailability dark	2
+fact	PathFinder::getGeneAvailability dd	1
+fact	PathFinder::getGeneAvailability ino	3
+fact	PathFinder::getGeneAvailability parblue	1
+fact	PathFinder::getGeneAvailability pld	1
+fact	PathFinder::getGeneAvailability seagreen	1
+fact	PathFinder::getGeneAvailability turquoise	1
+fact	PathFinder::getZLinkedRecombinationInfo cinnamon	2
+fact	PathFinder::getZLinkedRecombinationInfo ino	2
+fact	PathFinder::getZLinkedRecombinationInfo opaline	2
+fact	PathFinder::nameCarriers 1e-9	1
+fact	PathFinder::simulateChain 1e-12	1
+fact	PathFinder::targets dark	1
+fact	PathFinder::targets ino	2
+fact	PathFinder::targets parblue	1
+layer	birds.js → app.js deleteBird	1
+layer	birds.js → app.js getPhenotypeDisplay	2
+layer	birds.js → app.js recordsRead	5
+layer	birds.js → app.js refreshHealthSelectors	1
+layer	birds.js → app.js showToast	15
+layer	birds.js → app.js t	2
+layer	birds.js → app.js warnBroken	2
+layer	birds.js → family.js FamilyMap	9
+layer	birds.js → guardian.js PairJudge	3
+layer	birds.js → pedigree.js PedigreeGenerator	1
+layer	family.js → app.js ancestorMatches	1
+layer	family.js → app.js broodText	1
+layer	family.js → app.js carryBySex	1
+layer	family.js → app.js confirmAnswered	1
+layer	family.js → app.js confirmDiscard	1
+layer	family.js → app.js fileStamp	1
+layer	family.js → app.js fileWord	1
+layer	family.js → app.js focusKey	2
+layer	family.js → app.js focusModal	2
+layer	family.js → app.js getPhenotypeDisplay	1
+layer	family.js → app.js linkLabels	2
+layer	family.js → app.js lockInputs	1
+layer	family.js → app.js namesOf	1
+layer	family.js → app.js releaseModal	3
+layer	family.js → app.js restoreFocus	1
+layer	family.js → app.js saveFile	1
+layer	family.js → app.js showToast	37
+layer	family.js → app.js t	11
+layer	family.js → app.js trackInput	1
+layer	pedigree.js → app.js saveFile	1
+layer	pedigree.js → app.js showToast	1
+layer	planner.js → app.js namesOf	1
+layer	planner.js → app.js registerFirstButton	1
+layer	planner.js → app.js showTab	2
+layer	planner.js → app.js showToast	1
+layer	planner.js → app.js t	2
+layer	planner.js → family.js FamilyMap	2
+screen	app.js 'birdBirthDate').value	1
+screen	app.js 'birdCode').value	1
+screen	app.js 'birdDam').value	1
+screen	app.js 'birdInbreedingGen').value	1
+screen	app.js 'birdLineage').value	1
+screen	app.js 'birdName').value	1
+screen	app.js 'birdNotes').value	1
+screen	app.js 'birdSex').value	3
+screen	app.js 'birdSex')?.value	1
+screen	app.js 'birdSire').value	1
+screen	app.js 'birdStatus').value	1
+screen	app.js 'healthCheckResult')?.innerHTML	1
+screen	app.js 'healthDam').value	2
+screen	app.js 'healthSire').value	2
+screen	app.js 'inferenceResult')?.innerHTML	1
+screen	app.js 'label').textContent	1
+screen	app.js 'plannerResult')?.innerHTML	1
+screen	app.js ).value	1
+screen	app.js )?.value	1
+screen	app.js action.value	1
+screen	app.js btn.dataset.offspring	1
+screen	app.js button.dataset.act	1
+screen	app.js c.key)?.value	1
+screen	app.js card.dataset.tab	1
+screen	app.js checked')?.value	1
+screen	app.js classList.contains('active')	2
+screen	app.js classList.contains('tab-content')	3
+screen	app.js classList.contains(c)	1
+screen	app.js document.activeElement.dataset.group	1
+screen	app.js e.target.dataset.tab	1
+screen	app.js el.dataset.act	2
+screen	app.js el.dataset.bird	6
+screen	app.js el.dataset.id	1
+screen	app.js el.dataset.kept	1
+screen	app.js el.dataset.locus	1
+screen	app.js el.dataset.shown	2
+screen	app.js el.textContent	2
+screen	app.js el.value	13
+screen	app.js el?.value	1
+screen	app.js goal.value	1
+screen	app.js id)?.value	3
+screen	app.js id]').dataset.id	1
+screen	app.js lineageSelect.value	1
+screen	app.js o.value	7
+screen	app.js place.dataset.position	1
+screen	app.js plan.dataset.target	1
+screen	app.js sel.dataset.group	2
+screen	app.js sel.value	1
+screen	app.js select.value	1
+screen	app.js this.dataset.locus	1
+screen	app.js toast.textContent	1
+screen	family.js "bird_sex"]')?.value	1
+screen	family.js 'bird_sex'].value	1
+screen	family.js 'label').textContent	1
+screen	family.js c.value	2
+screen	family.js classList.contains('active')	1
+screen	family.js classList.contains('child-target-btn')	2
+screen	family.js container.dataset.sex	1
+screen	family.js el.value	2
+screen	family.js i.value	1
+screen	family.js modal.dataset.position	1
+screen	family.js o.value	2
+screen	family.js opt.value	2
+screen	family.js shown.innerHTML	1
+screen	family.js this.dataset.bird	1
+screen	family.js this.value	1
+screen	index.php 'f_db_genotype').value	1
+screen	index.php 'f_db_select').value	3
+screen	index.php 'resultParents')?.textContent	1
+screen	index.php ).value	3
+screen	index.php )?.value	1
+screen	index.php e.target.value	1
+screen	index.php fromdbRadio.checked	1
+screen	index.php genoEl.value	2
+screen	index.php input.value	2
+screen	index.php r.value	1
+screen	index.php search.value	1
+screen	index.php select.value	2
+screen	index.php this.value	1
+screen	planner.js 'plannerTarget')?.value	1
+screen	planner.js targetSelect.value	2
+state	app.js calcPhasesAsked	1
+state	app.js calcPhasesMoved	1
+state	app.js checkCalcResult	1
+state	app.js currentEditBirdId	1
+state	app.js currentPedigreeBirdId	1
+state	app.js derivedLoci	1
+state	app.js editedVersion	1
+state	app.js formAtOpen	1
+state	app.js formOpened	1
+state	app.js formSex	1
+state	app.js healthAsked	1
+state	app.js initialTab	1
+state	app.js kinshipAsked	1
+state	app.js labelSeq	1
+state	app.js pedigreeFor	1
+state	app.js phaseAsk	1
+state	app.js phaseChosen	1
+state	app.js phaseStored	1
+state	app.js recordedPedigree	1
+state	app.js releaseSave	1
+state	app.js resultsFor	1
+state	app.js savingBird	1
+state	app.js selectorsWait	1
+state	app.js setAside	1
+state	app.js shownPedigree	1
+state	app.js shownUrl	1
+state	birds.js _again	1
+state	birds.js _asking	1
+state	birds.js _blind	1
+state	birds.js _failed	1
+state	birds.js _initialized	1
+state	birds.js _later	1
+state	birds.js _listeners	1
+state	birds.js _modeListeners	1
+state	birds.js _redraw	1
+state	birds.js _redrawLater	1
+state	birds.js _unkept	1
+state	birds.js _unknownWords	1
+state	birds.js _views	1
+state	birds.js _wanted	1
+state	birds.js brokenKeys	1
+state	family.js _ancestorsOpen	1
+state	family.js _conflictTexts	1
+state	family.js _held	1
+state	family.js _kept	1
+state	family.js _openedAt	1
+state	family.js _own	1
+state	family.js data	1
+state	family.js readOnly	1
+state	family.js targetPosition	1
+state	genodata.js waitingJobs	1
+state	planner.js planUnderWay	1
+state	planner.js plannerAsked	1
+store	app.js sessionStorage LANG_CARRY	1
+store	app.js sessionStorage key	1
+store	birds.js localStorage 'familyMaps'	1
+store	birds.js localStorage 'genoforge_probe'	2
+store	birds.js localStorage key	1
+store	birds.js localStorage name	1
+store	birds.js localStorage this.BUILD_KEY	1
+store	birds.js localStorage this.MODE_KEY	1
+store	birds.js localStorage this.STORAGE_KEY	1
+store	birds.js sessionStorage this.MODE_KEY	2
+store	family.js localStorage key	1
+store	family.js localStorage this.WORK_KEY	1
+store	family.js sessionStorage 'genoforge_window'	3
+store	family.js sessionStorage this.WORK_KEY	2

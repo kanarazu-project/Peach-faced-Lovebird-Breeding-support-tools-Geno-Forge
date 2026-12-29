@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# 正本の値をわざと別の値へずらし、ついてこない所（値の写し）を見つける。写しの書き方（0.03・3 / 100・1 - 0.97）によらない。
+#   1. 作業木の写しで、genetics.php の組換え率4つと、独立検算（ref-check）が自前で持つ率を、同じ別の値にする。
+#      写しが無ければ全部の照合が合う。合わなくてよいのは、本の計算例（本の数字は動かない）と件数の固定だけで、それ以外の食い違いは NG
+#   2. 11言語の画面の文に、ずらす前の率（%）が残っていないこと
+# 見えないもの: 計算でも文でも通らない所、組換え率のほかの事実。それは ssot-structure（定数の外の事実の数）が受け持つ。
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+for c in php python3; do command -v $c >/dev/null 2>&1 || { echo "NG   ssot-shift: $c が無い"; exit 1; }; done
+exec python3 -I - "$root" <<'PY'
+import os, re, shutil, subprocess, sys, tempfile
+root = sys.argv[1]
+SHIFT = {'cinnamon-ino': ('0.03', '0.07'), 'ino-opaline': ('0.30', '0.26'), 'cinnamon-opaline': ('0.33', '0.31'), 'dark-parblue': ('0.14', '0.21')}
+BOOK = ('3点交雑: 対ごとの組換え率が出典の値', '出典の計算例: ', '件数の固定: ')   # ずらせば合わなくなって正しいもの。1つ残らず合わなくなることも確かめる（ずらせていない空振りを防ぐ）
+def fail(why): print('NG   ssot-shift: ' + why); sys.exit(1)
+with tempfile.TemporaryDirectory() as tmp:
+    files = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=root, capture_output=True, text=True).stdout.split('\n')
+    for f in files:
+        if f and os.path.isfile(os.path.join(root, f)) and not f.startswith('docs/'):
+            os.makedirs(os.path.dirname(os.path.join(tmp, f)) or tmp, exist_ok=True); shutil.copy2(os.path.join(root, f), os.path.join(tmp, f))
+    def put(path, pairs):
+        p = os.path.join(tmp, path); text = open(p, encoding='utf-8').read()
+        for a, b in pairs:
+            if text.count(a) != 1: fail(f'{path} の「{a}」が1か所でない（{text.count(a)} か所）。ずらす場所が変わったら、この検査も直せ')
+            text = text.replace(a, b)
+        open(p, 'w', encoding='utf-8').write(text)
+    put('genetics.php', [(f"'{k}' => {a},", f"'{k}' => {b},") for k, (a, b) in SHIFT.items()])
+    put('scripts/ref-check', [('[0.03, 0.30])', '[0.07, 0.26])'), ('[0.14])', '[0.21])'), ("{'Z_linked': 0.33}", "{'Z_linked': 0.31}")])
+    probe = r'''error_reporting(E_ERROR); require "genetics.php"; require "lang.php"; require "readme_lang.php"; $n = 0;
+        foreach ([$translations, README_LANG] as $set) foreach ($set as $lang => $words) { $facts = GeneticsCalculator::textFacts($lang);
+            foreach ($words as $k => $v) if (is_string($v)) { $n++; if (preg_match("/(?<![\d.])(?:3|30|33|14|1\.5|0?\.03|0?\.30?|0?\.33|0?\.14)\s*%|(?<![\d.])0\.(?:03|30|33|14)(?!\d)/u", strtr($v, $facts), $m)) echo "$lang $k $m[0]\n"; } }
+        echo "n=$n\n";'''
+    text = subprocess.run(['php', '-r', probe], cwd=tmp, capture_output=True, text=True)
+    m = re.search(r'n=(\d+)\n$', text.stdout)
+    if not m or int(m.group(1)) < 5000: fail('画面の文を読めていない: ' + (text.stdout + text.stderr)[-300:])
+    stale = text.stdout.split('\n')[:-2]
+    if stale: fail(f'正本の率を変えても、前の率のままの文が {len(stale)} 個: ' + ' / '.join(stale[:8]))
+    run = subprocess.run(['bash', 'scripts/ref-check', '--quick'], cwd=tmp, capture_output=True, text=True).stdout
+    names = re.findall(r'^NG   ref-check: (.+?): 不一致 \d+ 件（照合の名前ごとの要約）$', run, re.M)
+    total = re.search(r'^(?:NG|OK)   ref-check: (\d+) 件の照合', run, re.M)
+    if not total or int(total.group(1)) < 100000: fail('独立検算が最後まで走っていない: ' + run[-400:])
+    copies = [n for n in names if not n.startswith(BOOK)]
+    if copies: fail('正本の率を変えても、ついてこない計算がある（率の写し）: ' + ' / '.join(copies[:8]))
+    if not all(any(n.startswith(b) for n in names) for b in BOOK): fail('本の計算例が、率をずらしても合ったまま。ずらせていない')
+print(f'OK   ssot-shift: 組換え率4つを別の値にずらすと、独立検算 {total.group(1)} 件と画面の文 {m.group(1)} 個が全部ついてくる（率の写しは無い）')
+PY

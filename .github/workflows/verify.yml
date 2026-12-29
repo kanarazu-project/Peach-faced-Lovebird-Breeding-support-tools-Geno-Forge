@@ -22,6 +22,8 @@ jobs:
       BROWSER_TEST_REQUIRED: "1"
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # ssot-structure が、台帳がこれまでのどの版よりも増えていないことを確かめる
       - name: Tool versions
         run: |
           php -v
