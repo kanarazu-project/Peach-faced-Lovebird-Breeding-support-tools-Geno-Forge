@@ -170,25 +170,25 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 32,552 lines)
+### File List (18 files, 33,113 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,552 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,832 | Genetics calculation engine (SSOT) |
 | style.css | 2,920 | All styles |
-| debug_test.php | 6,587 | Debug test suite |
-| index.php | 1,872 | Main UI + JS constant injection |
-| birds.js | 2,547 | Bird DB + 72 demo specimens |
+| debug_test.php | 6,722 | Debug test suite |
+| index.php | 1,899 | Main UI + JS constant injection |
+| birds.js | 2,594 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,737 | PathFinder i18n (11 languages) |
-| planner.js | 540 | Breeding planner + linkage evaluation |
+| planner.js | 541 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
-| family.js | 1,624 | Family tree UI + Auto Populate |
+| family.js | 1,638 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,623 | Main application logic |
+| app.js | 1,660 | Main application logic |
 | pedigree.js | 448 | Pedigree chart rendering |
-| guardian.js | 165 | Asks the server about a pair and words the answer |
+| guardian.js | 181 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
-| infer.php | 233 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 237 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 23 | App version (single source) |
 | lang.php | 237 | Base i18n (11 languages) |
 | genodata.js | 173 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
@@ -588,7 +588,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 211 (PHP 188 + JS 23) |
+| Total Tests | 217 (PHP 194 + JS 23) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

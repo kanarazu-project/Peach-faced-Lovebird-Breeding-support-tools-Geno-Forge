@@ -53,14 +53,14 @@ const BreedingPlanner = {
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
             const unsure = PairJudge.unsureText({ ifUnknown: p.ifUnknown.map(x => ({ ...x, ...PairJudge._text(x) })) });   // 「不明」の座位しだいで当てはまる注意
-            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, canBreed: h.canBreed,
+            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, unrecorded: !!p.unrecorded, parentUnknown: !!p.parentUnknown, canBreed: h.canBreed,
                 cautions: unsure ? [...cautions, unsure] : cautions, assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
                 recommendation: p.carries ? this._carryText(male, female, p) + this._basisText(p) : this._recommendation(p, h.canBreed, cautions.length > 0 || !!unsure) };
         };
         const targetName = this.getColorName(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
-            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, unsexed, familyMapData: null, generations: [], onlyRelated: answer.onlyRelated,
+            targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded.map(n => byNumber.get(n)).filter(Boolean), sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, unsexed, familyMapData: null, generations: [], onlyRelated: answer.onlyRelated,
             totalGenerations: answer.oneGeneration ? 1 : answer.finalStop === 'later' ? 3 : 2,
             analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
@@ -109,7 +109,7 @@ const BreedingPlanner = {
         const possible = '✓ ' + uiText('bp_possible');
         // 健康評価で注意の付く組・血縁の記録が無い組・仮定で数えた組を「最適」とは言わない
         const text = !canBreed ? '🚫 ' + uiText('risk_critical')
-            : p.probability >= 0.5 && !cautioned && !p.unrecorded && !p.entered.length && !p.assumed.length && !p.averaged.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
+            : p.probability >= 0.5 && !cautioned && !p.parentUnknown && !p.entered.length && !p.assumed.length && !p.averaged.length ? '🌟 ' + uiText('bp_optimal_pair') : possible;
         return text + this._basisText(p);
     },
 
@@ -434,11 +434,11 @@ async function drawPlan() {
                     if (p.male && p.female) {
                         const icPercent = p.inbreedingCoef == null ? '—' : (p.inbreedingCoef * 100).toFixed(2) + '%';
                         // インラインスタイルでIC値の色を設定（CSSクラスに依存しない）
-                        const icColor = p.inbreedingCoef == null ? '#a5b0bb' : p.inbreedingCoef >= GenoData.health().inbreeding.high ? '#ff8a80' : (p.inbreedingCoef >= GenoData.health().inbreeding.moderate ? '#ffb74d' : p.unrecorded ? '#a5b0bb' : '#7ee2a8');   // 緑は、血縁の記録がある組だけ
+                        const icColor = p.inbreedingCoef == null ? '#a5b0bb' : p.inbreedingCoef >= GenoData.health().inbreeding.high ? '#ff8a80' : (p.inbreedingCoef >= GenoData.health().inbreeding.moderate ? '#ffb74d' : p.unrecorded || p.parentUnknown ? '#a5b0bb' : '#7ee2a8');   // 緑は、血縁の記録がある組だけ
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
                         html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))} × ♀${escapeHtml(p.female.isPlanned ? p.female.name : birdTag(p.female))}</div>`;
-                        const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}${p.unrecorded ? ` (${uiText('pair_unrecorded')})` : ''}`;
+                        const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}${p.unrecorded || p.parentUnknown ? ` (${uiText('pair_unrecorded')})` : ''}`;
                         html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${uiText('bp_probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: #d5dbe2 !important;">${escapeHtml(p.recommendation)}</div>`;
@@ -463,6 +463,7 @@ async function drawPlan() {
     if (multiGenPlan.away) html += `<p id="planAway" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_away', { n: multiGenPlan.away }))}</p>`;
     if (multiGenPlan.unsexed) html += `<p id="planUnsexed" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_unsexed', { n: multiGenPlan.unsexed }))}</p>`;
     if (multiGenPlan.unrecorded) html += `<p id="planUnrecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.plan_unrecorded)}</p>`;
+    if (multiGenPlan.halfRecorded.length && !multiGenPlan.sharedParents) html += `<p id="planHalfRecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.health_partly.replace('{names}', () => namesOf(multiGenPlan.halfRecorded)))}</p>`;
     if (multiGenPlan.sharedParents) html += `<p id="planSharedParent" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_parent_unknown)}</p>`;
     if (multiGenPlan.ancestorF != null) html += `<p id="planSharedAncestor" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.shared_ancestor_unknown.replace('{f}', (multiGenPlan.ancestorF * 100).toFixed(2)))}</p>`;
     if (finalPairs.some(p => p.percent != null)) html += `<p style="font-size:.85rem;color:var(--text-muted);">${escapeHtml(T.plan_share_note)}</p>`;

@@ -1373,7 +1373,7 @@ const BirdDB = {
         const observed = record.observed && Object.keys(record.observed).length ? record.observed
             : typeof record.phenotype === 'string' ? { baseColor: LABEL_TO_KEY[record.phenotype] || record.phenotype } : record.phenotype || {};
         // colourName: 記録に書かれた羽色の名前（独自の名前のことがある）。一覧・血統書と同じ名前を家系図にも出す
-        return { colourName: typeof record.phenotype === 'string' ? record.phenotype : '', id: record.id, dbId: record.id, dbUpdated: record.updatedAt || '', name: record.name || '', sex: record.sex, phenotype: observed, genotype: record.genotype || {}, inbreedingGen: record.inbreedingGen || 0, fromDB: true };
+        return { colourName: typeof record.phenotype === 'string' ? record.phenotype : '', id: record.id, dbId: record.id, dbUpdated: record.updatedAt || '', name: record.name || '', sex: record.sex, phenotype: observed, genotype: record.genotype || {}, inbreedingGen: record.inbreedingGen || 0, pedigree: record.pedigree || {}, fromDB: true };
     },
 
     /**
@@ -1786,6 +1786,34 @@ const BirdDB = {
     /** 血縁と、同じ系統の続けがけの世代数を数えるためだけに要る、登録から消した個体（控えに血統が残っているもの） */
     leftBirds() { return Object.values(this.load()?.gone || {}).filter(g => g && g.pedigree && !this.getBird(g.id)).map(g => ({ genotype: {}, observed: {}, inbreedingGen: 0, ...g, away: true })); },
 
+    /**
+     * 相（連鎖する座位の並べ方）の推定に使う、近い親子の記録 { id, birds }。親子のつながりで5つ先まで（親・子・兄弟姉妹・相手と、その親子）。登録から消した個体の控えも入れる。
+     * bird は、登録画面で直している途中の記録でもよい（番号が無ければ、その場かぎりの番号を付ける）。送るのは、その場かぎりの番号・性別・羽色・遺伝子型・父母だけ
+     */
+    kinOf(bird) {
+        return this.withSnapshot(() => {
+            const { of, ancestor } = PairJudge.numbering(), self = { ...bird, id: bird.id || PairJudge.PLACE + 'new' };
+            const up = b => ['sire', 'dam'].map(side => ancestor(b.pedigree?.[side] || b[side]?.id, side)), records = new Map(), young = new Map();
+            [self, ...[...this.getAllBirds(), ...this.leftBirds()].filter(b => b.id !== self.id)].forEach(b => {
+                const n = of(b.id), parents = up(b);
+                records.set(n, { id: n, sex: b.sex, observed: { baseColor: b.observed?.baseColor, darkness: b.observed?.darkness }, genotype: b.genotype || {}, pedigree: { sire: parents[0], dam: parents[1] } });
+                parents.filter(Boolean).forEach(p => young.set(p, [...(young.get(p) || []), n]));
+            });
+            const id = of(self.id), near = new Set([id]);
+            for (let step = 0, edge = [id]; step < 5 && edge.length; step++) {
+                edge = edge.flatMap(n => [...Object.values(records.get(n)?.pedigree || {}), ...(young.get(n) || [])]).filter(n => n && !near.has(n) && near.add(n));
+            }
+            return { id, birds: [...near].map(n => records.get(n)).filter(Boolean) };
+        });
+    },
+
+    /** 交配計算に使う遺伝子型。並べ方が決まっていない組は、登録の親子の記録から求めた並べ方（確率）が入る（genetics.php の KinPhases）。つながらないときは例外 */
+    async phasedGenotype(bird) {
+        const answer = await askServer(JSON.stringify({ action: 'phases', ...this.kinOf(bird) }));
+        if (!answer.success) throw new Error(answer.error || 'phases');
+        return answer.genotype;
+    },
+
     /** 個体のいまの状態。'' は繁殖に使える。ほかは、繁殖計画の候補から外す（血統・一覧には残る） */
     STATUSES: ['', 'resting', 'moved', 'dead'],
     isAway(bird) { return !!bird?.status && this.STATUSES.includes(bird.status); },
@@ -1810,7 +1838,7 @@ const BirdDB = {
         // 登録から消した個体と同じ鳥だと利用者が答えたとき（relink）は、その番号で登録し、子孫の記録とのつながりを戻す
         const newBird = this._newRecord(bird, bird.relink || this.generateId());
         data.birds.push(newBird);
-        if (bird.relink && data.gone) delete data.gone[newBird.id];
+        if (bird.relink && data.gone) { this._takeOver(newBird, data.gone[newBird.id]); delete data.gone[newBird.id]; }
         this._applyLinks(data, bird.links, newBird.id);
         return this.save(data) ? this.getBird(newBird.id) : null;
     },
@@ -1918,8 +1946,27 @@ const BirdDB = {
                 if (turned) b.updatedAt = now;
             });
             Object.values(data.gone || {}).forEach(g => { if (g) turn(g.pedigree); });
-            if (!texts && data.gone) delete data.gone[gone];
+            if (!texts && data.gone) { this._takeOver(data.birds.find(b => b.id === id), data.gone[gone]); delete data.gone[gone]; }
         });
+    },
+
+    /**
+     * 登録から消した個体と「同じ鳥」だと答えた: 新しい記録で空いている祖先の欄と近親の世代数を、控えから引き継ぐ。書いてある欄は、いま書いたほうが正しい
+     * （以前は控えを捨てていて、親の欄を空けたまま登録し直すと、全兄弟の組が「血縁なし・安全」になった）
+     */
+    _takeOver(bird, gone) {
+        if (!bird || !gone) return;
+        const kept = [], from = gone.pedigree || {}, now = bird.pedigree = { ...this.createEmptyPedigree(), ...(bird.pedigree || {}) };
+        Object.keys(now).sort((a, b) => a.split('_').length - b.split('_').length).forEach(k => {
+            const child = k.replace(/(^|_)(sire|dam)$/, '');   // この祖先の子の位置。別の個体に替わっていれば、その先は別の血統
+            if (now[k] || !from[k] || from[k] === bird.id || (child && now[child] !== from[child])) return;
+            now[k] = from[k];
+            const known = this.getBird(from[k]) || this.keptRef(from[k]);
+            if (k === 'sire' || k === 'dam') bird[k] = { id: from[k], name: known?.name || '', code: known?.code || '' };
+            kept.push(`${this.positionName(k)}: ${known ? birdTag(known) : from[k]}`);
+        });
+        if (!bird.inbreedingGen && gone.inbreedingGen) { bird.inbreedingGen = gone.inbreedingGen; kept.push(`${uiText('inbreeding_gen')}: ${gone.inbreedingGen}`); }
+        if (kept.length && typeof showToast === 'function') showToast(uiText('relink_kept').replace('{items}', () => kept.join(' / ')), 'info');
     },
 
     /** 登録済みの個体に、「同じ鳥」と答えた祖先をまとめてつなぐ（読み込みのあと）。pairs は [個体の番号, links の1つ] */

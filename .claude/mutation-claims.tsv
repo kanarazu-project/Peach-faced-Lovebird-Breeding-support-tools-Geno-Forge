@@ -181,3 +181,6 @@ C18	php-test: PairEvaluator: runs that cross a generation boundary, and loci nob
 C17	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too	健康の規則で外した組の数を、繁殖計画で言わない
 C6	php-test: Phase posterior: what a look rules out, and a mate nobody recorded, worked out by hand	相の推定: 相手の既知の座位を照合に使わない
 C19	php-test: Test breeding: dark is judged alone only when violet is ruled out, whatever the colour of the bird	試し交配の助言で、ダークグリーンに見える個体にも座位ごとの助言を出す（グリーン系の子では決まらないこと・2世代目を言わない）
+C6	php-test: Linkage phase: a dark green chick is read as dark or violet, together with its parents' violet (worked out by hand)	相の推定で、ダークグリーンの子の読み方をまとめて、ダークはどれでもとする（後退した版）
+C6	php-test: KinPhases: the phase of a bird from every kin record equals counting all arrangements of the whole family	相の推定で、兄弟姉妹の証拠を使わない
+C6	php-test: KinPhases: the answer follows the records	記録された相の確率を、親子から求めたもののように使う

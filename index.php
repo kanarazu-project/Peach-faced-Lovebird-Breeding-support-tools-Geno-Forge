@@ -1340,7 +1340,7 @@ $mEd = genotypeInput('m_ed', 'edged', 'female');
 $mOf = genotypeInput('m_of', 'orangeface', 'female');
 $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                 ?>
-                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility();"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
+                <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
 
                     
                     <!-- ♂ Father -->
@@ -1487,8 +1487,23 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     }
                 }
                 
+                /** 相の決まっていない親: 登録の親子の記録から求めた並べ方を、送る遺伝子型に入れる。答えを待っている間は、計算を送らない */
+                const phaseWait = {};
+                function askPhases(prefix, bird, genoEl) {
+                    const was = genoEl.value, ask = phaseWait[prefix] = BirdDB.phasedGenotype(bird).then(async g => {
+                        if (prefix === 'f') await BirdDB.views([{ ...bird, genotype: g }]);   // 相の欄を出すかどうかを、送る前に決められるように
+                        if (phaseWait[prefix] !== ask) return true;
+                        if (genoEl.value === was) genoEl.value = JSON.stringify(g);
+                        delete phaseWait[prefix];
+                        if (prefix === 'f') updatePhaseUI();
+                        return true;
+                    }, () => { if (phaseWait[prefix] === ask) delete phaseWait[prefix]; return false; });
+                    return ask;
+                }
+
                 /** 計算の前: DB から選ぶ親は、選んであることを確かめ、いまの記録を送る（選んだあとに編集した内容も入る） */
-                function prepareFeasibility() {
+                function prepareFeasibility(form) {
+                    if (form._phased) return true;
                     for (const parent of ['f', 'm']) {
                         if (document.querySelector(`input[name="${parent}_mode"]:checked`).value !== 'fromdb') continue;
                         const select = document.getElementById(`${parent}_db_select`);
@@ -1500,7 +1515,15 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                             return false;
                         }
                     }
-                    return true;
+                    const asked = Object.values(phaseWait);
+                    if (!asked.length) return true;
+                    // 相を聞き終えてから送る。聞けなければ送らない（並べ方を平均した答えを、記録から求めた答えのように出さない）
+                    Promise.all(asked).then(ok => {
+                        if (!ok.every(Boolean)) { showToast(T.server_unreachable, 'error'); return; }
+                        form._phased = true;
+                        try { form.requestSubmit(); } finally { form._phased = false; }
+                    });
+                    return false;
                 }
 
                 /** 登録した個体の一覧。選んであった個体は選んだままにする（最初の1回は、計算に使った個体） */
@@ -1562,6 +1585,7 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     if (prefix === 'f') {
                         updatePhaseUI();
                     }
+                    askPhases(prefix, bird, genoEl);
 
                     // DBから選択モードに自動切り替え（既にfromdbでなければ）
                     const fromdbRadio = document.querySelector(`input[name="${prefix}_mode"][value="fromdb"]`);
@@ -1589,7 +1613,10 @@ $mPh = genotypeInput('m_ph', 'pale_headed', 'female');
                     let father = null;   // 相の分からない父の目印。相の欄が要らなければ null
                     if (mode === 'fromdb') {
                         const bird = typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
-                        if (bird && BirdDB.view(bird, updatePhaseUI)?.phaseOpen.includes('Z_linked')) father = bird.id + '|' + (bird.updatedAt || '');
+                        // 記録から並べ方が1つに決まった父は、選ぶ欄を出さない（askPhases の答えが入った遺伝子型で見る）
+                        let sent = null;
+                        try { sent = JSON.parse(document.getElementById('f_db_genotype').value); } catch (e) { /* まだ入れていない */ }
+                        if (bird && !phaseWait.f && sent && BirdDB.view({ ...bird, genotype: sent }, updatePhaseUI)?.phaseOpen.includes('Z_linked')) father = bird.id + '|' + (bird.updatedAt || '');
                     } else if (mode === 'genotype' && typeof GenoData !== 'undefined') {
                         const het = GenoData.linkageLoci('Z_linked').map(locus => {
                             const el = document.querySelector(`#f_genotype_inputs select[name="f_${locus}"]`);

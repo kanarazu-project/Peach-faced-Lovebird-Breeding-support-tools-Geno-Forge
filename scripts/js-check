@@ -500,7 +500,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   bird('son', 'male', 'gg', 'w1'); bird('dau', 'female', 'gg', 'w1'); bird('half', 'female', 'gg', 'w2');
   bird('gson', 'male', 'son', 'w3'); bird('gdau', 'female', 'son', 'w3'); bird('ggdau', 'female', 'x1', 'gdau'); bird('cous', 'female', 'x2', 'dau');
   // 画面と同じ道筋（PairJudge が祖先の記録を集めて聞く）で判定する
-  const keep = [ctx.$B.getBird, ctx.$B.withSnapshot]; ctx.$B.getBird = id => db[id] || null; ctx.$B.withSnapshot = fn => fn();
+  const keep = [ctx.$B.getBird, ctx.$B.withSnapshot, ctx.$B.getAllBirds]; ctx.$B.getAllBirds = () => Object.values(db); ctx.$B.getBird = id => db[id] || null; ctx.$B.withSnapshot = fn => fn();
   const judge = async (a, b, mode) => (await ctx.$J.ask(a, b, mode)), verdict = ({ validation: v }) => { check(v.allowed ? !v.reason : !!v.reason, `交配の判定の文: ${JSON.stringify(v)}`); return v.allowed ? (v.warning ? 'warning' : 'ok') : v.type; };
   const pairs2 = [['父 × 娘', 'gg', 'dau', 'absolute', 'absolute'], ['息子 × 母', 'son', 'w1', 'absolute', 'absolute'], ['全兄妹', 'son', 'dau', 'absolute', 'absolute'],
     ['祖父 × 孫', 'gg', 'gdau', 'warning', 'ethics'], ['孫 × 祖母', 'gson', 'w1', 'warning', 'ethics'], ['半兄妹', 'son', 'half', 'warning', 'ethics'], ['おじ × 姪', 'son', 'cous', 'warning', 'ethics'],
@@ -517,7 +517,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   // 手で入力した個体（ID なし）は、同じ個体とも血縁とも言わない
   { const j = await judge({ sex: 'male' }, { sex: 'female' }, 'plan'); check(verdict(j) === 'ok' && j.f === 0, `交配の判定: ID の無い2羽に ${JSON.stringify(j.validation)}`); }
   check(verdict(await judge(db.x1, { ...db.x1, sex: 'female' }, 'fact')) === 'fact' && verdict(await judge(db.w1, db.w2, 'fact')) === 'fact' && verdict(await judge(db.x1, db.x2, 'fact')) === 'fact', '交配の判定: 同じ個体・同じ性別の組を止めない');
-  [ctx.$B.getBird, ctx.$B.withSnapshot] = keep;
+  [ctx.$B.getBird, ctx.$B.withSnapshot, ctx.$B.getAllBirds] = keep;
   // (e) 計画の最終世代: まだ居ない子どうしの近交係数が、表の方法（2羽の子の行を血縁行列に足す）と一致する。表示・並べ替え・警告が同じ値を使う
   {
     const P = ctx.$P, B = ctx.$B, G = ctx.$G, seen = {}, keepAll = B.getAllBirds;

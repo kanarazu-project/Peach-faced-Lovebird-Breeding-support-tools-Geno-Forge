@@ -77,6 +77,15 @@ try {
             $result = $check($input);
         }
 
+        // broods: 同じ父母の子たち [{sire, dam, children}]。答えは同じ順で、1羽ずつの確かめでは言えない、合わない座位
+        if (isset($input['broods'])) {
+            if (!is_array($input['broods']) || count($input['broods']) > AgapornisLoci::MAX_OFFSPRING) throw new InvalidArgumentException('too many broods');
+            $result['broods'] = array_map(function ($b) use ($estimator, $bird): array {
+                if (!is_array($b) || !isset($b['sire'], $b['dam']) || !is_array($b['children'] ?? null) || count($b['children']) > AgapornisLoci::MAX_OFFSPRING) throw new InvalidArgumentException('sire, dam and children are required');
+                return $estimator->checkBroodConsistency($bird($b['sire']), $bird($b['dam']), array_map($bird, $b['children']));
+            }, array_values($input['broods']));
+        }
+
         $result['success'] = true;
         echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         exit;
@@ -84,30 +93,25 @@ try {
 
     // =========================================
     // 登録画面の入力 API (action: form): 羽色と遺伝子型の照合・相の並べ方・相の推定。計算は BirdForm
-    // 入力: items（[{sex, known, unknown, colour, choices, stored, sire, dam, children: [{bird, mate, mateKey}]}]。mateKey はこの問い合わせの中だけの相手の番号（同じ1羽との子に同じ番号）。CSV は多数、登録画面は1件）
+    // 入力: items（[{sex, known, unknown, colour, choices, stored, id, birds}]。birds は、この個体（id）と近い親子の記録（番号はこの問い合わせの中だけのもの）。CSV は多数、登録画面は1件）
     // =========================================
     if ($action === 'form') {
-        $rec = function ($b): ?array {
-            if (!is_array($b)) return null;
-            return [
-                'sex' => is_string($b['sex'] ?? null) ? $b['sex'] : '',
-                'phenotype' => AgapornisLoci::observedInput($b['observed'] ?? null),
-                'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
-            ];
-        };
         $list = fn($v): array => is_array($v) ? $v : [];
         $items = [];
         foreach ($list($input['items'] ?? null) as $in) {
             $in = $list($in);
-            $children = [];
-            foreach ($list($in['children'] ?? null) as $c) {
-                if (is_array($c) && ($cb = $rec($c['bird'] ?? null)) !== null) $children[] = ['bird' => $cb, 'mate' => $rec($c['mate'] ?? null),
-                    'mateKey' => is_scalar($c['mateKey'] ?? null) ? $c['mateKey'] : null];
-            }
-            $items[] = (new BirdForm($in))->answer($list($in['choices'] ?? null), $list($in['stored'] ?? null),
-                ['sire' => $rec($in['sire'] ?? null), 'dam' => $rec($in['dam'] ?? null), 'children' => $children]);
+            $items[] = (new BirdForm($in))->answer($list($in['choices'] ?? null), $list($in['stored'] ?? null), (new KinPhases($list($in['birds'] ?? null)))->around($in['id'] ?? null));
         }
         echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // =========================================
+    // 相の推定 API (action: phases): 登録した個体の、連鎖する座位の並べ方を親子の記録から求めて入れた遺伝子型。計算は KinPhases
+    // 入力: id（その個体の番号）、birds（その個体と、近い親子の記録）
+    // =========================================
+    if ($action === 'phases') {
+        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject((new KinPhases(is_array($input['birds'] ?? null) ? $input['birds'] : []))->genotype($input['id'] ?? null))], JSON_UNESCAPED_UNICODE);
         exit;
     }
 

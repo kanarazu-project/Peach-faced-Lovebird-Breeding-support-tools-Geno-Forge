@@ -84,8 +84,17 @@ const PairJudge = {
     async ask(sire, dam, mode = 'plan', around = []) {
         const answer = await askServer(JSON.stringify(this.request(sire, dam, mode, around)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
-        return { f: answer.f, unrecorded: answer.unrecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this._health(answer.health),
+        return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this._health(answer.health),
             ifUnknown: (answer.ifUnknown || []).map(x => ({ ...x, ...this._text(x) })) };
+    },
+
+    /** 近交係数が拠っている仮定の断り [{id, text}]。組の評価を出すどの画面も、これを出す（以前は画面ごとに書いていて、配合結果は親が不明でも黙っていた） */
+    kinshipNotes({ unrecorded, halfRecorded, sharedParents, ancestorF }, sire, dam) {
+        const names = sides => () => sides.map(s => (s === 'sire' ? '♂ ' + (sire.name || uiText('sire')) : '♀ ' + (dam.name || uiText('dam')))).join(', ');
+        return [unrecorded.length && { id: 'Unrecorded', text: uiText('health_unrecorded').replace('{names}', names(unrecorded)) },
+            halfRecorded.length && !sharedParents.length && { id: 'HalfRecorded', text: uiText('health_partly').replace('{names}', names(halfRecorded)) },
+            sharedParents.length && { id: 'SharedParent', text: uiText('shared_parent_unknown') },
+            ancestorF != null && { id: 'SharedAncestor', text: uiText('shared_ancestor_unknown').replace('{f}', (ancestorF * 100).toFixed(2)) }].filter(Boolean);
     },
 
     /** 「不明」の座位しだいで当てはまる注意の文。無ければ空 */
@@ -99,30 +108,37 @@ const PairJudge = {
     numbering() {
         // 血統欄の、手で書いた祖先は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、書いていないのと同じ
         const known = BirdDB.knownIds(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
-        const of = id => number('#' + id), ancestor = id => (!id ? null : known.has(String(id)) || String(id).startsWith(this.PLACE) ? of(id) : BirdDB.isUnknownName(id) ? null : number('"' + BirdDB.nameKey(id)));
-        const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id)]).filter(([, n]) => n)) : undefined);
-        const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
+        // at は、その名前が書いてある欄（sire_dam など）。雄の欄と雌の欄に同じ名前があっても、同じ1羽ではない
+        const of = id => number('#' + id), ancestor = (id, at) => (!id ? null : known.has(String(id)) || String(id).startsWith(this.PLACE) ? of(id) : BirdDB.isUnknownName(id) ? null : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)));
+        const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id, k)]).filter(([, n]) => n)) : undefined);
+        const sideOf = bird => (bird.sex === 'female' ? 'dam' : 'sire');
+        const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id, sideOf(bird)) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
             genotype: bird.genotype || {}, observed: bird.observed || (bird.phenotype && typeof bird.phenotype === 'object' ? bird.phenotype : {}), pedigree: pedigree(bird), ...(bird.away || BirdDB.isAway(bird) ? { away: true } : {}) });
-        return { of, ancestor, pedigree, record };
+        return { of, ancestor, pedigree, record, sideOf };
     },
 
     request(sire, dam, mode, around = []) {
-        const { of, ancestor, pedigree, record } = this.numbering();
+        const { of, ancestor, pedigree, record, sideOf } = this.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
-        // 登録から消した個体は控えから引く。登録に無い、手で書いた祖先は、その祖先を血統欄に書いている個体も送る（父母が、別の子の記録にだけあることがある）
-        const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => b.id), placed = new Map(around.map(b => [b.id, b]));
+        // 登録から消した個体は控えから引く。登録に無い、手で書いた祖先と、親の欄が空いている登録済みの祖先は、
+        // その父母を血統欄に書いている個体も送る（父母が、別の子の記録にだけあることがある）
+        const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => [b.id, sideOf(b)]), placed = new Map(around.map(b => [b.id, b]));
         BirdDB.withSnapshot(() => {
             const left = new Map(BirdDB.leftBirds().map(b => [b.id, b])), all = [...around, ...[...BirdDB.getAllBirds(), ...left.values()].filter(b => !placed.has(b.id))];
-            [sire, dam].forEach(b => queue.push(...Object.values(b.pedigree || {})));
+            const line = b => Object.entries(b.pedigree || {}).filter(([, id]) => id).map(([k, id]) => [id, k]), writers = new Map();
+            all.forEach(b => line(b).forEach(([id, k]) => {
+                if (!b.pedigree[k + '_sire'] && !b.pedigree[k + '_dam']) return;
+                const n = ancestor(id, k); if (n) writers.set(n, (writers.get(n) || new Set()).add(b));
+            }));
+            [sire, dam].forEach(b => queue.push(...line(b)));
             while (queue.length) {
-                const id = queue.pop(), n = ancestor(id);
+                const [id, k] = queue.pop(), n = ancestor(id, k);
                 if (!n || asked.has(n)) continue;
                 asked.add(n);
                 const bird = placed.get(id) || BirdDB.getBird(id) || left.get(id);
-                (bird ? [bird] : all.filter(b => Object.values(b.pedigree || {}).some(v => ancestor(v) === n))).forEach(b => {
+                [...(bird ? [bird] : []), ...(bird?.pedigree?.sire && bird.pedigree.dam ? [] : writers.get(n) || [])].forEach(b => {
                     if (found.has(b.id)) return;
-                    found.set(b.id, b); asked.add(ancestor(b.id));
-                    queue.push(...Object.values(b.pedigree || {}));
+                    found.set(b.id, b); queue.push([b.id, sideOf(b)], ...line(b));
                 });
             }
         });

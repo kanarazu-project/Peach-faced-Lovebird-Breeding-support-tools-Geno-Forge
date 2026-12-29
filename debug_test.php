@@ -5083,9 +5083,10 @@ if ($runTests) {
             'cis' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin', 'opaline' => 'op']), 'Z2' => $z([])]]), $bird('f', 'female')])) === ['m×f 16.8'],
             'trans' => $list($plan('opaline_cinnamon_green', [$cinOp('m', ['Z_linked' => ['Z1' => $z(['cinnamon' => 'cin']), 'Z2' => $z(['opaline' => 'op'])]]), $bird('f', 'female')])) === ['m×f 8.3'],
             '相が不明' => $list($plan('opaline_cinnamon_green', [$cinOp('m', []), $bird('f', 'female')])) === ['m×f 12.5(8.3–16.8)'],
-            // 子から推定した相の重みが片方だけのとき: 重み 0 の並べ方は、確率にも幅にも入れない。並びの前後のどちらにあっても、もう一方を数える
-            '相の重みが片方だけ（重み 0 の並べ方が先でも後でも）' => array_map(fn($w) => $list($plan('opaline_cinnamon_green', [$cinOp('m', [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [
-                [$z(['cinnamon' => 'cin', 'opaline' => 'op']), $z([]), $w], [$z(['cinnamon' => 'cin']), $z(['opaline' => 'op']), 1 - $w]]]]), $bird('f', 'female')])), [1, 0]) === [['m×f 16.8'], ['m×f 8.3']],
+            // 相は、登録の父母の記録から決まる: 父がシナモンとオパーリンなら cis、父がシナモン・母がオパーリンなら trans。記録に書かれた並べ方の確率は使わない
+            '父母の記録から決まる相' => array_map(fn($p) => $list($plan('opaline_cinnamon_green', [['pedigree' => ['sire' => 'gs', 'dam' => 'gd']] + $cinOp('m', [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [
+                [$z(['cinnamon' => 'cin', 'opaline' => 'op']), $z([]), 0.5], [$z(['cinnamon' => 'cin']), $z(['opaline' => 'op']), 0.5]]]]), $bird('f', 'female'), ['away' => true] + $bird('gs', 'male', $p[0]), ['away' => true] + $bird('gd', 'female', $p[1])])),
+                [['opaline_cinnamon_green', 'green'], ['cinnamon_green', 'opaline_green']]) === [['m×f 16.8'], ['m×f 8.3']],
             '間の世代: 組と、最後の世代の近交係数' => !$gap['oneGeneration'] && $list($gap) === ['m1×f1 100.0', 'm2×f2 100.0', 'm1×f2 100.0'] && $gap['finalF'] === 0.0 && $gap['relatedness'] === null,
             '組が1つなら、その子どうし（全兄妹）' => $lone['finalF'] === 0.25 && $list($lone) === ['m×f 100.0'],
             '足りない座位' => $status($lone) === ['parblue' => 'needs_generation'] && $status($none) === ['parblue' => 'needs_generation', 'opaline' => 'absent'] && $none['finalF'] === null,
@@ -5429,13 +5430,14 @@ if ($runTests) {
         $o = new BreedingPlan([$b('m', 'male', ['parblue' => '+tq', 'dilute' => 'dildil']), $b('f', 'female')], 'dilute_seagreen'); $o->make(); [$m] = $get($o, 'males'); [$f] = $get($o, 'females');
         $kept = fn(array ...$k) => $call($o, 'keptChance', $m, $f, array_map(fn($x) => ['locus' => $x[0], 'alleles' => $x[1], 'anyOf' => $x[2]], $k))[0];
         // 並べ方が決まっていない親（伴性の組だけ）。確率が 1 と 0 の記録は、決まっている
-        $cross = ['cinnamon' => '+cin', 'ino' => '+ino']; $haps = fn(array $w) => [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [
-            [['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+'], $w[0]], [['cinnamon' => 'cin', 'ino' => '+', 'opaline' => '+'], ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => '+'], $w[1]]]]];
-        $open = fn(array $more) => $plan([$b('m', 'male', $cross + $more), $b('f', 'female')], 'cinnamon_ino_green')['pairs'][0]['phaseOpen'] ?? null;
+        $cross = ['cinnamon' => '+cin', 'ino' => '+ino'];
+        // 娘の記録（羽色だけ）を証拠にする。3座位がヘテロの父に緑・シナモン・ルチノーの娘がいれば、4通りの並べ方のうち3つは確率 0（二重組換えは 0%）
+        $open = fn(array $more, array $daughters = [], string $target = 'cinnamon_ino_green') => $plan([$b('m', 'male', $cross + $more), $b('f', 'female'), ...array_map(fn($c, $i) => ['id' => "k$i", 'sex' => 'female', 'away' => true, 'genotype' => [], 'observed' => ['baseColor' => $c], 'pedigree' => ['sire' => 'm']], $daughters, array_keys($daughters))], $target)['pairs'][0]['phaseOpen'] ?? null;
         $calc = new GeneticsCalculator(); $noColour = $calc->calculateOffspring(['f_mode' => 'fromdb', 'f_db_genotype' => json_encode([$U => ['ino']] + $b('m', 'male')['genotype']), 'f_db_baseColor' => '', 'm_mode' => 'genotype', 'no_filter' => 1]);
-        $form = new BirdForm(['sex' => 'male', 'known' => array_diff_key($cross + $b('m', 'male')['genotype'], [$U => 1]), 'colour' => '', 'unknown' => []]); $stored = $haps([0.03, 0.97]);
-        $written = function (?string $pick, bool $fits) use ($form, $stored, $loci) { $labels = ['cin·ino / +', 'cin / ino'];
-            return $form->withPhase([], ['Z_linked' => ['labels' => $labels, 'selected' => $pick]], ['Z_linked' => ['informative' => false, 'consistent' => $fits, 'arrangements' => []]], $stored)[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null; };
+        $form = new BirdForm(['sex' => 'male', 'known' => array_diff_key($cross + $b('m', 'male')['genotype'], [$U => 1]), 'colour' => '', 'unknown' => []]);
+        // 相を「確定」と書くのは、利用者が選んだか、選んであった相が答えと同じときだけ
+        $written = fn(?string $pick, array $choices = [], array $stored = []) => $form->withPhase([], ['Z_linked' => ['labels' => ['cin·ino / +', 'cin / ino'], 'selected' => $pick]], $choices, $stored)['phase_known'];
+        $was = $form->withPhase([], ['Z_linked' => ['labels' => ['cin·ino / +', 'cin / ino'], 'selected' => 'cin / ino']], ['Z_linked' => 'cin / ino']);
         $seen = function (array $parent, array $kid) use ($b) { $as = fn(string $sex, string $c) => ['sex' => $sex, 'phenotype' => ['baseColor' => $c], 'genotype' => []];
             foreach ((new FamilyEstimatorV3())->estimate(['sire' => $as('male', $parent[0]), 'dam' => $as('female', $parent[1]), 'offspring' => [$as(...$kid)]], 'offspring_0')['loci'] as $l) if ($l['locusKey'] === 'pied_dom') return !empty($l['hiddenPossible']); return null; };
         return $bad([
@@ -5445,10 +5447,10 @@ if ($runTests) {
             '2組目を探し切る: ' . implode(',', $pairs($free)) => array_slice($pairs($free), 0, 2) === ['m4f7', 'm5f6'] && $free['finalF'] == 0 && $free['finalStop'] === null,
             'どれか1つ持つ子の割合' => $kept(['parblue', ['tq', 'aq'], true]) === 0.5,
             '必ず渡る座位のあとの座位も数える' => $kept(['dilute', ['dil'], false], ['parblue', ['tq'], false]) === 0.5,
-            '相が決まっていない親' => $open([]) === true && $open($haps([1, 0])) === false && $open($haps([0.5, 0.5])) === true,
+            '相が決まっていない親' => $open([]) === true && $open(['opaline' => '+op'], ['green', 'cinnamon_green', 'lutino'], 'opaline_lutino') === false && $open([], ['lutino']) === true,
             '羽色も無く、羽色の一覧にある組み合わせの「不明」は、野生型で埋めずに断る' => !empty($noColour['errors'] ?? $noColour['error'] ?? null) || empty($noColour['phenotype']),
             '記録の羽色が無ければ、食い違いと言わない' => !BirdForm::recordClashes(['sex' => 'male', 'genotype' => ['dark' => 'Dd']]) && !BirdForm::recordClashes(['sex' => 'male', 'genotype' => ['dark' => 'Dd'], 'observed' => ['baseColor' => 'darkgreen']]) && BirdForm::recordClashes(['sex' => 'male', 'genotype' => ['parblue' => 'aqaq'], 'observed' => ['baseColor' => 'green']]),
-            '記録の確率は、相が不明のままで、記録と食い違わないときだけ残す' => $written(null, true) !== null && $written(null, false) === null && $written('cin / ino', true) === null,
+            '親子の記録から決まっただけの相は、確定と書かない' => $written('cin / ino') === false && $written('cin / ino', ['Z_linked' => 'cin / ino']) === true && $written('cin / ino', [], $was) === true && $written('cin·ino / +', [], $was) === false && $written(null) === false,
             '見た目に出ないパイドの印は、「なし 100%」にだけ' => $seen(['green', 'green'], ['male', 'green']) === true && $seen(['pied_dom_green', 'green'], ['male', 'pied_dom_green']) === false && $seen(['pied_dom_green', 'green'], ['male', 'green']) !== null,
         ]);
     });
@@ -5492,9 +5494,11 @@ if ($runTests) {
             '保存済みの相' => $sel($ask([], ['Z_linked' => $a])) === $cis && $sel($ask([], ['Z_linked' => $a, 'phase_known' => false])) === null && $sel($ask(['Z_linked' => null], ['Z_linked' => $a])) === null
                 && $sel($ask([], ['Z_linked' => $haps(['opaline' => 'op'], [])])) === null && $sel($ask([], ['Z_linked' => ['Z1' => $a['Z1'], 'Z2' => null]])) === null && $sel($ask([], ['Z_linked' => ['Z1' => null, 'Z2' => $a['Z1']]])) === null,
             '親から1つに決まる相は、保存済みの相より先で、利用者の選択より後' => $sel($ask([], ['Z_linked' => $haps(['cinnamon' => 'cin'], ['ino' => 'ino'])], $fixed)) === $cis && $sel($ask(['Z_linked' => $trans], [], $fixed)) === $trans
-                && $ask([], [], $fixed)['phases']['Z_linked']['estimate']['fixed'] === true && !isset($ask([], [], $fixed)['genotype'][$key]),
-            '1つに決まらない推定は、確率の高い順に見せ、記録に残す' => $sel($near) === null && $near['phases']['Z_linked']['estimate']['options'][0] === [$cis, '97.0'] && abs(max(array_column($near['genotype'][$key]['Z_linked'], 2)) - 0.97) < 1e-9 && !$near['phases']['Z_linked']['estimate']['fixed'],
-            '相を「不明」と選んだら、決まる推定でも確率として残す' => array_column($ask(['Z_linked' => null], [], $fixed)['genotype'][$key]['Z_linked'], 2) == [1, 0],
+                && $ask([], [], $fixed)['phases']['Z_linked']['estimate']['fixed'] === true,
+            '1つに決まらない推定は、確率の高い順に見せる' => $sel($near) === null && $near['phases']['Z_linked']['estimate']['options'][0] === [$cis, '97.0'] && !$near['phases']['Z_linked']['estimate']['fixed'],
+            // 記録が変われば答えも変わるので、書き込むと、親を替えたあとも古い相が確定のまま残る
+            '親子の記録から分かる相は、記録に書かない' => array_filter([$near, $ask([], [], $fixed), $ask(['Z_linked' => null], [], $fixed)], fn($r) => $r['genotype']['phase_known'] !== false || isset($r['genotype'][$key])) === []
+                && $ask(['Z_linked' => $cis], [], $fixed)['genotype']['phase_known'] === true,
             'ダークとパーブルーだけがヘテロ' => array_map(fn($x) => $x['labels'], $form('male', ['dark' => 'Dd', 'parblue' => '+aq'] + $wild('male'))->answer([], [], $kin)['phases']) === ['autosomal_1' => ['D / aq', 'D·aq / +']],
             'メスの Z は1本' => $hen['phases'] === [] && $z($hen) === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => null] && $hen['genotype']['phase_known'] === true,
             '家系図の入力: 羽色と遺伝子型が合うか' => array_map(fn($x) => BirdForm::colourFits(...$x), [['male', ['parblue' => 'tqtq'], 'lutino'], ['male', ['ino' => 'inoino'], 'lutino'], ['male', ['ino' => 'inoino'], 'green'], ['unknown', ['ino' => 'inoW'], 'lutino'],
@@ -5515,8 +5519,6 @@ if ($runTests) {
         // 緑・シナモン・ルチノーの娘: 並べ方 4 つのうち 3 つは、娘のどれかに二重組換えが要る
         $only = $est($three, ['green', 'cinnamon_green', 'lutino']); $post = $calc->phasePosterior(['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => $three + [$U => []]], null, null, array_map($hen, ['green', 'cinnamon_green', 'lutino']))['Z_linked'];
         $cisDad = ['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'cinnamon_ino_green'], 'genotype' => AgapornisLoci::genotypeData()['byColor']['cinnamon_ino_green']['male']]] + $kin;
-        // 記録に残した確率: 証拠だった子を消しても残り、父母を選び直したら使わない
-        $was = $form($two)->answer([], [], ['children' => [$hen('lutino')]] + $kin)['genotype']; $again = fn(array $in, array $k = []) => $form($two, $in)->answer([], $was, $k + $kin)['genotype'][$W] ?? null;
         // 羽色の一覧に無い組み合わせ
         $odd = ['parblue' => 'aqaq', 'edged' => 'EdEd', 'dilute' => 'dildil', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'); unset($odd['ino']);
         $asked = $form($odd)->answer([], [], $kin); $told = $form($odd, ['unseen' => true])->answer([], [], $kin);
@@ -5530,8 +5532,6 @@ if ($runTests) {
             '二重組換えが 0% だから決まった相は、確定と言わない' => $only['noDouble'] === true && $only['fixed'] === false && $only['options'][0] === ['ino·op / cin', '100.0'] && ($post['noDouble'] ?? null) === true,
             '二重組換えが少しあっても答えが変わらない相には、付けない' => !isset($est($three, ['green', 'cinnamon_green'])['noDouble']) && (fn($e) => $e['fixed'] && !isset($e['noDouble']))($form($two)->answer([], [], $cisDad)['phases']['Z_linked']['estimate']),
             '印を調べても、計算の結果は変わらない' => (fn($a) => abs(array_sum($a) - 1) < 1e-9 && max($a) === 1.0)(array_column($post['arrangements'], 'probability')),
-            '証拠の子を消しても、記録した確率を残す' => count($was[$W]['Z_linked'] ?? []) === 2 && array_column($again([])['Z_linked'] ?? [], 2) === array_column($was[$W]['Z_linked'], 2) && max(array_column($was[$W]['Z_linked'], 2)) > 0.9,
-            '父母を選び直したら、前の親からの確率は使わない' => $again(['parentsChanged' => true]) === null,
             '一覧に無い組み合わせは、見た目に出ていないかを聞く' => ($asked['error'] ?? null) === 'reg_color_required' && ($asked['combination'] ?? null) === true && $asked['name']['en'] === 'Opaline Cinnamon Dilute Edged Aqua',
             '確かめたあとは、不明のまま記録する' => !isset($told['error']) && $told['genotype'][$U] === ['ino'] && $told['observed']['baseColor'] === '',
             '羽色を選べる組み合わせでは、聞かずに断る' => (fn($r) => $r['error'] === 'reg_color_required' && !isset($r['combination']))($form(array_diff_key($wild('male'), ['ino' => 1]), ['unseen' => true])->answer([], [], $kin)),
@@ -5730,7 +5730,7 @@ if ($runTests) {
             '家系図の推定も同じ' => ($tree['linkage']['autosomal_1']['arrangements'][0]['percent'] ?? null) === '96.9',
             // 相手が別なら、Dd +aq の子は相手の並べ方を平均して、本人の並べ方を何も教えない: DD aqaq の1羽だけの c : t
             '別の相手との子は、別に数える' => abs($cis($pair('2')) - $c) < 1e-9 && abs($cis($kids(1, false)) - $c) < 1e-9,
-            '画面の入力（infer.php）も相手の番号を受け取る' => str_contains($line('infer.php'), "'mateKey'") && str_contains($line('app.js'), 'mateKey'),
+            '画面の入力（infer.php）も、近い親子の記録を受け取る' => str_contains($line('infer.php'), 'new KinPhases(') && str_contains($line('app.js'), '...BirdDB.kinOf('),
         ]);
     });
     $reg('Family inference: chicks of unknown sex are counted exactly (worked out by hand)', function () use ($bad) {
@@ -5800,20 +5800,24 @@ if ($runTests) {
         ]);
     });
     $reg('Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption', function () use ($bad, $bird) {
-        $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI; $w = AgapornisLoci::RECORD_PHASE_WEIGHTS;
+        $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI;
         $wild = fn(string $s) => array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $s), $loci));
-        $cock = fn(array $weights) => ['id' => 'm', 'sex' => 'male', 'observed' => ['baseColor' => 'darkgreen'], 'genotype' => ['dark' => 'Dd', 'parblue' => '+aq', 'phase_known_autosomal_1' => false, $uk => [], $w => ['autosomal_1' => $weights]] + $wild('male')];
+        $cock = ['id' => 'm', 'sex' => 'male', 'observed' => ['baseColor' => 'darkgreen'], 'genotype' => ['dark' => 'Dd', 'parblue' => '+aq', 'phase_known_autosomal_1' => false, $uk => []] + $wild('male')];
         $hen = ['id' => 'f', 'sex' => 'female', 'observed' => ['baseColor' => 'aqua'], 'genotype' => ['parblue' => 'aqaq', $uk => []] + $wild('female')];
         $first = fn(array $birds, string $t) => (new BreedingPlan($birds, $t))->make()['pairs'][0];
-        $bare = $first([['genotype' => ['parblue' => 'aqaq'], 'observed' => ['baseColor' => 'aqua']] + $cock([]), ['genotype' => ['parblue' => 'aqaq']] + $hen], 'aqua');
-        $sure = $first([['genotype' => ['parblue' => 'aqaq', $uk => []] + $wild('male'), 'observed' => ['baseColor' => 'aqua']] + $cock([]), $hen], 'aqua');
-        $hap = fn(string $d, string $p) => ['dark' => $d, 'parblue' => $p]; $sides = [[$hap('D', 'aq'), $hap('d', '+')], [$hap('D', '+'), $hap('d', 'aq')]];
-        $rows = fn(float $cis) => [[...$sides[0], $cis], [...$sides[1], 1 - $cis]];
-        [$even, $settled] = [$first([$cock($rows(0.5)), $hen], 'aqua_dark'), $first([$cock($rows(1.0)), $hen], 'aqua_dark')];
+        $bare = $first([['genotype' => ['parblue' => 'aqaq'], 'observed' => ['baseColor' => 'aqua']] + $cock, ['genotype' => ['parblue' => 'aqaq']] + $hen], 'aqua');
+        $sure = $first([['genotype' => ['parblue' => 'aqaq', $uk => []] + $wild('male'), 'observed' => ['baseColor' => 'aqua']] + $cock, $hen], 'aqua');
+        $even = $first([$cock, $hen], 'aqua_dark');
+        // 緑・シナモン・ルチノーの娘がいる、3座位がヘテロの父: 並べ方は1つを残して確率 0（二重組換えは 0%）。その並べ方だと選んで記録した父と同じ答えになる
+        $three = ['sex' => 'male', 'observed' => ['baseColor' => 'green'], 'genotype' => ['cinnamon' => '+cin', 'ino' => '+ino', 'opaline' => '+op', $uk => []] + $wild('male')] + $cock;
+        $told = (new BirdForm(['sex' => 'male', 'known' => array_diff_key($three['genotype'], [$uk => 1]), 'unknown' => []]))->answer(['Z_linked' => 'ino·op / cin'], [], ['sire' => null, 'dam' => null, 'children' => []])['genotype'];
+        $girls = array_map(fn($c) => ['id' => $c, 'sex' => 'female', 'away' => true, 'genotype' => [], 'observed' => ['baseColor' => $c], 'pedigree' => ['sire' => 'm']], ['green', 'cinnamon_green', 'lutino']);
+        $wife = ['observed' => ['baseColor' => 'green'], 'genotype' => [$uk => []] + $wild('female')] + $hen;
+        [$settled, $chosen] = [$first([$three, $wife, ...$girls], 'opaline_lutino'), $first([['genotype' => $told] + $three, $wife], 'opaline_lutino')];
         return $bad([
             // アクアダークは D·aq を受け取った子。cis なら 86% / 2 = 43%、trans なら 14% / 2 = 7%
             '相が半々なら、平均と幅' => $even['percent'] === '25.0' && $even['range'] === ['7.0', '43.0'],
-            '確率 0 の並べ方は、幅に入れない' => $settled['percent'] === '43.0' && $settled['range'] === null,
+            '確率 0 の並べ方は、幅に入れない' => $settled['range'] === null && $settled['percent'] === $chosen['percent'] && $settled['percent'] !== $first([$three, $wife], 'opaline_lutino')['percent'],
             '一覧の無い記録' => in_array('dilute', $bare['entered'], true) && $bare['assumed'] === [] && !in_array('parblue', $bare['entered'], true),
             '一覧のある記録' => $sure['entered'] === [],
         ]);
@@ -5868,6 +5872,137 @@ if ($runTests) {
             '「変異なし」と記録してあっても、確定とは書かない' => (new BirdRecord(['sex' => 'male', 'observed' => ['baseColor' => 'green'], 'genotype' => ['pied_dom' => '++', AgapornisLoci::RECORD_UNKNOWN_LOCI => []]]))->view()['certificate']['pied_dom'] === ['++', 90, 'look'],
             '浸透の報告が無い座位は確定' => $row('green', 'dark') === ['dd', 100, 'phenotype'],
             'パイドが出ていれば弱めない' => $row('pied_dom_green', 'pied_dom')[2] === 'phenotype',
+        ]);
+    });
+    $reg('KinPhases: the phase of a bird from every kin record equals counting all arrangements of the whole family', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $data = AgapornisLoci::genotypeData()['loci']; $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $alleles = ['dark' => ['d', 'D'], 'parblue' => ['+', 'aq'], 'cinnamon' => ['+', 'cin'], 'ino' => ['+', 'ino'], 'opaline' => ['+', 'op']];
+        $worst = []; $counted = 0; mt_srand(7);
+        foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) for ($t = 0; $t < 60; $t++) {
+            $gl = $cfg['loci']; $isZ = $group === 'Z_linked';
+            $gam = fn($p) => $isZ ? GametesGenerator::generateZLinkedMale($p[0], $p[1]) : GametesGenerator::generateAutosomal1($p[0], $p[1]);
+            $pass = function (array $p, array $h) use ($gam) { if ($p[1] === null) return $p[0] == $h ? 1.0 : 0.0; static $memo = []; $g = $memo[json_encode($p)] ??= $gam($p); $s = 0.0; foreach ($g as $k => $w) if (!array_diff_assoc($h, GametesGenerator::keyToHaplotype($k))) $s += $w; return $s; };
+            $draw = function (array $p) use ($gam) { if ($p[1] === null) return $p[0]; $g = $gam($p); $r = mt_rand() / mt_getrandmax(); foreach ($g as $k => $w) { $last = GametesGenerator::keyToHaplotype($k); if (($r -= $w) <= 0) break; } return $last; };
+            $hap = fn() => array_combine($gl, array_map(fn($l) => $alleles[$l][mt_rand(0, 1)], $gl));
+            // 祖父母 gs・gd → 父 s、母 d、対象 x、兄弟 b1・b2、父のほかの相手 d2 との半きょうだい h、相手 m との子 k1・k2
+            $hens = ['gd', 'd', 'm', 'd2', 'b2', 'h', 'k2']; $from = ['s' => ['gs', 'gd'], 'x' => ['s', 'd'], 'b1' => ['s', 'd'], 'b2' => ['s', 'd'], 'h' => ['s', 'd2'], 'k1' => ['x', 'm'], 'k2' => ['x', 'm']]; $of = [];
+            foreach (['gs', 'gd', 'd', 'm', 'd2'] as $n) $of[$n] = [$hap(), $isZ && in_array($n, $hens, true) ? null : $hap()];
+            foreach ($from as $n => [$f, $m]) if (in_array($n, ['s', 'x'], true) || mt_rand(0, 2)) $of[$n] = [$draw($of[$f]), $isZ && in_array($n, $hens, true) ? null : $draw($of[$m])];
+            $birds = [];
+            foreach ($of as $n => [$a, $b]) {
+                $sex = in_array($n, $hens, true) ? 'female' : 'male'; $g = array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci));
+                foreach ($gl as $l) $g[$l] = $data[$l]['byAlleles'][$b === null ? $a[$l] . '|W' : $a[$l] . '|' . $b[$l]] ?? $data[$l]['byAlleles'][$b[$l] . '|' . $a[$l]];
+                // Z の組では、母 d の記録が無い家系も混ぜる（母の Z は、どのアレルの並びも同じ重み）
+                if (!($gone = $isZ && $t % 2 && $n === 'd')) $birds[] = ['id' => $n, 'sex' => $sex, 'genotype' => $g + [$U => []], 'observed' => [], 'pedigree' => ['sire' => $from[$n][0] ?? null, 'dam' => $from[$n][1] ?? null]];
+            }
+            shuffle($birds); $me = array_values(array_filter($birds, fn($b) => $b['id'] === 'x'))[0];
+            $post = (new GeneticsCalculator())->phasePosterior(['sex' => 'male', 'genotype' => $me['genotype']], ...array_values((new KinPhases($birds))->around('x')))[$group] ?? null;
+            if ($post === null) continue;
+            $ways = function (string $n) use ($of, $gl, $isZ, $t): array {
+                $out = [[[], []]];
+                if ($isZ && $t % 2 && $n === 'd') { foreach ($gl as $l) $out = array_merge(...array_map(fn($p) => array_map(fn($a) => [$p[0] + [$l => (string)$a], null], array_keys(AgapornisLoci::LOCI[$l]['alleles'])), $out)); return $out; }
+                [$a, $b] = $of[$n]; if ($b === null) return [[$a, null]];
+                foreach ($gl as $l) $out = array_merge(...array_map(fn($p) => [[$p[0] + [$l => $a[$l]], $p[1] + [$l => $b[$l]]], ...($a[$l] === $b[$l] ? [] : [[$p[0] + [$l => $b[$l]], $p[1] + [$l => $a[$l]]]])], $out));
+                return $out;
+            };
+            $born = fn(array $f, array $m, string $n) => array_sum(array_map(fn($w) => $pass($f, $w[0]) * ($w[1] === null ? 1 : $pass($m, $w[1])), $ways($n)));
+            $brood = fn(array $f, array $m, array $names) => array_product(array_map(fn($n) => isset($of[$n]) ? $born($f, $m, $n) : 1.0, $names));
+            $score = [];
+            foreach ($ways('x') as $x) {
+                $up = 0.0; $down = array_sum(array_map(fn($m) => $brood($x, $m, ['k1', 'k2']), $ways('m')));
+                foreach ($ways('s') as $s) {
+                    $prior = 0.0; foreach ($ways('gs') as $f) foreach ($ways('gd') as $m) $prior += $pass($f, $s[0]) * $pass($m, $s[1]);
+                    $half = array_sum(array_map(fn($m) => $brood($s, $m, ['h']), $ways('d2')));
+                    if ($prior > 0) foreach ($ways('d') as $d) if (($w = $pass($s, $x[0]) * $pass($d, $x[1])) > 0) $up += $w * $prior * $half * $brood($s, $d, ['b1', 'b2']);
+                }
+                $k = GeneticsCalculator::phaseLabel($x); $score[$k] = ($score[$k] ?? 0) + $up * $down;
+            }
+            $counted++; foreach ($post['arrangements'] as $a) $worst[$group] = max($worst[$group] ?? 0, abs($a['probability'] - $score[$a['label']] / array_sum($score)));
+        }
+        return $bad(['家系の数: ' . $counted => $counted > 30, '差: ' . json_encode($worst) => count($worst) === 2 && max($worst) < 1e-9]);
+    });
+    $reg('KinPhases: the answer follows the records (parents replaced, chicks added, the parents\' own evidence)', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $b = fn(string $id, string $sex, string $colour, array $g = [], array $kin = []) => ['id' => $id, 'sex' => $sex, 'observed' => ['baseColor' => $colour], 'pedigree' => $kin,
+            'genotype' => $g + (AgapornisLoci::genotypeData()['byColor'][$colour][$sex]) + array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci)) + [$U => []]];
+        $two = ['cinnamon' => '+cin', 'ino' => '+ino']; $ofS = ['sire' => 's', 'dam' => 'd'];
+        $of = fn(array $birds, string $id) => (new KinPhases($birds))->genotype($id);
+        $cis = function (array $g) { if (($g['phase_known'] ?? null) === true) return GeneticsCalculator::storedPhase('Z_linked', $g) === 'cin·ino / +' ? 1.0 : 0.0; foreach ($g[AgapornisLoci::RECORD_PHASE_WEIGHTS]['Z_linked'] ?? [] as [$x, $y, $p]) if (GeneticsCalculator::phaseLabel([$x, $y]) === 'cin·ino / +') return round($p, 6); return null; };
+        $son = $b('x', 'male', 'green', $two, $ofS); $hen = $b('d', 'female', 'green');
+        $girl = fn(string $id, string $c, array $kin) => $b($id, 'female', $c, [], $kin);
+        $kids = fn(int $n) => array_map(fn($i) => $girl("k$i", $i % 2 ? 'cinnamon_green' : 'lutino', ['sire' => 's', 'dam' => 'd']), range(1, $n));
+        $sire = $b('s', 'male', 'green', $two); $chosen = (new BirdForm(['sex' => 'male', 'known' => array_diff_key($sire['genotype'], [$U => 1]), 'unknown' => []]))->answer(['Z_linked' => 'cin·ino / +'], [], ['sire' => null, 'dam' => null, 'children' => []])['genotype'];
+        return $bad([
+            '父を替えると、答えも替わる' => $cis($of([$b('s', 'male', 'cinnamon_ino_green'), $hen, $son], 'x')) === 1.0 && $cis($of([$b('s', 'male', 'cinnamon_green'), $b('d', 'female', 'lutino'), $son], 'x')) === 0.0 && $cis($of([$son], 'x')) === null,
+            '子が増えると、父の答えが動く' => ($one = $cis($of([$sire, $hen, ...$kids(1)], 's'))) < 0.5 && $cis($of([$sire, $hen, ...$kids(4)], 's')) < $one,
+            '選んで記録した相は、そのまま' => $cis($of([['genotype' => $chosen] + $sire, $hen, ...$kids(4)], 's')) === 1.0,
+            '記録に書かれた確率は使わない' => !isset($of([['genotype' => [AgapornisLoci::RECORD_PHASE_WEIGHTS => ['Z_linked' => [[[], [], 1]]]] + $sire['genotype']] + $sire], 's')[AgapornisLoci::RECORD_PHASE_WEIGHTS]),
+            '親子の輪・自分が親の記録・居ない番号でも終わる' => is_array($of([$b('a', 'male', 'green', $two, ['sire' => 'a', 'dam' => 'c']), $b('c', 'female', 'green', [], ['sire' => 'a'])], 'a')) && is_array($of([$b('a', 'male', 'green', $two, ['sire' => 'c']), $b('c', 'male', 'green', $two, ['sire' => 'a'])], 'a')) && $of([], 'x') === [],
+            '数字だけの番号' => $cis($of([['id' => 1] + $b('s', 'male', 'cinnamon_ino_green'), $b('9', 'male', 'green', $two, ['sire' => 1])], '9')) === 1.0,
+        ]);
+    });
+    $reg('Kinship: parents known only from another record are used, and a half-recorded pair is never called checked', function () use ($bad) {
+        $b = fn(string $id, string $sex, array $kin = []) => ['id' => $id, 'sex' => $sex, 'observed' => ['baseColor' => 'green'], 'genotype' => [], 'pedigree' => $kin];
+        // S の父母は、S の子 K の記録だけが知っている。D は同じ父母の子
+        $S = $b('S', 'male'); $D = $b('D', 'female', ['sire' => 'gs', 'dam' => 'gd']); $K = $b('K', 'male', ['sire' => 'S', 'sire_sire' => 'gs', 'sire_dam' => 'gd']);
+        $ask = fn(array $birds, array $x, array $y) => (new PairEvaluator($birds))->evaluate($x, $y, true);
+        $full = $ask([$S, $D, $K], $S, $D);
+        $own = $b('S', 'male', ['sire' => 'other', 'dam' => 'mum']);
+        $loop = $ask([$b('S', 'male'), $b('K', 'male', ['sire' => 'S', 'sire_sire' => 'K']), $D], $S, $D);
+        $half = $ask([$b('H', 'male', ['sire' => 'x']), $D], $b('H', 'male', ['sire' => 'x']), $D);
+        return $bad([
+            '登録済みの親の父母を、孫の記録から補う' => $full['f'] === 0.25 && $full['validation']['allowed'] === false && $full['unrecorded'] === [] && $full['halfRecorded'] === [],
+            '自分の記録に書いてある親は、孫の記録より正しい' => $ask([$own, $D, $K], $own, $D)['f'] === 0.0,
+            '補うと輪になる親は使わない' => $loop['f'] === 0.0,
+            '片方の親だけの記録は、そう言う' => $half['halfRecorded'] === ['sire'] && $half['unrecorded'] === [],
+        ]);
+    });
+    $reg('Consistency: chicks that are each possible but not together, and combination colours with no visible source', function () use ($bad) {
+        $e = new FamilyEstimatorV3(); $b = fn(string $c, string $sex, array $g = []) => ['sex' => $sex, 'phenotype' => $c === '' ? [] : ['baseColor' => $c], 'genotype' => $g, 'fromDB' => true];
+        $green = [$b('green', 'male'), $b('green', 'female')]; $one = fn(string $c, array $p) => $e->checkOffspringConsistency($p[0], $p[1], $b($c, 'female'))['consistent'];
+        $pure = fn(string $sex) => $b('', $sex, array_combine(array_keys(AgapornisLoci::LOCI), array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), array_keys(AgapornisLoci::LOCI))) + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]);
+        $wild = [$pure('male'), $pure('female')]; $mixed = array_keys(array_filter(AgapornisLoci::COLOR_DEFINITIONS, fn($d) => AgapornisLoci::eumelaninCombination($d['genotype'])));
+        $kids = fn(string ...$c) => array_map(fn($x) => $b($x, 'male'), $c);
+        return $bad([
+            // アクアの子は両親とも +aq、ターコイズの子は両親とも +tq でないと生まれない
+            '1羽ずつなら生まれる' => $one('aqua', $green) && $one('turquoise', $green),
+            'そろっては生まれない' => $e->checkBroodConsistency($green[0], $green[1], $kids('aqua', 'turquoise')) === ['parblue'],
+            '合う子たちには言わない' => $e->checkBroodConsistency($green[0], $green[1], $kids('aqua', 'green', 'aqua')) === [] && $e->checkBroodConsistency($green[0], $green[1], $kids('aqua')) === [],
+            '1羽だけで成り立たない座位は、くり返さない' => $e->checkBroodConsistency($b('aqua', 'male'), $b('aqua', 'female'), $kids('green', 'green')) === [],
+            '組み合わせの色が36色ある' => count($mixed) === 36,
+            'どれも持たない両親からは生まれない' => !array_filter($mixed, fn($c) => $one($c, $wild)),
+            '隠し持ちうる両親からは生まれうる' => $one('pied_dom_cinnamon_green', $green) && $one('pied_dom_edged_aqua', $green),
+        ]);
+    });
+    $reg('Family inference: one bird on both sides of the family counts on both sides even without a chick', function () use ($bad) {
+        $i = fn(string $id, string $sex, string $c) => ['sex' => $sex, 'phenotype' => ['baseColor' => $c], 'genotype' => [], 'individual' => $id];
+        $map = fn(array $young) => ['sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'green'], 'genotype' => []], 'dam' => ['sex' => 'female', 'phenotype' => ['baseColor' => 'green'], 'genotype' => []],
+            'sire_sire' => $i('G', 'male', 'green'), 'dam_sire' => $i('G', 'male', 'green'), 'dam_sire_sire' => ['sex' => 'male', 'phenotype' => ['baseColor' => 'aqua'], 'genotype' => []], 'offspring' => $young];
+        $top = fn(array $young) => array_column((new FamilyEstimatorV3())->estimate($map($young), 'sire')['loci'], 'candidates', 'locusKey');
+        return $bad(['子が居ても居なくても同じ答え' => $top([]) == $top([['sex' => 'male', 'phenotype' => [], 'genotype' => []]])]);
+    });
+    $reg('Linkage phase: a dark green chick is read as dark or violet, together with its parents\' violet (worked out by hand)', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
+        $b = fn(string $sex, string $c, array $g = [], bool $open = false) => ['sex' => $sex, 'phenotype' => ['baseColor' => $c, 'darkness' => 'none'],
+            'genotype' => $g + array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, $sex), $loci)) + [$U => $open ? $loci : []]];
+        $sire = ['dark' => 'Dd', 'parblue' => '+tq'];
+        $trans = function (array $colours, string $hisV = 'vv', string $herV = 'vv') use ($b, $sire) {
+            $kids = array_map(fn($c) => ['bird' => $b('male', $c, [], true), 'mate' => $b('female', $herV === 'vv' ? 'turquoise' : '', ['parblue' => 'tqtq', 'violet' => $herV]), 'mateKey' => 'm'], $colours);
+            foreach ((new GeneticsCalculator())->phasePosterior($b('male', $hisV === 'vv' ? 'darkgreen' : '', $sire + ['violet' => $hisV]), null, null, $kids)['autosomal_1']['arrangements'] as $a) if ($a['label'] === 'D / tq') return round($a['probability'], 9);
+            return null;
+        };
+        // 父母は D·tq が cis なら 86% で一緒に動く。兄弟の証拠: 父も母もダークグリーン（羽色だけ）でも、兄弟から並べ方を数えられる
+        $g = fn(string $c) => $b('male', $c, [], true);
+        $nest = (new GeneticsCalculator())->phasePosterior($b('male', 'darkgreen', $sire), $b('male', 'darkgreen', $sire), $b('female', 'turquoise', ['parblue' => 'tqtq']), [], [$g('darkgreen'), $g('darkgreen'), $g('green')])['autosomal_1']['arrangements'];
+        return $bad([
+            // 両親ともバイオレットが無いと分かっているので、ダークグリーンの子は Dd: ダークで + を受け取った（trans の証拠）
+            'ダークグリーン3羽とグリーン1羽は、trans 97.4%' => abs($trans(['darkgreen', 'darkgreen', 'darkgreen', 'green']) - 0.974183351) < 1e-8,
+            'ダークグリーン4羽だけでも分かる' => abs($trans(['darkgreen', 'darkgreen', 'darkgreen', 'darkgreen']) - 0.86 ** 4 / (0.86 ** 4 + 0.14 ** 4)) < 1e-8,
+            // 母が Vv なら、ダークグリーンの子は「Dd で V 無し」と「dd で V 1本」が同じ重み。どちらの並べ方でも同じ確率になり、証拠にならない
+            'バイオレットかもしれないなら、ダークの証拠にしない' => abs($trans(['darkgreen', 'darkgreen'], 'vv', 'Vv') - 0.5) < 1e-8,
+            // 父も母も Vv: グリーンは dd で V 無し（1/4）、ダークグリーンは Dd で V 無し（1/4）か dd で V 1本（1/2）
+            '両親とも Vv' => abs($trans(['darkgreen'], 'Vv', 'Vv') - (0.86 * 0.25 + 0.14 * 0.5) / (0.86 * 0.25 + 0.14 * 0.5 + 0.14 * 0.25 + 0.86 * 0.5)) < 1e-8,
+            '兄弟のダークグリーンも数える' => count($nest) === 2 && abs($nest[0]['probability'] - $nest[1]['probability']) < 1e-9 === false,
         ]);
     });
     $reg('Dependencies between the classes go one way (no class reaches itself through the classes it uses)', function () use ($bad) {
