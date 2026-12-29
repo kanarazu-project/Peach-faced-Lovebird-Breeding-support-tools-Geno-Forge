@@ -120,7 +120,7 @@ hm-pedigree-recorded	C23	bash scripts/js-check	birds.js	if (real && !mine && !se
 hm-pedigree-copy	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	        delete b.pedigree;\n        return line;	        return line;	親の記録の写しを保存する
 hm-pedigree-anchor	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	line: pedigree ? line : { ...this.dropReplacedParent({ ...line, sire: idOf(line.sire), dam: idOf(line.dam) }, view), 	line: pedigree ? line : { ...line, 	前の祖父の父を、替わった祖父の父として出す
 hm-pedigree-delete	C23	bash scripts/browser-test --flow '祖先と親の名前'	birds.js	if (kept) data.kin.push(	if (false) data.kin.push(	分かっていた祖父か父の名前が消える
-hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            $confidence	$recorded = GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex);\n            $confidence	全座位が不明
+hm-cert-record	C24	bash scripts/js-check	genetics.php	$recorded = $this->recorded($l);\n            [	$recorded = GeneticsCalculator::writtenValue($this->genotype, $l) ?? self::wild($l, $this->sex);\n            [	全座位が不明
 hm-cert-known	C24	bash scripts/pedigree-check	pedigree.js	const [alleles, confidence, source] = rows[locus];	const [, confidence, source] = rows[locus], alleles = '';	確定する遺伝子型
 hm-cert-ancestors	C24	bash scripts/js-check	birds.js	if (b.blank) return parents.sire || parents.dam ?	if (b.blank) return false ?	血統図
 hm-cert-generations	C24	bash scripts/browser-test --index	app.js	PedigreeGenerator.print(openPedigree.bird, { generations: pedigreeGenerations() });	PedigreeGenerator.print(openPedigree.bird);	世代の数が
@@ -143,7 +143,7 @@ hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
 hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
 hm-ui-plan-reads	C25	bash scripts/browser-test --flow '丸ごと持つファイル'	guardian.js	        BirdDB.withSnapshot(() => {\n            const left	        (fn => fn())(() => {\n            const left	何度も読み直す
-hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $locusText($params[$k]);	$params[$k] = $params[$k];	育成経路
+hm-ui-raw-names	C25	bash scripts/browser-test --flow '育成経路'	index.php	$params[$k] = $geneText($params[$k]);	$params[$k] = implode(' ', $params[$k]);	育成経路
 hm-seen-loci	C17	bash scripts/js-check	genetics.php	$sure = $unknown ? PairEvaluator::sureLoci($b, $sex) : [];	$sure = [];	の「不明」の座位
 hm-seen-loci-health	C17	bash scripts/js-check	genetics.php	in_array($locus, $unknown, true) ? ($seen[$locus] ?? null)	in_array($locus, $unknown, true) ? null	上限が効かない
 hm-ui-cert-lang	C25	bash scripts/browser-test --flow '血統書'	pedigree.js	<h1>${uiText('cert_title')}</h1>	<h1>コザクラインコ血統証明書</h1>	血統書に日本語が出る
@@ -179,7 +179,7 @@ hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css
 hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	setTimeout(() => { if (document.activeElement === document.body) restoreFocus(el, key); }, 0);		フォーカスが落ちる
 hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.css	.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }	.fmap-chart .card-actions { margin-right: -60px; }	はみ出す
 hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	app.js	${registerFirstButton()}</div>`);\n        return;	</div>`);\n        return;	登録へ進めない
-hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['locus' => $this->geneName($gene)],\n                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	                    'pairings' => [\n                        [\n                            'male_key' => 'split_from_g1',	locus
+hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['gene' => $this->geneOf($gene)],\n                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_split_from_g1',	                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_split_from_g1',	gene
 hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	birds.js	return BirdDB.phenotypeLabel(bird) || '?';	return bird.phenotype || '?';	前の言語の羽色名が残る
 hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	(calcResult.moved || now.join() !== crossed.join())));	!!BirdDB._revision));	残りの子を登録できない
 hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	app.js	blocked.hidden = !locked && BirdDB.canStore();		登録しても残らないことを知らせない
@@ -425,7 +425,7 @@ hm-calc-unrecorded	C10	bash scripts/browser-test --flow '記録を黙って失�
 hm-high-first	C25	bash scripts/browser-test --flow '記録を黙って失わない'	guardian.js	riskLevel === 'high' ? warnings.find(w => w.severity === 'high')	riskLevel === 'high' ? warnings[0]	高リスクの見出しに
 hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できない'	index.php	offspringNotes($noted[$at] ?? $o	offspringNotes(['twin' => null] + $o	CSV に出ない
 hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	'safe' && !assumed && !ifUnknown.length)	'safe' && !assumed)	リスクが低いと言う
-hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if (($l['caveat'] ?? null) === 'ino_cinnamon'): ?>	if (false): ?>	INO のシナモンの見分けにくさ
+hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if ($l['caveat'] === 'ino_cinnamon'): ?>	if (false): ?>	INO のシナモンの見分けにくさ
 hm-phase-kin-chicks	C6	bash scripts/browser-test --flow '相は、いまの'	birds.js	...(young.get(n) || [])]	]	相の答えが変わらない
 hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	    if (chosen.some(side => !phased(side).genotype) || (father	    if (false && (father	選んですぐ押した計算に使われない|相を聞けないのに
 hm-phase-ask-failed	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	form.requestSubmit(); }, e => showToast(askFailure(e), 'error'));	form.requestSubmit(); }, () => {});	相を聞けないのに

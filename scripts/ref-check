@@ -921,14 +921,15 @@ for eid, sex, g, darkness, colour in EST_CASES:
     for locus, alleles, conf, alts in rows:
         c = cand[locus]
         got = tuple(sorted(alleles or ()))
-        if conf == 100:
+        if conf in (100, 90):   # 90 は、見た目に出ない個体がありうる座位（ドミナントパイドの野生型・INO の個体のシナモン）。遺伝子型の読みは 100 と同じに確かめる
+            check('15. 推定の確信度 90: 見た目に出ない個体がありうる座位だけ', (conf == 90) == (locus == 'pied_dom' and got == ('+', '+') or locus == 'cinnamon' and ref_look('ino', g['ino']) == ('ino', 'ino')), f'{eid} {colour} {locus}: {conf}')
             check('15. 推定の確信度 100: 見た目から遺伝子型が1つに決まり、それが本番の遺伝子型', c is not None and c == {got},
                   f'{eid} {colour} {locus}: 本番 {got} 参照の候補 {c}')
         elif conf == 50:
             check('15. 推定の確信度 50: 見た目が同じ2通りが、参照の候補とちょうど同じ', c is not None and len(c) == 2 and c == {tuple(sorted(a)) for a in alts} and got in c,
                   f'{eid} {colour} {locus}: 本番 {alts} 参照の候補 {c}')
         else:
-            check('15. 推定の確信度は 100・50・0 のどれか', conf == 0, f'{eid} {locus} {conf}')
+            check('15. 推定の確信度は 100・90・50・0 のどれか', conf == 0, f'{eid} {locus} {conf}')
             if c is not None and len(c) == 1:
                 too_careful[locus] += 1
                 # 慎重すぎてよいのは、グリーン系のバイオレットだけ（本番の取り決め。docs/evidence.md 2c 節）。ほかの座位は見た目から決まるのに 0 なら NG

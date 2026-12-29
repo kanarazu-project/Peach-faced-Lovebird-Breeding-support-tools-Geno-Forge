@@ -14,8 +14,8 @@ foreach (AgapornisLoci::colours() as $color => $def) {
         foreach (["none", "sf", "df", "unknown", ""] as $dk) {
             $bird = ["sex" => $sex, "genotype" => [], "observed" => ["baseColor" => (string)$color, "darkness" => $dk]]; $expect = [];
             foreach ($e->estimate($sex, (string)$color, $dk === "" ? "none" : $dk)["loci"] ?? [] as $l) {
-                // 見た目に出ない個体が報告されている座位の「変異なし」は、血統書では確定と書かない（規則と確度は正本の mayNotShow・LOOK_CONFIDENCE）
-                $expect[] = [$l["locusKey"], $l["confidence"] === 100 && AgapornisLoci::mayNotShow($l["locusKey"], $l["genotype"]) ? AgapornisLoci::LOOK_CONFIDENCE : $l["confidence"], $l["confidence"] === 100 ? $l["genotype"] : ""];
+                // 確度は、推定の画面が使う結論（standing と確度）と同じ
+                $expect[] = [$l["locusKey"], $l["confidence"], $l["isConfirmed"] ? $l["genotype"] : ""];
             }
             $birds[] = [$bird, (new BirdRecord($bird))->view(), $expect];
         }

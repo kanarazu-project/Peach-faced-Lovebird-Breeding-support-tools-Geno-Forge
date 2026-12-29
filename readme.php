@@ -204,7 +204,7 @@ php -S localhost:8000</code></pre>
 <table>
 <tr><th><?= rt('col_category') ?></th><th><?= rt('col_count') ?></th><th><?= rt('col_example') ?></th></tr>
 <?php // 分類・色数・例は、色の定義（genetics.php）から数える
-foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => $d[$lang === 'ja' ? 'ja' : 'en'], array_values($defs)), 0, 3); ?>
+foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => AgapornisLoci::nameIn($d, $lang), array_values($defs)), 0, 3); ?>
 <tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(', ', $example)) . (count($defs) > 3 ? ', …' : '') ?></td></tr>
 <?php endforeach; ?>
 </table>
@@ -219,7 +219,7 @@ foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_
 <?php // 座位の名前・遺伝子型は、登録画面の選択肢（genetics.php）から並べる
 $codes = fn(array $list) => implode(', ', array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
 $row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
-$locusName = fn(string $l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'];
+$locusName = fn(string $l) => AgapornisLoci::nameIn(AgapornisLoci::LOCI[$l]['name'], $lang);
 $sexLinked = array_keys(array_filter(AgapornisLoci::LOCI, fn($def) => !empty($def['sex_linked'])));
 foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>

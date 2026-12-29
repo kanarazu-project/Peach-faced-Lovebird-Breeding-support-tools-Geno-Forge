@@ -28,10 +28,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(PageData::constants(false) + ["CALC_SECONDS" => CALC_SECONDS, "PAGE_DATA" => array_keys(PageData::constants(false)), "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "MAY_NOT_SHOW" => array_filter(array_map(fn($l) => array_values(array_filter(array_keys(AgapornisLoci::genotypeData()["loci"][$l]["genotypes"]), fn($g) => AgapornisLoci::mayNotShow($l, (string)$g))), array_combine($k = array_keys(AgapornisLoci::LOCI), $k))), "LOOK_CONFIDENCE" => AgapornisLoci::LOOK_CONFIDENCE, "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(),
+php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(PageData::constants(false) + ["CALC_SECONDS" => CALC_SECONDS, "PAGE_DATA" => array_keys(PageData::constants(false)), "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "LOOK" => (function () { $out = []; foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex) foreach ((new GenotypeEstimator())->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["standing"] === "look") $out[$c][$sex][$l["locusKey"]] = $l["confidence"]; return $out; })(), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
     foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex)
-      foreach ($e->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["confidence"] === 100) $out[$c][$sex][$l["locusKey"]] = $l["genotype"];
+      foreach ($e->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["isConfirmed"]) $out[$c][$sex][$l["locusKey"]] = $l["genotype"];
     return $out;
   })(),
   "COLOUR_ONLY" => (function () {
@@ -660,9 +660,9 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     const observed = { baseColor: colour }, wild = Object.fromEntries(loci.map(l => [l, G.wildGenotype(l, sex)])), flat = { ...wild, ...G.colorGenotype(colour, sex) };
     const unknown = cert({ sex, observed, genotype: { ...wild, [key]: loci } }), full = cert({ sex, observed, genotype: { ...flat, [key]: [] } });
     for (const l of loci) {
-      // 見た目に出ない個体が報告されている座位の「変異なし」（正本の mayNotShow）は、確定と書かず、見た目での読みとして書く
-      const hidden = (consts.MAY_NOT_SHOW[l] || []).includes(unknown[l].alleles);
-      if (hidden) check(unknown[l].source === 'look' && unknown[l].confidence === consts.LOOK_CONFIDENCE, `血統書 ${colour}/${sex} の ${l}: 見た目に出ない個体がいるのに ${short(unknown[l])}`);
+      // 見た目に出ない個体がありうる座位は、確定と書かず、見た目での読みとして書く（結論は推定の画面と同じ GenotypeEstimator の standing）
+      const hidden = consts.LOOK[colour]?.[sex]?.[l];
+      if (hidden) check(unknown[l].source === 'look' && unknown[l].confidence === hidden, `血統書 ${colour}/${sex} の ${l}: 見た目に出ない個体がいるのに ${short(unknown[l])}`);
       const sure = unknown[l].confidence === 100 || hidden;
       byLook[sure ? 'confirmed' : 'open']++;
       check(sure ? unknown[l].alleles === flat[l] : unknown[l].alleles === '' && unknown[l].academic === '?', `血統書 ${colour}/${sex}（全座位が不明）の ${l}: ${short(unknown[l])}`);

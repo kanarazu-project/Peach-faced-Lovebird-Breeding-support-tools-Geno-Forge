@@ -170,14 +170,14 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,388 lines)
+### File List (18 files, 30,298 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,172 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,147 | Genetics calculation engine (SSOT) |
 | style.css | 1,948 | All styles |
-| debug_test.php | 6,746 | Debug test suite |
-| index.php | 1,276 | Main UI + JS constant injection |
+| debug_test.php | 6,744 | Debug test suite |
+| index.php | 1,244 | Main UI + JS constant injection |
 | birds.js | 2,595 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,627 | PathFinder i18n (11 languages) |
 | planner.js | 386 | Breeding planner + linkage evaluation |
@@ -190,7 +190,7 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | readme.php | 379 | README page |
 | infer.php | 234 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
-| lang.php | 237 | Base i18n (11 languages) |
+| lang.php | 206 | Base i18n (11 languages) |
 | genodata.js | 421 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
