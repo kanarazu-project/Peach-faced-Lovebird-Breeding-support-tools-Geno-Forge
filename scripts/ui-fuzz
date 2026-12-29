@@ -6,6 +6,7 @@
 #   3. ブラウザ: 個体の登録・編集・削除、タブの切り替え、繁殖計画、健康チェック、血統書、書き出し → 読み込みを乱数で並べる。
 #      ページのエラー（pageerror・console.error）、記録の表記・不明の一覧・羽色の不正、書き出し → 読み込みでの変化を問題とする
 #   4. infer.php の計算の途中の失敗: 答えは 500 と決まった文だけにし、理由はサーバーの記録に残す
+#   5. ブラウザ: 乱数で作った家系を、登録・編集・取り込み・削除・登録し直しの順番を混ぜて入れ、近交係数を別に書いた計算と比べる
 #   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
 #   --seed <整数>: サーバーとブラウザの両方を、その種から作った場面で回す（ブラウザは 種・種+1・種+2・種+3）。CI（fresh-seeds.yml）が push ごとに使う
 # Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
@@ -328,6 +329,90 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   process.exit(found.size ? 1 : 0);
 })();
 JS
+  cat > "$work/kin.js" <<'JS'
+// 血縁の乱数検査: 本当の家系を乱数で作り、その親子を、登録・編集・取り込み（名前で書いた祖先を含む）・削除・登録し直しの順番を混ぜて入れる。
+// 途中で、登録の組と家系図の組の近交係数を、ここで別に書いた血縁係数の計算と比べる。順番や入れ方で血縁が抜ければ落ちる。
+// 述べた親子は「だれの記録の、どの位置に書いたか」で持つ。本人の記録が、子孫の欄より優先。書いた記録を消せば（子孫に書かれていなければ）、その記録だけが言っていた親子も消える
+const { chromium } = require('playwright');
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 22;
+const scenario = async ([seed, STEPS]) => {
+  let s = Math.imul(seed + 6, 2654435761) >>> 0;
+  const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, WRONG = seed % 2 ? 0.12 : 0, LEAF = seed % 2 ? 0.4 : 0;
+  await BirdDB.setMode('user'); window.customConfirm = async () => true;
+  const log = [], errs = [], $ = i => document.getElementById(i), empty = () => BirdDB.createEmptyPedigree(), fields = Object.keys(empty()).sort((a, b) => a.length - b.length), lastOf = f => f.split('_').pop(), cutOf = f => f.replace(/_?(sire|dam)$/, '');
+  // 本当の家系: 始祖 4〜6 羽と、近い世代どうしから生まれた 9 羽。名前は1羽に1つ
+  const T = [], founders = 4 + Math.floor(rnd() * 3);
+  for (let i = 0; i < founders; i++) T.push({ n: `鳥${i}号`, sex: i % 2 ? 'female' : 'male' });
+  while (T.length < founders + 9) T.push({ n: `鳥${T.length}号`, sex: chance(0.5) ? 'male' : 'female', sire: pick(T.filter(x => x.sex === 'male').slice(-3)), dam: pick(T.filter(x => x.sex === 'female').slice(-3)) });
+  const at = new Map(T.map((x, i) => [x, i])), id = new Map(), gone = new Set(), here = x => id.has(x) && !gone.has(x), named = v => T.find(x => v === x.n || v.startsWith(x.n + ' (') || id.get(x) === v) || null;
+  // 述べた親子 { by, f, c, w }: by の記録の位置 f に、c の親 w を書いた。said: 述べたことから分かる、いまの親子
+  const said = new Map(); let told = [];
+  const settle = () => { T.forEach(x => said.set(x, {}));
+    for (const n of [1, 2, 3]) for (const t of told.filter(t => t.f.split('_').length === n)) {
+      const path = t.f.split('_'), side = path.pop(), c = path.reduce((o, k) => o && said.get(o)[k], t.by);
+      if (n === 1 || (c && c === t.c && !told.some(o => o.by === c && o.f === side))) said.get(n === 1 ? t.by : c)[side] = t.w; } };
+  const say = (by, f, c, w) => { const was = told.find(t => t.by === by && t.f === f);
+    told = told.filter(t => t.by !== by || (t.f !== f && !(was && was.w !== w && t.f.startsWith(f + '_')))); told.push({ by, f, c, w }); settle(); };
+  settle();
+  const note = (act, facts) => log.push(act + ' ' + facts.map(([, f, c, w]) => `${c.n}の${lastOf(f)}=${w.n}`).join('・'));
+  const form = async (x, edit) => {
+    await openBirdForm(edit ? id.get(x) : null);
+    const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, facts = [];
+    if (!edit) { set($('birdName'), x.n); set($('birdSex'), x.sex); set($('birdColor'), 'green'); }
+    for (const [side, el] of [['sire', $('birdSire')], ['dam', $('birdDam')]]) {
+      if (!x[side]) continue;
+      const now = el.value ? named(el.value) : null, other = T.filter(y => y.sex === x[side].sex && at.get(y) < at.get(x) && y !== x[side]), w = !now && other.length && chance(WRONG) ? pick(other) : x[side];
+      if (!here(w) || now === x[side] || !chance(0.75)) continue;
+      set(el, id.get(w)); if (el.value === id.get(w)) facts.push([x, side, x, w]); }
+    for (const f of fields.filter(k => k.includes('_'))) {
+      const el = $('pedigree_' + f), cut = cutOf(f), shown = $({ sire: 'birdSire', dam: 'birdDam' }[cut] || 'pedigree_' + cut).value, c = shown ? named(shown) : null, w = c?.[lastOf(f)];
+      if (el.readOnly || el.value || !w || !chance(0.45)) continue;
+      set(el, w.n); facts.push([x, f, c, w]); }
+    note((edit ? '直す ' : '登録 ') + x.n, facts); const before = new Set(BirdDB.getAllBirds().map(b => b.id));
+    await saveBird({ preventDefault() {}, submitter: null });
+    if (document.querySelector('.modal.active')) { errs.push(x.n + ' を保存できない'); closeBirdForm(); return; }
+    if (!edit) { id.set(x, BirdDB.getAllBirds().find(b => !before.has(b.id)).id); gone.delete(x); }
+    facts.forEach(f => say(...f)); };
+  const take = async list => {
+    const ids = new Map(list.map(x => [x, `im${seed}_${log.length}_${x.n}`])), known = x => ids.get(x) || (here(x) ? id.get(x) : null), facts = [];
+    const birds = list.map(x => { const p = empty();
+      fields.forEach(f => { const cut = cutOf(f), c = cut ? cut.split('_').reduce((o, k) => o?.[k], x) : x, w = c?.[lastOf(f)];
+        if (!w || (cut ? !p[cut] || !chance(0.4) : !known(w) || !chance(0.8))) return;
+        p[f] = cut ? w.n : known(w); facts.push([x, f, c, w]); });   // 祖父母より上は、番号ではなく名前で書く
+      return { id: ids.get(x), name: x.n, sex: x.sex, observed: { baseColor: 'green', eyeColor: 'black', darkness: 'none' }, genotype: { [GENOTYPE_DATA.recordUnknownLoci]: Object.keys(GENOTYPE_DATA.loci) }, pedigree: p }; });
+    note('取り込み ' + list.map(x => x.n).join('・'), facts); await importBirdDB({ files: [new File([JSON.stringify({ birds })], 'a.json')], value: '' });
+    list.forEach(x => { const b = BirdDB.getAllBirds().find(b => b.name === x.n); if (b) { id.set(x, b.id); gone.delete(x); } else errs.push(x.n + ' が取り込まれない'); }); facts.forEach(f => say(...f)); };
+  const drop = x => { log.push('消す ' + x.n); if (!told.some(t => t.w === x && t.by !== x)) { told = told.filter(t => t.by !== x); settle(); } BirdDB.deleteBird(id.get(x)); gone.add(x); };
+  // 血縁係数 φ: 後から生まれたほうの親へたどる。φ(a, a) = (1 + φ(父, 母)) / 2
+  const kinship = () => { const memo = new Map(), k = (a, b) => { if (!a || !b) return 0; if (at.get(a) < at.get(b)) [a, b] = [b, a]; const key = at.get(a) * 100 + at.get(b); if (memo.has(key)) return memo.get(key);
+    const p = said.get(a), v = a === b ? 0.5 * (1 + k(p.sire, p.dam)) : 0.5 * (k(p.sire, b) + k(p.dam, b)); memo.set(key, v); return v; }; return k; };
+  let pairs = 0, related = 0;
+  const check = async () => { const k = kinship(), now = T.filter(here), all = now.filter(x => x.sex === 'male').flatMap(m => now.filter(x => x.sex === 'female').map(f => [m, f])).map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).slice(0, 8);
+    for (const [r, [m, f]] of all) { const want = k(m, f), [a, b] = [m, f].map(x => BirdDB.getBird(id.get(x))), got = [['登録', (await PairJudge.ask(a, b)).f]]; pairs++; related += want > 0;
+      if (r < 0.3) { FamilyMap.data = FamilyMap.emptyFamily({ sire: BirdDB.mapBird(a), dam: BirdDB.mapBird(b) }); got.push(['家系図', (await FamilyMap.askPair()).f]); }
+      got.filter(([, v]) => !(Math.abs(v - want) < 1e-9)).forEach(([where, v]) => errs.push(`${where}の ${m.n} × ${f.n} の近交係数が ${v}（正しくは ${want}）`)); } };
+  for (let i = 0; i < STEPS && !errs.length; i++) {
+    const out = T.filter(x => !here(x)), live = T.filter(here), r = rnd(), old = live.filter(x => told.some(t => t.w === x));
+    if (out.length && (r < 0.5 || live.length < 4)) await form(pick(out), false);
+    else if (out.length > 1 && r < 0.65) await take(out.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).slice(0, 1 + Math.floor(rnd() * 4)).map(([, x]) => x));
+    else if (r < 0.82 || !old.length) await form(pick(live), true);
+    else drop(pick(chance(LEAF) ? live : old));
+    if (i > 7 || i % 3 === 2) await check(); }
+  return { pairs, related, errs, log, kinds: new Set(log.map(l => l.split(' ')[0])).size };
+};
+(async () => {
+  const browser = await chromium.launch(), results = await Promise.all(seeds.map(async seed => { const page = await (await browser.newContext()).newPage();
+    try { await page.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => typeof FamilyMap !== 'undefined'); return { seed, ...await page.evaluate(scenario, [seed, STEPS]) }; }
+    catch (e) { return { seed, pairs: 0, related: 0, kinds: 4, log: [], errs: ['止まった: ' + e.message.slice(0, 300)] }; } }));
+  await browser.close(); const sum = k => results.reduce((n, r) => n + r[k], 0), bad = results.filter(r => r.errs.length);
+  bad.forEach(r => console.log(`NG   ui-fuzz: 血縁の種 ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.join(' → ')}`));
+  const idle = !bad.length && (sum('related') < 40 || Math.max(...results.map(r => r.kinds)) < 4);   // 0% の組ばかり・操作が片寄った検査では、抜けても気付かない
+  if (idle) console.log(`NG   ui-fuzz: 血縁の検査が空回りしている（近親の組 ${sum('related')}）`);
+  if (!bad.length && !idle) console.log(`OK   ui-fuzz: 登録・編集・取り込み・削除の順番を混ぜた群れ ${seeds.length} 通りで、近交係数 ${sum('pairs')} 組（うち近親 ${sum('related')} 組）が別の計算と一致`);
+  process.exit(bad.length || idle ? 1 : 0);
+})();
+JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
   seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
@@ -335,7 +420,13 @@ JS
   if ! printf '%s' "$steps" | grep -qx '[0-9][0-9]*' || [ "$steps" -lt 60 ] || [ "$nseeds" -lt 4 ]; then
     echo "NG   ui-fuzz: UI_FUZZ_SEEDS（$seeds）・UI_FUZZ_STEPS（$steps）が既定（種 4 つ・操作 60 回）より浅い。浅くする指定はできない"; rc=1
   else
-    BASE="http://127.0.0.1:$port" SEEDS="$seeds" STEPS="$steps" node - < "$work/ui.js" || rc=1
+    kport="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
+    PHP_CLI_SERVER_WORKERS=2 php -S "127.0.0.1:$kport" -t "$root" >"$work/kin.log" 2>&1 & kpid=$!
+    trap 'pkill -P "$kpid" 2>/dev/null; kill "$pid" "$bpid" "$epid" "$kpid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
+    for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$kport/genodata.js" && break; sleep 0.1; done
+    BASE="http://127.0.0.1:$port" SEEDS="$seeds" STEPS="$steps" node - < "$work/ui.js" > "$work/ui.out" 2>&1 & upid=$!
+    BASE="http://127.0.0.1:$kport" SEEDS="$seeds" node - < "$work/kin.js" || rc=1
+    wait "$upid" || rc=1; cat "$work/ui.out"
   fi
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
 else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi

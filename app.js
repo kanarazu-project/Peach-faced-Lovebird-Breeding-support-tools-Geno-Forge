@@ -772,6 +772,13 @@ async function saveBird(event) {
         if (many.length > 1 && !await customConfirm(t('ancestor_many').replace('{role}', BirdDB.positionName(field)).replace('{text}', () => text).replace('{names}', () => namesOf(many)))) { goToPedigreeField(field); return; }
     }
 
+    // 書いた祖先が、登録済みの子の記録にある親と違う: 記録のほうを使うので、黙って捨てずに言う
+    const entered = formPedigree(), unused = Object.keys(entered).filter(k => {
+        const el = document.getElementById('pedigree_' + k);
+        return el && !el.readOnly && entered[k] && el.value !== el.dataset.shown && pedigree[k] && !BirdDB.sameAncestor(entered[k], pedigree[k]);
+    }), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
+    if (unused.length && !await customConfirm(t('ancestor_recorded').replace('{items}', () => unused.map(k => `${BirdDB.positionName(k)}: ${nameOf(entered[k])} → ${nameOf(pedigree[k])}`).join('\n')))) { goToPedigreeField(unused[0]); return; }
+
     const birdData = {
         name,
         code: document.getElementById('birdCode').value.trim(),
@@ -1094,7 +1101,7 @@ async function importBirdDB(input) {
         if (own && own.mode !== 'demo' && own.settings?.codePrefix !== 'DEMO' && Array.isArray(own.birds) && own.birds.length
             && !await customConfirm(t('import_into_demo').replace('{n}', own.birds.length).replace('{m}', Array.isArray(own.familyMaps) ? own.familyMaps.length : 0))) return;
     }
-    const sameCodes = () => { const met = new Map(); BirdDB.getAllBirds().forEach(b => { const k = BirdDB.nameKey(b.code); if (k) met.set(k, [...(met.get(k) || []), b.code]); }); return [...met.values()].filter(l => l.length > 1).map(l => l[0]); }, codesBefore = sameCodes(), before = new Map(BirdDB.getAllBirds().map(b => [b.id, b])), touched = [];
+    const sameCodes = () => { const met = new Map(); BirdDB.getAllBirds().forEach(b => { const k = BirdDB.nameKey(b.code); if (k) met.set(k, [...(met.get(k) || []), b.code]); }); return [...met.values()].filter(l => l.length > 1).map(l => l[0]); }, codesBefore = sameCodes(), before = new Map([...BirdDB.leftBirds(), ...BirdDB.getAllBirds()].map(b => [b.id, b])), touched = [];
     let result = /\.csv$/i.test(file.name) ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge'));
     if (!result.success) { showToast(t('error') + ': ' + result.error, 'error'); return; }
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
@@ -1155,12 +1162,12 @@ async function reviewImported(ids, before, notes) {
         if (text) { pairs.push([b.id, text]); if (!gone) said.push(b); }
     }));
     if (pairs.length && await customConfirm(t('import_link').replace('{n}', said.length).replace('{names}', () => namesOf(said)))) BirdDB.linkAncestors(pairs);
-    // 逆の向き: 読み込んだ個体の祖先の欄に手で書かれた名前が、前から登録してある個体のもの（以前はこの向きを見ず、読み込む順番で近交係数が変わった）
+    // 逆の向き: 読み込んだ個体の祖先の欄に手で書かれた名前が、前から登録してある個体か、登録から消した個体のもの（以前はこの向きを見ず、読み込む順番で近交係数が変わった）
     const added = new Set(ids), fits = new Map();   // 書かれた文字と欄の性別 → 当てはまる登録の個体
     BirdDB.withSnapshot(() => {
         const texts = new Set(birds.flatMap(b => Object.values(b.pedigree || {})).filter(Boolean).map(v => BirdDB.nameKey(v)));
-        BirdDB.getAllBirds().filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
-            const found = BirdDB.handwrittenAncestor({ ...r, code: r.code }), mine = found && found.birds.filter(b => added.has(b.id));
+        [...BirdDB.getAllBirds(), ...BirdDB.leftBirds()].filter(r => !added.has(r.id) && [r.name, r.code, birdTag(r)].some(v => texts.has(BirdDB.nameKey(v)))).forEach(r => {
+            const found = BirdDB.handwrittenAncestor({ ...r, code: r.code }), mine = found && found.birds.filter(b => added.has(b.id) || (b.away && !before.has(b.id)));   // ファイルの、消した個体の控えも
             if (mine?.length) found.texts.forEach(text => { const key = found.sex + BirdDB.nameKey(text); fits.set(key, [...(fits.get(key) || []), { bird: r, text, link: { texts: [text], birds: mine, sex: found.sex } }]); });
         });
     });

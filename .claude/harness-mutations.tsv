@@ -315,7 +315,7 @@ hm-infer-cut-memory	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	|Allowed memo
 hm-safe-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	app.js	name = escapeHtml(bird.name || bird.code || '')	name = (bird.name || bird.code || '')	記録の文字が、画面の部品になる
 hm-safe-certificate	C25	bash scripts/browser-test --flow '悪意のある記録'	pedigree.js	['male', 'female'].includes(data.sex) ? data.sex : ''	data.sex || ''	記録の文字が、画面の部品になる（血統書）
 hm-safe-url	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	id="f_db_baseColor" value="<?= htmlspecialchars($_REQUEST['f_db_baseColor'] ?? '') ?>"	id="f_db_baseColor" value="<?= $_REQUEST['f_db_baseColor'] ?? '' ?>"	URL の文字が、画面の部品になる
-hm-safe-send	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	connect-src 'self';	connect-src *;	ほかのサイトへの送信を、ブラウザが止めない
+hm-safe-send	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	connect-src 'self';	connect-src *;	守りの見出しが足りない|ほかのサイトへの送信を、ブラウザが止めない
 hm-safe-frame	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	; frame-ancestors 'self'"	"	守りの見出しが足りない
 hm-safe-relay	C25	bash scripts/browser-test --flow '悪意のある記録'	debug_test.php	|| $relayed || !in_array(	|| !in_array(	中継サーバー越しの依頼に答える
 hm-ci-twenty	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]	shard: [1, 2]	\[ci-always-twenty\]
@@ -330,7 +330,7 @@ hm-scope-record-light	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ 
 hm-scope-default	H23	bash scripts/agent-auto-test	scripts/agent-check	if [ "$auto" -eq 1 ] && [ -f	if [ -f	NG .*指定が無ければ
 hm-scope-new-row	H23	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm x; printf 'exit 0\n' > scripts/js-check; printf 'aa\tH1\tgrep -q "Compact Core" CLAUDE.md\tCLAUDE.md\tCompact Core\tCompact\t-\nzz\tH1\tbash scripts/js-check\tCLAUDE.md\tCompact Core\tCompact\tNEVER\n' > .claude/harness-mutations.tsv; bash scripts/harness-mutation --since HEAD > out.txt 2>&1; grep -q 'NG.*zz' out.txt || { echo SINCE-OPEN; exit 1; }	scripts/harness-mutation	r[0] not in same or not	not	SINCE-OPEN
 hm-scope-app	H23	bash scripts/rule-lint	scripts/harness-mutation	'js-check', 'php-test'}	'js-check', 'php-test', 'doc-check'}	\[scope-harness-app\]
-hm-scope-reads	H23	bash scripts/rule-lint	scripts/ui-fuzz	const { chromium } = require('playwright');	const { chromium } = require('playwright'); require('fs').readFileSync('docs/ssot.md');	\[scope-reads-ui-fuzz\]
+hm-scope-reads	H23	bash scripts/rule-lint	scripts/ui-fuzz	（探り）\nconst { chromium } = require('playwright');	（探り）\nconst { chromium } = require('playwright'); require('fs').readFileSync('docs/ssot.md');	\[scope-reads-ui-fuzz\]
 hm-ui-window-mode	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	try { sessionStorage.setItem(this.MODE_KEY, this._currentMode); } catch (e) { /* 控えられなくても使える */ }		この窓のモードも替わる
 hm-ui-import-asked	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	changed.filter(id => agreed[id] === version(id))	changed	聞いたあとに直された個体か
 hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	p[k] && reaches(p[k], b.id))) return;	p[k] === b.id)) return;	輪になる血統か
@@ -455,7 +455,7 @@ hm-late-back	C18	bash scripts/browser-test --flow '聞いている間の別の�
 hm-lost-parent-name	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	|| BirdDB.keptRef(id) || shown || {};	|| {};	内部の番号
 hm-idle-window	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	family.js	if (settled && mode === 'user' && other &&	if (false && other &&	取って代わる
 hm-spread-compare	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	 && !same(wasFull(registered.get(b.id)), nowFull(incoming.get(b.id)))		直していない子を
-hm-link-gone	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	pairs.filter(([id]) => data.birds.some(b => b.id === id)).forEach(	pairs.forEach(	消された個体の番号
+hm-link-gone	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	pairs.filter(([id]) => data.birds.some(b => b.id === id) || this._gone(data, id)).forEach(	pairs.forEach(	消された個体の番号
 hm-check-retry	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (!await customConfirm(t('import_check_retry'))) {	{	照合だけの失敗
 hm-albs-name-csv	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	if (own(albsNames, lower(row.colour)))	if (false)	黙って1因子で読む
 hm-albs-name-json	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	typeof b.phenotype === 'string' && albsNames[	typeof b.phenotype === 'string' && {}[	名前だけの記録
@@ -480,3 +480,10 @@ hm-nginx-open	C25	bash scripts/doc-check	README.md	location ~ (^|/)(\.git|\.gith
 hm-seconds	C25	bash scripts/doc-check	README.md	up to 30 seconds of calculation	up to 90 seconds of calculation	計算時間の上限が infer.php と違う
 hm-decimal-comma	C25	bash scripts/rule-lint	lang_pathfinder.php	SF×SF da un 25% de	SF×SF da un 25 % de	lang-decimal-point
 hm-one-word	C25	bash scripts/rule-lint	lang_pathfinder.php	supone el tipo salvaje	supone el tipo silvestre	lang-one-word
+hm-name-beyond	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	return !!bird && this._calls(written, bird);	return false;	その先の祖先を黙って捨てる
+hm-gone-writes	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	all = [...live, ...this.leftBirds()], known	all = live, known	控えにだけ名前のある祖先を登録すると、血縁が切れる
+hm-gone-points	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	...this.leftBirds().filter(b => b.id !== ref.id && Object.values(b.pedigree).includes(ref.id))];	];	控えからだけ指されている個体を登録し直しても
+hm-import-gone-name	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	[...BirdDB.getAllBirds(), ...BirdDB.leftBirds()].filter(r => !added	BirdDB.getAllBirds().filter(r => !added	消した個体の名前がつながらない
+hm-ancestor-silent	C23	bash scripts/browser-test --flow '名前で書いた祖先の先'	app.js	if (unused.length && !await	if (false && !await	記録と違う祖先を、黙って捨てる
+hm-kin-order	C18	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	if (inGone || this.descendantsOnRecord(id).length) data.gone =	if (inGone) data.gone =	血縁の種 [0-9]+: .*近交係数が
+hm-kin-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	related += want > 0;	related += 0;	血縁の検査が空回りしている

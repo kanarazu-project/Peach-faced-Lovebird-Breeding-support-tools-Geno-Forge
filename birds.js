@@ -1439,7 +1439,26 @@ const BirdDB = {
         const own = pedigree || {};
         if (path.length === 1) return own[path[0]] || null;
         const known = this._recordedAt(own, path, byId), before = path.slice(0, -1), under = own[before.join('_')];   // under: 書いたときの、1つ手前の祖先
-        return known || ((!under || under === this._ancestorAt(own, before, byId)) && own[path.join('_')]) || null;
+        return known || ((!under || this._sameAt(under, this._ancestorAt(own, before, byId), byId)) && own[path.join('_')]) || null;
+    },
+
+    /**
+     * 同じ位置の祖先の2つの書き方（書いた値と、記録から分かる番号）が同じ鳥か。登録済みの個体を名前・コードで書いたファイルでは、番号と文字が違っても同じ鳥
+     * （以前は番号だけを比べ、その先に書いてある祖先を黙って捨てて、近親の組が 0% になった）
+     */
+    _sameAt(written, id, byId) {
+        if (written === id) return true;
+        const bird = id && !byId.has(written) && (byId.get(id) || this._gone(this.load(), id));
+        return !!bird && this._calls(written, bird);
+    },
+
+    /** 書いた祖先（番号か文字）が、記録にある祖先（番号）と同じ鳥か */
+    sameAncestor(written, id) { return this._sameAt(written, id, this._byId(this.load()?.birds || [])); },
+
+    /** 書いた文字が、この個体の名前・コード・「名前 (コード)」のどれかか */
+    _calls(text, { name, code }) {
+        const key = this.nameKey(text);
+        return !this.isUnknownName(text) && [name, code, name && code ? birdTag({ name, code }) : ''].some(v => v && this.nameKey(v) === key);
     },
 
     /** 祖先の1つのうち、登録済みのほかの個体の記録から分かるもの（この個体に手で書いた値は見ない） */
@@ -1911,23 +1930,24 @@ const BirdDB = {
         const above = new Set();
         if (id) this.withSnapshot(() => Object.values(pedigree || {}).forEach(up => this.getAllAncestorIds(up, above)));
         for (const ref of found.values()) {
-            const birds = this.descendantsOnRecord(ref.id);
+            const birds = [...this.descendantsOnRecord(ref.id), ...this.leftBirds().filter(b => b.id !== ref.id && Object.values(b.pedigree).includes(ref.id))];
             if (birds.length && !(id && (above.has(ref.id) || birds.some(b => b.id === id || above.has(b.id))))) return { id: ref.id, name: birdTag(ref), birds };
         }
         return null;
     },
 
     /**
-     * 手で書いた祖先（登録にも控えにも無い文字）のうち、この個体の名前・コードと同じ文字のもの。
+     * 手で書いた祖先（登録にも控えにも無い文字）のうち、この個体の名前・コードと同じ文字のもの。登録から消した個体の控えに書いてあるものも見る
+     * （以前は登録済みの個体の記録だけを見ていて、控えにだけ名前がある祖先を登録すると、聞かれないまま血縁が切れた）。
      * つなぐと、ありえない親子になる個体（自分の祖先・先に生まれた子）は入れない。返す: { text, birds }。無ければ null
      */
     handwrittenAncestor({ id, name, code, sex, birthDate, pedigree }) {
         const mine = new Set([name, code, name && code ? birdTag({ name, code }) : ''].filter(v => !this.isUnknownName(v)).map(v => this.nameKey(v)));
         return this.withSnapshot(() => {
-            const all = this.getAllBirds(), known = new Set(all.map(b => b.id)), above = new Set(), data = this.load(), texts = new Set();
+            const live = this.getAllBirds(), all = [...live, ...this.leftBirds()], known = new Set(live.map(b => b.id)), above = new Set(), data = this.load(), texts = new Set();
             Object.values(pedigree || {}).forEach(up => this.getAllAncestorIds(up, above));
             const birds = all.filter(b => b.id !== id && !above.has(b.id) && !(birthDate && b.birthDate && b.birthDate <= birthDate)
-                && Object.entries(data.birds.find(x => x.id === b.id)?.pedigree || {}).filter(([k, v]) => v && !known.has(v) && !this._gone(data, v) && mine.has(this.nameKey(v)) && (sex === 'male' ? /sire$/ : /dam$/).test(k)).map(([, v]) => texts.add(v)).length);
+                && Object.entries((data.birds.find(x => x.id === b.id) || b).pedigree || {}).filter(([k, v]) => v && !known.has(v) && !this._gone(data, v) && mine.has(this.nameKey(v)) && (sex === 'male' ? /sire$/ : /dam$/).test(k)).map(([, v]) => texts.add(v)).length);
             return birds.length && ['male', 'female'].includes(sex) ? { text: [...texts][0], texts: [...texts], birds, sex } : null;
         });
     },
@@ -1946,7 +1966,7 @@ const BirdDB = {
                 ['sire', 'dam'].forEach(side => { if (from.includes(b[side]?.id)) b[side] = null; });
                 if (turned) b.updatedAt = now;
             });
-            Object.values(data.gone || {}).forEach(g => { if (g) turn(g.pedigree); });
+            Object.values(data.gone || {}).filter(g => g && (!wanted || wanted.has(g.id))).forEach(g => turn(g.pedigree));
             if (!texts && data.gone) { this._takeOver(data.birds.find(b => b.id === id), data.gone[gone]); delete data.gone[gone]; }
         });
     },
@@ -1970,11 +1990,11 @@ const BirdDB = {
         if (kept.length && typeof showToast === 'function') showToast(uiText('relink_kept').replace('{items}', () => kept.join(' / ')), 'info');
     },
 
-    /** 登録済みの個体に、「同じ鳥」と答えた祖先をまとめてつなぐ（読み込みのあと）。pairs は [個体の番号, links の1つ] */
+    /** 登録済みの（か、消して控えのある）個体に、「同じ鳥」と答えた祖先をまとめてつなぐ（読み込みのあと）。pairs は [個体の番号, links の1つ] */
     linkAncestors(pairs) {
         const data = this.load();
-        // 聞いている間に別の窓で消された個体には、つながない（書いてある名前が、どこにも無い番号に替わる）
-        pairs.filter(([id]) => data.birds.some(b => b.id === id)).forEach(([id, link]) => this._applyLinks(data, [link], id));
+        // どこにも無くなった個体には、つながない（書いてある名前が、どこにも無い番号に替わる）
+        pairs.filter(([id]) => data.birds.some(b => b.id === id) || this._gone(data, id)).forEach(([id, link]) => this._applyLinks(data, [link], id));
         return this.save(data);
     },
 

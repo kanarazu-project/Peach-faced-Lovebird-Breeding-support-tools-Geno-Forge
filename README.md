@@ -161,7 +161,7 @@ Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds
 - `scripts/js-check` and `scripts/pedigree-check` compare the JS lookups with PHP.
 - `scripts/ref-check` recomputes offspring, family inference and breeding plans with a separate calculation (Python) and compares.
 - `scripts/browser-test` runs the JS tests and the app page in a real browser (Playwright + Chromium).
-- `scripts/ui-fuzz` runs random operations with fixed seeds (about a minute; CI also runs it with a new seed on every push, see "Fresh seeds" below). On the server, the offspring calculation, the planner, the estimator, family inference and the CSV get valid values, aliases, broken strings, array parameters (`x[]=…`) and broken JSON; any PHP fatal error, warning, notice or deprecation fails. In the browser it checks the 72 demo birds (colour defined and matching the genotype; for the inference birds, colour and darkness agree; export → import changes nothing), then adds, edits and deletes birds, switches tabs, runs the planner, the pairing health check and the pedigree, and exports and imports, checking page errors and the records after every step. Its first run found: array parameters stopped PHP with a fatal error; malformed family data stopped family inference; 26 demo birds had a colour that did not match their genotype (8 colour names were not defined at all); the 24 demo inference birds had an empty genotype, so the calculator treated them as wild type everywhere (a lutino calculated as green), and their darkness was guessed from the name (violet colours got one dark factor); and import rebuilt records that had a list of unknown loci but no haplotypes, filling every unknown locus with wild type.
+- `scripts/ui-fuzz` runs random operations with fixed seeds (about a minute; CI also runs it with a new seed on every push, see "Fresh seeds" below). On the server, the offspring calculation, the planner, the estimator, family inference and the CSV get valid values, aliases, broken strings, array parameters (`x[]=…`) and broken JSON; any PHP fatal error, warning, notice or deprecation fails. In the browser it checks the 72 demo birds (colour defined and matching the genotype; for the inference birds, colour and darkness agree; export → import changes nothing), then adds, edits and deletes birds, switches tabs, runs the planner, the pairing health check and the pedigree, and exports and imports, checking page errors and the records after every step. Its first run found: array parameters stopped PHP with a fatal error; malformed family data stopped family inference; 26 demo birds had a colour that did not match their genotype (8 colour names were not defined at all); the 24 demo inference birds had an empty genotype, so the calculator treated them as wild type everywhere (a lutino calculated as green), and their darkness was guessed from the name (violet colours got one dark factor); and import rebuilt records that had a list of unknown loci but no haplotypes, filling every unknown locus with wild type. It also builds random families, enters them by registration, editing, import, deletion and re-registration in mixed order, and compares the inbreeding coefficients with a separate calculation.
 - `.claude/rule-lint.tsv` checks the injections and the rate fallbacks.
 
 The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](docs/ssot.md).
@@ -170,7 +170,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 33,322 lines)
+### File List (18 files, 33,349 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -178,13 +178,13 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | style.css | 2,925 | All styles |
 | debug_test.php | 6,763 | Debug test suite |
 | index.php | 1,907 | Main UI + JS constant injection |
-| birds.js | 2,600 | Bird DB + 72 demo specimens |
+| birds.js | 2,620 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,737 | PathFinder i18n (11 languages) |
 | planner.js | 555 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
 | family.js | 1,646 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,677 | Main application logic |
+| app.js | 1,684 | Main application logic |
 | pedigree.js | 448 | Pedigree chart rendering |
 | guardian.js | 184 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
