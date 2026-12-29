@@ -35,10 +35,10 @@ const PedigreeGenerator = {
     },
     
     /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
-    symbolKey(genotypes, labels, lang) {
+    symbolKey(genotypes, lang) {
         const { symbols = {}, wild = [] } = this.data() || {};
         const used = [...new Set(genotypes.flatMap(g => g.split('/')))].filter(a => symbols[a]);
-        return labels.symbolKey.replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
+        return uiText('cert_symbol_key').replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
     },
 
     // ========================================
@@ -114,9 +114,8 @@ const PedigreeGenerator = {
 
         const generations = options.generations || 4;
         const ancestors = BirdDB.getAncestors ? BirdDB.getAncestors(birdId, generations) : null;
-        const lang = options.lang || (typeof LANG !== 'undefined' ? LANG : 'ja');
+        const lang = LANG;
         const issueDate = localDate(new Date());
-        const labels = this.getLabels(lang);
         const loci = this.getLoci();
 
         // 形質別確度を計算
@@ -127,55 +126,55 @@ const PedigreeGenerator = {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${labels.title} - ${escapeHtml(bird.name)}</title>
+    <title>${uiText('cert_title')} - ${escapeHtml(bird.name)}</title>
     <style>${this.getStyles()}</style>
 </head>
 <body>
     <div class="certificate">
         <header class="cert-header">
             <div class="logo">🦜</div>
-            <h1>${labels.title}</h1>
+            <h1>${uiText('cert_title')}</h1>
             <div class="subtitle">Agapornis ${APP_NAME} v${APP_VERSION}</div>
         </header>
 
         <section class="bird-info">
-            <h3>${labels.basicInfo}</h3>
+            <h3>${uiText('cert_basic_info')}</h3>
             <div class="info-grid">
                 <div class="info-item">
-                    <span class="info-label">${labels.name}</span>
+                    <span class="info-label">${uiText('cert_name')}</span>
                     <span class="info-value">${escapeHtml(bird.name)}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${labels.code}</span>
+                    <span class="info-label">${uiText('cert_code')}</span>
                     <span class="info-value">${escapeHtml(bird.code || '-')}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${labels.sex}</span>
-                    <span class="info-value">${bird.sex === 'male' ? labels.male : bird.sex === 'female' ? labels.female : labels.unknown}</span>
+                    <span class="info-label">${uiText('sex')}</span>
+                    <span class="info-value">${bird.sex === 'male' ? uiText('cert_male') : bird.sex === 'female' ? uiText('cert_female') : uiText('unknown')}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${labels.birthDate}</span>
+                    <span class="info-label">${uiText('cert_birth_date')}</span>
                     <span class="info-value">${escapeHtml(bird.birthDate || '-')}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${labels.phenotype}</span>
+                    <span class="info-label">${uiText('cert_phenotype')}</span>
                     <span class="info-value">${escapeHtml(this.colourOf(bird, lang) || '-')}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${labels.lineage}</span>
+                    <span class="info-label">${uiText('lineage')}</span>
                     <span class="info-value">${escapeHtml(bird.lineage || '-')}</span>
                 </div>
             </div>
         </section>
 
         <section class="genotype-section">
-            <h3>${labels.genotypeDetail}</h3>
+            <h3>${uiText('cert_genotype_detail')}</h3>
             <table class="genotype-table">
                 <thead>
                     <tr>
-                        <th>${labels.locus}</th>
-                        <th>${labels.genotype}</th>
-                        <th>${labels.confidence}</th>
+                        <th>${uiText('cert_locus')}</th>
+                        <th>${uiText('cert_genotype')}</th>
+                        <th>${uiText('cert_confidence')}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -191,27 +190,27 @@ const PedigreeGenerator = {
                     }).join('')}
                 </tbody>
             </table>
-            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), labels, lang))}</p>
+            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), lang))}</p>
         </section>
 
         <section class="pedigree-section">
-            <h3>${labels.pedigreeChart} (${generations}${labels.generationUnit})</h3>
+            <h3>${uiText('cert_pedigree_chart')} (${generations}${uiText('cert_generation_unit')})</h3>
             <div class="pedigree-tree">
-                ${this.renderPedigreeTree(ancestors, generations, labels, lang)}
+                ${this.renderPedigreeTree(ancestors, generations, lang)}
             </div>
         </section>
 
         <section class="notes-section">
-            <h3>${labels.notes}</h3>
-            <p>${escapeHtml(bird.notes || labels.noNotes)}</p>
+            <h3>${uiText('notes')}</h3>
+            <p>${escapeHtml(bird.notes || uiText('cert_no_notes'))}</p>
         </section>
 
         <footer class="cert-footer">
             <div class="footer-grid">
-                <div>${labels.issueDate}: ${issueDate}</div>
-                <div>${labels.generator}: Agapornis ${APP_NAME} v${APP_VERSION}</div>
+                <div>${uiText('cert_issue_date')}: ${issueDate}</div>
+                <div>${uiText('cert_generator')}: Agapornis ${APP_NAME} v${APP_VERSION}</div>
             </div>
-            <div class="disclaimer">${labels.disclaimer}</div>
+            <div class="disclaimer">${uiText('cert_disclaimer')}</div>
         </footer>
     </div>
 </body>
@@ -226,17 +225,17 @@ const PedigreeGenerator = {
     /**
      * 血統図レンダリング
      */
-    renderPedigreeTree(tree, maxGen, labels, lang) {
-        if (!tree) return `<div class="no-data">${labels.noAncestors}</div>`;
+    renderPedigreeTree(tree, maxGen, lang) {
+        if (!tree) return `<div class="no-data">${uiText('cert_no_ancestors')}</div>`;
 
         // 性別は枠の色だけでなく ♂♀ でも出す（白黒の印刷では色が同じ灰色になる）。祖先の性別は、父・母の位置で決まる
         const renderNode = (node, at, generation) => {
             const sex = generation ? (at % 2 ? 'female' : 'male') : (node?.bird || node)?.sex, mark = { male: '♂ ', female: '♀ ' }[sex] || '';
             if (!node || node.blank) return `<div class="pedigree-node empty">${mark}-</div>`;
             const data = node.bird || node;
-            const name = data.name || labels.unknown;
+            const name = data.name || uiText('unknown');
             const code = data.code || '';
-            const pheno = this.colourOf(data, lang) || (data.unregistered ? labels.removed : labels.noColour);   // 空白のままにしない
+            const pheno = this.colourOf(data, lang) || (data.unregistered ? uiText('cert_removed') : uiText('cert_no_colour'));   // 空白のままにしない
             const sexClass = ['male', 'female'].includes(data.sex) ? data.sex : '';   // 記録の文字を、そのまま HTML に入れない
             
             return `<div class="pedigree-node ${sexClass}">
@@ -247,7 +246,7 @@ const PedigreeGenerator = {
         };
 
         // 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる（世代の数は画面の選択どおり。以前は5世代を選んでも4世代しか出なかった）
-        const titles = [labels.subject, labels.parents, labels.grandparents, labels.greatGrandparents, labels.greatGreatGrandparents];
+        const titles = [uiText('cert_subject'), uiText('parents'), uiText('grandparents'), uiText('great_grandparents'), uiText('cert_great_great_grandparents')];
         const columns = [[tree]];
         while (columns.length < Math.min(maxGen, titles.length)) columns.push(columns[columns.length - 1].flatMap(n => [n?.sire, n?.dam]));
         return `<div class="pedigree-${columns.length}gen">${columns.map((nodes, i) => `
@@ -261,47 +260,6 @@ const PedigreeGenerator = {
     // ========================================
     // ラベル・スタイル
     // ========================================
-
-    /** 血統書の文言。並びは LABEL_LANGS の11言語（画面と同じ言語で出す。以前は英語以外の9言語で、日本語の血統書が出ていた） */
-    LABEL_LANGS: ['ja', 'en', 'de', 'fr', 'it', 'es', 'pt', 'nl', 'id', 'th', 'tl'],
-    LABELS: {
-        title: ['コザクラインコ血統証明書', 'Pedigree Certificate', 'Abstammungsnachweis', 'Certificat de pedigree', 'Certificato di pedigree', 'Certificado de pedigrí', 'Certificado de pedigree', 'Stamboomcertificaat', 'Sertifikat Silsilah', 'ใบรับรองพงศาวลี', 'Sertipiko ng Pedigree'],
-        basicInfo: ['基本情報', 'Basic Information', 'Grunddaten', 'Informations générales', 'Informazioni di base', 'Información básica', 'Informações básicas', 'Basisgegevens', 'Informasi Dasar', 'ข้อมูลพื้นฐาน', 'Pangunahing Impormasyon'],
-        name: ['個体名', 'Name', 'Name', 'Nom', 'Nome', 'Nombre', 'Nome', 'Naam', 'Nama', 'ชื่อ', 'Pangalan'],
-        code: ['識別コード', 'ID Code', 'Kennung', 'Code d’identification', 'Codice identificativo', 'Código de identificación', 'Código de identificação', 'Identificatiecode', 'Kode Identitas', 'รหัสประจำตัว', 'Code ng pagkakakilanlan'],
-        sex: ['性別', 'Sex', 'Geschlecht', 'Sexe', 'Sesso', 'Sexo', 'Sexo', 'Geslacht', 'Jenis Kelamin', 'เพศ', 'Kasarian'],
-        male: ['♂ オス', '♂ Male', '♂ Männlich', '♂ Mâle', '♂ Maschio', '♂ Macho', '♂ Macho', '♂ Man', '♂ Jantan', '♂ ตัวผู้', '♂ Lalaki'],
-        female: ['♀ メス', '♀ Female', '♀ Weiblich', '♀ Femelle', '♀ Femmina', '♀ Hembra', '♀ Fêmea', '♀ Pop', '♀ Betina', '♀ ตัวเมีย', '♀ Babae'],
-        birthDate: ['生年月日', 'Birth Date', 'Geburtsdatum', 'Date de naissance', 'Data di nascita', 'Fecha de nacimiento', 'Data de nascimento', 'Geboortedatum', 'Tanggal Lahir', 'วันเกิด', 'Petsa ng kapanganakan'],
-        phenotype: ['羽色', 'Colour', 'Farbe', 'Couleur', 'Colore', 'Color', 'Cor', 'Kleur', 'Warna', 'สีขน', 'Kulay'],
-        lineage: ['系統', 'Lineage', 'Linie', 'Lignée', 'Linea', 'Línea', 'Linhagem', 'Lijn', 'Garis keturunan', 'สายเลือด', 'Linya'],
-        symbolKey: ['記号の読み方: 「/」の左右は、両親から1つずつ受け取ったアレル。{wild} = 変異なし、W = メスの性染色体（伴性の変異は乗らない）、? = 不明。', 'Symbols: the two alleles, one from each parent, stand on either side of "/". {wild} = no mutation, W = the hen’s sex chromosome (carries no sex-linked mutation), ? = unknown.', 'Symbole: links und rechts von „/“ steht je ein Allel von jedem Elternteil. {wild} = keine Mutation, W = Geschlechtschromosom der Henne (trägt keine geschlechtsgebundene Mutation), ? = unbekannt.', 'Symboles : de part et d’autre de « / », un allèle de chaque parent. {wild} = aucune mutation, W = chromosome sexuel de la femelle (ne porte aucune mutation liée au sexe), ? = inconnu.', 'Simboli: ai due lati di «/» un allele di ciascun genitore. {wild} = nessuna mutazione, W = cromosoma sessuale della femmina (non porta mutazioni legate al sesso), ? = sconosciuto.', 'Símbolos: a cada lado de «/», un alelo de cada progenitor. {wild} = sin mutación, W = cromosoma sexual de la hembra (no lleva mutaciones ligadas al sexo), ? = desconocido.', 'Símbolos: de cada lado de «/», um alelo de cada progenitor. {wild} = sem mutação, W = cromossoma sexual da fêmea (não leva mutações ligadas ao sexo), ? = desconhecido.', 'Symbolen: aan weerszijden van “/” staat één allel van elke ouder. {wild} = geen mutatie, W = geslachtschromosoom van de pop (draagt geen geslachtsgebonden mutatie), ? = onbekend.', 'Simbol: di kedua sisi “/” ada satu alel dari tiap induk. {wild} = tanpa mutasi, W = kromosom kelamin betina (tidak membawa mutasi terpaut kelamin), ? = tidak diketahui.', 'สัญลักษณ์: สองข้างของ “/” คืออัลลีลจากพ่อและแม่ฝ่ายละหนึ่งตัว {wild} = ไม่มีการกลายพันธุ์, W = โครโมโซมเพศของตัวเมีย (ไม่มีการกลายพันธุ์ที่เชื่อมโยงกับเพศ), ? = ไม่ทราบ', 'Mga simbolo: sa magkabilang panig ng “/” ang tig-isang allele mula sa bawat magulang. {wild} = walang mutation, W = sex chromosome ng babae (walang sex-linked na mutation), ? = hindi alam.'],
-        genotypeDetail: ['遺伝子型詳細', 'Genotype Details', 'Genotyp im Detail', 'Détail du génotype', 'Dettagli del genotipo', 'Detalle del genotipo', 'Detalhes do genótipo', 'Genotype in detail', 'Rincian Genotipe', 'รายละเอียดจีโนไทป์', 'Detalye ng genotype'],
-        locus: ['座位', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Locus', 'Lokus', 'โลคัส', 'Locus'],
-        genotype: ['遺伝子型', 'Genotype', 'Genotyp', 'Génotype', 'Genotipo', 'Genotipo', 'Genótipo', 'Genotype', 'Genotipe', 'จีโนไทป์', 'Genotype'],
-        confidence: ['確度', 'Confidence', 'Sicherheit', 'Fiabilité', 'Affidabilità', 'Confianza', 'Confiança', 'Zekerheid', 'Tingkat keyakinan', 'ความเชื่อมั่น', 'Katiyakan'],
-        pedigreeChart: ['血統図', 'Pedigree Chart', 'Stammbaum', 'Arbre généalogique', 'Albero genealogico', 'Árbol genealógico', 'Árvore genealógica', 'Stamboom', 'Bagan Silsilah', 'แผนผังพงศาวลี', 'Tsart ng pedigree'],
-        generationUnit: ['世代', ' generations', ' Generationen', ' générations', ' generazioni', ' generaciones', ' gerações', ' generaties', ' generasi', ' รุ่น', ' henerasyon'],
-        subject: ['本鳥', 'Subject', 'Proband', 'Sujet', 'Soggetto', 'Sujeto', 'Indivíduo', 'Deze vogel', 'Subjek', 'นกตัวนี้', 'Ibong ito'],
-        parents: ['両親', 'Parents', 'Eltern', 'Parents', 'Genitori', 'Padres', 'Pais', 'Ouders', 'Orang tua', 'พ่อแม่', 'Mga magulang'],
-        grandparents: ['祖父母', 'Grandparents', 'Großeltern', 'Grands-parents', 'Nonni', 'Abuelos', 'Avós', 'Grootouders', 'Kakek-Nenek', 'ปู่ย่าตายาย', 'Mga lolo\'t lola'],
-        greatGrandparents: ['曾祖父母', 'Great-Grandparents', 'Urgroßeltern', 'Arrière-grands-parents', 'Bisnonni', 'Bisabuelos', 'Bisavós', 'Overgrootouders', 'Buyut', 'ทวด', 'Mga lolo\'t lola sa tuhod'],
-        greatGreatGrandparents: ['高祖父母', 'Great-Great-Grandparents', 'Ururgroßeltern', 'Arrière-arrière-grands-parents', 'Trisnonni', 'Tatarabuelos', 'Trisavós', 'Betovergrootouders', 'Canggah', 'เทียด', 'Mga lolo\'t lola sa talampakan'],
-        notes: ['メモ', 'Notes', 'Notizen', 'Notes', 'Note', 'Notas', 'Notas', 'Notities', 'Catatan', 'หมายเหตุ', 'Mga tala'],
-        noNotes: ['メモなし', 'No notes', 'Keine Notizen', 'Aucune note', 'Nessuna nota', 'Sin notas', 'Sem notas', 'Geen notities', 'Tidak ada catatan', 'ไม่มีหมายเหตุ', 'Walang tala'],
-        noAncestors: ['祖先データなし', 'No ancestor data', 'Keine Vorfahren eingetragen', 'Aucun ancêtre enregistré', 'Nessun antenato registrato', 'Sin datos de ancestros', 'Sem dados de ancestrais', 'Geen voorouders bekend', 'Tidak ada data leluhur', 'ไม่มีข้อมูลบรรพบุรุษ', 'Walang datos ng ninuno'],
-        issueDate: ['発行日', 'Issue Date', 'Ausstellungsdatum', 'Date d’émission', 'Data di emissione', 'Fecha de emisión', 'Data de emissão', 'Datum van uitgifte', 'Tanggal terbit', 'วันที่ออก', 'Petsa ng paglabas'],
-        generator: ['発行元', 'Generated by', 'Erstellt mit', 'Généré par', 'Generato da', 'Generado por', 'Gerado por', 'Gemaakt met', 'Dibuat oleh', 'สร้างโดย', 'Ginawa ng'],
-        disclaimer: ['この証明書は登録データに基づいて生成されています。遺伝情報には推定値が含まれる場合があります。', 'This certificate is generated from the recorded data. Genetic information may include estimates.', 'Dieser Nachweis beruht auf den eingetragenen Daten. Genetische Angaben können Schätzungen enthalten.', 'Ce certificat est généré à partir des données enregistrées. Les informations génétiques peuvent contenir des estimations.', 'Questo certificato è generato dai dati registrati. Le informazioni genetiche possono contenere stime.', 'Este certificado se genera a partir de los datos registrados. La información genética puede incluir estimaciones.', 'Este certificado é gerado a partir dos dados registados. As informações genéticas podem incluir estimativas.', 'Dit certificaat is gemaakt op basis van de ingevoerde gegevens. Genetische informatie kan schattingen bevatten.', 'Sertifikat ini dibuat dari data yang tercatat. Informasi genetik dapat memuat perkiraan.', 'ใบรับรองนี้สร้างจากข้อมูลที่บันทึกไว้ ข้อมูลทางพันธุกรรมอาจมีค่าประมาณรวมอยู่', 'Ginawa ang sertipikong ito mula sa naitalang datos. Maaaring may mga pagtataya sa impormasyong henetiko.'],
-        removed: ['登録なし', 'Not registered', 'Nicht registriert', 'Non enregistré', 'Non registrato', 'No registrado', 'Não registrado', 'Niet geregistreerd', 'Tidak terdaftar', 'ไม่ได้ลงทะเบียน', 'Hindi nakarehistro'],
-        noColour: ['羽色不明', 'Colour unknown', 'Farbe unbekannt', 'Couleur inconnue', 'Colore sconosciuto', 'Color desconocido', 'Cor desconhecida', 'Kleur onbekend', 'Warna tidak diketahui', 'ไม่ทราบสี', 'Hindi alam ang kulay'],
-        unknown: ['不明', 'Unknown', 'Unbekannt', 'Inconnu', 'Sconosciuto', 'Desconocido', 'Desconhecido', 'Onbekend', 'Tidak diketahui', 'ไม่ทราบ', 'Hindi alam'],
-    },
-
-    getLabels(lang) {
-        const i = this.LABEL_LANGS.indexOf(lang), at = i < 0 ? this.LABEL_LANGS.indexOf('en') : i;
-        return Object.fromEntries(Object.entries(this.LABELS).map(([key, texts]) => [key, texts[at]]));
-    },
 
     getStyles() {
         return `

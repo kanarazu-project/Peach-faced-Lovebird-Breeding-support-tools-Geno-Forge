@@ -26,7 +26,7 @@ function genotypeFields(sex, attributes, empty) {
 
 /** 座位の欄に値を入れる。いまの性別の選択肢に無い記録の値（性別不明の個体の、伴性の座位）は、選択肢に足して見せる */
 function setGenotype(el, locus, v) {
-    if (v && ![...el.options].some(o => o.value === v)) {
+    if (v && !hasOption(el, v)) {
         const found = Object.values(GENOTYPE_OPTIONS[locus]).flat().find(([key]) => key === v);
         el.add(new Option(found ? found[1] : v, v));
     }
@@ -221,16 +221,16 @@ function focusKey(el) {
     const at = place ? `[data-${attr}="${CSS.escape(place.dataset[attr])}"]` : '';
     if (place === el) return at;
     if (at && el.dataset.act) return `${at} [data-act="${el.dataset.act}"]`;
-    const cls = ['card-body', 'child-body', 'del', 'act-btn', 'target-select-btn', 'child-target-btn'].find(c => el.classList.contains(c));
+    const cls = ['card-body', 'child-body', 'del', 'act-btn', 'target-select-btn', 'child-target-btn'].find(c => el.matches('.' + c));
     if (cls && at) return `${at} .${cls}`;
     return el.getAttribute('onclick') ? `[onclick="${CSS.escape(el.getAttribute('onclick'))}"]` : null;
 }
 
 function restoreFocus(opener, key) {
     // 隠れたタブに移ったボタン（推論結果の「編集」など）には戻せないので、いまの画面に当てる
-    const shown = el => el && el.getClientRects().length && el, el = shown(opener) || shown(key && document.querySelector(key)) || document.querySelector('.tab-content.active');
+    const shown = el => el && el.getClientRects().length && el, el = shown(opener) || shown(key && document.querySelector(key)) || openTab();
     if (!el) return;
-    if (el.classList.contains('tab-content')) el.tabIndex = -1;
+    if (el.matches('.tab-content')) el.tabIndex = -1;
     el.focus({ preventScroll: true });
 }
 
@@ -241,7 +241,7 @@ function focusModal(modal) {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.tabIndex = -1;
-    if (!modal.contains(document.activeElement)) { modal._opener = document.activeElement; modal._openerKey = focusKey(document.activeElement); }
+    if (!modal.contains(document.activeElement)) modal._opener = { el: document.activeElement, key: focusKey(document.activeElement) };
     const title = box.querySelector('.modal-header h2, .modal-header h3');
     if (title) { if (!title.id) title.id = modal.id + 'Heading'; box.setAttribute('aria-labelledby', title.id); }
     box.focus({ preventScroll: true });
@@ -261,10 +261,10 @@ function linkLabels(root) {
 
 /** 閉じたモーダルを開いた場所へ、フォーカスを戻す */
 function releaseModal(modal) {
-    const opener = modal._opener, key = modal._openerKey;
+    const { el, key } = modal._opener || {};
     modal._opener = null;
     // 閉じたあとに一覧や家系図が描き直されることもあるので、描き終わってから戻す
-    if (opener) { restoreFocus(opener, key); setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, key); }, 0); }
+    if (el) { restoreFocus(el, key); setTimeout(() => { if (document.activeElement === document.body) restoreFocus(el, key); }, 0); }
 }
 
 /** 保存の答えを待つ間、欄を止める（待つ間に書き足した分は、保存されずに消えていた）。返す関数で元に戻す */
@@ -282,7 +282,7 @@ async function confirmAnswered() {
 /** 入力の途中で閉じるときだけ、破棄してよいか聞く（入力したかは、開いてからの入力の有無で見る） */
 function trackInput(modal) {
     modal._edited = false;
-    if (!modal._tracked) { modal._tracked = true; modal.addEventListener('input', () => { modal._edited = true; }); }
+    modal.oninput = () => { modal._edited = true; };
 }
 
 async function confirmDiscard(modal) {
@@ -292,18 +292,18 @@ async function confirmDiscard(modal) {
 /**
  * 性別を替えて遺伝子型の欄を作り直したとき（登録画面・家系図の共通）: 新しい選択肢にある値は残し、無くなった値だけをよける。
  * 性別を戻したら、よけた値を戻す。どちらの性別でも選べる座位は、よけないので、消した値が戻ることは無い。
- * before は作り直す前の値（欄 → 値）、selects は新しい欄 [欄, 要素]。よけた値の欄の並びを返す
+ * before は作り直す前の値（座位 → 値）、selects は新しい欄 [座位, 要素]。よけた値の座位を、画面に出す名前で返す
  */
 function carryBySex(aside, from, to, before, selects) {
     const lost = [];
     if (from) aside[from] = {};
     selects.forEach(([key, el]) => {
-        const value = before[key] || '', has = v => !!v && [...el.options].some(o => o.value === v);
+        const value = before[key] || '', has = v => !!v && hasOption(el, v);
         if (has(value)) el.value = value;
-        else if (value) { if (from) aside[from][key] = value; lost.push(el); }
+        else if (value) { if (from) aside[from][key] = value; lost.push(key); }
         else if (has(aside[to]?.[key])) el.value = aside[to][key];
     });
-    return lost;
+    return lost.map(locus => locusLabel(locus)).join(', ');
 }
 
 /** 書き出すファイルの名前に付ける日時（端末の時刻。例 2026-03-15_0930）と、名前に使えない文字の置き換え */
@@ -344,3 +344,57 @@ function localDate(d) {
 if (typeof window !== 'undefined') {
     window.GenoData = GenoData;
 }
+
+/** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある */
+const newestAsked = {};
+function newest(kind) {
+    const mine = newestAsked[kind] = {};
+    return () => newestAsked[kind] === mine;
+}
+
+/** ブラウザに保存する物の名前。新しく保存する物は、ここに足す */
+const SAVED = {
+    USER: 'genoforge_birds_user', DEMO: 'genoforge_birds_demo',   // 登録（自分・デモ）
+    MODE: 'genoforge_mode',             // 選んだモード
+    BUILD: 'genoforge_build',           // いちばん新しく開いた窓のアプリの版
+    PROBE: 'genoforge_probe',           // 書き込めるかを試すだけ
+    MAPS: 'familyMaps',                 // 名前を付けて保存した家系図
+    WORK: 'genoforge_family_work',      // 作業中の家系図
+    WINDOW: 'genoforge_window',         // この窓の印（ページを離れるときに次のページへ渡す）
+    FORMS: 'genoforge_calc_forms',      // 計算の入力の控え { calculate: [[名前, 値], …], pathfind: …, estimate: … }
+    PARENTS: 'genoforge_calc_parents',  // 計算したときの親の版 { 結果の URL の引数: 版の並び }
+    LANG: 'genoforge_lang_carry',       // 言語の切り替えで引き継ぐ選択
+};
+
+/** ブラウザの保存への、ただ1つの出入口。area: 'local'（このブラウザ）・'session'（この窓）。読めない・書けないときは例外（知らせ方は呼ぶ側が決める） */
+const Disk = {
+    _at: area => (area === 'local' ? localStorage : sessionStorage),
+    read(area, name) { return this._at(area).getItem(name); },
+    write(area, name, value) { this._at(area).setItem(name, value); },
+    drop(area, name) { this._at(area).removeItem(name); },
+    names(area) { return Object.keys(this._at(area)); },
+};
+
+/** つながらなかった仕事を、15秒後にもう一度行う。同じ種類の前の予約は取り消す（job を省くと、取り消すだけ） */
+const retries = {};
+function retryLater(kind, job) {
+    clearTimeout(retries[kind]);
+    retries[kind] = job && setTimeout(job, 15000);
+}
+
+/** 開いているページの URL の条件（出ている計算・推定・経路は、この条件の答え） */
+const PAGE_QUERY = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+
+// ── 画面から読む入口 ── 入力欄の値と、開いているかは、画面が持ち主。ほかの物（記録・答え・選んだ対象）は、画面から読み戻さず、その持ち主から取る
+/** 入力欄に、いま入っている値。欄が無ければ空文字 */
+function fieldValue(id) { return document.getElementById(id)?.value || ''; }
+/** いま選んであるラジオの値。無ければ空文字 */
+function chosenRadio(name) { return document.querySelector(`input[name="${name}"]:checked`)?.value || ''; }
+/** 欄の並び { 名前: 値 } */
+function fieldValues(entries) { return Object.fromEntries(entries.map(([name, el]) => [name, el.value])); }
+/** その値を選べる欄か */
+function hasOption(el, value) { return [...el.options].some(o => o.value === value); }
+/** 画面・窓が開いているか。開いている画面（タブ）と、開いている窓（開いた順ではなく、ページの並び） */
+function isOpen(el) { return !!el && el.classList.contains('active'); }
+function openTab() { return [...document.querySelectorAll('.tab-content')].find(isOpen); }
+function openModals() { return [...document.querySelectorAll('.modal')].filter(isOpen); }

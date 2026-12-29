@@ -151,12 +151,12 @@ const ask = q => {
   }
 };
 const ctx = { ...consts, LANG: 'ja', window: { T: consts.TEXTS }, document: { getElementById() { return null; } },
-              console: { log() {}, warn() {}, error() {} }, localStorage: { getItem() { return null; }, setItem() {} } };
+              console: { log() {}, warn() {}, error() {} }, URLSearchParams, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
 for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
 // 問い合わせは、通信の代わりに PHP へ直接渡す
 ctx.askServer = async body => { const q = JSON.parse(body), a = ask(q); return q.action === 'records' ? { success: true, items: a } : a; };
-vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this.$P = BreedingPlanner; this.$C = PedigreeGenerator; this.$L = locusLabel;', ctx);
+vm.runInContext('this.$G = GenoData; this.$B = BirdDB; this.$J = PairJudge; this.$P = BreedingPlanner; this.$C = PedigreeGenerator; this.$L = locusLabel; this.$S = SAVED; this.$D = Disk;', ctx);
 // 登録を差し替える: 保存の形（1羽に1つの記録）にして渡すので、画面と同じ読み口を通る。返すのは、元に戻す関数
 const register = records => { const B = ctx.$B, was = B.load, data = { birds: records.map(b => ({ ...b })), kin: [] }; B._tidy(data); B.load = () => data; return () => { B.load = was; }; };
 // 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
@@ -176,14 +176,8 @@ const codes = list => list.map(x => (x.lineage ? x.lineage + ':' : '') + x.rule)
 const D = consts.GENOTYPE_DATA, ng = []; let n = 0;
 const DEMO = await ctx.$B.demoBirds();
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
-// 言語ごとの表（家系図・血統書・血統の知らせ）は、辞書と同じ言語を持つ。説明文のデモの羽数は、デモの数
+// 説明文のデモの羽数は、デモの数
 {
-  const same = (list, name) => check([...list].sort().join() === [...consts.LANGS].sort().join(), `${name} の言語が辞書と違う: ${list.join()}`);
-  same(ctx.$C.LABEL_LANGS, '血統書'); Object.entries(ctx.$C.LABELS).forEach(([k, v]) => check(!Array.isArray(v) || v.length === consts.LANGS.length, `血統書の文言 ${k} の訳の数 ${v.length}`));
-  Object.entries(ctx.$B._loopMessages).forEach(([k, v]) => same(Object.keys(v), `血統の知らせ ${k}`));
-  const family = {}; vm.createContext(Object.assign(family, { document: { addEventListener() {} }, window: {}, GENOTYPE_DATA: consts.GENOTYPE_DATA, uiText: k => k, GenoData: ctx.$G, BirdDB: ctx.$B, console: ctx.console }));
-  vm.runInContext(fs.readFileSync(`${root}/family.js`, 'utf8') + ';this.$I = FamilyMapI18n;', family);
-  Object.entries(family.$I).forEach(([k, v]) => same(Object.keys(v).filter(l => v[l]), `家系図の文言 ${k}`));
   const demo = DEMO.length, families = new Set(DEMO.map(b => b.id[0])).size;
   Object.entries(consts.DEMO_TEXT).forEach(([l, texts]) => texts.forEach(x => check([demo, families, demo / families].every(n => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(x)), `README（${l}）のデモの羽数が、実際（${demo} 羽・${families} 家系）と違う: ${x}`)));
 }
@@ -703,7 +697,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   check(idOf(t.sire) === 'ext' && idOf(t.sire.sire) === 'GF' && t.dam?.blank === true && idOf(t.dam.dam) === 'GM' && idOf(t.dam.dam.dam) === 'GGM', `血統図 手で入力した祖先: ${short(t)}`);
   check(idOf(u.sire) === 'reg' && idOf(u.sire.sire) === 'now' && !u.sire.sire.sire, `血統図 古い写し: ${short(u)}`);
   for (const gen of [3, 4, 5]) {
-    const html = C.renderPedigreeTree(B.getAncestors('k', gen), gen, C.getLabels('en'), 'en'), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
+    const html = C.renderPedigreeTree(B.getAncestors('k', gen), gen, 'en'), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
     check(cols === gen && nodes === 2 ** gen - 1 && html.includes('>♂ GF<') && html.includes('>♀ GM<') && html.includes('>♀ GGM<') === gen > 3, `血統図 ${gen} 世代: 列 ${cols}・枠 ${nodes}`);
   }
   restore();

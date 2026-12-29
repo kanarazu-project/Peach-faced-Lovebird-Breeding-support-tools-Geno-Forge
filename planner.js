@@ -195,30 +195,34 @@ const BreedingPlanner = {
  * v7.1: runPlanner() - 多世代計画対応版
  * 1世代で不可能な場合は多世代計画を表示
  */
-let plannerAsked = 0, planUnderWay = null;
+/**
+ * 計画の画面に出ている計画（無ければ null）。
+ *   target・stamp 目標の羽色と、立てたときの登録の版／job 立てている間の約束（立て終えたら null）／answered 計画を立てられたか／map 家系図に出す形
+ */
+let shownPlan = null;
 /** 同じ目標・同じ登録の計画を立てている間の2度押しは、いまの計算を待つ（サーバーの計算を2つ走らせない） */
 function runPlanner() {
-    const same = [document.getElementById('plannerTarget')?.value, BirdDB.getMode(), BirdDB._revision || 0].join();
-    if (planUnderWay?.same === same) return planUnderWay.job;
-    const mine = planUnderWay = { same, job: drawPlan().finally(() => { if (planUnderWay === mine) planUnderWay = null; }) };
-    return mine.job;
+    const target = fieldValue('plannerTarget'), stamp = BirdDB.stamp();
+    if (!target) { showToast(uiText('bp_select_target'), 'error'); document.getElementById('plannerTarget').focus(); return; }
+    if (shownPlan?.job && shownPlan.target === target && shownPlan.stamp === stamp) return shownPlan.job;
+    const mine = shownPlan = { target, stamp, job: null, answered: false, map: null };
+    return mine.job = drawPlan(mine).finally(() => { mine.job = null; });
 }
-async function drawPlan() {
+/** 出ている計画を消し、最初の案内に戻す */
+function dropPlan() {
+    const panel = document.getElementById('plannerResult');
+    shownPlan = null;
+    panel.innerHTML = ''; panel.style.display = 'none';
+    document.getElementById('plannerEmpty').style.display = '';
+}
+async function drawPlan(mine) {
     const T = window.T || {};
 
-    const targetSelect = document.getElementById('plannerTarget');
-    const resultPanel = document.getElementById('plannerResult');
-    const emptyPanel = document.getElementById('plannerEmpty');
-    if (!targetSelect || !resultPanel) return;
-    const targetKey = targetSelect.value;
-    if (!targetKey) { showToast(uiText('bp_select_target'), 'error'); targetSelect.focus(); return; }
-
-    // v7.0: 空パネルを非表示
-    if (emptyPanel) emptyPanel.style.display = 'none';
+    const resultPanel = document.getElementById('plannerResult'), targetKey = mine.target;
+    document.getElementById('plannerEmpty').style.display = 'none';
 
     // v7.1: まず多世代計画を試行
     // 計画はサーバー（genetics.php）が立てる。待つ間に目標・登録が変わったら、前の計画は出さない
-    const asked = ++plannerAsked, stamp = () => [targetSelect.value, BirdDB.getMode(), BirdDB._revision || 0].join(), before = stamp();
     resultPanel.innerHTML = `<div class="empty-state"><p>⏳ ${escapeHtml(T.calculating)}</p></div>`;
     resultPanel.style.display = 'block';
     let multiGenPlan;
@@ -231,8 +235,8 @@ async function drawPlan() {
         cancelled = e.message === 'cancelled';
         multiGenPlan = { error: escapeHtml(askFailure(e)) };
     }
-    if (asked !== plannerAsked) return;
-    if (cancelled || stamp() !== before) { resultPanel.innerHTML = ''; resultPanel.style.display = 'none'; if (emptyPanel) emptyPanel.style.display = ''; return; }
+    if (shownPlan !== mine) return;
+    if (cancelled || fieldValue('plannerTarget') !== mine.target || BirdDB.stamp() !== mine.stamp) { dropPlan(); return; }
 
     if (multiGenPlan.error) {
         let errorHtml = `<div class="empty-state"><p>⚠️ ${multiGenPlan.error}</p>`;
@@ -350,9 +354,6 @@ async function drawPlan() {
         html += `<button type="button" onclick="openPlanInFamilyMap()" class="btn btn-primary" style="padding: 10px 20px; ">`;
         html += `📊 ${uiText('bp_open_in_familymap')}</button>`;
         html += `</div>`;
-
-        // グローバルに保存して FamilyMap で使えるように
-        window._currentBreedingPlan = multiGenPlan.familyMapData;
     }
 
     // v6.7.4: 倫理基準の警告を追加（12.5%以上のペアが存在する場合のみ）
@@ -390,7 +391,7 @@ async function drawPlan() {
 
     resultPanel.innerHTML = html;
     resultPanel.style.display = 'block';
-    resultPanel.dataset.target = targetKey;
+    Object.assign(mine, { answered: true, map: multiGenPlan.familyMapData || null });
 }
 
 if (typeof window !== 'undefined') {

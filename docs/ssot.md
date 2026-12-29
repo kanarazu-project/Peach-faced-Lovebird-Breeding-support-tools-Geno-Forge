@@ -60,7 +60,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 
 | 状態 | 持ち主（正本） | 使う側 |
 |---|---|---|
-| モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.onMode` で、替わる前後に呼ばれる |
+| モード（デモ・自分の登録） | `BirdDB._currentMode`（変えるのは `BirdDB.setMode` だけ） | `BirdDB.getMode()`。モードごとの作業を持つ画面は `BirdDB.on('leave', …)`・`BirdDB.on('enter', …)` で、替わる前後に呼ばれる |
 | 個体の記録 | `BirdDB` の保存データ | `getBird`・`getAllBirds`。変わった知らせは `BirdDB.onChange` で受ける |
 | 祖先と親子のつながり | どの鳥も1羽に1つの記録。登録した個体は `birds`、登録していない祖先（手で書いた祖先・登録から消した個体・名前の分からない中間の祖先）は `kin`。どちらも、持つのは父母の番号だけ。書く入口は `BirdDB._write`、2つの記録を同じ鳥としてまとめる入口は `BirdDB._join` だけ | 祖父母より上と、父母の名前は、`getBird`・`getAllBirds`・`leftBirds` が、読むたびに父母をたどって付ける（`BirdDB._resolved`・`_lineOf`）。登録画面の下見は `BirdDB.tryPedigree` |
 | 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
@@ -77,9 +77,13 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 家系図を保存したか | 保存した一覧（`familyMaps`）と、いまの中身の比較（`FamilyMap._isSaved`） | 印は持たない。置き換える前の確認と、別の窓の作りかけを残すかの判断が、これを読む |
 | 作業中の家系図 | その窓（`sessionStorage`。`FamilyMap._keepOwn`・`_ownWork`） | モードの往復・読み込み直しは、ここから戻す。`localStorage` の同じ名前の控えは、次に開く窓が続きから始めるためだけのもの |
 | 窓の印 | 開いている間は `FamilyMap._windowMark`。ページを離れるときに `sessionStorage` の `genoforge_window` へ渡し、次のページが受け取って消す | 作業中の家系図の控えが、別の窓のものかを見る。タブを複製すると新しい印になる |
-| 登録画面で選んだ相 | `phaseChosen`（`app.js`。組 → 並べ方、「不明」は null） | 相の欄はここから描き、保存と問い合わせはここから送る。欄から読み戻さない |
-| 性別を替えて選べなくなった伴性の値 | 登録画面は `setAside`、家系図は `FamilyMap._setAside`（入れる・戻す規則は `carryBySex` だけ） | どちらの性別でも選べる座位は入れない |
-| 配合画面で父に選んだ相 | `fatherPhases`（`index.php`。目印は `fatherKey`: 番号と Z の座位の遺伝子型） | ラジオはここから描く。ほかの所から入れるのは `setFatherPhase` だけ |
+| 登録画面で選んだ相 | `birdForm.chosen`（`app.js`。組 → 並べ方、「不明」は null） | 相の欄はここから描き、保存と問い合わせはここから送る。欄から読み戻さない |
+| 性別を替えて選べなくなった伴性の値 | 登録画面は `birdForm.aside`、家系図は `FamilyMap._input.aside`（入れる・戻す規則は `carryBySex` だけ） | どちらの性別でも選べる座位は入れない |
+| 出ている計算の条件（親の番号・選び方・相） | ページの URL（`PAGE_QUERY`。`genodata.js`） | 結果の見出し・血縁の知らせ・古い結果の印。サーバーが書いた HTML から読み戻さない |
+| 親子の記録から求めた親の並べ方 | サーバーの答え（`BirdDB.phases`。登録の版ごと） | 相の欄・計算へ送る記録。隠し欄は、送る直前に `prepareFeasibility` が入れる |
+| ブラウザに保存する物の名前と出入口 | `SAVED` と `Disk`（`genodata.js`） | `localStorage`・`sessionStorage` に直に触れない |
+| 入力欄の値・画面の開閉 | その欄・窓。読むのは `fieldValue`・`chosenRadio`・`fieldValues`・`isOpen`（`genodata.js`）だけ | 記録・答え・結果は、画面から読み戻さず、その持ち主から取る |
+| 配合画面で父に選んだ相 | `fatherPhases`（`app.js`。目印は `fatherKey`: 番号と Z の座位の遺伝子型） | ラジオはここから描く。ほかの所から入れるのは `setFatherPhase` だけ |
 | 計画の図に並べる親 | 最終の組の子が持つ `from`（サーバーの `finalParents`） | `BreedingPlanner.convertToFamilyMapFormat` |
 | 保存してよい欄 | `scripts/ui-fuzz` の `KEPT`（ブラウザに保存する全部の欄の一覧） | 一覧に無い欄が保存されると落ちる。欄を足すときは、ほかの欄から求まらないこと・持ち主が1つであることを確かめてから、一覧に足す |
 
@@ -99,7 +103,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 手順 | `.claude/skills/genetics-change/SKILL.md`（CLAUDE.md から名指し・経路表に登録） | 遺伝のデータ・判定を変える作業 |
 | 名指しの照合 | `scripts/route-check`（セッションの開始時・pre-commit・agent-check） | 実在する Skill が CLAUDE.md で名指しされ、経路表 .claude/skill-routes.tsv に登録され、名指しの語が経路でも同じ Skill に一致するか。実在する docs/*.md がどれも CLAUDE.md から名指しされているか |
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
-| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し・JS の書き換わる状態・保存への直接の書き込み・画面からの読み取り・JS のファイルの許していない向き。新しいものは不合格。台帳は減る方向にしか動かせない |
+| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し・JS のファイルの許していない向きは、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
 | 値をずらす検査 | `scripts/ssot-shift` | 組換え率4つを正本と独立検算の両方で別の値にし、計算と11言語の文がすべてついてくるか。写しの書き方（`3 / 100` など）によらない |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |

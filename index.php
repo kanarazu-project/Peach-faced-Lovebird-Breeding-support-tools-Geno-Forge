@@ -127,6 +127,25 @@ function renderGenotypeSelect(string $name, string $locus, string $sex): string 
     return $html . '</select>';
 }
 
+/** 羽色の選択肢（系列ごと）。羽色を選ぶ欄は、どれもこれを使う */
+function colourOptions(bool $ja, string $selected = ''): string {
+    $html = '';
+    foreach (AgapornisLoci::groupedByCategory() as $category => $colours) {
+        $html .= '<optgroup label="' . htmlspecialchars(AgapornisLoci::categoryLabel($category, $ja)) . '">';
+        foreach ($colours as $key => $def) $html .= '<option value="' . $key . '"' . ($selected === $key ? ' selected' : '') . '>' . htmlspecialchars(AgapornisLoci::displayName($def, $ja)) . '</option>';
+        $html .= '</optgroup>';
+    }
+    return $html;
+}
+
+/** 計算結果の上に出す知らせの箱（id・見出し・色・文の一覧）。文が無ければ出さない */
+function calcNotice(string $id, string $title, string $colour, string $titleColour, array $lines): string {
+    if (!$lines) return '';
+    return '<div class="warning-box" id="' . $id . '" style="margin-top:1rem;padding:.75rem;background:' . $colour . '26;border-left:4px solid ' . $colour . ';border-radius:4px;">'
+        . '<div style="font-weight:bold;color:' . $titleColour . ';margin-bottom:.5rem;">' . htmlspecialchars($title) . '</div>'
+        . '<ul style="margin:0;padding-left:1.5rem;font-size:.9rem;"><li>' . implode('</li><li>', array_map('htmlspecialchars', $lines)) . '</li></ul></div>';
+}
+
 /**
  * 共通：表現型選択肢を生成
  * 全画面で統一された選択肢を使用
@@ -134,17 +153,7 @@ function renderGenotypeSelect(string $name, string $locus, string $sex): string 
  */
 function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true, string $selected = ''): string {
     if ($field === 'baseColor') {
-        $grouped = AgapornisLoci::groupedByCategory();
-        $html = '<select name="' . $prefix . '_' . $field . '" class="form-select">';
-        foreach ($grouped as $category => $colors) {
-            $html .= '<optgroup label="' . htmlspecialchars(AgapornisLoci::categoryLabel($category, $isJa)) . '">';
-            foreach ($colors as $key => $data) {
-                $label = AgapornisLoci::displayName($data, $isJa);
-                $sel = ($selected === $key) ? ' selected' : '';
-                $html .= '<option value="' . $key . '"' . $sel . '>' . htmlspecialchars($label) . '</option>';
-            }
-            $html .= '</optgroup>';
-        }
+        $html = '<select name="' . $prefix . '_' . $field . '" class="form-select">' . colourOptions($isJa, $selected);
         $html .= '</select>';
         return $html;
     }    
@@ -311,13 +320,6 @@ if ($action === 'calculate') {
         .global-mode-switch .mode-btn{padding:.7rem 1.5rem;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid #666;transition:all .2s;background:#2d333b;color:#fff}
         .global-mode-switch .mode-btn:hover{background:#3d444d;border-color:#888}
         .global-mode-switch .mode-btn.active{background:linear-gradient(135deg,#00ffcc,#00d4aa);color:#000;border-color:#00ffcc;box-shadow:0 0 12px rgba(0,255,204,.5);font-weight:900}
-        
-        /* モード切替バー（最上段） - 明るく見やすく */
-        .mode-switch-bar{display:flex;align-items:center;gap:1rem;padding:1rem 1.5rem;background:#1a1f26;border-radius:10px;margin-bottom:1.5rem;border:2px solid #444}
-        .mode-switch-bar .mode-label{font-size:1.1rem;color:#fff;font-weight:bold}
-        .mode-switch-bar .mode-btn{padding:.7rem 1.5rem;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid #666;transition:all .2s;background:#2d333b;color:#fff}
-        .mode-switch-bar .mode-btn:hover{background:#3d444d;border-color:#888}
-        .mode-switch-bar .mode-btn.active{background:linear-gradient(135deg,#00ffcc,#00d4aa);color:#000;border-color:#00ffcc;box-shadow:0 0 12px rgba(0,255,204,.5);font-weight:900}
         
         .family-map-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem}
         .family-map-header h2{margin:0}
@@ -811,63 +813,17 @@ if ($action === 'calculate') {
                                     <datalist id="ancestorMales"></datalist><datalist id="ancestorFemales"></datalist>
                                     <!-- 祖父母 -->
                                     <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('grandparents') ?></h5>
-                                    <div class="pedigree-grid">
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.75rem;"><?= t('paternal_gf') ?></label>
-                                            <input type="text" id="pedigree_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.75rem;"><?= t('paternal_gm') ?></label>
-                                            <input type="text" id="pedigree_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.75rem;"><?= t('maternal_gf') ?></label>
-                                            <input type="text" id="pedigree_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.75rem;"><?= t('maternal_gm') ?></label>
-                                            <input type="text" id="pedigree_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                    </div>
+                                    <?php $ancestorField = function (string $position): string {   // 欄の名前は、祖先の知らせと同じもの（PageData::ancestorNames）
+                                        $sire = substr($position, -5) === '_sire';
+                                        return '<div class="form-group" style="margin-bottom:0.3rem;"><label class="form-label" style="font-size:0.75rem;">' . htmlspecialchars(implode(' ', array_map('t', PageData::ancestorNames()[$position]))) . '</label>'
+                                            . '<input type="text" id="pedigree_' . $position . '" list="' . ($sire ? 'ancestorMales' : 'ancestorFemales') . '" placeholder="' . htmlspecialchars(t('code')) . '" style="padding:0.4rem;font-size:0.8rem;"></div>';
+                                    };
+                                    $generation = fn(int $n): string => '<div class="pedigree-grid">' . implode('', array_map($ancestorField, array_filter(array_keys(PageData::ancestorNames()), fn($p) => substr_count($p, '_') === $n))) . '</div>'; ?>
+                                    <?= $generation(1) ?>
 
                                     <!-- 曾祖父母 -->
                                     <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('great_grandparents') ?></h5>
-                                    <div class="pedigree-grid">
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gf_mother') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gm_father') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gm_mother') ?> (<?= t('sire') ?>)</label>
-                                            <input type="text" id="pedigree_sire_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                    </div>
-                                    <div class="pedigree-grid">
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gf_father') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_sire_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gf_mother') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_sire_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gm_father') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_dam_sire" list="ancestorMales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                        <div class="form-group" style="margin-bottom:0.3rem;">
-                                            <label class="form-label" style="font-size:0.7rem;"><?= t('gm_mother') ?> (<?= t('dam') ?>)</label>
-                                            <input type="text" id="pedigree_dam_dam_dam" list="ancestorFemales" placeholder="<?= t('code') ?>" style="padding:0.4rem;font-size:0.8rem;">
-                                        </div>
-                                    </div>
+                                    <?= $generation(2) ?>
                                 </div>
                             </details>
                             <h4 class="section-title"><?= t('genotype_info') ?></h4>
@@ -950,13 +906,7 @@ if ($action === 'calculate') {
                         <label class="form-label"><?= t('target_trait') ?></label>
                     <select id="plannerTarget">
                         <option value=""><?= t('select_placeholder') ?></option>
-                        <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
-                        <optgroup label="<?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?>">
-                            <?php foreach ($colors as $key => $def): ?>
-                            <option value="<?= $key ?>"><?= htmlspecialchars(AgapornisLoci::displayName($def, $lang === 'ja')) ?></option>
-                            <?php endforeach; ?>
-                        </optgroup>
-                        <?php endforeach; ?>
+                        <?= colourOptions($lang === 'ja') ?>
                     </select>
                     <button type="button" class="btn btn-primary" onclick="runPlanner()">🔍 <?= t('btn_plan') ?></button>
                                     </div>
@@ -973,13 +923,7 @@ if ($action === 'calculate') {
                     <h3 style="margin-bottom:.75rem;">🧭 <?= t('target_trait') ?></h3>
                     <select name="target" required aria-label="<?= t('target_trait') ?>" style="width:100%;padding:.5rem;margin-bottom:1rem;">
                         <option value=""><?= t('select_placeholder') ?></option>
-                        <?php foreach (AgapornisLoci::groupedByCategory() as $cat => $colors): ?>
-                        <optgroup label="<?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?>">
-                            <?php foreach ($colors as $key => $def): ?>
-                            <option value="<?= $key ?>"<?= ($pathTarget ?? '') === $key ? ' selected' : '' ?>><?= htmlspecialchars(AgapornisLoci::displayName($def, $lang === 'ja')) ?></option>
-                            <?php endforeach; ?>
-                        </optgroup>
-                        <?php endforeach; ?>
+                        <?= colourOptions($lang === 'ja', $pathTarget) ?>
                     </select>
 
                     <button type="submit" class="btn btn-primary"><?= t('btn_pathfind') ?></button>
@@ -1138,63 +1082,28 @@ if ($action === 'calculate') {
                                 </div>
                                 <?php endif; ?>
 
-                                <?php // ♂親 ?>
-                                <?php
-                                $maleKey = $pairing['male_key'] ?? 'green';
-                                $maleName = $getColorName($maleKey);
+                                <?php foreach (['male' => ['♂', '#fff'], 'female' => ['♀', 'rgba(255,255,255,0.6)']] as $sex => [$mark, $markColour]):
+                                $birdKey = $pairing[$sex . '_key'] ?? AgapornisLoci::wildColour();
+                                $birdName = $getColorName($birdKey);
                                 // v7.3.17: 色名でなければpf_プレフィックス付きで翻訳キーを検索
-                                if (strtolower($maleName) === strtolower($maleKey)) {
-                                    $translated = t_pf('pf_' . $maleKey);
-                                    if ($translated !== 'pf_' . $maleKey) $maleName = $translated;
+                                if (strtolower($birdName) === strtolower($birdKey)) {
+                                    $translated = t_pf('pf_' . $birdKey);
+                                    if ($translated !== 'pf_' . $birdKey) $birdName = $translated;
                                 }
-                                $maleNote = !empty($pairing['male_note_key'])
-                                    ? $pfText($pairing['male_note_key'], $pairing['male_note_params'] ?? [])
-                                    : '';
-                                $maleAvail = $pairing['male_availability'] ?? null;
+                                $birdNote = !empty($pairing[$sex . '_note_key']) ? $pfText($pairing[$sex . '_note_key'], $pairing[$sex . '_note_params'] ?? []) : '';
+                                $birdAvail = $pairing[$sex . '_availability'] ?? null;
                                 ?>
                                 <div style="margin:.25rem 0;">
-                                    <span style="color:#fff;">♂</span>
-                                    <strong style="color:#fff;"><?= htmlspecialchars($maleName) ?></strong>
-                                    <?php if($maleAvail === 'difficult'): ?>
-                                    <span style="background:rgba(255,255,255,0.2);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_difficult') ?></span>
-                                    <?php elseif($maleAvail === 'normal'): ?>
-                                    <span style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_normal') ?></span>
-                                    <?php elseif($maleAvail === 'unknown'): ?>
-                                    <span class="pf-avail-unknown" style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_unknown') ?></span>
+                                    <span style="color:<?= $markColour ?>;"><?= $mark ?></span>
+                                    <strong style="color:#fff;"><?= htmlspecialchars($birdName) ?></strong>
+                                    <?php if ($badge = ['difficult' => 'pf_avail_badge_difficult', 'normal' => 'pf_avail_badge_normal', 'unknown' => 'pf_avail_badge_unknown'][$birdAvail] ?? ''): ?>
+                                    <span class="pf-avail-<?= $birdAvail ?>" style="background:rgba(255,255,255,<?= $birdAvail === 'difficult' ? '0.2' : '0.15' ?>);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf($badge) ?></span>
                                     <?php endif; ?>
-                                    <?php if($maleNote): ?>
-                                    <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($maleNote) ?></span>
+                                    <?php if($birdNote): ?>
+                                    <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($birdNote) ?></span>
                                     <?php endif; ?>
                                 </div>
-
-                                <?php // ♀親 ?>
-                                <?php
-                                $femaleKey = $pairing['female_key'] ?? 'green';
-                                $femaleName = $getColorName($femaleKey);
-                                // v7.3.17: 色名でなければpf_プレフィックス付きで翻訳キーを検索
-                                if (strtolower($femaleName) === strtolower($femaleKey)) {
-                                    $translated = t_pf('pf_' . $femaleKey);
-                                    if ($translated !== 'pf_' . $femaleKey) $femaleName = $translated;
-                                }
-                                $femaleNote = !empty($pairing['female_note_key'])
-                                    ? $pfText($pairing['female_note_key'], $pairing['female_note_params'] ?? [])
-                                    : '';
-                                $femaleAvail = $pairing['female_availability'] ?? null;
-                                ?>
-                                <div style="margin:.25rem 0;">
-                                    <span style="color:rgba(255,255,255,0.6);">♀</span>
-                                    <strong style="color:#fff;"><?= htmlspecialchars($femaleName) ?></strong>
-                                    <?php if($femaleAvail === 'difficult'): ?>
-                                    <span style="background:rgba(255,255,255,0.2);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_difficult') ?></span>
-                                    <?php elseif($femaleAvail === 'normal'): ?>
-                                    <span style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_normal') ?></span>
-                                    <?php elseif($femaleAvail === 'unknown'): ?>
-                                    <span class="pf-avail-unknown" style="background:rgba(255,255,255,0.15);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_unknown') ?></span>
-                                    <?php endif; ?>
-                                    <?php if($femaleNote): ?>
-                                    <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($femaleNote) ?></span>
-                                    <?php endif; ?>
-                                </div>
+                                <?php endforeach; ?>
 
                                 <?php // 結果 ?>
                                 <?php if(!empty($pairing['result_key'])): ?>
@@ -1255,7 +1164,6 @@ if ($action === 'calculate') {
             <section id="feasibility" class="tab-content<?= $activeTab === 'feasibility' ? ' active' : '' ?>">
                 <?php
                 $locusName = fn($l) => htmlspecialchars(AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'] ?? $l);
-                $fPhase = in_array($_REQUEST['f_z_phase'] ?? '', ['cis', 'trans'], true) ? $_REQUEST['f_z_phase'] : 'unknown';
                 // フォーム値を保持
                 $formParents = [];
                 foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => in_array($_REQUEST[$p . '_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_REQUEST[$p . '_mode'] : 'phenotype',
@@ -1282,9 +1190,9 @@ if ($action === 'calculate') {
                                     <option value=""><?= t('select_placeholder') ?></option>
                                 </select>
                             </div>
-                            <!-- fromdbモード用隠しフィールド -->
-                            <input type="hidden" name="<?= $p ?>_db_baseColor" id="<?= $p ?>_db_baseColor" value="<?= htmlspecialchars($_REQUEST[$p . '_db_baseColor'] ?? '') ?>">
-                            <input type="hidden" name="<?= $p ?>_db_genotype" id="<?= $p ?>_db_genotype" value="<?= htmlspecialchars($_REQUEST[$p . '_db_genotype'] ?? '') ?>">
+                            <!-- 選んだ個体の記録。送る直前に app.js の prepareFeasibility が入れる -->
+                            <input type="hidden" name="<?= $p ?>_db_baseColor">
+                            <input type="hidden" name="<?= $p ?>_db_genotype">
                         </div>
                         <!-- Phenotype inputs (共通) -->
                         <div id="<?= $p ?>_phenotype_inputs" class="input-panel"<?= $mode === 'genotype' || $mode === 'fromdb' ? ' style="display:none;"' : '' ?>>
@@ -1327,169 +1235,6 @@ if ($action === 'calculate') {
 
                 </form>
                 
-                <script>
-                function toggleInputMode(parent) {
-                    const mode = document.querySelector(`input[name="${parent}_mode"]:checked`).value;
-                    const show = (panel, on) => { document.getElementById(`${parent}_${panel}_inputs`).style.display = on ? '' : 'none'; };
-                    show('phenotype', mode === 'phenotype');
-                    show('genotype', mode === 'genotype');
-                    show('db', mode === 'fromdb');
-
-                    // DB選択時はリストを更新
-                    if (mode === 'fromdb') {
-                        populateDbSelect(parent);
-                    }
-                }
-                
-                /** 相の決まっていない親: 登録の親子の記録から求めた並べ方を、送る遺伝子型に入れる。答えを待っている間は、計算を送らない */
-                const phaseWait = {};
-                function askPhases(prefix, bird, genoEl) {
-                    const was = genoEl.value, ask = phaseWait[prefix] = BirdDB.phasedGenotype(bird).then(async g => {
-                        if (prefix === 'f') await BirdDB.views([{ ...bird, genotype: g }]);   // 相の欄を出すかどうかを、送る前に決められるように
-                        if (phaseWait[prefix] !== ask) return true;
-                        if (genoEl.value === was) genoEl.value = JSON.stringify(g);
-                        delete phaseWait[prefix];
-                        if (prefix === 'f') updatePhaseUI();
-                        return true;
-                    }, () => { if (phaseWait[prefix] === ask) delete phaseWait[prefix]; return false; });
-                    return ask;
-                }
-
-                /** 計算の前: DB から選ぶ親は、選んであることを確かめ、いまの記録を送る（選んだあとに編集した内容も入る） */
-                function prepareFeasibility(form) {
-                    if (form._phased) return true;
-                    for (const parent of ['f', 'm']) {
-                        if (document.querySelector(`input[name="${parent}_mode"]:checked`).value !== 'fromdb') continue;
-                        const select = document.getElementById(`${parent}_db_select`);
-                        if (!loadBirdToForm(parent, select.value)) {
-                            // その性別の登録が1羽も無ければ、選べと言わずに、登録が要ることを伝える
-                            showToast(select.options.length < 2 ? T.bp_no_birds + ' (' + (parent === 'f' ? '♂' : '♀') + ')\n' + T.bp_register_hint : T.select_placeholder + ': ' + (parent === 'f' ? T.registered_males : T.registered_females), 'error');
-                            select.scrollIntoView({ block: 'center' });
-                            select.focus({ preventScroll: true });
-                            return false;
-                        }
-                    }
-                    const asked = Object.values(phaseWait);
-                    if (!asked.length) return true;
-                    // 相を聞き終えてから送る。聞けなければ送らない（並べ方を平均した答えを、記録から求めた答えのように出さない）
-                    Promise.all(asked).then(ok => {
-                        if (!ok.every(Boolean)) { showToast(T.server_unreachable, 'error'); return; }
-                        form._phased = true;
-                        try { form.requestSubmit(); } finally { form._phased = false; }
-                    });
-                    return false;
-                }
-
-                /** 登録した個体の一覧。選んであった個体は選んだままにする（最初の1回は、計算に使った個体） */
-                const dbSelected = <?= json_encode(array_combine(array_keys($formParents), array_column($formParents, 'id')), JSON_HEX_TAG) ?>;
-                function populateDbSelect(parent) {
-                    const select = document.getElementById(`${parent}_db_select`);
-                    if (!select || typeof BirdDB === 'undefined') return;
-                    const birds = BirdDB.getAllBirds().filter(b => b.sex === (parent === 'f' ? 'male' : 'female'));
-                    const current = select.value || dbSelected[parent];
-                    // いまの登録に居ない個体（デモと実運用を替えた）は覚えておき、戻ったときに選び直す
-                    dbSelected[parent] = birds.some(b => b.id === current) ? '' : current;
-                    select.innerHTML = `<option value="">${escapeHtml(T.select_placeholder)}</option>`;
-                    birds.forEach(b => select.add(new Option(`${birdTag(b)} - ${getPhenotypeDisplay(b)}${statusTag(b)}`, b.id)));
-                    select.value = birds.some(b => b.id === current) ? current : '';
-                }
-                /** 選んだ個体の記録を計算の入力に入れる。入れられたら true */
-                function loadBirdToForm(parent, birdId) {
-                    const prefix = (parent === 'father' || parent === 'f') ? 'f' : 'm';
-
-
-                    if (!birdId || typeof BirdDB === 'undefined') return false;
-
-                    const bird = BirdDB.getBird(birdId);
-                    if (!bird) return false;
-
-                    let baseColor = '';   // 色の定義に無い組み合わせの記録は、羽色が空（グリーンとみなさない）
-
-                    if (bird.observed && bird.observed.baseColor) {
-                        baseColor = bird.observed.baseColor;
-                    }
-
-                    const bcEl = document.getElementById(prefix + '_db_baseColor');
-                    const genoEl = document.getElementById(prefix + '_db_genotype');
-
-                    if (bcEl) bcEl.value = baseColor;
-
-                    // genotype データをJSON形式で設定
-                    if (genoEl && bird.genotype) {
-                        genoEl.value = JSON.stringify(bird.genotype);
-                    } else if (genoEl) {
-                        genoEl.value = '';
-                    }
-
-                    // オス(f)の場合、Phase UI の表示/非表示を制御
-                    if (prefix === 'f') {
-                        updatePhaseUI();
-                    }
-                    askPhases(prefix, bird, genoEl);
-
-                    // DBから選択モードに自動切り替え（既にfromdbでなければ）
-                    const fromdbRadio = document.querySelector(`input[name="${prefix}_mode"][value="fromdb"]`);
-                    if (fromdbRadio && !fromdbRadio.checked) {
-                        fromdbRadio.checked = true;
-                        toggleInputMode(prefix);
-                    }
-
-                    return true;
-                }
-
-                /**
-                 * 父の Z 染色体の相（cis / trans）の選択欄を出すかどうか。
-                 * 相を決めるのは計算エンジン（genetics.php）で、ここは「相が分からない入力か」を見て欄を出すだけ:
-                 * - DB から選んだ個体: 個体の読み（BirdRecord::view の phaseOpen）で、Z の並べ方が決まっていないとき
-                 * - 遺伝子型を直接入力: 伴性3座位のうち2つ以上がヘテロのとき
-                 * 欄で「不明」のままなら、エンジンは並べ方を平均し、結果の「前提」にそう表示する。
-                 */
-                const fatherPhases = {};   // 父の遺伝子型ごとに選んだ相の、ただ1つの置き場所。ラジオは、いつもここから描く
-                let startPhase = { id: dbSelected.f, phase: <?= json_encode($fPhase) ?> };   // 計算した URL の相。その父のものとして1度だけ入れる
-                const fatherMode = () => (document.querySelector('input[name="f_mode"]:checked') || {}).value;
-                const fatherLoci = () => (typeof GenoData === 'undefined' ? [] : GenoData.linkageLoci('Z_linked').map(l => [l, document.querySelector(`#f_genotype_inputs select[name="f_${l}"]`)?.value || '']));
-                /** 相を選ぶ相手の目印: 個体の番号と Z の座位の遺伝子型（メモの編集では変わらない）。選ぶ相手が居なければ null */
-                function fatherKey() {
-                    if (fatherMode() === 'genotype') return JSON.stringify(fatherLoci());
-                    const bird = fatherMode() === 'fromdb' && typeof BirdDB !== 'undefined' && BirdDB.getBird(document.getElementById('f_db_select').value);
-                    return bird ? JSON.stringify([bird.id, ['Z_linked', ...GenoData.linkageLoci('Z_linked')].map(k => bird.genotype?.[k] ?? null)]) : null;
-                }
-                /** いまの父に選んである相。送る値・控え・結果との見比べは、欄ではなくここから取る（答えを待つ間の欄は止まっていて、値が読めない） */
-                const fatherPhase = () => fatherPhases[fatherKey()] || 'unknown';
-                function setFatherPhase(phase) { const key = fatherKey(); if (key) fatherPhases[key] = phase; updatePhaseUI(); }
-                function updatePhaseUI() {
-                    const phaseUI = document.getElementById('fatherPhaseUI');
-                    if (!phaseUI) return;
-                    const key = fatherKey(), db = fatherMode() === 'fromdb';
-                    if (key && startPhase) {
-                        if (!db || document.getElementById('f_db_select').value === startPhase.id) fatherPhases[key] ??= startPhase.phase;
-                        startPhase = null;
-                    }
-                    let open = false;   // 並べ方の決まっていない父か
-                    if (key && db) {
-                        // 記録から並べ方が1つに決まった父は、選ぶ欄を出さない（askPhases の答えが入った遺伝子型で見る）
-                        const bird = BirdDB.getBird(document.getElementById('f_db_select').value);
-                        let sent = null;
-                        try { sent = JSON.parse(document.getElementById('f_db_genotype').value); } catch (e) { /* まだ入れていない */ }
-                        open = !!(!phaseWait.f && sent && BirdDB.view({ ...bird, genotype: sent }, updatePhaseUI)?.phaseOpen.includes('Z_linked'));
-                    } else if (key) {
-                        open = fatherLoci().filter(([l, v]) => { const al = GenoData.alleles(l, v); return al && al.length === 2 && al[0] !== al[1]; }).length >= 2;
-                    }
-                    phaseUI.style.display = open ? 'block' : 'none';
-                    document.querySelectorAll('input[name="f_z_phase"]').forEach(r => { r.checked = r.value === fatherPhase(); r.disabled = !open; });   // 出ていない欄の値は送らない
-                }
-                document.addEventListener('change', function (e) {
-                    if (!e.target || !e.target.closest) return;
-                    if (e.target.closest('#f_genotype_inputs') || e.target.name === 'f_mode') updatePhaseUI();
-                });
-
-                // 選んだ相は、同じ操作で控えを書く form の処理より先に入れる
-                document.addEventListener('change', e => { if (e.target?.name === 'f_z_phase') setFatherPhase(e.target.value); }, true);
-
-                ['f', 'm'].forEach(parent => {
-                    document.getElementById(`${parent}_db_select`).addEventListener('change', function () { loadBirdToForm(parent, this.value); });
-                });
-                </script>
                 
                 <div id="feasibility-result">
                 <?php if ($action === 'calculate' && $result): ?>
@@ -1499,31 +1244,13 @@ if ($action === 'calculate') {
                 $calcErrors = $result['errors'] ?? [];
                 $calcNotes = array_merge($result['notices'] ?? [], $result['assumptions'] ?? []);
                 ?>
-                <?php if (!empty($calcErrors)): ?>
-                <div class="warning-box" id="calc-errors" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;">
-                    <div style="font-weight:bold;color:#ff8a80;margin-bottom:.5rem;">⛔ <?= htmlspecialchars(t('calc_err_title')) ?></div>
-                    <ul style="margin:0;padding-left:1.5rem;font-size:.9rem;">
-                    <?php foreach ($calcErrors as $e): ?>
-                        <li><?= htmlspecialchars(calcMessage($e, $lang)) ?></li>
-                    <?php endforeach; ?>
-                    </ul>
-                </div>
-                <?php endif; ?>
+                <?= calcNotice('calc-errors', '⛔ ' . t('calc_err_title'), '#f44336', '#ff8a80', array_map(fn($e) => calcMessage($e, $lang), $calcErrors)) ?>
                 <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
                 <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;font-size:.9rem;">
                     ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100), '{threshold}' => rtrim(rtrim(number_format($om['threshold'] * 100, 4), '0'), '.')])) ?>
                 </div>
                 <?php endif; ?>
-                <?php if (empty($calcErrors) && !empty($calcNotes)): ?>
-                <div class="warning-box" id="calc-assumptions" style="margin-top:1rem;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;">
-                    <div style="font-weight:bold;color:#ffc107;margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(t('calc_asm_title')) ?></div>
-                    <ul style="margin:0;padding-left:1.5rem;font-size:.85rem;color:var(--text-muted);">
-                    <?php foreach ($calcNotes as $w): ?>
-                        <li><?= htmlspecialchars(calcMessage($w, $lang)) ?></li>
-                    <?php endforeach; ?>
-                    </ul>
-                </div>
-                <?php endif; ?>
+                <?= $calcErrors ? '' : calcNotice('calc-assumptions', '⚠️ ' . t('calc_asm_title'), '#ffc107', '#ffc107', array_map(fn($w) => calcMessage($w, $lang), $calcNotes)) ?>
                 <?php if (empty($calcErrors)):
                     // どの親の組の結果か（スマホでは入力の欄が画面の外にある）
                     $parentText = function (string $side, string $mode) use ($lang, $locusName): string {
@@ -1544,7 +1271,7 @@ if ($action === 'calculate') {
                         return $parts ? implode(', ', $parts) : $label('green');
                     };
                 ?>
-                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span data-bird="<?= htmlspecialchars($fromDb('f')) ?>"><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <span data-bird="<?= htmlspecialchars($fromDb('m')) ?>"><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
+                <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <span><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <span><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
                     <?php foreach($offspring as $o): ?>
                     <?php
                     $probValue = $o['probability'] * 100;
@@ -1710,31 +1437,6 @@ if ($action === 'calculate') {
     <script src="birds.js?v=<?= filemtime(__DIR__ . '/birds.js') ?>" onerror="scriptMissing()"></script>
     <script src="pedigree.js?v=<?= filemtime(__DIR__ . '/pedigree.js') ?>" onerror="scriptMissing()"></script>
     <script src="planner.js?v=<?= filemtime(__DIR__ . '/planner.js') ?>" onerror="scriptMissing()"></script>
-<script>
-/**
- * v7.3.15: 全件CSV出力（確率フィルタリングなし）
- * 表示中の計算と同じ条件で計算し、CSVをダウンロード
- */
-async function downloadFullCSV(button) {
-    button.disabled = true;   // 待つ間に押しても、同じファイルを何度も作らない
-    // 画面に出ている結果と同じ条件（URL）で書き出す。計算のあとに欄を変えても、結果と CSV が食い違わない
-    const params = new URLSearchParams(location.search);
-    params.set('action', 'calculate_csv');
-
-    // CSVダウンロードURL生成
-    const url = 'index.php?' + params.toString();
-
-    // 受け取ってから保存する（リンクを押すだけだと、つながらないときに何も出ない）
-    try {
-        const response = await fetch(url).catch(e => { e.unreachable = true; throw e; });
-        // 計算が打ち切られたときは、CSV の代わりに理由のページ（calcCut）が返る
-        if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(/id="calcCut"/.test(await response.text()) ? 'calc_too_long' : String(response.status));
-        saveFile(await response.blob(), `breeding_${[fileWord(document.getElementById('resultParents')?.textContent.replace(/\s+/g, '')), fileStamp()].filter(Boolean).join('_')}.csv`);
-    } catch (e) { showToast(askFailure(e), 'error'); }
-    finally { button.disabled = false; }
-}
-
-</script>
 
 
     <!-- v7.3.11: showTab()はapp.jsに統合 -->

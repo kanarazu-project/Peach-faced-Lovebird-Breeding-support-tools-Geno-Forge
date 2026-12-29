@@ -1,170 +1,72 @@
-# SSOT 違反が書ける口のうち、まだ塞いでいないもの。増やせない（scripts/ssot-structure がこれまでの版と比べる）。最後は、残す理由を書いたものだけにする
-# 列: 種類<TAB>何<TAB>数
-clone	17d69d595017	1
-clone	184bf49ec826	1
-clone	1b73403e316d	1
-clone	1c7ae8027d16	1
-clone	23aec0df54b1	1
-clone	293f63605ea8	1
-clone	29b64c391455	1
-clone	3557e278fc2f	1
-clone	35df78621cc1	1
-clone	4998458841b2	1
-clone	50697235eab8	1
-clone	5f91867fee52	1
-clone	7c6901eaeeb3	1
-clone	83e2e8434ff6	1
-clone	8f88e5bb6409	1
-clone	9da30d21f0c7	1
-clone	b1fd410d1e68	1
-clone	c25ca3465615	1
-clone	e474fc5c7c3a	1
-clone	e5f53d5d8c2a	1
-clone	e98f1a42f70f	1
-clone	f4cf5287b340	1
-screen	app.js 'birdBirthDate').value	1
-screen	app.js 'birdCode').value	1
-screen	app.js 'birdDam').value	1
-screen	app.js 'birdInbreedingGen').value	1
-screen	app.js 'birdLineage').value	1
-screen	app.js 'birdName').value	1
-screen	app.js 'birdNotes').value	1
-screen	app.js 'birdSex').value	3
-screen	app.js 'birdSex')?.value	1
-screen	app.js 'birdSire').value	1
-screen	app.js 'birdStatus').value	1
-screen	app.js 'healthCheckResult')?.innerHTML	1
-screen	app.js 'healthDam').value	2
-screen	app.js 'healthSire').value	2
-screen	app.js 'inferenceResult')?.innerHTML	1
-screen	app.js 'label').textContent	1
-screen	app.js 'plannerResult')?.innerHTML	1
-screen	app.js ).value	1
-screen	app.js )?.value	1
-screen	app.js action.value	1
-screen	app.js btn.dataset.offspring	1
-screen	app.js button.dataset.act	1
-screen	app.js card.dataset.tab	1
-screen	app.js checked')?.value	1
-screen	app.js classList.contains('active')	2
-screen	app.js classList.contains('tab-content')	2
-screen	app.js document.activeElement.dataset.group	1
-screen	app.js e.target.dataset.tab	1
-screen	app.js el.dataset.bird	6
-screen	app.js el.dataset.id	1
-screen	app.js el.dataset.kept	1
-screen	app.js el.dataset.shown	2
-screen	app.js el.textContent	1
-screen	app.js el.value	10
-screen	app.js goal.value	1
-screen	app.js id)?.value	3
-screen	app.js id]').dataset.id	1
-screen	app.js lineageSelect.value	1
-screen	app.js o.value	4
-screen	app.js plan.dataset.target	1
-screen	app.js sel.dataset.group	2
-screen	app.js sel.value	1
-screen	app.js select.value	1
-screen	family.js "bird_sex"]')?.value	1
-screen	family.js 'bird_sex'].value	1
-screen	family.js 'label').textContent	1
-screen	family.js classList.contains('active')	1
-screen	family.js classList.contains('child-target-btn')	2
-screen	family.js container.dataset.sex	1
-screen	family.js el.value	2
-screen	family.js i.value	1
-screen	family.js modal.dataset.position	1
-screen	family.js o.value	1
-screen	family.js opt.value	1
-screen	family.js shown.innerHTML	1
-screen	family.js this.dataset.bird	1
-screen	family.js this.value	1
-screen	genodata.js classList.contains('tab-content')	1
-screen	genodata.js classList.contains(c)	1
-screen	genodata.js el.dataset.act	2
-screen	genodata.js el.textContent	1
-screen	genodata.js o.value	2
-screen	genodata.js out.dataset.eyeOf].value	1
-screen	genodata.js place.dataset.position	1
-screen	genodata.js toast.textContent	1
-screen	index.php 'f_db_genotype').value	1
-screen	index.php 'f_db_select').value	3
-screen	index.php 'resultParents')?.textContent	1
-screen	index.php ).value	3
-screen	index.php )?.value	1
-screen	index.php e.target.value	1
-screen	index.php fromdbRadio.checked	1
-screen	index.php genoEl.value	2
-screen	index.php input.value	2
-screen	index.php r.value	1
-screen	index.php search.value	1
-screen	index.php select.value	2
-screen	index.php this.value	1
-screen	planner.js 'plannerTarget')?.value	1
-screen	planner.js targetSelect.value	2
-state	app.js calcPhasesAsked	1
-state	app.js calcPhasesMoved	1
-state	app.js checkCalcResult	1
-state	app.js currentEditBirdId	1
-state	app.js currentPedigreeBirdId	1
-state	app.js derivedLoci	1
-state	app.js editedVersion	1
-state	app.js formAtOpen	1
-state	app.js formOpened	1
-state	app.js formSex	1
-state	app.js healthAsked	1
-state	app.js initialTab	1
-state	app.js kinshipAsked	1
-state	app.js pedigreeFor	1
-state	app.js phaseAsk	1
-state	app.js phaseChosen	1
-state	app.js phaseStored	1
-state	app.js recordedPedigree	1
-state	app.js releaseSave	1
-state	app.js resultsFor	1
-state	app.js savingBird	1
-state	app.js selectorsWait	1
-state	app.js setAside	1
-state	app.js shownPedigree	1
-state	app.js shownUrl	1
-state	birds.js _again	1
-state	birds.js _asking	1
-state	birds.js _blind	1
-state	birds.js _failed	1
-state	birds.js _initialized	1
-state	birds.js _later	1
-state	birds.js _listeners	1
-state	birds.js _modeListeners	1
-state	birds.js _redraw	1
-state	birds.js _redrawLater	1
-state	birds.js _unkept	1
-state	birds.js _unknownWords	1
-state	birds.js _views	1
-state	birds.js _wanted	1
-state	birds.js brokenKeys	1
-state	family.js _ancestorsOpen	1
-state	family.js _conflictTexts	1
-state	family.js _held	1
-state	family.js _kept	1
-state	family.js _openedAt	1
-state	family.js _own	1
-state	family.js data	1
-state	family.js readOnly	1
-state	family.js targetPosition	1
-state	genodata.js waitingJobs	1
-state	planner.js planUnderWay	1
-state	planner.js plannerAsked	1
-store	app.js sessionStorage LANG_CARRY	1
-store	app.js sessionStorage key	1
-store	birds.js localStorage 'familyMaps'	1
-store	birds.js localStorage 'genoforge_probe'	2
-store	birds.js localStorage key	1
-store	birds.js localStorage name	1
-store	birds.js localStorage this.BUILD_KEY	1
-store	birds.js localStorage this.MODE_KEY	1
-store	birds.js localStorage this.STORAGE_KEY	1
-store	birds.js sessionStorage this.MODE_KEY	2
-store	family.js localStorage key	1
-store	family.js localStorage this.WORK_KEY	1
-store	family.js sessionStorage 'genoforge_window'	3
-store	family.js sessionStorage this.WORK_KEY	2
+# そこにしか無い事実を持つ口（scripts/ssot-structure が、理由の無いもの・増えたものを止める）。ほかから計算できるものは、載せずに消す
+# 列: 種類<TAB>何<TAB>数<TAB>残す理由（どの事実の、ただ1つの置き場所か）
+screen	app.js 'resultParents')?.textContent	1	CSV の名前は、サーバーが書いた見出しの文字をそのまま使う（別に作ると2つになる）
+screen	app.js action.value	1	サーバーが書いた、どの計算の画面かの名前
+screen	app.js btn.dataset.offspring	1	サーバーが計算した子の答え。押したボタンの子を渡すだけ
+screen	app.js button.dataset.act	1	押したボタンが、どの操作か
+screen	app.js card.dataset.tab	1	カードが、どの画面のものか
+screen	app.js document.activeElement.dataset.group	1	フォーカスのある欄が、どの相の欄か（描き直したあとに戻す）
+screen	app.js e.target.dataset.tab	1	押したカードが、どの画面のものか
+screen	app.js e.target.value	1	利用者が選んだ相を、持ち主（fatherPhases）へ入れる
+screen	app.js el.value	1	ラジオの1つが、控えの値のものか
+screen	app.js id]').dataset.id	1	押したボタンが、どの個体のものか
+screen	app.js r.value	1	ラジオの1つが、選んである相のものか
+screen	app.js select.value	1	利用者が選んだ羽色（濃さの欄を戻すか）
+screen	app.js this.value	1	利用者が選んだ相を、持ち主（birdForm.chosen）へ入れる
+screen	family.js this.value	1	利用者が選んだデモの家系を渡す
+screen	genodata.js )?.value	1	ラジオの値を読む、ただ1つの関数（chosenRadio）
+screen	genodata.js .getAttribute('onclick')	2	描き直したあとに、同じボタンを探してフォーカスを戻す
+screen	genodata.js classList.contains('active')	1	画面と窓の開閉の持ち主。読むのは isOpen だけ
+screen	genodata.js el.dataset.act	2	描き直したあとに、同じボタンを探してフォーカスを戻す
+screen	genodata.js el.textContent	1	同じ知らせが、いま画面に出ているか
+screen	genodata.js el.value	1	入力欄の並びを読む、ただ1つの関数（fieldValues）
+screen	genodata.js id)?.value	1	入力欄を読む、ただ1つの関数（fieldValue）
+screen	genodata.js o.value	1	その値を選べる欄かを見る、ただ1つの関数（hasOption）
+screen	genodata.js out.dataset.eyeOf].value	1	利用者が選んだ羽色の、眼の色を出す
+screen	genodata.js place.dataset.position	1	描き直したあとに、同じ場所を探してフォーカスを戻す
+screen	genodata.js toast.textContent	1	同じ知らせが、いま画面に出ているか
+screen	index.php input.value	2	聞く窓に利用者が書いた文字
+screen	index.php search.value	1	選ぶ窓で利用者が探している文字
+state	app.js _reached	1	届くかを確かめたあとの送り直しか。確かめた直後の1回だけに使う
+state	app.js awaited	1	選んであったのに、いまの登録に居ない個体の番号。欄には選べないので、ここだけが覚えている
+state	app.js birdForm	1	登録画面で開いている1羽の、入力の途中の事実（版・選んだ相・よけた値など）。開くたびに作り直す
+state	app.js calcResult	1	出ている計算の結果が、いまの入力・親の相と合うか。親の相が違ってきたかは、サーバーに聞いた答え
+state	app.js fatherPhases	1	配合の画面で、利用者が父ごとに選んだ相
+state	app.js openPedigree	1	どの個体の血統書を、どの版で開いているか
+state	app.js selectorsFor	1	選ぶ欄と結果を、どの版の登録に合わせて描いたか
+state	app.js shownHealth	1	出ている健康評価が、どの版の登録のものか。待つ間に聞き直したかも、これで分かる
+state	app.js shownUrl	1	「戻る」で URL が先に変わったとき、出ている画面の URL はここにしか無い
+state	birds.js _announcing	1	変更の知らせを予約したか（続けて変わっても1回にまとめる）
+state	birds.js _asking	1	サーバーに聞いている途中の、個体の記録の読み
+state	birds.js _broken	1	読めなかった保存データを残した名前と、利用者に知らせたか
+state	birds.js _claimed	1	この窓を開いたときに書いたアプリの版（あとから新しい窓が開いたかを見分ける）
+state	birds.js _currentMode	1	デモと自分の登録の、どちらを見ているか。変えるのは BirdDB.setMode だけ
+state	birds.js _listeners	1	登録の変更などの知らせを受け取る画面の一覧
+state	birds.js _locked	1	上書きを止めている保存データと、その理由
+state	birds.js _phases	1	親子の記録から求めた並べ方の、サーバーの答え（登録の版ごと。版が変われば捨てる）
+state	birds.js _queue	1	まだサーバーに聞いていない記録と、答えが届いたら描き直すもの
+state	birds.js _revision	1	登録の版。変えるのは BirdDB.changed だけ
+state	birds.js _snapshot	1	続けて何度も読む間（withSnapshot の中だけ）の、読んだ登録。抜けたら捨てる
+state	birds.js _views	1	個体の記録の読みの、サーバーの答え（記録の中身が鍵。中身が変われば引かれない）
+state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。待つ側はこれを待つ
+state	family.js _ancestorsOpen	1	利用者が開いた・閉じた、祖先の欄
+state	family.js _conflicts	1	親子の矛盾の、サーバーの答えと、それを聞いた並び。並びが変われば聞き直す
+state	family.js _importing	1	取り込みの途中か（2度押しで2回取り込まない）
+state	family.js _inference	1	推論の、サーバーの答えと、それを聞いた問い。問いが変われば出さない
+state	family.js _input	1	家系図の入力の窓で開いている1羽の、入力の途中の事実。開くたびに作り直す
+state	family.js _openedAt	1	この窓を開いた時刻（どちらの窓の作業が新しいかを見分ける）
+state	family.js _windowMark	1	この窓の印（作業の控えが、別の窓のものかを見分ける）
+state	family.js _works	1	モードごとの、この窓の作業中の家系図と、ブラウザの控えに最後に書いた・読んだ中身
+state	family.js currentDemoFamily	1	デモで選んだ家系
+state	family.js data	1	いまの家系図に置いた個体
+state	family.js familyMode	1	利用者が選んだ、事実と計画のどちらのモードか
+state	family.js readOnly	1	繁殖計画の図を見ているか（自分の家系図には書かない）
+state	family.js targetPosition	1	利用者が選んだ、推論の対象
+state	genodata.js _edited	1	開いてから入力したか（閉じるときに、破棄してよいかを聞く）
+state	genodata.js _opener	1	窓を開く前のフォーカスの場所（閉じたら戻す）
+state	genodata.js newestAsked	1	種類ごとの、最後の問い合わせ（遅れて届いた前の答えを捨てる）
+state	genodata.js retries	1	つながらなかった仕事の、やり直しの予約
+state	genodata.js waitingJobs	1	待つ窓を出している仕事の数（最後の1つが終わったら閉じる）
+state	planner.js shownPlan	1	出ている・立てている計画（目標・登録の版・サーバーの答え）
+store	genodata.js localStorage	1	保存の、ただ1つの出入口（Disk）
+store	genodata.js sessionStorage	1	保存の、ただ1つの出入口（Disk）

@@ -2,11 +2,13 @@
 # SSOT 違反が書ける「口」を塞ぐ検査。値の食い違いを探すのではなく、写しを作れる構造そのものを数える。
 #   fact   … genetics.php の定数の外に書いた遺伝の事実（座位・アレル・遺伝子型・羽色のキー・0/0.5/1 以外の小数）
 #   clone  … 同じ字句の並びが2か所以上にあるコード（規則の写し。45 字句以上。個体の見本 ssot-data の中は除く）
-#   state  … JS の、書き換わる状態（ファイル直下の let・var と、オブジェクトに持つ空の入れ物）
-#   store  … 保存（localStorage・sessionStorage）へ書く場所
-#   screen … 画面の欄や文字を、値の出どころとして読む場所
+#   state  … 画面側の、書き換わる状態（ファイル直下の let・var と、中身を足していく const の入れ物、オブジェクトに持つ空の入れ物、this や要素にあとから付ける値）
+#   store  … ブラウザの保存（localStorage・sessionStorage）に触れる場所。出入口は genodata.js の Disk だけ
+#   screen … 画面の欄・文字・開閉を、値の出どころとして読む場所
 #   layer  … JS のファイルどうしの、許した向き（下の ALLOWED）に無い使い方。新しい JS のファイルは、ALLOWED に載せるまで NG
-# いま有るものは台帳 .claude/ssot-structure.tsv に1つずつ載っている。台帳は減らす方向にしか動かせない:
+# fact・clone・layer は 0 個でなければ NG（残す理由は無い）。state・store・screen は、そこにしか無い事実（利用者の入力・開閉・待っている問い合わせ）だけを、
+# 理由つきで台帳 .claude/ssot-structure.tsv に1つずつ載せる。ほかから計算できるものは、理由があっても載せない。台帳は減らす方向にしか動かせない:
+#   理由の無い行は NG。
 #   台帳に無いもの・載っている数より多いものは NG（新しい写しは、書いた時点で止まる）。
 #   実物より多い行も NG（直したら、同じ変更で bash scripts/ssot-structure --shrink。種類ごとの数が増えるときは書き直さない）。
 #   台帳そのものを、これまでのどの版より増やしても NG（自分で例外を足して通すことができない）。
@@ -56,19 +58,25 @@ for (p, i), k in inside.items():   # 続きの一致は1つに数える: 並び�
     key = ('clone', hashlib.sha256(' '.join(k).encode()).hexdigest()[:12]); found[key] = len(at[k]) - 1
     where[key] = ' = '.join(f'{q}:{all_tokens[q][j][1]}' for q, j in at[k][:4])
 for p in JS + ['index.php']:
-    for n, line in enumerate(open(p, encoding='utf-8'), 1):
+    text = open(p, encoding='utf-8').read(); inside_js = p in JS
+    if not inside_js: text = re.sub(r'(?s)(\A|</script>).*?(<script>|\Z)', lambda m: '\n' * m.group().count('\n'), text)   # ページに書いた JS だけ
+    states = {}
+    for n, line in enumerate(text.split('\n'), 1):
         code = re.sub(r'(^|\s)//.*', '', line)
         if re.match(r'\s*\*|\s*/\*', code): continue
-        hits = []
-        if p in JS:
-            m = re.match(r'(?:let|var) (.*)', code)
-            if m: hits += [('state', f'{p} {v}') for v in re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))]
-            m = re.match(r"    ([A-Za-z_]\w*): (?:null|\[\]|\{\}|new \w+\(|false|true|''|0)", code)
-            if m: hits.append(('state', f'{p} {m.group(1)}'))
-        hits += [('store', f'{p} {a} {b}') for a, b in re.findall(r'(\w+Storage)\.(?:set|remove)Item\(([^,)]+)', code)]
-        hits += [('store', f'{p} {a} [ ]') for a in re.findall(r'(\w+Storage)\s*\[', code)]
-        hits += [('screen', f'{p} {e}') for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|dataset\.\w+|textContent|innerText|innerHTML)|classList\.contains\([^)]*\))(?!\s*(?:=(?!=)|\+=|\w))""", code)]
-        for h in hits: found[h] += 1; where.setdefault(h, f'{p}:{n}')
+        hits, level = [], '' if inside_js else ' {4}'
+        m = re.match(level + r'(?:let|var) (.*)', code)
+        if m: hits += re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))
+        m = re.match(level + r'const (\w+) = (?:new (?:Map|Set|WeakMap|WeakSet)\b|\{|\[)', code)   # あとで中身を変える入れ物
+        if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.(?:set|add|push|delete|clear|unshift|splice)\(|\[[^\]]*\] (?:=|\?\?=|\|\|=|\+=) )|delete ' + m.group(1) + r'\b', text): hits.append(m.group(1))
+        m = re.match(r"    ([A-Za-z_]\w*): (?:null|\[\]|\{\}|\{ \w+: new|new \w+\(|\(\(\) =>|false|true|''|0)", code)
+        if m: hits.append(m.group(1))
+        hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+)? (?:=|\?\?=|\|\|=|\+=|-=) ', code)]
+        hits += [v for v in re.findall(r'(?<![\w$])(?!this\b)[\w$]+\.(_\w+) (?:=|\?\?=|\|\|=|\+=) ', code)]
+        for v in hits: states.setdefault(v, n)
+        for w in re.findall(r'\b(?:local|session)Storage\b', code): h = ('store', f'{p} {w}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
+        for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset\.\w+|textContent|innerText|innerHTML)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
+    for v, n in states.items(): found[('state', f'{p} {v}')] = 1; where[('state', f'{p} {v}')] = f'{p}:{n}'
 # 依存の向き: 使ってよい相手だけを書く（下の段は上の段を知らない）。土台 → 記録 → 判定・血統書 → 家系図・計画 → 画面
 ALLOWED = {'genodata.js': [], 'birds.js': ['genodata.js'], 'guardian.js': ['genodata.js', 'birds.js'], 'pedigree.js': ['genodata.js', 'birds.js'],
            'family.js': ['genodata.js', 'birds.js', 'guardian.js', 'pedigree.js'], 'planner.js': ['genodata.js', 'birds.js', 'guardian.js'],
@@ -84,24 +92,26 @@ for p in JS:
             c = len(re.findall(r'(?<![\w$])(?<!\. )' + n + r'\b(?! :)(?! \([\w ,]*\) \{)', bodies[p]))   # 同じ名前のメソッドの宣言は、呼び出しではない
             if c: found[('layer', f'{p} → {q} {n}')] = c; where[('layer', f'{p} → {q} {n}')] = p
 FIX = {'fact': '直し方: 値は AgapornisLoci の定数に置き、ここでは座位・アレルの表をたどるか、定数を名前で引く', 'clone': '直し方: 同じ処理を関数1つにして、両方から呼ぶ',
-       'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: BirdDB の保存の関数を通す',
+       'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: genodata.js の Disk を通す（保存する物の名前は SAVED に足す）',
        'screen': '直し方: 画面へ出す前の値（記録・答え）を使う。入力欄は、送るときに1か所で読む', 'layer': '直し方: 下の段から上の段を呼ばない。結果を返すか、BirdDB.onChange のように知らせて、上の段が受け取る'}
-def read(text):
+why = {}   # いまの台帳の、残す理由
+def read(text, keep=False):
     rows = {}
     for l in text.split('\n'):
         if l and not l.startswith('#'):
             f = l.split('\t')
-            if len(f) != 3 or not f[2].isdigit() or (f[0], f[1]) in rows: print(f'NG   ssot-structure: 台帳の行が読めない: {l[:120]}'); sys.exit(1)
+            if not (3 <= len(f) <= 4) or not f[2].isdigit() or (f[0], f[1]) in rows: print(f'NG   ssot-structure: 台帳の行が読めない: {l[:120]}'); sys.exit(1)
             rows[(f[0], f[1])] = int(f[2])
+            if keep and len(f) == 4: why[(f[0], f[1])] = f[3].strip()
     return rows
-HEAD = '# SSOT 違反が書ける口のうち、まだ塞いでいないもの。増やせない（scripts/ssot-structure がこれまでの版と比べる）。最後は、残す理由を書いたものだけにする\n# 列: 種類<TAB>何<TAB>数\n'
-def write(rows): open(TABLE, 'w', encoding='utf-8').write(HEAD + ''.join(f'{a}\t{b}\t{n}\n' for (a, b), n in sorted(rows.items())))
+HEAD = '# そこにしか無い事実を持つ口（scripts/ssot-structure が、理由の無いもの・増えたものを止める）。ほかから計算できるものは、載せずに消す\n# 列: 種類<TAB>何<TAB>数<TAB>残す理由（どの事実の、ただ1つの置き場所か）\n'
+def write(rows): open(TABLE, 'w', encoding='utf-8').write(HEAD + ''.join(f'{a}\t{b}\t{n}\t{why.get((a, b), "")}\n' for (a, b), n in sorted(rows.items())))
 git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True)
 old = git('show', f'HEAD:{TABLE}')
 if first:
     if old.returncode == 0: print('NG   ssot-structure: 台帳はもう有る。--first は最初の1回だけ'); sys.exit(1)
     write(found); print(f'FIX  ssot-structure: 台帳を作った（{sum(found.values())} 個）'); sys.exit(0)
-try: rows = read(open(TABLE, encoding='utf-8').read())
+try: rows = read(open(TABLE, encoding='utf-8').read(), True)
 except OSError: print(f'NG   ssot-structure: 台帳 {TABLE} が無い'); sys.exit(1)
 def sums(t):
     c = collections.Counter()
@@ -124,9 +134,12 @@ for k, n in sorted(found.items()):
     if n > rows.get(k, 0): ng.append(f'NG   ssot-structure: 新しい写しの口 [{k[0]}] {k[1]}（{n} 個、台帳は {rows.get(k, 0)} 個。{where.get(k, "genetics.php")}）。{FIX[k[0]]}。台帳には足せない')
 for k, n in sorted(rows.items()):
     if n > found.get(k, 0): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} は {n} 個だが、実物は {found.get(k, 0)} 個（減らしたら bash scripts/ssot-structure --shrink）')
+for k in sorted(rows):
+    if k[0] in ('fact', 'clone', 'layer'): ng.append(f'NG   ssot-structure: [{k[0]}] {k[1]} は、残す理由があっても載せられない。{FIX[k[0]]}')
+    elif not why.get(k): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} に、残す理由が無い（{where.get(k, "")}）。{FIX[k[0]]}。どの事実の、ただ1つの置き場所かを書けるものだけ、4列目に書いて残す')
 for kind, n in sums(rows).items():
     if kind in low and n > low[kind]: ng.append(f'NG   ssot-structure: 台帳の [{kind}] が {low[kind]} 個から {n} 個へ増えている。例外を足して通すことはできない')
 total = sums(rows)
 if ng: print('\n'.join(ng[:40])); print(f'NG   ssot-structure: {len(ng)} 件'); sys.exit(1)
-print('OK   ssot-structure: 新しい写しの口は無い。まだ塞いでいない口 ' + '・'.join(f'{k} {total[k]}' for k in ('fact', 'clone', 'state', 'store', 'screen', 'layer')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）')
+print('OK   ssot-structure: 事実・同じ並び・逆向きの依存の写しは 0。理由つきで残した、そこにしか無い事実は ' + '・'.join(f'{k} {total[k]}' for k in ('state', 'store', 'screen')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）')
 PY

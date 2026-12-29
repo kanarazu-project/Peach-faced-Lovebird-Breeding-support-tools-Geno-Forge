@@ -2917,13 +2917,15 @@ if ($runTests) {
             $checks["$k without a method: error"] = $codes(['f_' . $k => 'x']) === ['mode_missing:f:'];
         }
         // 画面のフォームが送る欄（index.php の name="f_…"・"m_…" と座位の選択欄）は、すべて受け付ける
+        // 父母で同じ欄は、頭（f・m）を $p で差し込んで1回だけ書かれているので、両親の分に開いてから拾う
         $form = (string)file_get_contents(__DIR__ . '/index.php');
-        preg_match_all('/(?:name="|FormField\w*\(\')([fm]_\w+)/', $form, $m);
+        $form = str_replace('<?= $p ?>', 'f', $form) . str_replace('<?= $p ?>', 'm', $form);
+        preg_match_all('/name="([fm]_\w+)"/', $form, $m);
         // 座位の欄は、どちらの親も全座位（index.php が LOCI から作る）
         foreach (['f_', 'm_'] as $side) foreach (array_keys(AgapornisLoci::LOCI) as $l) $m[1][] = $side . $l;
         $fields = array_values(array_unique($m[1]));
         $bad = array_filter($fields, fn($k) => in_array('unknown_field:' . $k[0] . ':' . $k, $codes([$k => 'x']), true));
-        $checks['every field of the page form is known (' . count($fields) . '): ' . implode(',', $bad)] = count($fields) >= 30 && !$bad;
+        $checks['every field of the page form is known (' . count($fields) . '): ' . implode(',', $bad)] = count($fields) >= 37 && !$bad;
         $failed = array_keys(array_filter($checks, fn($ok) => !$ok));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) : count($checks) . ' checks OK'];
     });

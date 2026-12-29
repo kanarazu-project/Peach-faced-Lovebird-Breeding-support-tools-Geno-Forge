@@ -8,7 +8,7 @@ js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]
 # 近交係数の境目・組換え率と同じ数は、scripts/ssot-literal-check が genetics.php の値から見る（この表に数を写さない）
 js-health-numbers	forbid	*.js	\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]
 # 登録を変えた側から、一覧・選ぶ欄を描き直さない（呼び忘れた画面が古いまま残る）。BirdDB の知らせ（changed → onChange）を受けた redrawBirds だけが描く。2026-12-27
-js-redraw-one-place	forbid	*.js	^(?!.*selectorsWait)(?!function ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revision = 
+js-redraw-one-place	forbid	*.js	^(?!function |    refreshBirdList\(\); if \(!isOpen\(document\.getElementById\('birdModal'\)\)\) ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revision = 
 # 状態の持ち主は1つ（docs/ssot.md「画面と記録の状態」）: モードの正本は BirdDB._currentMode だけ。ほかの所に写しを持つと、片方だけ替わる。2026-12-27
 js-mode-one-owner	forbid	*.js	^(?!        this\._currentMode = (mode|savedMode);)(?!            this\._currentMode = savedMode;).*_currentMode = |\bdemoMode\s*(:|=(?!=))
 # 遺伝の定数の注入は PageData::constants だけ。1つずつ書くと、画面の表だけが欠けても検査（同じ一覧を使う js-check など）が気づかない。2026-12-29

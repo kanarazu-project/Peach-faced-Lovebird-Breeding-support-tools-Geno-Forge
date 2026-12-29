@@ -4075,6 +4075,12 @@ class GeneticsCalculator
         }
     }
 
+    /** 片方の親の誤りを $errors に積む関数 */
+    private static function errorTo(array &$errors, string $side): Closure
+    {
+        return function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
+    }
+
     /**
      * 親1羽の入力を検証し、計算に使う形にする。
      *
@@ -4091,8 +4097,7 @@ class GeneticsCalculator
      */
     private function resolveParent(array $input, string $side, string $sex, array &$errors, array &$notices, array &$assumptions): ?array
     {
-        $data = AgapornisLoci::genotypeData();
-        $err = function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
+        $err = self::errorTo($errors, $side);
         $this->checkParentFields($input, $side, $errors);
         $other = array_filter(['baseColor', 'darkness', 'db_id', 'db_genotype', 'db_baseColor'], fn($k) => ($input[$side . '_' . $k] ?? '') !== '');
         $mode = $input[$side . '_mode'] ?? ($other ? '' : 'genotype');
@@ -4172,7 +4177,7 @@ class GeneticsCalculator
     private function parentFromRaw(array $raw, array $input, string $side, string $sex, array &$errors, array &$notices, array &$assumptions): ?array
     {
         $data = AgapornisLoci::genotypeData();
-        $err = function (string $code, array $extra = []) use (&$errors, $side) { $errors[] = ['code' => $code, 'parent' => $side] + $extra; };
+        $err = self::errorTo($errors, $side);
         foreach (self::LINKED_INPUT as $cfg) {
             $k = $side . '_' . $cfg['phase'];
             if (isset($input[$k]) && !isset($raw[$cfg['phase']])) $raw[$cfg['phase']] = $input[$k];
@@ -4354,39 +4359,23 @@ class GeneticsCalculator
      */
     private function placeHetInStore(array $r, string $group, string $locus, array $al): array
     {
+        if (!($pair = $this->storedPair($r[$group] ?? null, $group, $locus))) return $r;
+        [$h1, $h2, $old] = $pair;
         $cfg = self::LINKED_INPUT[$group];
-        [$f1, $f2] = $cfg['fields'];
-        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
-        $store = $r[$group];
-        if (!isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || !is_array($store[$f2])) return $r;
-        foreach ($loci as $l) if ($l !== $locus && (!isset($store[$f1][$l], $store[$f2][$l]))) return $r;
-        $hap = fn(array $h) => array_combine($loci, array_map(fn($l) => (string)($h[$l] ?? ''), $loci));
-        $h1 = $hap($store[$f1]); $h2 = $hap($store[$f2]);
-        $old = $this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci));
         if (($r[$cfg['flag']] ?? true) !== false) {
             $oldOptions = [[$h1, $h2, 1.0]];
         } else {
             $w = $this->recordedPhaseWeights($r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null, $old);
             $oldOptions = array_map(fn($a, $i) => [$a[0], $a[1], $w ? $w[$i] : 1.0 / count($old)], $old, array_keys($old));
         }
-        $key = function ($a, $b) { $k = [json_encode($this->sortedHap($a)), json_encode($this->sortedHap($b))]; sort($k); return implode('/', $k); };
-        $byKey = [];
-        foreach ($oldOptions as [$a, $b, $w]) {
-            foreach ([[0, 1], [1, 0]] as [$i, $j]) {
-                $a[$locus] = $al[$i]; $b[$locus] = $al[$j];
-                $byKey[$key($a, $b)] = ($byKey[$key($a, $b)] ?? 0) + $w / 2;
-            }
-        }
+        $options = [];
+        foreach ($oldOptions as [$a, $b, $w]) foreach ([$al, array_reverse($al)] as $way) $options[] = [[$locus => $way[0]] + $a, [$locus => $way[1]] + $b, $w / 2];
         $h1[$locus] = $al[0]; $h2[$locus] = $al[1];
-        $rows = [];
-        foreach ($this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci)) as [$a, $b]) {
-            $rows[] = [$a, $b, $byKey[$key($a, $b)] ?? 0.0];
-        }
-        $r[$group] = [$f1 => $h1, $f2 => $h2];
+        $r[$group] = array_combine($cfg['fields'], [$h1, $h2]);
         $r[$cfg['flag']] = false;
         unset($r[$cfg['phase']]);
         if (!is_array($r[AgapornisLoci::RECORD_PHASE_WEIGHTS] ?? null)) $r[AgapornisLoci::RECORD_PHASE_WEIGHTS] = [];
-        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
+        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $this->phaseRows($group, $h1, $h2, $options);
         return $r;
     }
 
@@ -4398,31 +4387,40 @@ class GeneticsCalculator
      */
     private function collapsePhaseWeights(array $r, string $group, string $locus, string $allele): array
     {
-        $cfg = self::LINKED_INPUT[$group];
-        [$f1, $f2] = $cfg['fields'];
-        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
-        $stored = $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null;
-        $store = $r[$group] ?? null;
-        if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || !is_array($store[$f2])) return $r;
-        foreach ($loci as $l) if (!isset($store[$f1][$l], $store[$f2][$l])) return $r;
-        $hap = fn(array $h) => array_combine($loci, array_map(fn($l) => (string)($h[$l] ?? ''), $loci));
-        $h1 = $hap($store[$f1]); $h2 = $hap($store[$f2]);
-        $old = $this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci));
-        $w = $this->recordedPhaseWeights($stored, $old);
+        if (!($pair = $this->storedPair($r[$group] ?? null, $group))) return $r;
+        [$h1, $h2, $old] = $pair;
+        $w = $this->recordedPhaseWeights($r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] ?? null, $old);
         if ($w === null) return $r;
-        $key = function ($a, $b) { $k = [json_encode($this->sortedHap($a)), json_encode($this->sortedHap($b))]; sort($k); return implode('/', $k); };
-        $byKey = [];
-        foreach ($old as $i => [$a, $b]) {
-            $a[$locus] = $allele; $b[$locus] = $allele;
-            $byKey[$key($a, $b)] = ($byKey[$key($a, $b)] ?? 0) + $w[$i];
-        }
-        $h1[$locus] = $allele; $h2[$locus] = $allele;
-        $rows = [];
-        foreach ($this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci)) as [$a, $b]) {
-            $rows[] = [$a, $b, $byKey[$key($a, $b)] ?? 0.0];
-        }
-        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $rows;
+        $both = [$locus => $allele];
+        $r[AgapornisLoci::RECORD_PHASE_WEIGHTS][$group] = $this->phaseRows($group, $both + $h1, $both + $h2, array_map(fn($a, $p) => [$both + $a[0], $both + $a[1], $p], $old, $w));
         return $r;
+    }
+
+    /**
+     * 記録に書かれた、連鎖する組の2本の染色体と、その並べ方の一覧。
+     * 形が壊れているか、組の座位（$placing はこれから置く座位なので除く）が両方の染色体に書かれていなければ null
+     */
+    private function storedPair($store, string $group, string $placing = ''): ?array
+    {
+        $loci = AgapornisLoci::LINKAGE_GROUPS[$group]['loci'];
+        $pair = array_map(fn($f) => is_array($store) && is_array($store[$f] ?? null) ? $store[$f] : [], self::LINKED_INPUT[$group]['fields']);
+        foreach ($loci as $l) if ($l !== $placing && !isset($pair[0][$l], $pair[1][$l])) return null;
+        [$h1, $h2] = array_map(fn($h) => array_combine($loci, array_map(fn($l) => (string)($h[$l] ?? ''), $loci)), $pair);
+        return [$h1, $h2, $this->arrangementsOf($loci, $h1, $h2)];
+    }
+
+    /** 2本の染色体に書かれたアレルの、並べ方の一覧（phaseArrangements） */
+    private function arrangementsOf(array $loci, array $h1, array $h2): array
+    {
+        return $this->phaseArrangements($loci, array_map(fn($l) => [$h1[$l], $h2[$l]], $loci));
+    }
+
+    /** 重みつきの並べ方 $options（[染色体1, 染色体2, 重み]）を同じ並べ方ごとに足して、記録に書く相の確率の行にする */
+    private function phaseRows(string $group, array $h1, array $h2, array $options): array
+    {
+        $byKey = [];
+        foreach ($options as [$a, $b, $w]) $byKey[$k = self::arrangementKey($a, $b)] = ($byKey[$k] ?? 0) + $w;
+        return array_map(fn($a) => [$a[0], $a[1], $byKey[self::arrangementKey($a[0], $a[1])] ?? 0.0], $this->arrangementsOf(AgapornisLoci::LINKAGE_GROUPS[$group]['loci'], $h1, $h2));
     }
 
     /** 記録に、その座位の値が何か書かれているか（ハプロタイプか欄）。無効な値も「書かれている」 */
@@ -4893,26 +4891,26 @@ class GeneticsCalculator
     public static function recordedPhaseWeights($stored, array $arrangements): ?array
     {
         if (!is_array($stored) || count($stored) !== count($arrangements)) return null;
-        $key = function ($h1, $h2) { $k = [json_encode(self::sortedHap($h1)), json_encode(self::sortedHap($h2))]; sort($k); return implode('/', $k); };
         $byKey = [];
         foreach ($stored as $row) {
             if (!is_array($row) || count($row) !== 3 || !is_array($row[0]) || !is_array($row[1]) || !is_numeric($row[2]) || $row[2] < 0) return null;
-            $byKey[$key($row[0], $row[1])] = (float)$row[2];
+            $byKey[self::arrangementKey($row[0], $row[1])] = (float)$row[2];
         }
         $out = [];
         foreach ($arrangements as [$h1, $h2]) {
-            $k = $key($h1, $h2);
+            $k = self::arrangementKey($h1, $h2);
             if (!isset($byKey[$k])) return null;
             $out[] = $byKey[$k];
         }
         return abs(array_sum($out) - 1) < self::WRITTEN_SUM_ERROR ? $out : null;
     }
 
-    private static function sortedHap(?array $h): array
+    /** 並べ方の見分け。2本の染色体の順と、座位の書かれた順は問わない */
+    private static function arrangementKey(array $h1, ?array $h2): string
     {
-        $h = array_map('strval', $h ?? []);
-        ksort($h);
-        return $h;
+        $k = array_map(function (?array $h): string { $h = array_map('strval', $h ?? []); ksort($h); return json_encode($h); }, [$h1, $h2]);
+        sort($k);
+        return implode('/', $k);
     }
 
     /**
@@ -5825,21 +5823,20 @@ class PathFinder
         $target = AgapornisLoci::colours()[$targetKey]['genotype'];
         $other = fn(string $sex) => $sex === 'male' ? 'female' : 'male';
         $steps = [];
-        $pair = $sexPlan[0] === 'male'
-            ? [$this->foundationBird($genes[0]['colorKey'], 'male'), $this->foundationBird($genes[1]['colorKey'], 'female')]
-            : [$this->foundationBird($genes[1]['colorKey'], 'male'), $this->foundationBird($genes[0]['colorKey'], 'female')];
-        $trace = [['male' => $pair[0], 'female' => $pair[1]]];   // 交配ごとの親（交配計算の入力のまま）。独立検算（scripts/ref-check）が同じ交配を計算し直す
-        $last = $this->simulateCross($pair[0], $pair[1]);
-        $carriers = $this->bestCarriers($last, $target);
-        $steps[] = ['male' => round($carriers['male']['share'], 6), 'female' => round($carriers['female']['share'], 6)];
+        $trace = [];   // 交配ごとの親（交配計算の入力のまま）。独立検算（scripts/ref-check）が同じ交配を計算し直す
+        $cross = function (array $pair) use (&$trace, &$last, &$carriers, &$steps, $target): void {
+            $trace[] = $pair;
+            $last = $this->simulateCross($pair['male'], $pair['female']);
+            $carriers = $this->bestCarriers($last, $target);
+            $steps[] = ['male' => round($carriers['male']['share'], 6), 'female' => round($carriers['female']['share'], 6)];
+        };
+        [$m, $f] = $sexPlan[0] === 'male' ? [0, 1] : [1, 0];
+        $cross(['male' => $this->foundationBird($genes[$m]['colorKey'], 'male'), 'female' => $this->foundationBird($genes[$f]['colorKey'], 'female')]);
         for ($i = 2; $i < count($genes); $i++) {
             $sex = $sexPlan[$i - 1];
             $carrier = $this->offspringAsParent($carriers[$sex]['geno'], $sex);
             $founder = $this->foundationBird($genes[$i]['colorKey'], $other($sex));
-            $trace[] = $sex === 'male' ? ['male' => $carrier, 'female' => $founder] : ['male' => $founder, 'female' => $carrier];
-            $last = $sex === 'male' ? $this->simulateCross($carrier, $founder) : $this->simulateCross($founder, $carrier);
-            $carriers = $this->bestCarriers($last, $target);
-            $steps[] = ['male' => round($carriers['male']['share'], 6), 'female' => round($carriers['female']['share'], 6)];
+            $cross($sex === 'male' ? ['male' => $carrier, 'female' => $founder] : ['male' => $founder, 'female' => $carrier]);
         }
         // 最終交配: 最終世代のオス・メスそれぞれ上位3通りの保因個体の組（最大9組）を計算し、目標が最も出やすい組を選ぶ
         // （tqaq のように2種類のアレルが要る目標では、同じ遺伝子型どうしより、別のアレルを持つ兄妹の組が要る）
@@ -6156,11 +6153,9 @@ final class PairEvaluator
      */
     public function inbreeding(array $sire, array $dam): float
     {
-        // 番号の無い個体（手で入力した個体）は、ほかのどの個体とも別の個体として扱う
-        $sire['id'] = self::id($sire['id'] ?? null) ?? '(sire)';
-        $dam['id'] = self::id($dam['id'] ?? null) ?? '(dam)';
+        [$table, $one, $other] = $this->twoBirds($sire, $dam);
         $depth = []; $kin = [];
-        return $this->kinship($this->parentTable([$sire, $dam]), $depth, $kin, $sire['id'], $dam['id']);
+        return $this->kinship($table, $depth, $kin, $one, $other);
     }
 
     /** 使い回す血縁の表: 全部の個体の親子の表・世代の深さ・血縁係数の控えと、使い回してよい個体 */
@@ -6602,11 +6597,17 @@ final class PairEvaluator
     public function possiblySharedParents(array $a, array $b): array
     {
         if ($this->unrecorded($a) || $this->unrecorded($b)) return [];
+        [$table, $one, $other] = $this->twoBirds($a, $b);
+        if ($one === $other) return [];
+        return array_values(array_filter(self::SIDES, fn($side) => self::sameParentGrand($table, $one, $other, $side) !== null));
+    }
+
+    /** 組の2羽の親子の表と、その中での番号。番号の無い個体（手で入力した個体）には仮の番号を付け、ほかのどの個体とも別の個体として扱う */
+    private function twoBirds(array $a, array $b): array
+    {
         $a['id'] = self::id($a['id'] ?? null) ?? '(sire)';
         $b['id'] = self::id($b['id'] ?? null) ?? '(dam)';
-        if ((string)$a['id'] === (string)$b['id']) return [];
-        $table = $this->parentTable([$a, $b]);
-        return array_values(array_filter(self::SIDES, fn($side) => self::sameParentGrand($table, (string)$a['id'], (string)$b['id'], $side) !== null));
+        return [$this->parentTable([$a, $b]), (string)$a['id'], (string)$b['id']];
     }
 
     /** 表の上での $id の親（$i: 0 = 父・1 = 母）。不明（空欄か、仮の個体）なら null */
@@ -6651,11 +6652,8 @@ final class PairEvaluator
     public function sharedAncestorF(array $a, array $b): ?float
     {
         if ($this->possiblySharedParents($a, $b)) return null;
-        $a['id'] = self::id($a['id'] ?? null) ?? '(sire)';
-        $b['id'] = self::id($b['id'] ?? null) ?? '(dam)';
-        [$one, $other] = [(string)$a['id'], (string)$b['id']];
+        [$table, $one, $other] = $this->twoBirds($a, $b);
         if ($one === $other) return null;
-        $table = $this->parentTable([$a, $b]);
         $half = function (string $id) use ($table): array {
             $level = [$id]; $out = [];
             for ($g = 0; $g <= self::UNKNOWN_PARENT_GENERATIONS; $g++) {
@@ -7448,8 +7446,8 @@ final class BirdForm
         $this->sexed = in_array($in['sex'] ?? '', ['male', 'female'], true);
         $this->sex = $this->sexed ? $in['sex'] : self::sexOfValues(is_array($in['known'] ?? null) ? $in['known'] : []);
         foreach (is_array($in['known'] ?? null) ? $in['known'] : [] as $locus => $value) {
-            $canonical = is_string($value) ? (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$value]['canonical'] ?? null) : null;
-            if ($canonical === null || !in_array($canonical, AgapornisLoci::canonicalGenotypes($locus)[$this->sex], true)) throw new InvalidArgumentException('invalid genotype');
+            $canonical = self::written($locus, $value, $this->sex);
+            if ($canonical === null) throw new InvalidArgumentException('invalid genotype');
             $this->known[$locus] = $canonical;
         }
         $this->unknown = array_values(array_intersect(array_keys(AgapornisLoci::LOCI), is_array($in['unknown'] ?? null) ? array_filter($in['unknown'], 'is_string') : []));
@@ -7469,11 +7467,15 @@ final class BirdForm
     /** 性別不明の個体に書かれた値の読み方: メスにしか無い値（W を持つ）があればメス、無ければオス */
     private static function sexOfValues(array $known): string
     {
-        foreach ($known as $locus => $value) {
-            $canonical = is_string($value) ? (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$value]['canonical'] ?? null) : null;
-            if ($canonical !== null && !in_array($canonical, AgapornisLoci::canonicalGenotypes($locus)['male'], true)) return 'female';
-        }
+        foreach ($known as $locus => $value) if (self::written($locus, $value, 'male') === null && self::written($locus, $value, 'female') !== null) return 'female';
         return 'male';
+    }
+
+    /** 入力された値を、その性別の個体の遺伝子型として読んだ正規の表記。読めないか、その性別には無ければ null */
+    private static function written(string $locus, $value, string $sex): ?string
+    {
+        $canonical = is_string($value) ? (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$value]['canonical'] ?? null) : null;
+        return $canonical !== null && in_array($canonical, AgapornisLoci::canonicalGenotypes($locus)[$sex], true) ? $canonical : null;
     }
 
     /** 相を記録する組。性別不明なら、Z の組の相は決められない（オスかメスかで染色体の本数が違う） */
@@ -8198,6 +8200,15 @@ final class BirdRecord
  */
 final class PageData
 {
+    /** 祖先の位置 → その名前を作る辞書の鍵（順につなぐ）。登録画面の欄・家系図・祖先の知らせが、同じ名前で呼ぶ */
+    public static function ancestorNames(): array
+    {
+        $out = ['sire' => ['sire'], 'dam' => ['dam'], 'sire_sire' => ['paternal_gf'], 'sire_dam' => ['paternal_gm'], 'dam_sire' => ['maternal_gf'], 'dam_dam' => ['maternal_gm']];
+        foreach (['sire' => 'paternal_line', 'dam' => 'maternal_line'] as $side => $line)
+            foreach (['sire_sire' => 'gf_father', 'sire_dam' => 'gf_mother', 'dam_sire' => 'gm_father', 'dam_dam' => 'gm_mother'] as $rest => $name) $out[$side . '_' . $rest] = [$line, $name];
+        return $out;
+    }
+
     public static function constants(bool $ja): array
     {
         return [
@@ -8212,6 +8223,7 @@ final class PageData
             'PEDIGREE_DATA' => GenotypeEstimator::pedigreeData(),   // 血統書用（座位順・野生型・学術表記・確信度表）
             'GENOTYPE_DATA' => AgapornisLoci::genotypeData(),   // 座位ごとの遺伝子型・色ごとの遺伝子型など。JS は genodata.js 経由で引く
             'PLAN_TARGETS' => PathFinder::targets(),   // 繁殖計画の目標
+            'ANCESTOR_NAMES' => self::ancestorNames(),
             'RECORD_FIELDS' => GeneticsCalculator::recordFields(),   // 記録にあってよい欄の名前（これ以外は、座位名のつづりの誤り）
         ];
     }
