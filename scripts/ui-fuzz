@@ -183,7 +183,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   const browser = await chromium.launch();
   const found = new Map();
   {
-    const page = await browser.newPage();
+    const page = await browser.newPage(); await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));   // 外部の書体の返事を待たない（browser-test の noFonts と同じ）
     await page.goto(base + '/index.php?lang=en', { waitUntil: 'load', timeout: 120000 });
     const bad = await page.evaluate(async () => {
       localStorage.clear(); await BirdDB.setMode('demo');
@@ -217,7 +217,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   // 種ごとに別のブラウザ環境（localStorage を共有しない）で、並行に回す
   await Promise.all(seeds.map(async seed => {
     const stepSeed = mulberry32(seed >>> 0);
-    const context = await browser.newContext(), page = await context.newPage();
+    const context = await browser.newContext(), page = await context.newPage(); await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
     const errs = [];
     page.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0]));
     page.on('console', m => { if (m.type() === 'error') errs.push('console.error: ' + m.text().slice(0, 200)); });
@@ -409,7 +409,7 @@ const scenario = async ([seed, STEPS]) => {
   return { pairs, related, errs, log, kinds: new Set(log.map(l => l.split(' ')[0])).size };
 };
 (async () => {
-  const browser = await chromium.launch(), results = await Promise.all(seeds.map(async seed => { const page = await (await browser.newContext()).newPage();
+  const browser = await chromium.launch(), results = await Promise.all(seeds.map(async seed => { const page = await (await browser.newContext()).newPage(); await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
     try { await page.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => typeof FamilyMap !== 'undefined'); return { seed, ...await page.evaluate(scenario, [seed, STEPS]) }; }
     catch (e) { return { seed, pairs: 0, related: 0, kinds: 4, log: [], errs: ['止まった: ' + e.message.slice(0, 300)] }; } }));
   await browser.close(); const sum = k => results.reduce((n, r) => n + r[k], 0), bad = results.filter(r => r.errs.length);
@@ -441,7 +441,7 @@ const tools = () => {
 // 保存してよい欄の全部。ここに無い欄が保存されたら落ちる: 足すときは、持ち主が居るか、ほかの欄から求まらないかを先に決める（docs/ssot.md）
 const KEPT = {
   genoforge_mode: /^$/, genoforge_build: /^$/, familyMaps: /^\[\]\.(name|savedAt|window|targetPosition|familyMode|SLOT)$/,
-  genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|clean|window|opened|data\.(name|savedAt|SLOT))$/,
+  genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|window|opened|twins\[\]|data\.(name|savedAt|SLOT))$/,
   genoforge_birds_user: /^\.(version|settings\.lastNumber\.\w+|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|createdAt|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 const strange = stores => { const out = new Set(), look = '(?:observed\\.(?:baseColor|eyeColor|darkness|source)|genotype\\.[\\w.]+(?:\\[\\])?)', at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
@@ -453,7 +453,7 @@ const strange = stores => { const out = new Set(), look = '(?:observed\\.(?:base
 const run = async (browser, seed) => {
   let s = Math.imul(seed + 11, 2654435761) >>> 0;
   const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, log = [], errs = [], context = await browser.newContext(), wins = [];
+  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, log = [], errs = [], context = await browser.newContext(), wins = []; await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   const open = async w => { await w.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await w.waitForFunction(() => typeof FamilyMap !== 'undefined'); await w.evaluate(tools); };
   for (const n of ['A', 'B']) { const w = await context.newPage(); w.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0])); await open(w); await w.evaluate(() => BirdDB.setMode('user')); wins.push({ w, n, mode: 'user', map: {}, clean: {} }); }
   // 台帳: 個体（番号 → 欄）・最後の中身（消した個体）・保存した家系図（名前 → 位置 → { id, 直した中身 }）
@@ -529,14 +529,15 @@ const run = async (browser, seed) => {
   const other_windows = async () => { await settle(); const stored = await wins[0].w.evaluate(() => BirdDB.savedFamilyMaps());
     for (const m of stored.filter(m => m.window)) { const key = sig(Object.fromEntries(PLACES.filter(p => m[p]).map(p => [p, { id: m[p].dbId, edited: m[p].editedHere ? { name: m[p].name } : null }]))), from = maps.has(m.name) && sig(maps.get(m.name)) === key ? maps.get(m.name) : [...past].reverse().find(x => sig(x) === key);
       if (!from) errs.push(`一覧に移った ${m.name} が、どの窓の家系図でもない`); else { auto.add(m.name); maps.set(m.name, copy(from)); } } };
-  const lost = async m => { if (!Object.keys(m).length) return; const key = sig(m); if (![...maps.values(), ...wins.map(w => w.map)].some(x => sig(x) === key)) errs.push('閉じた窓の、作りかけの家系図がどこにも無い'); };
+  const agreed = new Set();   // 利用者が、確認に答えて上書きした家系図の中身: それを開いているだけだった窓を閉じても、消えたとは言わない
+  const lost = async m => { if (!Object.keys(m).length) return; const key = sig(m); if (!agreed.has(key) && ![...maps.values(), ...wins.map(w => w.map)].some(x => sig(x) === key)) errs.push('閉じた窓の、作りかけの家系図がどこにも無い'); };
   const reload = async win => { log.push(`${win.n}:開き直す`); await open(win.w); };
   const reopen = async win => { log.push(`${win.n}:窓を閉じて、新しい窓を開く`); const was = win.touched ? win.map : {}; await win.w.close(); win.w = await context.newPage(); win.w.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0])); await open(win.w); await win.w.evaluate(() => BirdDB.setMode('user')); await settle();
     const now = (await win.w.evaluate(() => show())).map, key = sig(Object.fromEntries(Object.entries(now).map(([p, b]) => [p, { id: b.id, edited: b.edited ? { name: b.name } : null }]))), from = [...past].reverse().find(x => sig(x) === key);
     if (Object.keys(now).length && !from) { errs.push('新しい窓の家系図が、どの窓の家系図でもない'); return; } win.map = from ? copy(from) : {}; win.touched = false; win.before = sig(win.map); wins.filter(w => sig(w.map) === sig(win.map)).forEach(w => { w.touched = false; }); await other_windows(); await lost(was); };   // 引き継いだ家系図は、続きを持つ窓が持ち主
   const copy = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, { ...v }]));
   const keep = async win => { if (!Object.keys(win.map).length) return; const name = maps.size && chance(0.3) ? pick([...maps.keys()]) : `図${++count}`; log.push(`${win.n}:家系図を ${name} で保存`);
-    await win.w.evaluate(async name => { answer.name = name; await FamilyMap.saveSnapshot(); }, name); maps.set(name, copy(win.map)); };
+    await win.w.evaluate(async name => { answer.name = name; await FamilyMap.saveSnapshot(); }, name); if (maps.has(name)) agreed.add(sig(maps.get(name))); maps.set(name, copy(win.map)); };
   const load = async win => { if (!maps.size) return; const name = pick([...maps.keys()]); log.push(`${win.n}:家系図 ${name} を開く`); await win.w.evaluate(async name => { answer.pick = name + ' - '; await FamilyMap.showLoadModal(); }, name); win.map = copy(maps.get(name)); };
   const wipe = async win => { log.push(`${win.n}:家系図を空にする`); await win.w.evaluate(() => FamilyMap.clearAll()); win.map = {}; };
   const trip = async win => { log.push(`${win.n}:控えを書き出して読み込む`); 

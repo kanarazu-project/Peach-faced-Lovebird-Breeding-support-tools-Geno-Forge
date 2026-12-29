@@ -2248,7 +2248,7 @@ const BirdDB = {
         }
     },
 
-    loopError(id, key = 'descendant') { return { error: (this._loopMessages[key][LANG] || this._loopMessages[key].en).replace('{name}', () => this.getBird(id)?.name || this.keptRef(id)?.name || id) }; },
+    loopError(id, me) { const key = id === me ? 'self' : 'descendant'; return { error: (this._loopMessages[key][LANG] || this._loopMessages[key].en).replace('{name}', () => this.getBird(id)?.name || this.keptRef(id)?.name || id) }; },
 
     /**
      * 親設定時の循環参照をチェック
@@ -2258,7 +2258,7 @@ const BirdDB = {
      */
     checkPedigreeLoop(currentBirdId, parentId) {
         if (!parentId || !currentBirdId) return null;
-        if (currentBirdId === parentId) return this.loopError(parentId, 'self');
+        if (currentBirdId === parentId) return this.loopError(parentId, currentBirdId);
         // 子孫の側から数えても、選んだ親の祖先から数えても、同じこと: どちらかの記録にしか無いつながりも見つける
         if (this.getAllDescendantIds(currentBirdId, new Set()).has(parentId) || this.getAllAncestorIds(parentId, new Set()).has(currentBirdId)) return this.loopError(parentId);
         return null;

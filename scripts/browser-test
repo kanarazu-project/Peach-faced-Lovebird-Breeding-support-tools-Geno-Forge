@@ -64,12 +64,16 @@ const base = process.env.BASE, ng = [];
   let browser;
   try { browser = await chromium.launch(); }
   catch (e) { console.log('NG   browser-test: Chromium を起動できない: ' + e.message.split('\n')[0]); process.exit(1); }
+  // 書体は外部のサーバーから読む。返事が来ないと、どのページも「開いた」にならない（2026-12-29 の CI は、これと同じ形で5分待って落ちた）。検査では、ここで答える
+  const noFonts = page => page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   const open = async (path) => {
-    const page = await browser.newPage(), errors = [];
+    const page = await browser.newPage(), errors = [], waiting = new Set(); await noFonts(page);
+    page.on('request', r => waiting.add(r)); ['requestfinished', 'requestfailed'].forEach(k => page.on(k, r => waiting.delete(r)));
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
     // 待つのは実時間なので、ほかの検査と同時に走る CI（harness-mutation）では長くかかる。計算の暴走は PHP の max_execution_time（CPU 時間）が止める
-    await page.goto((path.startsWith('/debug_test.php') ? process.env.TESTS_BASE : base) + path, { waitUntil: 'load', timeout: 300000 });
+    await page.goto((path.startsWith('/debug_test.php') ? process.env.TESTS_BASE : base) + path, { waitUntil: 'load', timeout: 300000 })
+      .catch(e => { throw new Error(`${path} を開けない: ${e.message.split('\n')[0]}（返事を待っていたもの: ${[...waiting].map(r => r.url().slice(0, 120)).join(', ') || 'なし'}）`); });
     return { page, errors };
   };
   // ── 実際のクリックで通す操作 ── 各項目は新しい（保存データの無い）ブラウザで、独立に走らせる。ほかの項目とも独立なので、同時に始める
@@ -358,7 +362,7 @@ const base = process.env.BASE, ng = [];
       await at(p, 'family'); const map = n => ({ name: n, savedAt: n, sire: { name: n, sex: 'male', phenotype: { baseColor: 'green' }, genotype: {} } }), store = list => p.evaluate(m => localStorage.setItem('familyMaps', JSON.stringify(m)), list), kept = () => p.evaluate(() => BirdDB.savedFamilyMaps().map(m => m.name).join());
       await store([map('一'), map('二')]); p.evaluate(() => { FamilyMap.data.name = '一'; FamilyMap.saveSnapshot(); }); await p.waitForSelector('.custom-prompt-input'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => /上書き/.test(document.querySelector('.custom-confirm-message')?.textContent));
       await store([map('一'), map('二'), map('三')]); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !document.querySelector('.custom-confirm-overlay')); must(await kept() === '一,二,三', '聞いている間に別の窓で足した家系図が消える: ' + await kept());
-      await p.evaluate(() => { FamilyMap._clean = FamilyMap._core(); }); p.evaluate(() => FamilyMap.showLoadModal()); await p.waitForSelector('.custom-select-option'); await store([map('二'), map('三')]);
+      await p.evaluate(() => { FamilyMap.clearAllData(); }); p.evaluate(() => FamilyMap.showLoadModal()); await p.waitForSelector('.custom-select-option'); await store([map('二'), map('三')]);
       await p.locator('.custom-select-option').nth(1).click(); await p.waitForFunction(() => FamilyMap.data.sire); must(await p.evaluate(() => FamilyMap.data.name) === '二', '選んだ家系図と別の図を開く: ' + await p.evaluate(() => FamilyMap.data.name)); },
     '家系図の直しと、2回目の直し': async p => {
       await ready(p); await p.evaluate(() => { window.told = []; const show = window.showToast; window.showToast = (...a) => { told.push(a[0]); return show(...a); }; });
@@ -416,6 +420,9 @@ const base = process.env.BASE, ng = [];
       // 2つの窓の家系図が、いったん同じになってから分かれても、閉じた窓の作りかけは残る
       const third = await p.context().newPage(); await third.goto(p.url()); await ready(third); await at(third, 'family'); await draw(third, { sire: c, dam: e }); await draw(p, { sire: c, dam: e }); await draw(p, { dam: e }); await third.close();
       must(await p.evaluate(([c, e]) => BirdDB.savedFamilyMaps().some(m => m.sire?.dbId === c && m.dam?.dbId === e), [c, e]), '同じ家系図になってから分かれると、別の窓の作りかけが消える');
+      // 後から同じになった窓の分も、先に作った窓が変わったときに残る
+      const fourth = await p.context().newPage(); await fourth.goto(p.url()); await ready(fourth); await at(fourth, 'family'); await draw(p, { sire: c }); await draw(p, { dam: e, sire_sire: c }); await draw(fourth, { dam: e, sire_sire: c }); await draw(p, { sire: c }); await fourth.close();
+      must(await p.evaluate(([c, e]) => BirdDB.savedFamilyMaps().some(m => m.sire_sire?.dbId === c && m.dam?.dbId === e), [c, e]), '後から同じ家系図になった窓の、作りかけが消える');
       // 開いている間に、別の所で記録まで無くなった親: 名前の無い親にしない
       const said2 = await fillForm(p), f = await said2.save({ name: '消える父', sex: 'male', colour: 'green' }), k = await said2.save({ name: '子', sex: 'male', colour: 'green', sire: f }); await p.evaluate(i => BirdDB.deleteBird(i), f);
       await p.evaluate(async k => { await openBirdForm(k); BirdDB.updateBird(k, { sire: null, pedigree: BirdDB.createEmptyPedigree() }); await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); }, k);
@@ -693,6 +700,8 @@ const base = process.env.BASE, ng = [];
       await add('双子名', 'male', 'green'); await add('双子名', 'male', 'aqua'); const many = await file([{ id: 'imp2', name: '取り込み2', sex: 'male', pedigree: { sire: '双子名' } }]); must(/双子名/.test(many[1]), '当てはまる個体が2羽あるのに、つながなかったことを言わない: ' + many[1]);
       // 雄の欄と雌の欄の同じ名前は、別の鳥
       const m1 = await add('甲', 'male', 'green', {}, { pedigree: { sire: 'ピコ', dam: 'は' } }), m2 = await add('乙', 'female', 'green', {}, { pedigree: { sire: 'ち', dam: 'ピコ' } }); must((await pair(m1, m2)).startsWith('0/true'), '父の欄と母の欄の同じ名前を、同じ1羽と数える: ' + await pair(m1, m2));
+      const onMap = await p.evaluate(async () => { const old = FamilyMap.data, bird = (name, sex) => ({ id: name, name, sex, phenotype: { baseColor: 'green' }, genotype: {} }); FamilyMap.data = FamilyMap.emptyFamily({ sire: bird('図父', 'male'), dam: bird('図母', 'female'), sire_sire: bird('ルル', 'male'), dam_dam: bird('ルル', 'female') }); const f = (await FamilyMap.askPair()).f; FamilyMap.data = old; return f; });
+      must(onMap === 0, '家系図の、雄の欄と雌の欄の同じ名前を、同じ1羽と数える: ' + onMap);
       // 片方の親だけが不明: 健康評価は「安全」と言わず、配合結果の画面も同じ断りを出す
       const h1 = await add('片親', 'male', 'green', {}, { pedigree: { sire: 'だれか' } }); await at(p, 'health'); await p.selectOption('#healthSire', h1); await p.selectOption('#healthDam', d); await p.click('[onclick="checkPairingHealth()"]'); await p.waitForSelector('#healthHalfRecorded', { timeout: 10000 }).catch(() => must(false, '片方の親が不明なのに、健康評価が断らない'));
       must(!/✅/.test(await p.innerText('.health-result')), '片方の親が不明な組を、安全と言う');
@@ -1161,7 +1170,7 @@ const base = process.env.BASE, ng = [];
       await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('a[href*="lang=ja"]')]);
       // 別のタブで直した・消した
       await at(p, 'family'); const q = await p.context().newPage(); await q.goto(p.url().split('?')[0]);
-      const kept = await p.evaluate(() => { FamilyMap._clean = FamilyMap._core(); return FamilyMap.data.sire.name; });
+      const kept = await p.evaluate(() => { BirdDB.storeFamilyMaps([{ ...FamilyMap.packed(FamilyMap.data), name: '控え' }]); return FamilyMap.data.sire.name; });
       await q.evaluate(i => BirdDB.updateBird(i, { name: 'PA改' }), pa); await p.waitForSelector('[data-position=sire]:has-text("PA改")', { timeout: 4000 }).catch(() => must(false, '登録で直した個体が、家系図では古いまま'));
       must(kept === 'PA' && !await p.locator('.fmap-stale').count() && !await p.evaluate(() => FamilyMap._isUnsaved()), '登録に合わせただけで、直していない家系図を「変更あり」とする');
       // 家系図の中だけで直した値は、登録が変わっても替えずに知らせる
@@ -1354,6 +1363,7 @@ const base = process.env.BASE, ng = [];
       await at(p, 'family'); await p.click('[data-position=sire] .act-btn'); await p.click('.custom-select-option'); await p.waitForTimeout(100);
       await q.evaluate(() => FamilyMap.renderUI()); await q.close(); await p.reload();
       must(await p.evaluate(() => FamilyMap.data.sire?.name) === '父', '別のタブで開いただけの家系図が、作業を消す');
+      must(await p.evaluate(i => JSON.parse(localStorage.genoforge_family_work).user.data.sire?.dbId === i && !BirdDB.savedFamilyMaps().length, id), '別のタブで開いただけの家系図が、次に開く窓のための控えを空にして、別の家系図に移す');
       must(!await p.isVisible('#fmapUpdate'), '登録と同じなのに、更新を促す');
       await p.evaluate(async i => { await new Promise(r => setTimeout(r, 5)); BirdDB.updateBird(i, { name: '父2' }); }, id); await at(p, 'health'); await at(p, 'family');
       must(await p.evaluate(() => FamilyMap.data.sire?.name) === '父2' && !await p.isVisible('#fmapUpdate'), '登録で直した内容が、家系図に出ない'); },
@@ -1870,7 +1880,7 @@ const base = process.env.BASE, ng = [];
   const only = process.env.FLOW, flowQueue = Object.entries(flows).filter(([name]) => !only || name.includes(only));
   if (!flowQueue.length) ng.push(`「${only}」という流れは無い`);
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = flowQueue.shift());) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await context.newPage(), errors = [];
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await context.newPage(), errors = []; await noFonts(context);
     await context.addInitScript(() => { window.print = () => { window.printed = (window.printed || 0) + 1; }; });   // 印刷の窓は出さずに、呼ばれた回数を数える
     // 待ち時間は、動くかどうかの検査が計算機の混み具合で落ちない長さにする（CI の変異検査は、この検査をいくつも並行に走らせる）
     p.setDefaultTimeout(30000); p.setDefaultNavigationTimeout(120000);

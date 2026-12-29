@@ -73,6 +73,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 記録に書かれた座位の遺伝子型の読み方（欄の順番・ハプロタイプ） | `GeneticsCalculator::recordLocusGenotype` と `writtenValue`（`genetics.php`） | 配合計算・家族推定・健康評価・繁殖計画・画面の表示・血統書・ファイルの取り込み |
 | 羽色の名前 | 羽色の記録（`observed`）。定義に無い組み合わせは遺伝子型から `BirdRecord::view` が作る。記録の `phenotype` は、取り込んだファイルに書かれていた、作れない名前だけ（`BirdDB._ownName`） | `BirdDB.phenotypeLabel` が、いまの言語で作る |
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が保存するのは番号（`dbId`）だけ。家系図の中だけで直した値（`editedHere`）と、登録から消えた個体の最後の中身は、家系図が持ち主 | 開くときは `FamilyMap.opened`、保存するときは `FamilyMap.packed`、描くときと登録が変わったときは `FamilyMap._followRecords`。登録から消える・性別が替わる直前に `BirdDB._store` が `FamilyMap.handOver` で最後の中身を渡す |
+| 家系図を保存したか | 保存した一覧（`familyMaps`）と、いまの中身の比較（`FamilyMap._isSaved`） | 印は持たない。置き換える前の確認と、別の窓の作りかけを残すかの判断が、これを読む |
 | 作業中の家系図 | その窓（`sessionStorage`。`FamilyMap._keepOwn`・`_ownWork`） | モードの往復・読み込み直しは、ここから戻す。`localStorage` の同じ名前の控えは、次に開く窓が続きから始めるためだけのもの |
 | 保存してよい欄 | `scripts/ui-fuzz` の `KEPT`（ブラウザに保存する全部の欄の一覧） | 一覧に無い欄が保存されると落ちる。欄を足すときは、ほかの欄から求まらないこと・持ち主が1つであることを確かめてから、一覧に足す |
 

@@ -747,11 +747,13 @@ async function saveBird(event) {
     const damId = document.getElementById('birdDam').value;
 
     // 親と祖先に、自分自身や自分の子孫を入れさせない
-    const shown = recordedPedigree || {}, entered = formPedigree(), force = !!currentEditBirdId && (BirdDB.getBird(currentEditBirdId)?.updatedAt || '') !== editedVersion, tried = BirdDB.tryPedigree(currentEditBirdId, entered, shown, force), { pedigree } = tried, loopError = BirdDB.validatePedigree(currentEditBirdId, pedigree);
+    const shown = recordedPedigree || {}, entered = formPedigree(), force = !!currentEditBirdId && (BirdDB.getBird(currentEditBirdId)?.updatedAt || '') !== editedVersion, tried = BirdDB.tryPedigree(currentEditBirdId, entered, shown, force), { pedigree } = tried;
+    // 輪になるかは、保存したらどうなるか（tryPedigree）だけで決める
+    const loopIn = ({ loop }, id) => loop && { ...BirdDB.loopError(loop.id, id), field: loop.field };
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
     const birthDate = document.getElementById('birdBirthDate').value, stored = currentEditBirdId && BirdDB.getBird(currentEditBirdId), old = [];
     if (stored) for (let x; (x = BirdDB.pedigreeProblem(currentEditBirdId, stored.pedigree, stored.birthDate, old));) old.push(x.key);
-    const wrong = loopError || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old) || (tried.loop && { ...BirdDB.loopError(tried.loop.id), field: tried.loop.field });
+    const wrong = loopIn(tried, currentEditBirdId) || BirdDB.pedigreeProblem(currentEditBirdId, pedigree, birthDate, old);
     if (wrong) {
         showToast(wrong.error, 'error');
         goToPedigreeField(wrong.field);
@@ -872,7 +874,7 @@ async function saveBird(event) {
     }
     if (screen !== formOpened) return;
     // 聞いている間に、別の窓で血統が変わって輪になった・この個体が消された
-    const late = BirdDB.validatePedigree(editing, pedigree);
+    const late = loopIn(BirdDB.tryPedigree(editing, entered, shown, force), editing);
     if (late) { showToast(late.error, 'error'); goToPedigreeField(late.field); return; }
     if (editing && !BirdDB.getBird(editing)) { showToast(t('bird_not_found'), 'error'); return; }
     const was = editing && BirdDB.getBird(editing), saved = editing ? BirdDB.updateBird(editing, birdData) : BirdDB.addBird(birdData);

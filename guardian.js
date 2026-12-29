@@ -106,10 +106,10 @@ const PairJudge = {
 
     /** その場かぎりの通し番号。of(id) は番号、record(bird) は送る形（性別・羽色・遺伝子型・血統欄・近親の世代数だけ） */
     numbering() {
-        // 登録に無い名前（家系図の画面で書いた祖先）は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、書いていないのと同じ
+        // 登録に無い名前（家系図の画面で書いた祖先）は、同じ鳥の名前（BirdDB.nameKey）なら同じ番号。「不明」と書いた祖先は、記録に入れるとき（BirdDB._write）と家系図に置くとき（placedBirds）に、書いていないのと同じになっている
         const find = BirdDB.finder(), numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
         // at は、その名前が書いてある欄（sire_dam など）。雄の欄と雌の欄に同じ名前があっても、同じ1羽ではない
-        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, /dam$/.test(at) ? 'dam' : 'sire'); return found ? of(found) : BirdDB.isUnknownName(id) ? null : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)); };
+        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, /dam$/.test(at) ? 'dam' : 'sire'); return found ? of(found) : number((/dam$/.test(at) ? '♀' : '♂') + BirdDB.nameKey(id)); };
         const pedigree = bird => (bird.pedigree ? Object.fromEntries(Object.entries(bird.pedigree).map(([k, id]) => [k, ancestor(id, k)]).filter(([, n]) => n)) : undefined);
         const sideOf = bird => (bird.sex === 'female' ? 'dam' : 'sire');
         const record = bird => ({ id: bird.id == null ? undefined : ancestor(bird.id, sideOf(bird)) || of(bird.id), sex: bird.sex, inbreedingGen: bird.inbreedingGen || 0,
