@@ -41,9 +41,9 @@ d1fa60fff4	equivalent:いまの色の表では結果が同じ: 座位の表に�
 810a97f70f	equivalent:候補が 1 つのとき、その確率は 100%（確定）で、この行より前に戻る。候補が 1 つで未確定という場合が無い	FamilyEstimatorV3::generateNote: if (count($candidates) <= 1) { → if (count($candidates) < 1) {
 23f7be64d6	equivalent:羽色の読み方が2通りある座位（ダーク・バイオレット）と INO に隠される座位に、見た目が同じで因子の数が違う遺伝子型を持つ色がいまの色の表に無い。飛ばしても飛ばさなくても、数えた結果は 1 通り。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::phenotypeToGenotype: if ($form === null || isset($lookalike[$l]) || in_array($l, $hidden, true)) continue; → if ($form === null || isset($lookalike[$l]) && in_array($l, $hidden, true)) continue;
 2ad97e1f36	equivalent:組み合わせの数がちょうど 20000（2^5 × 5^4）になる交配は作れない: 数は、連鎖する組の通り数（1〜10 と 2・4・8・16）と 2・3 の冪の積（読み方が複数なら最大 4 組の和）で、5 の因数は 2 個までしか入らない。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::calculateOffspringV7: $noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT; → $noFilter = !empty($input['no_filter']) || $combos < self::LIST_LIMIT;
-6111e852dd	equivalent:確率が基準（1e-4、その 1/100、1 - 1e-9）に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の行が無いので同じ）	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - 1e-9) { → if (!$noFilter && $listed <= 1 - 1e-9) {
-7fb9c5e931	equivalent:一覧を省く経路（組み合わせが 20000 超）では、基準未満の遺伝子型が必ずある: 全部が 1e-4 以上になるのは一様に近い分布だけで、その組み合わせは最大 2^12 = 4096 通り（4 組でも 20000 に届かない）。だから「省いた分が 0」の場合が無い。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - 1e-9) { → if (!$noFilter || $listed < 1 - 1e-9) {
-1126c15113	equivalent:一覧を省く経路（組み合わせが 20000 超）では、基準未満の遺伝子型が必ずある: 全部が 1e-4 以上になるのは一様に近い分布だけで、その組み合わせは最大 2^12 = 4096 通り（4 組でも 20000 に届かない）。だから「省いた分が 0」の場合が無い。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - 1e-9) { → if (!$noFilter && $listed < 1 + 1e-9) {
+614f586af6	equivalent:確率が基準（1e-4、その 1/100、1 - ROUNDING(1e-9)）に厳密に等しいときだけ結果が変わる。2 の冪と組換え率の積がその値に厳密に一致する交配は作れない（基準が 0 のときは、確率 0 の行が無いので同じ）	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - ROUNDING) { → if (!$noFilter && $listed <= 1 - ROUNDING) {
+f7c22d5213	equivalent:一覧を省く経路（組み合わせが 20000 超）では、基準未満の遺伝子型が必ずある: 全部が 1e-4 以上になるのは一様に近い分布だけで、その組み合わせは最大 2^12 = 4096 通り（4 組でも 20000 に届かない）。だから「省いた分が 0」の場合が無い。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - ROUNDING) { → if (!$noFilter || $listed < 1 - ROUNDING) {
+7cecdcd452	equivalent:一覧を省く経路（組み合わせが 20000 超）では、基準未満の遺伝子型が必ずある: 全部が 1e-4 以上になるのは一様に近い分布だけで、その組み合わせは最大 2^12 = 4096 通り（4 組でも 20000 に届かない）。だから「省いた分が 0」の場合が無い。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::calculateOffspringV7: if (!$noFilter && $listed < 1 - ROUNDING) { → if (!$noFilter && $listed < 1 + ROUNDING) {
 fc9e4ad6dc	equivalent:壊れたハプロタイプの印（$bad）を立てたあとの扱いだけが変わる。印が立てば、残りの座位をどう読んでも、その組は invalid_haplotype のエラーになる	GeneticsCalculator::parentFromRaw: if (!is_string($v1) || (!$hemi && !is_string($v2))) { $bad = true; continue; } → if (!is_string($v1) || (!$hemi && !is_string($v2))) { $bad = true; break; }
 0ac4ce69e6	equivalent:文字列でないアレルを見逃しても、次の行（アレル名が座位の一覧にあるか）が必ず落とす。結果は同じ invalid_haplotype	GeneticsCalculator::parentFromRaw: if (!is_string($v1) || (!$hemi && !is_string($v2))) { $bad = true; continue; } → if (!is_string($v1) && (!$hemi && !is_string($v2))) { $bad = true; continue; }
 3e08610199	equivalent:壊れたハプロタイプの印（$bad）を立てたあとの扱いだけが変わる。印が立てば、残りの座位をどう読んでも、その組は invalid_haplotype のエラーになる	GeneticsCalculator::parentFromRaw: if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) { $bad = true; continue; → if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) { $bad = true; break; }
@@ -54,12 +54,12 @@ ff0c79cc39	equivalent:ヘテロを置けるのは常染色体の組（2座位）
 99a052bf0c	equivalent:形の検査を緩めても、直後のループ（全座位が両方の染色体に書いてあるか）と recordedPhaseWeights（確率の表が配列でなければ null）が同じ場合を落として、同じ $r を返す	GeneticsCalculator::collapsePhaseWeights: if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || ! → if (!is_array($stored) && !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || !
 06694cf00d	equivalent:形の検査を緩めても、直後のループ（全座位が両方の染色体に書いてあるか）と recordedPhaseWeights（確率の表が配列でなければ null）が同じ場合を落として、同じ $r を返す	GeneticsCalculator::collapsePhaseWeights: if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || ! → if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) && !is_array($store[$f1]) || !
 2f1919945c	equivalent:形の検査を緩めても、直後のループ（全座位が両方の染色体に書いてあるか）と recordedPhaseWeights（確率の表が配列でなければ null）が同じ場合を落として、同じ $r を返す	GeneticsCalculator::collapsePhaseWeights: if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) || ! → if (!is_array($stored) || !is_array($store) || !isset($store[$f1], $store[$f2]) || !is_array($store[$f1]) && !
-366e59cbca	equivalent:許容差の境界ちょうど（差が厳密に 1e-9・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::phasePosterior: $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) > 1e-9)) > 0 → $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) >= 1e-9)) > 
+e7f837106d	equivalent:許容差の境界ちょうど（差が厳密に ROUNDING(1e-9)・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::phasePosterior: $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) > ROUNDING)) > 0 → $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) >= ROUNDING)) > 
 afc542fa4a	equivalent:入力欄の接頭辞（f / m）を逆にするだけ。同じ関数の中で作って同じ関数の中で読むので、読んだ結果は同じ（エラーの parent の名前は返さない）	GeneticsCalculator::readRecord: $side = $sex === 'female' ? 'm' : 'f'; → $side = $sex !== 'female' ? 'm' : 'f';
-c428303452	equivalent:許容差の境界ちょうど（差が厳密に 1e-9・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::recordedPhaseWeights: return abs(array_sum($out) - 1) < 1e-6 ? $out : null; → return abs(array_sum($out) - 1) <= 1e-6 ? $out : null;
+cacda872e1	equivalent:許容差の境界ちょうど（差が厳密に ROUNDING(1e-9)・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::recordedPhaseWeights: return abs(array_sum($out) - 1) < 1e-6 ? $out : null; → return abs(array_sum($out) - 1) <= 1e-6 ? $out : null;
 3784fe98af	equivalent:いまの色の表では、全 380 色の計画（findPath。検算あり・なし）の出力が同じ: 色の定義に +W・vv の値が無い／LOCI に無い座位が無い／ターコイズとアクアの入手しやすさが同じ区分（easy）。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	PathFinder::categorizeRequiredGenes: if (!$locusInfo) continue; → if (!$locusInfo) break;
 e81fe98754	equivalent:既定の雌雄の割り当ての長さを伸ばすだけ。読むのは 0 番と i-1 番（i は変異の数未満）までで、伸びた分は読まれない	PathFinder::generateMultiGeneScenario: $sexPlan = array_fill(0, max(1, $totalGenes - 1), 'male'); → $sexPlan = array_fill(0, max(1, $totalGenes + 1), 'male');
-bf232c56fa	equivalent:確率の差が厳密に 1e-12 に等しい組があるときだけ結果が変わる。そういう組は作れない	PathFinder::simulateChain: if ($bestFinal === null || $cand['total'] > $bestFinal['total'] + 1e-12) $bestFinal = $cand; → if ($bestFinal === null || $cand['total'] >= $bestFinal['total'] + 1e-12) $bestFinal = $cand;
+1ccc08901c	equivalent:確率の差が厳密に ROUNDING(1e-9) に等しい組があるときだけ結果が変わる。そういう組は作れない	PathFinder::simulateChain: if ($bestFinal === null || $cand['total'] > $bestFinal['total'] + ROUNDING) $bestFinal = $cand; → if ($bestFinal === null || $cand['total'] >= $bestFinal['total'] + ROUNDING) $bestFinal = $cand;
 d21e7cf6f6	equivalent:順位が同じとき、並べ替えは安定（PHP 8.0 以降）なので、先頭は従来の鎖（chains[0]）そのもの。どちらを選んでも同じ鎖になる。全 380 色の検算つきの計画が同じ	PathFinder::evaluateChains: $best = $rank($sorted[0]) > $rank($legacy) ? $sorted[0] : $legacy; → $best = $rank($sorted[0]) >= $rank($legacy) ? $sorted[0] : $legacy;
 11238d0f30	equivalent:同率とみなす幅の境界ちょうど（一番の確率との差が厳密に 1e-9）でしか結果が変わらない。そういう候補は作れない	FamilyEstimatorV3::estimate: $p >= max($shares) - self::SHARE_TIE → $p > max($shares) - self::SHARE_TIE
 74d13dc1e8	equivalent:丸める前の動きが厳密に 10 ポイントに等しいときだけ結果が変わる。事後確率の差がその値に厳密に一致する家系図は作れない	FamilyEstimatorV3::estimate: $moved > AgapornisLoci::PRIOR_SENSITIVE_POINTS → $moved >= AgapornisLoci::PRIOR_SENSITIVE_POINTS
@@ -71,7 +71,7 @@ d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合
 29c733dd39	equivalent:同じ個体どうしなら、どちらの並べ方でも同じ鍵になる	PairEvaluator::kinship: strcmp($a, $b) < 0 → <= 0
 19e8c0100c	equivalent:深さが同じ2羽は互いの祖先ではないので、どちらを親へ展開しても同じ値になる	PairEvaluator::kinship: $depth($a) >= $depth($b) → >
 73a3a8dba8	equivalent:連鎖する組は必ず2つとも掛けるので、両方の符号が負になって打ち消し合う	BreedingPlan::groupChance: $p += $q; → $p -= $q;
-c3d209b695	equivalent:確率がちょうど 1 − 1e-9 になる並べ方は無い（組換え率から出る確率はこの幅に入らない）ので、等号の有無で結果は変わらない	BirdForm::phases: probability > 1 - 1e-9 → >=
+2f1712351f	equivalent:確率がちょうど 1 − ROUNDING(1e-9) になる並べ方は無い（組換え率から出る確率はこの幅に入らない）ので、等号の有無で結果は変わらない	BirdForm::phases: probability > 1 - ROUNDING → >=
 b8405ec458	equivalent:違いが出るのは、目標の色が1つの遺伝子だけで決まる色（オリーブなど）で、その計画はこの関数の答えを使わずに作る。380色すべてで計画が同じ	PathFinder::ownStarter: if ($gene['colorKey'] !== $targetKey || !AgapornisLoci::isDominant($gene['type']) || !in_array(AgapornisLo → if ($gene['colorKey'] !== $targetKey || !AgapornisLoci::isDominant($gene['type']) && !in_array(AgapornisLo
 cd95731ea6	equivalent:相手の色は、色の定義の並びで先にある、その変異を書いていない色（アクア）に決まる。380色すべてで計画が同じ	PathFinder::ownStarter: $isWild = !isset($other[$gene['locus']]) || AgapornisLoci::splitGenotype($gene['locus'], (string)$other[$gene[ → $isWild = !isset($other[$gene['locus']]) || AgapornisLoci::splitGenotype($gene['locus'], (string)$other[$gene[
 bfe437377e	equivalent:伴性の座位に違う変異アレルを2つ持つ色は、色の定義に無い。飛ばさなくても次の行で外れる。380色すべてで計画が同じ	PathFinder::addFinalCautions: if (!isset(AgapornisLoci::LOCI[$locus]) || !empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue; → if (!isset(AgapornisLoci::LOCI[$locus]) && !empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue;
@@ -80,7 +80,7 @@ ea099ebdb5	equivalent:1つの座位は1つの連鎖群にしか属さないの�
 3aa51f0629	equivalent:観察と合わない遺伝子型を仮に決めても、そのあとの重みが 0 になる。先に飛ばすのは速さのため	FamilyEstimatorV3::locusPosterior: obsWeight(…) <= 0 → < 0
 2e49ff8d61	equivalent:子の尤度の控えを読まずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控えを読む行）
 543bc199b0	equivalent:子の尤度を控えずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控える行）
-89a3bef9b3	equivalent:境目の値（ちょうど 1 − 1e-9）でだけ違う。無作為の250家系で答えに違いなし	FamilyEstimatorV3::alignSexTop: $best['p'] < 1 - self::NEGLIGIBLE_SHARE → <=
+657ffdd514	equivalent:境目の値（ちょうど 1 − ROUNDING(1e-9)）でだけ違う。無作為の250家系で答えに違いなし	FamilyEstimatorV3::alignSexTop: $best['p'] < 1 - self::NEGLIGIBLE_SHARE → <=
 4f5db23e1e	equivalent:性別の半々の重みは、性別不明の子ごとに全部の組へ同じ倍率で掛かり、合計で割ると消える。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: $male = $female = 0.5; → 0.25
 db123d9465	equivalent:合計が 0 のときは、条件に入っても 0 を入れ直すだけ。無作為の250家系で答えに違いなし	FamilyEstimatorV3::inferLocus: if ($total > 0 && !$bySex → >= 0
 518e49c41c	equivalent:重み 0 の父母の組は、jointSum で重み 0 として飛ばされる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::parentPairs: if (array_sum($post) > 0) $rows[] → >= 0
@@ -91,23 +91,23 @@ ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を�
 1a02074d2f	equivalent:見る種類が増えるだけ。並びが打ち切りの組より後ろの種類は、出す6組に入らないので、答えは同じ	BreedingPlan::middlePairs: count($good) >= $limit → >
 4fd0b3b205	equivalent:打ち切りをしないだけで、全部の種類を見る。省くための近道なので、答えは同じ（遅くなる）	BreedingPlan::middlePairs: if ($last === null && … → !==
 6cb1488e2f	equivalent:同じ種類の組のうち、並びの同じ組のどれを代表にするか。代表からは並びと種類だけを読むので、答えは同じ	BreedingPlan::middlePairs: $order($r, $types[$k]) < 0 → <=
-683520b1f7	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	PathFinder::nameCarriers: $p['alike'] < 1 - 1e-9 → <=
-6a058eb17d	equivalent:境目の値（率の和より、ちょうど 1e-9 大きい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 > $r12 + $r23 + 1e-9 → >=
-acd3ea0089	equivalent:境目の値（率の差より、ちょうど 1e-9 小さい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 < abs($r12 - $r23) - 1e-9 → <=
+845db5fe37	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	PathFinder::nameCarriers: $p['alike'] < 1 - ROUNDING → <=
+8e3c03f091	equivalent:境目の値（率の和より、ちょうど ROUNDING(1e-9) 大きい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 > $r12 + $r23 + ROUNDING → >=
+32f4848bff	equivalent:境目の値（率の差より、ちょうど ROUNDING(1e-9) 小さい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 < abs($r12 - $r23) - ROUNDING → <=
 bae63fe68c	equivalent:同じアレル2本なら、どちらの順でも同じ文字列になる	GeneticsCalculator::pairKey: strcmp($a, $b) <= 0 → <
 43151ce644	equivalent:並びも同じ組を飛ばさずに調べ直すだけ。後の判定は「より良いとき」だけ替えるので、答えは同じ	BreedingPlan::middlePairs: $order($r, $best[$i]['second']) >= 0 → >
 e236a9c3e1	equivalent:もう見つけた組より後になる組を、飛ばさずに調べるだけ。省くための近道なので、答えは同じ（遅くなる）	BreedingPlan::middlePairs: [$far, 0, 0.0] > $best[$i]['rank'] || … → &&
-45282f298f	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::keptChance: min($all) > 1 - 1e-9 → >=
-57eb323ff6	equivalent:境目の値（割合がちょうど 1 − 1e-9）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middlePairs: $chances[$i] < 1 - 1e-9 → <=
-7d900982d4	equivalent:境目の値（確率がちょうど 1 − 1e-9）でだけ違う。組換え率から出る確率はこの幅に入らない	GeneticsCalculator::phasePosterior: max(…) > 1 - 1e-9 → >=
+c309ef76f7	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::keptChance: min($all) > 1 - ROUNDING → >=
+89ae6aebf1	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middlePairs: $chances[$i] < 1 - ROUNDING → <=
+84db04d33e	equivalent:境目の値（確率がちょうど 1 − ROUNDING(1e-9)）でだけ違う。組換え率から出る確率はこの幅に入らない	GeneticsCalculator::phasePosterior: max(…) > 1 - ROUNDING → >=
 25dda459f0	equivalent:バイオレットの組も一緒に数えるかを決めるだけ。ダークと見た目が紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える（計算が増えるだけ）	GeneticsCalculator::phasePosterior: && → ||
 ef57d6f30b	equivalent:父から受け取る確率と母から受け取る確率の両方の符号が変わり、いつも2つを掛けて使うので、積は同じ	GeneticsCalculator::phasePosterior: += → -=
 0e34c01c1b	equivalent:動いた幅がちょうど 10 ポイントのときだけ違う。組換え率と頻度から計算した小数で、ちょうどにはならない	GeneticsCalculator::phasePosterior: > → >=
 cbddcff30d	equivalent:重みが 0 の組を早く飛ばすだけ。0 のまま進んでも、次の行（$w > 0）で入らない	GeneticsCalculator::nestStates: <= → <
 0e688a12ae	equivalent:どの組の重みも符号が変わり、和で割ると元の値に戻る	GeneticsCalculator::violetStates: + → -
-43c06f4bf2	equivalent:確率がちょうど 1 - 1e-9 のときだけ違う。1 か、組換え率で決まるそれより小さい値しか出ない	KinPhases::genotype: > → >=
+0e2ff26b29	equivalent:確率がちょうど 1 - ROUNDING(1e-9) のときだけ違う。1 か、組換え率で決まるそれより小さい値しか出ない	KinPhases::genotype: > → >=
 8f0f269ea8	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
 63c3188b6d	equivalent:バイオレットの組も一緒に数える条件が、いつも真に近づくだけ。紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える	GeneticsCalculator::phasePosterior: > → >=
 2f890790cd	equivalent:重みが 0 の組を一覧に入れるだけで、あとの和に 0 を足す	GeneticsCalculator::nestStates: > → >=
 316cc34728	equivalent:割合が 0 の読み方を足すだけで、足す値は 0	GeneticsCalculator::chickLikelihood: > → >=
-8ba318e6bd	equivalent:近交係数の差がちょうど 1e-12 のときだけ違う。近交係数は 2 の累乗の分数の和なので、そうならない	BreedingPlan::middlePairs: >= → >
+1f1f3aa60c	equivalent:近交係数の差がちょうど ROUNDING(1e-9) のときだけ違う。近交係数は 2 の累乗の分数の和なので、そうならない	BreedingPlan::middlePairs: >= → >

@@ -5238,7 +5238,7 @@ if ($runTests) {
             $side = function (array $x, int $i) use ($born, $rules, $get, $o, $p) { if (isset($x['bird'])) return array_column(array_merge($get($o, 'males'), $get($o, 'females')), 'traits', 'id')[$x['bird']]; $own = []; $c = array_column($x['carries'], 'alleles', 'locus');
                 foreach ($rules['lineages'] as $line => $rule) { $own[$line] = false; foreach ($rule['genes'] as $l => $al) { $kids = $born($x['pair'], $l)[$i]; if (array_intersect($c[$l] ?? [], $al) || ($kids && !array_filter($kids, fn($g) => !array_intersect($g, $al)))) $own[$line] = true; } }
                 $r = $p['pairs'][$x['pair'] - 1]; [$m] = array_values(array_filter($get($o, 'males'), fn($b) => $b['id'] === $r['male'])); [$d] = array_values(array_filter($get($o, 'females'), fn($b) => $b['id'] === $r['female']));
-                return ['gen' => 0, 'lineages' => $own, 'runs' => PairEvaluator::childRuns($m['traits'], $d['traits'], $own), 'parblue' => $m['traits']['parblue'], 'doubleFactor' => false, 'splits' => 0]; };
+                return ['gen' => 0, 'lineages' => $own, 'runs' => PairEvaluator::childRuns($m['traits'], $d['traits'], $own), 'series' => $m['traits']['series'], 'doubleFactor' => false, 'splits' => 0]; };
             $health = PairEvaluator::judge($side($so, 0), $side($da, 1), $p['finalF']); $healthy[(int)$health['canBreed']]++;
             if ([$health['canBreed'], $health['riskLevel']] !== [$p['finalHealth']['canBreed'], $p['finalHealth']['riskLevel']]) $fail('最後の組の健康の評価が違う');
         }

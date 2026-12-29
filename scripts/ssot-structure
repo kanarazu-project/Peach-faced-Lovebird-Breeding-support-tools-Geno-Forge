@@ -18,12 +18,14 @@ require "genetics.php"; $words = [];
 foreach (AgapornisLoci::LOCI as $l => $c) { $words[$l] = 1; foreach ($c["alleles"] as $a => $_) if (preg_match("/^[A-Za-z]\w*$/", (string)$a)) $words[$a] = 1; }
 foreach (AgapornisLoci::genotypeData()["loci"] as $c) foreach ($c["genotypes"] as $g => $_) $words[$g] = 1;
 foreach (AgapornisLoci::genotypeData()["byColor"] as $k => $_) $words[$k] = 1;
-$t = token_get_all((string)file_get_contents("genetics.php")); $const = false; $class = $fn = ""; $out = [];
+// 検査が空振りしていないことを、わざと植えた2つで毎回確かめる（事実の口が 0 になっても、数えられない検査と見分ける）
+$t = token_get_all((string)file_get_contents("genetics.php") . "\nclass Probe { const KEPT = [\x27dark\x27, 0.25]; function planted() { return [\x27dark\x27, 0.25]; } }"); $const = false; $class = $fn = ""; $out = [];
 foreach ($t as $i => $x) {
     $id = is_array($x) ? $x[0] : $x;
     if ($id === T_CONST) $const = true; elseif ($id === ";") $const = false;
-    if (in_array($id, [T_CLASS, T_FUNCTION], true) && is_array($t[$i + 2] ?? 0) && $t[$i + 2][0] === T_STRING) { if ($id === T_CLASS) $class = $t[$i + 2][1]; else $fn = $t[$i + 2][1]; }
-    if ($const) continue;
+    if (in_array($id, [T_CLASS, T_FUNCTION], true) && is_array($t[$i + 2] ?? 0) && $t[$i + 2][0] === T_STRING) { if ($id === T_CLASS) { $class = $t[$i + 2][1]; $fn = ""; } else $fn = $t[$i + 2][1]; }
+    // 値の置き場は AgapornisLoci の定数だけ。ほかのクラスの定数に書いた座位・アレル・遺伝子型・羽色のキーも写し
+    if ($const && ($class === "AgapornisLoci" || $id === T_DNUMBER)) continue;
     if ($id === T_CONSTANT_ENCAPSED_STRING && isset($words[$v = substr($x[1], 1, -1)])) $out[] = "$class::$fn $v";
     if ($id === T_DNUMBER && !in_array((float)$x[1], [0.0, 0.5, 1.0], true)) $out[] = "$class::$fn $x[1]";
 }
@@ -32,7 +34,8 @@ exec python3 -I - "$facts" "$@" <<'PY'
 import collections, glob, hashlib, json, re, subprocess, sys
 TABLE = '.claude/ssot-structure.tsv'; SIZE = 45; shrink = '--shrink' in sys.argv[2:]; first = '--first' in sys.argv[2:]
 found = collections.Counter(('fact', x) for x in json.load(open(sys.argv[1]))); where = {}
-if not found: print('NG   ssot-structure: genetics.php の事実を1つも数えられない（検査が空振りしている）'); sys.exit(1)
+planted = {k: found.pop(k) for k in [k for k in found if k[1].startswith('Probe::')]}
+if planted != {('fact', 'Probe:: dark'): 1, ('fact', 'Probe::planted dark'): 1, ('fact', 'Probe::planted 0.25'): 1}: print(f'NG   ssot-structure: 植えた事実を数えられない（検査が空振りしている）: {planted}'); sys.exit(1)
 JS = sorted(glob.glob('*.js')); CODE = ['genetics.php', 'index.php', 'infer.php'] + JS
 TOKEN = re.compile(r"/\*.*?\*/|//[^\n]*|\n|[^\S\n]+|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|\$?[A-Za-z_]\w*|\d[\w.]*|[^\s\w]", re.S)
 def tokens(path):
