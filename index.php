@@ -103,6 +103,7 @@ function offspringNotes(array $row, string $lang): array {
         $list = implode(', ', array_map(fn($c) => (AgapornisLoci::ALLELE_NAMES[$c[0]][$c[1]] ?? AgapornisLoci::LOCI[$c[0]]['name'])[$key] . ($c[2] ? ' ' . implode('/', $c[2]) : ''), $carried));
         $out[] = ['calc-hidden', strtr(t('calc_hidden_' . $who), ['{list}' => $list])];
     }
+    if (isset($row['mixed'])) $out[] = ['calc-mixed', strtr(t('calc_mixed'), ['{loci}' => implode(' + ', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$key], $row['mixed']))])];
     if (isset($row['twin'])) $out[] = ['calc-twin', strtr(t('calc_twin'), ['{colour}' => $row['twin'][$key]])];
     return $out;
 }
@@ -246,7 +247,7 @@ if ($action === 'calculate') {
     // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
     $percent = fn(float $p) => $p > 0 && $p < 0.01 ? sprintf('%.4g', $p) : number_format($p, 4);
     foreach ($offspring as $o) {
-        $prob = ($o['probability'] ?? 0) * 100;
+        $prob = ($o['probability'] ?? 0) * 100; $at = $o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja'];
         $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
             $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
@@ -256,7 +257,7 @@ if ($action === 'calculate') {
             $percent(2 * $prob),
             $o['eyeColor'] ?? '',
             $o['colorKey'] ?? '',
-            implode(' / ', array_column(offspringNotes($noted[$o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja']] ?? [], $lang), 1))   // 画面と同じ、見た目に出ない変異と、見分けのつかない色
+            implode(' / ', array_column(offspringNotes($noted[$at] ?? $o, $lang), 1)) . (isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))   // 画面と同じ、見た目に出ない変異と、見分けのつかない色
         ]);
     }
     // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
@@ -1067,6 +1068,9 @@ const RECORD_FIELDS = <?= json_encode(GeneticsCalculator::recordFields()) ?>;
                     <?php endforeach; ?>
                     <?php endif; ?>
 
+                    <?php if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [])): ?>
+                    <div class="warning-box" id="pf-mixed" style="margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(strtr(t('calc_mixed'), ['{loci}' => implode(' + ', array_map(fn($l) => AgapornisLoci::LOCI[$l]['name'][$lang === 'ja' ? 'ja' : 'en'], $mixed))])) ?></div>
+                    <?php endif; ?>
                     <?php // v7.2: 交配シナリオ表示 ?>
                     <?php if(!empty($result['scenario'])): ?>
                     <?php $scenario = $result['scenario']; ?>

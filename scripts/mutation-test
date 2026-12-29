@@ -17,7 +17,7 @@ MUTANTS = [
     ('英語の色名に、ALBS 名を添えない', '? "$en (ALBS: {$def[\'albs\']})" : $en;', '? $en : $en;', ['C12']),
     ('見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する', '            if ($mine === $first) return [$other, true];', '            if (false) return [$other, true];', ['C3']),
     ('続けがけの世代数を、親に手で書いた世代数から数えない', "1 + max($s['runs'][$key], $d['runs'][$key], $s['gen'], $d['gen'])", "1 + max($s['runs'][$key], $d['runs'][$key])", ['C18']),
-    ('健康の規則で外した組の数を、繁殖計画で言わない', "|| !PairEvaluator::judge($m['traits'], $f['traits'], $ic)['canBreed']) { $blocked++; continue; }", "|| !PairEvaluator::judge($m['traits'], $f['traits'], $ic)['canBreed']) { continue; }", ['C17']),
+    ('健康の規則で外した組の数を、繁殖計画で言わない', "{ $blocked++; $near || $limited++; continue; }", "{ $near || $limited++; continue; }", ['C17']),
     ('計画の比較で、確率の低い目標の最善の経路を捨てる', "$best['final']['total'] > 0 ? $best : null", "$best['final']['total'] > 0.5 ? $best : null", ['C11']),
     ('入力欄の野生型を、血統書と違う記号で書く', "['+pi', '+/pi'],", "['+pi', 'Pi⁺/pi'],", ['C24']),
     ('性別不明の登録に、伴性の座位の相と染色体を書く', "fn($cfg) => $this->sexed || !array_filter(", "fn($cfg) => true || !array_filter(", ['C23']),

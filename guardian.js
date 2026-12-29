@@ -159,11 +159,14 @@ const PairJudge = {
             summary: HealthGuardian._generateSummary(h.canBreed, h.riskLevel, blocks, [...warnings, ...risks]) };
     },
 
+    /** 続けがけの系統の名前（INO・パリッド・ファロー） */
+    lineageName(key) { return GenoData.health().lineages[key].name[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en']; },
+
     _text(x) {
         if (x.lineage) {
-            const p = { type: x.colour ? keyToLabel(x.colour) : '', gen: x.gen }, key = `${x.lineage}_limit_`;
+            const p = { type: x.colour ? keyToLabel(x.colour) : this.lineageName(x.lineage), gen: x.gen }, key = `${x.lineage}_limit_`;
             // 色名だけを書くと、色違いの INO（ルチノーの代わりのクリーミノ）なら良いと読める
-            const action = name => uiText(key + name, { ...p, type: x.colour ? BreedingPlanner._locusName(x.lineage) : p.type }) + (x.colour ? ' — ' + uiText('ino_same_lineage', p) : '');
+            const action = name => uiText(key + name, { ...p, type: this.lineageName(x.lineage) }) + (x.colour ? ' — ' + uiText('ino_same_lineage', p) : '');
             return x.rule === 'lineage_exceeded'
                 ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: action('action') }
                 : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: action('action_plan') };

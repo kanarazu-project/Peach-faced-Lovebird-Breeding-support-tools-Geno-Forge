@@ -4839,7 +4839,20 @@ if ($runTests) {
             '最終の組は、その性別で生まれる子だけを残すと書く' => array_map(fn($x) => array_column($x['carries'], 'alleles', 'locus'), $lead['finalParents']) === [['opaline' => ['op']], ['dark' => ['D']]],
             '近すぎる組しか無ければ、間に1世代をはさむ' => $kin['onlyRelated'] && !$kin['oneGeneration'] && $pick($kin) === [['b', 'y'], ['x', 's']] && $kin['finalF'] === 0.0625 && $kin['finalStop'] === null,
             '間に1世代をはさんでも近すぎるなら、勧めない' => $plan(array_slice($family, 0, 2), 'aqua')['error'] === 'no_ethical_pairs',
-            '最後の組が近すぎることを言う' => $plan([$full('m', 'male', []), $full('f1', 'female', ['parblue' => 'aqaq']), $full('f2', 'female', ['parblue' => 'aqaq'])], 'aqua')['finalStop'] === 'related',
+            '最後の組が近すぎることを言う' => $plan([$full('m', 'male', []), $full('f1', 'female', ['parblue' => 'aqaq'], $of('p', 'q')), $full('f2', 'female', ['parblue' => 'aqaq'], $of('p', 'q'))], 'aqua')['finalStop'] === 'related',
+            // 子どうしでは半兄弟。子を、手持ちのもう1羽に掛ければ血縁なし（以前は、持っているのに「血縁の無い個体を導入」と言った）
+            '子を手持ちの個体に掛ける道も見る' => (function ($p) { return [$p['finalStop'], $p['finalF'], $p['finalParents'][0]['pair'], array_column($p['finalParents'][0]['carries'], 'alleles', 'locus'), $p['finalParents'][1]['bird'], $p['relatedness']]; })($plan([$full('m', 'male', []), $full('f1', 'female', ['parblue' => 'aqaq']), $full('f2', 'female', ['parblue' => 'aqaq'])], 'aqua')) === [null, 0.0, 1, ['parblue' => ['aq']], 'f2', null]
+                && $plan([$full('m', 'male', []), $full('f1', 'female', ['opaline' => 'opW']), $full('f2', 'female', [])], 'opaline_green')['finalParents'][1]['bird'] === 'f2',
+            '子に残すのは、手持ちの個体が持たないほうのアレル' => array_column($plan([$full('m', 'male', ['parblue' => '+tq']), $full('f', 'female', ['parblue' => 'aqaq'], $of('p', 'q')), $full('x', 'female', ['parblue' => '+tq'], ['inbreedingGen' => 0])], 'aqua')['finalParents'][0]['carries'] ?? [], 'alleles', 'locus') !== ['parblue' => ['tq']],
+            // INO に隠れるファロー: 目標の羽色に出なくても、続けがけに数える
+            '隠れたファローの続けがけも数える' => (function ($p) { return [$p['finalHealth']['canBreed'], array_column($p['finalHealth']['blocks'], 'gen')]; })($plan([$full('m', 'male', ['ino' => '+ino', 'fallow_pale' => 'flpflp'], ['inbreedingGen' => 1]), $full('f', 'female', ['orangeface' => '+of', 'fallow_pale' => 'flpflp'], ['inbreedingGen' => 1])], 'orangefaced_lutino')) === [false, [3]],
+            '隠れて持つと禁止になる系統を言う' => $plan([$full('m1', 'male', ['ino' => '+ino', 'fallow_pale' => '+flp'], ['inbreedingGen' => 1]), $full('f1', 'female', ['orangeface' => '+of', 'fallow_pale' => '+flp'], ['inbreedingGen' => 1]), $full('m2', 'male', ['ino' => '+ino', 'fallow_pale' => '+flp'], ['inbreedingGen' => 1]), $full('f2', 'female', ['orangeface' => '+of', 'fallow_pale' => '+flp'], ['inbreedingGen' => 1])], 'orangefaced_lutino')['finalHealth']['carriers'] === ['fallow'] && $lead['finalHealth']['carriers'] === [],
+            '見た目で選べない子と、選べる子を分ける' => array_map(fn($x) => array_column($x['carries'], 'hidden', 'locus'), $plan([$full('m', 'male', ['parblue' => '+aq']), $full('f', 'female', ['dark' => 'Dd'])], 'aqua_dark')['finalParents']) === [['parblue' => true], ['parblue' => true]],
+            '1因子の目標では、2因子の子を残さない' => (function ($p) { return array_column($p['pairs'][0]['carries'], 'single', 'locus'); })($plan([$full('m', 'male', ['dark' => 'Dd']), $full('f', 'female', ['dark' => 'Dd', 'opaline' => 'opW'])], 'opaline_darkgreen')) === ['dark' => true],
+            '息子と娘で違う割合は、性別ごとに出す' => $lead['pairs'][0]['sexPercent'] === ['100.0', '0.0'] && $lead['pairs'][1]['sexPercent'] === null,
+            '見分けられない目標を言う' => $plan([$full('m', 'male', ['pied_dom' => 'Pi+']), $full('f', 'female', ['cinnamon' => 'cinW'])], 'pied_dom_cinnamon_green')['mixed'] === ['cinnamon', 'pied_dom'] && $lead['mixed'] === [],
+            '緑の目標に足りないのは + だけ' => array_column($plan([$full('m', 'male', ['parblue' => 'aqaq']), $full('f', 'female', ['parblue' => 'aqaq'])], 'green')['missing'], 'alleles', 'locus') === ['parblue' => ['+']],
+            '続けがけの上限だけで外れたことを分ける' => $over['limited'] === 1 && $plan([$full('m', 'male', [], $of('p', 'q')), $full('f', 'female', ['parblue' => 'aqaq', 'dark' => 'Dd'], $of('p', 'q'))], 'aqua')['limited'] === 0,
             // 並びの先頭どうしでは半兄弟になる。確率の低い組を1番目にすれば、血縁の無い2組がある
             '最後が近すぎるなら、並びの後ろの組も1番目として試す' => $wide['finalF'] === 0.078125 && $pick($wide)[0] === ['m2', 'f1'] && $wide['finalStop'] === null,
             'この組からはまだ出ないことを言う' => $far['finalStop'] === 'later',
@@ -5002,6 +5015,8 @@ if ($runTests) {
                 return $pair['male_note_params']['genes'] === 'PARBLUE +aq + DARK Dd + INO +pld' && $pair['female_note_params']['genes'] === 'PARBLUE +aq + INO pldW' && !isset(end($p)['description_key'])
                     && $final['parentShare'] === ['male' => 0.07, 'female' => 0.43] && $notes('pallid_aqua_dark')['pf_caution_alike']['shares'] === '♂ 14.0% / ♀ 86.0%';
             })($path('pallid_aqua_dark')),
+            // ダークグリーンとバイオレットグリーンは同じに見える: 娘の半分ずつなので 50%
+            '紛れる2色を、同じ見た目に数える' => $notes('violet_darkgreen')['pf_caution_alike']['shares'] === '♀ 50.0%',
             '見た目で選べる子には、紛れる注意を出さない' => !isset($notes('cinnamon_darkgreen')['pf_caution_alike']),
             // ダークグリーンのオス × シナモンのメス → 1世代目のオスは半分がダークグリーンのスプリット。その娘ではなく、シナモンのオス × ダークグリーンのメスなら、娘の半分（全体の 25%）がもう目標
             '途中の世代で、もう目標の色が出ることを言う' => (function ($r) {
@@ -5090,7 +5105,7 @@ if ($runTests) {
             '間の世代: 組と、最後の世代の近交係数' => !$gap['oneGeneration'] && $list($gap) === ['m1×f1 100.0', 'm2×f2 100.0', 'm1×f2 100.0'] && $gap['finalF'] === 0.0 && $gap['relatedness'] === null,
             '組が1つなら、その子どうし（全兄妹）' => $lone['finalF'] === 0.25 && $list($lone) === ['m×f 100.0'],
             '足りない座位' => $status($lone) === ['parblue' => 'needs_generation'] && $status($none) === ['parblue' => 'needs_generation', 'opaline' => 'absent'] && $none['finalF'] === null,
-            '半兄妹になる2組' => (fn($p) => [$p['relatedness'], $p['finalF']])($plan('aqua', [$bird('m', 'male'), $bird('f1', 'female', 'aqua'), $bird('f2', 'female', 'aqua')])) === [['kind' => 'half_siblings', 'f' => 0.125], 0.125],
+            '半兄妹になる2組' => (fn($p) => [$p['relatedness'], $p['finalF']])($plan('aqua', [$bird('m', 'male'), $bird('f1', 'female', 'aqua', $of('p', 'q')), $bird('f2', 'female', 'aqua', $of('p', 'q'))])) === [['kind' => 'half_siblings', 'f' => 0.1875], 0.1875],
             '羽色だけの記録: 羽色どおりに読んだ座位と、仮定した座位' => $list($seen) === ['m×f 25.0(0.0–50.0)'] && $seen['pairs'][0]['averaged'] === ['dark', 'violet'] && $seen['pairs'][0]['named'] === [] && in_array('parblue', $seen['pairs'][0]['assumed'], true),
             '壊れた記録・番号の無い個体は数えない' => array_slice($plan('aqua', ['x', ['sex' => 'male'], ['id' => 5, 'sex' => 'male'], ['id' => '', 'sex' => 'male'], ...$aq]), 1, 2) === ['males' => 2, 'females' => 2],
             '羽色の無い壊れた記録: 読めた座位は仮定と言わず、読めない座位は言う' => (fn($a) => in_array('parblue', $a, true) && !in_array('dark', $a, true))($plan('darkgreen', [$bird('m', 'male', 'green', ['observed' => [], 'genotype' => ['parblue' => 'zz', 'dark' => 'Dd']]), $bird('f', 'female')])['pairs'][0]['assumed'] ?? []),
@@ -5189,7 +5204,7 @@ if ($runTests) {
         };
         $pick = fn(array $plan) => array_map(fn($p) => [$p['male'], $p['female'], $p['f']], $plan['pairs']);
         $round = fn(float $a, float $b) => round($a, 12) <=> round($b, 12);
-        $kin = $top = $middle = $seen = 0; $ng = ['kin' => 0, 'top' => 0, 'middle' => 0];
+        $kin = $top = $middle = $seen = $hand = 0; $ng = ['kin' => 0, 'top' => 0, 'middle' => 0];
         for ($t = 0; $t < 60; $t++) {
             $birds = $flock(12, ['green', 'aqua', 'lutino', 'turquoise', 'darkgreen']); $e = new PairEvaluator($birds);
             foreach ($birds as $a) foreach ($birds as $b) if ($a['id'] !== $b['id']) { $kin++; if ($e->inbreedingOf($a['id'], $b['id']) !== (new PairEvaluator($birds))->inbreeding($a, $b)) $ng['kin']++; }
@@ -5232,6 +5247,17 @@ if ($runTests) {
             }
             if ($near !== null && min($best[2]) >= $high) $best = $near;
             [$first, $rows, $xs] = $best;
+            // それでも近すぎるなら、子を手持ちの別の雌雄（アクアかスプリット）に掛ける組のうち、血縁の最も薄いもの
+            if (min($xs) >= $high) {
+                $all = array_merge([$first], $rows); usort($all, fn($a, $b) => ($b[3] <=> $a[3]) ?: ($a[2] <=> $b[2]) ?: ((int)substr($a[0], 1) <=> (int)substr($b[0], 1)) ?: ((int)substr($a[1], 1) <=> (int)substr($b[1], 1))); $e = new PairEvaluator($birds); $back = null;
+                foreach ($all as $r) foreach ($birds as $x) if ($x['genotype']['parblue'] !== '++' && !in_array($x['id'], [$r[0], $r[1]], true)) {
+                    $by = array_column($birds, null, 'id'); $k = ($e->inbreeding($by[$r[0]], $x) + $e->inbreeding($by[$r[1]], $x)) / 2;
+                    if ($k < $high && ($back === null || $k < $back[1] - 1e-12)) $back = [$r, $k];
+                }
+                if ($back) { $hand++; $rest = array_values(array_filter($all, fn($r) => $r !== $back[0]));
+                    if ($pick($plan) !== array_map(fn($r) => array_slice($r, 0, 3), array_merge([$back[0]], array_slice($rest, 0, 2))) || abs($plan['finalF'] - $back[1]) > 1e-12) $ng['middle']++;
+                    $middle++; continue; }
+            }
             $at = array_search(min($xs), $xs, true); [$second] = array_splice($rows, $at, 1);
             $want = array_map(fn($r) => array_slice($r, 0, 3), array_merge([$first, $second], array_slice($rows, 0, min($xs) > 0 ? 0 : 1)));
             $middle++; $seen += $at > 0 ? 1 : 0;
@@ -5255,7 +5281,7 @@ if ($runTests) {
             '血統が循環する矛盾した記録でも止まる' => $loop->inbreedingOf('b', 'c') > 0,
             "血縁係数 {$kin} 組が、1組ずつの計算と同じ（違い {$ng['kin']}）" => $ng['kin'] === 0 && $kin === 60 * 132,
             "1世代で出る計画 {$top} 件の順（違い {$ng['top']}）" => $ng['top'] === 0 && $top >= 30,
-            "間の世代の計画 {$middle} 件の順（違い {$ng['middle']}、並びの先頭でない2組目 {$seen}）" => $ng['middle'] === 0 && $middle >= 30 && $seen >= 5,
+            "間の世代の計画 {$middle} 件の順（違い {$ng['middle']}、並びの先頭でない2組目 {$seen}、手持ちへ掛ける {$hand}）" => $ng['middle'] === 0 && $middle >= 30 && $seen >= 5 && $hand >= 3,
             '父母をたどれる個体の表は1行だけ作る（' . count($short) . '/38）' => count($short) === 38,
             '同じ読み方の組の確率は1度だけ計算する' => count($get($plan, 'kinds')) === 2 && count($get($plan, 'byKind')) === 1,
         ]);
@@ -5275,7 +5301,7 @@ if ($runTests) {
             return $hit; };
         $get = function ($o, $n) { $p = new ReflectionProperty($o, $n); $p->setAccessible(true); return $p->getValue($o); };
         $targets = ['df_violet_seagreen', 'seagreen', 'df_violet_green', 'violet_aqua', 'dilute_aqua', 'lutino', 'opaline_lutino', 'creamino', 'df_violet_aqua', 'pallid_green', 'cinnamon_ino_green', 'fallow_bronze_green'];
-        mt_srand(20261229); $ng = []; $n = 0; $ends = ['later' => 0, 'related' => 0, 'ok' => 0]; $healthy = [0, 0];
+        mt_srand(20261229); $ng = []; $n = $n2 = 0; $ends = ['later' => 0, 'related' => 0, 'ok' => 0]; $healthy = [0, 0];
         for ($t = 0; $t < 480; $t++) {
             $target = $targets[$t % count($targets)]; $birds = [];
             $use = array_values(array_filter($all, fn($l) => (string)($byColor[$target]['male'][$l] ?? $wild($l, 'male')) !== $wild($l, 'male'))); if (mt_rand(0, 1)) $use[] = $all[mt_rand(0, count($all) - 1)];
@@ -5297,39 +5323,45 @@ if ($runTests) {
             foreach ($birds as $m) foreach ($birds as $f) if ($m['sex'] === 'male' && $f['sex'] === 'female') {
                 $k = array_combine(array_keys($wants), array_map(fn($l) => $young($l, $m, $f), array_keys($wants)));
                 if (!array_filter($goals, fn($g) => array_filter(array_merge(...$k[$g['locus']]), fn($x) => array_intersect($x, $g['alleles'])))) continue;
-                $h = $e->evaluate($m, $f, true); if ($h['health']['canBreed'] && $h['validation']['allowed']) $rows[$m['id'] . $f['id']] = $k;
+                $h = $e->evaluate($m, $f, true); if ($h['health']['canBreed'] && $h['validation']['allowed']) { $rows[$m['id'] . $f['id']] = $k; $pairOf[$m['id'] . $f['id']] = [$m['id'], $f['id']]; }
             }
             $good = array_filter($rows, fn($a) => (bool)array_filter($rows, fn($b) => $either($a, $b))); $name = fn(array $r) => $r['male'] . $r['female'];
             $id = $name($p['pairs'][0]); $first = $rows[$id]; $second = isset($p['pairs'][1]) ? $rows[$name($p['pairs'][1])] : $first;
             if ($p['candidates'] !== count($rows)) $fail('候補の数');
             if ($good && !isset($good[$id])) $fail('相手の無い組を1組目にする');
             if (count($rows) > 1 && !$either($first, $second) && array_filter($rows, fn($b, $i) => $i !== $id && $either($first, $b), ARRAY_FILTER_USE_BOTH)) $fail('目標の出ない2組目');
-            if (count($p['pairs']) < min(3 - ($p['finalF'] > 0 ? 1 : 0), count($good ?: $rows))) $fail('組を省く');
+            if (empty($p['finalParents'][0]['bird']) && empty($p['finalParents'][1]['bird']) && count($p['pairs']) < min(3 - ($p['finalF'] > 0 ? 1 : 0), count($good ?: $rows))) $fail('組を省く');
             foreach ($p['pairs'] as $r) { $c = array_column($r['carries'], 'alleles', 'locus');
                 foreach ($wants as $l => $ws) { $kids = array_merge(...$rows[$name($r)][$l]); $has = fn($a) => count(array_filter($kids, fn($g) => in_array($a, $g, true)));
                     foreach ($c[$l] ?? [] as $a) if (!$has($a)) $fail('出ないアレルを残す');
                     if (empty($c[$l])) foreach (array_unique(array_intersect(...array_merge([$ws[0]], $ws))) as $a) if ($has($a) > 0 && $has($a) < count($kids)) $fail('要るアレルを挙げない'); } }
             if (empty($p['finalParents'])) continue;
-            [$so, $da] = $p['finalParents']; $at = [1 => $first, 2 => $second]; $can = $reach($at[$so['pair']], $at[$da['pair']]);
+            // 手持ちの個体は、その遺伝子型だけが生まれる「組」として数える
+            $solo = fn(array $b): array => array_combine(array_keys($wants), array_map(fn($l) => $b['sex'] === 'male' ? [[$key($bare($l, $b['genotype'][$l]))], []] : [[], [$key($bare($l, $b['genotype'][$l]))]], array_keys($wants)));
+            [$so, $da] = $p['finalParents']; $at = [1 => $first, 2 => $second]; $held = $so['bird'] ?? $da['bird'] ?? null;
+            if ($held !== null) { $n2++; $at['hand'] = $solo($birds[$held]); foreach ([&$so, &$da] as &$x) if (isset($x['bird'])) $x['pair'] = 'hand'; unset($x); if (in_array($held, [$p['pairs'][0]['male'], $p['pairs'][0]['female']], true)) $fail('親へ掛け戻す'); }
+            elseif ($p['finalStop'] !== null && array_filter($rows, fn($k, $i) => array_filter($birds, fn($b) => !in_array($b['id'], $pairOf[$i], true) && $either($k, $solo($b)) && !array_filter($birds, fn($c) => $c['inbreedingGen'] > 0)), ARRAY_FILTER_USE_BOTH)) $fail('手持ちへ掛ける道を見落とす');
+            $can = $reach($at[$so['pair']], $at[$da['pair']]);
             if (!$can && $reach($at[$da['pair']], $at[$so['pair']])) $fail('雄と雌が逆');
             if (($p['finalStop'] === 'later') === $can) $fail('later の言い方が違う');
             if ($can && ($p['finalStop'] === 'related') !== ($p['finalF'] >= $rules['inbreeding']['high'])) $fail('related の言い方が違う');
             $ends[$p['finalStop'] ?? 'ok']++;
             // 書いたとおりの子（息子・娘）だけを残す
-            $pick = function (array $x, int $i) use ($at): array { $c = array_column($x['carries'], 'alleles', 'locus'); $any = array_column($x['carries'], 'anyOf', 'locus'); $o = [];
-                foreach ($at[$x['pair']] as $l => $kids) $o[$l] = [$i => array_values(array_filter($kids[$i], fn($g) => !empty($any[$l]) ? (bool)array_intersect($c[$l], $g) : !array_diff($c[$l] ?? [], $g)))] + [[], []]; return $o; };
+            $pick = function (array $x, int $i) use ($at): array { $c = array_column($x['carries'], 'alleles', 'locus'); $any = array_column($x['carries'], 'anyOf', 'locus'); $one = array_column($x['carries'], 'single', 'locus'); $o = [];
+                foreach ($at[$x['pair']] as $l => $kids) $o[$l] = [$i => array_values(array_filter($kids[$i], fn($g) => !empty($any[$l]) ? (bool)array_intersect($c[$l], $g) : !array_diff($c[$l] ?? [], $g) && (empty($one[$l]) || count(array_intersect($g, $c[$l])) === 1)))] + [[], []]; return $o; };
             $A = $pick($so, 0); $B = $pick($da, 1);
             if (array_filter($A, fn($x) => !$x[0]) || array_filter($B, fn($x) => !$x[1])) $fail('生まれない子を残せと書く'); elseif ($can && !$reach($A, $B)) $fail('書いたとおりに残すと目標が出ない');
             // 最後の組の健康: 残すと書いたアレルか、残す性別のどの子も持つアレルの系統だけを数える
-            $side = function (array $x, int $i) use ($at, $rules, $get, $o, $p) { $own = []; $c = array_column($x['carries'], 'alleles', 'locus');
-                foreach ($rules['lineages'] as $line => $rule) { $own[$line] = false; foreach ($rule['genes'] as $l => $al) { $kids = $at[$x['pair']][$l][$i] ?? []; if (array_intersect($c[$l] ?? [], $al) || ($kids && !array_filter($kids, fn($g) => !array_intersect($g, $al)))) $own[$line] = true; } }
+            $born = function ($pair, string $l) use ($p, $birds, $young) { $r = $p['pairs'][$pair - 1]; return $young($l, $birds[$r['male']], $birds[$r['female']]); };   // 目標の羽色に出ない座位（INO に隠れるファロー）も
+            $side = function (array $x, int $i) use ($born, $rules, $get, $o, $p) { if (isset($x['bird'])) return array_column(array_merge($get($o, 'males'), $get($o, 'females')), 'traits', 'id')[$x['bird']]; $own = []; $c = array_column($x['carries'], 'alleles', 'locus');
+                foreach ($rules['lineages'] as $line => $rule) { $own[$line] = false; foreach ($rule['genes'] as $l => $al) { $kids = $born($x['pair'], $l)[$i]; if (array_intersect($c[$l] ?? [], $al) || ($kids && !array_filter($kids, fn($g) => !array_intersect($g, $al)))) $own[$line] = true; } }
                 $r = $p['pairs'][$x['pair'] - 1]; [$m] = array_values(array_filter($get($o, 'males'), fn($b) => $b['id'] === $r['male'])); [$d] = array_values(array_filter($get($o, 'females'), fn($b) => $b['id'] === $r['female']));
                 return ['gen' => 0, 'lineages' => $own, 'runs' => PairEvaluator::childRuns($m['traits'], $d['traits'], $own), 'parblue' => $m['traits']['parblue'], 'doubleFactor' => false, 'splits' => 0]; };
             $health = PairEvaluator::judge($side($so, 0), $side($da, 1), $p['finalF']); $healthy[(int)$health['canBreed']]++;
             if ([$health['canBreed'], $health['riskLevel']] !== [$p['finalHealth']['canBreed'], $p['finalHealth']['riskLevel']]) $fail('最後の組の健康の評価が違う');
         }
         return $bad(["計画 {$n} 件が、全部の組を数えた答えと合う: " . json_encode(array_map(fn($x) => [count($x), $x[0]], $ng), JSON_UNESCAPED_UNICODE) => !$ng,
-            "場面がそろっている: {$n} " . json_encode([$ends, $healthy]) => $n >= 200 && min($ends) >= 10 && min($healthy) >= 5]);
+            "場面がそろっている: {$n} " . json_encode([$ends, $healthy, $n2]) => $n >= 200 && $n2 >= 10 && min($ends) >= 10 && min($healthy) >= 5]);
     });
     $reg('Linkage phase: mates that are unknown or read two ways, counted by hand', function () use ($bad) {
         $calc = new GeneticsCalculator(); $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;

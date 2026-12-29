@@ -522,7 +522,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
   {
     const P = ctx.$P, B = ctx.$B, G = ctx.$G, seen = {}, keepAll = B.getAllBirds;
     const draw = n => { rnd(1); return (seed >> 12) % n; };   // 下位のビットは周期が短いので、上位を使う
-    let plans = 0, warned = 0;
+    let plans = 0, warned = 0, handed = 0;
     for (let round = 0; round < 40; round++) {
       db = {};
       const N = 14, par = [], A = [];
@@ -552,6 +552,9 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
       // 1組目は、近交係数が最も低い同率の組（6つまで）のうち、2組目との血縁を最も薄くできるもの（登録の順では決めない）
       const ties = open.filter(x => A[x.m][x.f] === A[open[0].m][open[0].f]).slice(0, 6), best = Math.min(...ties.map(x => Math.min(...rest(x))));
       const first = ties.find(x => Math.min(...rest(x)) === best), second = open.find(x => x !== first && expected(first, x) === best);
+      // 子どうしでは近すぎるなら、その子を手持ちのもう1羽のアクアの雌に掛ける組のうち、血縁の最も薄いもの
+      const hands = best < high ? [] : open.flatMap(x => [N - 3, N - 1].filter(y => y !== x.f).map(y => ({ x, y, k: (A[x.m][y] + A[x.f][y]) / 4 }))).filter(h => h.k < high).sort((p, q) => p.k - q.k);
+      if (hands.length) { handed++; check(name(hands[0].x) === `${mid[0].male.name} × ${mid[0].female.name}` && final.female.name === 'n' + hands[0].y && near(final.inbreedingCoef, hands[0].k) && !note, `計画 ${round}: 子を手持ちへ掛ける組 ${mid[0].male.name} × ${mid[0].female.name} の子 × ${final.female.name}、F ${final.inbreedingCoef}（期待 ${name(hands[0].x)}・n${hands[0].y}、${hands[0].k}）`); continue; }
       check(`${mid[0].male.name} × ${mid[0].female.name}` === name(first) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
         `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(first)}・${name(second)}、${best}）`);
       const n2 = (first.m === second.m) + (first.f === second.f);
@@ -566,7 +569,7 @@ const wildHen = { sex: 'female', genotype: { parblue: ctx.$G.wildGenotype('parbl
     const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0].inbreedingCoef;
     check(near(lone, 0.25) && half === null, `計画の近交係数: 組が1つの計画 ${lone}（0.25）、片方を外から導入する計画 ${half}（出さない）`);
     B.getAllBirds = keepAll;
-    check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10, `計画の近交係数: 照合の対象が足りない（組 ${plans}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
+    check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10 && handed >= 2, `計画の近交係数: 照合の対象が足りない（組 ${plans}、手持ちへ掛ける ${handed}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
   }
   // (f) 途中の個体が空欄の血統: 分かる祖先だけを書いた2羽の F は、空欄に仮の個体を置いた血統と一致する。曾祖父母だけでもつながる
   {

@@ -424,7 +424,7 @@ hm-odd-colour	C3	bash scripts/browser-test --flow '記録を黙って失わな�
 hm-ancestor-sex	C23	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	 && b.sex !== other]	]	性別の合わない同じ名前の個体に結ぶ
 hm-calc-unrecorded	C10	bash scripts/browser-test --flow '記録を黙って失わない'	app.js	const blank = PairJudge.kinshipNotes(pair, sire, dam)	const blank = []	父母の記録が無いことを言わない
 hm-high-first	C25	bash scripts/browser-test --flow '記録を黙って失わない'	guardian.js	warnings.find(w => w.severity === 'high').message	warnings[0].message	高リスクの見出しに
-hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できない'	index.php	offspringNotes($noted[$o['sex'] . '|'	offspringNotes($noted['x' . $o['sex'] . '|'	CSV に出ない
+hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できない'	index.php	offspringNotes($noted[$at] ?? $o	offspringNotes(['twin' => null] + $o	CSV に出ない
 hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	if (!assumed && !ifUnknown.length)	if (!assumed)	リスクが低いと言う
 hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if (($l['caveat'] ?? null) === 'ino_cinnamon'): ?>	if (false): ?>	INO のシナモンの見分けにくさ
 hm-phase-kin-chicks	C6	bash scripts/browser-test --flow '相は、いまの'	birds.js	...(young.get(n) || [])]	]	相の答えが変わらない
@@ -440,3 +440,13 @@ hm-half-recorded	C25	bash scripts/browser-test --flow '血縁の記録の抜け�
 hm-brood-silent	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	if (loci.length) out.push('⛔ '	if (false) out.push('⛔ '	きょうだいどうしの矛盾を言わない
 hm-map-registered-name	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	family.js	const same = ancestorMatches(bird.name, position);	const same = [];	Timeout|家系図に書いた名前が
 hm-map-deleted-kin	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	family.js	(record(map[k].dbId) || map[k]).pedigree	record(map[k].dbId)?.pedigree	家系図の全兄妹が血縁なし
+hm-plan-hand	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	if (from?.bird) return byNumber.get(from.bird);	if (from?.bird) return null;	子を手持ちの鳥に掛ければ|TypeError|NG 
+hm-plan-hidden-note	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	.filter(c => c.hidden);	.filter(c => false);	見た目で選べない子を
+hm-plan-sex-share	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	(p.sexPercent ? `	(false ? `	性別ごとに出さない
+hm-plan-run-limit	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	answer.limited === answer.blocked ?	false ?	続けがけの上限で外れたのに
+hm-plan-need	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	said.suggestion + ' ' + need	said.suggestion	どの遺伝子の鳥
+hm-plan-carrier	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	(answer.finalHealth?.carriers || [])	[]	隠れたファロー
+hm-plan-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	planner.js	if (multiGenPlan.mixed)	if (false)	見た目で見分けられない目標
+hm-pf-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	index.php	if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::COLOR_DEFINITIONS[$targetKey]['genotype'] ?? [])):	if ($mixed = []):	育成経路の見分けられない目標
+hm-calc-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	genetics.php	if ($mixed = AgapornisLoci::eumelaninCombination($genotype)) $rows[$key]['mixed'] = $mixed;		配合結果の見分けられない色
+hm-csv-note	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	index.php	(isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))	''	注記を省いた行が黙って

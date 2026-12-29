@@ -4,7 +4,7 @@
 英語の色名に、ALBS 名を添えない	5abe9dbf6443	php-test: BirdRecord: old records, imported files	php-test: Colour names: every look of the basic palette has its own colour, and an English name shows the ALBS name
 見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する	570465a4b07d	php-test: Chicks that look alike: the record drafted from a result says "unknown" for dark and violet
 続けがけの世代数を、親に手で書いた世代数から数えない	1443c6cdd8b2	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too	php-test: PairEvaluator: runs that cross a generation boundary, and loci nobody recorded
-健康の規則で外した組の数を、繁殖計画で言わない	31d7693fd00f	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too
+健康の規則で外した組の数を、繁殖計画で言わない	a3a9aa7415c1	php-test: BreedingPlan: the steps lead to the target, and the last pairing is judged too
 計画の比較で、確率の低い目標の最善の経路を捨てる	606657ac6b3b	php-test: Coverage gaps of generated mutants (breeding plans and tables): steps, warnings, linkage needs and availability for every colour; evaluated chains against hand calculation	php-test: PathFinder: plans are reproduced with the calculator	php-test: PathFinder: the last pairing says what the steps leave out	ref-check: 10. 計画の比較で、どの目標にも目標が生まれる最善の経路がある
 入力欄の野生型を、血統書と違う記号で書く	f9550318a33b	php-test: Notation: the form choices use the symbols of the pedigree certificate
 性別不明の登録に、伴性の座位の相と染色体を書く	d5ed2eaf0d2f	php-test: Registration: a bird of unknown sex gets no Z haplotypes, and keeps the autosomal phase

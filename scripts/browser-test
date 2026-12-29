@@ -581,6 +581,23 @@ const base = process.env.BASE, ng = [];
       const gone = await p.evaluate(async ([a, b]) => { FamilyMap.data = FamilyMap.emptyFamily(); FamilyMap.data.sire = BirdDB.mapBird(BirdDB.getBird(a)); FamilyMap.data.dam = BirdDB.mapBird(BirdDB.getBird(b)); BirdDB.deleteBird(a); FamilyMap.renderUI(); await new Promise(r => setTimeout(r, 1200)); return document.getElementById('inbreedingWarning').innerText; }, ['imp1', d]);
       must(/25\.00%/.test(gone), '子のいない個体を登録から消すと、家系図の全兄妹が血縁なしになる: ' + gone);
     },
+    '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥': async p => {
+      const kin = ([s, d]) => ({ pedigree: { sire: s, dam: d } });
+      const plan = async (target, birds) => { await p.evaluate(list => { BirdDB.clear(); list.forEach(([name, sex, g, more = {}]) => BirdDB.addBird({ name, sex, ...more, genotype: { ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, GenoData.wildGenotype(l, sex)])), [GenoData.data().recordUnknownLoci]: [], ...g } })); }, birds);
+        await at(p, 'planner'); await p.evaluate(v => { document.getElementById('plannerTarget').value = v; return runPlanner(); }, target); return p.innerText('#plannerResult'); };
+      let text = await plan('opaline_green', [['野生雄', 'male', {}], ['発現雌', 'female', { opaline: 'opW' }], ['野生雌', 'female', {}]]), last = await p.locator('#plannerResult .generation-card').last().innerText();
+      must(/野生雌/.test(last) && /0\.00%/.test(last) && !/血縁の?無い|血縁のない/.test(last), '子を手持ちの鳥に掛ければ出るのに、その組を言わない: ' + last); must(/♂ 100\.0% \/ ♀ 0\.0%/.test(text), '息子だけが受け継ぐ割合を、性別ごとに出さない: ' + text);
+      must(!await p.locator('#planHidden').count(), '全部の息子が持つのに、見た目で選べないと言う');
+      text = await plan('aqua_dark', [['隠れ', 'male', { parblue: '+aq' }], ['濃い', 'female', { dark: 'Dd' }]]); must(/PARBLUE|パーブルー/i.test(await p.innerText('#planHidden').catch(() => '')) && /1因子|D/.test(text), '見た目で選べない子を、断りなしに選ばせる: ' + text);
+      text = await plan('aqua', [['兄', 'male', { parblue: '+aq' }, kin(['甲', '乙'])], ['妹', 'female', { parblue: '+aq' }, kin(['甲', '乙'])]]); must(/目標の遺伝子（.*aq.*）を持つ、血縁の無い個体/.test(text), 'どの遺伝子の鳥を迎えるかを言わない: ' + text);
+      text = await plan('orangefaced_lutino', [['上限雄', 'male', { ino: 'inoino' }, { inbreedingGen: 2 }], ['上限雌', 'female', { ino: 'inoW', orangeface: '+of' }, { inbreedingGen: 2 }]]); must(/上限に達しています/.test(text) && !/目標の遺伝子（/.test(text), '続けがけの上限で外れたのに、同じ遺伝子の鳥を迎えろと言う: ' + text);
+      const fal = { fallow_pale: '+flp' }, g1 = { inbreedingGen: 1 }; text = await plan('orangefaced_lutino', [['a', 'male', { ino: '+ino', ...fal }, g1], ['b', 'male', { ino: '+ino', ...fal }, g1], ['c', 'female', { orangeface: '+of', ...fal }, g1], ['d', 'female', { orangeface: '+of', ...fal }, g1]]); must(/ファロー を持っていると、最後の組は/.test(text), '隠れたファローで最後の組が禁止になることを言わない: ' + text);
+      text = await plan('pied_dom_cinnamon_green', [['e', 'male', { pied_dom: 'Pi+', cinnamon: 'cincin' }], ['f', 'female', {}]]); must(await p.locator('#planMixed').count() === 1, '見た目で見分けられない目標に、断りが無い');
+      await p.goto(p.url().split('?')[0] + '?action=pathfind&lang=ja&target=pied_dom_cinnamon_green'); await ready(p); must(await p.locator('#pf-mixed').count() === 1, '育成経路の見分けられない目標に、断りが無い');
+      const root = p.url().split('?')[0]; await p.goto(root + '?action=calculate&lang=ja&f_mode=genotype&m_mode=genotype&f_cinnamon=cincin&f_pidom=Pi%2B&m_cinnamon=%2BW&m_pidom=%2B%2B'); await ready(p); must(await p.locator('.calc-mixed').count() === 1, '配合結果の見分けられない色に、断りが無い（または、ほかの行にも出る）');
+      // 画面の表に出ない羽色の行は、注記を空にせず、省いたと書く
+      const csv = (await (await p.request.get(root + '?action=calculate_csv&lang=ja&f_mode=genotype&m_mode=genotype&f_parblue=%2Baq&m_parblue=%2Baq&f_dark=Dd&m_dark=Dd&f_vio=Vv&m_vio=Vv&f_flp=%2Bflp&m_flp=%2Bflp&f_flb=%2Bflb&m_flb=%2Bflb&f_pidom=Pi%2B&m_pidom=Pi%2B&f_pirec=%2Bpi&m_pirec=%2Bpi&f_dil=%2Bdil&m_dil=%2Bdil&f_ed=Ed%2B&m_ed=Ed%2B&f_of=%2Bof&m_of=%2Bof&f_ph=%2Bph&m_ph=%2Bph&f_ino=%2Bino&f_opaline=%2Bop&f_cinnamon=%2Bcin&m_ino=%2BW&m_opaline=%2BW&m_cinnamon=%2BW')).text()).split('\n').filter(l => /^(Male|Female),/.test(l)); must(csv.length > 30000 && csv.filter(l => l.endsWith(',')).length === 0 && csv.at(-1).includes('この行の注記は省きました') && !csv[0].includes('省きました'), '全件 CSV の、注記を省いた行が黙っている: ' + csv.length + ' ' + csv.at(-1));
+    },
     '相は、いまの親子の記録から求める': async p => {
       const linked = (sire, dam) => ({ ...(sire ? { sire: { id: sire } } : {}), ...(dam ? { dam: { id: dam } } : {}), pedigree: { sire: sire || null, dam: dam || null } }), add = (...a) => registerWith(p, ...a);
       const both = { dark: 'Dd', parblue: '+aq' }, father = await add('父', 'male', 'darkgreen', both), mother = await add('母', 'female', 'aqua');

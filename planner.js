@@ -47,8 +47,11 @@ const BreedingPlanner = {
         const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = PairJudge.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !['male', 'female'].includes(b.sex)).length;
         const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) }), 60000) : { success: true, error: 'no_birds' };
         if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
-        if (answer.error) return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away, unsexed };
+        if (answer.error && answer.error !== 'no_ethical_pairs') return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away, unsexed };
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
+        // 目標の遺伝子（導入する個体・残す子が持つもの）
+        const genes = (answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w)).join(', ') || this.getColorName(targetKey), need = uiText('plan_need_gene', { gene: genes });
+        if (answer.error === 'no_ethical_pairs') { const said = this._errorText(answer); return { ...said, suggestion: said.suggestion + ' ' + need, away, unsexed }; }
         const cautionsOf = h => [...h.blocks.map(b => '🚫 ' + b.message), ...[...h.warnings, ...h.risks].map(w => (w.severity === 'high' ? '⚠️ ' : '⚡ ') + w.message)];
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
@@ -69,7 +72,7 @@ const BreedingPlanner = {
         } else {
             // 2世代以上: 間の世代（第2世代）で残す子と、そのためのペア
             if (answer.relatedness) pairings.splice(2, 0, this._relatednessWarning(answer.relatedness));
-            if (!pairings.length && answer.blocked) pairings.push({ recommendation: '🚫 ' + uiText('bp_mid_blocked'), probability: 0 });
+            if (!pairings.length && answer.blocked) pairings.push({ recommendation: '🚫 ' + (answer.limited === answer.blocked ? uiText('bp_mid_blocked_run') : uiText('bp_mid_blocked') + ' ' + need), probability: 0 });
             const goals = this.generateIntermediateGoals(answer), label = goals.map(g => g.label).join(' + ');
             goals.filter(g => g.needsNewBlood).forEach(g => pairings.push({ recommendation: '🔴 ' + g.description + ' — ' + uiText('bp_need_new_bird'), probability: 0 }));
             goals.filter(g => g.needsRecord).forEach(g => pairings.push({ recommendation: '❓ ' + g.description, probability: 0 }));
@@ -77,21 +80,27 @@ const BreedingPlanner = {
             const offspring = uiText('bp_offspring_with_gene', { gene: label });
             // 最終の組は、雄・雌それぞれ、どの組の何を持つ子かを書く（シーグリーンの tq と aq は、別々の子に残す）
             const planned = (mark, at) => {
-                const from = answer.finalParents?.[at], gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
+                const from = answer.finalParents?.[at];
+                if (from?.bird) return byNumber.get(from.bird);   // 子を、手持ちの個体に掛ける
+                const gene = from ? from.carries.map(c => this._geneLabel(c)).join(' + ') : label;
                 return { name: `${from ? uiText(gene ? 'bp_chick_of_pair' : 'plan_any_chick', { n: from.pair, gene }) : offspring} ${mark}`, isPlanned: true, geneLabel: gene };
             };
             const last = answer.finalHealth && PairJudge._health(answer.finalHealth);
             // この組では終われないとき（まだ目標が出ない・計画で認める近交係数を越える）は、「最終世代」「この子を選べ」と言わない
-            const stop = answer.finalStop && uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: String(+(100 * (answer.finalF || 0)).toFixed(2)), limit: String(100 * this.INBREEDING_THRESHOLD) });
+            const stop = answer.finalStop && uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: String(+(100 * (answer.finalF || 0)).toFixed(2)), limit: String(100 * this.INBREEDING_THRESHOLD) }) + ' ' + (answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
             const allowed = !last || last.canBreed;
             plan.generations.push({
                 genNumber: 1, goal: answer.finalStop === 'later' ? goals.map(g => g.description).join(' / ') : goal, probability: null, later: answer.finalStop === 'later',
                 note: stop ? '' : uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
                 pairings: [{ male: planned('♂', 0), female: planned('♀', 1), probability: null, inbreedingCoef: answer.finalF, isEstimatedIC: true, unrecorded: answer.unrecorded, canBreed: allowed && answer.finalStop !== 'related',
                     recommendation: !allowed ? '🚫 ' + uiText('risk_critical') : stop ? (answer.finalStop === 'related' ? '🚫 ' : 'ℹ️ ') + stop : uiText('bp_select_offspring', { gene: label, gen: 2 }),
-                    cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), 'ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })] }]
+                    cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), ...(answer.finalHealth?.carriers || []).map(k => '⚠️ ' + uiText('plan_final_carrier', { gene: PairJudge.lineageName(k) })), ...(answer.siblingF === null ? [] : ['ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: String(+(100 * answer.siblingF).toFixed(2)) })])] }]
             });
         }
+        // 残す子が、見た目では選べない
+        const hidden = [...(answer.finalParents || []).flatMap(x => x.carries), ...(answer.oneGeneration || answer.finalParents ? [] : answer.pairs.flatMap(x => x.carries))].filter(c => c.hidden);
+        plan.hidden = [...new Set(hidden.map(c => this._geneLabel(c)))].join(', ');
+        plan.mixed = answer.mixed.map(l => this._locusName(l)).join(' + ');
         plan.familyMapData = this.convertToFamilyMapFormat(plan);
         return plan;
     },
@@ -130,7 +139,7 @@ const BreedingPlanner = {
 
     /** 間の世代の組に添える文（子に残せる遺伝子） */
     _carryText(male, female, p) {
-        return `${male.name} × ${female.name} → ${p.percent === null ? '' : p.percent + '% '}${p.carries.map(c => this._geneLabel(c)).join(' + ')}`;
+        return `${male.name} × ${female.name} → ${p.percent === null ? '' : p.percent + '% ' + (p.sexPercent ? `(♂ ${p.sexPercent[0]}% / ♀ ${p.sexPercent[1]}%) ` : '')}${p.carries.map(c => this._geneLabel(c)).join(' + ')}`;
     },
 
     /** 間の世代の2組の子どうしに血縁が残るときの知らせ */
@@ -148,7 +157,7 @@ const BreedingPlanner = {
 
     /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
     _geneLabel(m) {
-        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(m.anyOf ? ' / ' : ', ')})` : '');
+        return this._locusName(m.locus) + (m.alleles && m.alleles.length ? ` (${m.alleles.join(m.anyOf ? ' / ' : ', ')}${m.single ? ', ' + uiText('plan_one_factor') : ''})` : '');
     },
 
     /**
@@ -460,6 +469,8 @@ async function drawPlan() {
     }
 
     if (multiGenPlan.candidates > multiGenPlan.shown) html += `<p id="planMore" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_more', { n: multiGenPlan.candidates, k: multiGenPlan.shown }))}</p>`;
+    if (multiGenPlan.hidden) html += `<p id="planHidden" class="warning-box" style="font-size:.85rem;">❓ ${escapeHtml(uiText('plan_hidden_note', { gene: multiGenPlan.hidden }))}</p>`;
+    if (multiGenPlan.mixed) html += `<p id="planMixed" class="warning-box" style="font-size:.85rem;">⚠️ ${escapeHtml(uiText('calc_mixed', { loci: multiGenPlan.mixed }))}</p>`;
     if (multiGenPlan.away) html += `<p id="planAway" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_away', { n: multiGenPlan.away }))}</p>`;
     if (multiGenPlan.unsexed) html += `<p id="planUnsexed" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_unsexed', { n: multiGenPlan.unsexed }))}</p>`;
     if (multiGenPlan.unrecorded) html += `<p id="planUnrecorded" style="font-size:.85rem;color:var(--text-muted);">⚠️ ${escapeHtml(T.plan_unrecorded)}</p>`;
