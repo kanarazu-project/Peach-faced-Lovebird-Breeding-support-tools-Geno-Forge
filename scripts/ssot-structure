@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # SSOT 違反が書ける「口」を塞ぐ検査。値の食い違いを探すのではなく、写しを作れる構造そのものを数える。
 #   fact   … genetics.php の定数の外に書いた遺伝の事実（座位・アレル・遺伝子型・羽色のキー・0/0.5/1 以外の小数）
-#   clone  … 同じ字句の並びが2か所以上にあるコード（規則の写し。45 字句以上。個体の見本 ssot-data の中は除く）
+#   clone  … 同じ字句の並びが2か所以上にあるコード（規則の写し。45 字句以上。変数の名前・引用符の種類は、違っていても同じと数える。個体の見本 ssot-data の中は除く）
 #   state  … 画面側の、書き換わる状態（ファイル直下の let・var と、中身を足していく const の入れ物、オブジェクトに持つ空の入れ物、this や要素にあとから付ける値）
 #   store  … ブラウザの保存（localStorage・sessionStorage）に触れる場所。出入口は genodata.js の Disk だけ
 #   screen … 画面の欄・文字・開閉を、値の出どころとして読む場所
-#   layer  … JS のファイルどうしの、許した向き（下の ALLOWED）に無い使い方。新しい JS のファイルは、ALLOWED に載せるまで NG
 #   style  … 見た目の二重定義。style.css の、同じ条件・同じ選択子の2か所め、同じ性質の2度め、条件なしの規則より前にある条件つきの規則（負ける）、どこにも出てこない名前、index.php の <style>
-# fact・clone・layer・style は 0 個でなければ NG（残す理由は無い）。state・store・screen は、そこにしか無い事実（利用者の入力・開閉・待っている問い合わせ）だけを、
+# 依存の向きと、書き込み・判定の入口は scripts/ssot-doors が見る。
+# fact・clone・style は 0 個でなければ NG（残す理由は無い）。state・store・screen は、そこにしか無い事実（利用者の入力・開閉・待っている問い合わせ）だけを、
 # 理由つきで台帳 .claude/ssot-structure.tsv に1つずつ載せる。ほかから計算できるものは、理由があっても載せない。台帳は減らす方向にしか動かせない:
 #   理由の無い行は NG。
 #   台帳に無いもの・載っている数より多いものは NG（新しい写しは、書いた時点で止まる）。
@@ -39,15 +39,19 @@ TABLE = '.claude/ssot-structure.tsv'; SIZE = 45; shrink = '--shrink' in sys.argv
 found = collections.Counter(('fact', x) for x in json.load(open(sys.argv[1]))); where = {}
 planted = {k: found.pop(k) for k in [k for k in found if k[1].startswith('Probe::')]}
 if planted != {('fact', 'Probe:: dark'): 1, ('fact', 'Probe::planted dark'): 1, ('fact', 'Probe::planted 0.25'): 1}: print(f'NG   ssot-structure: 植えた事実を数えられない（検査が空振りしている）: {planted}'); sys.exit(1)
-JS = sorted(glob.glob('*.js')); CODE = ['genetics.php', 'index.php', 'infer.php'] + JS
-TOKEN = re.compile(r"/\*.*?\*/|//[^\n]*|\n|[^\S\n]+|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|\$?[A-Za-z_]\w*|\d[\w.]*|[^\s\w]", re.S)
+JS = sorted(glob.glob('*.js')); CODE = ['genetics.php', 'index.php', 'infer.php', 'readme.php'] + JS
+TOKEN = re.compile(r"/\*.*?\*/|//[^\n]*|\n|[^\S\n]+|`[^`$\\\n]*`|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|\$?[A-Za-z_]\w*|\d[\w.]*|[^\s\w]", re.S)
+WORDS = set('const let var function return if else for while of in new async await class try catch finally throw typeof null true false undefined this static break continue switch case default delete void document window console'.split())
 def tokens(path):
     text = re.sub(r'ssot-data:begin.*?ssot-data:end', lambda m: '*/' + '\n' * m.group().count('\n') + '/*', open(path, encoding='utf-8').read(), flags=re.S)
     out, line = [], 1
     for m in TOKEN.finditer(text):
         t = m.group()
-        if not (t.isspace() or t.startswith(('/*', '//'))): out.append(('$v' if t[0] == '$' and len(t) > 1 and t != '$this' else t, line))
-        line += t.count('\n')
+        if not (t.isspace() or t.startswith(('/*', '//'))):
+            if t[0] in '\'"' or t[0] == '`' and len(t) > 1: t = "'" + t[1:-1] + "'"
+            local = t[0] == '$' and len(t) > 1 and t != '$this' or path.endswith('.js') and re.match(r'[a-z]\w*$', t) and t not in WORDS and not (out and out[-1][0] in ('.', '?.')) and text[m.end():m.end() + 1] not in ('(', ':')
+            out.append(('$v' if local else t, line))
+        line += m.group().count('\n')
     return out
 at = collections.defaultdict(list); all_tokens = {}
 for p in CODE:
@@ -80,20 +84,6 @@ for p in JS + ['index.php']:
         for w in re.findall(r'\b(?:local|session)Storage\b', code): h = ('store', f'{p} {w}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
         for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset\.\w+|textContent|innerText|innerHTML)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
     for v, n in states.items(): found[('state', f'{p} {v}')] = 1; where[('state', f'{p} {v}')] = f'{p}:{n}'
-# 依存の向き: 使ってよい相手だけを書く（下の段は上の段を知らない）。土台 → 記録 → 判定・血統書 → 家系図・計画 → 画面
-ALLOWED = {'genodata.js': [], 'birds.js': ['genodata.js'], 'guardian.js': ['genodata.js', 'birds.js'], 'pedigree.js': ['genodata.js', 'birds.js'],
-           'family.js': ['genodata.js', 'birds.js', 'guardian.js', 'pedigree.js'], 'planner.js': ['genodata.js', 'birds.js', 'guardian.js'],
-           'app.js': ['genodata.js', 'birds.js', 'guardian.js', 'pedigree.js', 'family.js', 'planner.js']}
-bodies = {p: ' '.join(t if t[0] not in '\'"' else "''" for t, _ in tokens(p)) for p in JS}
-owner = {}
-for p in JS:
-    if p not in ALLOWED: print(f'NG   ssot-structure: {p} の依存の向きが決まっていない（ALLOWED に、使ってよい相手を書け）'); sys.exit(1)
-    for n in re.findall(r'^(?:async )?(?:const|let|var|function|class) (\w+)', open(p, encoding='utf-8').read(), re.M): owner[n] = p
-for p in JS:
-    for n, q in owner.items():
-        if q != p and q not in ALLOWED[p]:
-            c = len(re.findall(r'(?<![\w$])(?<!\. )' + n + r'\b(?! :)(?! \([\w ,]*\) \{)', bodies[p]))   # 同じ名前のメソッドの宣言は、呼び出しではない
-            if c: found[('layer', f'{p} → {q} {n}')] = c; where[('layer', f'{p} → {q} {n}')] = p
 # 見た目: 1つの選択子は、同じ条件の中では1か所にだけ書く
 css = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group().count('\n'), open('style.css', encoding='utf-8').read(), flags=re.S); rules = []; stack = ['']; start = 0
 for m in re.finditer(r'[{}]', css):
@@ -105,7 +95,8 @@ for m in re.finditer(r'[{}]', css):
 seen = set(); last = max([n for c, _, _, n in rules if not c], default=0)
 def style(what, n): h = ('style', what); found[h] += 1; where.setdefault(h, f'style.css:{n}')
 for cond, head, body, n in rules:
-    names = [re.sub(r'\s*([>+~])\s*', r'\1', x.strip()) for x in re.split(r',(?![^(]*\))', head)]; block = (cond, tuple(sorted(names)))
+    # :is(…)・:where(…) は中身に開き、クラスか id の前の要素名は落とす（書き方を替えて同じ要素を上書きしても、同じ選択子と数える）
+    names = [re.sub(r'(?<![\w.#-])[a-z]\w*(?=[.#])', '', re.sub(r'\s*([>+~])\s*', r'\1', re.sub(r':(?:is|where)\(([^(),]*)\)', r'\1', x.strip()))) for x in re.split(r',(?![^(]*\))', head)]; block = (cond, tuple(sorted(names)))
     if block in seen: style(f'{cond} {head} の2か所め'.strip(), n)
     seen.add(block)
     if cond and n < last: style(f'{cond} {head} が、条件なしの規則より前にある', n)
@@ -123,7 +114,7 @@ if '<style' in open('index.php', encoding='utf-8').read(): style('index.php の 
 if len(rules) < 300: print(f'NG   ssot-structure: style.css の規則を {len(rules)} 個しか読めない'); sys.exit(1)
 FIX = {'style': '直し方: 値は、その選択子の1か所だけを書き替える。幅などで変えるものは style.css の終わりの条件の中へ。使わない規則は消す', 'fact': '直し方: 値は AgapornisLoci の定数に置き、ここでは座位・アレルの表をたどるか、定数を名前で引く', 'clone': '直し方: 同じ処理を関数1つにして、両方から呼ぶ',
        'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: genodata.js の Disk を通す（保存する物の名前は SAVED に足す）',
-       'screen': '直し方: 画面へ出す前の値（記録・答え）を使う。入力欄は、送るときに1か所で読む', 'layer': '直し方: 下の段から上の段を呼ばない。結果を返すか、BirdDB.onChange のように知らせて、上の段が受け取る'}
+       'screen': '直し方: 画面へ出す前の値（記録・答え）を使う。入力欄は、送るときに1か所で読む'}
 why = {}   # いまの台帳の、残す理由
 def read(text, keep=False):
     rows = {}
@@ -154,7 +145,7 @@ low = {}
 for h in git('log', '--format=%H', '--', TABLE).stdout.split():
     past = git('show', f'{h}:{TABLE}')
     if past.returncode == 0:
-        c = sums(read(past.stdout)); low = {k: min(low.get(k, c[k]), c[k]) for k in ('fact', 'clone', 'state', 'store', 'screen', 'layer', 'style')}
+        c = sums(read(past.stdout)); low = {k: min(low.get(k, c[k]), c[k]) for k in ('fact', 'clone', 'state', 'store', 'screen', 'style')}
 if shrink:
     now = sums(found); up = [k for k in now if k in low and now[k] > low[k]]
     if not up: rows = dict(found); write(rows)
@@ -165,11 +156,11 @@ for k, n in sorted(found.items()):
 for k, n in sorted(rows.items()):
     if n > found.get(k, 0): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} は {n} 個だが、実物は {found.get(k, 0)} 個（減らしたら bash scripts/ssot-structure --shrink）')
 for k in sorted(rows):
-    if k[0] in ('fact', 'clone', 'layer', 'style'): ng.append(f'NG   ssot-structure: [{k[0]}] {k[1]} は、残す理由があっても載せられない。{FIX[k[0]]}')
+    if k[0] in ('fact', 'clone', 'style'): ng.append(f'NG   ssot-structure: [{k[0]}] {k[1]} は、残す理由があっても載せられない。{FIX[k[0]]}')
     elif not why.get(k): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} に、残す理由が無い（{where.get(k, "")}）。{FIX[k[0]]}。どの事実の、ただ1つの置き場所かを書けるものだけ、4列目に書いて残す')
 for kind, n in sums(rows).items():
     if kind in low and n > low[kind]: ng.append(f'NG   ssot-structure: 台帳の [{kind}] が {low[kind]} 個から {n} 個へ増えている。例外を足して通すことはできない')
 total = sums(rows)
 if ng: print('\n'.join(ng[:40])); print(f'NG   ssot-structure: {len(ng)} 件'); sys.exit(1)
-print('OK   ssot-structure: 事実・同じ並び・逆向きの依存・見た目の二重定義は 0。理由つきで残した、そこにしか無い事実は ' + '・'.join(f'{k} {total[k]}' for k in ('state', 'store', 'screen')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）')
+print('OK   ssot-structure: 事実・同じ並び・見た目の二重定義は 0。理由つきで残した、そこにしか無い事実は ' + '・'.join(f'{k} {total[k]}' for k in ('state', 'store', 'screen')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）')
 PY

@@ -17,7 +17,7 @@ Supports 14 loci with 396 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,298 lines)
+### File List (18 files, 30,494 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,288 | Genetics calculation engine (SSOT) |
-| style.css | 1,948 | All styles |
-| debug_test.php | 6,924 | Debug test suite |
-| index.php | 1,236 | Main UI + JS constant injection |
-| birds.js | 2,648 | Bird DB + 72 demo specimens |
+| genetics.php | 8,306 | Genetics calculation engine (SSOT) |
+| style.css | 2,086 | All styles |
+| debug_test.php | 6,942 | Debug test suite |
+| index.php | 1,102 | Main UI + JS constant injection |
+| birds.js | 2,641 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,583 | PathFinder i18n (11 languages) |
 | planner.js | 375 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,006 | README i18n (11 languages) |
-| family.js | 1,398 | Family tree UI + Auto Populate |
+| family.js | 1,399 | Family tree UI + Auto Populate |
 | lang_guardian.php | 842 | Guardian i18n (11 languages) |
-| app.js | 1,512 | Main application logic |
-| pedigree.js | 342 | Pedigree chart rendering |
+| app.js | 1,513 | Main application logic |
+| pedigree.js | 333 | Pedigree chart rendering |
 | guardian.js | 109 | Asks the server about a pair and words the answer |
-| readme.php | 379 | README page |
+| readme.php | 380 | README page |
 | infer.php | 231 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 106 | Base i18n (11 languages) |
-| genodata.js | 344 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 513 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -587,7 +587,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 218 (PHP 204 + JS 14) |
+| Total Tests | 219 (PHP 205 + JS 14) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
@@ -599,7 +599,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 The PHP count went down from 138 to 131 on 22 December 2026: seven entries, among them "Parent-child F coefficient (25%)" and the other inbreeding coefficients, were written as passed without calculating anything. The inbreeding coefficients themselves are checked by `scripts/js-check` (textbook values and random pedigrees) and by the JS tests. Three more PHP tests passed on any answer or on an exception and now have a fixed expectation, and a rule in `.claude/rule-lint.tsv` refuses a test that is written as passed.
 
-Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check (`scripts/route-check`), the rule table (`scripts/rule-lint`), the PHP tests (`scripts/php-test`), the pedigree PHP/JS match check (`scripts/pedigree-check`), the independent reference check (`scripts/ref-check`, below), the SSOT literal check (`scripts/ssot-literal-check`), the SSOT structure check (`scripts/ssot-structure`: counts the places where a copy of a fact can live — genetic facts outside the constants of `genetics.php`, repeated code, mutable JS state, direct storage writes, values read back from the screen, and JS files used against the allowed direction; a new one fails, and the list in `.claude/ssot-structure.tsv` can only shrink), the SSOT shift check (`scripts/ssot-shift`: changes the four recombination rates in a scratch copy, in `genetics.php` and in the independent reference, and fails if any calculation or any text keeps the old value), the JS/PHP match check (`scripts/js-check`), the core-contract check (`scripts/contract-check`: every promise in `docs/core-contract.md` names at least one check, and every named check exists), the rule ledger (`scripts/rule-ledger`: every section of the documents that carry rules — `CLAUDE.md`, the Skills and `docs/ssot.md` — is listed in `.claude/rule-ledger.tsv` with how it is kept, either named checks or a stated reason why it is left to judgment, and with a fingerprint of its text, so a section that is added or edited fails until the ledger is reviewed), the harness mutation (`scripts/harness-mutation`: breaks each harness promise on purpose in a scratch copy — a rule with no matching file, a genotype string outside `genetics.php`, a wrong README number, an unregistered Skill or doc, a check unwired from `agent-check`, … — and fails unless the named check catches it), the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `HEALTH_RULES`; the commercial-use wording is the same everywhere; it also checks that this list and the one in `CLAUDE.md` name exactly the checks `scripts/agent-check` runs), the browser test (`scripts/browser-test`), the randomised UI test (`scripts/ui-fuzz`, above), the mutation test on the key rules (`scripts/mutation-test --targets`, below) and the ledger of generated mutants (`scripts/auto-mutation --list`, below). The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
+Run tests via browser: `debug_test.php?run_tests=1` (PHP and JS tests), or on the command line: `bash scripts/agent-check`. It runs the Skill routing check (`scripts/route-check`), the rule table (`scripts/rule-lint`), the PHP tests (`scripts/php-test`), the pedigree PHP/JS match check (`scripts/pedigree-check`), the independent reference check (`scripts/ref-check`, below), the SSOT literal check (`scripts/ssot-literal-check`), the SSOT structure check (`scripts/ssot-structure`: counts the places where a copy of a fact can live — genetic facts outside the constants of `genetics.php`, repeated code, mutable JS state, direct storage writes, and values read back from the screen; a new one fails, and the list in `.claude/ssot-structure.tsv` can only shrink), the SSOT door check (`scripts/ssot-doors`: `.claude/ssot-doors.tsv` lists the only places that may write to storage, ask the server, read the injected tables, or use another file or class; code that goes around a door fails, unused permissions fail, and every failure says how to fix it), the SSOT shift check (`scripts/ssot-shift`: changes the four recombination rates in a scratch copy, in `genetics.php` and in the independent reference, and fails if any calculation or any text keeps the old value), the JS/PHP match check (`scripts/js-check`), the core-contract check (`scripts/contract-check`: every promise in `docs/core-contract.md` names at least one check, and every named check exists), the rule ledger (`scripts/rule-ledger`: every section of the documents that carry rules — `CLAUDE.md`, the Skills and `docs/ssot.md` — is listed in `.claude/rule-ledger.tsv` with how it is kept, either named checks or a stated reason why it is left to judgment, and with a fingerprint of its text, so a section that is added or edited fails until the ledger is reviewed), the harness mutation (`scripts/harness-mutation`: breaks each harness promise on purpose in a scratch copy — a rule with no matching file, a genotype string outside `genetics.php`, a wrong README number, an unregistered Skill or doc, a check unwired from `agent-check`, … — and fails unless the named check catches it), the README number check (`scripts/doc-check`: file line counts, colour and locus counts, ALBS/AOC counts, PHP test count, codebase size, and the dictionaries — in-app README and UI: every language has exactly the keys, placeholders and HTML tags of the English version, and every key the code uses exists; generation limits quoted in the text match `HEALTH_RULES`; the commercial-use wording is the same everywhere; it also checks that this list and the one in `CLAUDE.md` name exactly the checks `scripts/agent-check` runs), the browser test (`scripts/browser-test`), the randomised UI test (`scripts/ui-fuzz`, above), the mutation test on the key rules (`scripts/mutation-test --targets`, below) and the ledger of generated mutants (`scripts/auto-mutation --list`, below). The browser test needs Playwright with Chromium; without it, it prints `SKIP` locally. CI installs them and sets `BROWSER_TEST_REQUIRED=1`, so a missing browser fails there.
 
 **Independent reference check (`scripts/ref-check`).** A second calculation, written in Python inside the script, that uses no function of `genetics.php`. It is built from definitions only: meiosis with the gamete classes fixed by the published rates (3% / 30% / 33% / 14%), Mendelian segregation, ZW sex determination, and Bayes' theorem by brute-force enumeration of the pedigree. `scripts/ref-dump.php` only passes inputs to the production code and returns its results.
 

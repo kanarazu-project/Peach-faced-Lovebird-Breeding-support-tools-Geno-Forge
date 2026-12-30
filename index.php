@@ -132,10 +132,10 @@ function colourOptions(bool $ja, string $selected = ''): string {
 }
 
 /** 計算結果の上に出す知らせの箱（id・見出し・色・文の一覧）。文が無ければ出さない */
-function calcNotice(string $id, string $title, string $colour, string $titleColour, array $lines): string {
+function calcNotice(string $id, string $title, string $kind, array $lines): string {
     if (!$lines) return '';
-    return '<div class="warning-box" id="' . $id . '" style="margin-top:1rem;padding:.75rem;background:' . $colour . '26;border-left:4px solid ' . $colour . ';border-radius:4px;">'
-        . '<div style="font-weight:bold;color:' . $titleColour . ';margin-bottom:.5rem;">' . htmlspecialchars($title) . '</div>'
+    return '<div class="warning-box ' . $kind . '" id="' . $id . '" style="margin-top:1rem;padding:.75rem;border-radius:4px;">'
+        . '<div class="notice-title">' . htmlspecialchars($title) . '</div>'
         . '<ul style="margin:0;padding-left:1.5rem;font-size:.9rem;"><li>' . implode('</li><li>', array_map('htmlspecialchars', $lines)) . '</li></ul></div>';
 }
 
@@ -289,140 +289,6 @@ if ($action === 'calculate') {
     </script>
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
     <script>
-    /**
-     * 確認・入力・選択の窓の共通部分（ブラウザの confirm() / prompt() の置き換え）。
-     * 文は文字として入れる（個体の名前などの記号を HTML として読まない）。Esc・外側のクリックで取り消し、閉じたら元の場所へフォーカスを戻す
-     * @param setup 窓の中身を組み立てて、最初にフォーカスを当てる要素を返す
-     */
-    function openDialog(message, cls, bodyHtml, buttonsHtml, cancelled, setup) {
-        return new Promise((resolve) => {
-            document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.());
-            const opener = document.activeElement, openerKey = typeof focusKey === 'function' ? focusKey(opener) : null;
-            const overlay = document.createElement('div');
-            overlay.className = 'custom-confirm-overlay';
-            overlay.innerHTML = `<div class="custom-confirm-modal ${cls}" role="dialog" aria-modal="true">
-                <div class="custom-confirm-message"></div>${bodyHtml}
-                <div class="custom-confirm-buttons"><button type="button" class="btn-confirm-cancel">${T.cancel}</button>${buttonsHtml}</div>
-            </div>`;
-            const text = overlay.querySelector('.custom-confirm-message');
-            text.textContent = message;
-            overlay.firstElementChild.setAttribute('aria-label', message);
-            const finish = (result) => {
-                document.removeEventListener('keydown', onEscape);
-                overlay.remove();
-                if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-                resolve(result);
-                // 答えのあとに一覧や家系図が描き直されて、元のボタンが無くなったとき
-                setTimeout(() => { if (document.activeElement === document.body && typeof restoreFocus === 'function') restoreFocus(opener, openerKey); }, 0);
-            };
-            const onEscape = (e) => { if (e.key === 'Escape' && !e.isComposing) finish(cancelled); };
-            overlay.dismiss = () => finish(cancelled);
-            overlay.querySelector('.btn-confirm-cancel').addEventListener('click', () => finish(cancelled));
-            overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(cancelled); });
-            // 開くボタンのダブルクリックの2回目が、窓の「OK」に当たって確認を飛ばさないように
-            const openedAt = performance.now();
-            overlay.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - openedAt < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
-            // Enter・Space の押しっぱなしと2度押しも同じ（文字を打つ欄の中は、押しっぱなしだけを止める）
-            overlay.addEventListener('keydown', (e) => {
-                const typing = e.target.matches('input, textarea');
-                if ((e.key === 'Enter' || (e.key === ' ' && !typing)) && (e.repeat || (!typing && performance.now() - openedAt < 600))) { e.stopPropagation(); e.preventDefault(); }
-            }, true);
-            document.addEventListener('keydown', onEscape);
-            document.body.appendChild(overlay);
-            setup(overlay, finish).focus({ preventScroll: true });   // 長い文でも先頭（どの個体のことか）から見せる
-        });
-    }
-
-    const DIALOG_OK = () => `<button type="button" class="btn-confirm-ok">${T.ok}</button>`;
-
-    /** はい・いいえを聞く。結果は true / false */
-    function customConfirm(message) {
-        return openDialog(message, '', '', DIALOG_OK(), false, (overlay, finish) => {
-            const ok = overlay.querySelector('.btn-confirm-ok');
-            ok.addEventListener('click', () => finish(true));
-            return ok;
-        });
-    }
-
-    /**
-     * 長い計算を待つ間、砂時計の窓を出す（すぐ終わる計算では出さない）。経過した秒を見せ、キャンセル・Esc・「戻る」でやめられる。
-     * 結果は job の答え。やめたら Error('cancelled')。サーバーの計算は止まらないが、答えは使わない
-     */
-    async function withHourglass(job) {
-        const since = performance.now(), seconds = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'unit', unit: 'second', unitDisplay: 'long' });
-        let close = null, clock = 0, wait = 0;
-        const cancel = new Promise((_, stop) => {
-            wait = setTimeout(() => {
-                if (document.querySelector('.custom-confirm-overlay')) return;
-                openDialog(T.calculating, 'calc-dialog', `<div class="calc-glass" aria-hidden="true">⏳</div><div class="calc-time" aria-hidden="true"></div><div class="calc-hint">${T.calc_wait}</div>`, '', 'cancelled', (overlay, finish) => {
-                    close = () => finish('done');
-                    const show = () => { overlay.querySelector('.calc-time').textContent = seconds.format(Math.floor((performance.now() - since) / 1000)); };
-                    show(); clock = setInterval(show, 1000);
-                    // 窓の外に触れただけでは、計算をやめない
-                    overlay.addEventListener('click', e => { if (e.target === overlay) e.stopImmediatePropagation(); }, true);
-                    // 押しっぱなしの Enter がキャンセルに当たらないよう、フォーカスは窓そのものに置く
-                    return Object.assign(overlay.firstElementChild, { tabIndex: -1 });
-                }).then(how => { if (how === 'cancelled') stop(new Error(how)); });
-            }, 300);
-        });
-        try { return await Promise.race([job, cancel]); }
-        finally { clearTimeout(wait); clearInterval(clock); close?.(); }
-    }
-
-    /** 1行の文字を聞く。結果は入力した文字か、取り消しなら null */
-    function customPrompt(message, defaultValue = '') {
-        return openDialog(message, 'custom-prompt-modal', '<input type="text" class="custom-prompt-input">', DIALOG_OK(), null, (overlay, finish) => {
-            const input = overlay.querySelector('.custom-prompt-input');
-            input.value = defaultValue;
-            input.setAttribute('aria-label', message);
-            overlay.querySelector('.btn-confirm-ok').addEventListener('click', () => finish(input.value));
-            // 日本語などの変換を確定する Enter では閉じない
-            input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(input.value); } });
-            input.select();
-            return input;
-        });
-    }
-
-    /** 一覧から1つ選ぶ。結果は番号（0 から）か、取り消しなら null。多ければ絞り込みの欄を出す。removable なら、各行の 🗑 で { remove: 番号 } */
-    function customSelect(message, options, removable = false) {
-        const many = options.length > 12;
-        return openDialog(message, 'custom-select-modal', (many ? '<input type="search" class="custom-prompt-input">' : '') + '<div class="custom-select-options"></div>', '', null, (overlay, finish) => {
-            const list = overlay.querySelector('.custom-select-options');
-            options.forEach((opt, i) => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'custom-select-option';
-                button.textContent = `${i + 1}. ${opt.label || opt}`;
-                button.addEventListener('click', () => finish(i));
-                const row = document.createElement('div');
-                row.className = 'custom-select-row';
-                row.appendChild(button);
-                if (removable) {
-                    const del = document.createElement('button');
-                    del.type = 'button'; del.className = 'btn btn-small btn-outline'; del.textContent = '🗑';
-                    del.title = T.delete; del.setAttribute('aria-label', `${T.delete}: ${opt.label || opt}`);
-                    del.addEventListener('click', () => finish({ remove: i }));
-                    row.appendChild(del);
-                }
-                list.appendChild(row);
-            });
-            const search = overlay.querySelector('input[type="search"]');
-            if (search) {
-                const none = Object.assign(document.createElement('p'), { className: 'custom-select-none', textContent: T.no_match, hidden: true });
-                none.setAttribute('role', 'status'); list.after(none);
-                search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
-                search.addEventListener('input', () => {
-                    const q = BirdDB.nameKey(search.value);
-                    [...list.children].forEach((row, i) => { row.hidden = !!q && !BirdDB.nameKey(options[i].label || options[i]).includes(q); });
-                    none.hidden = [...list.children].some(row => !row.hidden);
-                });
-                return search;
-            }
-            return list.querySelector('button') || overlay.querySelector('.btn-confirm-cancel');
-        });
-    }
-    </script>
-    <script>
     // v6.8修正: T辞書を先に定義（customConfirm等で使用）
     const LANG = '<?= $lang ?>';
     const T = <?= json_encode(getLangDict()) ?>;
@@ -465,7 +331,7 @@ if ($action === 'calculate') {
     <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + $_GET)) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
     <?php endforeach; ?>
 </div>
-                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#4fc3f7;font-size:.75rem;text-decoration:none;">Github</a><br><a href="readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:#a5b0bb;font-size:.7rem;text-decoration:none;">README</a></span>
+                        <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:var(--blue13);font-size:.75rem;text-decoration:none;">Github</a><br><a href="readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:var(--blue3);font-size:.7rem;text-decoration:none;">README</a></span>
             <h1 class="logo">🦜 <?= strtoupper(APP_NAME) ?></h1>
 <p class="app-subtitle"><?= t('subtitle') ?></p>
 <span class="version-badge">v<?= APP_VERSION ?> | ALBS / AOC</span>
@@ -624,8 +490,8 @@ if ($action === 'calculate') {
                                 <summary style="cursor:pointer;color:var(--accent-turquoise);">
                                     📋 <?= t('ext_pedigree') ?>
                                 </summary>
-                                <div style="margin-top:0.5rem;padding:0.5rem;background:rgba(0,0,0,0.2);border-radius:6px;">
-                                    <p style="font-size:0.8rem;color:#aaa;margin-bottom:0.5rem;">
+                                <div style="margin-top:0.5rem;padding:0.5rem;background:var(--black-20);border-radius:6px;">
+                                    <p style="font-size:0.8rem;color:var(--gray6);margin-bottom:0.5rem;">
                                         <?= t('ext_pedigree_hint') ?>
                                     </p>
 
@@ -638,7 +504,7 @@ if ($action === 'calculate') {
                                     $generations = [];   // 父母より上の世代ごとの位置
                                     foreach (array_keys(PageData::ancestorNames()) as $position) if (substr_count($position, '_')) $generations[substr_count($position, '_')][] = $position;
                                     foreach ($generations as $n => $positions): ?>
-                                    <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t(PageData::GENERATION_NAMES[$n + 1]) ?></h5>
+                                    <h5 style="font-size:0.85rem;color:var(--gray8);margin:0.8rem 0 0.4rem;"><?= t(PageData::GENERATION_NAMES[$n + 1]) ?></h5>
                                     <div class="pedigree-grid"><?= implode('', array_map($ancestorField, $positions)) ?></div>
                                     <?php endforeach; ?>
                                 </div>
@@ -787,12 +653,12 @@ if ($action === 'calculate') {
                     <?php if(!empty($result['scenario'])): ?>
                     <?php $scenario = $result['scenario']; ?>
 
-                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;background:#2a3441;color:#fff;padding:.75rem 1rem;border-radius:8px 8px 0 0;margin-top:1rem;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;background:var(--blue14);color:var(--text-bright);padding:.75rem 1rem;border-radius:8px 8px 0 0;margin-top:1rem;">
                         <strong>📋 <?= t_pf('pf_breeding_scenario') ?></strong>
                         <span><?= t_pf('pf_estimated_gen') ?>: <?= (int)$result['minGenerations'] ?></span>
                     </div>
 
-                    <div style="border:2px solid #3a4451;border-top:none;border-radius:0 0 8px 8px;padding:1rem;background:#1a2332;color:#e0e0e0;">
+                    <div style="border:2px solid var(--blue15);border-top:none;border-radius:0 0 8px 8px;padding:1rem;background:var(--bg-elevated);color:var(--gray5);">
 
                         <?php // 計画の検算（実際の交配計算で再現した結果） ?>
                         <?php $ev = $result['evaluation'] ?? null; ?>
@@ -803,22 +669,22 @@ if ($action === 'calculate') {
                             $carrierShares = array_merge(array_slice($best['carrierShare'], 0, -1), [$best['final']['parentShare']]);   // 最後は、最後の組に使う親の割合
                             $carrierList = implode(' → ', array_map(fn($st) => '♂ ' . $pct($st['male']) . '% / ♀ ' . $pct($st['female']) . '%', $carrierShares));
                         ?>
-                        <div id="pf-evaluation" style="margin-bottom:1rem;padding:.75rem;background:rgba(78,205,196,0.08);border:1px solid rgba(78,205,196,0.4);border-radius:6px;font-size:.9em;">
-                            <strong style="color:#4ecdc4;">🔎 <?= htmlspecialchars(t('pf_eval_title')) ?></strong>
-                            <div style="margin-top:.4rem;color:#fff;"><?= htmlspecialchars(strtr(t('pf_eval_final'), ['{p}' => $pct($best['final']['total']), '{m}' => $pct($best['final']['male']), '{f}' => $pct($best['final']['female'])])) ?></div>
-                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_carrier'), ['{list}' => $carrierList])) ?></div>
+                        <div id="pf-evaluation" style="margin-bottom:1rem;padding:.75rem;background:var(--cyan2-8);border:1px solid var(--cyan2-40);border-radius:6px;font-size:.9em;">
+                            <strong style="color:var(--accent-turquoise);">🔎 <?= htmlspecialchars(t('pf_eval_title')) ?></strong>
+                            <div style="margin-top:.4rem;color:var(--text-bright);"><?= htmlspecialchars(strtr(t('pf_eval_final'), ['{p}' => $pct($best['final']['total']), '{m}' => $pct($best['final']['male']), '{f}' => $pct($best['final']['female'])])) ?></div>
+                            <div style="margin-top:.25rem;color:var(--white-75);"><?= htmlspecialchars(strtr(t('pf_eval_carrier'), ['{list}' => $carrierList])) ?></div>
                             <?php if (!empty($ev['improved'])): ?>
-                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_fixed'), ['{order}' => implode(' → ', array_map('locusName', $ev['legacy']['order'])), '{p}' => $pct($ev['legacy']['final']['total'])])) ?></div>
+                            <div style="margin-top:.25rem;color:var(--white-75);"><?= htmlspecialchars(strtr(t('pf_eval_fixed'), ['{order}' => implode(' → ', array_map('locusName', $ev['legacy']['order'])), '{p}' => $pct($ev['legacy']['final']['total'])])) ?></div>
                             <?php endif; ?>
-                            <div style="margin-top:.25rem;color:rgba(255,255,255,0.75);"><?= htmlspecialchars(strtr(t('pf_eval_improved'), ['{n}' => (string)$ev['searched']])) ?></div>
-                            <div style="margin-top:.4rem;font-size:.85em;color:rgba(255,255,255,0.6);"><?= htmlspecialchars(t('pf_eval_scope')) ?></div>
+                            <div style="margin-top:.25rem;color:var(--white-75);"><?= htmlspecialchars(strtr(t('pf_eval_improved'), ['{n}' => (string)$ev['searched']])) ?></div>
+                            <div style="margin-top:.4rem;font-size:.85em;color:var(--white-60);"><?= htmlspecialchars(t('pf_eval_scope')) ?></div>
                         </div>
                         <?php endif; ?>
 
                         <?php // 必要遺伝子リスト ?>
                         <?php if(!empty($scenario['requiredGenes'])): ?>
-                        <div style="margin-bottom:1rem;padding:.5rem;background:#151c28;border-radius:4px;color:rgba(255,255,255,0.6);">
-                            <strong style="color:#fff;">🧬 <?= t_pf('pf_required_genes') ?>:</strong>
+                        <div style="margin-bottom:1rem;padding:.5rem;background:var(--bg-surface);border-radius:4px;color:var(--white-60);">
+                            <strong style="color:var(--text-bright);">🧬 <?= t_pf('pf_required_genes') ?>:</strong>
                             <?= htmlspecialchars(implode(', ', array_map($geneText, $scenario['requiredGenes']))) ?>
                         </div>
                         <?php endif; ?>
@@ -829,10 +695,10 @@ if ($action === 'calculate') {
 
                         <?php // 入手困難な祖 ?>
                         <?php if(!empty($avail['difficult'])): ?>
-                        <div style="margin-bottom:1rem;padding:.75rem;background:#1f252d;border-radius:4px;border-left:4px solid rgba(255,255,255,0.3);color:rgba(255,255,255,0.6);">
-                            <strong style="color:#fff;"><?= t_pf('pf_avail_warning_difficult') ?></strong>
-                            <p style="margin:.5rem 0 .25rem;font-size:.85em;color:rgba(255,255,255,0.6);"><?= t_pf('pf_avail_note_difficult') ?></p>
-                            <ul style="margin:0;padding-left:1.5rem;color:#fff;">
+                        <div style="margin-bottom:1rem;padding:.75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-30);color:var(--white-60);">
+                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_difficult') ?></strong>
+                            <p style="margin:.5rem 0 .25rem;font-size:.85em;color:var(--white-60);"><?= t_pf('pf_avail_note_difficult') ?></p>
+                            <ul style="margin:0;padding-left:1.5rem;color:var(--text-bright);">
                                 <?php foreach($avail['difficult'] as $bird): ?>
                                 <li><?= htmlspecialchars($getColorName($bird['colorKey'])) ?> (<?= htmlspecialchars($geneText($bird['gene'])) ?>)</li>
                                 <?php endforeach; ?>
@@ -842,9 +708,9 @@ if ($action === 'calculate') {
 
                         <?php // やや希少な祖 ?>
                         <?php if(!empty($avail['normal'])): ?>
-                        <div style="margin-bottom:1rem;padding:.5rem .75rem;background:#1f252d;border-radius:4px;border-left:4px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);">
-                            <strong style="color:#fff;"><?= t_pf('pf_avail_warning_normal') ?></strong>
-                            <span style="font-size:.85em;color:rgba(255,255,255,0.6);margin-left:.5rem;">
+                        <div style="margin-bottom:1rem;padding:.5rem .75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-20);color:var(--white-60);">
+                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_normal') ?></strong>
+                            <span style="font-size:.85em;color:var(--white-60);margin-left:.5rem;">
                                 <?php foreach($avail['normal'] as $i => $bird): ?>
                                 <?= $i > 0 ? ', ' : '' ?><?= htmlspecialchars($getColorName($bird['colorKey'])) ?>
                                 <?php endforeach; ?>
@@ -854,10 +720,10 @@ if ($action === 'calculate') {
 
                         <?php // 入手しやすさの資料が無い祖（「容易」とは言わない） ?>
                         <?php if(!empty($avail['unknown'])): ?>
-                        <div id="pf-avail-unknown" style="margin-bottom:1rem;padding:.5rem .75rem;background:#1f252d;border-radius:4px;border-left:4px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);">
-                            <strong style="color:#fff;"><?= t_pf('pf_avail_warning_unknown') ?></strong>
-                            <span style="font-size:.85em;color:rgba(255,255,255,0.6);margin-left:.5rem;"><?= htmlspecialchars(implode(', ', array_map(fn($bird) => $getColorName($bird['colorKey']), $avail['unknown']))) ?></span>
-                            <div style="font-size:.85em;color:rgba(255,255,255,0.6);"><?= t_pf('pf_avail_note_unknown') ?></div>
+                        <div id="pf-avail-unknown" style="margin-bottom:1rem;padding:.5rem .75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-20);color:var(--white-60);">
+                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_unknown') ?></strong>
+                            <span style="font-size:.85em;color:var(--white-60);margin-left:.5rem;"><?= htmlspecialchars(implode(', ', array_map(fn($bird) => $getColorName($bird['colorKey']), $avail['unknown']))) ?></span>
+                            <div style="font-size:.85em;color:var(--white-60);"><?= t_pf('pf_avail_note_unknown') ?></div>
                         </div>
                         <?php endif; ?>
 
@@ -865,10 +731,10 @@ if ($action === 'calculate') {
 
                         <?php // フェーズごとの表示 ?>
                         <?php foreach($scenario['phases'] ?? [] as $phase): ?>
-                        <div style="margin:1rem 0;padding:1rem;background:#151c28;border-radius:8px;border-left:4px solid rgba(255,255,255,0.3);color:#e0e0e0;">
+                        <div style="margin:1rem 0;padding:1rem;background:var(--bg-surface);border-radius:8px;border-left:4px solid var(--white-30);color:var(--gray5);">
 
                             <?php // フェーズタイトル ?>
-                            <div style="font-weight:bold;font-size:1.1em;margin-bottom:.75rem;color:#fff;">
+                            <div style="font-weight:bold;font-size:1.1em;margin-bottom:.75rem;color:var(--text-bright);">
                                 <?php
                                 // 「フェーズ 1」は、見出しの文に入っていなければ付ける（以前は「フェーズ 1: フェーズ 1: …」と重なっていた）
                                 $phaseLabel = t_pf('pf_phase_label', ['n' => $phase['phase']]);
@@ -879,48 +745,48 @@ if ($action === 'calculate') {
 
                             <?php // フェーズ説明 ?>
                             <?php if(!empty($phase['description_key'])): ?>
-                            <p style="color:rgba(255,255,255,0.6);margin-bottom:.75rem;font-size:.9em;">
+                            <p style="color:var(--white-60);margin-bottom:.75rem;font-size:.9em;">
                                 <?= htmlspecialchars($pfText($phase['description_key'], $phase['description_params'] ?? [])) ?>
                             </p>
                             <?php endif; ?>
 
                             <?php // ペアリング ?>
                             <?php foreach($phase['pairings'] ?? [] as $pairing): ?>
-                            <div style="background:#0f1520;padding:.75rem;border-radius:4px;margin:.5rem 0;color:#e0e0e0;">
+                            <div style="background:var(--bg-base);padding:.75rem;border-radius:4px;margin:.5rem 0;color:var(--gray5);">
 
                                 <?php // 目的 ?>
                                 <?php if(!empty($pairing['purpose_key'])): ?>
-                                <div style="font-size:.85em;color:rgba(255,255,255,0.6);margin-bottom:.5rem;">
+                                <div style="font-size:.85em;color:var(--white-60);margin-bottom:.5rem;">
                                     📌 <?= htmlspecialchars($pfText($pairing['purpose_key'], $pairing['purpose_params'] ?? [])) ?>
                                 </div>
                                 <?php endif; ?>
 
-                                <?php foreach (['male' => ['♂', '#fff'], 'female' => ['♀', 'rgba(255,255,255,0.6)']] as $sex => [$mark, $markColour]):
+                                <?php foreach (['male' => ['♂', 'var(--text-bright)'], 'female' => ['♀', 'var(--white-60)']] as $sex => [$mark, $markColour]):
                                 $birdName = isset($pairing[$sex . '_text_key']) ? t($pairing[$sex . '_text_key']) : $getColorName($pairing[$sex . '_key'] ?? AgapornisLoci::wildColour());
                                 $birdNote = !empty($pairing[$sex . '_note_key']) ? $pfText($pairing[$sex . '_note_key'], $pairing[$sex . '_note_params'] ?? []) : '';
                                 $birdAvail = $pairing[$sex . '_availability'] ?? null;
                                 ?>
                                 <div style="margin:.25rem 0;">
                                     <span style="color:<?= $markColour ?>;"><?= $mark ?></span>
-                                    <strong style="color:#fff;"><?= htmlspecialchars($birdName) ?></strong>
+                                    <strong style="color:var(--text-bright);"><?= htmlspecialchars($birdName) ?></strong>
                                     <?php if ($badge = ['difficult' => 'pf_avail_badge_difficult', 'normal' => 'pf_avail_badge_normal', 'unknown' => 'pf_avail_badge_unknown'][$birdAvail] ?? ''): ?>
-                                    <span class="pf-avail-<?= $birdAvail ?>" style="background:rgba(255,255,255,<?= $birdAvail === 'difficult' ? '0.2' : '0.15' ?>);color:#fff;font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf($badge) ?></span>
+                                    <span class="pf-avail-<?= $birdAvail ?>" style="background:rgba(255,255,255,<?= $birdAvail === 'difficult' ? '0.2' : '0.15' ?>);color:var(--text-bright);font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf($badge) ?></span>
                                     <?php endif; ?>
                                     <?php if($birdNote): ?>
-                                    <span style="color:rgba(255,255,255,0.6);font-size:.9em;"> — <?= htmlspecialchars($birdNote) ?></span>
+                                    <span style="color:var(--white-60);font-size:.9em;"> — <?= htmlspecialchars($birdNote) ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <?php endforeach; ?>
 
                                 <?php // 結果 ?>
                                 <?php if(!empty($pairing['result_key'])): ?>
-                                <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px dashed #444;color:rgba(255,255,255,0.6);">
+                                <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px dashed var(--gray);color:var(--white-60);">
                                     → <?= htmlspecialchars($pfText($pairing['result_key'], $pairing['result_params'] ?? [])) ?>
                                 </div>
                                 <?php endif; ?>
                                 <?php // 見た目だけでは決まらない親の注意（ダーク1因子とバイオレット1因子の紛れ。genetics.php PathFinder::addLookalikeCautions） ?>
                                 <?php foreach(($pairing['cautions'] ?? []) as $caution): ?>
-                                <div style="margin-top:.35rem;color:#ffd27a;font-size:.85em;">
+                                <div style="margin-top:.35rem;color:var(--orange3);font-size:.85em;">
                                     <?= empty($caution['info']) ? '⚠️' : 'ℹ️' ?> <?= htmlspecialchars(t_pf($caution['key'], array_map($getColorName, array_intersect_key($caution['params'], ['bird' => 1, 'color_a' => 1, 'color_b' => 1])) + $caution['params'])) ?>
                                 </div>
                                 <?php endforeach; ?>
@@ -930,7 +796,7 @@ if ($action === 'calculate') {
 
                             <?php // フェーズ最終ノート ?>
                             <?php if(!empty($phase['final_note_key'])): ?>
-                            <div style="margin-top:.75rem;padding:.5rem;background:rgba(255,255,255,0.1);color:#fff;border-radius:4px;font-size:.9em;">
+                            <div style="margin-top:.75rem;padding:.5rem;background:var(--white-10);color:var(--text-bright);border-radius:4px;font-size:.9em;">
                                 💡 <?= htmlspecialchars($pfText($phase['final_note_key'], $phase['final_note_params'] ?? [])) ?>
                             </div>
                             <?php endif; ?>
@@ -940,7 +806,7 @@ if ($action === 'calculate') {
 
                         <?php // サマリー ?>
                         <?php if(!empty($scenario['summary_key'])): ?>
-                        <div style="margin-top:1rem;padding:1rem;background:rgba(255,255,255,0.1);color:#fff;border-radius:8px;">
+                        <div style="margin-top:1rem;padding:1rem;background:var(--white-10);color:var(--text-bright);border-radius:8px;">
                             <strong>✅ <?= t_pf('pf_summary') ?>:</strong><br>
                             <?= htmlspecialchars($pfText($scenario['summary_key'], $scenario['summary_params'] ?? [])) ?>
                         </div>
@@ -949,7 +815,7 @@ if ($action === 'calculate') {
                         <?php // v7.3.17: 近親交配回避のアドバイス ?>
                         <?php // v7.3.19: 2世代以上の計画で表示（兄弟婚防止の重要性） ?>
                         <?php if(!empty($scenario['lineage_advice_key'])): ?>
-                        <div style="margin-top:1rem;padding:1rem;background:rgba(30,136,229,0.15);border-radius:8px;border:1px solid rgba(30,136,229,0.4);color:#90caf9;">
+                        <div style="margin-top:1rem;padding:1rem;background:var(--blue-15);border-radius:8px;border:1px solid var(--blue-40);color:var(--blue17);">
                             <?= htmlspecialchars(t_pf($scenario['lineage_advice_key'])) ?>
                         </div>
                         <?php endif; ?>
@@ -1049,13 +915,13 @@ if ($action === 'calculate') {
                 $calcErrors = $result['errors'] ?? [];
                 $calcNotes = array_merge($result['notices'] ?? [], $result['assumptions'] ?? []);
                 ?>
-                <?= calcNotice('calc-errors', '⛔ ' . t('calc_err_title'), '#f44336', '#ff8a80', array_map(fn($e) => calcMessage($e, $lang), $calcErrors)) ?>
+                <?= calcNotice('calc-errors', '⛔ ' . t('calc_err_title'), 'notice-error', array_map(fn($e) => calcMessage($e, $lang), $calcErrors)) ?>
                 <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
-                <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:rgba(244,67,54,0.15);border-left:4px solid #f44336;border-radius:4px;font-size:.9rem;">
+                <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:var(--red3-15);border-left:4px solid var(--red5);border-radius:4px;font-size:.9rem;">
                     ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100)])) ?>
                 </div>
                 <?php endif; ?>
-                <?= $calcErrors ? '' : calcNotice('calc-assumptions', '⚠️ ' . t('calc_asm_title'), '#ffc107', '#ffc107', array_map(fn($w) => calcMessage($w, $lang), $calcNotes)) ?>
+                <?= $calcErrors ? '' : calcNotice('calc-assumptions', '⚠️ ' . t('calc_asm_title'), 'notice-assumed', array_map(fn($w) => calcMessage($w, $lang), $calcNotes)) ?>
                 <?php if (empty($calcErrors)):
                     // どの親の組の結果か（スマホでは入力の欄が画面の外にある）
                     $parentText = function (string $side, string $mode) use ($lang, $modes): string {
@@ -1085,7 +951,7 @@ if ($action === 'calculate') {
                     ?>
                     <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= $o['sex']==='male'?'♂':'♀' ?> <?= htmlspecialchars($phenoDisplay) ?></div><div class="calc-within" style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t($o['sex'] === 'male' ? 'calc_of_male' : 'calc_of_female'), ['{p}' => GeneticsCalculator::displayPercent(2 * (float)$probValue)])) ?></div><?php
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
-                        foreach (offspringNotes($o, $lang) as [$noteClass, $note]): ?><div class="<?= $noteClass ?>" style="font-size:.75rem;color:#ffd27a;"><?= htmlspecialchars($note) ?></div><?php endforeach;
+                        foreach (offspringNotes($o, $lang) as [$noteClass, $note]): ?><div class="<?= $noteClass ?>" style="font-size:.75rem;color:var(--orange3);"><?= htmlspecialchars($note) ?></div><?php endforeach;
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
                         $rec = $o['record'] ?? null;
                         $colourKey = $rec['colour'] ?? $o['colorKey'] ?? '';
@@ -1149,28 +1015,28 @@ if ($action === 'calculate') {
                     <div class="output-panel" style="margin-top:1rem;">
                         <div class="output-header"><span class="output-title">🧬 <?= t('estimation_result') ?></span></div>
                         <?php foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $estBaseColor, 'darkness' => $estDarkness]) as $c): ?>
-                        <div class="warning-box est-conflict" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(calcMessage($c, $lang)) ?></div>
+                        <div class="warning-box est-conflict" style="margin:.5rem 0;padding:.75rem;background:var(--yellow-15);border-left:4px solid var(--yellow2);border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(calcMessage($c, $lang)) ?></div>
                         <?php endforeach; ?>
                         <?php if (!empty($result['eumelaninCombination'])): ?>
-                        <div class="warning-box" id="est-eumelanin" style="margin:.5rem 0;padding:.75rem;background:rgba(255,193,7,0.15);border-left:4px solid #ffc107;border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('est_eumelanin_combination'), ['{loci}' => implode(' + ', array_map('locusName', $result['eumelaninCombination']))])) ?></div>
+                        <div class="warning-box" id="est-eumelanin" style="margin:.5rem 0;padding:.75rem;background:var(--yellow-15);border-left:4px solid var(--yellow2);border-radius:4px;font-size:.85rem;">⚠️ <?= htmlspecialchars(strtr(t('est_eumelanin_combination'), ['{loci}' => implode(' + ', array_map('locusName', $result['eumelaninCombination']))])) ?></div>
                         <?php endif; ?>
                         <?php foreach($result['loci'] as $l): ?>
 <?php
     // 見た目からの結論ごとの見せ方。結論（standing）は GenotypeEstimator が決める
     [$bgColor, $borderLeft, $nameColour, $confidenceLabel] = [
-        'sure' => ['rgba(78,205,196,0.15)', '3px solid #4ecdc4', '#4ecdc4', '✓ ' . t('confirmed')],
-        'look' => ['rgba(78,205,196,0.15)', '3px solid #4ecdc4', '#4ecdc4', t('cert_look')],
-        'narrowed' => ['rgba(78,205,196,0.06)', '3px dashed #4ecdc4', '#a5b0bb', t('two_possible')],
-        'unknown' => ['rgba(255,255,255,0.03)', '3px solid #555', '#a5b0bb', t('unknown')],
+        'sure' => ['var(--cyan2-15)', '3px solid var(--accent-turquoise)', 'var(--accent-turquoise)', '✓ ' . t('confirmed')],
+        'look' => ['var(--cyan2-15)', '3px solid var(--accent-turquoise)', 'var(--accent-turquoise)', t('cert_look')],
+        'narrowed' => ['var(--cyan-6)', '3px dashed var(--accent-turquoise)', 'var(--blue3)', t('two_possible')],
+        'unknown' => ['var(--bg-glass-light)', '3px solid var(--gray7)', 'var(--blue3)', t('unknown')],
     ][$l['standing']];
     $unknown = $l['standing'] === 'unknown';
     $displayGenotype = $unknown ? '?' : htmlspecialchars($l['alternatives'] ? implode(' / ', $l['alternatives']) : $l['genotype']);
 ?>
 <div style="padding:0.5rem;margin:0.25rem 0;background:<?= $bgColor ?>;border-radius:4px;border-left:<?= $borderLeft ?>;">
     <strong style="color:<?= $nameColour ?>;"><?= htmlspecialchars(locusName($l['locusKey'])) ?>:</strong>
-    <span style="color:<?= $unknown ? '#a5b0bb' : '#e0e0e0' ?>;"><?= $displayGenotype ?></span>
-    <span style="font-size:0.75rem;color:#a5b0bb;margin-left:0.5rem;"><?= $confidenceLabel ?></span>
-    <?php if ($l['caveat'] === 'ino_cinnamon'): ?><div class="est-caveat" style="font-size:0.75rem;color:#ffd27a;"><?= htmlspecialchars(t('est_ino_cinnamon')) ?></div><?php endif; ?>
+    <span style="color:<?= $unknown ? 'var(--blue3)' : 'var(--gray5)' ?>;"><?= $displayGenotype ?></span>
+    <span style="font-size:0.75rem;color:var(--blue3);margin-left:0.5rem;"><?= $confidenceLabel ?></span>
+    <?php if ($l['caveat'] === 'ino_cinnamon'): ?><div class="est-caveat" style="font-size:0.75rem;color:var(--orange3);"><?= htmlspecialchars(t('est_ino_cinnamon')) ?></div><?php endif; ?>
 </div>
 <?php endforeach; ?>
 
@@ -1188,9 +1054,9 @@ if ($action === 'calculate') {
                         <?php endif; ?>
 
                         <!-- 一族推論への誘導 -->
-                        <div style="margin-top:1rem;padding:1rem;background:rgba(100,150,255,0.1);border-radius:8px;border-left:3px solid #6496ff;">
-                            <strong style="color:#6496ff;">💡 <?= t('est_more_title') ?></strong>
-                            <p style="font-size:.85rem;color:#b0bec5;margin-top:0.5rem;">
+                        <div style="margin-top:1rem;padding:1rem;background:var(--blue-10);border-radius:8px;border-left:3px solid var(--blue18);">
+                            <strong style="color:var(--blue18);">💡 <?= t('est_more_title') ?></strong>
+                            <p style="font-size:.85rem;color:var(--blue19);margin-top:0.5rem;">
                                 <?= htmlspecialchars(t('est_more_desc')) ?>
                             </p>
                         </div>

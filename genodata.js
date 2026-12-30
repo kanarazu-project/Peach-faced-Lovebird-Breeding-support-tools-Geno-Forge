@@ -41,6 +41,26 @@ const GenoData = {
         return GENOTYPE_DATA;
     },
 
+    /** 座位の名前（正本の順） */
+    loci() {
+        return Object.keys(LOCI_MASTER);
+    },
+
+    /** 羽色のキーの定義（名前・眼の色）。定義に無いキーは null */
+    colour(key) {
+        return Object.prototype.hasOwnProperty.call(COLOR_MASTER, key) ? COLOR_MASTER[key] : null;
+    },
+
+    /** 遺伝子型の表が書いている濃さ（濃さ欄の値）。書いていなければ undefined */
+    darknessOf(genotype) {
+        return this.data().darknessByDark[genotype?.[this.data().darknessLocus]];
+    },
+
+    /** 配る見本の記録: 書いた座位は確かめた値、書いていない座位は「不明」の一覧に入れる（一覧が無いと、書いた野生型も、確かめたものか分からないと読まれる） */
+    sampleGenotype(genotype) {
+        return { ...genotype, [this.data().recordUnknownLoci]: this.loci().filter(l => !genotype[l]) };
+    },
+
     /** 祖先14か所の位置（genetics.php の AgapornisLoci::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
     ancestors() {
         return this.data().ancestors;
@@ -67,8 +87,16 @@ const GenoData = {
     }
 };
 
+/** 狭い画面か。境目の幅は style.css だけが持つ（狭いときの書式が --narrow を立てる） */
+function isNarrow() { return getComputedStyle(document.documentElement).getPropertyValue('--narrow').trim() === '1'; }
+
 /** 表（配列でも null でもない）か */
 const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** 知らせに並べる一覧: 長ければ先頭だけを出し、省いたことを「…」で示す（書き方はここだけ） */
+function shortList(list, sep = ', ', most = 5) {
+    return list.slice(0, most).join(sep) + (list.length > most ? '…' : '');
+}
 
 /** 画面・血統書の HTML に入れる文字を無害にする（書き方はここだけ）。値が無ければ空文字 */
 function escapeHtml(value) {
@@ -131,6 +159,9 @@ function markStale(result, stale) {
         result.prepend(note);
     } else if (!stale && note) note.remove();
 }
+
+/** 出ている失敗の知らせを消す（直して保存できた: 前の「直してください」を残さない） */
+function clearErrors() { document.querySelectorAll('#toasts .toast-error').forEach(el => el.remove()); }
 
 function showToast(msg, type = 'info') {
     const toast = document.createElement('div');
@@ -265,12 +296,150 @@ function saveFile(blob, parts, extension) {
 
 /** 眼の色の欄（data-eye-of = 羽色の欄の名前）に、いま選んである羽色の眼の色を出す。眼の色は羽色から決まるので、選ばせない・記録しない */
 function showEyes() {
-    document.querySelectorAll('output[data-eye-of]').forEach(out => { const eye = COLOR_MASTER[out.closest('form').elements[out.dataset.eyeOf].value]?.eye; out.textContent = eye ? uiText('eye_' + eye) : '—'; });
+    document.querySelectorAll('output[data-eye-of]').forEach(out => { const eye = GenoData.colour(out.closest('form').elements[out.dataset.eyeOf].value)?.eye; out.textContent = eye ? uiText('eye_' + eye) : '—'; });
 }
 
 /** 登録が1羽も無いときに、登録の画面へ進むボタン */
 function registerFirstButton() {
-    return `<p><button type="button" class="btn btn-small btn-outline" onclick="showTab('birddb')">📁 ${escapeHtml(uiText('tab0'))}</button></p>`;
+    return `<p><button type="button" class="btn btn-small btn-outline" data-act="tab" data-id="birddb">📁 ${escapeHtml(uiText('tab0'))}</button></p>`;
+}
+
+/** 文字を比べるための形: 全角半角・大小文字・空白の数・濁点の分け方・見えない文字の違いを無くす。保存してある文字は書き換えない */
+function nameKey(value) {
+    return String(value ?? '').normalize('NFKC').replace(/[\u00ad\u200b-\u200f\u2060\ufe00-\ufe0f\ufeff]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * 確認・入力・選択の窓の共通部分（ブラウザの confirm() / prompt() の置き換え）。
+ * 文は文字として入れる（個体の名前などの記号を HTML として読まない）。Esc・外側のクリックで取り消し、閉じたら元の場所へフォーカスを戻す
+ * @param setup 窓の中身を組み立てて、最初にフォーカスを当てる要素を返す
+ */
+function openDialog(message, cls, bodyHtml, buttonsHtml, cancelled, setup) {
+    return new Promise((resolve) => {
+        document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.());
+        const opener = document.activeElement, openerKey = focusKey(opener);
+        const overlay = document.createElement('div');
+        overlay.className = 'custom-confirm-overlay';
+        overlay.innerHTML = `<div class="custom-confirm-modal ${cls}" role="dialog" aria-modal="true">
+            <div class="custom-confirm-message"></div>${bodyHtml}
+            <div class="custom-confirm-buttons"><button type="button" class="btn-confirm-cancel">${T.cancel}</button>${buttonsHtml}</div>
+        </div>`;
+        const text = overlay.querySelector('.custom-confirm-message');
+        text.textContent = message;
+        overlay.firstElementChild.setAttribute('aria-label', message);
+        const finish = (result) => {
+            document.removeEventListener('keydown', onEscape);
+            overlay.remove();
+            if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+            resolve(result);
+            // 答えのあとに一覧や家系図が描き直されて、元のボタンが無くなったとき
+            setTimeout(() => { if (document.activeElement === document.body) restoreFocus(opener, openerKey); }, 0);
+        };
+        const onEscape = (e) => { if (e.key === 'Escape' && !e.isComposing) finish(cancelled); };
+        overlay.dismiss = () => finish(cancelled);
+        overlay.querySelector('.btn-confirm-cancel').addEventListener('click', () => finish(cancelled));
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(cancelled); });
+        // 開くボタンのダブルクリックの2回目が、窓の「OK」に当たって確認を飛ばさないように
+        const openedAt = performance.now();
+        overlay.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - openedAt < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
+        // Enter・Space の押しっぱなしと2度押しも同じ（文字を打つ欄の中は、押しっぱなしだけを止める）
+        overlay.addEventListener('keydown', (e) => {
+            const typing = e.target.matches('input, textarea');
+            if ((e.key === 'Enter' || (e.key === ' ' && !typing)) && (e.repeat || (!typing && performance.now() - openedAt < 600))) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
+        document.addEventListener('keydown', onEscape);
+        document.body.appendChild(overlay);
+        setup(overlay, finish).focus({ preventScroll: true });   // 長い文でも先頭（どの個体のことか）から見せる
+    });
+}
+
+const DIALOG_OK = () => `<button type="button" class="btn-confirm-ok">${T.ok}</button>`;
+
+/** はい・いいえを聞く。結果は true / false */
+function customConfirm(message) {
+    return openDialog(message, '', '', DIALOG_OK(), false, (overlay, finish) => {
+        const ok = overlay.querySelector('.btn-confirm-ok');
+        ok.addEventListener('click', () => finish(true));
+        return ok;
+    });
+}
+
+/**
+ * 長い計算を待つ間、砂時計の窓を出す（すぐ終わる計算では出さない）。経過した秒を見せ、キャンセル・Esc・「戻る」でやめられる。
+ * 結果は job の答え。やめたら Error('cancelled')。サーバーの計算は止まらないが、答えは使わない
+ */
+async function withHourglass(job) {
+    const since = performance.now(), seconds = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'unit', unit: 'second', unitDisplay: 'long' });
+    let close = null, clock = 0, wait = 0;
+    const cancel = new Promise((_, stop) => {
+        wait = setTimeout(() => {
+            if (document.querySelector('.custom-confirm-overlay')) return;
+            openDialog(T.calculating, 'calc-dialog', `<div class="calc-glass" aria-hidden="true">⏳</div><div class="calc-time" aria-hidden="true"></div><div class="calc-hint">${T.calc_wait}</div>`, '', 'cancelled', (overlay, finish) => {
+                close = () => finish('done');
+                const show = () => { overlay.querySelector('.calc-time').textContent = seconds.format(Math.floor((performance.now() - since) / 1000)); };
+                show(); clock = setInterval(show, 1000);
+                // 窓の外に触れただけでは、計算をやめない
+                overlay.addEventListener('click', e => { if (e.target === overlay) e.stopImmediatePropagation(); }, true);
+                // 押しっぱなしの Enter がキャンセルに当たらないよう、フォーカスは窓そのものに置く
+                return Object.assign(overlay.firstElementChild, { tabIndex: -1 });
+            }).then(how => { if (how === 'cancelled') stop(new Error(how)); });
+        }, 300);
+    });
+    try { return await Promise.race([job, cancel]); }
+    finally { clearTimeout(wait); clearInterval(clock); close?.(); }
+}
+
+/** 1行の文字を聞く。結果は入力した文字か、取り消しなら null */
+function customPrompt(message, defaultValue = '') {
+    return openDialog(message, 'custom-prompt-modal', '<input type="text" class="custom-prompt-input">', DIALOG_OK(), null, (overlay, finish) => {
+        const input = overlay.querySelector('.custom-prompt-input');
+        input.value = defaultValue;
+        input.setAttribute('aria-label', message);
+        overlay.querySelector('.btn-confirm-ok').addEventListener('click', () => finish(input.value));
+        // 日本語などの変換を確定する Enter では閉じない
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(input.value); } });
+        input.select();
+        return input;
+    });
+}
+
+/** 一覧から1つ選ぶ。結果は番号（0 から）か、取り消しなら null。多ければ絞り込みの欄を出す。removable なら、各行の 🗑 で { remove: 番号 } */
+function customSelect(message, options, removable = false) {
+    const many = options.length > 12;
+    return openDialog(message, 'custom-select-modal', (many ? '<input type="search" class="custom-prompt-input">' : '') + '<div class="custom-select-options"></div>', '', null, (overlay, finish) => {
+        const list = overlay.querySelector('.custom-select-options');
+        options.forEach((opt, i) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'custom-select-option';
+            button.textContent = `${i + 1}. ${opt.label || opt}`;
+            button.addEventListener('click', () => finish(i));
+            const row = document.createElement('div');
+            row.className = 'custom-select-row';
+            row.appendChild(button);
+            if (removable) {
+                const del = document.createElement('button');
+                del.type = 'button'; del.className = 'btn btn-small btn-outline'; del.textContent = '🗑';
+                del.title = T.delete; del.setAttribute('aria-label', `${T.delete}: ${opt.label || opt}`);
+                del.addEventListener('click', () => finish({ remove: i }));
+                row.appendChild(del);
+            }
+            list.appendChild(row);
+        });
+        const search = overlay.querySelector('input[type="search"]');
+        if (search) {
+            const none = Object.assign(document.createElement('p'), { className: 'custom-select-none', textContent: T.no_match, hidden: true });
+            none.setAttribute('role', 'status'); list.after(none);
+            search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
+            search.addEventListener('input', () => {
+                const q = nameKey(search.value);
+                [...list.children].forEach((row, i) => { row.hidden = !!q && !nameKey(options[i].label || options[i]).includes(q); });
+                none.hidden = [...list.children].some(row => !row.hidden);
+            });
+            return search;
+        }
+        return list.querySelector('button') || overlay.querySelector('.btn-confirm-cancel');
+    });
 }
 
 /** 端末の地域の日付 YYYY-MM-DD（言語の書き方に任せると、タイ語だけ仏暦になる） */

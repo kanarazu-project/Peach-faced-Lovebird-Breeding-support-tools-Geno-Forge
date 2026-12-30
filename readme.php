@@ -17,29 +17,30 @@ header('X-Content-Type-Options: nosniff');
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦜</text></svg>">
 <title>README - <?= rt('title') ?></title>
 <style>
-body{background:#0a0e14;color:#c8d0dc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
-h1{color:#4ecdc4;border-bottom:1px solid #2a3545;padding-bottom:.5rem}
-h2{color:#00e5ff;margin-top:2.5rem;border-left:3px solid #00e5ff;padding-left:.75rem}
-h3{color:#88c8c8;margin-top:1.5rem}
-a{color:#00e5ff;text-decoration:none}
+:root{--blue: #0a0e14; --blue2: #c8d0dc; --cyan: #4ecdc4; --blue3: #2a3545; --cyan2: #00e5ff; --cyan3: #88c8c8; --blue4: #1a2535; --gray: #e8e8e8; --white-2: rgba(255, 255, 255, 0.02); --gray2: #666666; --gray3: #888888; --cyan4: #00ffc8; --black: #000000;}
+body{background:var(--blue);color:var(--blue2);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
+h1{color:var(--cyan);border-bottom:1px solid var(--blue3);padding-bottom:.5rem}
+h2{color:var(--cyan2);margin-top:2.5rem;border-left:3px solid var(--cyan2);padding-left:.75rem}
+h3{color:var(--cyan3);margin-top:1.5rem}
+a{color:var(--cyan2);text-decoration:none}
 a:hover{text-decoration:underline}
-code{background:#1a2535;padding:.15rem .4rem;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:.9em;color:#e8e8e8}
-pre{background:#1a2535;padding:1rem;border-radius:6px;overflow-x:auto;border-left:3px solid #4ecdc4}
+code{background:var(--blue4);padding:.15rem .4rem;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:.9em;color:var(--gray)}
+pre{background:var(--blue4);padding:1rem;border-radius:6px;overflow-x:auto;border-left:3px solid var(--cyan)}
 pre code{padding:0;background:none}
 table{width:100%;border-collapse:collapse;margin:1rem 0}
-th,td{border:1px solid #2a3545;padding:.5rem .75rem;text-align:left}
-th{background:#1a2535;color:#4ecdc4}
+th,td{border:1px solid var(--blue3);padding:.5rem .75rem;text-align:left}
+th{background:var(--blue4);color:var(--cyan)}
 table code{padding:0;background:none}
 @media(max-width:600px){body{padding:1rem}th,td{padding:.4rem;font-size:.85rem;overflow-wrap:anywhere}}
-tr:nth-child(even){background:rgba(255,255,255,.02)}
+tr:nth-child(even){background:var(--white-2)}
 ul,ol{padding-left:1.5rem}
 li{margin:.4rem 0}
-hr{border:none;border-top:1px solid #2a3545;margin:2rem 0}
-.footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #2a3545;color:#666;font-size:.85rem;text-align:center}
+hr{border:none;border-top:1px solid var(--blue3);margin:2rem 0}
+.footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--blue3);color:var(--gray2);font-size:.85rem;text-align:center}
 .lang-switch{display:flex;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap}
-.lang-switch a{padding:.4rem .8rem;border-radius:6px;background:#1a2535;color:#888;font-size:.8rem}
-.lang-switch a:hover{background:#2a3545;color:#4ecdc4;text-decoration:none}
-.lang-switch a.active{background:linear-gradient(135deg,#00e5ff,#00ffc8);color:#000}
+.lang-switch a{padding:.4rem .8rem;border-radius:6px;background:var(--blue4);color:var(--gray3);font-size:.8rem}
+.lang-switch a:hover{background:var(--blue3);color:var(--cyan);text-decoration:none}
+.lang-switch a.active{background:linear-gradient(135deg,var(--cyan2),var(--cyan4));color:var(--black)}
 </style>
 </head>
 <body>
@@ -220,7 +221,7 @@ foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_
 $codes = fn(array $list) => implode(', ', array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
 $row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
 $locusName = fn(string $l) => AgapornisLoci::nameIn(AgapornisLoci::LOCI[$l]['name'], $lang);
-$sexLinked = array_keys(array_filter(AgapornisLoci::LOCI, fn($def) => !empty($def['sex_linked'])));
+$sexLinked = AgapornisLoci::sexLinkedLoci();
 foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>
 <?php endforeach; ?>

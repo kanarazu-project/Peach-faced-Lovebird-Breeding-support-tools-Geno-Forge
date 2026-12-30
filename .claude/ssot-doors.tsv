@@ -1,0 +1,55 @@
+# 事実・判定・書き込みの入口の一覧（scripts/ssot-doors が読む）。この表に無い道は不合格になる。
+# module<TAB>ファイル<TAB>使ってよい相手<TAB>直し方　／　class<TAB>クラス<TAB>使ってよい相手<TAB>直し方　（相手はカンマ区切り、無ければ -。使っていない相手が残っていても不合格）
+# page<TAB>PHP のファイル<TAB>使ってよいクラスと読み込むファイル<TAB>直し方
+# door<TAB>名前<TAB>範囲（js・php・page・core・css）<TAB>置き場所=数<TAB>見分け方（正規表現）<TAB>直し方　（置き場所が - なら、どこにも書けない）
+module	genodata.js	-	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	birds.js	genodata.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	guardian.js	genodata.js,birds.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	pedigree.js	genodata.js,birds.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	family.js	genodata.js,birds.js,guardian.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	planner.js	genodata.js,birds.js,guardian.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	app.js	genodata.js,birds.js,guardian.js,pedigree.js,family.js,planner.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+module	index.php	-	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
+class	AgapornisLoci	-	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	GametesGenerator	AgapornisLoci	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	GenotypeEstimator	AgapornisLoci	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	GeneticsCalculator	AgapornisLoci,GametesGenerator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	KinPhases	AgapornisLoci,GeneticsCalculator,PairEvaluator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	BirdRecord	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	PairEvaluator	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	BirdForm	AgapornisLoci,BirdRecord,GeneticsCalculator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	FamilyEstimatorV3	AgapornisLoci,GeneticsCalculator,KinPhases	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	PathFinder	AgapornisLoci,GametesGenerator,GeneticsCalculator,PairEvaluator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	BreedingPlan	AgapornisLoci,GametesGenerator,GeneticsCalculator,KinPhases,PairEvaluator,PathFinder	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	PageData	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+door	server	js	genodata.js=1,app.js=2	\bfetch\(	サーバーへの問いは genodata.js の askServer を通す（待つ時間・読めない答え・中断の扱いがそこにある）
+door	disk-local	js	birds.js=5	Disk\.write\('local'	登録・家系図の記録は BirdDB.write で書く（書けなかった理由が返り、ほかの窓へ知らせが届く）
+door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓ごとの作業は、いまある書き手（家系図の作業・画面の戻り先・モード）に載せる。新しい保存欄は docs/ssot.md の一覧に持ち主を書いてから
+door	disk-read	js	app.js=1,birds.js=8,family.js=6	Disk\.read\(	保存した記録は、持ち主（BirdDB・FamilyMap）の公開の関数から読む
+door	other-storage	js	genodata.js=2	\bindexedDB\b|document\.cookie|\bcaches\.open|\b(?:local|session)Storage\b	保存は genodata.js の Disk だけを使う
+door	screen-as-state	js	genodata.js=1	\bgetComputedStyle\(	画面の見た目を値の出どころにしない。状態を持つ側（BirdDB・FamilyMap・shownPlan など）に聞く
+door	string-code	js	-	\beval\(|\bnew Function\(|setTimeout\(\s*['"`]|createElement\(['"`](?:style|script)['"`]	文字列にした処理は依存も事実も検査から隠れる。関数を直に渡し、見た目は style.css の class に書く
+door	text-as-fact	js	-	[=!]==? uiText\(|uiText\([^()]*\) ?(?:\|\||[=!]==)	訳した文で場合分けをしない。符号（kind・level・error）で分け、文は最後に出す
+door	data-table	js	genodata.js=1	\bGENOTYPE_DATA\b	GenoData に、目的を名前にした関数で聞く
+door	colour-table	js	genodata.js=2	\bCOLOR_MASTER\b	GenoData.colour(キー) を使う
+door	locus-table	js	genodata.js=2	\bLOCI_MASTER\b	座位の並びは GenoData.loci()、名前は locusLabel(座位) を使う
+door	option-table	js	genodata.js=2	\bGENOTYPE_OPTIONS\b	遺伝子型を選ぶ欄は genodata.js の genotypeFields、選ぶ値を入れるのは setGenotype を使う
+door	window-export	js	-	^\s*window\.[A-Z]\w* = (?!\w+;)	window には宣言した名前だけを出す。値を直に入れない
+door	css-words	css	-	content:\s*[\'"][^\'"\\]*[A-Za-zぁ-んァ-ヶ一-龠]{2}	見た目の中に文を書かない。文は lang.php に置き、要素の中へ出す
+door	core-html	core	-	<(?:div|span|p|br|b|strong|li|ul|table)\b[ >/]	genetics.php は符号と値を返す。HTML は index.php か JS が組み立てる
+door	custom-event	js	-	\bCustomEvent\b|\bdispatchEvent\(	名前だけの合図で上の段に命令すると、依存が見えなくなる。記録の変化は BirdDB.onChange で知らせ、押したことは data-act の印で app.js が受ける
+page	index.php	AgapornisLoci,BirdForm,BirdRecord,GeneticsCalculator,GenotypeEstimator,PageData,PathFinder,genetics.php,lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	infer.php	AgapornisLoci,BirdForm,BirdRecord,BreedingPlan,FamilyEstimatorV3,KinPhases,PairEvaluator,genetics.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	lang.php	GeneticsCalculator,genetics.php,lang_guardian.php,lang_pathfinder.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	lang_guardian.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	lang_pathfinder.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	readme.php	AgapornisLoci,PathFinder,genetics.php,readme_lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	readme_lang.php	GeneticsCalculator,genetics.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	version.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+door	inject	page	index.php=8	json_encode\(	画面へ渡す表は genetics.php の PageData::constants に足す（index.php と検査が、その1つの一覧を使う）
+door	window-state	js	-	\bwindow\.[a-z]\w* (?:=|\|\|=|\?\?=) 	window に控えを置かない。状態は、その画面のファイルの持ち主（BirdDB・FamilyMap・shownPlan など）に置く
+door	hidden-state	js	-	^(?:const|let|var) \w+ = \(\((?:\w+)?\) => \{|^(?:const|let|var) \w+ = \(function	閉じた関数の中に状態を隠さない。状態は持ち主の欄に置き、理由を .claude/ssot-structure.tsv に書く
+door	screen-as-answer	js	-	\bhasAttribute\(|matches\??\.?\(['"`]:|\binnerWidth\b|\bclientWidth\b	画面の見た目を値の出どころにしない。状態を持つ側に聞き、画面の幅は isNarrow() に聞く
+door	hen-mark	js	-	['"`}]W['"`]	メスの遺伝子型の表記を組み立てない。GenoData.data() の表か、サーバーの答えを使う
+door	limit	js	birds.js=2,genodata.js=3	(?:[<>]=?|[=!]==?) ?(?:[3-9]|\d{2,})\b|(?:[<>]=?|[=!]==?) ?0?\.\d	件数や割合の境目は、genetics.php の定数を GenoData.data() から読む。判定そのものはサーバーの答えを使う
+door	escape	js	genodata.js=1	&(?:amp|lt|quot);.*&(?:amp|lt|gt|quot|#39);	HTML に入れる文字は escapeHtml を通す（書き換え方は、そこだけが持つ）

@@ -3,7 +3,7 @@
 # 手順の本文を文脈へ入れても、全ファイルの全箇所で守られた保証にはならない。その保証をここで作る。
 # 使い方: scripts/rule-lint            （規則表の glob に一致する全ファイル）
 #         scripts/rule-lint <file>...  （渡したファイルだけ。pre-commit や編集後 hook 用）
-# 規則表の列: id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]
+# 規則表の列: id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]<TAB>直し方（arg2 は call-has だけ。直し方の無い規則は、それだけで NG。違反の文に、そのまま出す）
 #   call-has  arg1( … ) の呼び出し1つずつに、文字列 arg2 が含まれること（括弧対応・文字列リテラル尊重）
 #   forbid    正規表現 arg1 に一致する箇所が無いこと（一致1つずつを報告）
 #   require   正規表現 arg1 に一致する箇所が、ファイルに1つ以上あること
@@ -56,9 +56,9 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
     row = raw.rstrip('\n')
     if not row.strip() or row.startswith('#'): continue
     f = row.split('\t')
-    if len(f) < 4:
-        ng.append(f'NG   規則表 {i} 行目: 列が足りない（id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]）'); continue
-    rid, kind, pat, a1 = f[0], f[1], f[2], f[3]; a2 = f[4] if len(f) > 4 else ''
+    if len(f) != (6 if f[1:2] == ['call-has'] else 5) or len(f[-1].strip()) < 10:
+        ng.append(f'NG   規則表 {i} 行目: [{f[0]}] 列の数が違うか、直し方が無い（id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]<TAB>直し方）。直し方: 最後の列に、違反を見た人がそのまま直せる文（何を消し、何を呼ぶか）を書く'); continue
+    rid, kind, pat, a1, fix = f[0], f[1], f[2], f[3], '。直し方: ' + f[-1]; a2 = f[4] if len(f) > 5 else ''
     if kind not in ('call-has', 'forbid', 'require'):
         ng.append(f'NG   規則表 {i} 行目: kind が call-has / forbid / require のどれでもない（{kind}）'); continue
     if kind == 'call-has' and not a2:
@@ -81,15 +81,15 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
         if kind == 'call-has':
             for ln, c in calls(s, a1):
                 if a2 not in c and not allowed(lines, ln, rid):
-                    ng.append(f'NG   {p}:{ln}: [{rid}] {a1}() の呼び出しに {a2} が無い')
+                    ng.append(f'NG   {p}:{ln}: [{rid}] {a1}() の呼び出しに {a2} が無い{fix}')
         elif kind == 'forbid':
             for m in rx.finditer(s):
                 ln = s.count('\n', 0, m.start()) + 1
                 if not allowed(lines, ln, rid):
-                    ng.append(f'NG   {p}:{ln}: [{rid}] 禁止パターン /{a1}/ に一致')
+                    ng.append(f'NG   {p}:{ln}: [{rid}] 禁止パターン /{a1}/ に一致{fix}')
         else:
             if not rx.search(s):
-                ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い')
+                ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い{fix}')
 
 # 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 検査の件数・例外の件数は、縮んでも増えても検査は合格のまま通る。
 # 固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
@@ -107,6 +107,15 @@ if not only:
     for key, actual in [('rule-lint.rules', nrule), ('rule-lint.lint-allow', nallow)]:
         msg = pin_message(key, actual)
         if msg: ng.append('NG   rule-lint: ' + msg)
+# 直し方が名指す関数は、いまのコードに有ること（消えた関数へ案内しない）。入口の表（ssot-doors）の直し方も、ここで見る
+if not only:
+    code = '\n'.join(open(p, encoding='utf-8').read() for p in glob.glob('*.js') + ['genetics.php', 'index.php'])
+    for t in (table, '.claude/ssot-doors.tsv'):
+        for i, l in enumerate(open(t, encoding='utf-8'), 1):
+            if l.startswith('#') or '\t' not in l: continue
+            for name in re.findall(r'\b[A-Za-z]\w*(?:(?:::|\.)\w+)*', re.sub(r'[\w./$-]*\.(?:php|js|css|tsv|md|sh|yml|json)\b|\.githooks/\S+|\$\w+', '', l.rstrip('\n').split('\t')[-1])):
+                last = re.split(r'::|\.', name)[-1]
+                if ('.' in name or '::' in name or re.search(r'[a-z][A-Z]', name)) and not re.search(r'\b' + last + r'\b', code) and last not in ('hooksPath',): ng.append(f'NG   {t}:{i}: 直し方が名指す {name} は、もう無い。直し方: いまある関数の名前に直す')
 if ng:
     print('\n'.join(ng)); sys.exit(1)
 print(f'OK   rule-lint: 規則 {nrule} 本 × ファイル {len(seen)} 本、違反なし（例外の印 lint-allow で通した箇所 {nallow} 件）')

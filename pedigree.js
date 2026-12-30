@@ -43,7 +43,7 @@ const PedigreeGenerator = {
      */
     calculateLocusConfidences(bird) {
         const result = {}, rows = BirdDB.knownView(bird).certificate;
-        for (const locus of Object.keys(LOCI_MASTER)) {
+        for (const locus of GenoData.loci()) {
             const [alleles, confidence, source] = rows[locus];
             result[locus] = {
                 alleles,
@@ -75,18 +75,13 @@ const PedigreeGenerator = {
     // ========================================
 
     generateHTML(birdId, generations) {
-        if (typeof BirdDB === 'undefined') {
-            console.error('BirdDB not available');
-            return null;
-        }
-        
         const bird = BirdDB.getBird(birdId);
         if (!bird || !BirdDB.knownView(bird)) return null;
 
         const ancestors = BirdDB.getAncestors(birdId, generations), columns = this._columns(ancestors, generations);
         const lang = LANG;
         const issueDate = localDate(new Date());
-        const loci = Object.keys(LOCI_MASTER);
+        const loci = GenoData.loci();
 
         // 形質別確度を計算
         const locusConfidences = this.calculateLocusConfidences(bird);
@@ -233,47 +228,48 @@ const PedigreeGenerator = {
 
     getStyles() {
         return `
+:root { --blue: #f0f4f8; --blue2: #1a202c; --white: #ffffff; --blue3: #2c5282; --black-10: rgba(0, 0, 0, 0.1); --blue4: #e2e8f0; --blue5: #4a5568; --blue6: #f7fafc; --green: #f0fff4; --yellow: #fffff0; --red: #fff5f5; --green2: #276749; --orange: #975a16; --red2: #c53030; --blue7: #cbd5e0; --blue8: #3182ce; --blue9: #ebf8ff; --pink: #d53f8c; --red3: #fff5f7; --black: #000000; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; background: #f0f4f8; padding: 20px; color: #1a202c; }
-.certificate { max-width: 1000px; margin: 0 auto; background: #fff; border: 3px solid #2c5282; border-radius: 8px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,.1); }
-.cert-header { text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
+body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif; background: var(--blue); padding: 20px; color: var(--blue2); }
+.certificate { max-width: 1000px; margin: 0 auto; background: var(--white); border: 3px solid var(--blue3); border-radius: 8px; padding: 30px; box-shadow: 0 4px 6px var(--black-10); }
+.cert-header { text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--blue4); }
 .cert-header .logo { font-size: 48px; margin-bottom: 8px; }
-.cert-header h1 { font-size: 24px; color: #2c5282; margin-bottom: 4px; }
-.cert-header .subtitle { font-size: 12px; color: #4a5568; }
+.cert-header h1 { font-size: 24px; color: var(--blue3); margin-bottom: 4px; }
+.cert-header .subtitle { font-size: 12px; color: var(--blue5); }
 section { margin-bottom: 24px; }
-section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px; }
+section h3 { font-size: 14px; color: var(--blue3); border-bottom: 1px solid var(--blue4); padding-bottom: 8px; margin-bottom: 12px; }
 .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .info-item { display: flex; flex-direction: column; }
-.info-label { font-size: 11px; color: #4a5568; margin-bottom: 2px; }
+.info-label { font-size: 11px; color: var(--blue5); margin-bottom: 2px; }
 .info-value { font-size: 14px; font-weight: 600; }
 .genotype-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.genotype-table th, .genotype-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-.genotype-table th { background: #f7fafc; font-weight: 600; color: #4a5568; }
+.genotype-table th, .genotype-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--blue4); }
+.genotype-table th { background: var(--blue6); font-weight: 600; color: var(--blue5); }
 .genotype-table .mono { font-family: 'Monaco', 'Consolas', monospace; font-size: 12px; }
-.genotype-table tr.confirmed { background: #f0fff4; }
-.genotype-table tr.estimated { background: #fffff0; }
-.genotype-table tr.unknown { background: #fff5f5; }
-.symbol-key { margin-top: 6px; font-size: 11px; line-height: 1.5; color: #4a5568; }
-.confidence.confirmed { color: #276749; font-weight: 600; }
-.confidence.estimated { color: #975a16; }
-.confidence.unknown { color: #c53030; }
+.genotype-table tr.confirmed { background: var(--green); }
+.genotype-table tr.estimated { background: var(--yellow); }
+.genotype-table tr.unknown { background: var(--red); }
+.symbol-key { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--blue5); }
+.confidence.confirmed { color: var(--green2); font-weight: 600; }
+.confidence.estimated { color: var(--orange); }
+.confidence.unknown { color: var(--red2); }
 .pedigree-tree { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
 .gen-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 100px; }
-.gen-label { font-size: 10px; color: #4a5568; text-align: center; margin-bottom: 4px; font-weight: 600; }
+.gen-label { font-size: 10px; color: var(--blue5); text-align: center; margin-bottom: 4px; font-weight: 600; }
 .gen-nodes { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; align-items: center; }
-.pedigree-node { margin: 2px 0; padding: 6px 4px; border: 2px solid #cbd5e0; border-radius: 4px; text-align: center; background: #fff; min-height: 50px; display: flex; flex-direction: column; justify-content: center; }
-.pedigree-node.male { border-color: #3182ce; background: #ebf8ff; }
-.pedigree-node.female { border-color: #d53f8c; background: #fff5f7; }
-.pedigree-node.empty { background: #f7fafc; color: #4a5568; border-style: dashed; }
+.pedigree-node { margin: 2px 0; padding: 6px 4px; border: 2px solid var(--blue7); border-radius: 4px; text-align: center; background: var(--white); min-height: 50px; display: flex; flex-direction: column; justify-content: center; }
+.pedigree-node.male { border-color: var(--blue8); background: var(--blue9); }
+.pedigree-node.female { border-color: var(--pink); background: var(--red3); }
+.pedigree-node.empty { background: var(--blue6); color: var(--blue5); border-style: dashed; }
 .node-name { font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node-code { font-size: 9px; color: #4a5568; font-family: monospace; }
-.node-pheno { font-size: 9px; color: #4a5568; overflow-wrap: anywhere; }
-.notes-section p { font-size: 13px; color: #4a5568; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.node-code { font-size: 9px; color: var(--blue5); font-family: monospace; }
+.node-pheno { font-size: 9px; color: var(--blue5); overflow-wrap: anywhere; }
+.notes-section p { font-size: 13px; color: var(--blue5); line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
 .info-value { overflow-wrap: anywhere; }
-.cert-footer { margin-top: 24px; padding-top: 16px; border-top: 2px solid #e2e8f0; text-align: center; }
-.footer-grid { display: flex; justify-content: space-between; font-size: 12px; color: #4a5568; margin-bottom: 8px; }
-.disclaimer { font-size: 10px; color: #4a5568; font-style: italic; }
-.no-data { text-align: center; color: #4a5568; padding: 20px; }
+.cert-footer { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--blue4); text-align: center; }
+.footer-grid { display: flex; justify-content: space-between; font-size: 12px; color: var(--blue5); margin-bottom: 8px; }
+.disclaimer { font-size: 10px; color: var(--blue5); font-style: italic; }
+.no-data { text-align: center; color: var(--blue5); padding: 20px; }
 @media screen and (max-width: 340px) {
   body .cert-header h1 { font-size: 14px; overflow-wrap: anywhere; }   /* 長い題（ドイツ語）も1語のまま入る大きさ */
   .genotype-table td, .genotype-table th { overflow-wrap: anywhere; }
@@ -291,8 +287,8 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
   .pedigree-tree:has(.gen-4) .gen-nodes { grid-auto-rows: auto; align-content: start; }
 }
 @media print {
-  body { background: #fff; padding: 0; }
-  .certificate { border: 1px solid #000; box-shadow: none; padding: 12px 14px; }
+  body { background: var(--white); padding: 0; }
+  .certificate { border: 1px solid var(--black); box-shadow: none; padding: 12px 14px; }
   .pedigree-section, .cert-footer, .genotype-table tr, .pedigree-node { break-inside: avoid; }
   section { margin-bottom: 12px; }
   section h3 { break-after: avoid; padding-bottom: 4px; margin-bottom: 6px; }
@@ -311,13 +307,14 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
     // 出力メソッド
     // ========================================
 
-    print(birdId, generations) {
+    /** frame は、画面に出ている血統書の枠（別の窓を開けないときに、そこから印刷する） */
+    print(birdId, generations, frame) {
         const html = this.generateHTML(birdId, generations);
         if (!html) return;
         try {
             const win = window.open('', '_blank');
             if (!win) {   // 別の窓を開けない設定のとき: 画面に出ている血統書を印刷する
-                document.querySelector('#pedigreePreview iframe').contentWindow.print();
+                frame.contentWindow.print();
                 return;
             }
             win.document.write(html);
@@ -329,13 +326,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
     downloadHTML(birdId, generations) {
         const html = this.generateHTML(birdId, generations);
         if (!html) return;
-        // v7.0: BirdDB存在チェック追加
-        if (typeof BirdDB === 'undefined' || !BirdDB.getBird) {
-            console.error('BirdDB not available');
-            return;
-        }
         const bird = BirdDB.getBird(birdId);
-        if (!bird) return;
         const blob = new Blob([html], { type: 'text/html' });
         saveFile(blob, ['pedigree', bird.code || bird.name || 'bird'], 'html');
     }

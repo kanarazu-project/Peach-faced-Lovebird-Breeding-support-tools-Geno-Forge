@@ -50,7 +50,7 @@ genetics.php（正本）
 | loci | 座位 → 遺伝子型の表記 → アレルの一覧。並び順違い（ino+）と旧表記（eded）も引ける |
 | ancestors | 祖先14か所の位置（AgapornisLoci::PEDIGREE_PARENTS） |
 | linkageGroups | 連鎖する組 → 座位の順 |
-| darknessByDark / darknessWords | ダーク因子の遺伝子型 → 濃さの言葉、濃さの書き方 → 濃さの言葉 |
+| darknessByDark / darknessLocus / darknessWords | ダーク因子の遺伝子型 → 濃さの言葉、濃さを決める座位、濃さの書き方 → 濃さの言葉 |
 | health | 健康と近交の規則（AgapornisLoci::healthRules()）。判定は PHP（PairEvaluator）。JS が引くのは、表示の色分けと説明の数字だけ |
 | confidence | 確度の区分 → 数字 |
 | recordUnknownLoci | 記録の「不明」の座位の一覧の鍵 |
@@ -111,7 +111,8 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 手順 | `.claude/skills/genetics-change/SKILL.md`（CLAUDE.md から名指し・経路表に登録） | 遺伝のデータ・判定を変える作業 |
 | 名指しの照合 | `scripts/route-check`（セッションの開始時・pre-commit・agent-check） | 実在する Skill が CLAUDE.md で名指しされ、経路表 .claude/skill-routes.tsv に登録され、名指しの語が経路でも同じ Skill に一致するか。実在する docs/*.md がどれも CLAUDE.md から名指しされているか |
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
-| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し・JS のファイルの許していない向き・見た目（`style.css`）の二重定義と使われない規則は、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
+| 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し（変数の名前・引用符が違っても同じと数える）・見た目（`style.css`）の二重定義と使われない規則は、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
+| 入口の検査 | `scripts/ssot-doors`（pre-commit・agent-check。表 `.claude/ssot-doors.tsv`） | 保存・サーバーへの問い・注入された表の読み取り・色の値・割合の境目など、入口ごとに「どのファイルに何か所だけ」を表に書き、ほかで書けば不合格。JS のファイルと PHP のクラス・ファイルの依存の向き（使っていない許しも不合格）、ほかのファイルの内部（`_名前`）への出入り、1つの画面の部品を2つのファイルが引くこと、座位の名前・組換え率と同じ値の直書きも見る。どの不合格にも直し方が出る。直し方の無い行は、それだけで不合格 |
 | 値をずらす検査 | `scripts/ssot-shift` | 組換え率4つを正本と独立検算の両方で別の値にし、計算と11言語の文がすべてついてくるか。写しの書き方（`3 / 100` など）によらない |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |

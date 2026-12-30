@@ -9,7 +9,7 @@ screen	app.js document.activeElement.dataset.group	1	フォーカスのある欄
 screen	app.js e.target.dataset.tab	1	押したカードが、どの画面のものか
 screen	app.js e.target.value	1	利用者が選んだ相を、持ち主（fatherPhases）へ入れる
 screen	app.js el.value	1	ラジオの1つが、控えの値のものか
-screen	app.js id]').dataset.id	1	押したボタンが、どの個体のものか
+screen	app.js id]')?.dataset.id	1	押したボタンが、どの個体のものか
 screen	app.js r.value	1	ラジオの1つが、選んである相のものか
 screen	app.js select.value	1	利用者が選んだ羽色（濃さの欄を戻すか）
 screen	app.js this.value	1	利用者が選んだ相を、持ち主（birdForm.chosen）へ入れる
@@ -25,8 +25,8 @@ screen	genodata.js o.value	1	その値を選べる欄かを見る、ただ1つ�
 screen	genodata.js out.dataset.eyeOf].value	1	利用者が選んだ羽色の、眼の色を出す
 screen	genodata.js place.dataset.position	1	描き直したあとに、同じ場所を探してフォーカスを戻す
 screen	genodata.js toast.textContent	1	同じ知らせが、いま画面に出ているか
-screen	index.php input.value	2	聞く窓に利用者が書いた文字
-screen	index.php search.value	1	選ぶ窓で利用者が探している文字
+screen	genodata.js input.value	2	聞く窓に利用者が書いた文字
+screen	genodata.js search.value	1	選ぶ窓で利用者が探している文字
 state	app.js _reached	1	届くかを確かめたあとの送り直しか。確かめた直後の1回だけに使う
 state	app.js awaited	1	選んであったのに、いまの登録に居ない個体の番号。欄には選べないので、ここだけが覚えている
 state	app.js birdForm	1	登録画面で開いている1羽の、入力の途中の事実（版・選んだ相・よけた値など）。開くたびに作り直す

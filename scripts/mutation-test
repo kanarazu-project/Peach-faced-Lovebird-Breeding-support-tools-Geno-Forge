@@ -28,7 +28,7 @@ MUTANTS = [
     ('性別不明の登録に、伴性の座位の相と染色体を書く', "fn($cfg) => $this->sexed || !array_filter(", "fn($cfg) => true || !array_filter(", ['C23']),
     ('繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする', "'percent' => $p === null ? null : GeneticsCalculator::displayPercent(100 * $p)", "'percent' => $p === null ? null : number_format(100 * $p + 0.1, 1)", ['C20']),
     ('相の推定の確率を、丸めて 100.0% と書く', "'percent' => $total > 0 ? self::displayPercent(100 * $scores[$i] / $total) : null", "'percent' => $total > 0 ? number_format(100 * $scores[$i] / $total, 1) : null", ['C20']),
-    ('ダークグリーンの助言の羽数を、半分の割合で決める', "self::trial(8, 1 / 4)", "self::trial(8, 1 / 2)", ['C19']),
+    ('ダークグリーンの助言の羽数を、半分の割合で決める', "self::trial(8, 0.5 * 0.5)", "self::trial(8, 0.5)", ['C19']),
     ('繁殖計画の組の確率の表示を、ふつうの四捨五入にする', "'probability' => $mean, 'percent' => GeneticsCalculator::displayPercent(100 * $mean)", "'probability' => $mean, 'percent' => number_format(100 * $mean + 0.1, 1)", ['C20']),
     ('優性の座位の助言の割合を取り違える', "'expectedResultKey' => 'tb_dominant_result',\n                'params' => ['locus' => $locusKey],\n            ] + self::trial(8, 1 / 2);", "'expectedResultKey' => 'tb_dominant_result',\n                'params' => ['locus' => $locusKey],\n            ] + self::trial(8, 1 / 4);", ['C19']),
     ('同じ個体の2か所目でも、親と事前分布を数える', "if (isset($this->repeated[$pos])) return $this->locusCache[$key] = array_fill_keys(", "if (false) return $this->locusCache[$key] = array_fill_keys(", ['C9']),

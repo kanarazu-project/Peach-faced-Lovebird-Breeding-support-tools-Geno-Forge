@@ -13,10 +13,10 @@ const HealthGuardian = {
     // 重さの色・印・呼び名はここだけ（color は見出し、text は本文）。呼び名はこの4つだけ（以前は同じ重さを「危険」「繁殖非推奨」「交配禁止」「繁殖禁止レベル」と呼んでいた）。critical は禁止（canBreed が false）と同じ
     get RISK_LEVELS() {
         return {
-            critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.15)', text: '#fca5a5', icon: '🚫', label: uiText('risk_critical') },
-            high: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)', text: '#fcd34d', icon: '⚠️', label: uiText('risk_high') },
-            moderate: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', text: '#fef08a', icon: '⚡', label: uiText('risk_moderate') },
-            safe: { color: '#10b981', bg: 'rgba(16,185,129,0.15)', text: '#6ee7b7', icon: '✓', label: uiText('risk_safe') }
+            critical: { color: 'var(--risk-critical)', bg: 'var(--risk-critical-bg)', text: 'var(--risk-critical-text)', icon: '🚫', label: uiText('risk_critical') },
+            high: { color: 'var(--risk-high)', bg: 'var(--risk-high-bg)', text: 'var(--risk-high-text)', icon: '⚠️', label: uiText('risk_high') },
+            moderate: { color: 'var(--risk-moderate)', bg: 'var(--risk-moderate-bg)', text: 'var(--risk-moderate-text)', icon: '⚡', label: uiText('risk_moderate') },
+            safe: { color: 'var(--risk-safe)', bg: 'var(--risk-safe-bg)', text: 'var(--risk-safe-text)', icon: '✓', label: uiText('risk_safe') }
         };
     },
 
@@ -46,7 +46,7 @@ const PairJudge = {
     async ask(sire, dam, plan = true, around = []) {
         const answer = await askServer(JSON.stringify(this.request(sire, dam, plan, around)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
-        return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this._health(answer.health),
+        return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this.healthText(answer.health),
             ifUnknown: (answer.ifUnknown || []).map(x => ({ ...x, ...this._text(x) })) };
     },
 
@@ -89,7 +89,7 @@ const PairJudge = {
     },
 
     /** 健康の評価の符号 → 項目ごとの文 { message, detail, action } と、総合の見出し */
-    _health(h) {
+    healthText(h) {
         const items = list => list.map(x => ({ ...x, ...this._text(x) }));
         const blocks = items(h.blocks), warnings = items(h.warnings);
         return { ...h, blocks, warnings, riskStyle: HealthGuardian.getRiskStyle(h.riskLevel),

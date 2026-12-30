@@ -149,7 +149,7 @@ const ask = q => {
     rest = Buffer.concat([rest, b.subarray(0, k)]);
   }
 };
-const ctx = { ...consts, LANG: 'ja', window: { T: consts.TEXTS }, document: { getElementById() { return null; } },
+const ctx = { ...consts, LANG: 'ja', window: { T: consts.TEXTS }, document: { getElementById() { return null; }, addEventListener() {} },
               console: { log() {}, warn() {}, error() {} }, URLSearchParams, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
 for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
@@ -198,7 +198,7 @@ for (const color of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male',
   check(got === color, `BirdRecord::view の色 ${color}/${sex}: ${got}`);
 }
 for (const [pb, color] of D.inoTypes) {
-  const b = sex => ({ sex, inbreedingGen: 2, genotype: { ...Facts.colorGenotype('lutino', sex), parblue: pb } }), h = healthOf(b('male'), b('female')), text = ctx.$J._health(h).blocks[0];
+  const b = sex => ({ sex, inbreedingGen: 2, genotype: { ...Facts.colorGenotype('lutino', sex), parblue: pb } }), h = healthOf(b('male'), b('female')), text = ctx.$J.healthText(h).blocks[0];
   check(h.blocks[0]?.colour === color && text.message.includes(consts.COLOR_LABELS[color]), `INO の系統の呼び名 ${pb}: ${JSON.stringify(h.blocks[0])}（${color}）`);
 }
 // 2b. 健康の規則は、記録の形（座位ごとの欄・連鎖する組のハプロタイプだけ）によらず同じ結果を出す。
@@ -231,7 +231,7 @@ for (const [pb, color] of D.inoTypes) {
   const drawn = Object.keys(vm.runInContext('HealthGuardian.RISK_LEVELS', ctx)).sort().join(), known = [...D.health.severities].sort().join();
   if (drawn !== known) { console.log(`NG   js-check: 健康の重さ: 色と呼び名の表（RISK_LEVELS）が、正本の重さの一覧と違う（${drawn}）`); process.exit(1); }
   const rules = D.health, bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: Facts.colorGenotype(colour, sex) }), seen = new Set();
-  const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J._health(h);
+  const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J.healthText(h);
     for (const x of [...text.blocks, ...text.warnings]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{|_(message|detail|action)/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
     check(!!text.summary && !!text.riskStyle.label, `健康の見出し ${colour}: ${text.summary}`); return h; };
   for (const [key, colour] of [['ino', 'lutino'], ['pallid', 'pallid_green'], ['fallow', 'fallow_pale_green'], ['fallow', 'fallow_bronze_green']]) {
@@ -615,7 +615,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   const trio = l3 => ({ genotype: { ...wild, ...Object.fromEntries(l3.map(l => [l, Object.keys(D.loci[l].genotypes).find(g => !G.isWild(l, g) && !G.isExpressed(l, g))])) } });
   for (const l3 of [['dilute', 'edged', 'orangeface'], ['dilute', 'pied_rec', 'fallow_pale']]) {
     const r = healthOf({ ...trio(l3), sex: 'male' }, { ...trio(l3), sex: 'male' });
-    check(codes(r.warnings) === 'many_splits' && ctx.$J._health(r).warnings[0].message.includes('3'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
+    check(codes(r.warnings) === 'many_splits' && ctx.$J.healthText(r).warnings[0].message.includes('3'), `健康チェック: 3座位の保因（${l3.join('・')}）どうしに警告が無い（${r.riskLevel}）`);
   }
 }
 // 12c0. 羽色だけで登録した組（全座位が「不明」）: 計画の確率が、交配計算（PHP）と全色で一致する。片方が出ると言い、もう片方が出ないと言わない
@@ -652,7 +652,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
 // 12d. 血統書: 書く遺伝子型は記録（ハプロタイプにだけ書かれた値も）と同じ。「不明」・未記入の座位を野生型で埋めない。見た目と違う記録を「確定」と書かない
 {
   const B = ctx.$B, C = ctx.$C, G = Facts, loci = Object.keys(D.loci), key = D.recordUnknownLoci, short = x => JSON.stringify(x);
-  const cert = b => { B._views.set(B._viewKey(b), viewOf(b)); return C.calculateLocusConfidences(b); };
+  const cert = b => { B._views.set(B.viewKey(b), viewOf(b)); return C.calculateLocusConfidences(b); };
   let demo = 0, haploOnly = 0;
   for (const b of DEMO.filter(x => !unknownOf(x).length)) {
     const c = cert(b); demo++;

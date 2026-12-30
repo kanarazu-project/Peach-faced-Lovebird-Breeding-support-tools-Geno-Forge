@@ -5645,6 +5645,24 @@ if ($runTests) {
             '血縁を確かめていない組の印' => array_column($known['pairs'], 'unrecorded', 'female') == ['f1' => false, 'f2' => true],
         ]);
     });
+    $reg('Breeding plan: the best pair is one without a health note, a missing parent record, a guess or a low share', function () use ($bad) {
+        $kin = fn(string $x) => ['sire' => $x . '1', 'dam' => $x . '2'];
+        $bird = fn(string $sex, array $g = [], array $more = []) => $more + ['id' => $sex, 'sex' => $sex, 'observed' => ['baseColor' => 'aqua'], 'pedigree' => $kin($sex),
+            'genotype' => $g + ['parblue' => 'aqaq', AgapornisLoci::RECORD_UNKNOWN_LOCI => []] + array_combine($l = array_keys(AgapornisLoci::LOCI), array_map(fn($x) => AgapornisLoci::wildGenotype($x, $sex), $l))];
+        $best = fn(array $m, array $f) => (new BreedingPlan([$m, $f], 'aqua'))->make()['pairs'][0]['optimal'] ?? null;
+        $m = $bird('male'); $f = $bird('female'); $half = ['observed' => ['baseColor' => 'green']]; $unknown = fn(string $l) => [$l => '', AgapornisLoci::RECORD_UNKNOWN_LOCI => [$l]];
+        return $bad([
+            'どちらも確かめたアクア' => $best($m, $f) === true,
+            'ちょうど半分出る組も' => $best($m, $bird('female', ['parblue' => '+aq'], $half)) === true,
+            '4分の1しか出ない' => $best($bird('male', ['parblue' => '+aq'], $half), $bird('female', ['parblue' => '+aq'], $half)) === false,
+            '親の記録が無い' => $best($m, $bird('female', [], ['pedigree' => []])) === false && $best($bird('male', [], ['pedigree' => ['sire' => 'x', 'dam' => null]]), $f) === false,
+            '近い血縁' => $best($m, $bird('female', [], ['pedigree' => ['sire' => 'male1', 'dam' => 'z']])) !== true,
+            '続けがけの注意' => $best($bird('male', ['fallow_pale' => '+flp'], ['inbreedingGen' => 2]), $bird('female', ['fallow_pale' => '+flp'], ['inbreedingGen' => 2])) !== true,
+            '「不明」の座位しだいの注意' => $best($bird('male', $unknown('fallow_pale'), ['inbreedingGen' => 2]), $bird('female', $unknown('fallow_pale'), ['inbreedingGen' => 2])) === false,
+            '羽色から決まる座位は、仮定ではない' => $best($bird('male', $unknown('parblue')), $f) === true,
+            '「不明」の一覧の無い記録の野生型（確かめたか分からない）' => $best(['genotype' => array_diff_key($m['genotype'], [AgapornisLoci::RECORD_UNKNOWN_LOCI => 1])] + $m, $f) === false,
+        ]);
+    });
     $reg('Imported files: values impossible for the sex, empty values, and internal options from outside', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI);
         $in = function (string $sex, array $genotype) use ($loci) {

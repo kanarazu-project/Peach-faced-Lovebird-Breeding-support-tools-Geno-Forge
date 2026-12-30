@@ -537,6 +537,9 @@ final class AgapornisLoci
     /** 個体の状態のうち、繁殖計画の候補から外すもの（血統・一覧には残る）。呼び名は辞書の status_* */
     public const AWAY_STATUSES = ['resting', 'moved', 'dead'];
 
+    /** 目標の子がこの割合以上で生まれる組を「最適」と勧めてよい（ほかの条件は BreedingPlan::optimal） */
+    public const OPTIMAL_SHARE = 0.5;
+
     /** 家系図の子の数の上限（家族推定が受け付ける数。画面の家系図は GENOTYPE_DATA.maxOffspring として同じ値を使う） */
     public const MAX_OFFSPRING = 30;
 
@@ -981,7 +984,7 @@ final class AgapornisLoci
             'colorName' => $colorName,
             // 連鎖する組 → 座位（LINKAGE_GROUPS の順）
             'linkageGroups' => array_map(fn($g) => $g['loci'], self::LINKAGE_GROUPS),
-            'darknessByDark' => $darknessByDark,
+            'darknessByDark' => $darknessByDark, 'darknessLocus' => self::DARKNESS_LOCUS,
             'darknessWords' => self::darknessWords(),
             'health' => self::healthRules(),
             'confidence' => self::CONFIDENCE,
@@ -1062,6 +1065,12 @@ final class AgapornisLoci
     public static function hasDoubleCrossover(string $group): bool
     {
         return count(self::lociOfGroup($group)) > 2;
+    }
+
+    /** 性染色体にある座位 */
+    public static function sexLinkedLoci(): array
+    {
+        return array_keys(array_filter(self::LOCI, fn($def) => !empty($def['sex_linked'])));
     }
 
     /** 性染色体の組か（連鎖群の名前か、座位の名前） */
@@ -3130,7 +3139,7 @@ class FamilyEstimatorV3
                 'expectedResultKey' => 'tb_dark_or_violet_result',
                 'params' => [],
                 // パーブルーのスプリット × パーブルーのホモ: 子の 1/2 がパーブルー系、その 1/2 がダークかバイオレットを見せる → 1羽ごとに 1/4。8 羽で 90%
-            ] + self::trial(8, 1 / 4);
+            ] + self::trial(8, 0.5 * 0.5);
         }
 
         // オスが INO を持つ（かもしれない）なら、娘には INO になる子が居て、ほかの変異が隠れる。息子は母（INO でないメス）の Z を必ず1本受け取るので隠れない:
@@ -6944,7 +6953,10 @@ final class BreedingPlan
             $couples = array_map(fn($p) => [$p['male'], $p['female']], $plan['pairs']);
             if (!$plan['oneGeneration'] && count($couples) > 1) foreach ($couples[0] as $a) foreach ($couples[1] as $b) $couples[] = [$a, $b];
             $flock = array_column(array_merge($this->males, $this->females), null, 'id');
-            foreach ($plan['pairs'] as $i => $p) foreach (['unrecorded', 'parentUnknown'] as $k) $plan['pairs'][$i][$k] = $flock[$p['male']][$k] || $flock[$p['female']][$k];
+            foreach ($plan['pairs'] as $i => $p) {
+                foreach (['unrecorded', 'parentUnknown'] as $k) $plan['pairs'][$i][$k] = $flock[$p['male']][$k] || $flock[$p['female']][$k];
+                $plan['pairs'][$i]['optimal'] = self::optimal($plan['pairs'][$i]);
+            }
             $plan['candidates'] = $this->candidates;
             return array_merge($plan, ['ancestorF' => $higher ? max($higher) : null, 'unrecorded' => (bool)array_filter($flock, fn($b) => $b['unrecorded'] && in_array($b['id'], $used, true)),
                 'halfRecorded' => array_values(array_column(array_filter($flock, fn($b) => $b['parentUnknown'] && !$b['unrecorded'] && in_array($b['id'], $used, true)), 'id')),
@@ -6994,6 +7006,13 @@ final class BreedingPlan
     {
         foreach ($this->males as $m) foreach ($this->females as $f) if ($this->allowedF($m, $f) !== null) return true;
         return false;
+    }
+
+    /** 「最適」と勧めてよい組か: 目標の子が多く、健康の注意が無く（「不明」の座位しだいのものも）、親の記録が揃い、確率が仮定に頼っていない */
+    private static function optimal(array $pair): bool
+    {
+        $doubts = array_merge($pair['health']['blocks'], $pair['health']['warnings'], $pair['ifUnknown'], $pair['entered'], $pair['assumed'], $pair['averaged']);
+        return !$doubts && !$pair['parentUnknown'] && $pair['probability'] >= AgapornisLoci::OPTIMAL_SHARE;
     }
 
     /** 目標の子が出る組を、交配できる組が先・確率の高い順・健康の注意の軽い順・近交係数の低い順・得点の高い順に並べた先頭 */
@@ -8092,8 +8111,7 @@ final class BirdRecord
     {
         $loci = []; $written = [];
         // 「不明」の一覧は、読める座位の名前だけにして持つ（外のファイルには、文字列でないもの・一覧でないものが混じる）
-        $list = $this->listed(); unset($this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI]);
-        if ($list !== null) $this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = $list;
+        if (($list = $this->listed()) !== null) $this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = $list; else unset($this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI]);
         $drop = function (array &$holder, string $key, string $locus, callable $known) use (&$loci, &$written): void {
             $value = $holder[$key] ?? null;
             if ($value === null || $value === '' || $known($value)) return;
@@ -8244,7 +8262,7 @@ final class PageData
     }
 
     /** 画面が読む、遺伝子型の表の欄だけ。計算の答え（羽色・相・血縁・健康・計画）は infer.php が返すので、その元の表は渡さない */
-    private const GENOTYPE_FIELDS = ['loci', 'ancestors', 'linkageGroups', 'darknessByDark', 'darknessWords', 'health', 'confidence', 'recordUnknownLoci', 'phaseKinSteps', 'maxOffspring', 'maxInbreedingGen', 'awayStatuses'];
+    private const GENOTYPE_FIELDS = ['loci', 'ancestors', 'linkageGroups', 'darknessByDark', 'darknessLocus', 'darknessWords', 'health', 'confidence', 'recordUnknownLoci', 'phaseKinSteps', 'maxOffspring', 'maxInbreedingGen', 'awayStatuses'];
     private static function genotypes(): array
     {
         $all = array_intersect_key(AgapornisLoci::genotypeData(), array_flip(self::GENOTYPE_FIELDS));
