@@ -1324,7 +1324,7 @@ const BirdDB = {
     /** 登録の記録 → 家系図に置く個体。登録の個体と、登録から消した個体は番号（dbId）で置く。手で書いた祖先は、名前で見分ける（番号は、書いた文字なので） */
     mapBird(record) {
         // colourName: 記録に書かれた羽色の名前（独自の名前のことがある）。一覧・血統書と同じ名前を家系図にも出す
-        return { colourName: record.phenotype || '', id: record.id, ...(record.written ? {} : { dbId: record.id, dbUpdated: record.updatedAt || '', fromDB: true }), name: record.name || '', code: record.code || '', sex: record.sex, phenotype: record.observed || {}, genotype: record.genotype || {}, inbreedingGen: record.inbreedingGen || 0, pedigree: record.pedigree || {} };
+        return { colourName: record.phenotype || '', id: record.id, ...(record.written ? {} : { dbId: record.id, dbUpdated: record.updatedAt || '' }), name: record.name || '', code: record.code || '', sex: record.sex, phenotype: record.observed || {}, genotype: record.genotype || {}, inbreedingGen: record.inbreedingGen || 0, pedigree: record.pedigree || {} };
     },
 
     /**
@@ -2620,7 +2620,7 @@ const namesOf = birds => birds.slice(0, 5).map(b => birdTag(b)).join(', ') + (bi
  * others は、きょうだいとして合わせて見るだけの組（1羽ずつの答えは出さない）
  */
 async function familyConflicts(trios, others = []) {
-    const size = GenoData.data().maxOffspring, record = (b, sex) => ({ sex, phenotype: b?.phenotype || {}, genotype: b?.genotype || {}, fromDB: !!b?.fromDB });
+    const size = GenoData.data().maxOffspring, record = (b, sex) => ({ sex, phenotype: b?.phenotype || {}, genotype: b?.genotype || {} });
     const seen = new Map(), no = b => { const key = b.id || b; if (!seen.has(key)) seen.set(key, seen.size); return seen.get(key); }, litters = new Map(), out = [];
     [...trios, ...others].forEach(([c, s, d]) => {
         if (!s || !d) return;

@@ -949,7 +949,7 @@ const base = process.env.BASE, ng = [];
       await p.selectOption('#f_db_select', open); await p.waitForFunction(() => getComputedStyle(document.getElementById('fatherPhaseUI')).display !== 'none', null, { timeout: 10000 }).catch(() => must(false, '相の決まっていない父を選んでも、相の欄が出ない'));
       await p.selectOption('#f_db_select', shut); await p.waitForTimeout(500); must(!await p.isVisible('#fatherPhaseUI'), '1座位だけの父に、相の欄が出る');
       await p.selectOption('#f_db_select', b);
-      await p.goBack(); await p.waitForLoadState(); must(await stale() === 1, '別の組を計算して戻ると、古い結果の印が消える');
+      await p.goBack(); await p.waitForLoadState(); await p.waitForSelector('.stale-note', { state: 'attached', timeout: 8000 }).catch(() => {}); must(await stale() === 1, '別の組を計算して戻ると、古い結果の印が消える');
       await p.reload(); await p.selectOption('#f_db_select', b); await calc();
       await p.click('#modeBtnDemo'); await ready(p); await p.click('#modeBtnUser'); await ready(p);
       must(await p.inputValue('#f_db_select') === b && !await stale(), 'デモと往復すると、選んだ親が外れる');
@@ -2163,13 +2163,13 @@ const base = process.env.BASE, ng = [];
   let total = 0;
   if (!indexOnly) {
   const t = await open('/debug_test.php?run_tests=1');
-  await t.page.waitForFunction(() => ['bv-tests', 'hg-tests', 'bp-tests'].every(id => {
-    const el = document.getElementById(id); return el && el.children.length > 0;
-  }), null, { timeout: 60000 }).catch(() => ng.push('JS テストの一覧が埋まらない'));
+  await t.page.waitForFunction(() => { const lists = [...document.querySelectorAll('ul.test-list[id$="-tests"]')];   // 一覧の名前はページが持つ（ここへ写さない。数は README と照合する）
+    return lists.length > 0 && lists.every(el => el.children.length > 0);
+  }, null, { timeout: 60000 }).catch(() => ng.push('JS テストの一覧が埋まらない'));
   await t.page.waitForTimeout(1000);
-  const js = await t.page.evaluate(() => ['bv-tests', 'hg-tests', 'bp-tests'].map(id => {
-    const items = [...(document.getElementById(id) || { children: [] }).children];
-    return { id, total: items.length,
+  const js = await t.page.evaluate(() => [...document.querySelectorAll('ul.test-list[id$="-tests"]')].map(list => {
+    const items = [...list.children];
+    return { id: list.id, total: items.length,
              failed: items.filter(li => li.classList.contains('failed')).map(li => li.textContent.trim().replace(/\s+/g, ' ').slice(0, 160)) };
   }));
   for (const r of js) {
@@ -2386,7 +2386,7 @@ const base = process.env.BASE, ng = [];
       out.rtPhaseUnknown = BirdDB.getBird(b.id).genotype.phase_known === false;   // 相を選ばずに登録した二重ヘテロは「不明」のまま
       BirdDB.deleteBird(b.id); BirdDB.deleteBird(dam.id);
     } catch (e) { out.rtError = e.message; }
-    out.name = (await BirdDB.views([{ sex: 'male', genotype: probe }]))[0].name.en;
+    out.name = (await BirdDB.views([{ sex: 'male', genotype: { ...Object.fromEntries(Object.keys(GENOTYPE_DATA.loci).map(l => [l, Facts.wildGenotype(l, 'male')])), ...probe, [GENOTYPE_DATA.recordUnknownLoci]: [] } }]))[0].name.en;
     return out;
   }, JSON.parse(process.env.PROBE));
   if (app.GenoData !== 'object') ng.push('index.php: GenoData が無い');
@@ -2437,11 +2437,11 @@ const base = process.env.BASE, ng = [];
       const kinds = Object.keys(COLOR_MASTER).flatMap((c, i) => ['male', 'female'].map(sex => [c, i, sex])), forms = await BirdDB.recordsFromForm(kinds.map(([c, , sex]) => ({ sex, known: Facts.colorGenotype(c, sex) })));
       kinds.forEach(([c, i, sex], k) => {
         const { [unknownKey]: none, ...g } = forms[k].genotype;
-        cases.push([sex === 'male' ? 'sire' : 'dam', { id: 'x' + i, dbId: 'x' + i, name: c, sex, phenotype: { baseColor: c, darkness: 'none', source: 'genotype' }, genotype: g, fromDB: true }]);
+        cases.push([sex === 'male' ? 'sire' : 'dam', { id: 'x' + i, dbId: 'x' + i, name: c, sex, phenotype: { baseColor: c, darkness: 'none', source: 'genotype' }, genotype: g }]);
       });
       const lutinoHen = { ino: Facts.colorGenotype('lutino', 'female').ino };
       cases.push(['offspring_0', { sex: 'female', name: 'hen', phenotype: { baseColor: 'lutino', darkness: 'none' }, genotype: lutinoHen, tentativeGeno: {} }],
-        ['offspring_0', { sex: 'female', name: 'unknown list', phenotype: { baseColor: 'green', darkness: 'none' }, genotype: { ...Facts.colorGenotype('green', 'female'), [unknownKey]: ['ino', 'dilute'] }, id: 'u', dbId: 'u', fromDB: true }],
+        ['offspring_0', { sex: 'female', name: 'unknown list', phenotype: { baseColor: 'green', darkness: 'none' }, genotype: { ...Facts.colorGenotype('green', 'female'), [unknownKey]: ['ino', 'dilute'] }, id: 'u', dbId: 'u' }],
         ['offspring_0', { sex: 'unknown', name: 'sex unknown', phenotype: { baseColor: 'aqua', darkness: 'none' }, genotype: lutinoHen }],
         ['sire', { sex: 'male', name: 'no colour', phenotype: {}, genotype: {} }],
         ['sire', { sex: 'male', name: 'haplotypes only', phenotype: { baseColor: 'green' }, genotype: { Z_linked: { Z1: { ino: 'ino' }, Z2: { cinnamon: 'cin' } }, phase_known: true } }]);
@@ -2453,7 +2453,7 @@ const base = process.env.BASE, ng = [];
         if (stable(at(pos)) !== stable(b)) out.changed.push(b.name + '/' + b.sex + ': ' + stable(at(pos)).slice(0, 160));
       }
       // 名前だけ・1座位だけ直す: ほかの記録（ID・触っていない連鎖群）は残り、触った連鎖群の古いハプロタイプは残らない
-      const cino = { id: 'c', dbId: 'c', name: 'c', sex: 'male', phenotype: { baseColor: 'cinnamon_ino_green', darkness: 'none' }, genotype: forms[kinds.findIndex(([c, , sex]) => c === 'cinnamon_ino_green' && sex === 'male')].genotype, fromDB: true };
+      const cino = { id: 'c', dbId: 'c', name: 'c', sex: 'male', phenotype: { baseColor: 'cinnamon_ino_green', darkness: 'none' }, genotype: forms[kinds.findIndex(([c, , sex]) => c === 'cinnamon_ino_green' && sex === 'male')].genotype };
       empty(); put('sire', JSON.parse(JSON.stringify(cino))); await FamilyMap.openInputModal('sire');
       form().elements['bird_name'].value = 'renamed'; await save();
       out.rename = stable(FamilyMap.data.sire) === stable({ ...cino, name: 'renamed', editedHere: true });
@@ -2563,7 +2563,7 @@ const base = process.env.BASE, ng = [];
       PedigreeGenerator.generateHTML = G0; window.open = o0; HTMLAnchorElement.prototype.click = c0; BirdDB.deleteBird(pb.id);
       out.pedGens = seen.join(',');
       // 色名の書き方: 大文字小文字・ハイフン・旧称。グリーンどうし（スプリットなし）の子が、その色ならありえない（因子の数の無い「Pale Headed」だけは、色を決めない）
-      const wild = sex => ({ sex, phenotype: { baseColor: 'green' }, genotype: wildOf(sex) });
+      const wild = sex => ({ sex, phenotype: { baseColor: 'green' }, genotype: { ...wildOf(sex), [GENOTYPE_DATA.recordUnknownLoci]: [] } });   // 全座位を確かめた親（一覧の無い野生型は、確かめたか分からない）
       out.legacy = [];
       for (const [name, bad] of [['Green', false], ['GREEN', false], ['Normal', false], ['Aqua', true], ['Turquoise', true], ['Creamino', true], ['LUTINO', true], ['pale-headed', false], ['SF Pale Headed Green', true], ['opaline-green', true], ['Opaline-Aqua', true], ['dark-green', true]]) {
         const r = await ask(wild('male'), wild('female'), { sex: 'female', phenotype: { baseColor: name }, genotype: {} });

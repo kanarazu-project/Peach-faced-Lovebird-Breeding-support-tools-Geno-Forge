@@ -194,7 +194,7 @@ const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
   for (const c of used) check(consts[c] !== undefined, `js-check の文脈に、画面が注入する定数 ${c} が無い（この定数を前提にした分岐を検査できない）`);
 }
 for (const color of Object.keys(consts.COLOR_MASTER)) for (const sex of ['male', 'female']) {
-  const b = { sex, genotype: Facts.colorGenotype(color, sex) }, got = viewOf(b).colour ?? (Object.keys(b.genotype).length ? null : 'green');
+  const b = { sex, genotype: Facts.recordOf(color, sex) }, got = viewOf(b).colour;
   check(got === color, `BirdRecord::view の色 ${color}/${sex}: ${got}`);
 }
 for (const [pb, color] of D.inoTypes) {
@@ -386,7 +386,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   }
   check(stocks > 200 && oneGen > 20 && absent > 20 && inStock > 20, `planner 計画: 照合の対象が足りない（${stocks} 件、1世代 ${oneGen}、未保有 ${absent}、手持ちにある ${inStock}）`);
   // 決まった例（色の定義の遺伝子型から作る）
-  const bird = (id, sex, color) => ({ id, name: id, sex, genotype: G.colorGenotype(color, sex), observed: { baseColor: color }, pedigree: {} });
+  const bird = (id, sex, color) => ({ id, name: id, sex, genotype: G.recordOf(color, sex), observed: { baseColor: color }, pedigree: {} });
   const one = async (title, stock, t, expect) => {
     const plan = await verify('planner 計画 ' + title, stock, t);
     const got = plan ? [plan.analysis.canProduceInOneGen, plan.analysis.missing.map(m => `${m.locus}:${m.status}`).join(',')] : ['error'];
@@ -401,7 +401,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   // 「不明」の座位: 野生型と仮定した確率には注意を添え、無いとは言わない
   {
     const key = D.recordUnknownLoci, hide = ['parblue', 'ino', 'opaline'];
-    const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...Object.fromEntries(Object.keys(D.loci).map(l => [l, G.wildGenotype(l, sex)])), ...b.genotype, [key]: hide }; return b; };
+    const u = (id, sex) => { const b = bird(id, sex, 'green'); b.genotype = { ...b.genotype, [key]: hide }; return b; };
     const stock = [u('m', 'male'), u('f', 'female')];
     const green = await verify('planner 計画 不明の座位を持つグリーンどうし → グリーン', stock, 'green');
     const top = green && green.generations[0].pairings[0];
@@ -562,7 +562,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     }
     // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入する計画では、相手が決まらないので近交係数を出さない
     db = {}; mk('p', null, null); mk('q', null, null);
-    Object.assign(db.p, { sex: 'male', name: 'p', observed: {}, genotype: G.colorGenotype('green', 'male') }); Object.assign(db.q, { sex: 'female', name: 'q', observed: {}, genotype: G.colorGenotype('aqua', 'female') });
+    Object.assign(db.p, { sex: 'male', name: 'p', observed: {}, genotype: G.recordOf('green', 'male') }); Object.assign(db.q, { sex: 'female', name: 'q', observed: {}, genotype: G.recordOf('aqua', 'female') });
     register(Object.values(db));
     const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0].inbreedingCoef;
     check(near(lone, 0.25) && half === null, `計画の近交係数: 組が1つの計画 ${lone}（0.25）、片方を外から導入する計画 ${half}（出さない）`);
@@ -797,7 +797,7 @@ for (const [locus, l] of Object.entries(D.loci)) for (const [g, info] of Object.
   // ハプロタイプだけの記録も読む
   const carrier = (l, colour) => Facts.carrier(l, Facts.colorGenotype(colour, 'male')[l]), cin = carrier('cinnamon', 'cinnamon_green');
   const al = Facts.mutants('cinnamon', cin)[0];
-  check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male') === cin, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male')}（${cin}）`);
+  check(short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male') === `${cin} ?${loci.length - 1}`, `shortGenotype ハプロタイプだけの記録: ${short({ Z_linked: { Z1: { cinnamon: al }, Z2: { cinnamon: '+' } } }, 'male')}（${cin} と、不明の数）`);
   // デモの全個体: WT と出るのは、読み取った全座位が野生型の個体だけ
   for (const b of DEMO) {
     const mutated = loci.some(l => !Facts.isWild(l, readOf(b, l))) || unknownOf(b).length > 0;

@@ -13,6 +13,8 @@ function makeFacts(data) {
     isExpressed: (l, g) => !!info(l, g)?.expressed,
     wildGenotype: (l, sex = 'male') => data.loci[l].wild[sex],
     colorGenotype: (colour, sex = 'male') => data.byColor[colour]?.[sex] || null,
+    // 羽色の一覧どおりの個体の、全座位を確かめた記録（「不明」の一覧が空）
+    recordOf: (colour, sex = 'male') => ({ ...Object.fromEntries(Object.keys(data.loci).map(l => [l, facts.wildGenotype(l, sex)])), ...facts.colorGenotype(colour, sex), [data.recordUnknownLoci]: [] }),
     linkageGroupOf: l => Object.keys(data.linkageGroups).find(g => data.linkageGroups[g].includes(l)) || null,
     // 変異アレル（g の1つ目）を1つだけ持つオスの遺伝子型
     carrier: (l, g) => (Object.values(data.loci[l].genotypes).find(x => x.dose === 1 && x.alleles.length === 2 && x.mutant[0] === facts.mutants(l, g)[0]) || {}).canonical ?? null,

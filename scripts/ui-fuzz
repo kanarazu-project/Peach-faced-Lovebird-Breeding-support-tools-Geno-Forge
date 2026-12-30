@@ -115,7 +115,7 @@ def ask_case():
             return {**r, 'genotype': g, 'phenotype': rng.choice(['ダークグリーン SF', 'Lutino', 'x', None, ['a']])}
         if rng.random() < 0.6: return {'action': 'records', 'items': rng.choice([[{'do': rng.choice(['view', 'import', 'colour', 'x', None]), 'bird': stored(i)} for i in range(6)]] * 6 + ['x', [None], []])}
         return {'action': 'genotype', 'bird': stored(1), 'values': rng.choice([{l: rng.choice(g + ['', 'x', None]) for l, g in V['loci'].items()}, 'x', None]), 'changed': rng.choice([rng.sample(list(V['loci']), 3), ['x', None, ['a']], 'x', None]),
-                'sex': rng.choice(['male', 'female', 'x', None, 5]), 'registered': rng.choice([True, False, 'x'])}
+                'sex': rng.choice(['male', 'female', 'x', None, 5])}
     return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}
 bad = collections.OrderedDict()
 # 組の評価と繁殖計画（infer.php）には、画面の項目とは別に N 件送る。壊れた値は success: false で返してよい。PHP のエラー・警告と、JSON でない答えは問題
@@ -444,7 +444,7 @@ const KEPT = {
   genoforge_birds_user: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.ids\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
-const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|colourName|inbreedingGen|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
 // 遺伝子型の欄は、正本の座位・組の名前だけ（words は正本の表）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;

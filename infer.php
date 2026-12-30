@@ -52,14 +52,13 @@ try {
     // 整合性チェック API (action: checkConsistency)
     // =========================================
     if ($action === 'checkConsistency') {
-        // 各個体は記録のまま受ける（sex・phenotype・genotype・fromDB）。羽色から遺伝子型を補わない
+        // 各個体は記録のまま受ける（sex・phenotype・genotype）。羽色から遺伝子型を補わない
         $bird = function ($b): array {
             $b = is_array($b) ? $b : [];
             return [
                 'sex' => (string)($b['sex'] ?? ''),
                 'phenotype' => AgapornisLoci::observedInput($b['phenotype'] ?? null),
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
-                'fromDB' => !empty($b['fromDB']),
             ];
         };
         $estimator = new FamilyEstimatorV3();
@@ -128,13 +127,13 @@ try {
 
     // =========================================
     // 家系図の入力画面 API (action: genotype): 直した座位だけを記録の遺伝子型に反映する。計算は BirdRecord::edit
-    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・registered（登録から入れた個体か）・colour（羽色）
+    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・colour（羽色）
     // 答えの fits は羽色と遺伝子型が合うか
     // =========================================
     if ($action === 'genotype') {
         $list = fn($v): array => is_array($v) ? $v : [];
         $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
-            is_string($input['sex'] ?? null) ? $input['sex'] : '', !empty($input['registered']));
+            is_string($input['sex'] ?? null) ? $input['sex'] : '');
         $fits = BirdForm::colourFits(is_string($input['sex'] ?? null) ? $input['sex'] : '', $list($input['values'] ?? null), is_string($input['colour'] ?? null) ? $input['colour'] : '');
         echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits], JSON_UNESCAPED_UNICODE);
         exit;
@@ -192,7 +191,6 @@ try {
         if (!is_string($position) || $position === '') continue;
         
         $birdData = [
-            'fromDB' => !empty($bird['fromDB']),
             'sex' => in_array($bird['sex'] ?? null, ['male', 'female'], true) ? $bird['sex'] : 'unknown',
             'individual' => $bird['individual'] ?? '',   // 同じ個体が2か所に居るときの、その場かぎりの番号
             'name' => $bird['name'] ?? '',

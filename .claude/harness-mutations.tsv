@@ -348,7 +348,7 @@ hm-ui-derived-silent	C23	bash scripts/browser-test --flow '親から導いた値
 hm-ui-key-repeat	C25	bash scripts/browser-test --flow '確認の窓と'	index.php	&& (e.repeat || (!typing && performance.now() - openedAt < 600))	&& false	押しっぱなしで、確認を通り越して
 hm-ui-maps-stale	C25	bash scripts/browser-test --flow '確認の窓と'	family.js	        let maps, same;\n        for (let agreed = null; ; agreed = maps[same].savedAt || '') {\n            maps = BirdDB.savedFamilyMaps(); same	        let maps = BirdDB.savedFamilyMaps(), same;\n        for (let agreed = null; ; agreed = maps[same].savedAt || '') {\n            same	別の窓で足した家系図が消える
 hm-ui-map-typo	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	b)), ignored, ...said };	b)), ignored };	つづりの誤りを、黙って捨てる
-hm-ui-map-secret	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	({ sex, phenotype, genotype, fromDB }, position) => ({ sex, phenotype, genotype, fromDB, position,	({ dbId, ...rest }, position) => ({ ...rest, position,	メモやコードを送る
+hm-ui-map-secret	C25	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	({ sex, phenotype, genotype }, position) => ({ sex, phenotype, genotype, position,	({ dbId, ...rest }, position) => ({ ...rest, position,	メモやコードを送る
 hm-ui-kin-unsure	C18	bash scripts/browser-test --flow '家系図のファイルの検査'	family.js	el.innerHTML += `<div class="fmap-unsure" id="fmapUnsure">	el.dataset.zz = `<div class="fmap-unsure" id="fmapUnsure">	断りを出さない|fmapUnsure
 hm-agent-silent	H2	sed -i -e '/^run scripts/{/php-test/!d}' scripts/agent-check; printf 'exit 0\\n' > scripts/php-test; bash scripts/agent-check | grep -q '結果の行を出さずに終わった' || { echo SILENT-PASSED; exit 1; }	scripts/agent-check	grep -qE '^(OK|NG|SKIP) ' || {	grep -qE '^(OK|NG|SKIP) ' || : || {	SILENT-PASSED
 hm-agent-early-exit	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/php-test\n	run scripts/php-test\nexit 0\n	\[agent-no-early-exit\]
@@ -460,7 +460,7 @@ hm-albs-name-csv	C16	bash scripts/browser-test --flow '聞いている間の別�
 hm-albs-name-json	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	typeof b.phenotype === 'string' && albsNames[	typeof b.phenotype === 'string' && {}[	名前だけの記録
 hm-name-darkness	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	return ['baseColor' => $key];	return ['baseColor' => $key, 'darkness' => isset($def['genotype']['dark']) ? 'sf' : 'none'];	名前だけの記録
 hm-partial-genotype	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if ($this->genotype && $this->listed() === null) {	if (false) {	続けがけの上限が効かない
-hm-mixed-z	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if (in_array(1, $copies, true) && in_array(2, $copies, true))	if (false)	性別不明の個体のメモ|読めない Z
+hm-mixed-z	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	return $one ? ($het ? [] : ['female'])	return $one ? (['female'])	性別不明の個体のメモ|読めない Z
 hm-delete-full	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	kept ? 'delete_full' : 'storage_full'	'storage_full'	満杯で消せない理由
 hm-infer-shown	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(${escapeHtml(c.probability)}%)</span>	(${escapeHtml(100 - c.probability)}%)</span>	推論の画面の確率が、サーバーの答えと違う
 hm-block-hidden	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	style.css	.breeding-block {\n    padding	.breeding-block {\n    display: none;\n    padding	父と娘の組を止める箱

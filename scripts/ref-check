@@ -404,7 +404,7 @@ only = lambda *a: (lambda g: g == tuple(sorted(a)))
 PB, INO, DK = ['+', 'tq', 'aq'], ['+', 'pld', 'ino'], ['d', 'D']
 col = lambda sex, c: {'sex': sex, 'phenotype': {'baseColor': c}}
 PI = ['+', 'pi']
-rec = lambda sex, locus, g: {'sex': sex, 'phenotype': {}, 'genotype': {locus: g}}   # 遺伝子型をその場で入力した個体（確定の記録）
+rec = lambda sex, locus, g: {'sex': sex, 'phenotype': {}, 'genotype': {locus: g, 'unknown_loci': []}}   # 確かめた遺伝子型の個体（「不明」の一覧を持つ記録）
 ANY = lambda g: True
 NEVER = lambda g: False
 def unknown_sex(people, child, as_cock, as_hen):
@@ -473,17 +473,17 @@ FAM = {
         {'sire_sire_sire': col('male', 'green'), 'sire': col('male', 'green'), 'dam': col('female', 'green'), 'offspring': [col('female', 'lutino')]}),
     'bird with no colour record (nothing known)': ('parblue', PB, False, {'sire': ('male', None, None, None), 'dam': ('female', None, None, only('aq', 'aq'))}, 'sire',
         {'sire': {'sex': 'male', 'phenotype': {'baseColor': ''}}, 'dam': col('female', 'aqua')}),
-    # 登録データは「不明」を保存できず、入力しなかった座位が野生型で入る。だから登録データの野生型は観察ではない（Unknown ≠ Wild Type）。
-    # グリーンに見える登録個体は「+ を1つ以上持つ」だけが分かる。アクアの子がいれば +aq に決まる（矛盾にはならない）
-    'registered green sire stored as ++ (not confirmed), aqua dam, aqua chick': ('parblue', PB, False, {
+    # 「不明」の一覧の無い記録（手で書いたファイル）の野生型は、確かめた値か分からないので観察ではない（Unknown ≠ Wild Type）。
+    # グリーンに見える個体は「+ を1つ以上持つ」だけが分かる。アクアの子がいれば +aq に決まる（矛盾にはならない）
+    'green sire written as ++ without an unknown list (not confirmed), aqua dam, aqua chick': ('parblue', PB, False, {
         'sire': ('male', None, None, has('+')), 'dam': ('female', None, None, only('aq', 'aq')),
         'offspring_0': ('male', 'sire', 'dam', only('aq', 'aq'))}, 'sire',
-        {'sire': dict(col('male', 'green'), genotype={'parblue': '++'}, fromDB=True), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'aqua')]}),
-    # 利用者がその場で入力した野生型は確定として扱う（同じ家系でも矛盾になる）
+        {'sire': dict(col('male', 'green'), genotype={'parblue': '++'}), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'aqua')]}),
+    # 「不明」の一覧を持つ記録の野生型は、確かめた値（同じ家系でも矛盾になる）
     'entered green sire ++ (confirmed), aqua dam, aqua chick: contradiction': ('parblue', PB, False, {
         'sire': ('male', None, None, only('+', '+')), 'dam': ('female', None, None, only('aq', 'aq')),
         'offspring_0': ('male', 'sire', 'dam', only('aq', 'aq'))}, 'sire',
-        {'sire': dict(col('male', 'green'), genotype={'parblue': '++'}), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'aqua')]}),
+        {'sire': dict(col('male', 'green'), genotype={'parblue': '++', 'unknown_loci': []}), 'dam': col('female', 'aqua'), 'offspring': [col('male', 'aqua')]}),
     # 子がいない家系図では父側と母側がつながっていない。対象（母方の祖父）のいない父側の記録が矛盾していれば（野生型の父 × パイドの母 →
     # パイドの子）、その座位は矛盾。矛盾の元（曾祖父の記録）を外した対照では、対象の記録どおりに決まる
     'contradiction on the far side, no offspring (wild cock x pied hen, pied son), target on the dam side': ('pied_rec', PI, False, {
@@ -550,7 +550,7 @@ def joint_posterior(dark_people, violet_people, readings, target, locus):
         for k, v in mine.items(): post[k] += v * sum(other.values())
     tot = sum(post.values())
     return {k: v / tot for k, v in post.items()} if tot else {}
-grec = lambda sex, **g: {'sex': sex, 'phenotype': {}, 'genotype': g}
+grec = lambda sex, **g: {'sex': sex, 'phenotype': {}, 'genotype': {**g, 'unknown_loci': []}}
 JFAM = {
     'dark green cock alone': (
         lambda o: {'sire': ('male', None, None, o)}, lambda o: {'sire': ('male', None, None, o)}, LOOK_DG, 'sire',
@@ -696,12 +696,12 @@ def make_family(locus, alleles, sl, n_kids, grand):
         observed = shown and not (kind == 'legacy' and all_wild)
         people[name] = (sex, fa, mo, (lambda x, g=g: x == g) if observed else None)
         if kind == 'entered':
-            rec = {'sex': sex, 'genotype': {locus: note(truth[name])} if shown else {}}
+            rec = {'sex': sex, 'genotype': {locus: note(truth[name]), 'unknown_loci': []} if shown else {}}
         elif kind == 'registered':
             placeholder = tuple(wild for _ in truth[name])
-            rec = {'sex': sex, 'fromDB': True, 'genotype': {locus: note(truth[name] if shown else placeholder), 'unknown_loci': [] if shown else [locus]}}
+            rec = {'sex': sex, 'genotype': {locus: note(truth[name] if shown else placeholder), 'unknown_loci': [] if shown else [locus]}}
         else:
-            rec = {'sex': sex, 'fromDB': True, 'genotype': {locus: note(truth[name])} if shown else {}}
+            rec = {'sex': sex, 'genotype': {locus: note(truth[name])} if shown else {}}
         if name.startswith('offspring_'): fmap['offspring'].append(rec)
         else: fmap[name] = rec
     if grand:

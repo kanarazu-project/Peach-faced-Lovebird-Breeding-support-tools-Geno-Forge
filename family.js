@@ -89,7 +89,7 @@ const FamilyMap = {
         return this._eachSlot(map, (b, p) => {
             if (!this._isRef(b)) return b;
             const record = BirdDB.recordOf(b.dbId);
-            return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, unread: true, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {}, fromDB: true };
+            return record ? this._fromRecord(record) : { id: b.dbId, dbId: b.dbId, unread: true, dbUpdated: '', name: '', sex: p === 'offspring' ? 'unknown' : this.getDefaultSex(p), phenotype: {}, genotype: {}, pedigree: {} };
         });
     },
     /** 登録から引けなくなる（性別が替わる）個体の、最後の中身を、番号で置いてある家系図に書く（前に消えて戻った個体の、前の中身も替える）。書けなければ false */
@@ -799,7 +799,7 @@ const FamilyMap = {
         const loci = Object.keys(LOCI_MASTER), touched = loci.filter(l => changed('geno_' + l));
         if (prev && !touched.length && bird.sex === prev.sex && !changed('bird_baseColor')) return bird;
         const answer = await askServer(JSON.stringify({ action: 'genotype', bird: { sex: (prev || bird).sex, genotype: (prev && prev.genotype) || {} },
-            values: Object.fromEntries(loci.map(l => [l, now['geno_' + l]])), changed: touched, sex: bird.sex, registered: !!(prev && prev.fromDB), colour: now['bird_baseColor'] }));
+            values: Object.fromEntries(loci.map(l => [l, now['geno_' + l]])), changed: touched, sex: bird.sex, colour: now['bird_baseColor'] }));
         if (!answer.success) throw new Error(answer.error);
         if (!answer.fits) return { refused: T.reg_color_conflict, field: 'bird_baseColor' };
         if (!prev && !loci.some(l => now['geno_' + l])) { bird.genotype = {}; return bird; }   // 遺伝子型を何も入れていない新しい個体
@@ -1043,7 +1043,7 @@ const FamilyMap = {
         const same = new Map(placed.map(b => [b.place, numbers.ancestor(b.id, b.place)]));
         // 同じ登録の個体が2か所に居れば、同じ番号（その場かぎりの通し番号）を付ける。サーバーは、同じ1羽として数える
         // 送る欄は、ここに並べたものだけ（手で書いたファイルの個体には、コードやメモなど、ほかの欄があることがある）
-        const asInput = ({ sex, phenotype, genotype, fromDB }, position) => ({ sex, phenotype, genotype, fromDB, position, ...(same.has(position) ? { individual: same.get(position) } : {}) });
+        const asInput = ({ sex, phenotype, genotype }, position) => ({ sex, phenotype, genotype, position, ...(same.has(position) ? { individual: same.get(position) } : {}) });
         GenoData.ancestors().forEach(pos => { if (this.data[pos]) birds.push(asInput(this.data[pos], pos)); });
         (this.data.offspring || []).forEach((bird, idx) => { if (bird) birds.push(asInput(bird, `offspring_${idx}`)); });
         // 空欄の祖先を推定する: 性別だけが分かる個体として送る

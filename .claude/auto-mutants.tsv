@@ -58,7 +58,7 @@ d87737b320	equivalent:2つの組の重みの差が、同率とみなす幅（合
 29c733dd39	equivalent:同じ個体どうしなら、どちらの並べ方でも同じ鍵になる	PairEvaluator::kinship: strcmp($a, $b) < 0 → <= 0
 19e8c0100c	equivalent:深さが同じ2羽は互いの祖先ではないので、どちらを親へ展開しても同じ値になる	PairEvaluator::kinship: $depth($a) >= $depth($b) → >
 73a3a8dba8	equivalent:連鎖する組は必ず2つとも掛けるので、両方の符号が負になって打ち消し合う	BreedingPlan::groupChance: $p += $q; → $p -= $q;
-2f1712351f	equivalent:確率がちょうど 1 − ROUNDING(1e-9) になる並べ方は無い（組換え率から出る確率はこの幅に入らない）ので、等号の有無で結果は変わらない	BirdForm::phases: probability > 1 - ROUNDING → >=
+a44ab82e55	equivalent:確率がちょうど 1 − ROUNDING(1e-9) になる並べ方は無い（組換え率から出る確率はこの幅に入らない）ので、等号の有無で結果は変わらない	GeneticsCalculator::phasePosterior: probability > 1 - ROUNDING → >=
 b8405ec458	equivalent:違いが出るのは、目標の色が1つの遺伝子だけで決まる色（オリーブなど）で、その計画はこの関数の答えを使わずに作る。380色すべてで計画が同じ	PathFinder::ownStarter: if ($gene['colorKey'] !== $targetKey || !AgapornisLoci::isDominant($gene['type']) || !in_array(AgapornisLo → if ($gene['colorKey'] !== $targetKey || !AgapornisLoci::isDominant($gene['type']) && !in_array(AgapornisLo
 cd95731ea6	equivalent:相手の色は、色の定義の並びで先にある、その変異を書いていない色（アクア）に決まる。380色すべてで計画が同じ	PathFinder::ownStarter: $isWild = !isset($other[$gene['locus']]) || AgapornisLoci::splitGenotype($gene['locus'], (string)$other[$gene[ → $isWild = !isset($other[$gene['locus']]) || AgapornisLoci::splitGenotype($gene['locus'], (string)$other[$gene[
 bfe437377e	equivalent:伴性の座位に違う変異アレルを2つ持つ色は、色の定義に無い。飛ばさなくても次の行で外れる。380色すべてで計画が同じ	PathFinder::addFinalCautions: if (!isset(AgapornisLoci::LOCI[$locus]) || !empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue; → if (!isset(AgapornisLoci::LOCI[$locus]) && !empty(AgapornisLoci::LOCI[$locus]['sex_linked'])) continue;
@@ -86,13 +86,11 @@ bae63fe68c	equivalent:同じアレル2本なら、どちらの順でも同じ文
 e236a9c3e1	equivalent:もう見つけた組より後になる組を、飛ばさずに調べるだけ。省くための近道なので、答えは同じ（遅くなる）	BreedingPlan::middlePairs: [$far, 0, 0.0] > $best[$i]['rank'] || … → &&
 c309ef76f7	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::keptChance: min($all) > 1 - ROUNDING → >=
 89ae6aebf1	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middlePairs: $chances[$i] < 1 - ROUNDING → <=
-84db04d33e	equivalent:境目の値（確率がちょうど 1 − ROUNDING(1e-9)）でだけ違う。組換え率から出る確率はこの幅に入らない	GeneticsCalculator::phasePosterior: max(…) > 1 - ROUNDING → >=
 25dda459f0	equivalent:バイオレットの組も一緒に数えるかを決めるだけ。ダークと見た目が紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える（計算が増えるだけ）	GeneticsCalculator::phasePosterior: && → ||
 9cee744755	equivalent:父から受け取る確率と母から受け取る確率の両方の符号が変わり、いつも2つを掛けて使うので、積は同じ	GeneticsCalculator::phasePosterior: += → -=
 0e34c01c1b	equivalent:動いた幅がちょうど 10 ポイントのときだけ違う。組換え率と頻度から計算した小数で、ちょうどにはならない	GeneticsCalculator::phasePosterior: > → >=
 cbddcff30d	equivalent:重みが 0 の組を早く飛ばすだけ。0 のまま進んでも、次の行（$w > 0）で入らない	GeneticsCalculator::nestStates: <= → <
 0e688a12ae	equivalent:どの組の重みも符号が変わり、和で割ると元の値に戻る	GeneticsCalculator::violetStates: + → -
-0e2ff26b29	equivalent:確率がちょうど 1 - ROUNDING(1e-9) のときだけ違う。1 か、組換え率で決まるそれより小さい値しか出ない	KinPhases::genotype: > → >=
 8f0f269ea8	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
 63c3188b6d	equivalent:バイオレットの組も一緒に数える条件が、いつも真に近づくだけ。紛れる個体が居なければ、バイオレットの重みはどの並べ方にも同じだけ掛かり、割ると消える	GeneticsCalculator::phasePosterior: > → >=
 2f890790cd	equivalent:重みが 0 の組を一覧に入れるだけで、あとの和に 0 を足す	GeneticsCalculator::nestStates: > → >=

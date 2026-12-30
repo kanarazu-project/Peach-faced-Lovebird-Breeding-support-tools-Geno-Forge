@@ -88,6 +88,7 @@ $check = function ($ok, $msg) use (&$ng, &$n) { $n++; if (!$ok) $ng[] = $msg; };
 $num = fn($s) => (int)str_replace(",", "", $s);
 // 1. 行数
 preg_match_all("/^\| ([a-z_]+\.(?:php|js|css)) \| ([\d,]+) \|/m", $readme, $m, PREG_SET_ORDER);
+$fileRows = $m;   // 12. の見出しの数にも使う
 $check(count($m) > 0, "README にファイル一覧の行数表が無い");
 foreach ($m as [$all, $file, $lines]) {
     $actual = is_file($file) ? count(file($file)) : -1;
@@ -309,7 +310,6 @@ preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readm
 $check(count($hm[1]) > 0, "README に INO が隠す座位の数の記述が無い");
 foreach ($hm[1] as $w) $check($words[$w] === count($hidden), "README の INO が隠す座位の数 {$w}（実際は " . count($hidden) . "）");
 // 12. 数と分類の記述
-$fileRows = $m;   // 1. の行数表
 $sumLines = array_sum(array_map(fn($r) => is_file($r[1]) ? count(file($r[1])) : 0, $fileRows));
 if (preg_match("/File List \\((\\d+) files, ([\\d,]+) lines\\)/", $readme, $fl)) {
     $check((int)$fl[1] === count($fileRows) && $num($fl[2]) === $sumLines, "README のファイル一覧の見出し {$fl[1]} files, {$fl[2]} lines（実際は " . count($fileRows) . " files, " . number_format($sumLines) . " lines）");

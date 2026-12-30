@@ -70,7 +70,9 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 記録が変わった印（`updatedAt`） | `BirdDB._stamp`。中身が変わった個体に、どの道の保存でも付ける | 家系図・計算の結果・登録画面が、記録が変わったかを見る |
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
 | ダーク因子の申告（1因子・2因子・なし） | 記録の遺伝子型の `dark`（書いた値か「不明」）だけ。羽色の記録・家系図の個体は、濃さの欄を持たない | ファイルに書かれた濃さは、取り込むときに `BirdRecord::takeDarkness` がダークの遺伝子型へ移す。記録から見た目を読む所は `GeneticsCalculator::lookOf` |
-| 見た目（羽色・濃さ）から言える遺伝子型 | `AgapornisLoci::observedLocus`（`genetics.php`） | 家系推定・見た目からの推定・相の推定・組の評価・血統書（`genotypesOfLook`） |
+| 見た目（羽色・濃さ）から言える遺伝子型 | `AgapornisLoci::observedLocus`（`genetics.php`） | 家系推定・見た目からの推定・相の推定・組の評価・血統書（`genotypesOfLook`）。遺伝子型と同じ見た目の個体が持ちうる値は `genotypesAlike`（配合結果の登録の下書き） |
+| 記録の値が、確かめた値か | `GeneticsCalculator::isRecorded`（`genetics.php`） | 交配計算・家系推定・相の推定・計画・血統書・登録画面。「不明」の一覧の座位・値の無い座位・一覧の無い記録の野生型は、確かめた値でない |
+| 性別の分からない個体で、ありうる性別 | `AgapornisLoci::sexesOf`（`genetics.php`。記録からは `GeneticsCalculator::sexesOfRecord`） | 家系推定・相の推定・健康評価・血統書・取り込み・登録画面 |
 | 伴性座位の表記の、性別ごとの読み | 座位の表の `bySex`（`AgapornisLoci::ofSex`） | 配合計算・家系推定・推定・繁殖計画・色の表・取り込み |
 | 画面の文 | `lang.php` の辞書（JS は `uiText(key)`） | 全画面。訳が無いときの英文を JS に書かない |
 | 説明文の中の数字（組換え率・上限・件数） | `GeneticsCalculator::textFacts`（`genetics.php`） | 辞書の `{REC_CIN_INO}` のような印（`lang.php`・`readme_lang.php`） |
