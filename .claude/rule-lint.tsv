@@ -133,3 +133,14 @@ look-standing-scripts	forbid	scripts/*-check	mayNotShow
 # 名前の言語を選ぶのは AgapornisLoci::nameIn だけ。遺伝子の名前は AgapornisLoci::geneText（名前を大文字の文にして、画面が正規表現で戻していた）。2026-12-29
 name-language	forbid	*.php	(?m)\['name'\]\[(?!'(ja|en)'\])|=== 'ja' \? 'ja' : 'en'
 name-from-table	forbid	index.php	ALLELE_NAMES
+# 同じ事実を読む・書く所を1つに保つ（自動のコードの形・日付の形・ファイルの名前・濃さの言葉・「確定」の判定）。2026-12-30
+code-shape	forbid	*.js	\[MFU\]|\(\[MFU\]\)
+date-shape	forbid	*.js	getMonth\(\) \+ 1(?![^\n]*getDate\(\)\)\.padStart\(2, '0'\)\}`;\n\})
+save-name	forbid	*.js	\bsaveFile\([^,\n]+, (?!\[|parts\b)
+darkness-words	forbid	*.js	\[[^\]\n]*'(?:none|sf|df)'[^\]\n]*\]\.(?:includes|indexOf)
+name-tag	forbid	*.js	\.name\} ×|\b(?:sire|dam)\.name \|\|
+# 記録の羽色名は BirdRecord::view、野生型の色は AgapornisLoci::wildColour（JS は WILD_COLOUR）、デモの家系は番号で見分ける。2026-12-30
+record-name	forbid	index.php	resolveColor\(|recordLocusGenotype\(
+wild-colour	forbid	index.php	'green'
+wild-colour-js	forbid	[agp]*.js	'green'
+demo-by-lineage	forbid	*.js	lineage\s*===\s*[`'"]Demo

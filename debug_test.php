@@ -4588,15 +4588,16 @@ if ($runTests) {
         ]);
     });
     $reg('PairEvaluator: health rules (lineage limits, dark DF, inbreeding, splits)', function () use ($bad, $bird) {
-        $h = function (string $c1, string $c2, int $gen, float $f = 0.0) use ($bird) {
-            $r = PairEvaluator::health($bird('a', 'male', $c1, ['inbreedingGen' => $gen]), $bird('b', 'female', $c2), $f);
+        $health = function (array $a, array $b, float $f) { $e = new PairEvaluator([$a, $b]); return PairEvaluator::judge($e->traits($a), $e->traits($b), $f); };   // evaluate と同じ道で、近交係数だけを与える
+        $h = function (string $c1, string $c2, int $gen, float $f = 0.0) use ($bird, $health) {
+            $r = $health($bird('a', 'male', $c1, ['inbreedingGen' => $gen]), $bird('b', 'female', $c2), $f);
             $list = fn($k) => implode(',', array_map(fn($x) => $x['rule'] . '/' . $x['severity'] . (isset($x['lineage']) ? '/' . $x['lineage'] . ($x['colour'] ?? '') : ''), $r[$k]));
             return ($r['canBreed'] ? '' : 'NO ') . $r['riskLevel'] . '|' . $list('blocks') . '|' . $list('warnings') . '|' . $list('risks');
         };
         $none = fn(string $c, string $sex) => $bird('u', $sex, $c, ['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => array_keys(AgapornisLoci::LOCI)]]);
         $split = $bird('s', 'male', 'green', ['genotype' => ['parblue' => '+aq', 'dilute' => '+dil', 'edged' => '+ed']]);
         $splitHen = ['sex' => 'female'] + $split;
-        $many = PairEvaluator::health($split, $splitHen, 0.0);
+        $many = $health($split, $splitHen, 0.0);
         return $bad([
             '野生型' => $h('green', 'green', 0) === 'safe|||',
             'INO 1世代目' => $h('lutino', 'lutino', 0) === 'safe|||',
@@ -4611,7 +4612,7 @@ if ($runTests) {
             'F の区切り' => array_map(fn($f) => $h('green', 'green', 0, $f), [0.0624, 0.0625, 0.125, 0.25]) === ['safe|||', 'moderate|||f_moderate/moderate', 'high||f_high/high|', 'NO critical|f_critical/critical||'],
             '4世代目' => $h('green', 'green', 3) === 'moderate|||general_limit/low' && $h('green', 'green', 2) === 'safe|||',
             'スプリット3つどうし' => [$many['riskLevel'], $many['warnings'][0]['rule'] ?? '', $many['warnings'][0]['male'] ?? 0, $many['warnings'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
-            '羽色だけのパリッドどうし' => (PairEvaluator::health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['blocks'][0]['lineage'] ?? '') === 'pallid',
+            '羽色だけのパリッドどうし' => ($health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['blocks'][0]['lineage'] ?? '') === 'pallid',
             '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),
         ]);
     });
@@ -5431,7 +5432,7 @@ if ($runTests) {
             'ダークとパーブルーだけがヘテロ' => array_map(fn($x) => $x['labels'], $form('male', ['dark' => 'Dd', 'parblue' => '+aq'] + $wild('male'))->answer([], [], $kin)['phases']) === ['autosomal_1' => ['D / aq', 'D·aq / +']],
             'メスの Z は1本' => $hen['phases'] === [] && $z($hen) === ['Z1' => ['cinnamon' => 'cin', 'ino' => 'ino', 'opaline' => '+'], 'Z2' => null] && $hen['genotype']['phase_known'] === true,
             '家系図の入力: 羽色と遺伝子型が合うか' => array_map(fn($x) => BirdForm::colourFits(...$x), [['male', ['parblue' => 'tqtq'], 'lutino'], ['male', ['ino' => 'inoino'], 'lutino'], ['male', ['ino' => 'inoino'], 'green'], ['unknown', ['ino' => 'inoW'], 'lutino'],
-                ['unknown', ['ino' => 'inoino'], 'lutino'], ['unknown', ['ino' => '++'], 'lutino'], ['male', ['parblue' => 'zz', 'x' => '++'], 'green'], ['male', ['parblue' => 'tqtq'], 'nope'], ['female', ['ino' => 'inoino'], 'green'], ['male', ['parblue' => '+aq'], 'green'], ['unknown', ['parblue' => 'zz'], 'green']]) === [false, true, false, true, true, false, true, true, true, true, true],
+                ['unknown', ['ino' => 'inoino'], 'lutino'], ['unknown', ['ino' => '++'], 'lutino'], ['male', ['parblue' => 'zz', 'x' => '++'], 'green'], ['male', ['parblue' => 'tqtq'], 'nope'], ['female', ['ino' => 'inoino'], 'green'], ['male', ['parblue' => '+aq'], 'green'], ['unknown', ['parblue' => 'zz'], 'green']]) === [false, true, false, true, true, false, true, true, false, true, true],
             '定義に無い羽色だけ、名前を添える' => (fn($a, $b) => $a['observed']['baseColor'] === '' && ($a['name'] ?? null) !== null && $a['name'] === (new BirdRecord(['sex' => 'male'] + $a))->view()['name'] && $b['observed']['baseColor'] === 'aqua' && !isset($b['name']))(
                 $form('male', ['parblue' => 'aqaq', 'edged' => 'eded', 'dilute' => 'dildil', 'opaline' => 'opop', 'cinnamon' => 'cincin'] + $wild('male'))->answer([], [], $kin), $form('male', ['parblue' => 'aqaq'] + $wild('male'))->answer([], [], $kin)),
             '断る入力でも、相の欄は返す' => (fn($r) => isset($r['error']) && !isset($r['genotype']) && $r['phases']['Z_linked']['labels'] === [$cis, $trans])($form('male', $split, 'lutino')->answer([], [], $kin)),
@@ -6178,6 +6179,57 @@ if ($runTests) {
             if ($read(array_diff_key($wild, [$l => 1]) + [$uk => []]) != $read([$uk => [$l]] + $wild)) $out["$sex $colour $l"] = false;
         }
         return $bad($out + ['照合した' => true]);
+    });
+    $reg('No PHP file reads a variable that nothing in the file writes', function () use ($bad) {
+        // 消した変数を呼び続けても、PHP は警告だけで進む（2026-12-30: 登録できない理由に、座位の名前でなく pied_dom と出た）
+        $out = [];
+        foreach (array_diff(glob(__DIR__ . '/*.php'), [__FILE__]) as $file) {
+            $tokens = array_values(array_filter(token_get_all(file_get_contents($file)), fn($t) => !is_array($t) || !in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+            $written = ['$this' => 1, '$GLOBALS' => 1, '$argv' => 1, '$argc' => 1, '$_GET' => 1, '$_POST' => 1, '$_SERVER' => 1, '$_COOKIE' => 1, '$_ENV' => 1, '$_FILES' => 1, '$_SESSION' => 1]; $read = [];
+            $text = fn(int $i) => is_array($tokens[$i] ?? null) ? $tokens[$i][1] : ($tokens[$i] ?? '');
+            foreach ($tokens as $i => $t) {
+                if (!is_array($t) || $t[0] !== T_VARIABLE) continue;
+                for ($j = $i + 1, $deep = 0; $text($j) === '[' || $deep; $j++) $deep += ['[' => 1, ']' => -1][$text($j)] ?? 0;   // $a['x'][] = の [ ] を飛ばす
+                $before = $text($i - 1); $after = $text($j);
+                // 代入・foreach の受け・引数・参照・catch・static・分けて受ける [$a, $b] = の中
+                $declares = in_array($after, ['=', '??=', '.='], true) || in_array(strtolower($before), ['as', '=>', '&', 'static', 'global', '::'], true) || (is_array($tokens[$i - 1]) && in_array($tokens[$i - 1][0], [T_STRING, T_ARRAY, T_CALLABLE], true));
+                for ($k = $i, $m = $i; !$declares;) {   // 囲みを外へたどる: 引数の ( か、分けて受ける [ $a, [$b] ] = ・foreach (… as [$a])
+                    for ($k--, $open = 0; $k >= 0 && !($open === 0 && in_array($text($k), ['[', '('], true)) && !in_array($text($k), ['{', '}', ';'], true); $k--) $open += [')' => 1, ']' => 1, '(' => -1, '[' => -1][$text($k)] ?? 0;
+                    if ($text($k) === '(') { $head = [strtolower($text($k - 1)), strtolower($text($k - 2))]; $declares = array_intersect($head, ['function', 'fn', 'list']) !== [] || in_array($head[0], ['use', 'preg_match', 'preg_match_all'], true); break; }
+                    if ($text($k) !== '[') break;
+                    for ($m++, $open = 0; $m < count($tokens) && !($open === 0 && $text($m) === ']'); $m++) $open += ['[' => 1, ']' => -1][$text($m)] ?? 0;
+                    $declares = $text($m + 1) === '=' || strtolower($text($k - 1)) === 'as' || ($text($k - 1) === '=>' && $text($m + 1) === ')');
+                }
+                if ($declares) $written[$t[1]] = 1; else $read[$t[1]] ??= $t[2];
+            }
+            if (strncmp(basename($file), 'lang', 4) === 0) $written['$guardian_translations'] = 1;   // lang_guardian.php が作り、lang.php が読み込む
+            foreach (array_diff_key($read, $written) as $name => $line) $out[] = basename($file) . ":$line $name";
+        }
+        return $bad(['書く所の無い変数: ' . implode(', ', $out) => !$out]);
+    });
+    $reg('One rule for a colour name, a settled locus, a darkness word and a value of a sex, at every entrance', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI; $names = $sure = $fits = [];
+        foreach (['Lutino' => 'lutino', 'dark-green' => 'darkgreen', 'ルチノー' => 'lutino', 'normal' => 'green'] as $name => $key) {
+            $bird = fn(string $sex) => ['id' => $sex, 'sex' => $sex, 'genotype' => [$uk => $loci], 'observed' => ['baseColor' => 'lutino']];
+            $ask = fn(string $c) => [(new GenotypeEstimator())->estimate('male', $c, ''), (new PathFinder())->findPath($c), (new BreedingPlan([$bird('male'), $bird('female')], $c))->make()];
+            if ($ask($name) != $ask($key)) $names[] = $name;
+        }
+        foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (['male', 'female'] as $sex) {
+            $bird = ['sex' => $sex, 'genotype' => [$uk => $loci], 'observed' => ['baseColor' => (string)$c]];
+            $paper = array_filter((new BirdRecord($bird))->view()['certificate'], fn($row) => $row[1] === AgapornisLoci::CONFIDENCE['sure']);
+            if (array_map(fn($row) => $row[0], $paper) != PairEvaluator::sureLoci($bird, $sex)) $sure[] = "$c $sex";
+        }
+        foreach (AgapornisLoci::genotypeData()['loci'] as $l => $info) foreach (array_keys($info['genotypes']) as $g) foreach (['male', 'female'] as $sex) {
+            $g = (string)$g; $clash = BirdForm::recordClashes(['sex' => $sex, 'genotype' => [$l => $g], 'observed' => ['baseColor' => 'green']]);
+            if (AgapornisLoci::ofSex($l, $g, $sex) !== null && $clash === BirdForm::colourFits($sex, [$l => $g], 'green')) $fits[] = "$sex $l $g";
+        }
+        $told = fn(string $w) => [AgapornisLoci::toldDark(['darkness' => $w]), count(AgapornisLoci::phenotypeConflicts(['baseColor' => 'olive', 'darkness' => $w]))];
+        return $bad([
+            '羽色の名前の読みが、入口で違う: ' . implode(',', $names) => !$names,
+            '確定とする座位が、血統書と計画で違う: ' . implode(',', array_slice($sure, 0, 4)) => !$sure,
+            '羽色と合うかの答えが、2つの判定で違う: ' . implode(',', array_slice($fits, 0, 4)) => !$fits,
+            '濃さの言葉' => [$told('SF'), $told('df'), $told('None'), $told('Unknown'), $told(''), $told('zz')] === [['Dd', 1], ['DD', 0], [null, 1], [null, 0], [null, 0], [null, 0]],
+        ]);
     });
     $reg('BirdRecord: reading a stored bird, and the certificate rows', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $uk = AgapornisLoci::RECORD_UNKNOWN_LOCI;

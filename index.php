@@ -635,19 +635,17 @@ if ($action === 'calculate') {
                                     </p>
 
                                     <datalist id="ancestorMales"></datalist><datalist id="ancestorFemales"></datalist>
-                                    <!-- 祖父母 -->
-                                    <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('grandparents') ?></h5>
                                     <?php $ancestorField = function (string $position): string {   // 欄の名前は、祖先の知らせと同じもの（PageData::ancestorNames）
                                         $sire = substr($position, -5) === '_sire';
                                         return '<div class="form-group" style="margin-bottom:0.3rem;"><label class="form-label" style="font-size:0.75rem;">' . htmlspecialchars(implode(' ', array_map('t', PageData::ancestorNames()[$position]))) . '</label>'
                                             . '<input type="text" id="pedigree_' . $position . '" list="' . ($sire ? 'ancestorMales' : 'ancestorFemales') . '" placeholder="' . htmlspecialchars(t('code')) . '" style="padding:0.4rem;font-size:0.8rem;"></div>';
                                     };
-                                    $generation = fn(int $n): string => '<div class="pedigree-grid">' . implode('', array_map($ancestorField, array_filter(array_keys(PageData::ancestorNames()), fn($p) => substr_count($p, '_') === $n))) . '</div>'; ?>
-                                    <?= $generation(1) ?>
-
-                                    <!-- 曾祖父母 -->
-                                    <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t('great_grandparents') ?></h5>
-                                    <?= $generation(2) ?>
+                                    $generations = [];   // 父母より上の世代ごとの位置
+                                    foreach (array_keys(PageData::ancestorNames()) as $position) if (substr_count($position, '_')) $generations[substr_count($position, '_')][] = $position;
+                                    foreach ($generations as $n => $positions): ?>
+                                    <h5 style="font-size:0.85rem;color:#ccc;margin:0.8rem 0 0.4rem;"><?= t(PageData::GENERATION_NAMES[$n + 1]) ?></h5>
+                                    <div class="pedigree-grid"><?= implode('', array_map($ancestorField, $positions)) ?></div>
+                                    <?php endforeach; ?>
                                 </div>
                             </details>
                             <h4 class="section-title"><?= t('genotype_info') ?></h4>
@@ -674,8 +672,8 @@ if ($action === 'calculate') {
                             <button type="button" class="modal-close" onclick="closePedigreeModal()" aria-label="<?= t('close') ?>">×</button>
                         </div>
                         <div class="pedigree-options">
-                            <label><input type="radio" name="pedigreeGen" value="3" checked> 3<?= $lang === 'ja' ? '' : ' ' ?><?= t('generation') ?></label>
-                            <label><input type="radio" name="pedigreeGen" value="5"> 5<?= $lang === 'ja' ? '' : ' ' ?><?= t('generation') ?></label>
+                            <?php foreach (PageData::CERTIFICATE_GENERATIONS as $i => $n): ?><label><input type="radio" name="pedigreeGen" value="<?= $n ?>"<?= $i ? '' : ' checked' ?>> <?= $n . ($lang === 'ja' ? '' : ' ') . t('generation') ?></label>
+                            <?php endforeach; ?>
                         </div>
                         <div id="pedigreePreview"></div>
                         <div class="btn-group">
@@ -980,7 +978,7 @@ if ($action === 'calculate') {
                 // フォーム値を保持
                 $formParents = [];
                 foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => in_array($_GET[$p . '_mode'] ?? '', GeneticsCalculator::PARENT_MODES, true) ? $_GET[$p . '_mode'] : 'phenotype',
-                    'baseColor' => $_GET[$p . '_baseColor'] ?? 'green', 'darkness' => $_GET[$p . '_darkness'] ?? 'unknown', 'id' => (string)($_GET[$p . '_db_id'] ?? '')];
+                    'baseColor' => $_GET[$p . '_baseColor'] ?? AgapornisLoci::wildColour(), 'darkness' => $_GET[$p . '_darkness'] ?? 'unknown', 'id' => (string)($_GET[$p . '_db_id'] ?? '')];
                 ?>
                 <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
 
@@ -1070,17 +1068,16 @@ if ($action === 'calculate') {
                         // 色の定義に無い組み合わせの個体: 記録の遺伝子型から名前を作る
                         if ($mode === 'fromdb' && ($_GET[$side . '_db_baseColor'] ?? '') === '') {
                             $record = json_decode((string)($_GET[$side . '_db_genotype'] ?? ''), true) ?: [];
-                            $genotype = [];
-                            foreach (array_keys(AgapornisLoci::LOCI) as $l) $genotype[$l] = GeneticsCalculator::recordLocusGenotype($record, $l) ?? AgapornisLoci::wildGenotype($l, $side === 'f' ? 'male' : 'female');
-                            return AgapornisLoci::displayName(AgapornisLoci::resolveColor($genotype), $lang === 'ja');
+                            $name = (new BirdRecord(['sex' => $side === 'f' ? 'male' : 'female', 'genotype' => $record]))->view()['name'];   // 一覧・血統書と同じ名前（決められなければ無し）
+                            return $name ? AgapornisLoci::nameIn($name, $lang) : t('unknown');
                         }
-                        if ($mode !== 'genotype') return $label((string)($_GET[$side . ($mode === 'fromdb' ? '_db' : '') . '_baseColor'] ?? 'green'));
+                        if ($mode !== 'genotype') return $label((string)($_GET[$side . ($mode === 'fromdb' ? '_db' : '') . '_baseColor'] ?? AgapornisLoci::wildColour()));
                         $sex = $side === 'f' ? 'male' : 'female'; $parts = [];
                         foreach (array_keys(AgapornisLoci::LOCI) as $l) {
                             $v = genotypeInput($side . '_' . $l, $l, $sex);
                             if ($v !== AgapornisLoci::wildGenotype($l, $sex)) $parts[] = htmlspecialchars(locusName($l)) . ' ' . $v;
                         }
-                        return $parts ? implode(', ', $parts) : $label('green');
+                        return $parts ? implode(', ', $parts) : $label(AgapornisLoci::wildColour());
                     };
                 ?>
                 <div class="output-panel" style="margin-top:1rem;"><p id="resultParents" class="result-parents">♂ <b></b><span><?= htmlspecialchars($parentText('f', $formParents['f']['mode'])) ?></span> × ♀ <b></b><span><?= htmlspecialchars($parentText('m', $formParents['m']['mode'])) ?></span></p><p id="calc-share-note" style="font-size:.8rem;color:var(--text-muted);margin:.25rem 0 .75rem;"><?= htmlspecialchars(t('calc_share_note')) ?></p><?= renderNotation($lang) ?><div class="offspring-grid">
@@ -1101,7 +1098,7 @@ if ($action === 'calculate') {
                         // 羽色の一覧に無い組み合わせは、「不明」の座位が見た目に出ていないかを、登録画面が聞く
                         if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']) || !empty((new BirdForm(['sex' => $o['sex'], 'known' => $rec['genotype'], 'unknown' => $rec['unknown']]))->record()['combination']))):
                             $offspringData = ['sex' => $o['sex'], 'colour' => $colourKey, 'record' => $rec];   // 親は、画面が結果の条件（URL）から引く
-                        ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php elseif ($rec !== null): ?><div class="register-offspring-no" style="margin-top:.35rem;font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t('register_offspring_no'), ['{loci}' => implode(', ', array_map($locusName, $rec['unknown']))])) ?></div><?php endif; ?></div><?php endforeach; ?>
+                        ?><button type="button" class="btn btn-tiny register-offspring" style="margin-top:.35rem;" data-offspring="<?= htmlspecialchars(json_encode($offspringData), ENT_QUOTES) ?>" onclick="registerOffspring(this)">＋ <?= htmlspecialchars(t('register_offspring')) ?></button><?php elseif ($rec !== null): ?><div class="register-offspring-no" style="margin-top:.35rem;font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t('register_offspring_no'), ['{loci}' => implode(', ', array_map('locusName', $rec['unknown']))])) ?></div><?php endif; ?></div><?php endforeach; ?>
                 </div>
                 <div style="margin-top:1rem;padding:.75rem;background:var(--bg-secondary);border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
                     <span style="font-size:.85rem;color:var(--text-muted);">
@@ -1206,7 +1203,7 @@ if ($action === 'calculate') {
                     </div>
                     <?php else: ?>
                     <div class="output-panel" style="margin-top:1rem;">
-                        <div class="warning-box"><?= t('no_result') ?></div>
+                        <div class="warning-box"><?= htmlspecialchars(isset($result['error']) ? strtr(t($result['error']), ['{parent}' => t('base_color_observed'), '{value}' => $result['errorParam']]) : t('no_result')) ?></div>
                     </div>
                     <?php endif; ?>
                 <?php endif; ?>

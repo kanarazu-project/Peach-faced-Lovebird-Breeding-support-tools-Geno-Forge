@@ -6,11 +6,13 @@
 const FamilyMap = {
     /** デモの登録を見ているか。正本は BirdDB のモードで、ここには写しを持たない */
     get demoMode() { return BirdDB.getMode() === 'demo'; },
-    familyMode: 'plan',
     plan: null,   // 見ている繁殖計画（planner.js の shownPlan の形: target・stamp・map）。自分の家系図を見ていれば null
     get readOnly() { return !!this.plan; },
-    currentDemoFamily: 'C',  // v7.3.22: 現在読み込んでいるデモ家系図 (A/B/C)
+    currentDemoFamily: Object.keys(BirdDB.DEMO_FAMILIES)[0],   // いま開いているデモの家系の記号
+    /** 家系図のモード: 起きた交配の記録（fact）か、これからの計画（plan）か。今のモードの判定は isFact だけ。ファイル・控えの値を読むのは _readView だけ */
     FAMILY_MODES: { FACT: 'fact', PLAN: 'plan' },
+    familyMode: 'plan',
+    get isFact() { return this.familyMode === this.FAMILY_MODES.FACT; },
     data: null,   // いまの家系図（emptyFamily の形）。このファイルの終わりで、空の家系図を入れる
     targetPosition: null,
 
@@ -171,7 +173,7 @@ const FamilyMap = {
         if (!marks.length || !Array.isArray(other.data.offspring)) return;
         const core = this._core(other.data);
         if (core === '[]' || core === this._core() || this._isSaved(core)) return;
-        const maps = BirdDB.savedFamilyMaps(), at = maps.findIndex(m => m && mark && m.window === mark), title = uiText('fam_other_window').replace('{time}', PedigreeGenerator.localTime(new Date(other.opened || Date.now())));
+        const maps = BirdDB.savedFamilyMaps(), at = maps.findIndex(m => m && mark && m.window === mark), title = uiText('fam_other_window').replace('{time}', localTime(new Date(other.opened || Date.now())));
         let name = at >= 0 ? maps[at].name : title;
         for (let n = 2; at < 0 && maps.some(m => m && m.name === name); n++) name = `${title} (${n})`;
         const map = { ...other.data, name, window: mark, savedAt: new Date().toISOString(), targetPosition: other.targetPosition, familyMode: other.familyMode };
@@ -199,7 +201,7 @@ const FamilyMap = {
         if (mode === 'user' && last && (work === last || work.window === last.window)) this._workOf(mode).seen = JSON.stringify(last);   // 控えが別の窓のものなら、知らないまま（次に書くときに _keepOther が残す）
         this.data = this.opened(work.data);
         Object.assign(this, this._readView(work));
-        this.currentDemoFamily = work.demoFamily || 'C';
+        this.currentDemoFamily = work.demoFamily || Object.keys(BirdDB.DEMO_FAMILIES)[0];
         if (!this._workOf(mode).held) this._workOf(mode).wrote = this._state();
         return true;
     },
@@ -216,7 +218,7 @@ const FamilyMap = {
      * v7.0: Family C（推論デモ用）をロード - genotype空、pedigreeあり
      */
     loadDemoPedigree() {
-        this.loadDemoFamily('C');
+        this.loadDemoFamily(Object.keys(BirdDB.DEMO_FAMILIES)[0]);
     },
 
     /**
@@ -294,18 +296,9 @@ const FamilyMap = {
     },
 
 
-    setFamilyMode(mode) {
-        if (mode !== this.FAMILY_MODES.FACT && mode !== this.FAMILY_MODES.PLAN) {
-            console.error('Invalid family mode:', mode);
-            return;
-        }
-        this.familyMode = mode;
-        this.renderUI();
-    },
-
     toggleFamilyMode() {
-        const newMode = this.familyMode === this.FAMILY_MODES.FACT ? this.FAMILY_MODES.PLAN : this.FAMILY_MODES.FACT;
-        this.setFamilyMode(newMode);
+        this.familyMode = this.isFact ? this.FAMILY_MODES.PLAN : this.FAMILY_MODES.FACT;
+        this.renderUI();
     },
 
     /**
@@ -327,12 +320,6 @@ const FamilyMap = {
         this.renderUI();
     },
 
-    canUseGeneticEstimation() {
-        if (this.familyMode === this.FAMILY_MODES.FACT) return false;
-        if (typeof BreedingValidator !== 'undefined') return BreedingValidator.canEstimateGenetics(this.familyMode);
-        return true;
-    },
-
     /** 父と母を組ませてよいか（サーバーの genetics.php が判定する）。つながらない・答えが読めないときは例外 */
     async validateBreeding(sire, dam) {
         if (!sire || !dam) return { allowed: true };
@@ -340,9 +327,9 @@ const FamilyMap = {
     },
 
     /** 父と母の組の評価。図に置いた祖先も、血縁に数える */
-    askPair(at = {}, mode = this.familyMode) {
+    askPair(at = {}) {
         const birds = this.placedBirds(at), pick = side => birds.find(b => b.place === side);
-        return PairJudge.ask(pick('sire'), pick('dam'), mode, birds);
+        return PairJudge.ask(pick('sire'), pick('dam'), !this.isFact, birds);
     },
 
     /**
@@ -398,10 +385,10 @@ const FamilyMap = {
         this._followRecords();
         // 入力画面に出す読みを、先にまとめて聞いておく
         Object.values(this.data).flat().filter(b => b && typeof b === 'object').forEach(b => BirdDB.view(this._asBird(b)));
-        const isFact = this.familyMode === this.FAMILY_MODES.FACT;
+        const isFact = this.isFact;
         const familyModeLabel = isFact ? '📝 ' + uiText('fact_mode') : '🎯 ' + uiText('plan_mode');
-        const familyModeClass = this.familyMode === this.FAMILY_MODES.FACT ? 'fact-mode' : 'plan-mode';
-        const canInfer = this.canUseGeneticEstimation();
+        const familyModeClass = isFact ? 'fact-mode' : 'plan-mode';
+        const canInfer = !isFact;
         const inferBtnDisabled = !canInfer || !this.targetPosition;
         const inferBtnClass = canInfer ? '' : 'disabled-mode';
         const inferBtnTitle = !canInfer ? uiText('fact_no_infer') : this.targetPosition ? '' : T.select_target;
@@ -421,9 +408,7 @@ const FamilyMap = {
             <div class="demo-family-selector">
                 <label for="demoFamilySelect">📁 ${uiText('demo_family_select')}</label>
                 <select id="demoFamilySelect" class="form-select" onchange="FamilyMap.loadDemoFamily(this.value)">
-                    <option value="C" ${this.currentDemoFamily === 'C' ? 'selected' : ''}>C: ${uiText('demo_family_empty_c').replace(/ *\([ABC]\)/, '')}</option>
-                    <option value="A" ${this.currentDemoFamily === 'A' ? 'selected' : ''}>A: ${uiText('demo_family_known_a').replace(/ *\([ABC]\)/, '')}</option>
-                    <option value="B" ${this.currentDemoFamily === 'B' ? 'selected' : ''}>B: ${uiText('demo_family_known_b').replace(/ *\([ABC]\)/, '')}</option>
+                    ${Object.entries(BirdDB.DEMO_FAMILIES).map(([mark, f]) => `<option value="${mark}" ${this.currentDemoFamily === mark ? 'selected' : ''}>${mark}: ${uiText(f.name).replace(/ *\([ABC]\)/, '')}</option>`).join('')}
                 </select>
             </div>` : '';
 
@@ -560,7 +545,7 @@ const FamilyMap = {
         if (!sire || !dam) return;
         const current = newest('pair'), mode = this.familyMode;
         let pair = null, failure = null;
-        try { pair = await this.askPair({}, mode); } catch (e) { failure = e; }
+        try { pair = await this.askPair(); } catch (e) { failure = e; }
         // 待つ間に父母かモードが替わったら、前の組の答えは出さない（描き直しのたびに聞き直している）
         if (!current() || this.data.sire !== sire || this.data.dam !== dam || this.familyMode !== mode || this.readOnly) return;
         if (!pair) { this.displayBreedingWarning({ warning: '⚠️ ' + escapeHtml(askFailure(failure)) }); return; }
@@ -611,7 +596,7 @@ const FamilyMap = {
 
     /** 推定の対象にするボタン。父母と祖先は「🎯 対象にする」、子は「🎯」 */
     _targetButton(position) {
-        const active = this.targetPosition === position, can = this.canUseGeneticEstimation(), child = position.startsWith('offspring_');
+        const active = this.targetPosition === position, can = !this.isFact, child = position.startsWith('offspring_');
         const text = child ? `🎯${active ? T.target : ''}` : `🎯 ${active ? T.is_inference_target : T.set_as_target}`;
         return `<button aria-pressed="${active}" aria-label="${escapeHtml(this.getPositionLabel(position))}: ${T.set_as_target}" class="${child ? 'child-target-btn' : 'target-select-btn'} ${active ? 'active' : ''} ${can ? '' : 'target-btn-disabled'}" onclick="event.stopPropagation(); FamilyMap.setAsTarget('${position}')" ${can ? '' : 'disabled'}>${text}</button>`;
     },
@@ -666,7 +651,7 @@ const FamilyMap = {
     },
 
     setAsTarget(position) {
-        if (!this.canUseGeneticEstimation()) {
+        if (this.isFact) {
             showToast(uiText('fact_no_infer'), 'error');
             return;
         }
@@ -685,7 +670,7 @@ const FamilyMap = {
         });
 
         const inferBtn = document.getElementById('inferBtn');
-        if (inferBtn) { inferBtn.disabled = !this.targetPosition || !this.canUseGeneticEstimation(); inferBtn.title = ''; }
+        if (inferBtn) { inferBtn.disabled = !this.targetPosition || this.isFact; inferBtn.title = ''; }
         const targetDisplay = document.getElementById('targetDisplay');
         if (targetDisplay) targetDisplay.textContent = this.getPositionLabelDetailed(position);
         this.drawInference();   // 前の対象の結果を、いまの対象のもののように残さない
@@ -743,7 +728,7 @@ const FamilyMap = {
         if (isOffspring) { sexSelect.style.display = 'block'; sexDisplay.style.display = 'none'; }
         else { sexSelect.style.display = 'none'; sexDisplay.style.display = 'block'; sexDisplay.textContent = `${sex === 'male' ? `♂ ${T.male}` : `♀ ${T.female}`} (${uiText('fixed')})`; }
         this.updateModalGenotypeOptions();
-        const pheno = bird ? (bird.phenotype || {}) : { baseColor: 'green' };
+        const pheno = bird ? (bird.phenotype || {}) : { baseColor: WILD_COLOUR };
         form.elements['bird_name'].value = (bird && bird.name) || '';
         setSelect(form.elements['bird_baseColor'], pheno.baseColor || '', pheno.baseColor ? keyToLabel(pheno.baseColor) : unknownLabel);
         showEyes();
@@ -865,7 +850,7 @@ const FamilyMap = {
         const found = old && traits(old) === traits(bird) ? null : await this.checkGeneticConsistency(position, bird);
         if (closed()) return;
         // 不完全浸透で説明のつく食い違いは、実際の記録としてはありうる: 確かめてから入れる
-        if (found && !(found.possible && this.familyMode === this.FAMILY_MODES.FACT)) { showToast(found.text, 'error'); return; }
+        if (found && !(found.possible && this.isFact)) { showToast(found.text, 'error'); return; }
         if (found && (!await customConfirm(`${found.text}\n\n${uiText('fact_continue')}`) || closed())) return;
         if (position === 'sire' || position === 'dam') {
             const otherParent = position === 'sire' ? this.data.dam : this.data.sire;
@@ -878,8 +863,8 @@ const FamilyMap = {
                 if (closed()) return;
                 if (!validation.allowed) {
                     if (validation.type === 'absolute') { showToast(validation.reason, 'error'); return; }
-                    if (validation.type === 'ethics' && this.familyMode === this.FAMILY_MODES.PLAN) { showToast(validation.reason, 'error'); return; }
-                    if (this.familyMode === this.FAMILY_MODES.FACT) {
+                    if (validation.type === 'ethics' && !this.isFact) { showToast(validation.reason, 'error'); return; }
+                    if (this.isFact) {
                         const proceed = await customConfirm(`${validation.reason}\n\n${uiText('fact_recordable')}\n${uiText('fact_continue')}`);
                         if (!proceed || closed()) return;
                     }
@@ -1019,7 +1004,7 @@ const FamilyMap = {
     },
 
     async runInference(scroll = true) {
-        if (!this.canUseGeneticEstimation()) { showToast(uiText('fact_no_infer'), 'error'); return; }
+        if (this.isFact) { showToast(uiText('fact_no_infer'), 'error'); return; }
         if (!this.targetPosition) { showToast(T.select_target, 'error'); return; }
         if (this.collectBirdsForInference().length < 2) { showToast(uiText('need_two'), 'error'); return; }
         const mine = this._inference = { asked: this._question(), result: null, failure: null };
@@ -1045,7 +1030,7 @@ const FamilyMap = {
     /** 推論の枠の中身。聞いた問いが、いまの家系図と対象の問いと同じ間だけ出す（以前は、メスの対象にオスの結果が出た） */
     _inferenceHtml() {
         const { asked, result, failure } = this._inference || {};
-        if (!asked || !this.canUseGeneticEstimation() || !this.targetPosition || asked !== this._question()) return '';
+        if (!asked || this.isFact || !this.targetPosition || asked !== this._question()) return '';
         if (!result && !failure) return `<div class="loading">🔬 ${T.inferring}...</div>`;
         return result?.success ? this._resultHtml(result) : `<div class="error">❌ ${escapeHtml(result ? T.inference_error : askFailure(failure))}</div>`;
     },
@@ -1146,7 +1131,7 @@ const FamilyMap = {
     async showLoadModal() {
         const maps = BirdDB.savedFamilyMaps();
         if (!maps.length) { showToast(uiText('no_maps'), 'error'); return; }
-        const pick = await customSelect(uiText('pick_map'), maps.map(m => ({ label: `${m.name || uiText('untitled')}${m.savedAt ? ' - ' + PedigreeGenerator.localTime(new Date(m.savedAt)) : ''}` })), true);
+        const pick = await customSelect(uiText('pick_map'), maps.map(m => ({ label: `${m.name || uiText('untitled')}${m.savedAt ? ' - ' + localTime(new Date(m.savedAt)) : ''}` })), true);
         if (pick && pick.remove !== undefined) {
             // 保存した家系図を消す（ブラウザの保存容量を空ける、ただ1つの手段）
             const gone = maps[pick.remove];
@@ -1176,7 +1161,7 @@ const FamilyMap = {
     exportJSON() {
         const json = JSON.stringify({ ...this.data, familyMode: this.familyMode }, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        saveFile(blob, `family_map_${[fileWord(this.getCurrentMapDisplayName()), fileStamp()].filter(Boolean).join('_')}.json`);
+        saveFile(blob, ['family_map', this.getCurrentMapDisplayName(), fileStamp()], 'json');
     },
 
     /**
@@ -1304,8 +1289,7 @@ const FamilyMap = {
         const template = {
             name: isJa ? 'サンプル家系図' : 'Sample Family Map',
             savedAt: new Date().toISOString(),
-            familyMode: 'plan',
-            sire: {
+                    sire: {
                 sex: 'male',
                 name: isJa ? '父太郎' : 'Father Taro',
                 phenotype: { baseColor: 'green' },
@@ -1348,7 +1332,7 @@ const FamilyMap = {
 
         const json = JSON.stringify(template, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        saveFile(blob, 'family_map_template.json');
+        saveFile(blob, ['family_map_template'], 'json');
     },
 
     /** その個体が、位置 position の子孫か祖先の位置にすでに入っていれば、その知らせの文（自分の祖先や子孫にはなれない） */

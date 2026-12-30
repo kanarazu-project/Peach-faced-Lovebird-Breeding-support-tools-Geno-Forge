@@ -523,9 +523,6 @@ function parentRef(id, side) {
     return { id, name, code };
 }
 
-/** 名前・コードが同じか（書き方の違いは見ない）。どちらかが空なら、同じではない */
-const sameName = (a, b) => !!BirdDB.nameKey(a) && BirdDB.nameKey(a) === BirdDB.nameKey(b);
-
 async function saveBird(event) {
     event.preventDefault();
     const screen = birdForm;
@@ -643,12 +640,12 @@ async function saveBird(event) {
         const gone = BirdDB.goneBird({ name, code: birdData.code, sex }), looped = gone && BirdDB.validatePedigree(gone.id, pedigree);
         if (gone && !looped && await customConfirm(uiText('relink_parent').replace('{name}', () => gone.name).replace('{n}', gone.birds.length).replace('{names}', () => namesOf(gone.birds)))) birdData.relink = gone.id;
         else {
-            const twin = BirdDB.getAllBirds().find(b => (sameName(b.name, name) && b.sex === sex) || sameName(b.code, birdData.code));
+            const twin = BirdDB.getAllBirds().find(b => (BirdDB.calls(name, b) && b.sex === sex) || BirdDB.calls(birdData.code, { name: b.code }));
             if (twin && !await customConfirm(uiText('same_name').replace('{name}', () => birdTag(twin)))) return;
         }
     }
     if (editing && birdData.code && birdData.code !== stored?.code) {
-        const twin = BirdDB.getAllBirds().find(b => b.id !== editing && sameName(b.code, birdData.code));
+        const twin = BirdDB.getAllBirds().find(b => b.id !== editing && BirdDB.calls(birdData.code, { name: b.code }));
         if (twin && !await customConfirm(uiText('same_code').replace('{code}', () => birdData.code).replace('{name}', () => birdTag(twin)))) return;
     }
     // 手で書いた祖先に、この個体と同じ名前・コードがある: 同じ鳥なら、血縁をつなぐ
@@ -753,7 +750,7 @@ let openPedigree = null;   // 開いている（開こうとしている）血�
 
 /** 画面で選んだ世代の数。プレビュー・印刷・HTML で同じ値を使う（以前は印刷と HTML だけ、いつも4世代だった） */
 function pedigreeGenerations() {
-    return parseInt(chosenRadio('pedigreeGen') || '3', 10);
+    return Number(chosenRadio('pedigreeGen'));
 }
 
 async function showPedigree(birdId) {
@@ -761,7 +758,7 @@ async function showPedigree(birdId) {
     const bird = BirdDB.getBird(birdId);
     // 祖先も、定義に無い組み合わせの羽色の名前はサーバーが遺伝子型から作るので、先に聞いておく
     const drawn = node => (node ? [...(node.bird ? [node.bird] : []), ...drawn(node.sire), ...drawn(node.dam)] : []);
-    const unread = !bird ? [] : [bird, ...drawn(BirdDB.getAncestors(birdId, 5)).filter(b => !b.observed?.baseColor)].filter(b => !BirdDB.knownView(b));
+    const unread = !bird ? [] : [bird, ...drawn(BirdDB.getAncestors(birdId, pedigreeGenerations())).filter(b => !b.observed?.baseColor)].filter(b => !BirdDB.knownView(b));
     if (unread.length) {
         try { await whileAsking(BirdDB.views(unread)); } catch (e) { showToast(askFailure(e), 'error'); return; }
         if (openPedigree !== mine) return;   // 待つ間に別の個体を開いた・閉じた
@@ -771,7 +768,7 @@ async function showPedigree(birdId) {
     
     if (!modal || !preview) return;
     
-    const html = PedigreeGenerator.generateHTML(birdId, { generations: pedigreeGenerations() });
+    const html = PedigreeGenerator.generateHTML(birdId, pedigreeGenerations());
     
     if (!html) { closePedigreeModal(); birdGone(); return; }
     const reopened = isOpen(modal);
@@ -799,13 +796,13 @@ function pedigreeGone() {
 
 function printPedigree() {
     if (!pedigreeGone() && openPedigree) {
-        PedigreeGenerator.print(openPedigree.bird, { generations: pedigreeGenerations() });
+        PedigreeGenerator.print(openPedigree.bird, pedigreeGenerations());
     }
 }
 
 function downloadPedigreeHTML() {
     if (!pedigreeGone() && openPedigree) {
-        PedigreeGenerator.downloadHTML(openPedigree.bird, { generations: pedigreeGenerations() });
+        PedigreeGenerator.downloadHTML(openPedigree.bird, pedigreeGenerations());
     }
 }
 
@@ -817,7 +814,7 @@ function exportBirdDB() {
     const json = BirdDB.exportJSON();
     if (json === null) { showToast(uiText(BirdDB.lockReason() || 'no_export_data'), 'error'); return; }
     const blob = new Blob([json], { type: 'application/json' });
-    if (saveFile(blob, `genoforge_${BirdDB.getMode() === 'demo' ? 'demo' : 'birds'}_${fileStamp()}.json`)) showToast(uiText('exported'));
+    if (saveFile(blob, ['genoforge', BirdDB.getMode() === 'demo' ? 'demo' : 'birds', fileStamp()], 'json')) showToast(uiText('exported'));
 }
 
 /** デモの個体を、最初の状態に戻す */
@@ -963,7 +960,7 @@ function exportBirdsCSV() {
     const sexes = { male: 'male', female: 'female' }, cells = { ...Object.fromEntries(Object.keys(CSV_WORDS.fields).map(k => [k, b => b[k] || ''])), sex: b => uiText(sexes[b.sex] || 'unknown'), colour: getPhenotypeDisplay };
     const headers = ['ID', ...Object.values(CSV_WORDS.fields).map(key => uiText(key))], rows = birds.map(b => [b.id, ...Object.keys(CSV_WORDS.fields).map(k => cells[k](b))]);
     const blob = csvFile(headers, rows);
-    if (!saveFile(blob, `genoforge_birds_${fileStamp()}.csv`)) return;
+    if (!saveFile(blob, ['genoforge', 'birds', fileStamp()], 'csv')) return;
     // 色の定義に無い組み合わせの名前は、表からは読み戻せない
     const unnamed = birds.filter(b => !b.observed?.baseColor).length;
     const unsexed = birds.filter(b => !['male', 'female'].includes(b.sex)).length;
@@ -1051,7 +1048,7 @@ function downloadImportTemplate(format) {
         };
         const json = JSON.stringify(data, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
-        saveFile(blob, 'genoforge_import_template.json');
+        saveFile(blob, ['genoforge_import_template'], 'json');
     } else if (format === 'csv') {
         // CSV形式（簡易版）
         const headers = ['id', 'name', 'code', 'sex', 'birthDate', 'lineage', 'baseColor', 'darkness', 'notes'];
@@ -1067,7 +1064,7 @@ function downloadImportTemplate(format) {
             b.notes || ''
         ]);
         const blob = csvFile(headers, rows);
-        saveFile(blob, 'genoforge_import_template.csv');
+        saveFile(blob, ['genoforge_import_template'], 'csv');
     }
 
     showToast(uiText('exported'));
@@ -1306,7 +1303,7 @@ async function downloadFullCSV(button) {
         const response = await fetch(url).catch(e => { e.unreachable = true; throw e; });
         // 計算が打ち切られたときは、CSV の代わりに理由のページ（calcCut）が返る
         if (!response.ok || !/csv/.test(response.headers.get('Content-Type') || '')) throw new Error(/id="calcCut"/.test(await response.text()) ? 'calc_too_long' : String(response.status));
-        saveFile(await response.blob(), `breeding_${[fileWord(document.getElementById('resultParents')?.textContent.replace(/\s+/g, '')), fileStamp()].filter(Boolean).join('_')}.csv`);
+        saveFile(await response.blob(), ['breeding', document.getElementById('resultParents')?.textContent.replace(/\s+/g, ''), fileStamp()], 'csv');
     } catch (e) { showToast(askFailure(e), 'error'); }
     finally { button.disabled = false; }
 }
@@ -1359,7 +1356,9 @@ function setupCalcForms() {
         if (ran === key) writeSession(SAVED.FORMS, { ...readSession(SAVED.FORMS), [key]: entries() });   // 出ている結果の条件を、入力の控えにもする（「戻る」で開いた前の結果から別の計算をすると、後の結果の入力に替わった）
         if (result) calcResult = { check: () => {
             document.querySelectorAll('#resultParents > b').forEach((el, i) => { const bird = resultParent('fm'[i]); el.textContent = bird ? birdTag(bird) + ' ' : ''; });   // 登録から選んだ親は、登録の名前も出す
-            markStale(result, asked() !== calculated || (key === 'calculate' && ['f', 'm'].some(parentMoved)));
+            const stale = asked() !== calculated || (key === 'calculate' && ['f', 'm'].some(parentMoved));
+            markStale(result, stale);
+            result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });   // 前の条件の子は登録させない
         } };
         const changed = () => {
             writeSession(SAVED.FORMS, { ...readSession(SAVED.FORMS), [key]: entries() });

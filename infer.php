@@ -142,7 +142,7 @@ try {
 
     // =========================================
     // 組の評価 API (action: pair): 近交係数・交配の可否・健康の規則。計算は PairEvaluator
-    // 入力: sire・dam（記録。登録済みなら番号だけでもよい）、birds（2羽の祖先の記録）、mode（plan か fact）
+    // 入力: sire・dam（記録。登録済みなら番号だけでもよい）、birds（2羽の祖先の記録）、plan（これから組ませるか。false は、もう起きた交配の記録）
     // =========================================
     // 個体の記録の羽色・濃さは文字だけを受け、羽色の名前は羽色のキーにそろえる（配列などは、書かれていないものとして扱う）
     $record = function ($b) {
@@ -153,7 +153,7 @@ try {
     if ($action === 'pair') {
         if (!is_array($input['sire'] ?? null) || !is_array($input['dam'] ?? null)) throw new InvalidArgumentException('sire and dam are required');
         $pairs = new PairEvaluator($records($input['birds'] ?? null));
-        echo json_encode(['success' => true] + $pairs->evaluate($record($input['sire']), $record($input['dam']), ($input['mode'] ?? 'plan') !== 'fact'), JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true] + $pairs->evaluate($record($input['sire']), $record($input['dam']), ($input['plan'] ?? true) !== false), JSON_UNESCAPED_UNICODE);
         exit;
     }
 

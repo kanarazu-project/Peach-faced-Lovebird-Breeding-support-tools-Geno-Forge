@@ -199,7 +199,7 @@ async function whileAsking(job) {
 
 // ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
 
-/** 計算のあとに入力を変えた: 前の入力の結果だと示し、その結果からの登録を止める */
+/** 計算のあとに入力を変えた: 前の入力の結果だと示す */
 function markStale(result, stale) {
     let note = result.querySelector('.stale-note');
     if (stale && !note && result.firstElementChild) {
@@ -209,7 +209,6 @@ function markStale(result, stale) {
         note.textContent = '⚠️ ' + uiText('result_stale');
         result.prepend(note);
     } else if (!stale && note) note.remove();
-    result.querySelectorAll('.register-offspring').forEach(b => { b.disabled = stale; });
 }
 
 function showToast(msg, type = 'info') {
@@ -327,20 +326,16 @@ function carryBySex(aside, from, to, before, selects) {
     return lost.map(locus => locusLabel(locus)).join(', ');
 }
 
-/** 書き出すファイルの名前に付ける日時（端末の時刻。例 2026-03-15_0930）と、名前に使えない文字の置き換え */
-function fileStamp() {
-    const d = new Date(), two = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;
-}
+/** 個体の呼び名（名前とコード）。同じ名前の個体を見分けられるようにする */
+const birdTag = b => (b.code ? `${b.name || ''} (${b.code})`.trim() : b.name || b.id);
 
-const fileWord = text => String(text || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
-
-/** ファイルとして保存する。保存の確認を出すブラウザ（iPhone など）があるので、しばらくしてから片づける（すぐ片づけると、保存できないことがある） */
-function saveFile(blob, name) {
+/** ファイルとして保存する。名前は parts（空は飛ばす）をつなぎ、名前に使えない文字を置き換える（どのファイルの名前も、ここだけで作る）。保存の確認を出すブラウザ（iPhone など）があるので、しばらくしてから片づける（すぐ片づけると、保存できないことがある） */
+function saveFile(blob, parts, extension) {
     try {
         const a = document.createElement('a'), url = URL.createObjectURL(blob);
         a.href = url;
-        a.download = name;
+        const word = text => String(text || '').trim().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
+        a.download = `${parts.map(word).filter(Boolean).join('_')}.${extension}`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         return true;
@@ -361,6 +356,11 @@ function registerFirstButton() {
 function localDate(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** 端末の時刻 HH:MM と、日付を付けたもの。保存するファイルの名前には、いまの日時（例 2026-03-15_0930） */
+function localClock(d) { return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function localTime(d) { return `${localDate(d)} ${localClock(d)}`; }
+function fileStamp() { const now = new Date(); return `${localDate(now)}_${localClock(now).replace(':', '')}`; }
 
 if (typeof window !== 'undefined') {
     window.GenoData = GenoData;

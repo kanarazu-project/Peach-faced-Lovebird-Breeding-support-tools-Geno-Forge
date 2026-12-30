@@ -27,15 +27,6 @@ const BreedingValidator = {
             SAME_BIRD: this._msg('bv_same_bird', 'Same individual'),
             PEDIGREE_CONFLICT: this._msg('bv_pedigree_conflict', 'This bird cannot be placed. Please manually modify the pedigree data.')
         };
-    },
-    
-    /**
-     * 遺伝情報推定の可否を判定
-     * @param {string} mode - 'fact' | 'plan'
-     * @returns {boolean}
-     */
-    canEstimateGenetics(mode) {
-        return mode === 'plan';
     }
 };
 
@@ -76,11 +67,11 @@ const PairJudge = {
     /**
      * 2羽の近交係数・交配の可否・健康の評価。送るのは、2羽と祖先の番号（その場かぎりの通し番号）・性別・羽色・遺伝子型・血統欄・近親の世代数だけで、
      * 名前・コード・メモは送らない。つながらない・答えが読めないときは例外
-     * around: 登録の記録の代わりに使う個体（家系図の上の祖先。FamilyMap.placedBirds）
+     * plan: これから組ませるか（false は、もう起きた交配の記録）。around: 登録の記録の代わりに使う個体（家系図の上の祖先。FamilyMap.placedBirds）
      * @returns {Promise<{f: number, validation: Object, health: Object}>}
      */
-    async ask(sire, dam, mode = 'plan', around = []) {
-        const answer = await askServer(JSON.stringify(this.request(sire, dam, mode, around)));
+    async ask(sire, dam, plan = true, around = []) {
+        const answer = await askServer(JSON.stringify(this.request(sire, dam, plan, around)));
         if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
         return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this._health(answer.health),
             ifUnknown: (answer.ifUnknown || []).map(x => ({ ...x, ...this._text(x) })) };
@@ -88,7 +79,7 @@ const PairJudge = {
 
     /** 近交係数が拠っている仮定の断り [{id, text}]。組の評価を出すどの画面も、これを出す（以前は画面ごとに書いていて、配合結果は親が不明でも黙っていた） */
     kinshipNotes({ unrecorded, halfRecorded, sharedParents, ancestorF }, sire, dam) {
-        const names = sides => () => sides.map(s => (s === 'sire' ? '♂ ' + (sire.name || uiText('sire')) : '♀ ' + (dam.name || uiText('dam')))).join(', ');
+        const names = sides => () => sides.map(s => (s === 'sire' ? '♂ ' + (birdTag(sire) || uiText('sire')) : '♀ ' + (birdTag(dam) || uiText('dam')))).join(', ');
         return [unrecorded.length && { id: 'Unrecorded', text: uiText('health_unrecorded').replace('{names}', names(unrecorded)) },
             halfRecorded.length && !sharedParents.length && { id: 'HalfRecorded', text: uiText('health_partly').replace('{names}', names(halfRecorded)) },
             sharedParents.length && { id: 'SharedParent', text: uiText('shared_parent_unknown') },
@@ -100,7 +91,7 @@ const PairJudge = {
         return ifUnknown.length ? `❓ ${uiText('health_if_unknown')}: ${ifUnknown.map(x => x.message).join(' / ')}` : '';
     },
 
-    request(sire, dam, mode, around = []) {
+    request(sire, dam, plan, around = []) {
         const { of, ancestor, pedigree, record, sideOf } = BirdDB.numbering();
         // 祖先: 血統欄に出てくる登録済みの個体を、たどれるだけ（同じ系統の続けがけを数えるので、性別・羽色・遺伝子型も送る）
         const found = new Map(), asked = new Set(), queue = [sire, dam].filter(b => b.id != null).map(b => [b.id, sideOf(b)]), placed = new Map(around.map(b => [b.id, b]));
@@ -115,7 +106,7 @@ const PairJudge = {
                 if (bird && !found.has(bird.id)) { found.set(bird.id, bird); queue.push(...line(bird)); }
             }
         });
-        return { action: 'pair', mode, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };
+        return { action: 'pair', plan, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };
     },
 
     /** 可否の符号 → { allowed, type, reason?, warning? } */

@@ -65,6 +65,8 @@ MUTANTS = [
     ('組み合わせが少ない交配でも、確率の低い遺伝子型を一覧から省く', "$noFilter = !empty($input['no_filter']) || $combos <= self::LIST_LIMIT;", "$noFilter = !empty($input['no_filter']); $combos = 0;", ['C2']),
     ('ペールヘッドを常染色体劣性に戻す（出典 p.325 は不完全優性）', "'en'=>'Pale Headed'],'type'=>'AID',", "'en'=>'Pale Headed'],'type'=>'AR',", ['C12']),
     ('登録データの野生型を確定扱いに戻す', "            // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す\n            $known = null;", "", ['C3']),
+    ('見た目に出ない個体がありうる座位を、計画だけが確定とする', "if ($l['standing'] === 'sure') $sure[", "if ($l['isConfirmed']) $sure[", ['C7']),
+    ('推定の入口が、羽色の名前をそろえない', "        $baseColor = AgapornisLoci::colorKeyFromName($baseColor);\n", "", ['C7']),
     ('一覧に無い、書かれていない座位を「確かめた野生型」と読む', "|| !self::recordHasLocus($genotype, $l)));", "));", ['C3']),
     ('相の推定に送る記録の範囲が、推定の読む範囲より1段短い', "2 * (self::PHASE_KIN_REACH + 1);", "2 * (self::PHASE_KIN_REACH + 1) - 1;", ['C6']),
     ('記録の「不明」の一覧を無視する', "        if (in_array($locusKey, GeneticsCalculator::unknownLoci($raw), true)) $known = null;\n        elseif (", "        if (", ['C3']),

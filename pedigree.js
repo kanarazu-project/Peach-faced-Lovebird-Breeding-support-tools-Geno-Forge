@@ -94,10 +94,7 @@ const PedigreeGenerator = {
     // HTML生成
     // ========================================
 
-    /** 日付と時刻。日付の書き方は、どの言語でも、ほかの画面と同じ 2024-03-15（言語に任せると、タイ語だけ仏暦になる） */
-    localTime(d) { return `${localDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; },
-
-    generateHTML(birdId, options = {}) {
+    generateHTML(birdId, generations) {
         if (typeof BirdDB === 'undefined') {
             console.error('BirdDB not available');
             return null;
@@ -106,8 +103,7 @@ const PedigreeGenerator = {
         const bird = BirdDB.getBird(birdId);
         if (!bird || !BirdDB.knownView(bird)) return null;
 
-        const generations = options.generations || 4;
-        const ancestors = BirdDB.getAncestors ? BirdDB.getAncestors(birdId, generations) : null;
+        const ancestors = BirdDB.getAncestors(birdId, generations), columns = this._columns(ancestors, generations);
         const lang = LANG;
         const issueDate = localDate(new Date());
         const loci = this.getLoci();
@@ -187,9 +183,9 @@ const PedigreeGenerator = {
         </section>
 
         <section class="pedigree-section">
-            <h3>${uiText('cert_pedigree_chart')} (${generations}${uiText('cert_generation_unit')})</h3>
+            <h3>${uiText('cert_pedigree_chart')} (${columns.length}${uiText('cert_generation_unit')})</h3>
             <div class="pedigree-tree">
-                ${this.renderPedigreeTree(ancestors, generations, lang)}
+                ${this.renderPedigreeTree(columns, lang)}
             </div>
         </section>
 
@@ -215,11 +211,16 @@ const PedigreeGenerator = {
         return (bird.observed?.baseColor ? keyToLabel(bird.observed.baseColor) : BirdDB.phenotypeLabel(bird)) || '';
     },
 
-    /**
-     * 血統図レンダリング
-     */
-    renderPedigreeTree(tree, maxGen, lang) {
-        if (!tree) return `<div class="no-data">${uiText('cert_no_ancestors')}</div>`;
+    /** 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる。呼び名（GENERATION_NAMES）のある世代まで */
+    _columns(tree, generations) {
+        const columns = [[tree]];
+        while (columns.length < Math.min(generations, GENERATION_NAMES.length)) columns.push(columns[columns.length - 1].flatMap(n => [n?.sire, n?.dam]));
+        return columns;
+    },
+
+    /** 血統図 */
+    renderPedigreeTree(columns, lang) {
+        if (!columns[0][0]) return `<div class="no-data">${uiText('cert_no_ancestors')}</div>`;
 
         // 性別は枠の色だけでなく ♂♀ でも出す（白黒の印刷では色が同じ灰色になる）。祖先の性別は、父・母の位置で決まる
         const renderNode = (node, at, generation) => {
@@ -238,13 +239,9 @@ const PedigreeGenerator = {
             </div>`;
         };
 
-        // 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる（世代の数は画面の選択どおり。以前は5世代を選んでも4世代しか出なかった）
-        const titles = [uiText('cert_subject'), uiText('parents'), uiText('grandparents'), uiText('great_grandparents'), uiText('cert_great_great_grandparents')];
-        const columns = [[tree]];
-        while (columns.length < Math.min(maxGen, titles.length)) columns.push(columns[columns.length - 1].flatMap(n => [n?.sire, n?.dam]));
-        return `<div class="pedigree-${columns.length}gen">${columns.map((nodes, i) => `
+        return `<div class="pedigree-tree">${columns.map((nodes, i) => `
             <div class="gen-col gen-${i}">
-                <div class="gen-label">${titles[i]}</div>
+                <div class="gen-label">${uiText(GENERATION_NAMES[i])}</div>
                 <div class="gen-nodes">${nodes.map((n, at) => renderNode(n, at, i)).join('')}</div>
             </div>`).join('')}
         </div>`;
@@ -280,7 +277,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
 .confidence.confirmed { color: #276749; font-weight: 600; }
 .confidence.estimated { color: #975a16; }
 .confidence.unknown { color: #c53030; }
-.pedigree-5gen, .pedigree-4gen, .pedigree-3gen { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
+.pedigree-tree { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
 .gen-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 100px; }
 .gen-label { font-size: 10px; color: #4a5568; text-align: center; margin-bottom: 4px; font-weight: 600; }
 .gen-nodes { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; align-items: center; }
@@ -311,7 +308,7 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
   .genotype-table th, .genotype-table td { padding: 6px; }
   .genotype-table th:first-child, .genotype-table td:first-child { word-break: keep-all; }
   .footer-grid { flex-direction: column; gap: 4px; }
-  .pedigree-5gen .gen-nodes { grid-auto-rows: auto; align-content: start; }
+  .pedigree-tree:has(.gen-4) .gen-nodes { grid-auto-rows: auto; align-content: start; }
 }
 @media print {
   body { background: #fff; padding: 0; }
@@ -334,8 +331,8 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
     // 出力メソッド
     // ========================================
 
-    print(birdId, options = {}) {
-        const html = this.generateHTML(birdId, options);
+    print(birdId, generations) {
+        const html = this.generateHTML(birdId, generations);
         if (!html) return;
         try {
             const win = window.open('', '_blank');
@@ -349,8 +346,8 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
         } catch (e) { console.error('print:', e); showToast(uiText('print_failed'), 'error'); }
     },
 
-    downloadHTML(birdId, options = {}) {
-        const html = this.generateHTML(birdId, options);
+    downloadHTML(birdId, generations) {
+        const html = this.generateHTML(birdId, generations);
         if (!html) return;
         // v7.0: BirdDB存在チェック追加
         if (typeof BirdDB === 'undefined' || !BirdDB.getBird) {
@@ -360,6 +357,6 @@ section h3 { font-size: 14px; color: #2c5282; border-bottom: 1px solid #e2e8f0; 
         const bird = BirdDB.getBird(birdId);
         if (!bird) return;
         const blob = new Blob([html], { type: 'text/html' });
-        saveFile(blob, `pedigree_${bird.code || bird.name || 'bird'}.html`);
+        saveFile(blob, ['pedigree', bird.code || bird.name || 'bird'], 'html');
     }
 };

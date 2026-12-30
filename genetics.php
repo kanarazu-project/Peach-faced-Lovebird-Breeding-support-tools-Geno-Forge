@@ -245,11 +245,11 @@ final class AgapornisLoci
         $def = self::colours()[$colour] ?? null;
         if ($def === null) return [];
         $out = [];
-        $darkness = strtolower((string)($phenotype['darkness'] ?? '')); $dark = $def['genotype'][self::DARKNESS_LOCUS] ?? null;
-        if ($dark !== null && in_array($darkness, ['none', 'sf', 'df'], true)) {
-            $of = fn($g) => array_search($g, self::DARKNESS_TO_DARK, true) ?: 'none';
+        $darkness = self::darknessOf($phenotype); $dark = $def['genotype'][self::DARKNESS_LOCUS] ?? null;
+        if ($dark !== null && (string)$darkness !== '') {
+            $of = fn($g) => self::genotypeData()['darknessByDark'][$g];
             // 「なし」は「羽色のとおりに読む」と同じ扱い。2通りに読む色では1つに決めていないので、「…として計算」とは言わない（前提 dark_or_violet が知らせる）
-            if ($darkness === 'none' && self::violetLookalike($phenotype) !== null) return $out;
+            if ($darkness === self::DARKNESS_NONE && self::violetLookalike($phenotype) !== null) return $out;
             if ($of($dark) !== $darkness) $out[] = ['code' => 'dark_conflict', 'colour' => $colour, 'value' => $darkness, 'to' => $of(self::resolveDarkGenotype($phenotype))];
         }
         return $out;
@@ -291,11 +291,10 @@ final class AgapornisLoci
         return [$def, fn(string $l) => isset($def[$l]) ? ($loci[$l]['genotypes'][$def[$l]]['phenoForm'] ?? null) : null];
     }
 
-    /** 濃さの言葉（大文字・小文字は問わない）が言うダークの遺伝子型。言葉が無い・なし・不明なら null。濃さの言葉を読む所は、ここだけ */
+    /** 濃さの言葉（大文字・小文字は問わない）が言うダークの遺伝子型。言葉が無い・なし・不明なら null */
     public static function toldDark(array $phenotype): ?string
     {
-        $told = $phenotype['darkness'] ?? null;
-        return is_string($told) ? self::DARKNESS_TO_DARK[strtolower($told)] ?? null : null;
+        return self::DARKNESS_TO_DARK[self::darknessOf($phenotype) ?? self::DARKNESS_NONE] ?? null;
     }
 
     /** 遺伝子型の、見た目が紛れる2座位（LOOKALIKE_LOCI）の値。書いていない座位は野生型 */
@@ -497,6 +496,24 @@ final class AgapornisLoci
 
     /** 濃さ欄の値 → ダーク因子の遺伝子型（resolveDarkGenotype と JS の GENOTYPE_DATA.darknessByDark の正本） */
     public const DARKNESS_TO_DARK = ['sf' => 'Dd', 'df' => 'DD'];
+
+    /** 濃さ欄の「なし」と、何も言っていないと読む言葉（小文字） */
+    public const DARKNESS_NONE = 'none';
+    private const DARKNESS_UNSAID = ['', 'unknown'];
+
+    /** 濃さ欄に書ける言葉（小文字）→ 濃さ（何も言っていなければ空）。大文字は小文字にして引く（JS には GENOTYPE_DATA.darknessWords として渡す） */
+    public static function darknessWords(): array
+    {
+        $words = array_merge([self::DARKNESS_NONE], array_keys(self::DARKNESS_TO_DARK));
+        return array_fill_keys(self::DARKNESS_UNSAID, '') + array_combine($words, $words);
+    }
+
+    /** 表の濃さ欄の言葉が言う濃さ。読めない言葉・欄が無いときは null。濃さの言葉を読む所は、ここだけ */
+    private static function darknessOf(array $phenotype): ?string
+    {
+        $told = $phenotype['darkness'] ?? null;
+        return is_string($told) ? self::darknessWords()[strtolower($told)] ?? null : null;
+    }
 
     /**
      * 定義に無い組み合わせの色名の部品（この順に並べ、最後に基本色の名前を置く）。
@@ -726,7 +743,7 @@ final class AgapornisLoci
      * - byColor[色][性別]: 色の定義の遺伝子型（伴性メスはヘミ接合に変換）
      * - inoTypes: [[パーブルーの遺伝子型, INO 色キー], ...]（表示の優先順）
      * - colorKey: 見た目の署名 → 色キーの表（bySignature）と、INO に隠される座位（hiddenByIno）
-     * - darknessByDark: ダーク因子の遺伝子型 → 濃さ欄の値
+     * - darknessByDark: ダーク因子の遺伝子型 → 濃さ欄の値。darknessWords: 濃さ欄に書ける言葉 → 濃さ欄の値
      */
     public static function genotypeData(): array
     {
@@ -895,7 +912,7 @@ final class AgapornisLoci
             'eyeIno' => 'red',
         ];
 
-        $darknessByDark = [self::wildGenotype(self::DARKNESS_LOCUS) => 'none'] + array_flip(self::DARKNESS_TO_DARK);
+        $darknessByDark = [self::wildGenotype(self::DARKNESS_LOCUS) => self::DARKNESS_NONE] + array_flip(self::DARKNESS_TO_DARK);
 
         // 色の署名 → 色キー（定義済みの色を遺伝子型から引く。署名は表現している座位の「座位=表現型の形」を LOCI の順に並べたもの）
         $colorBySignature = [];
@@ -919,6 +936,7 @@ final class AgapornisLoci
             // 連鎖する組 → 座位（LINKAGE_GROUPS の順）
             'linkageGroups' => array_map(fn($g) => $g['loci'], self::LINKAGE_GROUPS),
             'darknessByDark' => $darknessByDark,
+            'darknessWords' => self::darknessWords(),
             'health' => self::healthRules(),
             'confidence' => self::CONFIDENCE,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
@@ -4959,6 +4977,7 @@ class PathFinder
      */
     public function findPath(string $targetKey, bool $evaluate = false): array
     {
+        $targetKey = AgapornisLoci::colorKeyFromName($targetKey);
         $colorDef = AgapornisLoci::colours()[$targetKey] ?? null;
 
         if (!$colorDef) {
@@ -5882,11 +5901,12 @@ class GenotypeEstimator
      */
     public function estimate(string $sex, string $baseColor, string $darkFactor): array
     {
-        // 色の定義
+        // 色の定義。羽色の名前は、どの入口でも同じ規則で読む
+        $baseColor = AgapornisLoci::colorKeyFromName($baseColor);
         $colorDef = AgapornisLoci::colours()[$baseColor] ?? null;
-        
+
         if (!$colorDef) {
-            return ['error' => 'unsupported_colour'];
+            return ['error' => $baseColor === '' ? 'calc_colour_missing' : 'calc_colour_unknown', 'errorParam' => $baseColor];
         }
         
         $genotype = $colorDef['genotype'] ?? [];
@@ -6330,18 +6350,18 @@ final class PairEvaluator
         return self::sureLoci($bird, $sex) + (AgapornisLoci::genotypeData()['byColor'][$colour][$sex] ?? []);
     }
 
-    /** 羽色の見た目から遺伝子型が1つに確定する座位（確信度 100） [座位 => 遺伝子型] */
+    /** 羽色の見た目から遺伝子型が1つに確定する座位（standing が sure。見た目に出ない個体がありうる座位は入れない） [座位 => 遺伝子型] */
     public static function sureLoci(array $bird, string $sex): array
     {
         $observed = is_array($bird['observed'] ?? null) ? $bird['observed'] : [];
         $colour = (string)($observed['baseColor'] ?? '');
-        $darkness = (string)(GeneticsCalculator::lookOf(self::recorded($bird), $observed)['darkness'] ?? 'none');
+        $darkness = (string)(GeneticsCalculator::lookOf(self::recorded($bird), $observed)['darkness'] ?? '');
         static $cache = [];
         $key = "$sex|$colour|$darkness";
         if (isset($cache[$key])) return $cache[$key];
         $sure = [];
         foreach ((new GenotypeEstimator())->estimate($sex, $colour, $darkness)['loci'] ?? [] as $l) {
-            if ($l['isConfirmed']) $sure[$l['locusKey']] = $l['genotype'];
+            if ($l['standing'] === 'sure') $sure[$l['locusKey']] = $l['genotype'];
         }
         return $cache[$key] = $sure;
     }
@@ -6477,16 +6497,10 @@ final class PairEvaluator
     }
 
     /**
-     * 健康の規則（AgapornisLoci::HEALTH_RULES）で組を評価する。
+     * 健康の規則（AgapornisLoci::HEALTH_RULES）で組を評価する。引数は、父と母の traits の結果と、近交係数
      * @return array ['canBreed', 'riskLevel' => critical|high|moderate|safe, 'blocks', 'warnings', 'risks']。
      *               項目は ['rule' => 符号, 'severity' => 重さ] と、文に入れる値（gen・colour・f・male・female）
      */
-    public static function health(array $sire, array $dam, float $f): array
-    {
-        return self::judge(self::healthTraits($sire), self::healthTraits($dam), $f);
-    }
-
-    /** health の本体。引数は healthTraits の結果 */
     public static function judge(array $s, array $d, float $f): array
     {
         $rules = AgapornisLoci::HEALTH_RULES;
@@ -6671,6 +6685,7 @@ final class BreedingPlan
 
     public function __construct(array $birds, string $targetKey)
     {
+        $targetKey = AgapornisLoci::colorKeyFromName($targetKey);
         $target = PathFinder::targets()[$targetKey] ?? null;
         if ($target === null) throw new InvalidArgumentException('unknown target');
         $this->target = $target; $this->targetKey = $targetKey;
@@ -7382,7 +7397,7 @@ final class BirdForm
         $this->sexed = in_array($in['sex'] ?? '', ['male', 'female'], true);
         $this->sex = $this->sexed ? $in['sex'] : self::sexOfValues(is_array($in['known'] ?? null) ? $in['known'] : []);
         foreach (is_array($in['known'] ?? null) ? $in['known'] : [] as $locus => $value) {
-            $canonical = self::written($locus, $value, $this->sex);
+            $canonical = is_string($value) ? AgapornisLoci::ofSex($locus, $value, $this->sex) : null;
             if ($canonical === null) throw new InvalidArgumentException('invalid genotype');
             $this->known[$locus] = $canonical;
         }
@@ -7403,15 +7418,8 @@ final class BirdForm
     /** 性別不明の個体に書かれた値の読み方: メスにしか無い値（W を持つ）があればメス、無ければオス */
     private static function sexOfValues(array $known): string
     {
-        foreach ($known as $locus => $value) if (self::written($locus, $value, 'male') === null && self::written($locus, $value, 'female') !== null) return 'female';
+        foreach ($known as $locus => $value) if (is_string($value) && AgapornisLoci::ofSex($locus, $value, 'male') === null && AgapornisLoci::ofSex($locus, $value, 'female') !== null) return 'female';
         return 'male';
-    }
-
-    /** 入力された値を、その性別の個体の遺伝子型として読んだ正規の表記。読めないか、その性別には無ければ null */
-    private static function written(string $locus, $value, string $sex): ?string
-    {
-        $canonical = is_string($value) ? (AgapornisLoci::genotypeData()['loci'][$locus]['genotypes'][$value]['canonical'] ?? null) : null;
-        return $canonical !== null && in_array($canonical, AgapornisLoci::canonicalGenotypes($locus)[$sex], true) ? $canonical : null;
     }
 
     /** 相を記録する組。性別不明なら、Z の組の相は決められない（オスかメスかで染色体の本数が違う） */
@@ -7482,7 +7490,7 @@ final class BirdForm
         $values = array_filter($values, fn($v, $l) => is_string($v) && isset(AgapornisLoci::genotypeData()['loci'][$l]['genotypes'][$v]), ARRAY_FILTER_USE_BOTH);
         $sexes = in_array($sex, ['male', 'female'], true) ? [$sex] : ['male', 'female'];
         foreach ($sexes as $s) {
-            $known = array_filter($values, fn($v, $l) => in_array(AgapornisLoci::canonicalGenotype($l, $v), AgapornisLoci::canonicalGenotypes($l)[$s], true), ARRAY_FILTER_USE_BOTH);
+            $known = array_filter($values, fn($v, $l) => AgapornisLoci::ofSex($l, $v, $s) !== null, ARRAY_FILTER_USE_BOTH);
             if (count($sexes) > 1 && count($known) < count($values)) continue;   // この性別ではありえない値がある
             if ((new self(['sex' => $s, 'known' => $known, 'colour' => $colour]))->reading() !== null) return true;
         }
@@ -7822,10 +7830,10 @@ final class BirdRecord
     {
         static $seen = [];
         $colour = is_string($this->observed['baseColor'] ?? null) ? $this->observed['baseColor'] : '';
-        $darkness = strtolower(GeneticsCalculator::lookOf($this->genotype, array_filter($this->observed ?? [], 'is_string'))['darkness'] ?? '');
+        $look = GeneticsCalculator::lookOf($this->genotype, array_filter($this->observed ?? [], 'is_string')); $darkness = $look['darkness'] ?? '';
         $sex = $this->sex === 'female' ? 'female' : 'male';
         $byLook = $seen["$sex|$colour|$darkness"] ??= array_column(
-            (new GenotypeEstimator())->estimate($sex, $colour, in_array($darkness, ['sf', 'df', 'unknown'], true) ? $darkness : 'none')['loci'] ?? [], null, 'locusKey');
+            (new GenotypeEstimator())->estimate($sex, $colour, $darkness)['loci'] ?? [], null, 'locusKey');
         $rows = [];
         foreach (array_keys(AgapornisLoci::LOCI) as $l) {
             $recorded = $this->recorded($l);
@@ -7838,7 +7846,7 @@ final class BirdRecord
             else $rows[$l] = ['', AgapornisLoci::CONFIDENCE['unknown'], 'unknown'];   // 一覧の無い記録の野生型は、確かめたものか分からない: 書かない
         }
         // ダークグリーンに見える個体は「ダーク1因子」か「バイオレット1因子」のどちらか。片方の記録があれば、もう片方も決まる
-        $looks = in_array($darkness, ['', 'none'], true) ? AgapornisLoci::colourLookalike($colour) : null;
+        $looks = AgapornisLoci::toldDark($look) === null ? AgapornisLoci::colourLookalike($colour) : null;
         foreach ($looks ? [AgapornisLoci::LOOKALIKE_LOCI, array_reverse(AgapornisLoci::LOOKALIKE_LOCI)] : [] as [$a, $b]) {
             if ($rows[$a][2] !== 'manual' || $rows[$b][0] !== '') continue;
             $fits = array_values(array_filter($looks, fn($look) => $look[$a] === $rows[$a][0]));
@@ -8129,6 +8137,12 @@ final class BirdRecord
  */
 final class PageData
 {
+    /** 世代ごとの呼び名（辞書の鍵）: 本鳥、父母、祖父母…。登録の欄と血統書が使う */
+    public const GENERATION_NAMES = ['cert_subject', 'parents', 'grandparents', 'great_grandparents', 'cert_great_great_grandparents'];
+
+    /** 血統書に描く世代の数（本鳥を含む）の選び。先頭が、開いたときの値 */
+    public const CERTIFICATE_GENERATIONS = [3, 5];
+
     /** 祖先の位置 → その名前を作る辞書の鍵（順につなぐ）。登録画面の欄・家系図・祖先の知らせが、同じ名前で呼ぶ */
     public static function ancestorNames(): array
     {
@@ -8143,6 +8157,8 @@ final class PageData
         return [
             'COLOR_LABELS' => AgapornisLoci::labels($ja),
             'COLOR_MASTER' => AgapornisLoci::colours(),
+            'GENERATION_NAMES' => self::GENERATION_NAMES,
+            'WILD_COLOUR' => AgapornisLoci::wildColour(),
             'LABEL_TO_KEY' => AgapornisLoci::labelToKey(),
             'ALBS_ELSEWHERE' => AgapornisLoci::namesAlbsUsesElsewhere(),
             'COLOR_GROUPED' => AgapornisLoci::groupedKeys(),

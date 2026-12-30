@@ -491,6 +491,44 @@ const base = process.env.BASE, ng = [];
       // 替えた先の保存データが読めないとき、その場で言う
       const q = await p.evaluate(async () => { window.told = []; const show = window.showToast; window.showToast = (...a) => { told.push(a[0]); return show(...a); }; await BirdDB.setMode('demo'); localStorage.setItem(BirdDB.STORAGE_KEY_USER, '{"birds":[{'); await BirdDB.setMode('user'); await new Promise(go => setTimeout(go, 100)); return told.join(); });
       must(/_broken/.test(q), '替えた先の保存データが壊れていることを、開き直すまで言わない: ' + q); },
+    '記録・番号・世代の数から引くもの': async p => {
+      // 計算の見出しの羽色名: 「不明」の座位がある、一覧に無い組み合わせの個体。登録の一覧・血統書と同じく、名前を決めない（以前は「不明」を野生型として名前を作った）
+      const g = await p.evaluate(() => JSON.stringify({ ...GenoData.colorGenotype('aqua', 'male'), pied_rec: 'pipi', dilute: 'dildil', unknown_loci: ['violet', 'orangeface'] }));   // ssot-allow: 一覧に無い組み合わせを作る
+      await p.goto(`${base}/index.php?lang=ja&action=calculate&f_mode=fromdb&f_db_id=x&f_db_baseColor=&f_db_genotype=${encodeURIComponent(g)}&m_mode=phenotype&m_baseColor=green`); await ready(p);
+      const head = await p.innerText('#resultParents'); must(/♂\s*不明/.test(head), '「不明」の座位がある個体の羽色名を、計算の見出しが自分で作る: ' + head);
+      // デモの家系: 系統の欄を書き替えても、同じ家系が出る
+      const demo = await p.evaluate(async () => { await BirdDB.setMode('demo'); await BirdDB.ready; const ids = f => { const m = BirdDB.getDemoPedigreeForFamilyMap(f); return m && [m.sire?.id, m.dam?.id, ...m.offspring.map(b => b.id)].join(); }, was = Object.keys(BirdDB.DEMO_FAMILIES).map(ids);
+        BirdDB.getAllBirds().filter(b => /^g\d_/.test(b.id)).forEach(b => BirdDB.updateBird(b.id, { lineage: 'Demo C' })); BirdDB.getAllBirds().filter(b => /^c\d_/.test(b.id)).slice(0, 4).forEach(b => BirdDB.updateBird(b.id, { lineage: 'x' }));
+        const now = Object.keys(BirdDB.DEMO_FAMILIES).map(ids); await BirdDB.views(BirdDB.getAllBirds()); return { was, now }; });
+      must(demo.was.every(Boolean) && new Set(demo.was).size === 3 && JSON.stringify(demo.was) === JSON.stringify(demo.now), 'デモの家系を、利用者が直せる系統の欄で見分ける: ' + JSON.stringify(demo));
+      // 血統書: 見出しの世代の数は、描いた列の数
+      const paper = await p.evaluate(() => { const id = BirdDB.getAllBirds().find(b => b.pedigree.sire_sire).id; return [3, 5, 6].map(n => { const d = new DOMParser().parseFromString(PedigreeGenerator.generateHTML(id, n), 'text/html'); return [Number(/\((\d)/.exec([...d.querySelectorAll('h3')].find(h => /\(\d/.test(h.textContent)).textContent)[1]), d.querySelectorAll('.gen-col').length]; }); });
+      must(JSON.stringify(paper) === '[[3,3],[5,5],[5,5]]', '血統書の見出しの世代の数が、列の数と違う: ' + JSON.stringify(paper)); await p.evaluate(() => BirdDB.setMode('user')); },
+    'コード・同じ鳥・ファイル名の規則': async p => {
+      const got = await p.evaluate(async () => {
+        await BirdDB.setMode('user'); const out = [], year = String(new Date().getFullYear()).slice(-2), genotype = GenoData.colorGenotype('green', 'male');
+        const add = o => BirdDB.addBird({ sex: 'male', observed: { baseColor: 'green', source: 'input' }, genotype, ...o });
+        // 自動で付けたコードだけを、数え、性別に合わせて書き換える（以前は、利用者が付けたコードも書き換えた）
+        for (const [code, own] of [[`GF${year}M026`, true], [`GFX${year}M001`, false], [`GFA-1 ${year}M001`, false], [`GF 2026-${year}M010`, false], [`GF${year}M5`, false], [`GF${year}M0050`, false]]) {
+          BirdDB.save({ ...BirdDB.load(), birds: [], kin: [], settings: {} }); const b = add({ name: 'x', code });
+          const counted = Object.values(BirdDB.load().settings.lastNumber || {}).some(n => n > 0); BirdDB.updateBird(b.id, { sex: 'female' }); const changed = BirdDB.getBird(b.id).code !== code;
+          if (counted !== own || changed !== own) out.push(`${code}: 数える ${counted}・書き換える ${changed}`);
+        }
+        // 「不明」は、どの照合でも名前ではない。「名前 (コード)」は、どの照合でも同じ鳥
+        BirdDB.save({ ...BirdDB.load(), birds: [], kin: [], settings: {} }); const kid = (sire, name) => add({ name, sire: sire.id, pedigree: { sire: sire.id } });
+        const lost = add({ name: '不明', code: 'U-1' }), kiwi = add({ name: 'キウイ', code: 'K-1' }); kid(lost, 'a'); kid(kiwi, 'b'); BirdDB.deleteBird(lost.id); BirdDB.deleteBird(kiwi.id);
+        if (BirdDB.goneBird({ name: '不明', code: '', sex: 'male' })) out.push('「不明」を、消した別の「不明」と同じ鳥とする');
+        if (BirdDB.goneBird({ name: 'キウイ (K-1)', code: '', sex: 'male' })?.id !== kiwi.id) out.push('「名前 (コード)」と書いた、消した鳥を見分けない');
+        if (ancestorMatches('不明', 'sire').length) out.push('祖先の欄の「不明」を、登録の「不明」と同じ鳥とする');
+        // 保存するファイルの名前: 使えない文字は、どのファイルでも _ にする
+        const names = [], click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
+        try { saveFile(new Blob(['x']), ['pedigree', 'A/B:1'], 'html'); saveFile(new Blob(['x']), ['family_map', '', fileStamp()], 'json'); } finally { HTMLAnchorElement.prototype.click = click; }
+        if (names[0] !== 'pedigree_A_B_1.html' || !/^family_map_\d{4}-\d\d-\d\d_\d{4}\.json$/.test(names[1])) out.push('保存するファイルの名前: ' + names);
+        return out;
+      });
+      must(!got.length, got.join(' / '));
+      // 推定の画面: 知らない羽色は、その名前を出して断る
+      const page = await p.context().newPage(); await page.goto(base + '/index.php?lang=en&action=estimate&sex=male&est_baseColor=nope'); must(/nope/.test(await page.innerText('#estimator-result')), '推定の画面が、知らない羽色を言わない'); await page.close(); },
     '外部のファイルの3つの読み口': async p => {
       // 同じ書き誤りを、登録の個体・登録していない祖先・家系図の父に書く: 読んだ記録と知らせが同じ（以前は読み口ごとに規則があり、羽色の文字・世代数・性別が別の意味になった）
       const got = await p.evaluate(async () => {
@@ -1054,7 +1092,7 @@ const base = process.env.BASE, ng = [];
     '血統書の長い羽色名': async p => {
       // 英語の色名は ALBS 名を添えるので長い。血統図の枠で切れると、どの色か分からない
       await p.goto(base + '/index.php?lang=en'); await p.evaluate(() => BirdDB.setMode('demo')); await ready(p);
-      const html = await p.evaluate(() => PedigreeGenerator.generateHTML(BirdDB.getAllBirds().filter(b => b.pedigree.sire_sire).pop().id)); await p.setContent(html);
+      const html = await p.evaluate(() => PedigreeGenerator.generateHTML(BirdDB.getAllBirds().filter(b => b.pedigree.sire_sire).pop().id, 3)); await p.setContent(html);
       const cut = await p.evaluate(() => { const all = [...document.querySelectorAll('.node-pheno')]; return [all.some(e => /ALBS: .{20}/.test(e.textContent)), all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()).join(' / ')]; });
       must(cut[0], '長い羽色名の個体が、デモに居ない'); must(!cut[1], '血統図の羽色名が、枠で切れる: ' + cut[1]); },
     '祖先と親の名前は、親の記録から出す': async p => {
@@ -1162,7 +1200,7 @@ const base = process.env.BASE, ng = [];
       const m1 = await register(p, 'M1', 'male', 'lutino', childOf(m0, f0)), f1 = await hen('F1'), m2 = await register(p, 'M2', 'male', 'lutino', childOf(m1, f1)), f2 = await hen('F2');
       const health = async (s, d) => { await at(p, 'health'); await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForSelector('.health-result'); return p.innerText('#healthCheckResult'); };
       const first = await health(m0, f0);
-      must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0, ♀ F0/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
+      must(!/安全|リスク: 低/.test(first) && /確かめていません/.test(first) && /♂ M0 \(GF\d\dM\d+\), ♀ F0 \(GF\d\dF\d+\)/.test(first), '血統の無い2羽を「安全」と言い切る: ' + first);
       const third = await health(m2, f2);
       must(/🚫 繁殖禁止/.test(third) && /🚫 繁殖禁止: /.test(third) && !/危険|非推奨|交配禁止|禁止レベル/.test(third) && /F は近交係数です/.test(third) && /ルチノー系どうしの交配 3世代目/.test(third) && /→ .*持たない個体/.test(third), '血縁の無いルチノーを3世代続けても止めないか、次にすることが出ない: ' + third);
       // 目標を替えたら前の計画だと示す。ほかの画面の計算・言語の切り替えのあとも、選択と結果が残る
@@ -1421,7 +1459,10 @@ const base = process.env.BASE, ng = [];
       must(await p.isVisible('#birdModal') && await p.inputValue('#birdName') === '途中' && p.url().endsWith('#birddb'), '「戻る」を取り消しても入力画面が消える');
       await p.goBack(); await p.click('.btn-confirm-ok'); await p.waitForTimeout(50);
       must(!await p.isVisible('#birdModal') && await p.isVisible('#birddb'), '「戻る」で入力画面だけが閉じない');
-      await pickFile(p, 'broken.json', '{"birds":[{"name":"x"}]}');
+      // 名前だけの個体は、性別も遺伝子型も「不明」の記録として読む（書かれていないことを、野生型やオスにしない）
+      const bare = await p.evaluate(async () => { const r = await BirdDB.importJSON(JSON.stringify({ birds: [{ id: 'bare', name: 'x' }] })), b = BirdDB.getBird('bare'), v = BirdDB.knownView(b); return [r.success, b?.sex, Object.values(v?.recorded || {}).filter(Boolean).length, v?.name ?? null]; });
+      must(JSON.stringify(bare) === '[true,"unknown",0,null]', '名前だけの個体の読み方: ' + JSON.stringify(bare));
+      await pickFile(p, 'broken.json', '{"birds":[{"name":"x","genotype":"aqaq"}]}'); await p.waitForFunction(() => /#1/.test([...document.querySelectorAll('.toast-error')].pop()?.textContent));
       const told = await p.locator('.toast-error').last().textContent();
       must(/#1/.test(told) && !/undefined/.test(told), '記録でない個体のファイルを、プログラムのエラーで知らせる: ' + told); },
     '血統書': async p => {
@@ -1431,7 +1472,7 @@ const base = process.env.BASE, ng = [];
       must(!kana.test(await doc.locator('body').innerText()), '日本語以外の画面で、血統書に日本語が出る');
       // 紙面の記号は、すべて紙の上で読める: 遺伝子型の欄に出た記号は、どれも「記号の読み方」にある
       for (const card of await p.evaluate(() => BirdDB.getAllBirds().map(b => b.id))) {
-        const { cells, key } = await p.evaluate(i => { const d = new DOMParser().parseFromString(PedigreeGenerator.generateHTML(i), 'text/html'); return { cells: [...d.querySelectorAll('.genotype-table .mono')].map(x => x.textContent), key: d.querySelector('.symbol-key')?.textContent || '' }; }, card);
+        const { cells, key } = await p.evaluate(i => { const d = new DOMParser().parseFromString(PedigreeGenerator.generateHTML(i, 3), 'text/html'); return { cells: [...d.querySelectorAll('.genotype-table .mono')].map(x => x.textContent), key: d.querySelector('.symbol-key')?.textContent || '' }; }, card);
         const lost = [...new Set(cells.flatMap(c => c.split('/')))].filter(a => !key.includes(a) || !['+', 'd', 'v'].includes(a) && !key.includes(` ${a} = `));
         must(cells.length === 14 && /von jedem Elternteil/.test(key) && !lost.length, '血統書の記号に、読み方が無い: ' + lost.join() + ' / ' + key);
       }
@@ -2049,7 +2090,7 @@ const base = process.env.BASE, ng = [];
       // 親の名前にはコードを添える。消した親・羽色の無い祖先の欄は、空白のままにしない
       const kid = await register(p, '子', 'male', 'green', childOf(ids[0], ids[3])); await at(p, 'birddb');
       must(new RegExp('m1 \\(').test(await p.locator(`[data-id="${kid}"] .parent-info`).first().textContent()), '一覧の父の名前に、コードが無い');
-      await p.evaluate(i => BirdDB.deleteBird(i), ids[0]); const html = await p.evaluate(async i => { await BirdDB.views([BirdDB.getBird(i)]); return PedigreeGenerator.generateHTML(i, { lang: 'ja', generations: 3 }); }, kid);
+      await p.evaluate(i => BirdDB.deleteBird(i), ids[0]); const html = await p.evaluate(async i => { await BirdDB.views([BirdDB.getBird(i)]); return PedigreeGenerator.generateHTML(i, 3); }, kid);
       must(/登録なし/.test(html), '消した親の欄に、登録に無いことを書かない: ' + html.length); must(/見た目では変異なし/.test(html), 'ドミナントパイドの「変異なし」を、確定と書く');
       // つながっていないときは、計算の送信で画面を失わない
       await at(p, 'feasibility'); await cutOff(p); await p.evaluate(() => { const f = document.querySelector('form input[name=action][value=calculate]').form; f.requestSubmit(); }); await p.waitForTimeout(300);
@@ -2510,7 +2551,7 @@ const base = process.env.BASE, ng = [];
       out.tooYoung = trios.filter(([, s, d, k]) => k.birthDate && [s, d].some(x => x.birthDate && new Date(k.birthDate) - new Date(x.birthDate) < 180 * 86400000)).map(x => x[0]);
       // 血統書: プレビュー・印刷・HTML は、選んだ世代の数で作る
       const seen = [], G0 = PedigreeGenerator.generateHTML, o0 = window.open, c0 = HTMLAnchorElement.prototype.click;
-      PedigreeGenerator.generateHTML = function (id, opt) { seen.push((opt || {}).generations); return G0.call(this, id, opt); };
+      PedigreeGenerator.generateHTML = function (id, generations) { seen.push(generations); return G0.call(this, id, generations); };
       window.open = () => ({ document: { write() {}, close() {} } }); HTMLAnchorElement.prototype.click = function () {};
       const pb = BirdDB.addBird({ name: '__ped__', sex: 'male', genotype: {} });
       document.querySelector('input[name="pedigreeGen"][value="5"]').checked = true;

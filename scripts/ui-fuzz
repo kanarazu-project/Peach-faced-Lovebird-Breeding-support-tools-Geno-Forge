@@ -97,7 +97,7 @@ def family_case():   # 家系図の推定（infer.php）: 位置・記録の型�
     return {'action': 'infer', 'target': rng.choice(['sire', 'dam', 'offspring_0', 'sire_sire', 'x', None, ['a']]), 'birds': rng.choice([birds, birds, birds, birds, 'x', None])}
 def ask_case():
     if rng.random() < 0.15: return family_case()
-    if rng.random() < 0.5: return {'action': 'pair', 'mode': rng.choice(['plan', 'fact', 'x', None]), 'sire': record(1), 'dam': record(2), 'birds': rng.choice([[record(i) for i in range(7)], 'x', None])}
+    if rng.random() < 0.5: return {'action': 'pair', 'plan': rng.choice([True, False, 'x', None]), 'sire': record(1), 'dam': record(2), 'birds': rng.choice([[record(i) for i in range(7)], 'x', None])}
     if rng.random() < 0.3:
         def geno(i): r = record(i); return r.get('genotype') if isinstance(r, dict) else r
         good = lambda sex: {l: rng.choice([g for g in gs if g.endswith('W') == (sex == 'female' and any(x.endswith('W') for x in gs))]) for l, gs in rng.sample(list(V['loci'].items()), rng.randint(0, 14))}

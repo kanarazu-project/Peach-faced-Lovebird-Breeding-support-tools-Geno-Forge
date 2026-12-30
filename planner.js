@@ -21,7 +21,7 @@ const BreedingPlanner = {
      * @returns {Promise<Object>} 計画（FamilyMap互換形式を含む）か { error, suggestion }
      */
     async planMultiGeneration(targetKey) {
-        if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('bp_unsupported_target') };
+        if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('pf_unsupported_target', { target: targetKey }) };
         // 登録から消した個体と、休ませている・譲った・死んだ個体は、血縁を数えるためだけに送る（候補にはならない。印は numbering の record が付ける）
         const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = BirdDB.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !['male', 'female'].includes(b.sex)).length;
         const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) })) : { success: true, error: 'no_birds' };
@@ -118,7 +118,7 @@ const BreedingPlanner = {
 
     /** 間の世代の組に添える文（子に残せる遺伝子） */
     _carryText(male, female, p) {
-        return `${male.name} × ${female.name} → ${p.percent === null ? '' : p.percent + '% ' + (p.sexPercent ? `(♂ ${p.sexPercent[0]}% / ♀ ${p.sexPercent[1]}%) ` : '')}${p.carries.map(c => this._geneLabel(c)).join(' + ')}`;
+        return `${birdTag(male)} × ${birdTag(female)} → ${p.percent === null ? '' : p.percent + '% ' + (p.sexPercent ? `(♂ ${p.sexPercent[0]}% / ♀ ${p.sexPercent[1]}%) ` : '')}${p.carries.map(c => this._geneLabel(c)).join(' + ')}`;
     },
 
     /** 繁殖を勧めない重さの、印と呼び名 */
@@ -311,7 +311,7 @@ async function drawPlan(mine) {
                         const icColor = p.kin ? HealthGuardian.getRiskStyle(p.tooClose ? 'critical' : p.kin).color : p.inbreedingCoef == null || p.unrecorded || p.parentUnknown ? '#a5b0bb' : HealthGuardian.getRiskStyle('safe').color;   // 緑は、血縁の記録がある組だけ
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: #e0e0e0 !important;">`;
-                        html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(p.male.isPlanned ? p.male.name : birdTag(p.male))} × ♀${escapeHtml(p.female.isPlanned ? p.female.name : birdTag(p.female))}</div>`;
+                        html += `<div class="pairing-header" style="color: #e0e0e0 !important; font-weight: bold;">#${i+1} ♂${escapeHtml(birdTag(p.male))} × ♀${escapeHtml(birdTag(p.female))}</div>`;
                         const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}${p.unrecorded || p.parentUnknown ? ` (${uiText('pair_unrecorded')})` : ''}`;
                         html += `<div class="pairing-stats" style="color: #e0e0e0 !important;">${uiText('bp_probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
