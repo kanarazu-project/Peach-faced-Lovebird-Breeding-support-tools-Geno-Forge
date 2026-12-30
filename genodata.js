@@ -58,10 +58,9 @@ const GenoData = {
         return this.data().loci[locusKey]?.genotypes[genotype]?.alleles || null;
     },
 
-    /** 連鎖する組の座位（LINKAGE_GROUPS の順）。group を省くと {組: [座位...]} */
-    linkageLoci(group) {
-        const groups = this.data().linkageGroups;
-        return group ? groups[group] : groups;
+    /** 連鎖する組 → 座位（LINKAGE_GROUPS の順） */
+    linkageGroups() {
+        return this.data().linkageGroups;
     }
 };
 

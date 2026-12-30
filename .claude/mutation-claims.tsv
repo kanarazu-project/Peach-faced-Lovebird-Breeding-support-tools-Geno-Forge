@@ -133,7 +133,7 @@ C22	php-test: Family inference: for a bird of unknown sex the top sex-linked gen
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない入力元（mode）を、遺伝子型の直接入力として読む
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	入力元の無い羽色の指定を、遺伝子型の直接入力として読む
 C4	php-test: Input method and field names: a missing or unknown method and a misspelt field are errors, never a wild-type calculation	知らない欄名を黙って無視する
-C21	php-test: Coverage gaps of generated mutants (breeding plans and tables): warnings and availability for every colour; evaluated chains against hand calculation	市場の表に無い変異を「容易」とする
+C21	php-test: Coverage gaps of generated mutants (breeding plans and tables): warnings and availability for every colour; evaluated chains against hand calculation	市場の資料の無い変異を「容易」とする
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表で、読み方の組ごとに基準で省く（合わせる前に判定する）
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）
 C2	php-test: Colour table of very large crosses: exact although the genotype list is cut (same rows as the full enumeration, hand calculation, two readings of a parent, CSV)	羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）
@@ -171,7 +171,7 @@ C20	php-test: Display: plan and phase percentages, and the chick counts of domin
 C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	相の推定の確率を、丸めて 100.0% と書く
 C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	ダークグリーンの助言の羽数を、半分の割合で決める
 C19	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	優性の座位の助言の割合を取り違える
-C24	php-test: Notation: the form choices use the symbols of the pedigree certificate	入力欄の野生型を、血統書と違う記号で書く
+C24	php-test: Pedigree data: built from SSOT (academic notation)	入力欄の野生型を、血統書と違う記号で書く
 C11	php-test: Tables that follow the locus list: founders of a plan, hens of an estimate, and the three rates on Z	繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る
 C12	php-test: Colour names: every look of the basic palette has its own colour, and an English name shows the ALBS name	英語の色名に、ALBS 名を添えない
 C3	php-test: Chicks that look alike: the record drafted from a result says "unknown" for dark and violet	見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する

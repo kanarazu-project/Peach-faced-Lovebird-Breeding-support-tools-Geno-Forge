@@ -549,7 +549,7 @@ const FamilyMap = {
         // 待つ間に父母かモードが替わったら、前の組の答えは出さない（描き直しのたびに聞き直している）
         if (!current() || this.data.sire !== sire || this.data.dam !== dam || this.familyMode !== mode || this.readOnly) return;
         if (!pair) { this.displayBreedingWarning({ warning: '⚠️ ' + escapeHtml(askFailure(failure)) }); return; }
-        const { validation, health: h, f } = pair, items = [...h.blocks, ...h.warnings, ...h.risks];
+        const { validation, health: h, f } = pair, items = [...h.blocks, ...h.warnings];
         this.displayBreedingWarning(!validation.allowed ? validation : items.length ? {} : { warning: validation.warning });
         // 健康評価の画面と同じ判定を、同じ言葉で並べる（近交係数・系統の続けがけ・ダーク2因子など）
         const el = document.getElementById('inbreedingWarning');

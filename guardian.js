@@ -52,7 +52,7 @@ const HealthGuardian = {
         return `${icon} ${riskLevel === 'safe' ? uiText('summary_safe') : label}${first ? `: ${first.message}` : ''}`;
     },
 
-    getRiskStyle(level) { return this.RISK_LEVELS[level] || this.RISK_LEVELS.safe; }
+    getRiskStyle(level) { return this.RISK_LEVELS[level]; }
 };
 
 // グローバル公開
@@ -118,9 +118,9 @@ const PairJudge = {
     /** 健康の評価の符号 → 項目ごとの文 { message, detail, action } と、総合の見出し */
     _health(h) {
         const items = list => list.map(x => ({ ...x, ...this._text(x) }));
-        const blocks = items(h.blocks), warnings = items(h.warnings), risks = items(h.risks);
-        return { ...h, blocks, warnings, risks, riskStyle: HealthGuardian.getRiskStyle(h.riskLevel),
-            summary: HealthGuardian._generateSummary(h.canBreed, h.riskLevel, blocks, [...warnings, ...risks]) };
+        const blocks = items(h.blocks), warnings = items(h.warnings);
+        return { ...h, blocks, warnings, riskStyle: HealthGuardian.getRiskStyle(h.riskLevel),
+            summary: HealthGuardian._generateSummary(h.canBreed, h.riskLevel, blocks, warnings) };
     },
 
     /** 続けがけの系統の名前（INO・パリッド・ファロー） */

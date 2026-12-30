@@ -228,9 +228,11 @@ for (const [pb, color] of D.inoTypes) {
 }
 // 健康と近交の規則: 上限の数字どおりに止まり、画面の文が符号ごとに出る（訳の無い項目・undefined が出ない）
 {
+  const drawn = Object.keys(vm.runInContext('HealthGuardian.RISK_LEVELS', ctx)).sort().join(), known = [...D.health.severities].sort().join();
+  if (drawn !== known) { console.log(`NG   js-check: 健康の重さ: 色と呼び名の表（RISK_LEVELS）が、正本の重さの一覧と違う（${drawn}）`); process.exit(1); }
   const rules = D.health, bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: Facts.colorGenotype(colour, sex) }), seen = new Set();
   const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J._health(h);
-    for (const x of [...text.blocks, ...text.warnings, ...text.risks]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
+    for (const x of [...text.blocks, ...text.warnings]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
     check(!!text.summary && !!text.riskStyle.label, `健康の見出し ${colour}: ${text.summary}`); return h; };
   for (const [key, colour] of [['ino', 'lutino'], ['pallid', 'pallid_green'], ['fallow', 'fallow_pale_green'], ['fallow', 'fallow_bronze_green']]) {
     const limit = rules.lineages[key].limit;
@@ -240,7 +242,7 @@ for (const [pb, color] of D.inoTypes) {
   check(codes(run('olive', 0).warnings) === 'double_factor' && codes(run('darkgreen', 0).warnings) === '', '健康の規則: ダーク2因子どうしの注意');
   const { critical, high, moderate } = rules.inbreeding, levels = [moderate - 0.01, moderate, high, critical].map(f => run('green', 0, f).riskLevel).join();
   check(levels === 'safe,moderate,high,critical', `近交係数の区切り: ${levels}`);
-  check(codes(run('green', rules.general.limit - 1).risks) === 'general_limit' && codes(run('green', rules.general.limit - 2).risks) === '', '健康の規則: 系統によらない世代の上限');
+  check(codes(run('green', rules.general.limit - 1).warnings) === 'general_limit' && codes(run('green', rules.general.limit - 2).warnings) === '', '健康の規則: 系統によらない世代の上限');
   // 羽色だけで登録したパリッドどうし: 因子の数が決まらなくても、見えている変異は持つと読む
   const only = sex => ({ sex, inbreedingGen: 2, observed: { baseColor: 'pallid_green' }, genotype: { [D.recordUnknownLoci]: Object.keys(D.loci) } });
   check(codes(healthOf(only('male'), only('female')).blocks) === 'pallid:lineage_exceeded', '健康の規則: 羽色だけで登録したパリッドどうしの上限が効かない');

@@ -138,7 +138,7 @@ hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	this._ancest
 hm-ui-field-names	C25	bash scripts/browser-test --index	genodata.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
 hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && this.demoMode && this.isDataEmpty()	if (this.demoMode && this.isDataEmpty()	再読み込みで家系図が消える
 hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	index.php	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
-hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	app.js	phase: PAGE_QUERY.get('f_z_phase') } };	phase: null } };	選んだ相が「不明」に戻る
+hm-ui-phase-reset	C25	bash scripts/browser-test --flow '配合結果'	app.js	phase: PAGE_QUERY.get(FATHER_PHASE.field) } };	phase: null } };	選んだ相が「不明」に戻る
 hm-ui-circular	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (conflict) {	if (false) {	子を、その子自身の父の位置に入れられる
 hm-ui-back-button	C25	bash scripts/browser-test --flow '絞り込み'	app.js	    if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);\n		戻るボタンで前の画面に戻らない
 hm-ui-delete-name	C25	bash scripts/browser-test --flow '登録・編集・削除'	app.js	customConfirm(`${birdTag(bird)}	customConfirm(`	削除の確認に個体の名前が出ない
@@ -288,14 +288,14 @@ hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en =
 hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い
 hm-read-partial	C16	bash scripts/php-test	genetics.php	            if ($half) $this->markUnknown($half);		片方のアレルしか無い組は、不明にして外す
 hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => GeneticsCalculator::openPhases($this->genotype, $this->sex),	'phaseOpen' => array_filter(GeneticsCalculator::openPhases($this->genotype, $this->sex), fn() => ($this->genotype['phase_known'] ?? null) === false),	相の決まっていない組
-hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	app.js	if (genotype) open = !!BirdDB.view({ ...bird, genotype }, updatePhaseUI)?.phaseOpen.includes('Z_linked');	if (genotype) open = bird.genotype.phase_known === false;	相の決まっていない父を選んでも
+hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	app.js	if (genotype) open = !!BirdDB.view({ ...bird, genotype }, updatePhaseUI)?.phaseOpen.includes(FATHER_PHASE.group);	if (genotype) open = bird.genotype.phase_known === false;	相の決まっていない父を選んでも
 hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが
 hm-text-number	C25	bash scripts/doc-check	readme_lang.php	'feat_calc_2' => '{LOCI}座位対応	'feat_calc_2' => '14座位対応	説明文に数字が手書きされている
 hm-text-unused	C25	bash scripts/doc-check	lang_pathfinder.php	$pf_en = [	$pf_en = [ 'bp_never_used' => 'x',	使われていない項目がある
 hm-text-facts	C25	bash scripts/php-test	genetics.php	'REC_CIN_OP' => $percent($co)	'REC_CIN_OP' => $percent($io)	Text facts
 hm-text-languages	C25	bash scripts/doc-check	lang.php	'loop_self'=>'Ein Vogel	'loop_selv'=>'Ein Vogel	loop_sel
 hm-text-demo	C25	bash scripts/js-check	readme_lang.php	'feat_db_2' => '72羽デモデータ	'feat_db_2' => '70羽デモデータ	デモの羽数が、実際
-hm-definition-eye	C25	bash scripts/php-test	genetics.php	'eyeDefault' => 'black',	'eyeDefault' => 'plum',	Colour definitions agree
+hm-definition-eye	C25	bash scripts/php-test	genetics.php	EYE_DEFAULT = 'black';	EYE_DEFAULT = 'plum';	Colour definitions agree
 hm-class-loop	C13	bash scripts/php-test	genetics.php	    public const MAX_OFFSPRING = 30;	    public const MAX_OFFSPRING = GeneticsCalculator::PARENT_MODES === [] ? 0 : 30;	輪になっているクラス: .*AgapornisLoci
 hm-escape-copy	C25	bash scripts/rule-lint	pedigree.js	const PedigreeGenerator = {	const PedigreeGenerator = {\n    esc: s => s.replace(/&/g, '&amp;'),	\[js-escape-one-place\]
 hm-escape-quote	C25	bash scripts/js-check	genodata.js	/[&<>"']/g	/[&<>"]/g	escapeHtml が
@@ -576,3 +576,6 @@ hm-unread-field	C13	bash scripts/js-check	genetics.php	    private const GENOTYP
 hm-doc-injected	C13	bash scripts/doc-check	genetics.php	            'WILD_COLOUR' => AgapornisLoci::wildColour(),	            'WILD_COLOUR' => AgapornisLoci::wildColour(), 'INO_COLOURS' => AgapornisLoci::wildColour(),	PageData と違う: 書かれていない INO_COLOURS
 hm-doc-gone-function	C13	bash scripts/doc-check	docs/ssot.md	colours()）/	colours()・categoryOf()）/	公開の口に無い関数: categoryOf
 hm-doc-gone-getter	C13	bash scripts/doc-check	docs/ssot.md	（`GenoData.alleles('dark', g)` など）	（`GenoData.dose('dark', g)` など）	genodata.js に無い引き方を名指ししている: dose
+hm-market-gap	C13	bash scripts/php-test	genetics.php	'pied_dom_green' => 'unknown', 		the market table has exactly the founder colours
+hm-severity-colour	C13	bash scripts/js-check	guardian.js	            moderate: { color: '#eab308'	            medium: { color: '#eab308'	健康の重さ
+hm-readme-type	C13	bash scripts/doc-check	README.md	| violet | AID |	| violet | AR |	README の座位の表の型

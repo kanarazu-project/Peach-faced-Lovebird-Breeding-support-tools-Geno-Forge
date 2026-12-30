@@ -1643,7 +1643,7 @@ const base = process.env.BASE, ng = [];
       must(await p.inputValue('select[name=target]') === 'aqua', '計算した画面の目標が違う');
       // 戻る: 入力方法と、出ている欄が合う
       await at(p, 'feasibility'); await p.check('[name=f_mode][value=genotype]'); await submitCross(p); await p.goBack(); await p.waitForLoadState();
-      must(await p.evaluate(() => ['f', 'm'].every(x => { const m = document.querySelector(`[name=${x}_mode]:checked`).value; return ['phenotype', 'genotype', 'db'].every(k => (getComputedStyle(document.getElementById(`${x}_${k}_inputs`)).display !== 'none') === (k === (m === 'fromdb' ? 'db' : m))); })), '戻ると、入力方法と出ている欄が合わない');
+      must(await p.evaluate(() => ['f', 'm'].every(x => { const m = document.querySelector(`[name=${x}_mode]:checked`).value; return Object.values(PARENT_MODES).every(k => (getComputedStyle(document.getElementById(`${x}_${k}_inputs`)).display !== 'none') === (k === m)); })), '戻ると、入力方法と出ている欄が合わない');
       // 言語の切り替え
       const s = await register(p, '雄', 'male', 'green'), d = await register(p, '雌', 'female', 'aqua');
       await at(p, 'health'); await p.selectOption('#healthSire', s); await p.selectOption('#healthDam', d); await p.click('#health .btn-primary'); await p.waitForTimeout(100);
@@ -2524,7 +2524,7 @@ const base = process.env.BASE, ng = [];
       const demo = all.map((b, i) => (i % 3 || isParent(b) ? b : { ...b, pedigree: { ...b.pedigree, dam: 'EXTERNAL-' + i } }));
       await BirdDB.importJSON(JSON.stringify({ birds: demo }), 'merge'); demo.forEach(b => made.push(b.id));
       // 相: 2本のハプロタイプの組（向きは問わない）と、確定の印
-      const phaseOf = (b, loci) => [['Z_linked', 'phase_known'], ['autosomal_1', 'phase_known_autosomal_1']].map(([group, flag]) => { const haps = Object.values(b.genotype[group] || {}).filter(Boolean), at = GenoData.linkageLoci(group);
+      const phaseOf = (b, loci) => [['Z_linked', 'phase_known'], ['autosomal_1', 'phase_known_autosomal_1']].map(([group, flag]) => { const haps = Object.values(b.genotype[group] || {}).filter(Boolean), at = GenoData.linkageGroups()[group];
         const two = haps.length ? haps : [0, 1].map(i => Object.fromEntries(at.map(l => { const a = GenoData.alleles(l, loci[l]); return [l, a[i] ?? a[0]]; }))).slice(0, group === 'Z_linked' && b.sex === 'female' ? 1 : 2);
         return [two.length < 2 || b.genotype[flag] !== false, two.map(stable).sort()]; });
       const recOf = async id => { const b = BirdDB.getBird(id), g = b.genotype; return stable([b.sex, b.name, b.pedigree, (await BirdDB.views([b]))[0].loci, phaseOf(b, (await BirdDB.views([b]))[0].loci), [...(g[unknownKey] || [])].sort(), b.observed.baseColor]); };

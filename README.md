@@ -154,7 +154,7 @@ genetics.php (SSOT)
 
 Inside `genetics.php` the classes depend on each other in one direction only: `AgapornisLoci` uses no other class, and no class reaches itself through the classes it uses (`debug_test.php`, "Dependencies between the classes go one way").
 
-Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, `index.php` injects the table (`GENOTYPE_DATA`, `PEDIGREE_DATA`; `PageData` passes only the fields the page reads), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus name (`GenoData.alleles('dark', g)`, `GenoData.linkageLoci('Z_linked')`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
+Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, `index.php` injects the table (`GENOTYPE_DATA`, `PEDIGREE_DATA`; `PageData` passes only the fields the page reads), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus name (`GenoData.alleles('dark', g)`, `GenoData.linkageGroups('Z_linked')`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,291 lines)
+### File List (18 files, 30,334 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,154 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,159 | Genetics calculation engine (SSOT) |
 | style.css | 1,948 | All styles |
-| debug_test.php | 6,829 | Debug test suite |
-| index.php | 1,241 | Main UI + JS constant injection |
+| debug_test.php | 6,856 | Debug test suite |
+| index.php | 1,232 | Main UI + JS constant injection |
 | birds.js | 2,648 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,616 | PathFinder i18n (11 languages) |
 | planner.js | 375 | Breeding planner + linkage evaluation |
-| readme_lang.php | 1,984 | README i18n (11 languages) |
+| readme_lang.php | 2,006 | README i18n (11 languages) |
 | family.js | 1,398 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
-| app.js | 1,513 | Main application logic |
+| app.js | 1,512 | Main application logic |
 | pedigree.js | 342 | Pedigree chart rendering |
 | guardian.js | 148 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
 | infer.php | 233 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 206 | Base i18n (11 languages) |
-| genodata.js | 342 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 341 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -669,7 +669,7 @@ Rewriting `LOCI` is not enough. Parts of the calculation are written for the lin
 **Fixed in the code: linkage**
 
 - The gametes of a linkage group come from `AgapornisLoci::LINKAGE_GROUPS` (the loci, in map order) and `AgapornisLoci::RECOMBINATION_RATES` (one rate for every pair). `GametesGenerator::gametes()` handles a group of two or three loci; the rates alone do not determine the gamete classes of a larger group, so it stops with an exception instead of returning a wrong answer.
-- ⚠️ `keyToHaplotype()` tells the groups apart by the number of loci, so two groups of the same size cannot be told apart. For a species with other linkage groups, rewrite that first. The test `Linkage groups are the ones the gamete code is written for` covers the mistakes described here.
+- `LINKAGE_GROUPS` also names the record fields of each group, and the crossing walks through that table, so a new group is added there. The test `Linkage groups are the ones the gamete code is written for` covers the mistakes described here.
 
 **Also specific to this species:** the many tests that count on these 14 loci, the health criteria in `genetics.php` (`AgapornisLoci::HEALTH_RULES`, judged by `PairEvaluator`), the rules of the planner (`PathFinder`), and the independent reference `scripts/ref-check`, which has its own copy of the genetics on purpose. `docs/ssot.md` (Japanese) maps which table feeds what.
 

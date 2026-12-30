@@ -451,7 +451,7 @@ async function refreshPhaseFields() {
     // 連鎖する組の座位が2つ以上入力されていなければ、相は無い
     const known = formGenotype();
     let phases = {};
-    if (Object.values(GenoData.linkageLoci()).some(loci => loci.filter(l => known[l]).length > 1)) {
+    if (Object.values(GenoData.linkageGroups()).some(loci => loci.filter(l => known[l]).length > 1)) {
         let failed = false;
         try { phases = (await BirdDB.recordsFromForm([formRequest()]))[0].phases; } catch (e) { failed = true; }
         if (!current()) return;   // 待つ間に、入力を変えた・別の個体を開いた: 前の答えは使わない
@@ -1171,11 +1171,11 @@ async function checkPairingHealth() {
     notes.forEach(({ id, text }) => { html += `<div id="health${id}" style="margin-top:.5rem;font-size:.9rem;color:${HealthGuardian.getRiskStyle('high').text};">⚠️ ${escapeHtml(text)}</div>`; });
     if (ifUnknown.length) html += `<div id="healthIfUnknown" style="margin-top:.5rem;font-size:.9rem;color:${HealthGuardian.getRiskStyle('high').text};">${escapeHtml(PairJudge.unsureText({ ifUnknown }))}</div>`;
     // 見出しは、項目ごとの重さで分ける（以前は「注意」の項目も「高リスク」の見出しに入り、総合の判定と食い違った）
-    const cautions = [...evaluation.warnings, ...evaluation.risks], serious = cautions.filter(w => w.severity === 'high');
-    [['critical', evaluation.blocks], ['high', serious], ['moderate', cautions.filter(w => !serious.includes(w))]].forEach(([level, items]) => {
-        const style = HealthGuardian.getRiskStyle(level);
-        if (items.length) html += `<div style="margin-top:1rem;"><strong style="color:${style.color};">${style.icon} ${style.label}:</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">`
-            + items.map(w => `<li style="color:${style.text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}<br>→ ${escapeHtml(w.action)}</span></li>`).join('') + '</ul></div>';
+    const items = [...evaluation.blocks, ...evaluation.warnings];
+    [...GenoData.health().severities].reverse().forEach(level => {
+        const style = HealthGuardian.getRiskStyle(level), these = items.filter(w => w.severity === level);
+        if (these.length) html += `<div style="margin-top:1rem;"><strong style="color:${style.color};">${style.icon} ${style.label}:</strong><ul style="margin:0.5rem 0;padding-left:1.5rem;">`
+            + these.map(w => `<li style="color:${style.text};margin:0.25rem 0;">${w.message}<br><span style="font-size:0.85rem;color:#a5b0bb;">${w.detail}<br>→ ${escapeHtml(w.action)}</span></li>`).join('') + '</ul></div>';
     });
     if (evaluation.riskLevel === 'safe' && !assumed && !ifUnknown.length) html += `<div style="margin-top:0.5rem;color:${look.color};">${look.icon} ${uiText('low_health_risk')}</div>`;
 
@@ -1192,16 +1192,16 @@ const writeSession = (key, value) => { try { Disk.write('session', key, JSON.str
 // 配合結果の父（f）・母（m）
 const calcMode = side => chosenRadio(`${side}_mode`);
 /** 登録から選んである親。選んでいなければ null */
-const calcParent = side => (calcMode(side) === 'fromdb' && BirdDB.getBird(fieldValue(`${side}_db_select`))) || null;
+const calcParent = side => (calcMode(side) === PARENT_MODES.record && BirdDB.getBird(fieldValue(`${side}_db_select`))) || null;
 /** 出ている結果の親。登録から選んだ親でなければ null。消した個体は undefined */
-const resultParent = side => (PAGE_QUERY.get(side + '_mode') === 'fromdb' && PAGE_QUERY.get(side + '_db_id') ? BirdDB.getBird(PAGE_QUERY.get(side + '_db_id')) || undefined : null);
+const resultParent = side => (PAGE_QUERY.get(side + '_mode') === PARENT_MODES.record && PAGE_QUERY.get(side + '_db_id') ? BirdDB.getBird(PAGE_QUERY.get(side + '_db_id')) || undefined : null);
 
 function fillParentSelect(side) { fillBirdSelect(`${side}_db_select`, side === 'f' ? 'male' : 'female', b => `${birdTag(b)} - ${getPhenotypeDisplay(b)}${statusTag(b)}`); }
 
 function toggleInputMode(side) {
     const mode = calcMode(side);
-    Object.entries({ phenotype: 'phenotype', genotype: 'genotype', db: 'fromdb' }).forEach(([panel, when]) => { document.getElementById(`${side}_${panel}_inputs`).style.display = mode === when ? '' : 'none'; });
-    if (mode === 'fromdb') fillParentSelect(side);
+    Object.values(PARENT_MODES).forEach(when => { document.getElementById(`${side}_${when}_inputs`).style.display = mode === when ? '' : 'none'; });
+    if (mode === PARENT_MODES.record) fillParentSelect(side);
 }
 
 /**
@@ -1215,7 +1215,7 @@ function sentOf(bird) {
 
 /** 計算の前: DB から選ぶ親は、選んであることを確かめ、いまの記録を送る欄に入れる。入れられたら true */
 function prepareFeasibility(form) {
-    const chosen = ['f', 'm'].filter(side => calcMode(side) === 'fromdb');
+    const chosen = ['f', 'm'].filter(side => calcMode(side) === PARENT_MODES.record);
     for (const side of chosen) {
         if (calcParent(side)) continue;
         const select = document.getElementById(`${side}_db_select`), male = side === 'f';
@@ -1245,21 +1245,20 @@ function prepareFeasibility(form) {
  * - 遺伝子型を直接入力: 伴性3座位のうち2つ以上がヘテロのとき
  * 欄で「不明」のままなら、エンジンは並べ方を平均し、結果の「前提」にそう表示する。
  */
-const PHASES = ['cis', 'trans'];
 /**
  * 父ごとに選んだ相の、ただ1つの置き場所。ラジオは、いつもここから描く。chosen: { 父の目印: 相 }／
  * coming: 結果の条件・入力の控えから戻した相で、その父がまだ欄に居ないもの { bird: 父の番号（直接入力は空）, phase }。その父が決まったら chosen へ移す
  */
-const fatherPhases = { chosen: {}, coming: { bird: PAGE_QUERY.get('f_db_id') || '', phase: PAGE_QUERY.get('f_z_phase') } };
-const fatherLoci = () => Object.entries(fieldValues(GenoData.linkageLoci('Z_linked').map(l => [l, document.querySelector(`#f_genotype_inputs select[name="f_${l}"]`)])));
+const fatherPhases = { chosen: {}, coming: { bird: PAGE_QUERY.get('f_db_id') || '', phase: PAGE_QUERY.get(FATHER_PHASE.field) } };
+const fatherLoci = () => Object.entries(fieldValues(FATHER_PHASE.loci.map(l => [l, document.querySelector(`#f_${PARENT_MODES.typed}_inputs select[name="f_${l}"]`)])));
 /** 相を選ぶ相手の目印: 個体の番号と Z の座位の遺伝子型（メモの編集では変わらない）。選ぶ相手が居なければ null */
 function fatherKey() {
-    if (calcMode('f') === 'genotype') return JSON.stringify(fatherLoci());
+    if (calcMode('f') === PARENT_MODES.typed) return JSON.stringify(fatherLoci());
     const bird = calcParent('f');
-    return bird && JSON.stringify([bird.id, ['Z_linked', ...GenoData.linkageLoci('Z_linked')].map(k => bird.genotype?.[k] ?? null)]);
+    return bird && JSON.stringify([bird.id, [FATHER_PHASE.group, ...FATHER_PHASE.loci].map(k => bird.genotype?.[k] ?? null)]);
 }
 /** いまの父に選んである相。送る値・控え・結果との見比べは、欄ではなくここから取る（答えを待つ間の欄は止まっていて、値が読めない） */
-const fatherPhase = () => { const key = fatherKey(), phase = key ? fatherPhases.chosen[key] : fatherPhases.coming?.phase; return PHASES.includes(phase) ? phase : 'unknown'; };
+const fatherPhase = () => { const key = fatherKey(), phase = key ? fatherPhases.chosen[key] : fatherPhases.coming?.phase; return FATHER_PHASE.choices.includes(phase) ? phase : 'unknown'; };
 function setFatherPhase(phase) { const key = fatherKey(); if (key) fatherPhases.chosen[key] = phase; else fatherPhases.coming = { bird: waitingFor().f_db_select || '', phase }; updatePhaseUI(); }
 function updatePhaseUI() {
     const phaseUI = document.getElementById('fatherPhaseUI');
@@ -1271,18 +1270,18 @@ function updatePhaseUI() {
     if (bird) {
         // 記録から並べ方が1つに決まった父は、選ぶ欄を出さない（親子の記録から求めた並べ方が届いてから見る）
         const { genotype, wait } = BirdDB.phases(bird);
-        if (genotype) open = !!BirdDB.view({ ...bird, genotype }, updatePhaseUI)?.phaseOpen.includes('Z_linked');
+        if (genotype) open = !!BirdDB.view({ ...bird, genotype }, updatePhaseUI)?.phaseOpen.includes(FATHER_PHASE.group);
         else wait.then(updatePhaseUI, () => {});   // つながらなければ、計算を押したときに知らせる
     } else if (key) {
         open = fatherLoci().filter(([l, v]) => { const al = GenoData.alleles(l, v); return al && al.length === 2 && al[0] !== al[1]; }).length >= 2;
     }
     phaseUI.style.display = open ? 'block' : 'none';
-    document.querySelectorAll('input[name="f_z_phase"]').forEach(r => { r.checked = r.value === fatherPhase(); r.disabled = !open; });   // 出ていない欄の値は送らない
+    document.querySelectorAll(`input[name="${FATHER_PHASE.field}"]`).forEach(r => { r.checked = r.value === fatherPhase(); r.disabled = !open; });   // 出ていない欄の値は送らない
 }
 // 相の欄は、同じ操作で控えを書く form の処理より先に入れる・直す
 document.addEventListener('change', e => {
-    if (e.target.name === 'f_z_phase') setFatherPhase(e.target.value);
-    else if (e.target.closest?.('#f_genotype_inputs') || ['f_mode', 'f_db_id'].includes(e.target.name)) updatePhaseUI();
+    if (e.target.name === FATHER_PHASE.field) setFatherPhase(e.target.value);
+    else if (e.target.closest?.(`#f_${PARENT_MODES.typed}_inputs`) || ['f_mode', 'f_db_id'].includes(e.target.name)) updatePhaseUI();
 }, true);
 
 /**
@@ -1338,17 +1337,17 @@ function setupCalcForms() {
         const form = action.form, key = action.value;
         // 相は、父ごとに選んだ値の持ち主（fatherPhase）から取る。欄は、父の記録の読みを待つ間は止まっていて、値が抜ける（以前は控えから相が消え、戻すと「不明」になった）
         // 登録に（まだ）居ない親は、欄に出せないので、待っている番号（awaited）を選んである値とする
-        const entries = () => [...[...new FormData(form)].filter(([name]) => name !== 'f_z_phase' && !/_db_(genotype|baseColor)$/.test(name)).map(([name, value]) => [name, value || (/^[fm]_db_id$/.test(name) && waitingFor()[`${name[0]}_db_select`]) || value]), ...(key === 'calculate' ? [['f_z_phase', fatherPhase()]] : [])];
+        const entries = () => [...[...new FormData(form)].filter(([name]) => name !== FATHER_PHASE.field && !/_db_(genotype|baseColor)$/.test(name)).map(([name, value]) => [name, value || (/^[fm]_db_id$/.test(name) && waitingFor()[`${name[0]}_db_select`]) || value]), ...(key === 'calculate' ? [['f_z_phase', fatherPhase()]] : [])];
         if (ran !== key && Array.isArray(drafts[key])) {
             drafts[key].forEach(([name, value]) => {
                 if (/^[fm]_db_id$/.test(name)) waitingFor()[`${name[0]}_db_select`] = value;
                 form.querySelectorAll(`[name="${name}"]`).forEach(el => {
-                    if (name === 'f_z_phase') return;   // 相は、父が決まってから setFatherPhase で入れる
+                    if (name === FATHER_PHASE.field) return;   // 相は、父が決まってから setFatherPhase で入れる
                     if (el.type === 'radio') el.checked = el.value === value;
                     else if (el.type !== 'hidden' && (el.tagName !== 'SELECT' || hasOption(el, value))) el.value = value;
                 });
             });
-            if (key === 'calculate') { ['f', 'm'].forEach(toggleInputMode); setFatherPhase(Object.fromEntries(drafts[key]).f_z_phase || 'unknown'); }
+            if (key === 'calculate') { ['f', 'm'].forEach(toggleInputMode); setFatherPhase(Object.fromEntries(drafts[key])[FATHER_PHASE.field] || 'unknown'); }
         }
         const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null;
         const asked = () => JSON.stringify(entries()), calculated = asked();
@@ -1410,7 +1409,7 @@ async function showCalcKinship(sire = resultParent('f'), dam = resultParent('m')
         place.after(note);
         return;
     }
-    const h = pair.health, items = [...h.blocks, ...h.warnings, ...h.risks], unsure = PairJudge.unsureText(pair);
+    const h = pair.health, items = [...h.blocks, ...h.warnings], unsure = PairJudge.unsureText(pair);
     // 親の分からない個体: 健康評価の画面と同じ断りを、ここでも言う
     const blank = PairJudge.kinshipNotes(pair, sire, dam).map(n => '⚠️ ' + n.text).join('\n');
     if (!items.length && !unsure && !blank) return;

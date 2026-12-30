@@ -14,6 +14,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]
+KNOWN = ('--targets', '--warn-old', '--take', '--only', '--pending', '--shard', '-j')
+stray = [x for x in sys.argv[2:] if x.startswith('-') and x not in KNOWN]
+if stray: print(f'NG   mutation-test: 知らない指定 {" ".join(stray)}（何も当てていない）。使えるのは {" ".join(KNOWN)}'); sys.exit(2)
 MUTANTS = [
     ('繁殖計画の始祖の色を引くとき、因子の数の違う色を先に採る', '            if ($has === $want) return (string)$key;\n', '            if (array_unique($has) === array_unique($want)) return (string)$key;\n', ['C11']),
     ('英語の色名に、ALBS 名を添えない', '? "$en (ALBS: {$def[\'albs\']})" : $en;', '? $en : $en;', ['C12']),
@@ -21,7 +24,7 @@ MUTANTS = [
     ('続けがけの世代数を、親に手で書いた世代数から数えない', "1 + max($s['runs'][$key], $d['runs'][$key], $s['gen'], $d['gen'])", "1 + max($s['runs'][$key], $d['runs'][$key])", ['C18']),
     ('健康の規則で外した組の数を、繁殖計画で言わない', "{ $blocked++; $near || $limited++; continue; }", "{ $near || $limited++; continue; }", ['C17']),
     ('計画の比較で、確率の低い目標の最善の経路を捨てる', "$best['final']['total'] > 0 ? $best : null", "$best['final']['total'] > 0.5 ? $best : null", ['C11']),
-    ('入力欄の野生型を、血統書と違う記号で書く', "[implode('', $pair), self::notationOf($locus, $pair) . $factors]", "[implode('', $pair), str_replace('+', 'Pi⁺', self::notationOf($locus, $pair)) . $factors]", ['C24']),
+    ('入力欄の野生型を、血統書と違う記号で書く', "[implode('', $pair), self::notationOf($locus, $pair) . (", "[implode('', $pair), str_replace('+', 'Pi⁺', self::notationOf($locus, $pair)) . (", ['C24']),
     ('性別不明の登録に、伴性の座位の相と染色体を書く', "fn($cfg) => $this->sexed || !array_filter(", "fn($cfg) => true || !array_filter(", ['C23']),
     ('繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする', "'percent' => $p === null ? null : GeneticsCalculator::displayPercent(100 * $p)", "'percent' => $p === null ? null : number_format(100 * $p + 0.1, 1)", ['C20']),
     ('相の推定の確率を、丸めて 100.0% と書く', "'percent' => $total > 0 ? self::displayPercent(100 * $scores[$i] / $total) : null", "'percent' => $total > 0 ? number_format(100 * $scores[$i] / $total, 1) : null", ['C20']),
@@ -150,12 +153,12 @@ MUTANTS = [
     ('血統書で、確度 0 の座位にも記録の値を書く', "            else $rows[$l] = ['', AgapornisLoci::CONFIDENCE['unknown'], 'unknown'];", "            else $rows[$l] = [$recorded, 0, 'unknown'];", ['C24']),
     ('決まっていない座位があるのに、平均を 100 と書く', "/ count($results), !$undetermined);", "/ count($results), true);", ['C20']),
     ('知らない入力元（mode）を、遺伝子型の直接入力として読む', 'if (!in_array($mode, self::PARENT_MODES, true)) {', 'if (false) {', ['C4']),
-    ('入力元の無い羽色の指定を、遺伝子型の直接入力として読む', "$mode = $input[$side . '_mode'] ?? ($other ? '' : 'genotype');", "$mode = $input[$side . '_mode'] ?? 'genotype';", ['C4']),
+    ('入力元の無い羽色の指定を、遺伝子型の直接入力として読む', "$mode = $input[$side . '_mode'] ?? ($other ? '' : self::PARENT_MODES['typed']);", "$mode = $input[$side . '_mode'] ?? self::PARENT_MODES['typed'];", ['C4']),
     ('知らない欄名を黙って無視する', '        $this->checkParentFields($input, $side, $errors);\n', '', ['C4']),
-    ('市場の表に無い変異を「容易」とする', "MARKET_AVAILABILITY[$g['colorKey']] ?? 'unknown'", "MARKET_AVAILABILITY[$g['colorKey']] ?? 'easy'", ['C21']),
+    ('市場の資料の無い変異を「容易」とする', "'pied_dom_green' => 'unknown'", "'pied_dom_green' => 'easy'", ['C21']),
     ('羽色の表で、読み方の組ごとに基準で省く（合わせる前に判定する）', '        $prob = array_sum($probs);\n        if ($prob < $threshold || $prob <= 0) return;\n        if ($i < count($units)) {', '        $prob = array_sum($probs);\n        if (max($probs) < $threshold || $prob <= 0) return;\n        if ($i < count($units)) {', ['C2']),
     ('羽色の表を、省いた残りの遺伝子型から作る（大きな交配で羽色が欠ける）', "            $result['phenotype'] = $colours;\n", '', ['C2']),
-    ('羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）', "                $hidden = AgapornisLoci::lociHiddenByIno($zClass['genotype']);", '                $hidden = [];', ['C2']),
+    ('羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）', "                $hidden = AgapornisLoci::lociHiddenByIno($class['genotype']);", '                $hidden = [];', ['C2']),
     ('相の推定で、この個体の「不明」の座位を親の記録と照合する', "            $mine = array_values(array_filter($loci, fn($l) => $self['known'][$l]));", "            $mine = $loci;", ['C6']),
     ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "fn($l) => $chick['can'][$l] !== null && $own[$l]));", "fn($l) => $chick['can'][$l] !== null));", ['C6']),
     ('相の推定で、性別不明の子を息子として読む', "foreach (in_array($cb['sex'] ?? '', ['male', 'female'], true) ? [$cb['sex']] : ['male', 'female'] as $cs) {", "foreach ([($cb['sex'] ?? '') === 'female' ? 'female' : 'male'] as $cs) {", ['C6']),

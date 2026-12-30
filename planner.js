@@ -25,7 +25,7 @@ const BreedingPlanner = {
         // 目標の遺伝子（導入する個体・残す子が持つもの）
         const genes = (answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w)).join(', ') || keyToLabel(targetKey), need = uiText('plan_need_gene', { gene: genes });
         if (answer.error === 'no_ethical_pairs') { const said = this._errorText(answer); return { ...said, suggestion: this._and(said.suggestion, need), away, unsexed }; }
-        const cautionsOf = h => [...h.blocks, ...h.warnings, ...h.risks].map(w => `${HealthGuardian.getRiskStyle(w.severity).icon} ${w.message}`);
+        const cautionsOf = h => [...h.blocks, ...h.warnings].map(w => `${HealthGuardian.getRiskStyle(w.severity).icon} ${w.message}`);
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
             const unsure = PairJudge.unsureText({ ifUnknown: p.ifUnknown.map(x => ({ ...x, ...PairJudge._text(x) })) });   // 「不明」の座位しだいで当てはまる注意

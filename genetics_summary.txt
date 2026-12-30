@@ -28,13 +28,13 @@ ZZ/ZW方式（哺乳類と逆）
 常染色体不完全優性 (AID)
   → dark, violet, pale_headed
 
-常染色体複対立 (AR_MULTI)
+常染色体劣性・変異アレル2つ (AR)
   → parblue (aq, tq)
 
-伴性劣性 (SLR)
+伴性劣性 (SL)
   → opaline, cinnamon
 
-伴性複対立 (SL_MULTI)
+伴性劣性・変異アレル2つ (SL)
   → ino (ino, pld)
 
 

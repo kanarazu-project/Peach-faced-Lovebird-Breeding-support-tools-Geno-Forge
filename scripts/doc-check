@@ -122,9 +122,15 @@ foreach (README_LANG as $lang => $dict) {
     $bad = array_keys(array_filter($dict, fn($v, $k) => isset($en[$k]) && $tags($v) !== $tags($en[$k]), ARRAY_FILTER_USE_BOTH));
     $check(!$bad, "readme_lang.php の $lang の HTML タグが英語版と違う: " . $short($bad));
 }
-preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique($u[1]);
+preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique(array_merge($u[1], array_map(fn($step) => "logic_conf_$step", array_keys(AgapornisLoci::CONFIDENCE))));   // 確度の段階は、正本の表を回して引く
 $check(count($used) > 0 && !array_diff($used, array_keys($en)), "readme.php が引く項目が英語版に無い: " . $short(array_diff($used, array_keys($en))));
 $check(!array_diff(array_keys($en), $used), "英語版の項目を readme.php が引いていない: " . $short(array_diff(array_keys($en), $used)));
+// 描いた README に、差し込みの印が残らない。確度の段階は、正本の全部が出る
+foreach (array_keys(README_LANG) as $l) {
+    $page = (string)shell_exec("php -r " . escapeshellarg("\$_GET[\"lang\"] = \"$l\"; include \"readme.php\";") . " 2>/dev/null");
+    $check(strlen($page) > 5000 && !preg_match("/\{[A-Za-z_]+\}/", $page, $left), "アプリ内 README（{$l}）に差し込みの印が残っている: " . ($left[0] ?? "ページが作れない"));
+    $check(!array_filter(AgapornisLoci::CONFIDENCE, fn($n) => strpos($page, "<strong>$n</strong>") === false), "アプリ内 README（{$l}）に、確度の段階の一部が無い");
+}
 // 6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）: 英語版が正本
 require_once "lang.php";
 $marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
@@ -173,7 +179,7 @@ $raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translati
 $written = array_fill_keys(["notation_f", "bp_one_gen_possible", "pf_scenario_green_result", "pf_scenario_wildtype_summary", "pf_scenario_slr_result1", "pf_scenario_slr_result2", "pf_scenario_slr_summary",
     "pf_scenario_dom_result1", "pf_scenario_dom_summary", "pf_scenario_simple_summary", "pf_scenario_ar_result1", "pf_scenario_ar_result2", "pf_scenario_ar_summary", "feat_db_2", "feat_db_3", "demo_desc", "demo_health_1", "demo_health_2", "demo_health_3",
     
-    "logic_family_1", "logic_family_3", "logic_family_4", "logic_family_5", "logic_display", "logic_plan"], 0);
+    "logic_family_1", "logic_family_3", "logic_family_4", "logic_family_5", "logic_plan"], 0);
 $digits = [];
 foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] as $k => $v) {
     if (!preg_match("/(?<![\\w.{#])\\d+(?:[.,]\\d+)?\\s?(?:%|cM|万|世代|座位|色|羽|generation|loci|colou?r|birds|families)/ui", $v)) continue;
@@ -183,7 +189,7 @@ $check(!$digits, "説明文に数字が手書きされている（genetics.php �
 $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧に、数字の無い項目がある（一覧から消す）: " . $short(array_keys($written, 0, true)));
 // 使われていない項目を辞書に残さない（コードのどこにも名前が出てこない。符号から組み立てる名前は、頭の形で見分ける）
 $bare = preg_replace("~^\\s*(//|\\*|/\\*).*$~m", "", $code);
-$built = "/^(calc_|eye_|dark_|fc_|hg_(ino|pallid|fallow)_reason$|(ino|pallid|fallow)_limit_)/";
+$built = "/^(calc_|eye_|dark_|fc_|hg_(ino|pallid|fallow)_reason$|(ino|pallid|fallow)_limit_|phase_(" . implode("|", AgapornisLoci::PHASES) . ")_note$)/";
 $unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($built, $k)
     && !(preg_match("/^(?:pf|status)_(.+)$/", $k, $m) && preg_match("/[\\x27\\x22]" . $m[1] . "[\\x27\\x22]/", $bare)));
 $check(!$unused, "画面の辞書に、使われていない項目がある: " . $short($unused));
@@ -273,12 +279,17 @@ $sumLines = array_sum(array_map(fn($r) => is_file($r[1]) ? count(file($r[1])) : 
 if (preg_match("/File List \\((\\d+) files, ([\\d,]+) lines\\)/", $readme, $fl)) {
     $check((int)$fl[1] === count($fileRows) && $num($fl[2]) === $sumLines, "README のファイル一覧の見出し {$fl[1]} files, {$fl[2]} lines（実際は " . count($fileRows) . " files, " . number_format($sumLines) . " lines）");
 } else $check(false, "README にファイル一覧の見出し File List (N files, M lines) が無い");
-foreach (["AR" => "常染色体劣性 \\(AR\\)", "AD" => "常染色体優性 \\(AD\\)", "AID" => "常染色体不完全優性 \\(AID\\)"] as $type => $head) {
-    if (!preg_match("/" . $head . "\\n\\s*→ ([a-z_, ]+)/u", $summary, $tm)) { $check(false, "genetics_summary.txt に {$type} の分類が無い"); continue; }
-    $listed = array_map("trim", explode(",", $tm[1])); sort($listed);
-    $actual = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => ($c["type"] ?? "") === $type && empty($c["sex_linked"]))); sort($actual);
-    $check($listed === $actual, "genetics_summary.txt の {$type} の座位 " . implode(",", $listed) . "（実際は " . implode(",", $actual) . "）");
+// 分類の見出し → [型, 伴性か, 変異アレルの数]。座位は、ちょうど1つの見出しの下に出る
+foreach (["常染色体劣性 (AR)" => ["AR", false, 1], "常染色体優性 (AD)" => ["AD", false, 1], "常染色体不完全優性 (AID)" => ["AID", false, 1], "常染色体劣性・変異アレル2つ (AR)" => ["AR", false, 2],
+    "伴性劣性 (SL)" => ["AR", true, 1], "伴性劣性・変異アレル2つ (SL)" => ["AR", true, 2]] as $head => $kind) {
+    if (!preg_match("/^" . preg_quote($head, "/") . "\n\s*→ (.+)/mu", $summary, $tm)) { $check(false, "genetics_summary.txt に「{$head}」の分類が無い"); continue; }
+    $listed = array_map("trim", explode(",", preg_replace("/\s*\(.*?\)/", "", $tm[1]))); sort($listed);
+    $actual = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => [$c["type"], $c["sex_linked"], count($c["alleles"]) - 1] === $kind)); sort($actual);
+    $check($listed === $actual, "genetics_summary.txt の「{$head}」の座位 " . implode(",", $listed) . "（実際は " . implode(",", $actual) . "）");
 }
+preg_match_all("/^\| \**([a-z_]+)\** \| (A[A-Z]+|SL) \|/m", $readme, $tm);
+$types = array_map(fn($c) => $c["sex_linked"] ? "SL" : $c["type"], AgapornisLoci::LOCI);
+$check(array_combine($tm[1], $tm[2]) === $types, "README の座位の表の型が、LOCI と違う");
 $defs = AgapornisLoci::colours();
 $inoN = count(array_filter($defs, fn($d) => ($d["genotype"]["ino"] ?? "") === "inoino"));
 $phAll = array_filter($defs, fn($d) => ($d["genotype"]["pale_headed"] ?? "++") !== "++");

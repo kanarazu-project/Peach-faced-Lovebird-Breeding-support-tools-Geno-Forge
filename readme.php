@@ -267,9 +267,9 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 
 <h3><?= rt('logic_conf_h') ?></h3>
 <table>
-<tr><td><strong>100</strong></td><td><?= rt('logic_conf_100') ?></td></tr>
-<tr><td><strong>50</strong></td><td><?= rt('logic_conf_50') ?></td></tr>
-<tr><td><strong>0</strong></td><td><?= rt('logic_conf_0') ?></td></tr>
+<?php $mayNotShow = implode($lang === 'ja' ? '・' : ', ', array_map($locusName, AgapornisLoci::NON_PENETRANCE_REPORTED)); foreach (AgapornisLoci::CONFIDENCE as $step => $number): ?>
+<tr><td><strong><?= $number ?></strong></td><td><?= str_replace('{may_not_show}', $mayNotShow, rt('logic_conf_' . $step)) ?></td></tr>
+<?php endforeach; ?>
 </table>
 
 <h3><?= rt('logic_edged_h') ?></h3>

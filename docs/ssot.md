@@ -38,6 +38,8 @@ genetics.php（正本）
 | LOCI_MASTER | AgapornisLoci::LOCI の座位の順と、座位の名前 |
 | GENOTYPE_OPTIONS | AgapornisLoci::genotypeOptions()（座位 → 選べる遺伝子型と学術表記。LOCI から作る） |
 | PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（学術表記・記号の名前） |
+| PARENT_MODES | GeneticsCalculator::PARENT_MODES（配合の親の入力方法と、送る値） |
+| FATHER_PHASE | PageData::fatherPhase()（父の相を選ぶ欄の名前・連鎖の組・座位・選び方。LINKAGE_GROUPS と PHASES から作る） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData() のうち、下の欄 |
 | ANCESTOR_NAMES / GENERATION_NAMES | PageData（祖先の位置・世代の呼び名の、辞書の鍵） |
 
