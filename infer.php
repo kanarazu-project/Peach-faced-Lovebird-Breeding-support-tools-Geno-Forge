@@ -52,12 +52,12 @@ try {
     // 整合性チェック API (action: checkConsistency)
     // =========================================
     if ($action === 'checkConsistency') {
-        // 各個体は記録のまま受ける（sex・phenotype・genotype）。羽色から遺伝子型を補わない
+        // 各個体は記録のまま受ける（sex・observed・genotype）。羽色から遺伝子型を補わない
         $bird = function ($b): array {
             $b = is_array($b) ? $b : [];
             return [
                 'sex' => (string)($b['sex'] ?? ''),
-                'phenotype' => AgapornisLoci::observedInput($b['phenotype'] ?? null),
+                'phenotype' => AgapornisLoci::observedInput($b['observed'] ?? null),
                 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : [],
             ];
         };
@@ -129,15 +129,10 @@ try {
 
     // =========================================
     // 家系図の入力画面 API (action: genotype): 直した座位だけを記録の遺伝子型に反映する。計算は BirdRecord::edit
-    // 入力: bird（直す前の記録）・values（座位 → 画面の値）・changed（直した座位）・sex（直したあとの性別）・colour（羽色）
-    // 答えの fits は羽色と遺伝子型が合うか
+    // 入力と答えは BirdForm::edited
     // =========================================
     if ($action === 'genotype') {
-        $list = fn($v): array => is_array($v) ? $v : [];
-        $genotype = (new BirdRecord($list($input['bird'] ?? null)))->edit($list($input['values'] ?? null), $list($input['changed'] ?? null),
-            is_string($input['sex'] ?? null) ? $input['sex'] : '');
-        $fits = BirdForm::colourFits(is_string($input['sex'] ?? null) ? $input['sex'] : '', $list($input['values'] ?? null), is_string($input['colour'] ?? null) ? $input['colour'] : '');
-        echo json_encode(['success' => true, 'genotype' => BirdRecord::asObject($genotype), 'fits' => $fits], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true] + BirdForm::edited($input), JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -196,13 +191,12 @@ try {
             'sex' => in_array($bird['sex'] ?? null, AgapornisLoci::SEXES, true) ? $bird['sex'] : 'unknown',
             'individual' => $bird['individual'] ?? '',   // 同じ個体が2か所に居るときの、その場かぎりの番号
             'name' => $bird['name'] ?? '',
-            'phenotype' => $bird['phenotype'] ?? [],
+            'phenotype' => $bird['observed'] ?? [],
             'genotype' => $bird['genotype'] ?? [],
         ];
         
-        // offspring_N 形式の場合
-        if (preg_match('/^offspring_(\d+)$/', $position, $m)) {
-            $idx = (int)$m[1];
+        $idx = AgapornisLoci::childIndex($position);
+        if ($idx !== null) {
             $familyMap['offspring'][$idx] = $birdData;
         } else {
             if (!in_array($position, AgapornisLoci::ancestorPlaces(), true)) throw new InvalidArgumentException('unknown position');
@@ -214,13 +208,8 @@ try {
     $estimator = new FamilyEstimatorV3();
     $result = $estimator->estimate($familyMap, $targetPosition);
     
-    // 推定できなかった理由（error）があるときは失敗として返す（以前は成功と返し、画面に数字の無い「推論結果」が出た）
-    if (!isset($result['success'])) {
-        $result['success'] = empty($result['error']);
-    }
-    
-    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-    
+    echo json_encode(['success' => true] + $result, JSON_UNESCAPED_UNICODE);
+
 } catch (InvalidArgumentException $e) {
     // 読めない入力: 断る理由を返す
     http_response_code(400);

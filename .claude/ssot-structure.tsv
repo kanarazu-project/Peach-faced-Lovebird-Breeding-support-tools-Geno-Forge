@@ -21,12 +21,12 @@ screen	genodata.js el.dataset.act	2	描き直したあとに、同じボタン�
 screen	genodata.js el.textContent	1	同じ知らせが、いま画面に出ているか
 screen	genodata.js el.value	1	入力欄の並びを読む、ただ1つの関数（fieldValues）
 screen	genodata.js id)?.value	1	入力欄を読む、ただ1つの関数（fieldValue）
+screen	genodata.js input.value	2	聞く窓に利用者が書いた文字
 screen	genodata.js o.value	1	その値を選べる欄かを見る、ただ1つの関数（hasOption）
 screen	genodata.js out.dataset.eyeOf].value	1	利用者が選んだ羽色の、眼の色を出す
 screen	genodata.js place.dataset.position	1	描き直したあとに、同じ場所を探してフォーカスを戻す
-screen	genodata.js toast.textContent	1	同じ知らせが、いま画面に出ているか
-screen	genodata.js input.value	2	聞く窓に利用者が書いた文字
 screen	genodata.js search.value	1	選ぶ窓で利用者が探している文字
+screen	genodata.js toast.textContent	1	同じ知らせが、いま画面に出ているか
 state	app.js _reached	1	届くかを確かめたあとの送り直しか。確かめた直後の1回だけに使う
 state	app.js awaited	1	選んであったのに、いまの登録に居ない個体の番号。欄には選べないので、ここだけが覚えている
 state	app.js birdForm	1	登録画面で開いている1羽の、入力の途中の事実（版・選んだ相・よけた値など）。開くたびに作り直す
@@ -49,7 +49,6 @@ state	birds.js _revisions	1	2つの登録それぞれの版。変えるのは Bi
 state	birds.js _snapshot	1	続けて何度も読む間（withSnapshot の中だけ）の、読んだ登録。抜けたら捨てる
 state	birds.js _views	1	個体の記録の読みの、サーバーの答え（記録の中身が鍵。中身が変われば引かれない）
 state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。待つ側はこれを待つ
-state	family.js _ancestorsOpen	1	利用者が開いた・閉じた、祖先の欄
 state	family.js _conflicts	1	親子の矛盾の、サーバーの答えと、それを聞いた並び。並びが変われば聞き直す
 state	family.js _importing	1	取り込みの途中か（2度押しで2回取り込まない）
 state	family.js _inference	1	推論の、サーバーの答えと、それを聞いた問い。問いが変われば出さない

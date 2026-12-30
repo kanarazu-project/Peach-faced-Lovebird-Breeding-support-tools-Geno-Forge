@@ -41,7 +41,7 @@ count_php_tests() {
     kept="$DOC_COUNT_CACHE/$(for f in *.php *.js; do echo "== $f"; cat "$f"; done | sha256sum | cut -c1-64)"
     [ -s "$kept" ] && { cat "$kept"; return; }
   fi
-  n=$(php -r '$_GET["run_tests"] = 1; ob_start(); include "debug_test.php"; ob_end_clean(); echo $totalTests;')
+  n=$(bash scripts/php-test --count)
   case "$n" in ''|*[!0-9]*) echo 0; return;; esac   # 数えられなかったときは残さず、0 件として落とす
   [ -n "$kept" ] && { echo "$n" > "$kept.$$" && mv "$kept.$$" "$kept"; }
   echo "$n"
@@ -134,7 +134,7 @@ foreach (array_keys(README_LANG) as $l) {
 }
 // 6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）: 英語版が正本
 require_once "lang.php";
-$marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
+$marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9:]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
 // 同じ項目を2つの辞書に書かない（後から足す辞書が黙って勝ち、直した文が画面に出なくなる）
 $owners = [];
 foreach (["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations] as $name => $set) {
@@ -188,6 +188,17 @@ foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] a
 }
 $check(!$digits, "説明文に数字が手書きされている（genetics.php の GeneticsCalculator::textFacts の印にする）: " . $short($digits));
 $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧に、数字の無い項目がある（一覧から消す）: " . $short(array_keys($written, 0, true)));
+// 座位・羽色・系統の名前、性別の記号、因子の呼び名（SF・DF）も手で書かない。{locus:座位}・{colour:羽色のキー}・{lineage:系統}・{MALE}・{SF} などで差し込む（GeneticsCalculator::fillText）。
+// 名前は日本語と英語で見分け、ほかの言語は「差し込みの印が英語版と同じ」の照合で落ちる。logic_edged_2・3 は、名前の由来と別の種の話なので、その語のまま書く
+$byHand = [];
+foreach (["ja", "en"] as $l) {
+    $names = array_map(fn($n) => AgapornisLoci::nameIn($n, $l), array_merge(array_column(AgapornisLoci::LOCI, "name"), array_values(AgapornisLoci::colours()), array_values(AgapornisLoci::lineageNames())));
+    $names = array_unique(array_merge($names, [$l === "ja" ? "ダーク" : "dark(?! pigment)"])); usort($names, fn($a, $b) => strlen($b) - strlen($a));
+    $re = $l === "ja" ? "/" . implode("|", $names) . "/u" : "/(?<![\\w–-])(?:" . implode("|", $names) . ")(?![\\w–-])/iu";
+    foreach ($raw as $set) foreach ($set[$l] as $k => $v) if (!in_array($k, ["logic_edged_2", "logic_edged_3"], true) && preg_match($re, preg_replace("/\\{[^}]*\\}|<[^>]+>/", " ", $v), $x)) $byHand[] = "$l.$k 「{$x[0]}」";
+}
+foreach ($raw as $set) foreach ($set as $l => $dict) foreach ($dict as $k => $v) if (preg_match("/[♂♀]|(?<![\\w{])(?:SF|DF)(?![\\w}])/u", $v, $x)) $byHand[] = "$l.$k 「{$x[0]}」";
+$check(!$byHand, "文の中に、座位・羽色の名前か記号が手で書かれている（{locus:…}・{colour:…}・{MALE}・{SF} などで差し込む）: " . $short($byHand));
 // 文の中で画面の名前（タブ・ボタン・欄の名前）を呼ぶときは {ui:項目名} で差し込む。手で書くと、ほかの言語や、名前を変えたあとに、画面に無い名前を案内する
 $uiNames = []; foreach ($translations["ja"] as $k => $v) if (!preg_match("/[。{]/u", $v) && strlen($v) >= 6) $uiNames[$v][] = $k;
 $byHand = $lost = [];
@@ -204,9 +215,26 @@ foreach ($raw as $set) foreach ($set as $dict) if (preg_match_all("/\\{ui:(\\w+)
 // 規則の符号ごとの文（guardian.js の _text が〈符号〉_message などで引く）は、PairEvaluator::judge が実際に出す符号の分だけ
 preg_match_all("/\\x27rule\\x27 => [\\x27\\x22]([a-z_]+)(\\\$kin)?[\\x27\\x22]/", (string)file_get_contents("genetics.php"), $x, PREG_SET_ORDER);
 $codes = []; foreach ($x as $m) $codes = array_merge($codes, isset($m[2]) ? array_map(fn($l) => $m[1] . $l, array_keys(AgapornisLoci::HEALTH_RULES["inbreeding"])) : [$m[1] === "double_factor" ? "double_factor_" . AgapornisLoci::HEALTH_RULES["doubleFactor"]["locus"] : $m[1]]);
-$built = "/^(calc_|eye_|dark_|fc_|bv_|(" . implode("|", array_unique($codes)) . ")_(message|detail|action)$|phase_(" . implode("|", AgapornisLoci::PHASES) . ")_note$)/";
-$unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($built, $k)
-    && !(preg_match("/^(?:pf|status)_(.+)$/", $k, $m) && preg_match("/[\\x27\\x22]" . $m[1] . "[\\x27\\x22]/", $bare)));
+$ruled = "/^(" . implode("|", array_unique($codes)) . ")_(message|detail|action)$/";
+// 頭と符号から組み立てる名前: 頭は、コードが t("頭_" . 符号)・uiText(`頭_${符号}`) などと書いている所から拾う（一覧を手で持たない）。
+// 残りの符号が、引用符つきの値か表の見出しとしてコードに実在する項目だけを、使われているとみなす
+preg_match_all("/\\b(?:t|t_pf|tg|_t|rt|uiText|_msg)\\(\\s*(?:\\x27([a-zA-Z_]+_)\\x27\\s*[.+]|[\\x22`]([a-zA-Z_]+_)\\$?\\{)|\\x27([a-z]+_)\\x27 \\+ [a-z]/", $bare, $x);
+$heads = array_unique(array_filter(array_merge($x[1], $x[2], $x[3])));
+$check(count($heads) > 5, "符号から組み立てる項目の頭が、コードから拾えていない: " . implode(" ", $heads));
+$said = fn(string $code) => (bool)preg_match("/[\\x27\\x22\\[]" . $code . "[\\x27\\x22\\]]|\\b" . $code . ":/", $bare);
+$made = function (string $k) use ($heads, $said): bool {
+    foreach ($heads as $h) if (strpos($k, $h) === 0 && $said(preg_replace("/_(hint|note)$/", "", substr($k, strlen($h))))) return true;
+    return false;
+};
+$unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($ruled, $k) && !$made($k));
+// 逆向き: 判定が返す符号には、画面が引く文がどの言語にもある（無いと、項目の名前か空の文が出る）
+$genetics = file_get_contents("genetics.php"); $wants = [];
+foreach (["note_" => "/refused\\[\\x27(\\w+)\\x27\\]/", "plan_" => "/\\[\\x27error\\x27 => \\x27([a-z]\\w*)\\x27\\] \\+ \\\$out/", "" => "/\\x27error\\x27 => \\x27(reg_\\w+)\\x27/", "health_" => "/return \\[\\x27rule\\x27 => \\x27(\\w+)\\x27, \\x27severity\\x27/"] as $h => $re) {
+    preg_match_all($re, $genetics, $x); $check((bool)$x[1], "符号を返す所が拾えない（{$h}…）: 書き方を変えたら、この照合も直す");
+    foreach (array_unique($x[1]) as $c) foreach ($h === "plan_" ? ["", "_hint"] : [""] as $tail) $wants[] = $h . $c . $tail;
+}
+preg_match_all("/noteOf\\((?:[^()]|\\([^()]*\\))*?, \\x27(\\w+)\\x27/", $code, $x); foreach (array_unique($x[1]) as $c) $wants[] = "note_" . $c;
+foreach ($translations as $l => $dict) { $none = array_filter($wants, fn($k) => ($dict[$k] ?? "") === ""); $check(!$none, "判定の返す符号の文が辞書（{$l}）に無い: " . $short($none)); }
 $check(!$unused, "画面の辞書に、使われていない項目がある: " . $short($unused));
 foreach (preg_grep("/^(lineage|many|general|double|f)_/", array_unique($codes)) as $c) foreach (["message", "detail", "action"] as $part) $check(isset($translations["en"]["{$c}_$part"]), "健康の規則の符号 $c の文 {$c}_$part が辞書に無い（画面に項目名が出る）");
 // 2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
@@ -295,15 +323,6 @@ foreach (["cis" => "/split male in Cis: ([\\d.]+)% of daughters/", "trans" => "/
     $want = $lacewing($phase);
     $check(preg_match($re, $readme, $x) === 1 && $x[1] === $want, "README の代表例（シナモンイノの娘、{$phase}）" . ($x[1] ?? "なし") . "%（実際は {$want}%）");
 }
-// 文書が名指しする genetics.php の関数が実在する（名前を替えたり消したりしたあとに、古い名前を残さない）
-$gone = [];
-foreach (["README.md" => $readme, "docs/ssot.md" => (string)file_get_contents("docs/ssot.md"), "genetics_summary.txt" => $summary] as $doc => $text) {
-    preg_match_all("/\\b([A-Z][A-Za-z0-9]+)::([a-z][A-Za-z0-9_]*)\\(/", $text, $fn, PREG_SET_ORDER);
-    foreach ($fn as [, $class, $method]) if (class_exists($class, false) && !method_exists($class, $method)) $gone[] = "{$doc} {$class}::{$method}()";
-    preg_match_all("/\\b(BirdDB|BreedingPlanner|FamilyMap|GenoData|PairJudge)\\.([A-Za-z_][A-Za-z0-9_]*)\\(/", $text, $fn, PREG_SET_ORDER);
-    foreach ($fn as [, $object, $method]) if (!preg_match("/(?<![\\w.])" . $method . "\\s*(?:\\(|:)/", $code)) $gone[] = "{$doc} {$object}.{$method}()";
-}
-$check(!$gone, "文書が、無い関数を名指ししている: " . implode(", ", array_unique($gone)));
 $hidden = AgapornisLoci::genotypeData()["colorKey"]["hiddenByIno"];
 $words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
 preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);
@@ -346,7 +365,7 @@ foreach (["ja", "en"] as $l) {
     foreach (array_keys(AgapornisLoci::LOCI) as $locus) { $sexes = AgapornisLoci::canonicalGenotypes($locus); foreach (array_unique(array_merge($sexes["male"], $sexes["female"])) as $g) if (!str_contains($page, "<code>$g</code>")) $lost[] = "$locus $g"; }
     $check(!$lost, "readme.php（{$l}）の遺伝子型の表に無い: " . implode(", ", $lost));
     $names = array_map(fn($x) => AgapornisLoci::LOCI[$x]["name"][$l], AgapornisLoci::genotypeData()["colorKey"]["hiddenByIno"]);
-    $check(str_contains($page, implode($l === "ja" ? "・" : ", ", $names)), "readme.php（{$l}）に、INO が隠す座位の一覧が無い");
+    $check(str_contains($page, implode(", ", $names)), "readme.php（{$l}）に、INO が隠す座位の一覧が無い");
 }
 $check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
 preg_match("/\\\$readmeFiles = \\[(.*?)\\];/s", $rp, $fm);

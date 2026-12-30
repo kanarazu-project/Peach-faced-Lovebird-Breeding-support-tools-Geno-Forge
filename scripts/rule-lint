@@ -113,7 +113,7 @@ if not only:
     for t in (table, '.claude/ssot-doors.tsv'):
         for i, l in enumerate(open(t, encoding='utf-8'), 1):
             if l.startswith('#') or '\t' not in l: continue
-            for name in re.findall(r'\b[A-Za-z]\w*(?:(?:::|\.)\w+)*', re.sub(r'[\w./$-]*\.(?:php|js|css|tsv|md|sh|yml|json)\b|\.githooks/\S+|\$\w+', '', l.rstrip('\n').split('\t')[-1])):
+            for name in re.findall(r'\b[A-Za-z]\w*(?:(?:::|\.)\w+)*', re.sub(r'[\w./$-]*\.(?:php|js|css|tsv|md|sh|yml|json)\b|\.githooks/\S+|\$\w+', '', (l.rstrip('\n').split('\t')[5 if l.startswith('door\t') else -1]))):
                 last = re.split(r'::|\.', name)[-1]
                 if ('.' in name or '::' in name or re.search(r'[a-z][A-Z]', name)) and not re.search(r'\b' + last + r'\b', code) and last not in ('hooksPath',): ng.append(f'NG   {t}:{i}: 直し方が名指す {name} は、もう無い。直し方: いまある関数の名前に直す')
 if ng:

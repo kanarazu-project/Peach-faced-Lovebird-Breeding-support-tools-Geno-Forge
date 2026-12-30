@@ -31,7 +31,7 @@ const PedigreeGenerator = {
      * 遺伝子型を学術形式に変換
      */
     toAcademicFormat(locusKey, alleles) {
-        return alleles ? PEDIGREE_DATA.academic[alleles] || alleles : '?';
+        return alleles ? PEDIGREE_DATA.academic[alleles] || alleles : NONE.unknown;
     },
 
     // ========================================
@@ -44,30 +44,15 @@ const PedigreeGenerator = {
     calculateLocusConfidences(bird) {
         const result = {}, rows = BirdDB.knownView(bird).certificate;
         for (const locus of GenoData.loci()) {
-            const [alleles, confidence, source] = rows[locus];
+            const [alleles, standing] = rows[locus];
             result[locus] = {
                 alleles,
                 academic: this.toAcademicFormat(locus, alleles),
-                confidence,
-                source,
-                display: this.formatConfidenceDisplay(confidence, source)
+                standing,
+                display: uiText('cert_' + standing)   // 段階の名前は genetics.php の CONFIDENCE。割合ではないので、数字は出さない
             };
         }
         return result;
-    },
-
-    /**
-     * 確度表示フォーマット
-     */
-    formatConfidenceDisplay(confidence, source) {
-        const T = window.T || {};
-        if (source === 'phenotype') {
-            if (confidence === GenoData.data().confidence.narrowed) return uiText('two_possible');
-            return uiText('confirmed_phenotype');
-        }
-        if (source === 'look') return uiText('cert_look');   // 見た目に出ない個体が報告されている座位（ドミナントパイド）
-        if (source === 'manual') return uiText('cert_recorded');   // 記録の写し。割合ではないので、数字は出さない
-        return uiText('unknown');
     },
 
     // ========================================
@@ -111,7 +96,7 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('cert_code')}</span>
-                    <span class="info-value">${escapeHtml(bird.code || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.code || NONE.empty)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('sex')}</span>
@@ -119,15 +104,15 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('cert_birth_date')}</span>
-                    <span class="info-value">${escapeHtml(bird.birthDate || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.birthDate || NONE.empty)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('cert_phenotype')}</span>
-                    <span class="info-value">${escapeHtml(this.colourOf(bird, lang) || '-')}</span>
+                    <span class="info-value">${escapeHtml(this.colourOf(bird, lang) || NONE.unknown)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('lineage')}</span>
-                    <span class="info-value">${escapeHtml(bird.lineage || '-')}</span>
+                    <span class="info-value">${escapeHtml(bird.lineage || NONE.empty)}</span>
                 </div>
             </div>
         </section>
@@ -144,17 +129,16 @@ const PedigreeGenerator = {
                 </thead>
                 <tbody>
                     ${loci.map(locus => {
-                        const lc = locusConfidences[locus] || { academic: '+/+', display: '?' };
-                        const confClass = !lc.confidence ? 'unknown' : lc.confidence === GenoData.data().confidence.sure ? 'confirmed' : 'estimated';
-                        return `<tr class="${confClass}">
+                        const lc = locusConfidences[locus];
+                        return `<tr class="${lc.standing}">
                             <td>${locusLabel(locus, lang)}</td>
                             <td class="mono">${escapeHtml(lc.academic)}</td>
-                            <td class="confidence ${confClass}">${lc.display}</td>
+                            <td class="confidence ${lc.standing}">${lc.display}</td>
                         </tr>`;
                     }).join('')}
                 </tbody>
             </table>
-            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => (locusConfidences[l] || {}).academic || ''), lang))}</p>
+            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => locusConfidences[l].academic), lang))}</p>
         </section>
 
         <section class="pedigree-section">
@@ -250,8 +234,8 @@ section h3 { font-size: 14px; color: var(--blue3); border-bottom: 1px solid var(
 .genotype-table tr.estimated { background: var(--yellow); }
 .genotype-table tr.unknown { background: var(--red); }
 .symbol-key { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--blue5); }
-.confidence.confirmed { color: var(--green2); font-weight: 600; }
-.confidence.estimated { color: var(--orange); }
+.confidence { color: var(--orange); }
+.confidence.sure { color: var(--green2); font-weight: 600; }
 .confidence.unknown { color: var(--red2); }
 .pedigree-tree { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
 .gen-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 100px; }

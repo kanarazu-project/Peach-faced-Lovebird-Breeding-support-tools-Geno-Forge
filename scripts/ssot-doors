@@ -26,8 +26,10 @@ foreach ($t as $i => $x) {
     if (!is_array($x)) continue;
     [$id, $s, $line] = $x; $next = $t[$i + 1] ?? ""; $before = is_array($t[$i - 1] ?? "") ? $t[$i - 1][0] : ($t[$i - 1] ?? "");
     if ($id === T_CLASS && is_array($next) && isset($names[$next[1]])) { $cls = $next[1]; $uses[$cls] = $uses[$cls] ?? []; }
-    if (in_array($id, [T_STRING, T_CONSTANT_ENCAPSED_STRING], true) && isset($names[$n = trim($s, "\x27\"")]) && $n !== $cls) $uses[$cls][$n] = $line;
+    if ((in_array($id, [T_STRING, T_CONSTANT_ENCAPSED_STRING], true) || $s[0] === "\\") && isset($names[$n = trim($s, "\x27\"\\")]) && $n !== $cls) $uses[$cls][$n] = $line;
     if ($id === T_VARIABLE && preg_match("/^\\$(_[A-Z]+|GLOBALS)$/", $s) || in_array($id, [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) $odd[] = [$line, $s, "正本は、画面の入力・辞書・ほかのファイルを知らない。値は引数で受け、文は符号で返して index.php が訳す"];
+    if (in_array($id, [T_ECHO, T_PRINT], true) || $id === T_STRING && $next === "(" && !in_array($before, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true) && preg_match("/^(filter_input|file|file_\w+|f(open|write|puts|read|gets)|readfile|header|http_response_code|setcookie|getenv|ini_\w+|call_user_func\w*|constant|define|error_log|v?printf|print_r|var_dump|session_\w+|apcu_\w+|time|microtime|date|mt_rand|rand|random_int|mail|curl_\w+|unlink)$/", $s)) $odd[] = [$line, "$s", "正本は、外を読み書きしない。値は引数で受け、答えは返り値にする（受け口は infer.php と index.php）"];
+    if (in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match("/[ぁ-ん]{2}/u", $s) && !in_array($before, [T_NEW], true) && !(($t[$i - 1] ?? "") === "(" && is_array($t[$i - 2] ?? "") && substr($t[$i - 2][1], -9) === "Exception")) $odd[] = [$line, "文 " . substr($s, 0, 40), "正本は文を作らない。符号と {…} に入れる値を返し、文は lang.php に置く"];
     if ($id === T_VARIABLE && is_array($next) && $next[0] === T_DOUBLE_COLON || $id === T_NEW && is_array($next) && $next[0] === T_VARIABLE) $odd[] = [$line, $s, "クラス名を変数に入れると、依存が見えなくなる。クラス名をそのまま書く"];
     if ($id === T_STRING && $next === "(" && !in_array($before, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true) && !function_exists($s)) $odd[] = [$line, "$s()", "genetics.php の外の関数を呼ばない。値は引数で受け、文は符号で返して index.php が訳す"];
 }
@@ -47,10 +49,30 @@ foreach (glob("*.php") as $f) {
         if (!($call ? method_exists($c, $name[1]) : (new ReflectionClass($c))->hasConstant($name[1]) || $name[1] === "class")) $gone[] = [$f, $x[2], "$x[1]$next[1]$name[1]"];
     }
 }
+// ページごとに使っている物（クラス・読み込むファイル）は、字句から数える。文の中の名前（画面に出す名札）は数えない
+$pages = [];
+foreach (glob("*.php") as $f) {
+    $t = token_get_all((string)file_get_contents($f)); $pages[$f] = []; $load = false;
+    foreach ($t as $x) {
+        if ($x === ";") $load = false;
+        if (!is_array($x)) continue;
+        if (in_array($x[0], [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) $load = true;
+        $s = trim($x[1], "\\\x27\""); $bare = explode("::", $s)[0];
+        if (in_array($x[0], [T_COMMENT, T_DOC_COMMENT, T_INLINE_HTML], true)) continue;
+        if (isset($names[$bare]) && preg_match("/^\w+(::\w+)?$/", $s)) $pages[$f][$bare] = $x[2];
+        if ($load && preg_match("/([\w.]+\.php)$/", $s, $m)) $pages[$f][$m[1]] = $x[2];
+    }
+}
 $h = AgapornisLoci::HEALTH_RULES;
-echo json_encode(["words" => $words, "uses" => $uses, "odd" => $odd, "gone" => $gone, "injected" => array_keys(PageData::constants(true)), "decimals" => $decimals, "numbers" => array_values(array_merge($h["inbreeding"], AgapornisLoci::RECOMBINATION_RATES))]);' > "$facts" || { echo "NG   ssot-doors: genetics.php を読めない"; exit 1; }
+// 正本の一覧。検査の表（.claude/ssot-doors.tsv）の見分け方の中の {{名前}} に入る
+$members = [];
+foreach (array_keys($names) as $c) { $r = new ReflectionClass($c); $members[$c] = array_merge(array_map(fn($m) => $m->name, $r->getMethods()), array_keys($r->getConstants()), array_map(fn($p) => $p->name, $r->getProperties())); }
+$copy = ["RATES_REST" => array_values(array_unique(array_map(fn($r) => ltrim((string)round(1 - $r, 6), "0"), AgapornisLoci::RECOMBINATION_RATES))), "COLOURS" => array_keys(AgapornisLoci::colours()), "LOCI" => array_keys(AgapornisLoci::LOCI), "LIMITS" => [AgapornisLoci::MAX_OFFSPRING, AgapornisLoci::MAX_INBREEDING_GEN], "SEVERITIES" => AgapornisLoci::SEVERITIES,
+    "STATES" => array_merge(AgapornisLoci::AWAY_STATUSES, AgapornisLoci::PHASES), "PARENT_MODES" => array_values(GeneticsCalculator::PARENT_MODES), "DARKNESS" => array_values(AgapornisLoci::genotypeData()["darknessByDark"]), "PLACES" => AgapornisLoci::ancestorPlaces(),
+    "LOCUS_NAMES" => array_merge(...array_map(fn($c) => array_values($c["name"]), array_values(AgapornisLoci::LOCI))), "LOCUS_PARTS" => array_values(array_unique(array_map(fn($l) => explode("_", $l)[0], array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => strpos($l, "_")))))];
+echo json_encode(["members" => $members, "pages" => $pages, "copy" => $copy, "words" => $words, "uses" => $uses, "odd" => $odd, "gone" => $gone, "injected" => array_keys(PageData::constants(true)), "decimals" => $decimals, "numbers" => array_values(array_merge($h["inbreeding"], AgapornisLoci::RECOMBINATION_RATES))]);' > "$facts" || { echo "NG   ssot-doors: genetics.php を読めない"; exit 1; }
 exec python3 -I - "$facts" "$(node -p 'Object.getOwnPropertyNames(globalThis).join(" ")')" <<'PY'
-import collections, glob, json, os, re, sys
+import bisect, collections, glob, json, os, re, subprocess, sys
 TABLE = '.claude/ssot-doors.tsv'; facts = json.load(open(sys.argv[1])); facts['globals'] = sys.argv[2].split(); ng = []
 def bad(where, what, fix): ng.append(f'NG   ssot-doors: {where}: {what}。直し方: {fix}')
 
@@ -75,67 +97,6 @@ def code_only(s, keep_strings=True):
         out.append(c); i += 1
     return ''.join(out)
 
-JS = sorted(glob.glob('*.js')); index = open('index.php', encoding='utf-8').read()
-src = {p: code_only(re.sub(r'ssot-data:begin.*?ssot-data:end', lambda m: '*/' + '\n' * m.group().count('\n') + '/*', open(p, encoding='utf-8').read(), flags=re.S)) for p in JS}
-raw = {p: open(p, encoding='utf-8').read() for p in JS}
-raw['index.php'] = re.sub(r'(?s)(\A|</script>).*?(<script>|\Z)', lambda m: '\n' * m.group().count('\n'), index)
-src['index.php'] = code_only(raw['index.php']); raw['index.php'] = re.sub(r'<\?(?:php|=).*?\?>', '0', raw['index.php'], flags=re.S)
-line = lambda s, at: s.count('\n', 0, at) + 1
-
-rows = collections.defaultdict(list); seen = set()
-try: text = open(TABLE, encoding='utf-8').read()
-except OSError: print(f'NG   ssot-doors: 入口の表 {TABLE} が無い'); sys.exit(1)
-WIDTH = {'module': 4, 'class': 4, 'page': 4, 'door': 6}
-for n, l in enumerate(text.split('\n'), 1):
-    if not l or l.startswith('#'): continue
-    f = l.split('\t')
-    if f[0] not in WIDTH or len(f) != WIDTH[f[0]]: bad(f'{TABLE}:{n}', '行の形が違う', 'module・class・page は「種類・名前・使ってよい相手・直し方」、door は「種類・名前・範囲・置き場所=数・見分け方・直し方」を、タブで区切って書く'); continue
-    if len(f[-1].strip()) < 10: bad(f'{TABLE}:{n}', f'[{f[1]}] の直し方が書かれていない', '不合格を見た人が、そのまま直せる文（どこを、何に替えるか）を最後の列に書く')
-    if (f[0], f[1]) in seen: bad(f'{TABLE}:{n}', f'[{f[1]}] が2行ある', '1つの入口は1行にまとめる')
-    seen.add((f[0], f[1])); rows[f[0]].append(f[1:])
-names = lambda s: [] if s == '-' else s.split(',')
-
-# ── 依存の向き（JS） ──
-allow = {r[0]: (names(r[1]), r[2]) for r in rows['module']}; owner = {}; used = collections.defaultdict(set)
-for p in JS + ['index.php']:
-    if p not in allow: bad(p, '依存の向きが決まっていない', f'{TABLE} に module の行を足し、使ってよい相手（いまより下の段だけ）を書く'); allow[p] = ([], '')
-    for m in re.finditer(r'(?m)^ {0,4}(?:async )?(?:function\*? (\w+)|class (\w+)|(?:const|let|var) (.*))' if p == 'index.php' else r'(?m)^(?:async )?(?:function\*? (\w+)|class (\w+)|(?:const|let|var) (.*))', src[p]):
-        if m[3] and m[3][0] in '{[': found = [x.split(':')[-1].split('=')[0].strip(' .') for x in re.split(r'[}\]]', m[3][1:])[0].split(',')]
-        elif m[3]:
-            flat = re.sub(r"'[^']*'|`[^`]*`", '', m[3])
-            while True:
-                less = re.sub(r'\([^()]*\)|\{[^{}]*\}|\[[^\[\]]*\]', '', flat)
-                if less == flat: break
-                flat = less
-            found = [re.match(r'\w+', m[3])[0]] + re.findall(r', (\w+) =(?![=>])', flat)
-        else: found = [m[1] or m[2]]
-        for x in found: owner.setdefault(x, p)
-    for x in re.findall(r'\bwindow\.(\w+) = ', src[p]): owner.setdefault(x, p)
-# index.php が注入する定数（T・LANG・PageData の表）は、どの段も読んでよい正本。関数だけを、画面の部品として数える
-injected = {x for x, p in owner.items() if p == 'index.php' and not re.search(r'function ' + x + r'\b', src[p])}
-every = re.compile(r'(?<![\w$])(' + '|'.join(sorted(map(re.escape, owner), key=len, reverse=True)) + r')\b')
-for p, s in src.items():
-    for m in every.finditer(s):
-        x, q = m[1], owner[m[1]]
-        if q == p or x in injected: continue
-        before, after = s[max(0, m.start() - 20):m.start()], s[m.end():m.end() + 60]
-        if re.search(r'(?<!\.)\.$', before) and not re.search(r'(window|globalThis|self)\??\.$', before): continue   # 別の物の属性
-        if re.match(r'\s*\([\w ,=]*\)\s*\{', after): continue   # 同じ名前のメソッドの宣言
-        if re.match(r': ', after) and not re.search(r'\?[^:]*$', s[:m.start()].split('\n')[-1]): continue   # 欄の名前
-        if re.search(r"[\w)-]$|['\"#.-]$", before) and not re.match(r"[(.]|['\"]\]", after): continue   # 文や選択子の中の語
-        if q in allow[p][0]: used[p].add(q)
-        else: bad(f'{p}:{line(s, m.start())}', f'{p} が、上の段か横の {q} の {x} を使っている（文字列の中の呼び出しも依存）', allow[p][1])
-    for m in re.finditer(r"""(?<![\w$.])([A-Z]\w+)(\??\._\w+|\[['"]_\w+|\.\w+ (?:=|\+=|\|\|=|\?\?=) )|Object\.assign\(([A-Z]\w+),|\{[^{}\n]*\b_\w+[^{}\n]*\} = ([A-Z]\w+)""", s):
-        o = m[1] or m[3] or m[4]
-        if owner.get(o, p) != p: bad(f'{p}:{line(s, m.start())}', f'{o} の内部か状態に、{p} から直に触れている（{m[0].strip()}）', f'{owner[o]} に、目的を名前にした公開の関数を1つ足し、それを呼ぶ')
-for p, (may, _) in allow.items():
-    if p not in src: bad(TABLE, f'module {p} というファイルが無い', '消したか名前を変えたなら、表の行も直す')
-    for q in may:
-        if q not in used[p]: bad(TABLE, f'{p} は {q} を使っていないのに、使ってよいと書いてある', '使っていない許しを消す（許しは、いま要る分だけ）')
-
-# ── 消した名前の呼び残し ──
-FIX = '名前を消したか替えたなら、いまの名前で呼ぶ（同じ働きの関数を、もう1つ作らない）'
-for p, n, what in facts['gone']: bad(f'{p}:{n}', f'{what} は、もう無い', FIX)
 def words_only(s):
     """文字列・正規表現の中を空白にする。テンプレートの ${ } の中は式なので残す"""
     out, i, stack, last = [], 0, [], ''
@@ -185,32 +146,163 @@ def bound(s):
         j = closing(s, m.start())
         if re.compile(r'\)\s*(?:=>|\{)').match(s, j) and not re.search(r'\b(?:if|while|switch|with)\s*$', s[max(0, m.start() - 8):m.start()]): got |= set(re.findall(r'(?<![\w.$])[\w$]+', re.sub(r'(?<![=!<>])=(?!=|>)[^,)]*', '', s[m.start():j])))
     return got
+JS = sorted(glob.glob('*.js')); index = open('index.php', encoding='utf-8').read()
+src = {p: code_only(re.sub(r'ssot-data:begin.*?ssot-data:end', lambda m: '*/' + '\n' * m.group().count('\n') + '/*', open(p, encoding='utf-8').read(), flags=re.S)) for p in JS}
+raw = {p: open(p, encoding='utf-8').read() for p in JS}
+raw['index.php'] = re.sub(r'(?s)(\A|</script>).*?(<script>|\Z)', lambda m: '\n' * m.group().count('\n'), index)
+src['index.php'] = code_only(raw['index.php']); raw['index.php'] = re.sub(r'<\?(?:php|=).*?\?>', '0', raw['index.php'], flags=re.S)
+line = lambda s, at: s.count('\n', 0, at) + 1
+# 押したときの処理（HTML の on…="…"）も JS の式。index.php の HTML の分は、別の部品として向きまで見る。JS の文字列の中の分は、宣言の有無を見る
+ON = re.compile(r'''\bon[a-z]+=\\?(["'])(.*?)\1''')
+def handlers(s):
+    out = [' ' if c != '\n' else c for c in s]
+    for m in ON.finditer(s):
+        code = re.sub(r'\$\{[^}]*\}|<\?.*?\?>', lambda x: '0' * len(x[0]), m[2]).replace("\\'", "' ")
+        out[m.start(2):m.end(2)] = list(code); out[m.end(2)] = ';'
+    return ''.join(out)
+HTML = 'index.php の on…'
+src[HTML] = raw[HTML] = handlers(re.sub(r'<\?(?:php|=).*?\?>', lambda m: re.sub(r'[^\n]', '0', m[0]), index, flags=re.S))
+
+rows = collections.defaultdict(list); seen = set()
+try: text = open(TABLE, encoding='utf-8').read()
+except OSError: print(f'NG   ssot-doors: 入口の表 {TABLE} が無い'); sys.exit(1)
+samples = {}; WIDTH = {'module': 4, 'class': 4, 'page': 4, 'door': 6}
+for n, l in enumerate(text.split('\n'), 1):
+    if not l or l.startswith('#'): continue
+    f = l.split('\t')
+    sample = f.pop() if f[0] == 'door' and len(f) == 7 else ''
+    if f[0] not in WIDTH or len(f) != WIDTH[f[0]]: bad(f'{TABLE}:{n}', '行の形が違う', 'module・class・page は「種類・名前・使ってよい相手・直し方」、door は「種類・名前・範囲・置き場所=数・見分け方・直し方（・違反の見本）」を、タブで区切って書く'); continue
+    if len(f[-1].strip()) < 10: bad(f'{TABLE}:{n}', f'[{f[1]}] の直し方が書かれていない', '不合格を見た人が、そのまま直せる文（どこを、何に替えるか）を最後の列に書く')
+    if (f[0], f[1]) in seen: bad(f'{TABLE}:{n}', f'[{f[1]}] が2行ある', '1つの入口は1行にまとめる')
+    seen.add((f[0], f[1])); rows[f[0]].append(f[1:]); samples[f[1]] = [x for x in sample.split(' ¦ ') if x]
+names = lambda s: [] if s == '-' else s.split(',')
+
+# ── 依存の向き（JS） ──
+allow = {r[0]: (names(r[1]), r[2]) for r in rows['module']}; owner = {}; used = collections.defaultdict(set)
+for p in JS + ['index.php', HTML]:
+    if p not in allow: bad(p, '依存の向きが決まっていない', f'{TABLE} に module の行を足し、使ってよい相手（いまより下の段だけ）を書く'); allow[p] = ([], '')
+    for m in re.finditer(r'(?m)^ {0,4}(?:async )?(?:function\*? (\w+)|class (\w+)|(?:const|let|var) (.*))' if p == 'index.php' else r'(?m)^(?:async )?(?:function\*? (\w+)|class (\w+)|(?:const|let|var) (.*))', src[p]):
+        if m[3] and m[3][0] in '{[': found = [x.split(':')[-1].split('=')[0].strip(' .') for x in re.split(r'[}\]]', m[3][1:])[0].split(',')]
+        elif m[3]:
+            flat = re.sub(r"'[^']*'|`[^`]*`", '', m[3])
+            while True:
+                less = re.sub(r'\([^()]*\)|\{[^{}]*\}|\[[^\[\]]*\]', '', flat)
+                if less == flat: break
+                flat = less
+            found = [re.match(r'\w+', m[3])[0]] + re.findall(r', (\w+) =(?![=>])', flat)
+        else: found = [m[1] or m[2]]
+        for x in found: owner.setdefault(x, p)
+    for x in re.findall(r'\bwindow\.(\w+) = ', src[p]): owner.setdefault(x, p)
+# index.php が注入する定数（T・LANG・PageData の表）は、どの段も読んでよい正本。関数だけを、画面の部品として数える
+injected = {x for x, p in owner.items() if p == 'index.php' and not re.search(r'function ' + x + r'\b', src[p])}
+things = '|'.join(x for x, p in owner.items() if p in JS and re.search(r'(?m)^const ' + x + r' = \{$', src[p]))   # 中身と処理を持つ物
+LOCALS = {}; TEXT = {}
+def in_text(p, s, at):
+    """文字列・正規表現の中か（${ } の中は式）"""
+    if p not in TEXT: TEXT[p] = words_only(s)
+    return len(TEXT[p]) == len(s) and TEXT[p][at] == ' '
+def mine(p, s, at, x):
+    """使っている行を含む、直下（字下げ 0 か 4）の宣言のまとまりの中で、同じ名前が宣言されているか（別の物）"""
+    if p not in LOCALS: LOCALS[p] = [m.start() for m in re.finditer(r'(?m)^(?: {4})?(?=[\w*])', s)] + [len(s)]
+    cuts = LOCALS[p]; i = bisect.bisect_right(cuts, at)
+    return i > 0 and x in bound(words_only(s[cuts[i - 1]:cuts[min(i, len(cuts) - 1)]]))
+every = re.compile(r'(?<![\w$])(' + '|'.join(sorted(map(re.escape, owner), key=len, reverse=True)) + r')\b')
+for p, s in src.items():
+    for m in every.finditer(s):
+        x, q = m[1], owner[m[1]]
+        if q == p or x in injected: continue
+        before, after = s[max(0, m.start() - 20):m.start()], s[m.end():m.end() + 60]
+        if re.search(r'(?<!\.)\.$', before) and not re.search(r'(window|globalThis|self)\??\.$', before): continue   # 別の物の属性
+        if re.match(r'\s*\([\w ,=]*\)\s*\{', after): continue   # 同じ名前のメソッドの宣言
+        if re.match(r': ', after) and not re.search(r'\?[^:]*$', s[:m.start()].split('\n')[-1]): continue   # 欄の名前
+        if re.search(r"[\w)-]$|['\"#.-]$", before) and not re.match(r"[(.]|['\"]\]", after): continue   # 文や選択子の中の語
+        if q not in allow[p][0] and in_text(p, s, m.start()) and not re.match(r"""\s*(?:\(|\?\.|\.\w|\[|['"]\s*\])""", after): continue   # 文の中の、ただの語
+        if q not in allow[p][0] and mine(p, s, m.start(), x): continue
+        if q in allow[p][0]: used[p].add(q)
+        else: bad(f'{p}:{line(s, m.start())}', f'{p} が、上の段か横の {q} の {x} を使っている（文字列の中の呼び出しも依存）', allow[p][1])
+    for m in re.finditer(r"""(?<![\w$])(?<!(?<!\.\.)\.)([A-Z]\w+)(\??\._\w+|\[['"]_\w+|(?:\.\w+|\[[^\]\n]*\])+ ?(?:=|\+=|-=|\|\|=|\?\?=)(?![=>])|(?:\.\w+|\[[^\]\n]*\])+(?:\+\+|--|\.(?:push|pop|shift|unshift|splice|sort|reverse|fill|clear|set|add|delete)\())|Object\.assign\(([A-Z]\w+),|\{[^{}\n]*\b_\w+[^{}\n]*\} = ([A-Z]\w+)""", s):
+        o = m[1] or m[3] or m[4]
+        if owner.get(o, p) != p: bad(f'{p}:{line(s, m.start())}', f'{o} の内部か状態に、{p} から直に触れている（{m[0].strip()}）', f'{owner[o]} に、目的を名前にした公開の関数を1つ足し、それを呼ぶ')
+    # 持ち主のファイルの外で、名前に入れ直す・中身を書き換える・消す（小文字の状態も）。物に別の名前を付ける・変数で中を引くと、この見分けから外れるので、それも止める
+    w = words_only(raw[p]); own = bound(w); others = '|'.join(x for x, q in owner.items() if q != p and x not in injected and x not in own)
+    for m in re.finditer(r'(?<![\w$.])(?:(?:delete |Object\.assign\()(' + others + r')\b|(' + others + r')(?:\??\.\w+|\[[^\]\n]*\])* ?(?:(?:=|\+=|-=|\|\|=|\?\?=)(?![=>])|\+\+|--))', w):
+        o = m[1] or m[2]; bad(f'{p}:{line(w, m.start())}', f'{owner[o]} の {o} を、{p} が書き換えている（{m[0].strip()}）', f'{owner[o]} に、目的を名前にした公開の関数を1つ足し、それを呼ぶ')
+    # 登録から読んだ個体は、BirdDB の持ち物。欄を直に書き換えない
+    for m in re.finditer(r'\b(?:const|let) (\w+) = BirdDB\.(?:getBird|recordOf)\([^;\n]*\)[;,]', w if p != 'birds.js' else ''):
+        n = re.compile(r'(?<![\w$.])' + m[1] + r'(?:\??\.\w+|\[[^\]\n]*\])+(?: (?:=|\+=|\|\|=|\?\?=) |\.(?:push|splice|sort|unshift)\()|(?:delete |Object\.assign\()' + m[1] + r'\b').search(w, m.end(), m.end() + 900)
+        if n: bad(f'{p}:{line(w, n.start())}', f'登録から読んだ個体を、{p} が直に書き換えている（{n[0].strip()}）', '変えた写し（{ ...bird, 欄: 値 }）を作り、BirdDB.updateBird に渡す')
+    for m in re.finditer(r'[=(,] ?(' + things + r')(?= ?[;,)\n])|(?<![\w$.])(' + things + r')\[(?![0-9])', w):
+        o = m[1] or m[2]
+        if owner[o] != p and o not in own: bad(f'{p}:{line(w, m.start())}', f'{o} を、別の名前か変数の番号で使っている（{m[0].strip()}）', f'{o}.名前 と書いて呼ぶ（誰が何を使うかを、検査が読めるように）')
+for p, (may, _) in allow.items():
+    if p not in src: bad(TABLE, f'module {p} というファイルが無い', '消したか名前を変えたなら、表の行も直す')
+    for q in may:
+        if q not in used[p]: bad(TABLE, f'{p} は {q} を使っていないのに、使ってよいと書いてある', '使っていない許しを消す（許しは、いま要る分だけ）')
+
+# ── 消した名前の呼び残し ──
+FIX = '名前を消したか替えたなら、いまの名前で呼ぶ（同じ働きの関数を、もう1つ作らない）'
+for p, n, what in facts['gone']: bad(f'{p}:{n}', f'{what} は、もう無い', FIX)
 OUTSIDE = set(facts['globals']) | set(facts['injected']) | set("""window document localStorage sessionStorage history location navigator alert confirm Image FileReader Blob File FormData Node Element HTMLElement HTMLAnchorElement Event CustomEvent
   MouseEvent KeyboardEvent MutationObserver IntersectionObserver ResizeObserver requestAnimationFrame cancelAnimationFrame getComputedStyle matchMedia event CSS DOMParser Option innerWidth innerHeight screen print open close scrollTo
   break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of static get set true false null undefined arguments""".split())
-for p, s in src.items():
-    w = words_only(raw[p]).replace('...', '   '); have = bound(w) | set(owner) | OUTSIDE
+checked = [(p, raw[p]) for p in src] + [(p, handlers(raw[p])) for p in JS]
+for p, text in checked:
+    w = words_only(text).replace('...', '   '); have = bound(w) | set(owner) | OUTSIDE
     for m in re.finditer(r'(?<![\w$.#])(?<!\?\.)([A-Za-z_$][\w$]*)', w):
         x, after = m[1], w[m.end():m.end() + 400]
         if x in have or re.match(r'\s*:(?!:)', after) and w[:m.start()].rstrip()[-1:] in ('{', ','): continue   # 欄の名前
         if after.startswith('(') and re.compile(r'\)\s*\{').match(w, closing(w, m.end())): continue   # メソッドの宣言
         have.add(x); bad(f'{p}:{line(w, m.start())}', f'{x} は、どこにも宣言が無い', FIX)
-    for x in sorted(set(re.findall(r"""\bon[a-z]+=\\?["'](\w+)\(""", s)) - set(owner) - OUTSIDE): bad(p, f'押したときに呼ぶ {x}() は、どこにも宣言が無い', FIX)
 # 物の中の名前（this.名前・BirdDB.名前）も、持ち主のファイルに宣言が要る
 plain = {p: words_only(raw[p]) for p in src}
 member = lambda p: set(re.findall(r'(?m)^\s+(?:static |async |get |set |\* ?)*(\w+) ?(?:\(|:|=)|[{,] *(?:get |async )?(\w+)(?: ?[:(]|(?= ?[,}]))|\.(\w+) (?:\?\?|\|\|)?= ', plain[p]))
 has = {p: {x for t in member(p) for x in t if x} for p in src}
 objects = {x: p for x, p in owner.items() if re.search(r'(?m)^(?:const|class) ' + x + r'\b(?: = \{| \{)', src[p])}
-for p in src:
-    for m in re.finditer(r'(?<![\w$.])(this|' + '|'.join(objects) + r')\??\.(\w+)', plain[p]):
+for p, text in checked:
+    text = words_only(text).replace('...', '   ')
+    for m in re.finditer(r'(?<![\w$.])(this|' + '|'.join(objects) + r')\??\.(\w+)', text):
+        if m[1] == 'this' and p == HTML: continue   # 押した要素
         q = p if m[1] == 'this' else objects[m[1]]
-        if m[2] not in has[q] and m[2] not in ('constructor', 'toString', 'hasOwnProperty'): has[q].add(m[2]); bad(f'{p}:{line(plain[p], m.start())}', f'{m[0]} は、{q} のどこにも宣言が無い', FIX)
+        if m[2] not in has[q] and m[2] not in ('constructor', 'toString', 'hasOwnProperty'): has[q].add(m[2]); bad(f'{p}:{line(text, m.start())}', f'{m[0]} は、{q} のどこにも宣言が無い', FIX)
 for p in sorted(glob.glob('scripts/*')):   # 検査が、無い関数を呼ぶ（?.() で呼ぶと、何も起きずに合格する）
     if not os.path.isfile(p) or p.endswith(('ssot-doors', 'doc-check', 'contract-check', 'harness-mutation')): continue
-    s = open(p, encoding='utf-8').read()
+    s = open(p, encoding='utf-8').read(); here = set(re.findall(r'\b(?:const|let|var) (\w+) = [{\[]', s))   # 検査が自分で持つ名前
     for m in re.finditer(r'(?<![\w$.])(' + '|'.join(objects) + r')\??\.(\w+)', s):
-        if m[2] not in has[objects[m[1]]] and m[2] != 'js': bad(f'{p}:{line(s, m.start())}', f'{m[0]} は、{objects[m[1]]} のどこにも宣言が無い', FIX)
-for x in sorted(set(re.findall(r'\bon[a-z]+="(\w+)\(', index)) - set(owner) - OUTSIDE): bad('index.php', f'押したときに呼ぶ {x}() は、どこにも宣言が無い', FIX)
+        if m[1] not in here and m[2] not in has[objects[m[1]]] and m[2] != 'js': bad(f'{p}:{line(s, m.start())}', f'{m[0]} は、{objects[m[1]]} のどこにも宣言が無い', FIX)
+# data-act の印と、受け手の表（app.js の ACTS）。画面の番号は、index.php の .tab-content の id
+acts = re.search(r'(?m)^const ACTS = (\{.*\});$', src['app.js']); keys = set(re.findall(r'[{,] (\w+): ', re.sub(r'=> \{.*?\}', '', acts[1]))) if acts else set()
+wrote = {m[1]: f'{p}:{line(s, m.start())}' for p, s in [*src.items(), ('index.php', index)] for m in re.finditer(r'data-act="(\w+)"', s)}
+for x in sorted(set(wrote) ^ keys): bad(wrote.get(x, 'app.js'), f'data-act の印 {x} が、' + ('app.js の ACTS に無い（押すと例外になる）' if x in wrote else 'どこにも書かれていない'), 'ACTS の鍵と、ボタンに書く印を同じ名前にそろえる')
+# 知らせの名前: 出す側（BirdDB._emit）と受ける側（BirdDB.on）が同じ集まり。聞く人の居ない知らせ・出ない知らせを残さない
+told = {m[1] for s in src.values() for m in re.finditer(r"\b_emit\('([\w-]+)'", s)}; heard = {m[1] for s in src.values() for m in re.finditer(r"\b(?:BirdDB|this)\.on\('([\w-]+)'", s)}
+for x in sorted(told ^ heard): bad('birds.js', f'知らせ {x} を' + ('聞く画面が無い' if x in told else '出す所が無い'), '起きたこと（changed・read など）を名前にして BirdDB が出し、画面が BirdDB.on で聞く。上の画面への命令は、知らせにしない')
+# サーバーへの問い合わせは、種類（action）ごとに1つの関数
+sent = collections.defaultdict(list)
+for p, s in src.items():
+    for m in re.finditer(r"\baction: '(\w+)'", s): sent[m[1]].append(f'{p}:{line(s, m.start())}')
+for x, at in sent.items():
+    if len(at) > 1: bad(at[-1], f"問い合わせ {x} を、{len(at)} か所が送っている（{'・'.join(at)}）", '送るのは1つの関数にし（組の評価なら PairJudge.ask）、ほかはそれを呼ぶ')
+# ほかのファイルだけが描く部品を、クラスの名前で引かない
+made = collections.defaultdict(set)
+for p, s in raw.items():
+    for m in re.finditer(r'''(?:class=\\?|className ?[=:] ?)["']([^"'>]+)''', s if p != 'index.php' else index):
+        for c in re.findall(r'(?<![\w${}-])[a-z][\w-]*(?![\w${}-])', re.sub(r'\$\{[^}]*\}|<\?.*?\?>', '\0', m[1])): made[c].add(p)
+for p, s in src.items():
+    for m in re.finditer(r'''(?:querySelector(?:All)?|closest)\(['"`][^'"`\n]*?\.([a-z][\w-]*)''', re.sub(r'\$\{[^}\n]*\}', lambda x: '0' * len(x[0]), s)):
+        # 式の中で組み立てる名前（toast-${種類}・条件で選ぶ名前）は、同じファイルにその語か頭があれば、自分で描くと見る
+        if m[1] not in made and (len(re.findall(r'(?<![\w-])' + m[1] + r'(?![\w-])', s)) > len(re.findall(r'\.' + m[1] + r'(?![\w-])', s)) or re.search(m[1].rsplit('-', 1)[0] + r'-\$\{', s)): continue
+        if not made[m[1]] & {p, 'index.php', HTML}: bad(f'{p}:{line(s, m.start())}', f'{"・".join(sorted(made[m[1]])) or "（どこも描かない）"} が描く部品 .{m[1]} を、{p} が引いている', '描く側のファイルに関数（描く・読む・消す）を置き、それを呼ぶ')
+# 文書と手順書が教える名前（クラス::名前・物.名前・ファイル）も、いまあるもの。過ぎたことを書く記録（corrections・PLANS）は見ない
+for p in ['CLAUDE.md', 'README.md', 'genetics_summary.txt', *sorted(glob.glob('docs/*.md')), *sorted(glob.glob('.claude/skills/*/SKILL.md'))]:
+    if 'corrections' in p: continue
+    s = open(p, encoding='utf-8').read()
+    for m in re.finditer(r'\b(' + '|'.join(facts['members']) + r')::(\w+)|\b(' + '|'.join(objects) + r')\.(\w+)|`([\w-]+\.(?:php|js|css))`', s):
+        ok = m[2] in facts['members'][m[1]] + ['class'] if m[1] else m[4] in has[objects[m[3]]] | {'js'} if m[3] else os.path.exists(m[5]) or os.path.exists('scripts/' + m[5])
+        if not ok: bad(f'{p}:{line(s, m.start())}', f'文書が、もう無い {m[0]} を教えている', '同じ働きの、いまある名前に直す（消した働きなら、文ごと消す）')
+tabs = set(re.findall(r'<section id="(\w+)" class="tab-content', index))
+for p, s in [*src.items(), ('index.php', index)]:
+    for m in re.finditer(r'''showTab\('(\w+)'|data-act="tab" data-id="(\w+)"''', s):
+        if (m[1] or m[2]) not in tabs: bad(f'{p}:{line(s, m.start())}', f'{m[1] or m[2]} という画面は無い（押しても移らない）', f'index.php の画面の番号（{"・".join(sorted(tabs))}）のどれかを書く')
 
 # ── 依存の向き（PHP） ──
 known = {r[0]: (names(r[1]), r[2]) for r in rows['class']}
@@ -232,23 +324,50 @@ pages = {r[0]: (names(r[1]), r[2]) for r in rows['page']}; classes = '|'.join(fa
 for p in sorted(glob.glob('*.php')):
     if p in ('genetics.php', 'debug_test.php'): continue
     if p not in pages: bad(p, '依存の向きが決まっていない', f'{TABLE} に page の行を足し、使ってよいクラスと読み込むファイルを書く'); continue
-    body = '\n'.join(re.findall(r'(?s)<\?(?:php|=)(.*?)(?:\?>|\Z)', re.sub(r'(?m)(^|\s)#.*$', r'\1', code_only(open(p, encoding='utf-8').read()))))
-    has = set(re.findall(rf'\b({classes})\b', body)) | {x for x in re.findall(r"(?:require|include)(?:_once)?\b[^;'\n]*'/?([\w.]+\.php)'", body)}
+    has = set(facts['pages'][p])
     for q in sorted(has - set(pages[p][0])): bad(p, f'{p} が {q} を使っている', pages[p][1])
     for q in sorted(set(pages[p][0]) - has): bad(TABLE, f'{p} は {q} を使っていないのに、使ってよいと書いてある', '使っていない許しを消す（許しは、いま要る分だけ）')
 for p in pages:
     if not os.path.exists(p): bad(TABLE, f'page {p} というファイルが無い', '消したか名前を変えたなら、表の行も直す')
-scope = {'js': src, 'php': php, 'page': {p: s for p, s in php.items() if p in ('index.php', 'readme.php')}, 'core': {'genetics.php': php['genetics.php']}, 'css': {'style.css': code_only(open('style.css', encoding='utf-8').read())}}
+same = lambda s: re.sub(r'"([^"\'\\\n$`]*)"', r"'\1'", s)   # 引用符の違いで見分けを抜けないように、そろえてから照らす
+marks = {k: '(?:' + '|'.join(sorted(map(re.escape, map(str, v)), key=len, reverse=True)) + ')' for k, v in facts['copy'].items()}
+scope = {'js': src, 'php': php, 'server': {p: s for p, s in php.items() if p != 'genetics.php'}, 'page': {p: s for p, s in php.items() if p in ('index.php', 'readme.php')}, 'core': {'genetics.php': php['genetics.php']}, 'css': {'style.css': code_only(open('style.css', encoding='utf-8').read())},
+    'outside': {**src, **{p: s for p, s in php.items() if p != 'genetics.php'}}, 'dict': {p: code_only(open(p, encoding='utf-8').read()) for p in sorted(glob.glob('*lang*.php'))}, 'html': {p: open(p, encoding='utf-8').read() for p in ('index.php', 'readme.php')}}
+scope = {k: {p: same(s) for p, s in v.items()} if k != 'html' else v for k, v in scope.items()}
 for name, where, owners, rx, fix in rows['door']:
-    if where not in scope: bad(TABLE, f'door {name} の範囲 {where} が分からない', 'js・php・page・core・css のどれかを書く'); continue
-    try: want = {a: int(b) for a, b in (x.split('=') for x in names(owners))}; pattern = re.compile(rx, re.M)
-    except (ValueError, re.error) as e: bad(TABLE, f'door {name} の行が読めない（{e}）', '置き場所は「ファイル=数」をカンマで並べ、見分け方は正しい正規表現にする'); continue
+    if where not in scope: bad(TABLE, f'door {name} の範囲 {where} が分からない', '・'.join(scope) + ' のどれかを書く'); continue
+    try: want = {a: int(b) for a, b in (x.split('=') for x in names(owners))}; pattern = re.compile(re.sub(r'\{\{(\w+)\}\}', lambda m: marks[m[1]], rx), re.M)
+    except (ValueError, KeyError, re.error) as e: bad(TABLE, f'door {name} の行が読めない（{e}）', '置き場所は「ファイル=数」をカンマで並べ、見分け方は正しい正規表現にする'); continue
+    # どこにも置けない書き方は、本物の中に当たる例が無い。見本に当たるかで、見分け方が空振りしていないことを確かめる
+    if not want and not samples[name]: bad(TABLE, f'[{name}] に違反の見本が無い', '最後の列（直し方のうしろ）に、この見分け方が止める書き方の見本を書く。選択肢が複数あれば「 ¦ 」で並べる')
+    for x in samples[name]:
+        text = re.sub(r'\{\{(\w+)\}\}', lambda m: str(facts['copy'][m[1]][0]), x)
+        if not pattern.search(text if where == 'html' else same(text)): bad(TABLE, f'[{name}] の見分け方が、違反の見本 {text} に当たらない', '見分け方を直す。止める書き方を変えたなら、見本も直す')
     for p, s in scope[where].items():
         at = [line(s, m.start()) for m in pattern.finditer(s)]
         if len(at) > want.get(p, 0): bad(f'{p}:{at[-1] if p in want else at[0]}', f'[{name}] の入口を通らずに書いている（{p} に {len(at)} 個、表は {want.get(p, 0)} 個。行 {", ".join(map(str, at[:6]))}）', fix)
         elif len(at) < want.get(p, 0): bad(TABLE, f'[{name}] は {p} に {want[p]} 個と書いてあるが、実物は {len(at)} 個', '入口を減らしたなら表の数も減らす。見分け方が古くなって空振りしているなら、見分け方を直す')
     for p in want:
         if p not in scope[where]: bad(TABLE, f'[{name}] の置き場所 {p} が無い', '消したか名前を変えたなら、表の行も直す')
+
+# ── 離れた注釈 ── 関数を移した・消したあとに残った注釈は、別の関数の説明として読まれる（ファイルの頭の説明は別）
+for p in JS + [x for x in sorted(glob.glob('*.php')) if x != 'debug_test.php']:
+    s = open(p, encoding='utf-8').read()
+    for m in re.finditer(r'\*/[ \t]*\n\s*/\*\*', s):
+        head = re.sub(r'(?s)<\?php|declare\(.*?\);|/\*.*?\*/|\s', '', s[:m.start() + 2])
+        if head: bad(f'{p}:{line(s, m.start())}', '注釈の直後に、もう1つ注釈がある（説明する相手から離れた）', 'その関数の直前へ戻す。関数がもう無ければ、注釈も消す')
+
+# ── 検査が見る範囲 ── どの検査も読まない場所に、処理や事実を置かせない
+PLACE = re.compile(r'[\w-]+\.(?:php|js|css)|(?:README|CLAUDE|PLANS|budgerigar_genetics_source)\.md|(?:genetics_summary|LICENSE|LIVE_DEMO)\.txt|\.gitignore|docs/[\w.-]+\.md|scripts/[\w.-]+|\.githooks/pre-commit|\.github/workflows/[\w-]+\.yml|\.claude/(?:[\w-]+\.tsv|settings\.json|hooks/[\w-]+\.sh|skills/[\w-]+/SKILL\.md)')
+listed = subprocess.run(['git', '-c', 'core.quotePath=false', 'ls-files', '-co', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n')
+if len(listed) < 30: bad('ssot-doors', 'ファイルの一覧を読めない（git ls-files）', 'git のリポジトリの中で走らせる')
+for f in listed:
+    if f and os.path.exists(f) and not PLACE.fullmatch(f): bad(f, 'どの検査も読まない場所か名前のファイル', f'画面の JS・PHP は直下に置いて {TABLE} に行を足し、文書は docs/*.md に置いて CLAUDE.md で名指しし、事実の表は genetics.php の定数にする。新しい種類の置き場所を作るなら、先にそれを読む検査を足す')
+for p in JS:
+    text = open(p, encoding='utf-8').read()
+    for m in re.finditer(r'ssot-data:begin[^\n]*(.*?)\n[^\n]*ssot-data:end', text, re.S):
+        x = re.search(r'=>|\bfunction\b|\bif ?\(|\breturn\b|[=!]==|&&|\|\|', words_only(m[1]))
+        if x: bad(f'{p}:{line(text, m.start(1) + x.start())}', f'記録の囲み（ssot-data）の中に処理を書いている（{x[0]}）', '囲みの中は個体の記録だけにし、関数は囲みの外へ出す（囲みの中は、ほかの検査が読み飛ばす）')
 
 # ── 色 ── 値を書くのは、紙面（画面・血統書・README）ごとに1つの :root の中で、1つの値に1回だけ。ほかは名前で引く
 COLOUR = re.compile(r'(?<![&\w])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])|(?:rgba?|hsla?)\( *\d[\d., %]*\)')

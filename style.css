@@ -1222,7 +1222,7 @@ footer p {
 
 .target-select-btn.active {
     background: var(--pink);
-    color: white;
+    color: var(--text-bright);
     box-shadow: 0 0 15px var(--pink-50);
     animation: pulse-pink 1.5s infinite;
 }
@@ -1446,7 +1446,7 @@ footer p {
     background: var(--pink-30);
 }
 
-.child-target-btn.active { animation: pulse-pink 1.5s infinite; background: var(--accent-pink); color: white; box-shadow: 0 0 10px var(--pink-50); }
+.child-target-btn.active { animation: pulse-pink 1.5s infinite; background: var(--accent-pink); color: var(--text-bright); box-shadow: 0 0 10px var(--pink-50); }
 
 /* ========================================
    INFERENCE RESULT
@@ -1471,7 +1471,7 @@ footer p {
 
 .modal-close:hover {
     background: var(--accent-pink);
-    color: white;
+    color: var(--text-bright);
 }
 
 /* Form inside modal */

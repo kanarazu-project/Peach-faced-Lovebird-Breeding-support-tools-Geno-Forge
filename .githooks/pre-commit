@@ -18,16 +18,18 @@ case "${GIT_INDEX_FILE:-}" in ''|/*) ;; *) export GIT_INDEX_FILE="$root/$GIT_IND
 staged="$(mktemp -d)"; trap 'rm -rf "$staged"' EXIT
 # ステージした内容（GIT_INDEX_FILE があればその索引: commit -a・commit <パス> のとき）を書き出す
 git checkout-index -a --prefix="$staged/" || exit 1
+# 書き出した中身の中で検査を走らせる。git の場所と索引は、いつも渡す
+inside() { (cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash "$@"); }
 rc=0
 bash "$staged/scripts/route-check" >/dev/null || { bash "$staged/scripts/route-check" | grep '^NG'; rc=1; }
 files=()
 while IFS= read -r -d '' f; do [ -f "$staged/$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 if [ "${#files[@]}" -gt 0 ]; then
-  (cd "$staged" && bash scripts/rule-lint "${files[@]}") || rc=1
-  (cd "$staged" && bash scripts/ssot-literal-check "${files[@]}") || rc=1
-  out="$(cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash scripts/ssot-structure 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
-  out="$(cd "$staged" && bash scripts/ssot-doors 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
-  out="$(cd "$staged" && bash scripts/mutation-test --targets --warn-old 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
+  inside scripts/rule-lint "${files[@]}" || rc=1
+  inside scripts/ssot-literal-check "${files[@]}" || rc=1
+  out="$(inside scripts/ssot-structure 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
+  out="$(inside scripts/ssot-doors 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
+  out="$(inside scripts/mutation-test --targets --warn-old 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
   printf '%s\n' "$out" | grep '^WARN'
 fi
 if [ "$rc" -ne 0 ]; then
@@ -38,7 +40,7 @@ fi
 # 書き直し、README.md を一緒にステージする。README.md にステージしていない変更があるときは、その変更を混ぜないよう何もしない
 # （検査だけ CI が受ける）。直したあとも合わない数字（NG）は隠さずに出す
 if printf '%s\n' "${files[@]}" | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
-  out="$(cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash scripts/doc-check --fix 2>&1)"
+  out="$(inside scripts/doc-check --fix 2>&1)"
   printf '%s\n' "$out" | grep -E '^(FIX|NG)'
   if printf '%s\n' "$out" | grep -q '^FIX'; then
     cp "$staged/README.md" README.md && git add README.md

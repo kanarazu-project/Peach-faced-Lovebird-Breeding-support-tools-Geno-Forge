@@ -6,7 +6,7 @@
 # SSOT（docs/ssot.md・genetics-change Skill）: 遺伝の規則は genetics.php にだけ置き、JS は注入された定数を引く。
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
 js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]	既定の数を消し、サーバーの答えか GenoData.data() の値だけを使う
-# 近交係数の境目・組換え率と同じ数は、scripts/ssot-literal-check が genetics.php の値から見る（この表に数を写さない）
+# 近交係数の境目・組換え率と同じ数は、scripts/ssot-doors が genetics.php の値から見る（この表に数を写さない）
 js-health-numbers	forbid	*.js	\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]	数を消し、GenoData.health() の値か、サーバーが返す判定（kin・riskLevel）を使う
 # 登録を変えた側から、一覧・選ぶ欄を描き直さない（呼び忘れた画面が古いまま残る）。BirdDB の知らせ（changed → onChange）を受けた redrawBirds だけが描く。2026-12-27
 js-redraw-one-place	forbid	*.js	^(?!function |    refreshBirdList\(\); if \(!isOpen\(document\.getElementById\('birdModal'\)\)\) ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revisions 	描き直しの呼び出しを消す。記録を変えれば BirdDB.onChange の知らせで app.js の redrawBirds が描き直す
@@ -16,6 +16,7 @@ js-mode-one-owner	forbid	*.js	^(?!        this\._currentMode = (mode|savedMode);
 inject-page-data	require	index.php	^    <\?php foreach \(PageData::constants\(\$lang === 'ja'\) as \$name => \$value\) echo 'const ', \$name, ' = ', json_encode\(\$value\), ";\\n"; \?>$	index.php の注入の1行を元の形に戻し、渡す値は genetics.php の PageData::constants に足す
 js-no-genetic-calc	forbid	*.js	calcInbreeding|calculateInbreeding|calculateTargetProbability|evaluateHealth *\(|CROSS_TABLE|crossProbability|recordFromForm|applyPhase|phaseArrangementLabel|haplotypeKey|colourLookalikes|migrateBird|locusGenotype|recordedGenotype|composeColorName|colorKeyOf|calculatePhenotype|alignLinkedLoci|phenotypeConfidence|phaseArrangements	JS の計算を消し、infer.php に聞く（BirdDB.view・recordsFromForm・PairJudge）。無い問いは genetics.php に関数を足す
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
+php74-syntax	forbid	**/*.php	\?->|#\[\w|\benum \w+ *[:{]|\breadonly (?:\w|\$)|[(,] *(?:public|private|protected) [?\w]+ \$|[(,] *\??[a-zA-Z]\w*(?:\|\w+)+ \$\w|\): *(?:\w+\|\w+|static|never|mixed)\b|\b(?:array_is_list|get_debug_type)\(	PHP 7.4 で動く書き方に替える（?-> は isset か ?? へ、合併型は型を書かずに注釈へ）
 php74-no-match	forbid	**/*.php	\bmatch\s*\([^;{]*\)\s*\{	match 式を、配列の表引きか if に替える（PHP 7.4 で動かすため）
 # CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
 # （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
@@ -70,18 +71,25 @@ hook-registered-session	require	.claude/settings.json	"SessionStart":\s*\[[^\]]*
 hook-registered-router	require	.claude/settings.json	"UserPromptSubmit":\s*\[[^\]]*hooks/skill-router\.sh	.claude/settings.json の hooks に、この hook の登録を戻す
 hook-registered-post-edit	require	.claude/settings.json	"PostToolUse":\s*\[[^\]]*"matcher":\s*"Edit\|Write\|MultiEdit"[^\]]*hooks/post-edit-check\.sh	.claude/settings.json の hooks に、この hook の登録を戻す
 session-calls-route-check	require	.claude/hooks/session-check.sh	^if ! out="\$\(bash "\$root/scripts/route-check" 2>&1\)"; then$	session-check.sh の route-check の呼び出しを戻す
-session-repairs-hookspath	require	.claude/hooks/session-check.sh	^\s+git -C "\$root" config core\.hooksPath \.githooks && echo	session-check.sh の hooksPath を直す行を戻す
+session-repairs-hookspath	require	.claude/hooks/session-check.sh	^\s+bash "\$root/scripts/install-hooks" \|	session-check.sh に、install-hooks を呼ぶ行を戻す
 install-hooks-sets-path	require	scripts/install-hooks	^git config core\.hooksPath \.githooks && echo	git config core.hooksPath .githooks の行を戻す
 precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route-check" >/dev/null \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-rule-lint	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/rule-lint "\$\{files\[@\]\}"\) \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-ssot-literal	require	.githooks/pre-commit	^\s+\(cd "\$staged" && bash scripts/ssot-literal-check "\$\{files\[@\]\}"\) \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-ssot-doors	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/ssot-doors 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(cd "\$staged" && bash scripts/mutation-test --targets --warn-old 2>&1\)" \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-rule-lint	require	.githooks/pre-commit	^\s+inside scripts/rule-lint "\$\{files\[@\]\}" \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-ssot-literal	require	.githooks/pre-commit	^\s+inside scripts/ssot-literal-check "\$\{files\[@\]\}" \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-ssot-doors	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ssot-doors 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/mutation-test --targets --warn-old 2>&1\)" \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-inside	require	.githooks/pre-commit	^inside\(\) \{ \(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash "\$@"\); \}$	.githooks/pre-commit の inside を戻す（ステージした中身の中で、git の場所を渡して検査を走らせ、その合否を返す）
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$	pre-commit の終わりの、rc が 0 でなければ exit する if を戻す
 agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$	run の中の「|| rc=1」を戻す（1つでも落ちたら不合格）
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$	終わりの exit "$rc" を戻す
 ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
+ci-full-history	require	.github/workflows/verify.yml	^ +fetch-depth: 0\b	fetch-depth: 0 に戻す（ssot-structure が、台帳がこれまでのどの版よりも増えていないことを確かめるには、全部の履歴が要る）
+ci-auto-mutation-timeout	require	.github/workflows/auto-mutation.yml	^\s+timeout-minutes: (2[4-9]\d|[3-9]\d\d)\b	timeout-minutes を 240 以上に戻す（遅い機械では 120 分で切れた）
+ci-fresh-seeds-timeout	require	.github/workflows/fresh-seeds.yml	(?s)timeout-minutes: (4[5-9]|[5-9]\d|\d{3}).*timeout-minutes: (4[5-9]|[5-9]\d|\d{3})	2つの timeout-minutes を 45 以上に戻す
+scripts-php-memory	forbid	scripts/*	^(?!\s*#)(?!.*memory_limit=).*\bphp\b[^|;]* -S "	php に -d memory_limit=128M を付ける（上限の緩い機械でだけ通る、重い処理を見つける）
+php-test-one-door	forbid	scripts/*	\["run_tests"\] = 1;(?!\n// テストの実行中に出た)	scripts/php-test を呼ぶ（件数だけなら --count）。試験を別の起動で走らせない
+hooks-path-one-door	forbid	.claude/hooks/*	^(?!\s*#).*config core\.hooksPath 	scripts/install-hooks を呼ぶ。pre-commit を有効にするかの判断は、そこだけに置く
 ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: (9\d|[1-9]\d\d)\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 # 機械的に作った誤り（scripts/auto-mutation。核契約 H20）: 検証入口は台帳の照合を呼び、CI は週1回、全数を分割で走らせる
 agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$	scripts/agent-check に、この検査を呼ぶ run の1行を戻す

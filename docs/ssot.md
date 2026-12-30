@@ -32,16 +32,16 @@ genetics.php（正本）
 | JS 定数 | 正本 |
 |---|---|
 | COLOR_MASTER | AgapornisLoci::colours() の、名前（ja・en）と眼の色 |
-| COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS | AgapornisLoci の各メソッド・定数 |
+| COLOR_LABELS / LABEL_TO_KEY | AgapornisLoci の各メソッド・定数 |
 | ALBS_ELSEWHERE | AgapornisLoci::namesAlbsUsesElsewhere()（ALBS では別の色を指す名前） |
-| WILD_COLOUR | AgapornisLoci::wildColour()（野生型の羽色のキー） |
 | LOCI_MASTER | AgapornisLoci::LOCI の座位の順と、座位の名前 |
-| GENOTYPE_OPTIONS | AgapornisLoci::genotypeOptions()（座位 → 選べる遺伝子型と学術表記。LOCI から作る） |
 | PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（学術表記・記号の名前） |
 | PARENT_MODES | GeneticsCalculator::PARENT_MODES（配合の親の入力方法と、送る値） |
 | FATHER_PHASE | PageData::fatherPhase()（父の相を選ぶ欄の名前・連鎖の組・座位・選び方。LINKAGE_GROUPS と PHASES から作る） |
 | GENOTYPE_DATA | AgapornisLoci::genotypeData() のうち、下の欄 |
 | ANCESTOR_NAMES / GENERATION_NAMES | PageData（祖先の位置・世代の呼び名の、辞書の鍵） |
+
+選択肢の HTML も、注入の1つ。遺伝子型の欄は index.php の genotypeFields（AgapornisLoci::genotypeOptions()）、羽色の一覧は colourOptions（groupedByCategory()）、性別は sexOptions が作る。JS は、遺伝子型の欄をひな形（`<template>`）から写し、登録から作る選択肢だけを fillOptions で足す。
 
 `GENOTYPE_DATA` の欄（JS は `genodata.js` の `GenoData` から引く）:
 
@@ -51,8 +51,9 @@ genetics.php（正本）
 | ancestors | 祖先14か所の位置（AgapornisLoci::PEDIGREE_PARENTS） |
 | darknessByDark / darknessLocus / darknessWords | ダーク因子の遺伝子型 → 濃さの言葉、濃さを決める座位、濃さの書き方 → 濃さの言葉 |
 | health | 健康と近交の規則（AgapornisLoci::healthRules()）。判定は PHP（PairEvaluator）。JS が引くのは、表示の色分けと説明の数字だけ |
-| confidence | 確度の区分 → 数字 |
 | recordUnknownLoci | 記録の「不明」の座位の一覧の鍵 |
+| childPlace | 家系図の子の位置の名前の頭（うしろは並びの番号）。`GenoData.childPlace`・`childIndex` が引く |
+| briefChars | 知らせに出す、使わなかった値の長さ（字）。birds.js の `brief` が引く |
 | placeSex | 親の位置（血統欄の鍵 sire・dam と、配合計算の欄の頭 f・m）→ 性別。`GenoData.sexAt`・`sideOf` が引く |
 | sexMarks | 性別 → 記号（♂・♀）。性別の一覧でもある。`GenoData.sexes`・`isSexed`・`sexMark`・`otherSex` が引く |
 | phaseKinSteps / maxOffspring / maxInbreedingGen / awayStatuses | 相の推定で送る親族の近さ・子の数の上限・近親の世代数の上限・居ない個体の状態 |
@@ -98,7 +99,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 
 ## 2. JS・他の PHP に置いてよいもの
 
-- 描画、入力の受け取り、表引き、座位名での問い合わせ（`GenoData.alleles('dark', g)` など）。
+- 描画、入力の受け取り、表引き、`GenoData` への問い合わせ（`GenoData.colour(キー)`・`GenoData.ancestors()` など）。
 - 個体の記録（デモの鳥・サンプル家系）。`ssot-data:begin` 〜 `ssot-data:end` で囲み、表記は正本の選択肢に合わせる。
 - テストの入力と期待値（`.claude/ssot-literal.tsv` に載せたファイル）。
 
@@ -113,7 +114,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | 名指しの照合 | `scripts/route-check`（セッションの開始時・pre-commit・agent-check） | 実在する Skill が CLAUDE.md で名指しされ、経路表 .claude/skill-routes.tsv に登録され、名指しの語が経路でも同じ Skill に一致するか。実在する docs/*.md がどれも CLAUDE.md から名指しされているか |
 | リテラル検査 | `scripts/ssot-literal-check`（語彙は genetics.php から読む） | genetics.php 以外の *.js / *.php の遺伝子型リテラル（出現1つずつ）。ssot-data ブロックは正本の選択肢・色と照合 |
 | 写しを作れる口 | `scripts/ssot-structure`（pre-commit・agent-check。台帳 `.claude/ssot-structure.tsv`） | 定数の外の遺伝の事実・同じコードの繰り返し（変数の名前・引用符が違っても同じと数える）・見た目（`style.css`）の二重定義と使われない規則は、1つでもあれば不合格。書き換わる状態・ブラウザの保存・画面からの読み取りは、そこにしか無い事実だけを、理由つきで台帳に載せる（理由の無いもの・新しいものは不合格）。台帳は減る方向にしか動かせない |
-| 入口の検査 | `scripts/ssot-doors`（pre-commit・agent-check。表 `.claude/ssot-doors.tsv`） | 保存・サーバーへの問い・注入された表の読み取り・色の値・割合の境目など、入口ごとに「どのファイルに何か所だけ」を表に書き、ほかで書けば不合格。JS のファイルと PHP のクラス・ファイルの依存の向き（使っていない許しも不合格）、ほかのファイルの内部（`_名前`）への出入り、1つの画面の部品を2つのファイルが引くこと、座位の名前・組換え率と同じ値の直書きも見る。どの不合格にも直し方が出る。直し方の無い行は、それだけで不合格 |
+| 入口の検査 | `scripts/ssot-doors`（pre-commit・agent-check。表 `.claude/ssot-doors.tsv`） | 保存・サーバーへの問い・注入された表の読み取り・色の値・割合の境目など、入口ごとに「どのファイルに何か所だけ」を表に書き、ほかで書けば不合格。JS のファイルと PHP のクラス・ファイルの依存の向き（使っていない許しも不合格）、ほかのファイルの内部（`_名前`）への出入り、1つの画面の部品を2つのファイルが引くこと、座位の名前・組換え率と同じ値の直書きも見る。正本の一覧（羽色・座位・性別・親の選び方・健康の段階・記録の状態など）は、正本から読んだ語で写しを探すので、一覧に足した語も自動で見張る。正本（genetics.php）は画面へ出さず、外を読み書きせず、文を作らない。文書・手順・試験が教える関数名とファイル名は、実在するものだけ。知らせ（`BirdDB.on`）と送り手の名前、押したときの処理と宣言も両側で照らす。どの検査にも、違反を1つ植えて捕まる変異を付ける（`hm-door-…`）。どの不合格にも直し方が出る。直し方の無い行は、それだけで不合格 |
 | 値をずらす検査 | `scripts/ssot-shift` | 組換え率4つを正本と独立検算の両方で別の値にし、計算と11言語の文がすべてついてくるか。写しの書き方（`3 / 100` など）によらない |
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |
@@ -123,14 +124,14 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（件数は README）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと11言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
 | 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。約 4 分。CI の `fresh-seeds.yml` が push ごとに新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
-| アプリの名前と版 | `version.php` の `APP_NAME`・`APP_VERSION` | 画面の題名・血統書・アプリ内 README はここから引く。README.md の題名との一致は `scripts/doc-check` が確かめる。保存先の名前 `genoforge_…` は、公開後に変えない（保存済みの記録が読めなくなる）。公開先の URL はサーバーの場所で、名前とは別。登録データの版 `BirdDB.VERSION` は別で、記録の形を変えたときだけ上げる |
+| アプリの名前と版 | `version.php` の `APP_NAME`・`APP_VERSION` | 画面の題名・血統書・アプリ内 README はここから引く。README.md の題名との一致は `scripts/doc-check` が確かめる。保存先の名前 `genoforge_…` は、公開後に変えない（保存済みの記録が読めなくなる）。公開先の URL はサーバーの場所で、名前とは別。保存した記録の形に版の番号は無い（形を変えたら、旧い形は読まない） |
 | 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか。アプリ内 README の辞書（readme_lang.php）は英語版が正本で、全言語が英語版と同じ項目を持つか（欠け・余り・空の値・HTML タグの違いなし）、readme.php が引く項目と英語版の項目が一致するか。画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本で、源ごと・統合後のどちらでも全言語が英語版と同じ項目を持つか、差し込み記号 {…} と HTML タグが英語版と同じか、コードが引く項目と計算が返す符号の項目（calc_…）が英語版にあるか、言語の切り替えが辞書の全言語を扱うか。世代の上限の文言の数字が genetics.php の HEALTH_RULES と同じか。商用利用の扱いが「要相談」で統一されているか。CLAUDE.md の検証入口の一覧と README の agent-check の説明が、scripts/agent-check が呼ぶ検査とちょうど同じか。訂正の記録（docs/harness-corrections.md）の各行が 5 列で、日付の形が正しく、昇格先が空でないか |
 | 核契約 | `scripts/contract-check` | docs/core-contract.md の約束（計算の約束 C1〜 とハーネスの約束 H1〜）の1行ごとに、守る検査（php-test・ref-check・scripts・規則表）が1つ以上名指しされていて実在するか。どの約束にも効き目（mutation-test の誤りの印・`mut:` で名指しするハーネスの変異・`self:` の理由）が1つ以上あるか。`mut:` の名指しと .claude/harness-mutations.tsv の行が両方向で一致するか |
 | 件数の固定 | `.claude/pins.tsv`（js-check・pedigree-check・ref-check・rule-lint・ssot-literal-check が自分の件数を照合する） | 照合の件数（節や対象が黙って消えると減る）と、例外の件数（例外の印・「慎重すぎてよい」座位）。食い違えば不合格。件数が変わる変更では、同じ変更で固定の値を直す |
 | 機械的に作った誤り | `scripts/auto-mutation`（検証入口は `--list`、genetics.php を変えたら、main へ入れる前に作業ブランチの CI で全数を 20 分割で。ほかに週1回） | genetics.php の演算子・定数を 1 か所書き換えた誤りを、どの検査も落とさないなら、台帳 `.claude/auto-mutants.tsv` に分類と理由つきで載っていること。台帳の誤りが実在すること・分類ごとの件数 |
 | 規則の台帳 | `scripts/rule-ledger`（台帳は .claude/rule-ledger.tsv） | 規則を書いた文書（CLAUDE.md・Skill の本文・docs/ssot.md）の節が1つ残らず台帳にあり、節ごとに守り方（検査の名指しか、機械で確かめない理由）が宣言され、節の本文が台帳に載せたときから変わっていないか。変わっていれば足された行を示して止める |
 | ハーネスの変異検査 | `scripts/harness-mutation`（表は .claude/harness-mutations.tsv。agent-check に入っている。手元で約 20〜30 分） | 追跡しているファイルの写しに、ハーネスの検査が捕まえるべき壊し方（配線の抜け・SKIP の許可・名指しの抜け・生成物の手直し・自己修復の停止・pre-commit が作業ツリーを読むことなど。数は表の行数）を1つずつ入れ、名指しの検査が NG を出すか。先に、壊していない写しで同じ検査が合格することを確かめる |
-| 編集直後の関門 | `.claude/hooks/post-edit-check.sh`（PostToolUse: Edit・Write） | 編集したファイルだけに rule-lint と ssot-literal-check を当て、違反があれば終了コード 2 で次へ進ませない。コミット時は .githooks/pre-commit、全量は CI の agent-check |
+| 編集直後の関門 | `.claude/hooks/post-edit-check.sh`（PostToolUse。どの道具のあとに走るかは .claude/settings.json） | 編集したファイルだけに rule-lint と ssot-literal-check を当て、違反があれば終了コード 2 で次へ進ませない。コミット時は .githooks/pre-commit、全量は CI の agent-check |
 | 付録の照合 | `scripts/appendix-check`（読み取りが local/ にあるときだけ動く。agent-check には入れていない）。読み取りは `scripts/appendix-ocr` が頁の画像から作る。目で読んだ結果は `scripts/appendix-eye.json` | 出典の付録の交配表 2,921（一致 2,832、原典の誤植 89、未確定 0）と本番の交配計算 |
 | 入口 | `scripts/agent-check` | 上の検査をまとめて実行。main へ入れる前は `--auto`（前に全部合格した版からの差分が文書と規則だけなら、それを読まない検査を省く。判定は `scripts/agent-auto-test` が確かめる）。どれかが SKIP したら NG（意図して飛ばすときだけ AGENT_CHECK_ALLOW_SKIP=1）。呼ぶ検査の並びは規則表 agent-wired-* が縛る |
 | CI | `.github/workflows/verify.yml` | push（main と作業ブランチ `claude/**`）と pull request で `scripts/agent-check --light`（harness-mutation だけを外す）、週1回と手動で `scripts/agent-check` を全部。重い検査（mutation.yml・auto-mutation.yml）も週1回と手動だけ |
@@ -154,7 +155,7 @@ JS にも他の PHP にも書かない。PHP で計算した結果を注入し�
 解決済み（2026-12-27）: 記号の見方（tqaq・+W などの説明） → AgapornisLoci::notation が LOCI と ALLELE_NAMES から作り、index.php の renderNotation が配合結果・推定・家系推定の結果に出す。血統書の学術表記の記号と名前は GenotypeEstimator::pedigreeData の symbols。
 解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（親: 父の配偶子と組換え率・母の Z、子: 娘の Z・息子や常染色体の子の対）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のまま保存すると確率を genotype.phase_weights（AgapornisLoci::RECORD_PHASE_WEIGHTS）に残し、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
 解決済み（2026-12-07）: 計算結果からの個体登録 → 交配計算の結果の「見た目 × 性別」の組ごとに「個体として登録」（GeneticsCalculator::offspringRecordTemplate、offspring_records を頼んだときだけ作る）。組の子すべてで同じ座位は記録し、違う座位は「不明」。連鎖する組のハプロタイプが1つに決まれば相は確定。DB から選んだ親は父・母に入る。
-解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の無い記録（手で書いたファイル）は、野生型の値を確かめた値と数えない（記録から分からない）。
+解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の座位は値を持たない（2026-12-30。以前は仮の野生型も書いていて、「値がある」と「不明」の2通りに読めた。書く口は GeneticsCalculator::listUnknown だけ）。一覧の無い記録（手で書いたファイル）は、野生型の値を確かめた値と数えない（記録から分からない）。
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。
 登録画面の相 → 連鎖する組でヘテロが2座位以上のとき並べ方を選ぶ欄（app.js refreshPhaseFields）。並べ方・選ばれている相・ハプロタイプと相の印は genetics.php の BirdForm が決める。
 解決済み（2026-12-26）: 登録の羽色と遺伝子型の照合・相の並べ方と推定の選択 → genetics.php の BirdForm（infer.php の action: form）。登録画面と CSV の取り込みは、入力（性別・遺伝子型・羽色・親子の遺伝子型）を送り、返った記録を保存する。家系図の入力の照合も同じ判定（BirdForm::colourFits。action: genotype の fits）。つながらなければ保存せずに知らせる。

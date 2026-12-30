@@ -1296,7 +1296,7 @@ for gid, exp in gexp.items():
 maxdiff = 0.0
 for cid, exp in cexp.items():
     r = R['crosses'][cid]
-    if r['error']: check('2. 有効な入力が計算される', False, f'{cid} {creq[cid]} -> {r["errors"]}'); continue
+    if r['errors']: check('2. 有効な入力が計算される', False, f'{cid} {creq[cid]} -> {r["errors"]}'); continue
     got = defaultdict(float)
     for sex, g, p in r['genotype']:
         check('4. 確率が 0 以上 1 以下', -EPS <= p <= 1 + EPS, f'{cid} {p}')
@@ -1335,7 +1335,7 @@ for i in range(N // 2, N):
     check('8. 相が分からない入力は平均で計算し、前提として結果に載る', ('phase_unknown' in R['crosses'][cid]['assumptions']) == need, f'{cid} need={need} {R["crosses"][cid]["assumptions"]}')
 for name, (inp, code) in bad.items():
     r = R['crosses']['bad:' + name]
-    check('5・8. 成り立たない入力・分からない入力は、別の遺伝子型に置き換えず計算しない', r['error'] == 'invalid_input' and code in r['errors'] and not r['genotype'], f'{name}: {r["errors"]}')
+    check('5・8. 成り立たない入力・分からない入力は、別の遺伝子型に置き換えず計算しない', code in r['errors'] and not r['genotype'], f'{name}: {r["errors"]}')
 
 # ---- 表記の文法 ----
 for pid, want in pexp.items():
@@ -1389,7 +1389,7 @@ for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l
     gotk = defaultdict(float)
     for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
     check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < 0.003, f'{name}: {sum(gotk.values())}')
-    check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0006 for k in set(gotk) | set(exp)),
+    check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 1e-9 for k in set(gotk) | set(exp)),
           f'{name}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
     if name.startswith('unknown-sex chick recorded') or 'control' in name:
         check('9. 性別不明の個体の記録・対照の例は、候補が1つ以上に絞られる', len(exp) >= 1 and max(exp.values()) > 0.3, f'{name}: {exp}')
@@ -1440,7 +1440,7 @@ for sid, (locus, alleles, sl, people, target, truth) in SYN.items():
     for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
     tg = tuple(sorted(truth[target]))
     check('E. 真の遺伝子型が候補から外れない', gotk.get(tg, 0) > 0 and not got['inconsistent'], f'{sid} {locus} 真 {tg} 本番 {dict(gotk)}')
-    check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0006 for k in set(gotk) | set(exp)),
+    check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 1e-9 for k in set(gotk) | set(exp)),
           f'{sid} {locus}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
     check('E. 決まらない遺伝子型を確定にしない', (max(gotk.values()) > 0.9995) == (max(exp.values()) > 0.9995), f'{sid}')
 
@@ -1473,10 +1473,10 @@ for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.i
         ptot = sum(pairs.values()); jt = got.get('jointTop')
         mine_pair = tuple(tuple(sorted(tokens(l, x))) for l, x in zip(('dark', 'violet'), jt['genotypes'])) if jt else None
         check('E2. 羽色の家系: ダークとバイオレットの最有力の組が、同時にありうる組のうち一番で、確率も総当たりと一致',
-              jt is not None and abs(pairs.get(mine_pair, 0) - max(pairs.values())) < 1e-9 * ptot and abs(jt['probability'] / 100 - max(pairs.values()) / ptot) < 0.0011,
+              jt is not None and abs(pairs.get(mine_pair, 0) - max(pairs.values())) < 1e-9 * ptot and abs(jt['exactPercent'] / 100 - max(pairs.values()) / ptot) < 1e-9,
               f'{fid} 対象 {target}: 本番 {jt} / 参照 { {k: round(v / ptot, 4) for k, v in pairs.items() if v > 0} } ／ {shown}')
         rest = max(pairs.values()) / ptot * math.prod(p / 100 for l, p in got['tops'].items() if l not in ('dark', 'violet'))
-        check('E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積', abs(got['allLoci'] / 100 - rest) < 0.0016, f'{fid}: 本番 {got["allLoci"]} / 参照 {rest * 100:.2f} ／ {shown}')
+        check('E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積', abs(got['allLoci'] / 100 - rest) < 1e-9, f'{fid}: 本番 {got["allLoci"]} / 参照 {rest * 100:.2f} ／ {shown}')
         cf_stats['pairs_open'] += max(pairs.values()) / ptot < 0.98
     cf_stats['families'] += 1
     cf_stats['observed'] += sum(1 for p in people.values() if p[3] is not None)

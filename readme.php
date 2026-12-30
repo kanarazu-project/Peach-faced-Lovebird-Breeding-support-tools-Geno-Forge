@@ -139,7 +139,6 @@ hr{border:none;border-top:1px solid var(--blue3);margin:2rem 0}
 <ul>
 <li><strong><?= rt('feat_demo_selector_1') ?></strong></li>
 <li><strong><?= rt('feat_demo_selector_2') ?></strong></li>
-<li><strong><?= rt('feat_demo_selector_3') ?></strong></li>
 </ul>
 
 <h3>🎛️ <?= rt('feat_ui_reorg') ?></h3>
@@ -176,7 +175,7 @@ $readmeFiles = [
 $readmeTree = [];
 $readmeLast = array_key_last($readmeFiles);
 foreach ($readmeFiles as $f => $what) {
-    $lines = is_file(__DIR__ . '/' . $f) ? number_format(count(file(__DIR__ . '/' . $f))) : '?';
+    $lines = is_file(__DIR__ . '/' . $f) ? number_format(count(file(__DIR__ . '/' . $f)), 0, '.', AgapornisLoci::thousands($lang)) : '?';
     $readmeTree[] = ($f === $readmeLast ? '└── ' : '├── ') . str_pad($f, 21) . '# ' . $what . ' (' . $lines . ' lines)';
 }
 ?>
@@ -205,8 +204,8 @@ php -S localhost:8000</code></pre>
 <table>
 <tr><th><?= rt('col_category') ?></th><th><?= rt('col_count') ?></th><th><?= rt('col_example') ?></th></tr>
 <?php // 分類・色数・例は、色の定義（genetics.php）から数える
-foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => AgapornisLoci::nameIn($d, $lang), array_values($defs)), 0, 3); ?>
-<tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(', ', $example)) . (count($defs) > 3 ? ', …' : '') ?></td></tr>
+$few = 3; foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => AgapornisLoci::nameIn($d, $lang), array_values($defs)), 0, $few); ?>
+<tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(', ', $example)) . (count($defs) > $few ? ', …' : '') ?></td></tr>
 <?php endforeach; ?>
 </table>
 
@@ -221,6 +220,7 @@ foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_
 $codes = fn(array $list) => implode(', ', array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
 $row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
 $locusName = fn(string $l) => AgapornisLoci::nameIn(AgapornisLoci::LOCI[$l]['name'], $lang);
+$hiddenNames = implode(', ', array_map($locusName, AgapornisLoci::genotypeData()['colorKey']['hiddenByIno']));   // INO が隠す座位の名前
 $sexLinked = AgapornisLoci::sexLinkedLoci();
 foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>
@@ -248,7 +248,7 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <li><?= rt('logic_family_1') ?></li>
 <li><?= rt('logic_family_2') ?></li>
 <li><?= rt('logic_family_3') ?></li>
-<li><?= rt('logic_family_4') ?></li>
+<li><?= str_replace('{hidden}', $hiddenNames, rt('logic_family_4')) ?></li>
 <li><?= rt('logic_family_5') ?></li>
 <li><?= str_replace('{n}', (string)AgapornisLoci::MAX_OFFSPRING, rt('logic_family_6')) ?></li>
 <li><?= rt('logic_family_7') ?></li>
@@ -268,7 +268,7 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 
 <h3><?= rt('logic_conf_h') ?></h3>
 <table>
-<?php $mayNotShow = implode($lang === 'ja' ? '・' : ', ', array_map($locusName, AgapornisLoci::NON_PENETRANCE_REPORTED)); foreach (AgapornisLoci::CONFIDENCE as $step => $number): ?>
+<?php $mayNotShow = implode(', ', array_map($locusName, AgapornisLoci::NON_PENETRANCE_REPORTED)); foreach (AgapornisLoci::CONFIDENCE as $step => $number): ?>
 <tr><td><strong><?= $number ?></strong></td><td><?= str_replace('{may_not_show}', $mayNotShow, rt('logic_conf_' . $step)) ?></td></tr>
 <?php endforeach; ?>
 </table>
@@ -281,7 +281,7 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 </ul>
 
 <h3><?= rt('logic_color_h') ?></h3>
-<p><?= str_replace('{hidden}', implode($lang === 'ja' ? '・' : ', ', array_map($locusName, AgapornisLoci::genotypeData()['colorKey']['hiddenByIno'])), rt('logic_color')) ?></p>
+<p><?= str_replace('{hidden}', $hiddenNames, rt('logic_color')) ?></p>
 
 <h3><?= rt('logic_plan_h') ?></h3>
 <p><?= rt('logic_plan') ?></p>

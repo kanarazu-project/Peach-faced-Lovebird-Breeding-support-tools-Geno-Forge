@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
-# このクローンで .githooks/ の Git hook（pre-commit）を有効にする。クローンごとに1回実行する。
+# このクローンで .githooks/ の Git hook（pre-commit）を有効にする。クローンごとに1回実行する（セッションの開始時の hook も、これを呼ぶ）。
+# 別のフックの置き場所（.husky・全体の設定など）が選ばれていたら、上書きせずに知らせる（黙って上書きすると、利用者のフックが止まる。2026-12-19 のレビューで再現）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
-git config core.hooksPath .githooks && echo "OK   core.hooksPath = $(git config --get core.hooksPath)"
+now="$(git config --get core.hooksPath)"
+[ "$now" = .githooks ] && { echo "OK   core.hooksPath = .githooks"; exit 0; }
+[ -z "$now" ] || { echo "NG   core.hooksPath が「$now」になっていて、このリポジトリの pre-commit（.githooks）が動かない。上書きはしていない。直し方: 使うなら git config core.hooksPath .githooks"; exit 1; }
+git config core.hooksPath .githooks && echo "OK   pre-commit が無効だったので有効にした（core.hooksPath = $(git config --get core.hooksPath)）"

@@ -3,6 +3,7 @@
 #   (1) CLAUDE.md の「## 手順（Skill）」節に、その Skill のパスを含む行があるか（名指し）
 #   (2) .claude/skill-routes.tsv の2列目に、その Skill のパスがあるか（経路の登録）
 #   (3) 名指しの行の括弧内の語が、経路表でも同じ Skill に一致するか（本文が届くか）
+#       その依頼で、手順の本文がそのまま文脈へ入るか。Skill の description が挙げる仕事も、同じ Skill に一致するか
 #   (4) 経路表の各行が、タブ区切り・妥当な拡張正規表現・実在する Skill のパスか
 #   (5) 中身のない依頼文に一致する正規表現が無いか（常時発火の検出）
 #   (6) 実在する docs/*.md が、どれも CLAUDE.md から名指しされているか
@@ -27,7 +28,7 @@ emit() {
     python3 -I -c 'import json,sys; print(json.dumps({"prompt": sys.argv[1]}))' "$1"
   else printf '%s' "$1"; fi
 }
-route() { emit "$1" | SKILL_ROUTER_MAX=9999 CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/skill-router.sh 2>/dev/null; }
+route() { emit "$1" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/skill-router.sh 2>/dev/null; }
 
 tab="$(printf '\t')"
 sect="$(awk '/^## 手順（Skill）/{f=1; next} /^## /{f=0} f' CLAUDE.md)"
@@ -39,7 +40,15 @@ for sk in "${skills[@]}"; do
   # (2) 経路の登録
   grep -v '^#' "$routes" | awk -F'\t' -v p="$sk" '$2==p{f=1} END{exit !f}' \
     || ng "未登録: $sk が $routes に無い。「依頼文の正規表現<TAB>$sk」の1行を足せ"
-  # (3) 語の一致
+  # (3) 本文が届くこと・語の一致
+  desc="$(sed -n 's/^description: *//p' "$sk" | head -n 1)"; body="$(awk 'c >= 2; /^---$/ { c++ }' "$sk")"; sent="$(route "$desc")"
+  { [ -n "$body" ] && [ "${sent#*"$body"}" != "$sent" ]; } || ng "本文が届かない: $sk の description を依頼として渡しても、手順の本文が文脈へ入らない。直し方: 経路表の正規表現に description の語を足すか、skill-router.sh を直す"
+  items="${desc#*— }"; [ "$items" != "$desc" ] || items=""
+  while IFS= read -r w; do   # 「— 」の後ろに挙げた仕事の1つずつ
+    [ -z "$w" ] || route "$w" | grep -qF "出どころ: $sk" || ng "条件の不一致: $sk の description の「$w」が、経路表で一致しない。直し方: 経路表の正規表現に足す"
+  done <<EOW
+$(printf '%s\n' "$items" | awk '{ gsub(/, (or )?/, "\n"); print }')
+EOW
   [ -n "$decl" ] || continue
   case "$decl" in *（*）*) terms="${decl#*（}"; terms="${terms%%）*}";; *) terms="";; esac
   if [ -z "$terms" ]; then ng "条件の欠落: $sk の名指しの行に括弧つきの語が無い。「〈作業〉（語・語・語）では、…」の形で書け"; continue; fi

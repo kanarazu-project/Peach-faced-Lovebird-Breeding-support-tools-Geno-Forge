@@ -15,11 +15,10 @@ const BreedingPlanner = {
      * @returns {Promise<Object>} 計画（FamilyMap互換形式を含む）か { error, suggestion }
      */
     async planMultiGeneration(targetKey) {
-        if (!GenoData.colour(targetKey)) return { error: uiText('calc_colour_unknown', { parent: uiText('target_trait'), value: targetKey }) };
         // 登録から消した個体と、休ませている・譲った・死んだ個体は、血縁を数えるためだけに送る（候補にはならない。印は numbering の record が付ける）
         const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = BirdDB.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !GenoData.isSexed(b.sex)).length;
-        const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) })) : { success: true, error: 'no_birds' };
-        if (!answer || !answer.success) throw new Error(answer?.error || 'plan');
+        const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) })) : { error: 'no_birds' };
+        if (answer.errors) return { error: answer.errors.map(({ code, value }) => uiText('calc_' + code, { parent: uiText('target_trait'), value })).join(' / ') };
         if (answer.error && answer.error !== 'no_ethical_pairs') return { ...this._errorText(kept.length ? answer : { error: 'no_birds' }), away, unsexed };
         const byNumber = new Map(birds.map(b => [numbers.of(b.id), b]));
         // 目標の遺伝子（導入する個体・残す子が持つもの）
@@ -28,8 +27,8 @@ const BreedingPlanner = {
         const cautionsOf = h => [...h.blocks, ...h.warnings].map(w => `${HealthGuardian.getRiskStyle(w.severity).icon} ${w.message}`);
         const pair = p => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge.healthText(p.health), cautions = cautionsOf(h);
-            const unsure = PairJudge.unsureText({ ifUnknown: p.ifUnknown.map(x => ({ ...x, ...PairJudge._text(x) })) });   // 「不明」の座位しだいで当てはまる注意
-            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, kin: h.kin, tooClose: h.tooClose, unrecorded: !!p.unrecorded, parentUnknown: !!p.parentUnknown, canBreed: h.canBreed,
+            const unsure = PairJudge.unsureText(p);   // 「不明」の座位しだいで当てはまる注意
+            return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, kin: h.kin, kinUnsure: p.kinUnsure, canBreed: h.canBreed,
                 cautions: unsure ? [...cautions, unsure] : cautions,
                 recommendation: p.carries ? this._carryText(male, female, p) + this._basisText(p) : this._recommendation(p, h.canBreed) };
         };
@@ -60,19 +59,19 @@ const BreedingPlanner = {
             };
             const last = answer.finalHealth && PairJudge.healthText(answer.finalHealth);
             // この組では終われないとき（まだ目標が出ない・計画で認める近交係数を越える）は、「最終世代」「この子を選べ」と言わない
-            const stop = answer.finalStop && this._and(uiText({ later: 'plan_final_later', related: 'plan_final_related' }[answer.finalStop], { f: GenoData.percentF(answer.finalF) }), answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
+            const stop = answer.finalStop && this._and(uiText('plan_final_' + answer.finalStop, { f: GenoData.percentF(answer.finalF) }), answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
             const allowed = !last || last.canBreed;
             plan.generations.push({
                 genNumber: 1, goal: answer.finalStop === 'later' ? goals.map(g => g.description).join(' / ') : goal, probability: null, later: answer.finalStop === 'later',
                 note: stop ? '' : uiText('bp_final_breeding_note', { gene: label, gen: 2 }),
-                pairings: [{ male: planned('male'), female: planned('female'), probability: null, inbreedingCoef: answer.finalF, kin: last?.kin, tooClose: !!last?.tooClose, isEstimatedIC: true, unrecorded: answer.unrecorded, canBreed: allowed && answer.finalStop !== 'related',
+                pairings: [{ male: planned('male'), female: planned('female'), probability: null, inbreedingCoef: answer.finalF, kin: last?.kin, isEstimatedIC: true, kinUnsure: answer.kinUnsure, canBreed: allowed && answer.finalStop !== 'related',
                     recommendation: !allowed ? this._banned() : stop ? (answer.finalStop === 'related' ? '🚫 ' : 'ℹ️ ') + stop : uiText('bp_select_offspring', { gene: label, gen: 2 }),
-                    cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), ...(answer.finalHealth?.carriers || []).map(k => '⚠️ ' + uiText('plan_final_carrier', { gene: PairJudge.lineageName(k) })), ...(answer.siblingF === null ? [] : ['ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: GenoData.percentF(answer.siblingF) })])] }]
+                    cautions: answer.finalF === null ? [] : [...(last ? cautionsOf(last) : []), ...(answer.finalHealth?.carriers || []).map(k => '⚠️ ' + uiText('plan_final_carrier', { gene: PairJudge.lineageName(k), risk: PairJudge.overLabel(k) })), ...(answer.siblingF === null ? [] : ['ℹ️ ' + uiText(answer.pairs.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: GenoData.percentF(answer.siblingF) })])] }]
             });
         }
         // 残す子が、見た目では選べない
-        const hidden = [...(answer.finalParents || []).flatMap(x => x.carries), ...(answer.oneGeneration || answer.finalParents ? [] : answer.pairs.flatMap(x => x.carries))].filter(c => c.hidden);
-        plan.hidden = [...new Set(hidden.map(c => this._geneLabel(c)))].join(', ');
+        const unseen = [...(answer.finalParents || []).flatMap(x => x.carries), ...(answer.oneGeneration || answer.finalParents ? [] : answer.pairs.flatMap(x => x.carries))].filter(c => c.lookalike);
+        plan.lookalike = [...new Set(unseen.map(c => this._geneLabel(c)))].join(', ');
         plan.mixed = answer.mixed.map(l => locusLabel(l)).join(' + ');
         plan.familyMapData = this.convertToFamilyMapFormat(plan);
         return plan;
@@ -80,10 +79,7 @@ const BreedingPlanner = {
 
     /** 計画を立てられない理由の符号 → 知らせの文 */
     _errorText({ error, males, females }) {
-        if (error === 'no_birds') return { error: uiText('bp_no_birds'), suggestion: uiText('bp_register_hint') };
-        if (error === 'need_both_sex') return { error: uiText('bp_need_both_sex'), suggestion: uiText('bp_current_count', { m: males, f: females }) };
-        return { error: uiText('bp_no_ethical_pairs'),
-            suggestion: uiText('bp_introduce_new_blood') };
+        return { error: uiText('plan_' + error), suggestion: uiText(`plan_${error}_hint`, { m: males, f: females }) };
     },
 
     /** 目標の子が出る組に添える文 */
@@ -100,7 +96,6 @@ const BreedingPlanner = {
         let text = '';
         // 遺伝子型が「不明」の座位を野生型と仮定した確率には、そのことを添える（Unknown ≠ Wild Type）
         if (p.assumed.length) text += ' / ⚠ ' + uiText('bp_unknown_assumed_wild', { loci: names(p.assumed) });
-        // 「不明」の一覧が無い記録（手で書いたファイルなど）の、野生型として読んだ座位: 確かめた値かどうかが分からない
         // 羽色の名前どおりに読んだ座位（因子の数は確かめていない）
         if (p.named.length) text += ' / ℹ️ ' + uiText('bp_read_from_colour', { loci: names(p.named) });
         if (p.averaged.length) text += ' / ⚠ ' + uiText('plan_averaged', { loci: names(p.averaged) });
@@ -114,16 +109,15 @@ const BreedingPlanner = {
     },
 
     /** 繁殖を勧めない重さの、印と呼び名 */
-    _banned() { const s = HealthGuardian.getRiskStyle('critical'); return `${s.icon} ${s.label}`; },
+    _banned() { const s = HealthGuardian.barredStyle(); return `${s.icon} ${s.label}`; },
 
     /** 間の世代の2組の子どうしに血縁が残るときの知らせ */
-    _relatednessWarning({ kind, f, kin }) {
-        const key = { full_siblings: 'bp_same_parents_warning', half_siblings: 'bp_half_sibling_warning', related: 'bp_cousin_warning' }[kind];
-        return { recommendation: HealthGuardian.getRiskStyle(kin || 'moderate').icon + ' ' + uiText(key, { f: GenoData.percentF(f) }), probability: 0 };
+    _relatednessWarning({ kind, f, severity }) {
+        return { recommendation: (severity ? HealthGuardian.getRiskStyle(severity).icon : 'ℹ️') + ' ' + uiText('plan_kin_' + kind, { f: GenoData.percentF(f) }), probability: 0 };
     },
 
     /** 2つの文をつなぐ（文の終わりの印が無い文も、続けて読める形にする） */
-    _and(a, b) { return a.replace(/[.。]?$/, LANG === 'ja' ? '。' : '. ') + b; },
+    _and(a, b) { return uiText('two_sentences', { first: a.replace(/[.。]$/, ''), second: b }); },
 
     /** 座位の表示名と、要るアレル（例: PARBLUE (tq)） */
     _geneLabel(m) {
@@ -163,12 +157,12 @@ const BreedingPlanner = {
         const data = {
             name: `${plan.targetName} ${uiText('bp_breeding_plan')}`,
             savedAt: new Date().toISOString(),
-            offspring: [{ id: 'plan_target', name: `🎯 ${plan.targetName}`, sex: 'unknown', phenotype: { baseColor: plan.targetKey } }],
+            offspring: [{ id: 'plan_target', name: `🎯 ${plan.targetName}`, sex: 'unknown', observed: { baseColor: plan.targetKey } }],
             ...BirdDB.createEmptyPedigree()
         };
         const last = pairsOf(1)[0];
         [['sire', last.male], ['dam', last.female]].forEach(([at, bird]) => {
-            data[at] = bird.isPlanned ? { id: `plan_${at}`, name: bird.name, sex: bird.sex, phenotype: {}, genotype: {} } : BirdDB.mapBird(bird);   // 残す子の羽色は未定
+            data[at] = bird.isPlanned ? { id: `plan_${at}`, name: bird.name, sex: bird.sex, observed: {}, genotype: {} } : BirdDB.mapBird(bird);   // 残す子の羽色は未定
             if (!bird.from) return;
             data[`${at}_sire`] = BirdDB.mapBird(bird.from.male);
             data[`${at}_dam`] = BirdDB.mapBird(bird.from.female);
@@ -177,10 +171,6 @@ const BreedingPlanner = {
     }
 };
 
-/**
- * v7.1: runPlanner() - 多世代計画対応版
- * 1世代で不可能な場合は多世代計画を表示
- */
 /**
  * 計画の画面に出ている計画（無ければ null）。
  *   target・stamp 目標の羽色と、立てたときの登録の版／job 立てている間の約束（立て終えたら null）／answered 計画を立てられたか／map 家系図に出す形／chosen 立て始めたときの、目標を選ぶ欄の値
@@ -221,7 +211,7 @@ async function drawPlan(mine) {
         const job = BreedingPlanner.planMultiGeneration(targetKey);
         multiGenPlan = await (resultPanel.offsetParent ? withHourglass(job) : job);
     } catch (e) {
-        cancelled = e.message === 'cancelled';
+        cancelled = e instanceof CalcStopped;
         multiGenPlan = { error: escapeHtml(askFailure(e)) };
     }
     if (shownPlan !== mine) return;
@@ -299,14 +289,14 @@ async function drawPlan(mine) {
                 html += `<div class="pairing-list">`;
                 gen.pairings.forEach((p, i) => {
                     if (p.male && p.female) {
-                        const icPercent = p.inbreedingCoef == null ? '—' : GenoData.percentF(p.inbreedingCoef) + '%';
+                        const icPercent = p.inbreedingCoef == null ? NONE.empty : GenoData.percentF(p.inbreedingCoef) + '%';
                         // インラインスタイルでIC値の色を設定（CSSクラスに依存しない）
-                        const icColor = p.kin ? HealthGuardian.getRiskStyle(p.tooClose ? 'critical' : p.kin).color : p.inbreedingCoef == null || p.unrecorded || p.parentUnknown ? 'var(--blue3)' : HealthGuardian.getRiskStyle('safe').color;   // 緑は、血縁の記録がある組だけ
+                        const icColor = p.kin ? HealthGuardian.getRiskStyle(p.kin).color : p.inbreedingCoef == null || p.kinUnsure ? 'var(--blue3)' : HealthGuardian.getRiskStyle('safe').color;   // 緑は、血縁を確かめてある組だけ
 
                         html += `<div class="pairing-card" style="background: var(--bg-tertiary) !important; padding: 10px; margin: 5px 0; border-radius: 5px; color: var(--gray5) !important;">`;
                         html += `<div class="pairing-header" style="color: var(--gray5) !important; font-weight: bold;">#${i+1} ${GenoData.sexMark('male')}${escapeHtml(birdTag(p.male))} × ${GenoData.sexMark('female')}${escapeHtml(birdTag(p.female))}</div>`;
-                        const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}${p.unrecorded || p.parentUnknown ? ` (${uiText('pair_unrecorded')})` : ''}`;
-                        html += `<div class="pairing-stats" style="color: var(--gray5) !important;">${uiText('bp_probability')}: ${p.percent == null ? '—' : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
+                        const icLabel = p.isEstimatedIC ? `${uiText('bp_f_value')}: ${icPercent} (${uiText('bp_estimated')})` : `${uiText('bp_f_value')}: ${icPercent}${p.kinUnsure ? ` (${uiText('pair_unrecorded')})` : ''}`;
+                        html += `<div class="pairing-stats" style="color: var(--gray5) !important;">${uiText('bp_probability')}: ${p.percent == null ? NONE.empty : escapeHtml(p.percent) + '%'}${p.probabilityRange ? ` (? ${escapeHtml(p.probabilityRange[0])}–${escapeHtml(p.probabilityRange[1])}%)` : ''} | <span style="color: ${icColor} !important; font-weight: bold;">${icLabel}</span></div>`;
                         if (p.recommendation) {
                             html += `<div class="pairing-recommendation" style="color: var(--blue20) !important;">${escapeHtml(p.recommendation)}</div>`;
                         }
@@ -327,7 +317,7 @@ async function drawPlan(mine) {
     }
 
     if (multiGenPlan.candidates > multiGenPlan.shown) html += `<p id="planMore" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_more', { n: multiGenPlan.candidates, k: multiGenPlan.shown }))}</p>`;
-    if (multiGenPlan.hidden) html += `<p id="planHidden" class="warning-box" style="font-size:.85rem;">❓ ${escapeHtml(uiText('plan_hidden_note', { gene: multiGenPlan.hidden }))}</p>`;
+    if (multiGenPlan.lookalike) html += `<p id="planHidden" class="warning-box" style="font-size:.85rem;">❓ ${escapeHtml(uiText('plan_hidden_note', { gene: multiGenPlan.lookalike }))}</p>`;
     if (multiGenPlan.mixed) html += `<p id="planMixed" class="warning-box" style="font-size:.85rem;">⚠️ ${escapeHtml(uiText('calc_mixed', { loci: multiGenPlan.mixed }))}</p>`;
     if (multiGenPlan.away) html += `<p id="planAway" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_away', { n: multiGenPlan.away }))}</p>`;
     if (multiGenPlan.unsexed) html += `<p id="planUnsexed" style="font-size:.85rem;color:var(--text-muted);">ℹ️ ${escapeHtml(uiText('plan_unsexed', { n: multiGenPlan.unsexed }))}</p>`;
@@ -346,7 +336,7 @@ async function drawPlan(mine) {
     }
 
     // v6.7.4: 倫理基準の警告を追加（12.5%以上のペアが存在する場合のみ）
-    if (multiGenPlan.generations.some(g => (g.pairings || []).some(p => p.tooClose))) {
+    if (multiGenPlan.generations.some(g => (g.pairings || []).some(p => p.kin === GenoData.barred()))) {
         html += `<div class="ethics-note" style="margin-top: 15px; padding: 10px; background: var(--red-12) !important; border-radius: 5px; font-size: 0.85em; border: 1px solid var(--red8) !important; color: var(--red7) !important;">`;
         html += `<p style="margin: 0; color: var(--red7) !important;"><strong>${uiText('bp_ethics_standard')}:</strong> ${uiText('bp_ethics_description')}</p>`;
         html += `</div>`;

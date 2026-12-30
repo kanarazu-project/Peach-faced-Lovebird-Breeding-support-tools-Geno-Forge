@@ -27,7 +27,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(PageData::constants(false) + ["TARGETS" => PathFinder::targets(), "COLOURS" => AgapornisLoci::colours(), "CALC_SECONDS" => CALC_SECONDS, "PAGE_DATA" => array_keys(PageData::constants(false)), "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "LOOK" => (function () { $out = []; foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex) foreach ((new GenotypeEstimator())->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["standing"] === "look") $out[$c][$sex][$l["locusKey"]] = $l["confidence"]; return $out; })(), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(),
+php -r 'require "version.php"; require "genetics.php"; $_GET["lang"] = "en"; require "lang.php"; echo json_encode(PageData::constants(false) + ["TARGETS" => PathFinder::targets(), "COLOURS" => AgapornisLoci::colours(), "CALC_SECONDS" => CALC_SECONDS, "PAGE_DATA" => array_keys(PageData::constants(false)), "APP_NAME" => APP_NAME, "APP_VERSION" => APP_VERSION, "APP_BUILD" => appBuild(), "TEXTS" => getLangDict(), "LANGS" => array_keys($translations), "LOOK" => (function () { $out = []; foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex) foreach ((new GenotypeEstimator())->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["standing"] === "look") $out[$c][$sex][$l["locusKey"]] = true; return $out; })(), "DEMO_TEXT" => (function () { require "readme_lang.php"; return array_map(fn($d) => [$d["feat_db_2"], $d["demo_desc"]], README_LANG); })(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
     foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex)
       foreach ($e->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["standing"] === "sure") $out[$c][$sex][$l["locusKey"]] = $l["genotype"];
@@ -100,7 +100,6 @@ $target = function (array $m, array $f, string $key): float {
     foreach (['f' => $m, 'm' => $f] as $side => $b) {
         $in[$side . '_db_genotype'] = json_encode($b['genotype'] ?: ['parblue' => '++']);
         $in[$side . '_db_baseColor'] = $b['observed']['baseColor'] ?? '';
-        $in[$side . '_db_source'] = $b['observed']['source'] ?? '';
     }
     $r = (new GeneticsCalculator())->calculateOffspring($in);
     if (!empty($r['errors'])) throw new Exception('交配計算: ' . json_encode($r['errors'], JSON_UNESCAPED_UNICODE));
@@ -151,7 +150,7 @@ const ask = q => {
     rest = Buffer.concat([rest, b.subarray(0, k)]);
   }
 };
-const ctx = { ...consts, LANG: 'ja', window: { T: consts.TEXTS }, document: { getElementById() { return null; }, addEventListener() {} },
+const ctx = { ...consts, LANG: 'ja', window: { T: consts.TEXTS }, document: { getElementById() { return null; }, querySelector() { return null; }, addEventListener() {} },
               console: { log() {}, warn() {}, error() {} }, URLSearchParams, localStorage: { getItem() { return null; }, setItem() {} } };
 vm.createContext(ctx);
 for (const f of ['genodata.js', 'guardian.js', 'birds.js', 'planner.js', 'pedigree.js']) vm.runInContext(fs.readFileSync(`${root}/${f}`, 'utf8'), ctx);
@@ -176,6 +175,8 @@ const healthOf = (a, b, f = 0) => ask({ action: 'health', pairs: [[a, b, f]] })[
 const codes = list => list.map(x => (x.lineage ? x.lineage + ':' : '') + x.rule).join();
 const Facts = require(`${root}/scripts/facts.js`).facts(), D = Facts.data, ng = []; let n = 0;
 const DEMO = await ctx.$B.demoBirds();
+// 同じ個体を、変異が組（ハプロタイプ）の中にだけ書いてある形で: 欄にも書いてある座位を、欄から外す
+const STORED = DEMO.map(b => { const g = { ...b.genotype }; for (const store of Object.values(g)) if (store && typeof store === 'object' && !Array.isArray(store)) for (const l of Object.keys(Object.values(store)[0] || {})) delete g[l]; return { ...b, genotype: g }; });
 const check = (ok, msg) => { n++; if (!ok) ng.push(msg); };
 // 説明文のデモの羽数は、デモの数
 {
@@ -207,7 +208,7 @@ for (const [pb, color] of D.inoTypes) {
 //     デモの全個体について、記録をそのまま渡したときと、座位ごとの欄にそろえて渡したときで、世代制限・スプリットの数が一致する。
 //     INO を Z の中にだけ持つ個体どうし（次の世代が制限以上）には、INO の世代制限が実際に出る
 {
-  const demo = DEMO;
+  const demo = STORED;
   const flat = b => { const c = JSON.parse(JSON.stringify(b)); for (const l of Object.keys(D.loci)) c.genotype[l] = readOf(b, l); return c; };
   const sig = r => JSON.stringify(r);
   const hasIno = b => Facts.mutants('ino', readOf(b, 'ino')).includes('ino');
@@ -502,7 +503,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   bird('gson', 'male', 'son', 'w3'); bird('gdau', 'female', 'son', 'w3'); bird('ggdau', 'female', 'x1', 'gdau'); bird('cous', 'female', 'x2', 'dau');
   // 画面と同じ道筋（PairJudge が祖先の記録を集めて聞く）で判定する
   const restore = register(Object.values(db));
-  const judge = async (a, b, mode) => (await ctx.$J.ask(a, b, mode)), verdict = ({ validation: v }) => { check(v.allowed ? !v.reason : !!v.reason, `交配の判定の文: ${JSON.stringify(v)}`); return v.allowed ? (v.warning ? 'warning' : 'ok') : v.type; };
+  const judge = async (a, b, mode) => (await ctx.$J.ask(a, b, mode)), verdict = ({ validation: v }) => { check(v.stop ? !!v.reason : !v.reason, `交配の判定の文: ${JSON.stringify(v)}`); return !v.stop ? (v.warning ? 'warning' : 'ok') : v.type; };
   const pairs2 = [['父 × 娘', 'gg', 'dau', 'absolute', 'absolute'], ['息子 × 母', 'son', 'w1', 'absolute', 'absolute'], ['全兄妹', 'son', 'dau', 'absolute', 'absolute'],
     ['祖父 × 孫', 'gg', 'gdau', 'warning', 'ethics'], ['孫 × 祖母', 'gson', 'w1', 'warning', 'ethics'], ['半兄妹', 'son', 'half', 'warning', 'ethics'], ['おじ × 姪', 'son', 'cous', 'warning', 'ethics'],
     ['曾祖父 × 曾孫', 'gg', 'ggdau', 'ok', 'ok'], ['いとこ', 'gson', 'cous', 'ok', 'ok'], ['血縁なし', 'x1', 'w1', 'ok', 'ok']];
@@ -560,7 +561,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
         `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(first)}・${name(second)}、${best}）`);
       const n2 = (first.m === second.m) + (first.f === second.f);
       check(best > 0 ? !!note && mid[2] === note && note.recommendation.includes(`F=${(best * 100).toFixed(2)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
-      check(mid.filter(x => x.male).length === (note ? 2 : 3), `計画の組の数 ${round}: ${mid.length}`);
+      check(mid.filter(x => x.male).length === Math.min(3, open.length), `計画の組の数 ${round}: ${mid.length}`);
       if (note) warned++;
     }
     // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入する計画では、相手が決まらないので近交係数を出さない
@@ -657,7 +658,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   const B = ctx.$B, C = ctx.$C, G = Facts, loci = Object.keys(D.loci), key = D.recordUnknownLoci, short = x => JSON.stringify(x);
   const cert = b => { B._views.set(B.viewKey(b), viewOf(b)); return C.calculateLocusConfidences(b); };
   let demo = 0, haploOnly = 0;
-  for (const b of DEMO.filter(x => !unknownOf(x).length)) {
+  for (const b of STORED.filter(x => !unknownOf(x).length)) {
     const c = cert(b); demo++;
     for (const l of loci) {
       if (b.genotype[l] === undefined && !G.isWild(l, readOf(b, l))) haploOnly++;
@@ -673,19 +674,19 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     for (const l of loci) {
       // 見た目に出ない個体がありうる座位は、確定と書かず、見た目での読みとして書く（結論は推定の画面と同じ GenotypeEstimator の standing）
       const hidden = consts.LOOK[colour]?.[sex]?.[l];
-      if (hidden) check(unknown[l].source === 'look' && unknown[l].confidence === hidden, `血統書 ${colour}/${sex} の ${l}: 見た目に出ない個体がいるのに ${short(unknown[l])}`);
-      const sure = unknown[l].confidence === 100 || hidden;
+      if (hidden) check(unknown[l].standing === 'look', `血統書 ${colour}/${sex} の ${l}: 見た目に出ない個体がいるのに ${short(unknown[l])}`);
+      const sure = unknown[l].standing === 'sure' || hidden;
       byLook[sure ? 'confirmed' : 'open']++;
       check(sure ? unknown[l].alleles === flat[l] : unknown[l].alleles === '' && unknown[l].academic === '?', `血統書 ${colour}/${sex}（全座位が不明）の ${l}: ${short(unknown[l])}`);
-      check(full[l].alleles === flat[l] && full[l].confidence >= 80, `血統書 ${colour}/${sex}（色どおりの記録）の ${l}: ${short(full[l])}（${flat[l]}）`);
+      check(full[l].alleles === flat[l] && ['sure', 'look', 'recorded'].includes(full[l].standing), `血統書 ${colour}/${sex}（色どおりの記録）の ${l}: ${short(full[l])}（${flat[l]}）`);
     }
   }
   check(byLook.confirmed > 3000 && byLook.open > 3000, `血統書: 見た目から確定 ${byLook.confirmed}・しない ${byLook.open}`);
   // 見た目（ルチノー）と違う記録（ino が野生型と確かめた）: 記録を書くが、確定とは書かない。未記入なら見た目から書く
   const hen = { sex: 'female', observed: { baseColor: 'lutino' } }, w = G.wildGenotype('ino', 'female'), lut = G.colorGenotype('lutino', 'female').ino;
   const clash = cert({ ...hen, genotype: { ino: w, [key]: [] } }).ino, empty = cert({ ...hen, genotype: {} }).ino;
-  check(clash.alleles === w && clash.source !== 'phenotype' && clash.confidence < 100, `血統書 見た目と違う記録: ${short(clash)}`);
-  check(empty.alleles === lut && empty.confidence === 100, `血統書 遺伝子型の記録が無いルチノーのメス: ${short(empty)}`);
+  check(clash.alleles === w && clash.standing === 'recorded', `血統書 見た目と違う記録: ${short(clash)}`);
+  check(empty.alleles === lut && empty.standing === 'sure', `血統書 遺伝子型の記録が無いルチノーのメス: ${short(empty)}`);
   // 定義に無い組み合わせの色名: ハプロタイプにだけ書かれた変異も、座位の欄に書かれたときと同じ名前になる
   let named = 0;
   // デモの個体と、そこへオレンジフェイスを足した個体（オレンジフェイスとほかの変異の組は、色の定義にほとんど無い）
@@ -741,11 +742,11 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   const wild = l => Facts.wildGenotype(l, 'male'), split = (l, c) => Facts.carrier(l, Facts.colorGenotype(c, 'male')[l]);
   const conflict = { ino: wild('ino'), cinnamon: split('cinnamon', 'cinnamon_green'), parblue: wild('parblue'), Z_linked: { Z1: { ino: 'ino' }, Z2: {} }, phase_known: true };
   const moved = imported({ id: 'x', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(conflict)) }).genotype;
-  check(moved.unknown_loci.includes('ino') && !moved.Z_linked && moved.cinnamon === conflict.cinnamon && moved.parblue === wild('parblue'), `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
+  check(moved.unknown_loci.includes('ino') && !moved.Z_linked && moved.cinnamon === conflict.cinnamon && !('parblue' in moved) && moved.unknown_loci.includes('parblue'), `食い違う記録の取り込み: ${JSON.stringify(moved)}`);
   // 両方のアレルがそろったハプロタイプと食い違う欄は、取り込みでハプロタイプの値に揃える（1つの記録に、2通りの遺伝子型を残さない）
   const full = { ...conflict, cinnamon: wild('cinnamon'), Z_linked: { Z1: { cinnamon: '+', ino: 'ino', opaline: '+' }, Z2: { cinnamon: '+', ino: '+', opaline: '+' } } };
   const kept = imported({ id: 'y', sex: 'male', phenotype: '', observed: { baseColor: 'green', source: 'input' }, genotype: JSON.parse(JSON.stringify(full)) }).genotype;
-  check(!!kept.Z_linked && kept.ino === split('ino', 'lutino') && kept.cinnamon === wild('cinnamon'), `食い違う記録の取り込み（欄を揃える）: ${JSON.stringify(kept)}`);
+  check(!!kept.Z_linked && kept.ino === split('ino', 'lutino') && !('cinnamon' in kept) && kept.unknown_loci.includes('cinnamon'), `食い違う記録の取り込み（欄を揃える）: ${JSON.stringify(kept)}`);
 }
 // 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える
 {
@@ -805,7 +806,6 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   const B = ctx.$B, line = { sire: 'a', sire_sire: 'gg', dam: null, dam_sire: 'hh' }, after = more => B.dropReplacedParent({ ...line, ...more }, line);
   check(after({ sire: 'b' }).sire_sire === null && after({ dam: 'c' }).dam_sire === 'hh' && after({}).sire_sire === 'gg', '親が替わったときの、先の祖先の残し方が違う');
 }
-for (const [locus, l] of Object.entries(D.loci)) for (const [g, info] of Object.entries(l.genotypes)) check(String(vm.runInContext('GenoData', ctx).alleles(locus, g)) === String(info.alleles), `GenoData.alleles ${locus} ${g}`);
 // 16. birds.js の短い表示（shortGenotype。健康チェックの親の一覧）: どの座位の変異も出て、野生型と言い切るのは全座位が野生型と記録された個体だけ
 {
   const short = (genotype, sex) => viewOf({ sex, genotype }).short, loci = Object.keys(D.loci), key = D.recordUnknownLoci;

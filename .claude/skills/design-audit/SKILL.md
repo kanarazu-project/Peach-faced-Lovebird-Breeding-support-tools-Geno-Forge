@@ -1,6 +1,6 @@
 ---
 name: design-audit
-description: Use before implementation, when the SSOT, boundaries, dependency direction, state, risk, or verification entrypoints of a codebase or change request are unclear.
+description: Design audit. Use before implementation, when the SSOT, boundaries, dependency direction, state, risk, or verification entrypoints of a codebase or change request are unclear.
 ---
 
 # Design Audit Skill

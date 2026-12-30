@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PostToolUse（Edit・Write）: 編集したファイルだけに、規則表（rule-lint）と SSOT リテラル検査（ssot-literal-check）をその場で当てる。
+# PostToolUse: 編集したファイルだけに、規則表（rule-lint）と SSOT リテラル検査（ssot-literal-check）をその場で当てる。
 # 違反があれば終了コード 2 で知らせ、次へ進む前に直させる（コミット時の pre-commit・CI の agent-check より手前の関門）。
 # リポジトリの外のファイル・検査の対象にならないファイルは何もしない。
 root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"

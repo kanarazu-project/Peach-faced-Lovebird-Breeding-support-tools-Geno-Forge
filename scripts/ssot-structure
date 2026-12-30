@@ -62,6 +62,7 @@ for (p, i), k in inside.items():   # 続きの一致は1つに数える: 並び�
     if (p, i - 1) in inside and len(at[inside[(p, i - 1)]]) == len(at[k]): continue
     key = ('clone', hashlib.sha256(' '.join(k).encode()).hexdigest()[:12]); found[key] = len(at[k]) - 1
     where[key] = ' = '.join(f'{q}:{all_tokens[q][j][1]}' for q, j in at[k][:4])
+DOM = set('value checked innerHTML outerHTML textContent hidden disabled className id type href src title tabIndex onclick onload onchange oninput onsubmit download name required readOnly htmlFor selectedIndex srcdoc max min placeholder rel scrollTop open width height lang content'.split())
 for p in JS + ['index.php']:
     text = open(p, encoding='utf-8').read(); inside_js = p in JS
     if not inside_js: text = re.sub(r'(?s)(\A|</script>).*?(<script>|\Z)', lambda m: '\n' * m.group().count('\n'), text)   # ページに書いた JS だけ
@@ -72,17 +73,22 @@ for p in JS + ['index.php']:
         hits, level = [], '' if inside_js else ' {4}'
         m = re.match(level + r'(?:let|var) (.*)', code)
         if m: hits += re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))
-        m = re.match(level + r'const (\w+) = (?:new (?:Map|Set|WeakMap|WeakSet)\b|\{|\[)', code)   # あとで中身を変える入れ物
+        m = re.match(level + r'const (\w+) = (?!.*=>)\S', code)   # あとで中身を変える入れ物
         # 大文字で始まる物の欄（FamilyMap.data = …）は、下の this の行が欄ごとに数える
         member = '' if m and m.group(1)[0].isupper() else r'\.\w+|'
+        if m and member and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.\w+|\[[^\]]*\])+(?:\+\+|--| (?:=|\?\?=|\|\|=|\+=|-=) )', text): hits.append(m.group(1))
         if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.(?:set|add|push|delete|clear|unshift|splice)\(|(?:' + member + r'\[[^\]]*\])+ (?:=|\?\?=|\|\|=|\+=) )|delete ' + m.group(1) + r'\b', text): hits.append(m.group(1))
         m = re.match(r"    ([A-Za-z_]\w*): (?:null|\[\]|\{\}|\{ \w+: new|new \w+\(|\(\(\) =>|false|true|''|0)", code)
         if m: hits.append(m.group(1))
         hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+|\[[^\]]*\])*(?: (?:=|\?\?=|\|\|=|\+=|-=) |\+\+|--)', code)]
         hits += [v for v in re.findall(r'(?<![\w$])(?!this\b)[\w$]+\.(_\w+) (?:=|\?\?=|\|\|=|\+=) ', code)]
+        m = re.match(r'\s+(?:static )?(#\w+)(?: ?=|;)', code)   # class の中だけの欄
+        if m: hits.append(m.group(1))
+        # 画面の要素に、要素の持たない欄を足して覚えさせる
+        hits += [f'{o}.{v}' for o, v in re.findall(r'(?<![\w$.])(form|el|modal|box|card|btn|button|select|toast|panel|container|frame)\.([a-z]\w*) (?:=|\?\?=|\|\|=|\+=) ', code) if v not in DOM]
         for v in hits: states.setdefault(v, n)
         for w in re.findall(r'\b(?:local|session)Storage\b', code): h = ('store', f'{p} {w}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
-        for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset\.\w+|textContent|innerText|innerHTML)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
+        for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset\.\w+|textContent|innerText|innerHTML|hidden|children\.length)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
     for v, n in states.items(): found[('state', f'{p} {v}')] = 1; where[('state', f'{p} {v}')] = f'{p}:{n}'
 # 見た目: 1つの選択子は、同じ条件の中では1か所にだけ書く
 css = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group().count('\n'), open('style.css', encoding='utf-8').read(), flags=re.S); rules = []; stack = ['']; start = 0
@@ -141,7 +147,7 @@ def sums(t):
 # これまでの台帳のどの版よりも、種類ごとの数を増やせない（1つ減らして1つ足した入れ替えは、差分に出る）
 if git('rev-parse', '--is-shallow-repository').stdout.strip() == 'true' and git('rev-parse', '-q', '--verify', 'HEAD~1').returncode:
     print('NG   ssot-structure: 1つ前のコミットも取り出していないので、台帳が増えていないことを確かめられない（CI では fetch-depth: 0 で取り出せ）'); sys.exit(1)
-low = {}
+low = {}; shallow = '。浅い写しなので、比べた台帳は手元にある版だけ（全部の版とは CI が比べる。手元で比べるなら git fetch --unshallow）' if git('rev-parse', '--is-shallow-repository').stdout.strip() == 'true' else ''
 for h in git('log', '--format=%H', '--', TABLE).stdout.split():
     past = git('show', f'{h}:{TABLE}')
     if past.returncode == 0:

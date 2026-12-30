@@ -12,6 +12,8 @@ function uiText(key, values = {}) {
     return Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), window.T?.[key] || key);
 }
 
+/** 値の無い欄の書き方。どの画面もこれを使う: unknown は「分かっていない」、empty は「書かれていない・値が出ない」 */
+const NONE = { unknown: '?', empty: '—' };
 /** 遺伝の名前 {ja, en} のうち、画面の言語で読むほう（日本語の画面は日本語、ほかは英語）。どちらを読むかは、ここだけで決める */
 const localName = (name, lang = LANG) => name?.[lang === 'ja' ? 'ja' : 'en'] || '';
 
@@ -21,17 +23,19 @@ const locusLabel = (locus, lang = LANG) => localName(LOCI_MASTER[locus]?.name, l
 /** 羽色の名前（COLOR_LABELS。genetics.php の labels() が作ったもの。英語は ALBS 名つき） */
 const keyToLabel = key => key ? COLOR_LABELS[key] || key : '';
 
-/** 遺伝子型の入力欄（登録画面・家系図の共通）: 座位ごとの名前と、その性別で選べる値。性別不明では、伴性の座位は選べない（オスとメスで書き方が違う）。
- *  attributes(座位) はその画面の select の属性、empty は選んでいないときの言葉 */
-function genotypeFields(sex, attributes, empty) {
-    return Object.entries(GENOTYPE_OPTIONS).map(([locus, sets]) => `<div class="form-group"><label class="form-label">${locusLabel(locus)}</label><select ${attributes(locus)}>${[['', empty], ...(sets.options || sets[sex] || [])].map(([val, label]) => `<option value="${val}">${label}</option>`).join('')}</select></div>`).join('');
+/** 遺伝子型の入力欄（登録画面・家系図の共通）を、index.php が描いたひな形（性別ごと）から作る。settings(座位) は、その画面の欄の名前など */
+const genotypeTemplate = sex => document.getElementById(`genotypeFields-${sex}`).content;
+function genotypeFields(container, sex, settings) {
+    const copy = genotypeTemplate(sex).cloneNode(true);
+    GenoData.loci().forEach(locus => Object.assign(copy.querySelector(`[data-locus="${locus}"]`), settings(locus)));
+    container.replaceChildren(copy);
 }
 
 /** 座位の欄に値を入れる。いまの性別の選択肢に無い記録の値（性別不明の個体の、伴性の座位）は、選択肢に足して見せる */
 function setGenotype(el, locus, v) {
     if (v && !hasOption(el, v)) {
-        const found = Object.values(GENOTYPE_OPTIONS[locus]).flat().find(([key]) => key === v);
-        el.add(new Option(found ? found[1] : v, v));
+        const known = GenoData.sexes().map(sex => genotypeTemplate(sex).querySelector(`[data-locus="${locus}"] option[value="${CSS.escape(v)}"]`)).find(Boolean);
+        el.add(known?.cloneNode(true) || new Option(v, v));
     }
     el.value = v;
 }
@@ -67,6 +71,9 @@ const GenoData = {
     /** 性別の記号（分からなければ空） */
     sexMark(sex) { return this.isSexed(sex) ? this.data().sexMarks[sex] : ''; },
     otherSex(sex) { return this.sexes().find(s => s !== sex); },
+    /** 子の並びの番号 ↔ 家系図の位置の名前。子の位置でなければ番号は null */
+    childPlace(i) { return this.data().childPlace + i; },
+    childIndex(place) { const head = this.data().childPlace, i = String(place ?? '').startsWith(head) ? place.slice(head.length) : ''; return /^\d+$/.test(i) ? Number(i) : null; },
     /** 親や祖先の欄（位置の名前）に入る個体の性別。子の位置は決まらないので undefined */
     sexAt(place) { return this.data().placeSex[place.split('_').pop()]; },
     /** その性別の個体が入る親の欄（sire・dam）。性別が分からなければ undefined */
@@ -81,16 +88,13 @@ const GenoData = {
     health() {
         return this.data().health;
     },
+    /** 組ませない重さ（いちばん重いもの） */
+    barred() { return this.health().severities.slice(-1)[0]; },
 
     /** 近交係数（0〜1）の、% での書き方。どの画面もこれを使う */
     percentF(f) {
         return (100 * (f || 0)).toFixed(2);
     },
-
-    /** 遺伝子型のアレルの一覧（正規の並び）。未知の表記は null */
-    alleles(locusKey, genotype) {
-        return this.data().loci[locusKey]?.genotypes[genotype]?.alleles || null;
-    }
 };
 
 /** 狭い画面か。境目の幅は style.css だけが持つ（狭いときの書式が --narrow を立てる） */
@@ -109,7 +113,9 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** infer.php に聞いて答えの JSON を返す。つながらない・サーバーの計算の上限を過ぎても返らない・JSON でないときは例外 */
+/** サーバーが断った・失敗したことを表す例外。why は理由の符号。番号が 400 台なら、送った内容を断っている（refused） */
+const refusal = (response, why) => Object.assign(new Error(why || `HTTP ${response.status}`), { refused: String(response.status).startsWith('4') });
+/** infer.php に聞いて答えの JSON を返す。つながらない・サーバーの計算の上限を過ぎても返らない・JSON でない・サーバーが断ったときは例外（呼ぶ側は、答えの良し悪しを見なくてよい） */
 const timedOut = () => Object.assign(new Error('no answer in time'), { name: 'TimeoutError' });   // 理由つきの中断を知らないブラウザは、AbortError を投げる
 async function askServer(body, wait = (CALC_SECONDS + 10) * 1000) {   // 10 秒: 届くまでと、混んでいるサーバーの順番待ち
     // 途中で切れた絵文字など（対にならないサロゲート）は PHP が JSON として読めず、1羽のために全羽の問い合わせが失敗する。置き換えて送る
@@ -121,16 +127,16 @@ async function askServer(body, wait = (CALC_SECONDS + 10) * 1000) {   // 10 秒:
         catch (e) { if (stop.signal.aborted) throw timedOut(); e.unreachable = true; throw e; }
         try {
             const answer = await response.json();
-            if (answer?.error === 'page_outdated') throw new Error(answer.error);   // 開いたあとに、サーバーのアプリが新しくなった
+            if (!answer?.success) throw refusal(response, answer?.error);
             return answer;
         } catch (e) { throw stop.signal.aborted ? timedOut() : e; }
     } finally { clearTimeout(timer); }
 }
 
-/** 問い合わせの失敗を画面の言葉にする。計算が打ち切られた・時間内に返らない・サーバーが失敗を返したのは、つながらないのとは別の理由 */
+/** 問い合わせの失敗を画面の言葉にする。理由の符号と同じ名前の文（calc_too_long・page_outdated）があれば、それ。無ければ、つながらない・送った内容を断られた・途中で失敗した、の3つ */
 function askFailure(e) {
-    const T = window.T || {};
-    return e?.name === 'TimeoutError' || e?.message === 'calc_too_long' ? T.calc_too_long : e?.message === 'page_outdated' ? T.page_outdated : e?.unreachable ? T.server_unreachable : T.server_failed;
+    const why = e?.name === 'TimeoutError' ? 'calc_too_long' : String(e?.message || '');
+    return (/^[a-z]+(_[a-z]+)+$/.test(why) && window.T?.[why]) || uiText(e?.unreachable ? 'server_unreachable' : e?.refused ? 'server_refused' : 'calc_failed');
 }
 
 /**
@@ -302,7 +308,7 @@ function saveFile(blob, parts, extension) {
 
 /** 眼の色の欄（data-eye-of = 羽色の欄の名前）に、いま選んである羽色の眼の色を出す。眼の色は羽色から決まるので、選ばせない・記録しない */
 function showEyes() {
-    document.querySelectorAll('output[data-eye-of]').forEach(out => { const eye = GenoData.colour(out.closest('form').elements[out.dataset.eyeOf].value)?.eye; out.textContent = eye ? uiText('eye_' + eye) : '—'; });
+    document.querySelectorAll('output[data-eye-of]').forEach(out => { const eye = GenoData.colour(out.closest('form').elements[out.dataset.eyeOf].value)?.eye; out.textContent = eye ? uiText('eye_' + eye) : NONE.empty; });
 }
 
 /** 登録が1羽も無いときに、登録の画面へ進むボタン */
@@ -322,7 +328,7 @@ function nameKey(value) {
  */
 function openDialog(message, cls, bodyHtml, buttonsHtml, cancelled, setup) {
     return new Promise((resolve) => {
-        document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.());
+        dismissQuestions();
         const opener = document.activeElement, openerKey = focusKey(opener);
         const overlay = document.createElement('div');
         overlay.className = 'custom-confirm-overlay';
@@ -372,8 +378,9 @@ function customConfirm(message) {
 
 /**
  * 長い計算を待つ間、砂時計の窓を出す（すぐ終わる計算では出さない）。経過した秒を見せ、キャンセル・Esc・「戻る」でやめられる。
- * 結果は job の答え。やめたら Error('cancelled')。サーバーの計算は止まらないが、答えは使わない
+ * 結果は job の答え。やめたら CalcStopped。サーバーの計算は止まらないが、答えは使わない
  */
+class CalcStopped extends Error {}
 async function withHourglass(job) {
     const since = performance.now(), seconds = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'unit', unit: 'second', unitDisplay: 'long' });
     let close = null, clock = 0, wait = 0;
@@ -388,7 +395,7 @@ async function withHourglass(job) {
                 overlay.addEventListener('click', e => { if (e.target === overlay) e.stopImmediatePropagation(); }, true);
                 // 押しっぱなしの Enter がキャンセルに当たらないよう、フォーカスは窓そのものに置く
                 return Object.assign(overlay.firstElementChild, { tabIndex: -1 });
-            }).then(how => { if (how === 'cancelled') stop(new Error(how)); });
+            }).then(how => { if (how === 'cancelled') stop(new CalcStopped()); });
         }, 300);
     });
     try { return await Promise.race([job, cancel]); }
@@ -438,9 +445,9 @@ function customSelect(message, options, removable = false) {
             none.setAttribute('role', 'status'); list.after(none);
             search.placeholder = T.search_placeholder; search.setAttribute('aria-label', T.search_placeholder);
             search.addEventListener('input', () => {
-                const q = nameKey(search.value);
-                [...list.children].forEach((row, i) => { row.hidden = !!q && !nameKey(options[i].label || options[i]).includes(q); });
-                none.hidden = [...list.children].some(row => !row.hidden);
+                const q = nameKey(search.value), fits = options.map(o => nameKey(o.label || o).includes(q));
+                [...list.children].forEach((row, i) => { row.hidden = !fits[i]; });
+                none.hidden = fits.includes(true);
             });
             return search;
         }
@@ -508,12 +515,15 @@ function fieldValue(id) { return document.getElementById(id)?.value || ''; }
 function chosenRadio(name) { return document.querySelector(`input[name="${name}"]:checked`)?.value || ''; }
 /** 欄の並び { 名前: 値 } */
 function fieldValues(entries) { return Object.fromEntries(entries.map(([name, el]) => [name, el.value])); }
-/** 羽色を選ぶ欄の選択肢: 正本の全色を、色の分類ごとに並べる（登録の画面も家系図の入力も、同じ一覧） */
-const colourOptions = () => Object.entries(COLOR_GROUPED).map(([category, keys]) =>
-    `<optgroup label="${escapeHtml(CATEGORY_LABELS[category] || category)}">${keys.map(key => `<option value="${escapeHtml(key)}">${escapeHtml(keyToLabel(key))}</option>`).join('')}</optgroup>`).join('');
+/** 登録から作る選択肢 [値, 文字] を欄に入れる。index.php が書いた先頭の1行（値が空の「選択してください」など）は残す */
+function fillOptions(el, items) { el.replaceChildren(...el.querySelectorAll('option[value=""]'), ...items.map(([value, text]) => new Option(text, value))); }
 /** その値を選べる欄か */
 function hasOption(el, value) { return [...el.options].some(o => o.value === value); }
 /** 画面・窓が開いているか。開いている画面（タブ）と、開いている窓（開いた順ではなく、ページの並び） */
 function isOpen(el) { return !!el && el.classList.contains('active'); }
 function openTab() { return [...document.querySelectorAll('.tab-content')].find(isOpen); }
+/** 開いている確認の窓の中身（無ければ null） */
+function asking() { return document.querySelector('.custom-confirm-modal'); }
+/** 確認の窓を、答えずに閉じる（取り消しと同じ） */
+function dismissQuestions() { document.querySelectorAll('.custom-confirm-overlay').forEach(o => o.dismiss?.()); }
 function openModals() { return [...document.querySelectorAll('.modal')].filter(isOpen); }

@@ -29,12 +29,11 @@ $calc = new GeneticsCalculator();
 foreach ($req['crosses'] ?? [] as $id => $input) {
     $r = $calc->calculateOffspring($input + ['no_filter' => 1]);
     $out['crosses'][$id] = [
-        'error' => $r['error'] ?? null,
         'errors' => array_column($r['errors'] ?? [], 'code'),
         'assumptions' => array_column($r['assumptions'] ?? [], 'code'),
         'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
         'phenotype' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
-        'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . $p['phenotype_en'], $p['probability']], $r['phenotype'] ?? []),
+        'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . preg_replace('/ \(ALBS: .*\)$/', '', $p['name']['en']), $p['probability']], $r['phenotype'] ?? []),
     ];
 }
 // 既定の経路で一覧に載った遺伝子型と、省く基準（画面と同じ計算。省くかどうかの判定を照合するため）
@@ -75,8 +74,8 @@ foreach ($req['families'] ?? [] as $id => $f) {
     $r = (new FamilyEstimatorV3())->estimate($f['map'], $f['target']);
     foreach ($r['loci'] as $l) {
         if ($l['locusKey'] === $f['locus']) {
-            $out['families'][$id] = ['candidates' => array_column($l['candidates'], 'probability', 'genotype'), 'inconsistent' => !empty($l['inconsistent']),
-                'jointTop' => $r['confidence']['jointTop'] ?? null, 'allLoci' => $r['confidence']['allLoci'] ?? null, 'tops' => array_column($r['loci'], 'topProbability', 'locusKey')];
+            $out['families'][$id] = ['candidates' => array_column($l['candidates'], 'exactPercent', 'genotype'), 'inconsistent' => !empty($l['inconsistent']),
+                'jointTop' => $r['confidence']['jointTop'] ?? null, 'allLoci' => $r['confidence']['allLoci'] ?? null, 'tops' => array_column($r['loci'], 'topPercent', 'locusKey')];
         }
     }
 }

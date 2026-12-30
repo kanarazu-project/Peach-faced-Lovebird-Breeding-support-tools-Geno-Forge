@@ -92,8 +92,8 @@ def record(i):
 def family_case():   # 家系図の推定（infer.php）: 位置・記録の型・対象が壊れていても、答えるか断る
     birds = []
     for pos in rng.sample(['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'], rng.randint(0, 4)) + rng.choice([[], ['offspring_0'], ['offspring_0', 'offspring_1'], ['x', None, 5]]):
-        birds.append(rng.choice([{'position': pos, 'sex': rng.choice(['male', 'female', 'x']), 'phenotype': {'baseColor': rng.choice(V['colours'] + GARB)}}] * 3
-                     + [{'position': pos, 'sex': 'male', 'genotype': {rng.choice(list(V['loci'])): rng.choice(GARB + ['++'])}}, {'position': pos, 'genotype': rng.choice(JUNK), 'phenotype': rng.choice(JUNK)}, 'x', None, 5]))
+        birds.append(rng.choice([{'position': pos, 'sex': rng.choice(['male', 'female', 'x']), 'observed': {'baseColor': rng.choice(V['colours'] + GARB)}}] * 3
+                     + [{'position': pos, 'sex': 'male', 'genotype': {rng.choice(list(V['loci'])): rng.choice(GARB + ['++'])}}, {'position': pos, 'genotype': rng.choice(JUNK), 'observed': rng.choice(JUNK)}, 'x', None, 5]))
     return {'action': 'infer', 'target': rng.choice(['sire', 'dam', 'offspring_0', 'sire_sire', 'x', None, ['a']]), 'birds': rng.choice([birds, birds, birds, birds, 'x', None])}
 def ask_case():
     if rng.random() < 0.15: return family_case()
@@ -137,6 +137,7 @@ for i in range(2 * N):
         if st == 400: st = 200
         if not ok: probs = probs + ['JSON でない答え']
         elif json.loads(body)['success'] is False and any(w in str(json.loads(body).get('error')) for w in ('must be of type', 'Undefined', 'Unsupported', 'undefined', 'null given')): probs = probs + ['計算の途中の例外: ' + str(json.loads(body)['error'])[:140]]
+    if p['action'] == 'calculate_csv' and st == 400 and body.strip() and not body.startswith('\ufeff'): st = 200   # 計算できない入力は、理由だけを返す（CSV のファイルにしない）
     if st != 200 or probs or srvp:
         msg = (srvp[0].split('PHP ')[1] if srvp else '')
         import re as _re
@@ -152,7 +153,7 @@ BASE="http://127.0.0.1:$port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/s
 broken="$work/broken"; mkdir "$broken"; cp "$root/infer.php" "$root/version.php" "$broken/"
 printf '%s\n' '<?php final class BreedingPlan { public function __construct() { throw new RuntimeException("secret-detail limit=" . ini_get("max_execution_time")); } }' > "$broken/genetics.php"
 bport="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
-php -d max_execution_time=0 -S "127.0.0.1:$bport" -t "$broken" >"$work/broken.log" 2>&1 & bpid=$!
+php -d memory_limit=128M -d max_execution_time=0 -S "127.0.0.1:$bport" -t "$broken" >"$work/broken.log" 2>&1 & bpid=$!
 trap 'kill "$pid" "$bpid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
 for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$bport/none" && break; sleep 0.1; done
 answer="$(curl -s -w ' %{http_code}' -H 'Content-Type: application/json' -d '{"action":"plan"}' "http://127.0.0.1:$bport/infer.php")"
@@ -431,7 +432,7 @@ const tools = () => {
   window.customConfirm = async m => { asked.push(m.slice(0, 60)); return answer.yes; }; window.customPrompt = async () => answer.name;
   window.customSelect = async (title, items, removable) => { const at = items.findIndex(i => i.label.startsWith(answer.pick)); if (at < 0) return null; return answer.remove ? (answer.remove = false, { remove: at }) : at; };
   window.set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  const text = v => v || '', brief = b => ({ name: b.name, sex: b.sex, colour: text(b.phenotype?.baseColor), genotype: JSON.stringify(Object.entries(b.genotype || {}).sort()) });
+  const text = v => v || '', brief = b => ({ name: b.name, sex: b.sex, colour: text(b.observed?.baseColor), genotype: JSON.stringify(Object.entries(b.genotype || {}).sort()) });
   window.show = () => ({ mode: BirdDB.getMode(), birds: BirdDB.getAllBirds().map(b => ({ id: b.id, name: b.name, code: b.code, sex: b.sex, birthDate: text(b.birthDate), lineage: text(b.lineage), notes: text(b.notes), inbreedingGen: b.inbreedingGen || 0,
       status: text(b.status), colour: text(b.observed?.baseColor), genotype: JSON.stringify(Object.entries(b.genotype || {}).sort()), sire: b.sire?.name || '', dam: b.dam?.name || '' })),
     map: Object.fromEntries(Object.entries(FamilyMap.data).filter(([, b]) => b && b.sex).map(([k, b]) => [k, { ...brief(b), id: b.dbId || null, edited: !!b.editedHere }])),
@@ -441,14 +442,14 @@ const tools = () => {
 const KEPT = {
   genoforge_mode: /^$/, genoforge_build: /^$/, familyMaps: /^\[\]\.(name|savedAt|window|targetPosition|familyMode|SLOT)$/,
   genoforge_family_work: /^\.(user|demo)\.(version|targetPosition|familyMode|demoFamily|window|opened|twins\[\]|data\.(name|savedAt|SLOT))$/,
-  genoforge_birds_user: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.ids\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
+  genoforge_birds_user: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.families\.[^.]+\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
-const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|colourName|inbreedingGen|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|phenotype|inbreedingGen|editedHere|position|observed\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
 // 遺伝子型の欄は、正本の座位・組の名前だけ（words は正本の表）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
-  const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
+  const genotype = `genotype\\.(?:${loci}|(?:${words.unknown}|unseen_loci)\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
   const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
   const walk = (v, path, key) => { if (v === null || v === undefined) return; if (Array.isArray(v)) { v.forEach(x => walk(x, path + '[]', key)); return; }
     if (typeof v === 'object') { const full = v.dbId && Object.keys(v).length > 1 || v.sex && /^genoforge_family|^familyMaps/.test(key); if (full && /familyMaps|family_work/.test(key)) { out.full = (out.full || []).concat([[key, v]]); const inner = (x, p) => { if (x === null || x === undefined) return; if (Array.isArray(x)) return x.forEach(y => inner(y, p + '[]')); if (typeof x === 'object') return Object.entries(x).forEach(([k, y]) => inner(y, p ? p + '.' + k : k)); if (!new RegExp(MAP_BIRD.source.replace('GENOTYPE', () => genotype)).test(p)) out.add(key + path + '.' + p); }; inner(v, ''); return; } Object.entries(v).forEach(([k, x]) => walk(x, path + '.' + k, key)); return; }
@@ -527,7 +528,10 @@ const run = async (browser, seed) => {
   };
   const drop = async (win, id) => { log.push(`${win.n}:消す ${book.get(id).name}`); await win.w.evaluate(id => BirdDB.deleteBird(id), id); last.set(id, face(book.get(id))); left.set(id, book.get(id)); hold(id); book.delete(id); };
   const place = async win => { const p = pick(PLACES), sex = p.endsWith('sire') ? 'male' : 'female', can = live().filter(id => book.get(id).sex === sex && !Object.values(win.map).some(x => x.id === id)); if (!can.length) return;
-    const id = pick(can); log.push(`${win.n}:家系図の ${p} に ${book.get(id).name}`); await win.w.evaluate(async ([p, name]) => { answer.pick = name + ' ('; await FamilyMap.loadFromDB(p); }, [p, book.get(id).name]); win.map[p] = { id }; };
+    const id = pick(can); log.push(`${win.n}:家系図の ${p} に ${book.get(id).name}`); 
+    // 事実モードでは、どの組も（確かめたうえで）入る。計画モードでは、近い組を断ってよい: 断るなら、理由を言い、図は前のまま（家系図の照合が見る）
+    const fact = chance(0.5), r = await win.w.evaluate(async ([p, name, fact]) => { if (FamilyMap.isFact !== fact) FamilyMap.toggleFamilyMode(); answer.pick = name + ' ('; document.getElementById('toasts')?.replaceChildren(); await FamilyMap.loadFromDB(p); return { at: FamilyMap.data[p]?.name || '', said: document.getElementById('toasts')?.textContent || '' }; }, [p, book.get(id).name, fact]);
+    if (r.at === book.get(id).name) win.map[p] = { id }; else if (fact || !['sire', 'dam'].includes(p) || !r.said) errs.push(`${fact ? '事実' : '計画'}モードで、${p} に ${book.get(id).name} が入らない: ${r.said}`); else log.push('断られた: ' + r.said.slice(-80)); };
   const retouch = async win => { const at = Object.keys(win.map).filter(p => win.map[p].edited || fits(win.map[p].id, p)); if (!at.length) return; const p = pick(at), name = `図の名${++count}`, before = want(win.map[p], p);
     log.push(`${win.n}:家系図の中で ${p} を ${name} に`); const ok = await win.w.evaluate(async ([p, name]) => { await FamilyMap.openInputModal(p); const f = document.querySelector('#birdInputModal form'); set(f.elements.bird_name, name); await FamilyMap.saveBirdInput({ preventDefault() {}, target: f }); const now = FamilyMap.data[p].name === name; if (!now) FamilyMap.closeInputModal(); return now; }, [p, name]);
     if (ok) { const g = (await win.w.evaluate(() => show())).map[p]; win.map[p] = { id: win.map[p].id, edited: { ...before, name, genotype: g.genotype } }; if (g.colour !== before.colour) errs.push(`名前だけ直したのに、${p} の羽色が変わった`); } };
@@ -593,7 +597,7 @@ JS
     echo "NG   ui-fuzz: UI_FUZZ_SEEDS（$seeds）・UI_FUZZ_STEPS（$steps）が既定（種 4 つ・操作 60 回）より浅い。浅くする指定はできない"; rc=1
   else
     kport="$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")"
-    PHP_CLI_SERVER_WORKERS=2 php -S "127.0.0.1:$kport" -t "$root" >"$work/kin.log" 2>&1 & kpid=$!
+    PHP_CLI_SERVER_WORKERS=2 php -d memory_limit=128M -S "127.0.0.1:$kport" -t "$root" >"$work/kin.log" 2>&1 & kpid=$!
     trap 'pkill -P "$kpid" 2>/dev/null; kill "$pid" "$bpid" "$epid" "$kpid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
     for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$kport/genodata.js" && break; sleep 0.1; done
     BASE="http://127.0.0.1:$port" SEEDS="$seeds" STEPS="$steps" node - < "$work/ui.js" > "$work/ui.out" 2>&1 & upid=$!

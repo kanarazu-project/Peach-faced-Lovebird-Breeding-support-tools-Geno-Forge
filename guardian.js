@@ -22,11 +22,13 @@ const HealthGuardian = {
 
     // v7.0: 翻訳対応サマリー
     _generateSummary(canBreed, riskLevel, blocks, warnings) {
-        const { icon, label } = this.getRiskStyle(riskLevel), first = !canBreed ? blocks[0] : riskLevel === 'high' ? warnings.find(w => w.severity === 'high') : null;
+        const { icon, label } = this.getRiskStyle(riskLevel), first = !canBreed ? blocks[0] : warnings.find(w => w.severity === 'high');
         return `${icon} ${riskLevel === 'safe' ? uiText('summary_safe') : label}${first ? `: ${first.message}` : ''}`;
     },
 
-    getRiskStyle(level) { return this.RISK_LEVELS[level]; }
+    getRiskStyle(level) { return this.RISK_LEVELS[level]; },
+    /** 組ませない重さ（いちばん重いもの）の見た目 */
+    barredStyle() { return this.getRiskStyle(GenoData.barred()); }
 };
 
 // グローバル公開
@@ -45,9 +47,8 @@ const PairJudge = {
      */
     async ask(sire, dam, plan = true, around = []) {
         const answer = await askServer(JSON.stringify(this.request(sire, dam, plan, around)));
-        if (!answer || !answer.success) throw new Error(answer?.error || 'pair');
-        return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, validation: this._validation(answer.validation), health: this.healthText(answer.health),
-            ifUnknown: (answer.ifUnknown || []).map(x => ({ ...x, ...this._text(x) })) };
+        return { f: answer.f, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded, sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, unsure: answer.unsure, validation: this._validation(answer.validation), health: this.healthText(answer.health),
+            ifUnknown: answer.ifUnknown || [] };
     },
 
     /** 近交係数が拠っている仮定の断り [{id, text}]。組の評価を出すどの画面も、これを出す（以前は画面ごとに書いていて、配合結果は親が不明でも黙っていた） */
@@ -61,7 +62,7 @@ const PairJudge = {
 
     /** 「不明」の座位しだいで当てはまる注意の文。無ければ空 */
     unsureText({ ifUnknown }) {
-        return ifUnknown.length ? `❓ ${uiText('health_if_unknown')}: ${ifUnknown.map(x => x.message).join(' / ')}` : '';
+        return ifUnknown.length ? `❓ ${uiText('health_if_unknown')}: ${ifUnknown.map(x => this._text(x).message).join(' / ')}` : '';
     },
 
     request(sire, dam, plan, around = []) {
@@ -82,10 +83,10 @@ const PairJudge = {
         return { action: 'pair', plan, sire: record(sire), dam: record(dam), birds: [...found.values()].map(b => ({ ...record(b), pedigree: pedigree(b) || {} })) };
     },
 
-    /** 可否の符号 → { allowed, type, reason?, warning? } */
-    _validation({ allowed, type, rule }) {
-        const text = rule && uiText('bv_' + rule);
-        return { allowed, type: type || undefined, ...(allowed ? (text ? { warning: '⚠️ ' + text } : {}) : { reason: text }) };
+    /** 可否の符号と近さの段階（kin） → { allowed, type, reason?, warning? } */
+    _validation({ stop, type, rule, kin }) {
+        const text = rule && uiText('bv_' + rule, { kin: kin && uiText('kin_' + kin) });
+        return { stop, type, ...(stop ? { reason: text } : text ? { warning: '⚠️ ' + text } : {}) };
     },
 
     /** 健康の評価の符号 → 項目ごとの文 { message, detail, action } と、総合の見出し */
@@ -99,10 +100,13 @@ const PairJudge = {
     /** 続けがけの系統の名前（INO・パリッド・ファロー） */
     lineageName(key) { return localName(GenoData.health().lineages[key].name); },
 
+    /** 続けがけの上限を越えたときの重さの名前（札と同じ） */
+    overLabel(key) { return HealthGuardian.getRiskStyle(GenoData.health().lineages[key].over).label; },
+
     /** 規則の符号 → 文。どの規則も、辞書の〈符号（と座位）〉_message・_detail・_action を引く。規則を足したら、辞書にその3つを足す（doc-check が確かめる） */
     _text(x) {
         const lineage = x.lineage && this.lineageName(x.lineage), key = x.rule + (x.locus ? `_${x.locus}` : '') + '_';
-        const values = { ...x, f: GenoData.percentF(x.f), lineage, type: x.colour ? keyToLabel(x.colour) : lineage };
+        const values = { ...x, f: GenoData.percentF(x.f), lineage, risk: x.lineage && this.overLabel(x.lineage), type: x.colour ? keyToLabel(x.colour) : lineage };
         // 色名だけを書くと、色違いの INO（ルチノーの代わりのクリーミノ）なら良いと読める
         return { message: uiText(key + 'message', values), detail: uiText(key + 'detail', values), action: uiText(key + 'action', values) + (x.colour ? ' — ' + uiText('ino_same_lineage', values) : '') };
     }

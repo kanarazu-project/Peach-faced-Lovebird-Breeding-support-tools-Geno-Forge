@@ -29,7 +29,7 @@ error_reporting(E_ALL);
 require_once 'genetics.php';
 require_once 'lang.php';
 
-// 計算の条件の持ち主は、ページの URL（$_GET。フォームも CSV も GET で送る）。Cookie は言語だけに使う。
+// 計算の条件の持ち主は、ページの URL（asked。フォームも CSV も GET で送る）。Cookie は言語だけに使う。
 // URL・フォームの項目は、どれも1つの値（文字列）として受け取る。`target[]=x` のような配列が来たら空の値として扱う
 // （そのまま使うと型の誤りで PHP が止まっていた。空なら、ふだんの入力の誤りとして表示される）
 foreach (['_GET', '_COOKIE'] as $__src) {
@@ -40,6 +40,13 @@ unset($__src, $__k, $__v);
 /** 座位の、画面の言語での名前 */
 function locusName(string $locus): string {
     return AgapornisLoci::nameIn(AgapornisLoci::LOCI[$locus]['name'], getLang());
+}
+
+/** 画面の条件（URL）。羽色は、旧称や画面の名前で書いてあってもキーにそろえて、計算・欄・見出しのどれもが同じ値を読む */
+function asked(): array {
+    static $in = null;
+    if ($in === null) foreach ($in = $_GET as $k => $v) if (is_string($v) && preg_match('/(^|_)baseColor$|^target$/', (string)$k)) $in[$k] = AgapornisLoci::colorKeyFromName($v);
+    return $in;
 }
 
 $lang = getLang();
@@ -62,9 +69,6 @@ if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() 
 }
 
 /**
- * 遺伝子型の入力値（URL・フォーム）を読む。未入力は野生型、並び順違い・旧表記は正規形にそろえる（SSOT: genetics.php）
- */
-/**
  * 交配計算・家系推定の通知（エラー・読み替え・前提）を、今の言語の文にする
  * @param array $item ['code' => ..., 'parent' => 'f'|'m', 'locus' => ..., 'value' => ..., ...]
  * @param string $who 親の話でないとき（育成計画・推定）の、入力の欄の呼び名
@@ -75,7 +79,7 @@ function calcMessage(array $item, string $lang, string $who = ''): string {
         '{locus}' => isset($item['locus']) ? locusName($item['locus']) : '',
         '{value}' => (string)($item['value'] ?? ''),
         '{to}' => (string)($item['to'] ?? ''),
-        '{loci}' => implode(' – ', array_map('locusName', $item['loci'] ?? [])),
+        '{loci}' => implode(isset($item['group']) ? '–' : ', ', array_map('locusName', $item['loci'] ?? [])),
         '{n}' => (string)($item['arrangements'] ?? ''),
     ];
     // 濃さ欄が羽色と合わない: 欄の選択肢と同じ言葉で出す
@@ -102,28 +106,47 @@ function offspringNotes(array $row, string $lang): array {
     return $out;
 }
 
+/**
+ * 欄の値。計算・見出し・入力の欄の、どれもこれを使う。$first は、まだ計算を頼まれていない欄の初めの値:
+ * 計算を頼まれたのに書いていない欄は、空のまま正本へ渡し（正本が断る）、画面の欄も選んでいない姿にする
+ */
+function entered(string $action, string $field, string $first): string {
+    $value = asked()[$field] ?? ((asked()['action'] ?? '') === $action ? '' : $first);
+    return is_string($value) ? $value : '';
+}
+
+/** 選んである値が一覧に無いとき（書いていない・無い値）の、先頭の選択肢。これが無いと、ブラウザが一覧の1つめを選んだ姿で出す */
+function unlisted(bool $listed): string { return $listed ? '' : '<option value="" selected>' . t('select_placeholder') . '</option>'; }
+
+/** 直接入力の遺伝子型の欄の値。書いていない座位は、計算も欄も野生型と読む */
 function genotypeInput(string $field, string $locus, string $sex): string {
-    $value = $_GET[$field] ?? AgapornisLoci::wildGenotype($locus, $sex);
-    return AgapornisLoci::canonicalGenotype($locus, (string)$value);
+    $value = asked()[$field] ?? AgapornisLoci::wildGenotype($locus, $sex);
+    return is_string($value) ? AgapornisLoci::canonicalGenotype($locus, $value) : '';
 }
 
 /**
- * 遺伝子型の選択欄（選択肢と表記は AgapornisLoci::genotypeOptions() が正本）
+ * 遺伝子型の欄。座位ごとの名前と、その性別で選べる値（選択肢と表記は AgapornisLoci::genotypeOptions() が正本）。
+ * $prefix = 計算の入力の欄の名前の頭（URL の値を選んでおく）。空なら登録・家系図の欄のひな形: 「不明」から始まり、名前は写して使う画面が付ける。
+ * 性別不明では、伴性の座位は選べない（オスとメスで書き方が違う）
  */
-function renderGenotypeSelect(string $name, string $locus, string $sex): string {
-    $selected = genotypeInput($name, $locus, $sex);
-    $opt = AgapornisLoci::genotypeOptions()[$locus] ?? [];
-    $list = $opt[$sex] ?? ($opt['options'] ?? []);
-    $html = '<select name="' . htmlspecialchars($name) . '">';
-    foreach ($list as [$value, $label]) {
-        $html .= '<option value="' . htmlspecialchars($value) . '"' . ($selected === $value ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+function genotypeFields(string $sex, string $prefix = ''): string {
+    $html = '';
+    foreach (AgapornisLoci::genotypeOptions() as $locus => $sets) {
+        $selected = $prefix === '' ? '' : genotypeInput($prefix . $locus, $locus, $sex);
+        $html .= '<div class="form-group"><label class="form-label">' . htmlspecialchars(locusName($locus)) . '</label><select ' . ($prefix === '' ? 'data-locus="' . $locus . '" class="form-select"' : 'name="' . $prefix . $locus . '"') . '>';
+        $items = array_merge($prefix === '' ? [['', t('unknown')]] : [], $sets['options'] ?? $sets[$sex] ?? []);
+        $html .= unlisted(in_array($selected, array_column($items, 0), true));
+        foreach ($items as [$value, $label])
+            $html .= '<option value="' . htmlspecialchars($value) . '"' . ($selected === $value ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+        $html .= '</select></div>';
     }
-    return $html . '</select>';
+    return $html;
 }
 
 /** 性別の選択肢。性別を選ぶ欄は、どれもこれを使う */
-function sexOptions(string $selected = ''): string {
-    return implode('', array_map(fn($s) => '<option value="' . $s . '"' . ($s === $selected ? ' selected' : '') . '>' . AgapornisLoci::SEX_MARKS[$s] . ' ' . t($s) . '</option>', AgapornisLoci::SEXES));
+function sexOptions(?string $selected = null, bool $unknown = false): string {
+    return unlisted($selected === null || in_array($selected, AgapornisLoci::SEXES, true)) . implode('', array_map(fn($s) => '<option value="' . $s . '"' . ($s === $selected ? ' selected' : '') . '>' . AgapornisLoci::SEX_MARKS[$s] . ' ' . t($s) . '</option>', AgapornisLoci::SEXES))
+        . ($unknown ? '<option value="unknown">? ' . t('unknown') . '</option>' : '');
 }
 
 /** 羽色の選択肢（系列ごと）。羽色を選ぶ欄は、どれもこれを使う */
@@ -145,24 +168,23 @@ function calcNotice(string $id, string $title, string $kind, array $lines): stri
         . '<ul style="margin:0;padding-left:1.5rem;font-size:.9rem;"><li>' . implode('</li><li>', array_map('htmlspecialchars', $lines)) . '</li></ul></div>';
 }
 
-/**
- * 共通：表現型選択肢を生成
- * 全画面で統一された選択肢を使用
- * v6.7.4: 全ラベルをt()関数経由に変更
- */
 /** 計算を断った理由。配合・育成計画・推定のどの画面も、これで出す（理由が無ければ空） */
 function calcErrors(?array $result, string $lang, string $who = ''): string {
     return calcNotice('calc-errors', '⛔ ' . t('calc_err_title'), 'notice-error', array_map(fn($e) => calcMessage($e, $lang, $who), $result['errors'] ?? []));
 }
 
-function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true, string $selected = ''): string {
-    if ($field === 'baseColor') $options = colourOptions($isJa, $selected);
-    else {   // 濃さ: 選べる値は、正本の濃さの言葉（ダークの遺伝子型ごと）と、羽色から決める「自動」
-        $options = '';
-        foreach (['unknown' => 'dark_auto'] + array_map(fn($word) => 'dark_' . $word, array_combine($words = array_values(AgapornisLoci::genotypeData()['darknessByDark']), $words)) as $value => $label)
-            $options .= '<option value="' . $value . '"' . ($selected === $value ? ' selected' : '') . '>' . t($label) . '</option>';
-    }
-    return '<select name="' . $prefix . '_' . $field . '" class="form-select">' . $options . '</select>';
+/** 羽色の欄と、選んだ羽色の眼の色の欄。$darkness があれば、濃さの欄も添える（配合・推定・家系図の入力が使う）。
+ *  濃さで選べる値は、正本の濃さの言葉（ダークの遺伝子型ごと）と、羽色から決める「自動」 */
+function colourFields(string $prefix, bool $ja, string $colour, ?string $darkness): string {
+    $group = fn(string $label, string $field): string => '<div class="form-group"><label class="form-label">' . htmlspecialchars($label) . '</label>' . $field . '</div>';
+    $name = $prefix . '_baseColor';
+    $html = $group(t('base_color_observed'), '<select name="' . $name . '" class="form-select">' . ($darkness === null ? '<option value="">' . t('unknown') . '</option>' : unlisted(isset(AgapornisLoci::colours()[$colour]))) . colourOptions($ja, $colour) . '</select>')
+        . $group(t('eye_color'), '<output class="form-input" data-eye-of="' . $name . '"></output>');
+    if ($darkness === null) return $html;
+    $options = '';
+    foreach (['unknown' => 'dark_auto'] + array_map(fn($word) => 'dark_' . $word, array_combine($words = array_values(AgapornisLoci::genotypeData()['darknessByDark']), $words)) as $value => $label)
+        $options .= '<option value="' . $value . '"' . ($darkness === $value ? ' selected' : '') . '>' . t($label) . '</option>';
+    return $html . $group(locusName(AgapornisLoci::DARKNESS_LOCUS), '<select name="' . $prefix . '_darkness" class="form-select" data-darkness-of="' . $name . '">' . $options . '</select>');
 }
 
 /**
@@ -205,33 +227,39 @@ function renderNotation(string $lang): string {
 }
 
 $result = null;
-/** 見た目からの推定の入力。計算と入力の欄が同じ値を使う。羽色が無ければ空のまま（グリーンとみなさない） */
+/** 見た目からの推定の入力。計算と入力の欄が同じ値を使う。濃さは、書いていなければ「自動」（羽色から決める） */
 function estimateInput(): array
 {
-    return ['sex' => $_GET['sex'] ?? 'male', 'baseColor' => $_GET['est_baseColor'] ?? '', 'darkness' => $_GET['est_darkness'] ?? 'unknown'];
+    return ['sex' => entered('estimate', 'sex', AgapornisLoci::SEXES[0]), 'baseColor' => entered('estimate', 'est_baseColor', AgapornisLoci::wildColour()), 'darkness' => entered('', 'est_darkness', 'unknown')];
 }
 
-$action = $_GET['action'] ?? '';
+$action = asked()['action'] ?? '';
 $activeTab = ['calculate' => 'feasibility', 'calculate_csv' => 'feasibility', 'pathfind' => 'pathfinder', 'estimate' => 'estimator'][$action] ?? 'birddb';
 
 // どの計算の失敗も、同じ形（errors の符号）で画面に渡す
 try {
     if ($action === 'calculate') {
         // offspring_records: 結果の組ごとに「個体として登録」の下書きを作る
-        $result = (new GeneticsCalculator())->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest($_GET));
+        $result = (new GeneticsCalculator())->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest(asked()));
     } elseif ($action === 'calculate_csv') {
         // v7.3.15: 全件CSV出力（フィルタリングなし）。注記（見た目に出ない変異・見分けのつかない色）は、画面と同じ計算の行から採る
         $noted = [];
-        foreach ((new GeneticsCalculator())->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest($_GET))['phenotype'] ?? [] as $o) $noted[$o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja']] = $o;
-        $result = (new GeneticsCalculator())->calculateOffspring(['phenotype_only' => 1] + GeneticsCalculator::fromRequest($_GET));
+        foreach ((new GeneticsCalculator())->calculateOffspring(['offspring_records' => 1] + GeneticsCalculator::fromRequest(asked()))['phenotype'] ?? [] as $o) $noted[$o['sex'] . '|' . $o['colorKey'] . '|' . $o['name']['ja']] = $o;
+        $result = (new GeneticsCalculator())->calculateOffspring(['phenotype_only' => 1] + GeneticsCalculator::fromRequest(asked()));
     } elseif ($action === 'pathfind') {
-        $result = (new PathFinder())->findPath($_GET['target'] ?? '');
+        $result = (new PathFinder())->findPath(entered('pathfind', 'target', ''));
     } elseif ($action === 'estimate') {
         $result = (new GenotypeEstimator())->estimate(...array_values(estimateInput()));
     }
 } catch (Throwable $e) {
     error_log($action . ': ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+    http_response_code(500);
     $result = ['errors' => [['code' => 'failed']]];
+}
+if ($action === 'calculate_csv' && !empty($result['errors'])) {   // 計算できなかった理由を、CSV のファイルとして保存させない
+    if (http_response_code() !== 500) http_response_code(400);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit(implode("\n", array_map(fn($e) => calcMessage($e, $lang), $result['errors'])));
 }
 if ($action === 'calculate_csv') {
     // CSVヘッダー出力
@@ -251,11 +279,11 @@ if ($action === 'calculate_csv') {
     // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
     $percent = fn(float $p) => $p > 0 && $p < 0.01 ? sprintf('%.4g', $p) : number_format($p, 4);
     foreach ($offspring as $o) {
-        $prob = ($o['probability'] ?? 0) * 100; $at = $o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja'];
+        $prob = ($o['probability'] ?? 0) * 100; $at = $o['sex'] . '|' . $o['colorKey'] . '|' . $o['name']['ja'];
         $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
-            $o['phenotype_ja'],
-            AgapornisLoci::displayName((AgapornisLoci::colours()[$o['colorKey'] ?? ''] ?? []) + ['en' => $o['phenotype_en'] ?? ''], false),   // 画面と同じ名前（ALBS の区分名が違えば添える）
+            $o['name']['ja'],
+            $o['name']['en'],
             // 分母は画面と同じ2つ: 子全体と、同じ性別の子（オスとメスは半々なので2倍）
             $percent($prob),
             $percent(2 * $prob),
@@ -269,7 +297,7 @@ if ($action === 'calculate_csv') {
         $csvRow(['', '（省略した羽色の合計）', '(sum of the colours left out)', number_format($result['omitted']['phenotypeProbability'] * 100, 4), '', '', '', '']);
     }
     // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
-    foreach (array_merge($result['errors'] ?? [], $result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '', '']);
+    foreach (array_merge($result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '', '']);
     fclose($output);
     exit;
 }
@@ -311,10 +339,10 @@ if ($action === 'calculate_csv') {
         // fields: 書き出す欄の順 → 見出しの言葉（辞書のキー）。columns・sexes: 読める言葉 → 欄・性別。同じ言葉は、先に書いたもの（いまの言語）を優先
         $csvWords = ['fields' => ['name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birthDate' => 'birth_date', 'lineage' => 'lineage', 'colour' => 'reg_color', 'notes' => 'notes'],
             'columns' => ['id' => 'id', 'name' => 'name', 'code' => 'code', 'sex' => 'sex', 'birthDate' => 'birthDate', 'lineage' => 'lineage', 'baseColor' => 'colour', 'phenotype' => 'colour', 'eyeColor' => 'eyeColor', 'darkness' => 'darkness', 'notes' => 'notes'],
-            'sexes' => array_combine(AgapornisLoci::SEXES, AgapornisLoci::SEXES) + array_flip(AgapornisLoci::SEX_MARKS) + ['m' => 'male', 'f' => 'female']];
+            'sexes' => array_combine(AgapornisLoci::SEXES, AgapornisLoci::SEXES) + array_flip(AgapornisLoci::SEX_MARKS) + ['m' => 'male', 'f' => 'female', 'unknown' => 'unknown']];
         foreach ([$lang => $translations[$lang]] + $translations as $dict) {
             foreach ($csvWords['fields'] as $field => $key) $csvWords['columns'] += [$dict[$key] => $field];
-            foreach (AgapornisLoci::SEXES as $key) $csvWords['sexes'] += [$dict[$key] => $key];
+            foreach ([...AgapornisLoci::SEXES, 'unknown'] as $key) $csvWords['sexes'] += [$dict[$key] => $key];
         }
         $csvWords['sexes'] += ['雄' => 'male', '雌' => 'female'];   // 手で書いた表
         echo json_encode($csvWords);
@@ -331,7 +359,7 @@ if ($action === 'calculate_csv') {
         <header>
 <div class="lang-switch">
     <?php foreach (array_keys($translations) as $code): ?>
-    <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + $_GET)) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
+    <a href="?<?= htmlspecialchars(http_build_query(['lang' => $code] + asked(), '', '&')) ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= strtoupper($code) ?></a>
     <?php endforeach; ?>
 </div>
                         <span class="version-tag"><a href="https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:var(--blue13);font-size:.75rem;text-decoration:none;">Github</a><br><a href="readme.php?lang=<?= $lang ?>" target="_blank" style="display:inline-block;padding:.3rem 0;min-height:24px;color:var(--blue3);font-size:.7rem;text-decoration:none;">README</a></span>
@@ -342,11 +370,11 @@ if ($action === 'calculate_csv') {
         <!-- アプリ全体のモード切替（アカウント相当） -->
         <noscript><div class="warning-box" role="alert">⚠️ <?= htmlspecialchars(t('no_javascript')) ?></div></noscript>
         <div id="scriptMissing" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('script_missing')) ?> <button type="button" class="btn btn-small btn-outline" onclick="location.reload()">↻</button></div>
-        <div id="storageBlocked" class="warning-box" role="alert" hidden>⚠️ <?= htmlspecialchars(t('storage_blocked')) ?></div>
+        <div id="storageBlocked" class="warning-box" role="alert" hidden></div>
         <div id="globalModeSwitch" class="global-mode-switch">
             <span class="mode-label"><?= t('mode') ?>:</span>
-            <button id="modeBtnDemo" class="mode-btn" onclick="BirdDB.setMode('demo')">🎮 <?= t('demo_mode') ?></button>
-            <button id="modeBtnUser" class="mode-btn active" onclick="BirdDB.setMode('user')">👤 <?= t('user_mode') ?></button>
+            <button id="modeBtnDemo" class="mode-btn" data-mode="demo" onclick="BirdDB.setMode(this.dataset.mode)">🎮 <?= t('demo_mode') ?></button>
+            <button id="modeBtnUser" class="mode-btn active" data-mode="user" onclick="BirdDB.setMode(this.dataset.mode)">👤 <?= t('user_mode') ?></button>
         </div>
         
         <div class="card guide-card">
@@ -437,8 +465,7 @@ if ($action === 'calculate_csv') {
                                 <div class="form-group">
                                     <label class="form-label"><?= t('sex') ?> *</label>
                                     <select id="birdSex" required onchange="updateGenotypeOptions()">
-                                        <?= sexOptions() ?>
-                                        <option value="unknown">? <?= t('unknown') ?></option>
+                                        <?= sexOptions(null, true) ?>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -467,11 +494,11 @@ if ($action === 'calculate_csv') {
                             </div>
                             
                             <h4 class="section-title">👁️ <?= t('observed_info') ?></h4>
-                            <!-- 羽色の選択肢は app.js の fillColourField が入れる。眼の色・ダーク因子は、羽色と下の遺伝子型から決まる -->
+                            <!-- 眼の色・ダーク因子は、羽色と下の遺伝子型から決まる -->
                             <div class="form-group">
                                 <label class="form-label" for="birdColor"><?= t('reg_color') ?> *</label>
                                 <p id="birdColorHint" style="font-size:.8rem;color:var(--text-muted);margin:0 0 .35rem;">* <?= htmlspecialchars(t('reg_color_needed')) ?></p>
-                                <select id="birdColor" aria-describedby="birdColorHint" onchange="refreshPhaseFields()"><option value=""><?= t('reg_color_from_genotype') ?></option></select>
+                                <select id="birdColor" aria-describedby="birdColorHint" onchange="refreshPhaseFields()"><option value=""><?= t('reg_color_from_genotype') ?></option><?= colourOptions($lang === 'ja') ?></select>
                             </div>
                             
                             <h4 class="section-title"><?= t('parent_info') ?></h4>
@@ -498,7 +525,7 @@ if ($action === 'calculate_csv') {
 
                                     <datalist id="ancestorMales"></datalist><datalist id="ancestorFemales"></datalist>
                                     <?php $ancestorField = function (string $position): string {   // 欄の名前は、祖先の知らせと同じもの（PageData::ancestorNames）
-                                        $sire = substr($position, -5) === '_sire';
+                                        $sire = AgapornisLoci::sexOfPlace($position) === 'male';
                                         return '<div class="form-group" style="margin-bottom:0.3rem;"><label class="form-label" style="font-size:0.75rem;">' . htmlspecialchars(implode(' ', array_map('t', PageData::ancestorNames()[$position]))) . '</label>'
                                             . '<input type="text" id="pedigree_' . $position . '" list="' . ($sire ? 'ancestorMales' : 'ancestorFemales') . '" placeholder="' . htmlspecialchars(t('code')) . '" style="padding:0.4rem;font-size:0.8rem;"></div>';
                                     };
@@ -602,7 +629,7 @@ if ($action === 'calculate_csv') {
             </section>
 
             <section id="pathfinder" class="tab-content<?= $activeTab === 'pathfinder' ? ' active' : '' ?>">
-                <?php $pathTarget = $_GET['target'] ?? ''; ?>
+                <?php $pathTarget = entered('pathfind', 'target', ''); ?>
                 <form method="GET" action="#pathfinder-result" class="card" autocomplete="off"><input type="hidden" name="action" value="pathfind"><input type="hidden" name="lang" value="<?= $lang ?>">
                     <h3 style="margin-bottom:.75rem;">🧭 <?= t('target_trait') ?></h3>
                     <select name="target" required aria-label="<?= t('target_trait') ?>" style="width:100%;padding:.5rem;margin-bottom:1rem;">
@@ -647,7 +674,7 @@ if ($action === 'calculate_csv') {
                     <?php endforeach; ?>
                     <?php endif; ?>
 
-                    <?php if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::colours()[$targetKey]['genotype'] ?? [])): ?>
+                    <?php if ($mixed = AgapornisLoci::eumelaninCombination(AgapornisLoci::colours()[$targetKey]['genotype'])): ?>
                     <div class="warning-box" id="pf-mixed" style="margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(strtr(t('calc_mixed'), ['{loci}' => implode(' + ', array_map('locusName', $mixed))])) ?></div>
                     <?php endif; ?>
                     <?php // v7.2: 交配シナリオ表示 ?>
@@ -690,45 +717,14 @@ if ($action === 'calculate_csv') {
                         </div>
                         <?php endif; ?>
 
-                        <?php // v7.3.8: 入手性警告 ?>
-                        <?php if(!empty($scenario['availability'])): ?>
-                        <?php $avail = $scenario['availability']; ?>
-
-                        <?php // 入手困難な祖 ?>
-                        <?php if(!empty($avail['difficult'])): ?>
-                        <div style="margin-bottom:1rem;padding:.75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-30);color:var(--white-60);">
-                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_difficult') ?></strong>
-                            <p style="margin:.5rem 0 .25rem;font-size:.85em;color:var(--white-60);"><?= t_pf('pf_avail_note_difficult') ?></p>
-                            <ul style="margin:0;padding-left:1.5rem;color:var(--text-bright);">
-                                <?php foreach($avail['difficult'] as $bird): ?>
-                                <li><?= htmlspecialchars($getColorName($bird['colorKey'])) ?> (<?= htmlspecialchars($geneText($bird['gene'])) ?>)</li>
-                                <?php endforeach; ?>
-                            </ul>
+                        <?php // 入手しやすさの断り（「容易」は断らない。資料の無い色を「容易」とは言わない） ?>
+                        <?php foreach (array_filter($scenario['availability'] ?? []) as $level => $founders): ?>
+                        <div id="pf-avail-<?= $level ?>" style="margin-bottom:1rem;padding:.5rem .75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-20);color:var(--white-60);">
+                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_' . $level) ?></strong>
+                            <span style="font-size:.85em;color:var(--white-60);margin-left:.5rem;"><?= htmlspecialchars(implode(', ', array_map(fn($bird) => $getColorName($bird['colorKey']) . ' (' . $geneText($bird['gene']) . ')', $founders))) ?></span>
+                            <div style="font-size:.85em;color:var(--white-60);"><?= t_pf('pf_avail_note_' . $level) ?></div>
                         </div>
-                        <?php endif; ?>
-
-                        <?php // やや希少な祖 ?>
-                        <?php if(!empty($avail['normal'])): ?>
-                        <div style="margin-bottom:1rem;padding:.5rem .75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-20);color:var(--white-60);">
-                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_normal') ?></strong>
-                            <span style="font-size:.85em;color:var(--white-60);margin-left:.5rem;">
-                                <?php foreach($avail['normal'] as $i => $bird): ?>
-                                <?= $i > 0 ? ', ' : '' ?><?= htmlspecialchars($getColorName($bird['colorKey'])) ?>
-                                <?php endforeach; ?>
-                            </span>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php // 入手しやすさの資料が無い祖（「容易」とは言わない） ?>
-                        <?php if(!empty($avail['unknown'])): ?>
-                        <div id="pf-avail-unknown" style="margin-bottom:1rem;padding:.5rem .75rem;background:var(--blue16);border-radius:4px;border-left:4px solid var(--white-20);color:var(--white-60);">
-                            <strong style="color:var(--text-bright);"><?= t_pf('pf_avail_warning_unknown') ?></strong>
-                            <span style="font-size:.85em;color:var(--white-60);margin-left:.5rem;"><?= htmlspecialchars(implode(', ', array_map(fn($bird) => $getColorName($bird['colorKey']), $avail['unknown']))) ?></span>
-                            <div style="font-size:.85em;color:var(--white-60);"><?= t_pf('pf_avail_note_unknown') ?></div>
-                        </div>
-                        <?php endif; ?>
-
-                        <?php endif; ?>
+                        <?php endforeach; ?>
 
                         <?php // フェーズごとの表示 ?>
                         <?php foreach($scenario['phases'] ?? [] as $phase): ?>
@@ -770,8 +766,8 @@ if ($action === 'calculate_csv') {
                                 <div style="margin:.25rem 0;">
                                     <span style="color:<?= $markColour ?>;"><?= AgapornisLoci::SEX_MARKS[$sex] ?></span>
                                     <strong style="color:var(--text-bright);"><?= htmlspecialchars($birdName) ?></strong>
-                                    <?php if ($badge = ['difficult' => 'pf_avail_badge_difficult', 'normal' => 'pf_avail_badge_normal', 'unknown' => 'pf_avail_badge_unknown'][$birdAvail] ?? ''): ?>
-                                    <span class="pf-avail-<?= $birdAvail ?>" style="background:rgba(255,255,255,<?= $birdAvail === 'difficult' ? '0.2' : '0.15' ?>);color:var(--text-bright);font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf($badge) ?></span>
+                                    <?php if (in_array($birdAvail, AgapornisLoci::AVAILABILITY_TOLD, true)): ?>
+                                    <span class="pf-avail-<?= $birdAvail ?>" style="background:var(--white-20);color:var(--text-bright);font-size:.7em;padding:1px 4px;border-radius:3px;margin-left:4px;"><?= t_pf('pf_avail_badge_' . $birdAvail) ?></span>
                                     <?php endif; ?>
                                     <?php if($birdNote): ?>
                                     <span style="color:var(--white-60);font-size:.9em;"> — <?= htmlspecialchars($birdNote) ?></span>
@@ -837,8 +833,8 @@ if ($action === 'calculate_csv') {
                 <?php
                 // フォーム値を保持
                 $formParents = []; $modes = GeneticsCalculator::PARENT_MODES; $fatherPhase = PageData::fatherPhase();
-                foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => in_array($_GET[$p . '_mode'] ?? '', $modes, true) ? $_GET[$p . '_mode'] : $modes['look'],
-                    'baseColor' => $_GET[$p . '_baseColor'] ?? AgapornisLoci::wildColour(), 'darkness' => $_GET[$p . '_darkness'] ?? 'unknown', 'id' => (string)($_GET[$p . '_db_id'] ?? '')];
+                foreach (['f', 'm'] as $p) $formParents[$p] = ['mode' => entered('calculate', $p . '_mode', $modes['look']),
+                    'baseColor' => entered('calculate', $p . '_baseColor', AgapornisLoci::wildColour()), 'darkness' => entered('', $p . '_darkness', 'unknown'), 'id' => entered('', $p . '_db_id', '')];
                 ?>
                 <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
 
@@ -855,26 +851,22 @@ if ($action === 'calculate_csv') {
                         <!-- DB選択 -->
                         <div id="<?= $p . '_' . $modes['record'] ?>_inputs" class="input-panel"<?= $mode !== $modes['record'] ? ' style="display:none;"' : '' ?>>
                             <div class="form-group">
-                                <label><?= t($sex === 'male' ? 'registered_males' : 'registered_females') ?></label>
+                                <label><?= t("registered_{$sex}s") ?></label>
                                 <select id="<?= $p ?>_db_select" name="<?= $p ?>_db_id">
                                     <option value=""><?= t('select_placeholder') ?></option>
                                 </select>
                             </div>
                             <!-- 選んだ個体の記録。送る直前に app.js の prepareFeasibility が入れる -->
                             <input type="hidden" name="<?= $p ?>_db_baseColor">
-                            <input type="hidden" name="<?= $p ?>_db_source">
                             <input type="hidden" name="<?= $p ?>_db_genotype">
                         </div>
                         <!-- Phenotype inputs (共通) -->
                         <div id="<?= $p . '_' . $modes['look'] ?>_inputs" class="input-panel"<?= $mode !== $modes['look'] ? ' style="display:none;"' : '' ?>>
-                            <div class="form-group"><label><?= t('base_color_observed') ?></label><?= renderPhenotypeSelect($p, 'baseColor', $lang === 'ja', $colour) ?></div>
-                            <div class="form-group"><label><?= t('eye_color') ?></label><output class="form-input" data-eye-of="<?= $p ?>_baseColor"></output></div>
-                            <div class="form-group"><label><?= t('dark_factor') ?></label><?= renderPhenotypeSelect($p, 'darkness', $lang === 'ja', $darkness) ?></div>
+                            <?= colourFields($p, $lang === 'ja', $colour, $darkness) ?>
                         </div>
                         <!-- Genotype inputs (v6.7.3: aq対応) -->
                         <div id="<?= $p . '_' . $modes['typed'] ?>_inputs" class="input-panel"<?= $mode !== $modes['typed'] ? ' style="display:none;"' : '' ?>>
-                            <?php foreach (array_keys(AgapornisLoci::LOCI) as $l): ?><div class="form-group"><label><?= htmlspecialchars(locusName($l)) ?></label><?= renderGenotypeSelect($p . '_' . $l, $l, $sex) ?></div>
-                            <?php endforeach; ?>
+                            <?= genotypeFields($sex, $p . '_') ?>
                         </div>
                     </div>
                     <?php endforeach; ?>
@@ -918,7 +910,7 @@ if ($action === 'calculate_csv') {
                 <?= calcErrors($result, $lang) ?>
                 <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
                 <div class="warning-box" id="calc-omitted" style="margin-top:1rem;padding:.75rem;background:var(--red3-15);border-left:4px solid var(--red5);border-radius:4px;font-size:.9rem;">
-                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations']), '{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100)])) ?>
+                    ⚠️ <?= htmlspecialchars(strtr(t('calc_omitted'), ['{n}' => number_format($om['combinations'], 0, '.', AgapornisLoci::thousands($lang)), '{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100)])) ?>
                 </div>
                 <?php endif; ?>
                 <?= $calcErrors ? '' : calcNotice('calc-assumptions', '⚠️ ' . t('calc_asm_title'), 'notice-assumed', array_map(fn($w) => calcMessage($w, $lang), $calcNotes)) ?>
@@ -927,12 +919,12 @@ if ($action === 'calculate_csv') {
                     $parentText = function (string $side, string $mode) use ($lang, $modes): string {
                         $label = fn($c) => AgapornisLoci::displayName(AgapornisLoci::colours()[$c] ?? [], $lang === 'ja');
                         // 色の定義に無い組み合わせの個体: 記録の遺伝子型から名前を作る
-                        if ($mode === $modes['record'] && ($_GET[$side . '_db_baseColor'] ?? '') === '') {
-                            $record = json_decode((string)($_GET[$side . '_db_genotype'] ?? ''), true) ?: [];
+                        if ($mode === $modes['record'] && entered('calculate', $side . '_db_baseColor', '') === '') {
+                            $record = json_decode(entered('calculate', $side . '_db_genotype', ''), true) ?: [];
                             $name = (new BirdRecord(['sex' => AgapornisLoci::sexOfPlace($side), 'genotype' => $record]))->view()['name'];   // 一覧・血統書と同じ名前（決められなければ無し）
                             return $name ? AgapornisLoci::nameIn($name, $lang) : t('unknown');
                         }
-                        if ($mode !== $modes['typed']) return $label((string)($_GET[$side . ($mode === $modes['record'] ? '_db' : '') . '_baseColor'] ?? AgapornisLoci::wildColour()));
+                        if ($mode !== $modes['typed']) return $label(entered('calculate', $side . ($mode === $modes['record'] ? '_db' : '') . '_baseColor', ''));
                         $sex = AgapornisLoci::sexOfPlace($side); $parts = [];
                         foreach (array_keys(AgapornisLoci::LOCI) as $l) {
                             $v = genotypeInput($side . '_' . $l, $l, $sex);
@@ -945,9 +937,7 @@ if ($action === 'calculate_csv') {
                     <?php foreach($offspring as $o): ?>
                     <?php
                     $probValue = $o['probability'] * 100;
-                    // v7.3.14: 言語に応じた羽色名を選択（非日本語はen）
-                    $langKey = ($lang === 'ja') ? 'ja' : 'en';
-                    $phenoDisplay = AgapornisLoci::displayName((AgapornisLoci::colours()[$o['colorKey']] ?? []) + ['ja' => $o['phenotype_ja'], 'en' => $o['phenotype_en']], $lang === 'ja');
+                    $phenoDisplay = AgapornisLoci::nameIn($o['name'], $lang);
                     ?>
                     <div style="padding:.5rem;background:var(--bg-tertiary);border-radius:4px;text-align:center;"><div style="font-size:1.2rem;"><?= htmlspecialchars(GeneticsCalculator::displayPercent((float)$probValue)) ?>%</div><div><?= AgapornisLoci::SEX_MARKS[$o['sex']] ?> <?= htmlspecialchars($phenoDisplay) ?></div><div class="calc-within" style="font-size:.75rem;color:var(--text-muted);"><?= htmlspecialchars(strtr(t($o['sex'] === 'male' ? 'calc_of_male' : 'calc_of_female'), ['{p}' => GeneticsCalculator::displayPercent(2 * (float)$probValue)])) ?></div><?php
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
@@ -991,21 +981,8 @@ if ($action === 'calculate_csv') {
                         </select>
                     </div>
                     
-                    <div class="form-group">
-                        <label class="form-label"><?= t('base_color_observed') ?></label>
-                        <?= renderPhenotypeSelect('est', 'baseColor', $lang === 'ja', $estBaseColor) ?>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label"><?= t('eye_color') ?></label>
-                        <output class="form-input" data-eye-of="est_baseColor"></output>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label"><?= t('dark_factor') ?></label>
-                        <?= renderPhenotypeSelect('est', 'darkness', $lang === 'ja', $estDarkness) ?>
-                    </div>
-                    
+                    <?= colourFields('est', $lang === 'ja', $estBaseColor, $estDarkness) ?>
+
                     <button type="submit" class="btn btn-primary btn-large"><?= t('btn_estimate') ?></button>
                 </form>
                 <div id="estimator-result">
@@ -1025,7 +1002,7 @@ if ($action === 'calculate_csv') {
     [$bgColor, $borderLeft, $nameColour, $confidenceLabel] = [
         'sure' => ['var(--cyan2-15)', '3px solid var(--accent-turquoise)', 'var(--accent-turquoise)', '✓ ' . t('confirmed')],
         'look' => ['var(--cyan2-15)', '3px solid var(--accent-turquoise)', 'var(--accent-turquoise)', t('cert_look')],
-        'narrowed' => ['var(--cyan-6)', '3px dashed var(--accent-turquoise)', 'var(--blue3)', t('two_possible')],
+        'narrowed' => ['var(--cyan-6)', '3px dashed var(--accent-turquoise)', 'var(--blue3)', t('cert_narrowed')],
         'unknown' => ['var(--bg-glass-light)', '3px solid var(--gray7)', 'var(--blue3)', t('unknown')],
     ][$l['standing']];
     $unknown = $l['standing'] === 'unknown';
@@ -1069,6 +1046,26 @@ if ($action === 'calculate_csv') {
                 <?php endif; ?>
                 </div>
             </section>
+            <!-- 家系図の入力（開くのは family.js の openInputModal） -->
+            <div id="birdInputModal" class="modal">
+                <div class="modal-content">
+                    <div class="modal-header"><h3>🐦 <?= t('bird_input') ?></h3><button type="button" class="modal-close" aria-label="<?= t('close') ?>" onclick="FamilyMap.requestCloseInput()">×</button></div>
+                    <form onsubmit="FamilyMap.saveBirdInput(event)">
+                        <div class="form-grid">
+                            <div class="form-group" id="sexFieldContainer"><label><?= t('sex') ?></label><select name="bird_sex" class="form-select" onchange="FamilyMap.updateModalGenotypeOptions()"><?= sexOptions(null, true) ?></select><div id="sexDisplayOnly" style="display:none;padding:.5rem;background:var(--bg-secondary);border-radius:4px;font-size:1.1rem;"></div></div>
+                            <div class="form-group"><label><?= t('name') ?></label><input type="text" name="bird_name" class="form-input"></div>
+                        </div>
+                        <h4 class="section-title">👁️ <?= t('observed_info') ?></h4>
+                        <div class="form-grid"><?= colourFields('bird', $lang === 'ja', '', null) ?></div>
+                        <h4 class="section-title">🧬 <?= t('genotype_info') ?></h4>
+                        <div class="form-grid genotype-grid" id="familyGenotypeFields"></div>
+                        <div class="btn-group"><button type="submit" class="btn btn-primary">✓ <?= t('save') ?></button><button type="button" class="btn btn-outline" onclick="FamilyMap.requestCloseInput()"><?= t('cancel') ?></button></div>
+                    </form>
+                </div>
+            </div>
+            <!-- 登録と家系図の遺伝子型の欄のひな形（性別ごと。genodata.js の genotypeFields が写す） -->
+            <?php foreach ([...AgapornisLoci::SEXES, 'unknown'] as $sex): ?><template id="genotypeFields-<?= $sex ?>"><?= genotypeFields($sex) ?></template><?php endforeach; ?>
+
         </main>
         <footer>
             <details class="footer-credits">

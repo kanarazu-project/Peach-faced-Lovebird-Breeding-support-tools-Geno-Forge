@@ -21,9 +21,9 @@ $guardian_translations = [
 'ja' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => '近すぎる血縁の組です（{ui:kin_critical}にあたる近さ）。子が弱くなるおそれがあります',
-    'bv_warning' => '近い血縁の組です（{ui:kin_high}にあたる近さ）。繁殖計画では使いません',
-    'bv_sex_male' => '父には♂を指定してください',
-    'bv_sex_female' => '母には♀を指定してください',
+    'bv_warning' => '近い血縁の組です（{kin}にあたる近さ）。繁殖計画では使いません',
+    'bv_sex_male' => '父にはオスを指定してください',
+    'bv_sex_female' => '母にはメスを指定してください',
     'bv_same_bird' => '同一個体です',
     'bv_pedigree_conflict' => 'その鳥は配置できません。個体の血統データを手動で変更してください。',
 
@@ -38,7 +38,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type}系どうしの交配 {gen}世代目 - 上限を超えています',
-    'lineage_limit_message' => '{type}系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると、交配禁止になります',
+    'lineage_limit_message' => '{type}系どうしの交配 {gen}世代目 - 上限です。次の世代も続けると「{risk}」になります',
     'lineage_limit_detail' => '血縁が無くても数えます',
     'lineage_exceeded_action' => 'この組はやめて、{lineage}を持たない個体と掛けてください（別血統の{lineage}でも、続けがけになります）',
     'lineage_limit_action' => '次の世代は、{lineage}を持たない個体と掛けてください（別血統の{lineage}でも、続けがけになります）',
@@ -49,12 +49,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => '羽の質と体格が落ちるため（致死や虚弱の報告ではありません）',
-    'double_factor_dark_action' => '2因子を作るなら1因子どうし、2因子の鳥はダークなしの相手と組む',
+    'double_factor_dark_action' => '{DF}を作るなら1因子どうし、{DF}の鳥は{locus:dark}なしの相手と組む',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage} の交配は、血縁が無くても続けて{limit}世代まで（用心のための上限）',
     'general_limit_rule' => 'その他：{GEN_GENERAL}世代',
-    'double_factor_dark_message' => 'ダーク2因子どうしは避ける',
+    'double_factor_dark_message' => '{locus:dark}の{DF} × {DF} は避ける',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => '親子・全きょうだい',
     'kin_high' => '片親が同じきょうだい・祖父母と孫',
@@ -87,7 +87,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ 確定（表現型）',
+    'cert_sure' => '✓ 確定（表現型）',
     'cert_look' => '見た目では変異なし（出ない個体もいます）',
 ],
 
@@ -97,7 +97,7 @@ $guardian_translations = [
 'en' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'These birds are too closely related (as close as {ui:kin_critical}). The chicks may be weaker',
-    'bv_warning' => 'These birds are closely related (as close as {ui:kin_high}). Breeding plans do not use such pairs',
+    'bv_warning' => 'These birds are closely related (as close as {kin}). Breeding plans do not use such pairs',
     'bv_sex_male' => 'Please specify a male for the sire',
     'bv_sex_female' => 'Please specify a female for the dam',
     'bv_same_bird' => 'Same individual',
@@ -114,7 +114,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × same trait, generation {gen} - over the limit',
-    'lineage_limit_message' => '{type} × same trait, generation {gen} - This is the limit; one more generation is not allowed',
+    'lineage_limit_message' => '{type} × same trait, generation {gen} - This is the limit; one more generation is “{risk}”',
     'lineage_limit_detail' => 'Counted even when the birds are unrelated',
     'lineage_exceeded_action' => 'Do not use this pair. Mate the bird with one without {lineage} (an unrelated {lineage} bird still continues the run)',
     'lineage_limit_action' => 'Pair the next generation with a bird without {lineage} (an unrelated {lineage} bird still continues the run)',
@@ -125,12 +125,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'Feather quality and size suffer (this is not a report of lethality or weak chicks)',
-    'double_factor_dark_action' => 'To produce DF, pair two single factor birds; pair a DF bird with one without a dark factor',
+    'double_factor_dark_action' => 'To produce {DF}, pair two single factor birds; pair a {DF} bird with one without a {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: at most {limit} generations in a row, even if unrelated (precautionary limit)',
     'general_limit_rule' => 'Others: {GEN_GENERAL} generations',
-    'double_factor_dark_message' => 'Avoid dark DF x DF',
+    'double_factor_dark_message' => 'Avoid {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'parent and child, or full siblings',
     'kin_high' => 'half-siblings, or grandparent and grandchild',
@@ -163,7 +163,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Confirmed (phenotype)',
+    'cert_sure' => '✓ Confirmed (phenotype)',
     'cert_look' => 'No sign of it (it may stay hidden)',
 ],
 
@@ -173,7 +173,7 @@ $guardian_translations = [
 'de' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Zu nah verwandt (so nah wie {ui:kin_critical}). Die Jungen können schwächer sein',
-    'bv_warning' => 'Nah verwandt (so nah wie {ui:kin_high}). Zuchtpläne verwenden solche Paare nicht',
+    'bv_warning' => 'Nah verwandt (so nah wie {kin}). Zuchtpläne verwenden solche Paare nicht',
     'bv_sex_male' => 'Bitte geben Sie ein Männchen als Vater an',
     'bv_sex_female' => 'Bitte geben Sie ein Weibchen als Mutter an',
     'bv_same_bird' => 'Gleiches Individuum',
@@ -190,7 +190,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × gleiches Merkmal, Generation {gen} - über der Grenze',
-    'lineage_limit_message' => '{type} × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation ist nicht zulässig',
+    'lineage_limit_message' => '{type} × gleiches Merkmal, Generation {gen} - Das ist die Grenze; eine weitere Generation bedeutet „{risk}“',
     'lineage_limit_detail' => 'Zählt auch bei nicht verwandten Vögeln',
     'lineage_exceeded_action' => 'Dieses Paar nicht verwenden. Mit einem Vogel ohne {lineage} verpaaren (auch ein unverwandter {lineage}-Vogel setzt die Reihe fort)',
     'lineage_limit_action' => 'Die nächste Generation mit einem Vogel ohne {lineage} verpaaren (auch ein unverwandter {lineage}-Vogel setzt die Reihe fort)',
@@ -201,12 +201,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'Gefiederqualität und Größe leiden (es geht nicht um Letalität oder schwache Junge)',
-    'double_factor_dark_action' => 'DF aus zwei Einfaktorigen züchten; einen DF-Vogel mit einem Vogel ohne Dunkelfaktor verpaaren',
+    'double_factor_dark_action' => '{DF} aus zwei Einfaktorigen züchten; einen {DF}-Vogel mit einem Vogel ohne {locus:dark} verpaaren',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: höchstens {limit} Generationen hintereinander, auch ohne Verwandtschaft (vorsorgliche Grenze)',
     'general_limit_rule' => 'Andere: {GEN_GENERAL} Generationen',
-    'double_factor_dark_message' => 'Dunkel DF x DF vermeiden',
+    'double_factor_dark_message' => '{locus:dark} {DF} x {DF} vermeiden',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'Eltern und Kind oder Vollgeschwister',
     'kin_high' => 'Halbgeschwister oder Großeltern und Enkel',
@@ -239,7 +239,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Bestätigt (Phänotyp)',
+    'cert_sure' => '✓ Bestätigt (Phänotyp)',
     'cert_look' => 'Nicht sichtbar (kann verborgen bleiben)',
 ],
 
@@ -249,7 +249,7 @@ $guardian_translations = [
 'fr' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Parenté trop proche (aussi proche que {ui:kin_critical}). Les jeunes peuvent être plus faibles',
-    'bv_warning' => 'Parenté proche (comme {ui:kin_high}). Les plans d’élevage n’utilisent pas ces couples',
+    'bv_warning' => 'Parenté proche (comme {kin}). Les plans d’élevage n’utilisent pas ces couples',
     'bv_sex_male' => 'Veuillez spécifier un mâle comme père',
     'bv_sex_female' => 'Veuillez spécifier une femelle comme mère',
     'bv_same_bird' => 'Même individu',
@@ -266,7 +266,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × même caractère, génération {gen} - limite dépassée',
-    'lineage_limit_message' => '{type} × même caractère, génération {gen} - C’est la limite ; une génération de plus n’est pas permise',
+    'lineage_limit_message' => '{type} × même caractère, génération {gen} - C’est la limite ; une génération de plus : « {risk} »',
     'lineage_limit_detail' => 'Compté même sans parenté',
     'lineage_exceeded_action' => 'N’utilisez pas ce couple. Accouplez avec un oiseau sans {lineage} (un {lineage} non apparenté prolonge aussi la série)',
     'lineage_limit_action' => 'Accouplez la génération suivante avec un oiseau sans {lineage} (un {lineage} non apparenté prolonge aussi la série)',
@@ -277,12 +277,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'La qualité du plumage et la taille en souffrent (il ne s’agit pas de létalité ni de jeunes faibles)',
-    'double_factor_dark_action' => 'Pour obtenir des DF, accoupler deux simples facteurs ; accoupler un DF avec un oiseau sans facteur foncé',
+    'double_factor_dark_action' => 'Pour obtenir des {DF}, accoupler deux simples facteurs ; accoupler un {DF} avec un oiseau sans {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage} : au plus {limit} générations de suite, même sans parenté (limite de précaution)',
     'general_limit_rule' => 'Autres: {GEN_GENERAL} générations',
-    'double_factor_dark_message' => 'Éviter foncé DF x DF',
+    'double_factor_dark_message' => 'Éviter {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'parent et enfant, ou frère et sœur',
     'kin_high' => 'demi-frère et demi-sœur, ou grand-parent et petit-enfant',
@@ -315,7 +315,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Confirmé (phénotype)',
+    'cert_sure' => '✓ Confirmé (phénotype)',
     'cert_look' => 'Non visible (peut rester caché)',
 ],
 
@@ -325,7 +325,7 @@ $guardian_translations = [
 'it' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Parentela troppo stretta (come {ui:kin_critical}). I piccoli possono essere più deboli',
-    'bv_warning' => 'Parentela stretta (come {ui:kin_high}). I piani di allevamento non usano queste coppie',
+    'bv_warning' => 'Parentela stretta (come {kin}). I piani di allevamento non usano queste coppie',
     'bv_sex_male' => 'Per favore specifica un maschio come padre',
     'bv_sex_female' => 'Per favore specifica una femmina come madre',
     'bv_same_bird' => 'Stesso individuo',
@@ -342,7 +342,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × stesso carattere, generazione {gen} - oltre il limite',
-    'lineage_limit_message' => '{type} × stesso carattere, generazione {gen} - È il limite; un’altra generazione non è ammessa',
+    'lineage_limit_message' => '{type} × stesso carattere, generazione {gen} - È il limite; un’altra generazione: «{risk}»',
     'lineage_limit_detail' => 'Conta anche senza parentela',
     'lineage_exceeded_action' => 'Non usare questa coppia. Accoppiare con un soggetto senza {lineage} (anche un {lineage} non imparentato continua la serie)',
     'lineage_limit_action' => 'Accoppia la prossima generazione con un uccello senza {lineage} (anche un {lineage} non imparentato continua la serie)',
@@ -353,12 +353,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'Ne risentono la qualità del piumaggio e la taglia (non si tratta di letalità né di piccoli deboli)',
-    'double_factor_dark_action' => 'Per ottenere DF accoppiare due singoli fattori; accoppiare un DF con un soggetto senza fattore scuro',
+    'double_factor_dark_action' => 'Per ottenere {DF} accoppiare due singoli fattori; accoppiare un {DF} con un soggetto senza {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: al massimo {limit} generazioni di seguito, anche senza parentela (limite prudenziale)',
     'general_limit_rule' => 'Altri: {GEN_GENERAL} generazioni',
-    'double_factor_dark_message' => 'Evitare scuro DF x DF',
+    'double_factor_dark_message' => 'Evitare {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'genitore e figlio, o fratelli pieni',
     'kin_high' => 'fratellastri, o nonno e nipote',
@@ -391,7 +391,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Confermato (fenotipo)',
+    'cert_sure' => '✓ Confermato (fenotipo)',
     'cert_look' => 'Non visibile (può restare nascosto)',
 ],
 
@@ -401,7 +401,7 @@ $guardian_translations = [
 'es' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Parentesco demasiado cercano (como {ui:kin_critical}). Las crías pueden ser más débiles',
-    'bv_warning' => 'Parentesco cercano (como {ui:kin_high}). Los planes de cría no usan estas parejas',
+    'bv_warning' => 'Parentesco cercano (como {kin}). Los planes de cría no usan estas parejas',
     'bv_sex_male' => 'Por favor especifique un macho como padre',
     'bv_sex_female' => 'Por favor especifique una hembra como madre',
     'bv_same_bird' => 'Mismo individuo',
@@ -418,7 +418,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × mismo carácter, generación {gen} - supera el límite',
-    'lineage_limit_message' => '{type} × mismo carácter, generación {gen} - Es el límite; una generación más no se permite',
+    'lineage_limit_message' => '{type} × mismo carácter, generación {gen} - Es el límite; una generación más: «{risk}»',
     'lineage_limit_detail' => 'Cuenta aunque no haya parentesco',
     'lineage_exceeded_action' => 'No use esta pareja. Cruce con un ave sin {lineage} (un {lineage} no emparentado también continúa la serie)',
     'lineage_limit_action' => 'Cruce la próxima generación con un ave sin {lineage} (un {lineage} no emparentado también continúa la serie)',
@@ -429,12 +429,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'Se resienten la calidad del plumaje y el tamaño (no se trata de letalidad ni de crías débiles)',
-    'double_factor_dark_action' => 'Para obtener DF, emparejar dos de un factor; emparejar un DF con un ave sin factor oscuro',
+    'double_factor_dark_action' => 'Para obtener {DF}, emparejar dos de un factor; emparejar un {DF} con un ave sin {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: como máximo {limit} generaciones seguidas, aunque no sean parientes (límite de precaución)',
     'general_limit_rule' => 'Otros: {GEN_GENERAL} generaciones',
-    'double_factor_dark_message' => 'Evitar oscuro DF x DF',
+    'double_factor_dark_message' => 'Evitar {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'padre e hijo, o hermanos completos',
     'kin_high' => 'medios hermanos, o abuelo y nieto',
@@ -467,7 +467,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Confirmado (fenotipo)',
+    'cert_sure' => '✓ Confirmado (fenotipo)',
     'cert_look' => 'No visible (puede quedar oculto)',
 ],
 
@@ -477,7 +477,7 @@ $guardian_translations = [
 'id' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Kekerabatan terlalu dekat (sedekat {ui:kin_critical}). Anaknya bisa lebih lemah',
-    'bv_warning' => 'Kekerabatan dekat (sedekat {ui:kin_high}). Rencana pembiakan tidak memakai pasangan seperti ini',
+    'bv_warning' => 'Kekerabatan dekat (sedekat {kin}). Rencana pembiakan tidak memakai pasangan seperti ini',
     'bv_sex_male' => 'Silakan tentukan jantan sebagai ayah',
     'bv_sex_female' => 'Silakan tentukan betina sebagai ibu',
     'bv_same_bird' => 'Individu yang sama',
@@ -494,7 +494,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × sifat sama, generasi {gen} - melewati batas',
-    'lineage_limit_message' => '{type} × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi tidak diperbolehkan',
+    'lineage_limit_message' => '{type} × sifat sama, generasi {gen} - Ini batasnya; satu generasi lagi berarti “{risk}”',
     'lineage_limit_detail' => 'Dihitung walau tidak berkerabat',
     'lineage_exceeded_action' => 'Jangan pakai pasangan ini. Kawinkan dengan burung tanpa {lineage} ({lineage} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
     'lineage_limit_action' => 'Kawinkan generasi berikutnya dengan burung tanpa {lineage} ({lineage} yang tidak berkerabat pun tetap melanjutkan rangkaian)',
@@ -505,12 +505,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'Kualitas bulu dan ukuran tubuh menurun (bukan laporan kematian atau anakan lemah)',
-    'double_factor_dark_action' => 'Untuk menghasilkan DF, pasangkan dua burung satu faktor; pasangkan burung DF dengan burung tanpa faktor gelap',
+    'double_factor_dark_action' => 'Untuk menghasilkan {DF}, pasangkan dua burung satu faktor; pasangkan burung {DF} dengan burung tanpa {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: paling banyak {limit} generasi berturut-turut, meski tidak berkerabat (batas kehati-hatian)',
     'general_limit_rule' => 'Lainnya: {GEN_GENERAL} generasi',
-    'double_factor_dark_message' => 'Hindari Dark DF x DF',
+    'double_factor_dark_message' => 'Hindari {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'induk dan anak, atau saudara kandung',
     'kin_high' => 'saudara seayah atau seibu, atau kakek-nenek dan cucu',
@@ -543,7 +543,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Terkonfirmasi (fenotipe)',
+    'cert_sure' => '✓ Terkonfirmasi (fenotipe)',
     'cert_look' => 'Tidak terlihat (bisa tersembunyi)',
 ],
 
@@ -553,7 +553,7 @@ $guardian_translations = [
 'th' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'เป็นญาติใกล้ชิดเกินไป (ใกล้เท่า{ui:kin_critical}) ลูกอาจอ่อนแอลง',
-    'bv_warning' => 'เป็นญาติใกล้ชิด (ใกล้เท่า{ui:kin_high}) แผนผสมพันธุ์จะไม่ใช้คู่แบบนี้',
+    'bv_warning' => 'เป็นญาติใกล้ชิด (ใกล้เท่า{kin}) แผนผสมพันธุ์จะไม่ใช้คู่แบบนี้',
     'bv_sex_male' => 'กรุณาระบุตัวผู้เป็นพ่อพันธุ์',
     'bv_sex_female' => 'กรุณาระบุตัวเมียเป็นแม่พันธุ์',
     'bv_same_bird' => 'นกตัวเดียวกัน',
@@ -570,7 +570,7 @@ $guardian_translations = [
 
     // --- INO系チェックメッセージ ---
     'lineage_exceeded_message' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - เกินขีดจำกัด',
-    'lineage_limit_message' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว ไม่อนุญาตให้ทำต่ออีกรุ่น',
+    'lineage_limit_message' => '{type} × ลักษณะเดียวกัน รุ่นที่ {gen} - ถึงขีดจำกัดแล้ว หากทำต่ออีกรุ่นจะเป็น “{risk}”',
     'lineage_limit_detail' => 'นับแม้ไม่ใช่ญาติกัน',
     'lineage_exceeded_action' => 'อย่าใช้คู่นี้ ให้ผสมกับนกที่ไม่มี {lineage} (แม้ {lineage} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
     'lineage_limit_action' => 'รุ่นต่อไปให้ผสมกับนกที่ไม่มี {lineage} (แม้ {lineage} ที่ไม่ใช่ญาติก็ยังนับต่อเนื่อง)',
@@ -581,12 +581,12 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'คุณภาพขนและขนาดตัวจะลดลง (ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ)',
-    'double_factor_dark_action' => 'หากต้องการ DF ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DF กับนกที่ไม่มีดาร์กแฟกเตอร์',
+    'double_factor_dark_action' => 'หากต้องการ {DF} ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก {DF} กับนกที่ไม่มี{locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: ไม่เกิน {limit} รุ่นติดต่อกัน แม้ไม่ได้เป็นญาติกัน (ขีดจำกัดเพื่อความระมัดระวัง)',
     'general_limit_rule' => 'อื่นๆ: {GEN_GENERAL} รุ่น',
-    'double_factor_dark_message' => 'หลีกเลี่ยง Dark DF x DF',
+    'double_factor_dark_message' => 'หลีกเลี่ยง {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'พ่อแม่กับลูก หรือพี่น้องร่วมพ่อแม่',
     'kin_high' => 'พี่น้องที่มีพ่อหรือแม่ร่วมกัน หรือปู่ย่าตายายกับหลาน',
@@ -619,7 +619,7 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ ยืนยัน (ฟีโนไทป์)',
+    'cert_sure' => '✓ ยืนยัน (ฟีโนไทป์)',
     'cert_look' => 'ไม่เห็นลักษณะ (อาจซ่อนอยู่)',
 ],
 
@@ -629,7 +629,7 @@ $guardian_translations = [
 'pt' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Parentesco próximo demais (tanto quanto {ui:kin_critical}). As crias podem ser mais fracas',
-    'bv_warning' => 'Parentesco próximo (como {ui:kin_high}). Os planos de criação não usam estes pares',
+    'bv_warning' => 'Parentesco próximo (como {kin}). Os planos de criação não usam estes pares',
     'bv_sex_male' => 'Por favor especifique um macho como pai.',
     'bv_sex_female' => 'Por favor especifique uma fêmea como mãe.',
     'bv_same_bird' => 'Mesma ave',
@@ -658,21 +658,21 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Confirmado (fenótipo)',
+    'cert_sure' => '✓ Confirmado (fenótipo)',
     'cert_look' => 'Não visível (pode ficar oculto)',
     'risk_critical' => 'Acasalamento proibido',
     'risk_high' => 'Alto risco',
     'risk_moderate' => 'Cautela',
     'lineage_exceeded_message' => '{type} × mesma característica, geração {gen} - acima do limite',
-    'lineage_limit_message' => '{type} × mesma característica, geração {gen} - É o limite; mais uma geração não é permitida',
+    'lineage_limit_message' => '{type} × mesma característica, geração {gen} - É o limite; mais uma geração: “{risk}”',
     'lineage_limit_detail' => 'Conta mesmo sem parentesco',
     'lineage_exceeded_action' => 'Não use este par. Acasale com uma ave sem {lineage} (um {lineage} sem parentesco também continua a série)',
     'lineage_limit_action' => 'Acasale a próxima geração com uma ave sem {lineage} (um {lineage} sem parentesco também continua a série)',
                                                 'double_factor_dark_detail' => 'A qualidade da plumagem e o porte pioram (não se trata de letalidade nem de filhotes fracos)',
-    'double_factor_dark_action' => 'Para obter DF, acasalar duas aves de fator simples; acasalar uma ave DF com uma sem fator escuro',
+    'double_factor_dark_action' => 'Para obter {DF}, acasalar duas aves de fator simples; acasalar uma ave {DF} com uma sem {locus:dark}',
     'lineage_rule' => '{lineage} × {lineage}: no máximo {limit} gerações seguidas, mesmo sem parentesco (limite de precaução)',
     'general_limit_rule' => 'Outros: {GEN_GENERAL} gerações',
-    'double_factor_dark_message' => 'Evitar escuro DF x DF',
+    'double_factor_dark_message' => 'Evitar {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'pai e filho, ou irmãos completos',
     'kin_high' => 'meios-irmãos, ou avô e neto',
@@ -701,7 +701,7 @@ $guardian_translations = [
 'nl' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Te nauw verwant (zo nauw als {ui:kin_critical}). De jongen kunnen zwakker zijn',
-    'bv_warning' => 'Nauw verwant (zo nauw als {ui:kin_high}). Kweekplannen gebruiken zulke koppels niet',
+    'bv_warning' => 'Nauw verwant (zo nauw als {kin}). Kweekplannen gebruiken zulke koppels niet',
     'bv_sex_male' => 'Geef een man op als vader',
     'bv_sex_female' => 'Geef een pop op als moeder',
     'bv_same_bird' => 'Dezelfde vogel',
@@ -730,21 +730,21 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Bevestigd (fenotype)',
+    'cert_sure' => '✓ Bevestigd (fenotype)',
     'cert_look' => 'Niet zichtbaar (kan verborgen blijven)',
     'risk_critical' => 'Paring verboden',
     'risk_high' => 'Hoog risico',
     'risk_moderate' => 'Let op',
     'lineage_exceeded_message' => '{type} × zelfde kenmerk, generatie {gen} - over de grens',
-    'lineage_limit_message' => '{type} × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie is niet toegestaan',
+    'lineage_limit_message' => '{type} × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie betekent “{risk}”',
     'lineage_limit_detail' => 'Telt ook zonder verwantschap',
     'lineage_exceeded_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
     'lineage_limit_action' => 'Koppel de volgende generatie aan een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
                                                 'double_factor_dark_detail' => 'Bevederingskwaliteit en formaat gaan achteruit (het gaat niet om letaliteit of zwakke jongen)',
-    'double_factor_dark_action' => 'Kweek DF uit twee enkelfactorige vogels; paar een DF-vogel met een vogel zonder donkerfactor',
+    'double_factor_dark_action' => 'Kweek {DF} uit twee enkelfactorige vogels; paar een {DF}-vogel met een vogel zonder {locus:dark}',
     'lineage_rule' => '{lineage} × {lineage}: hoogstens {limit} generaties achter elkaar, ook zonder verwantschap (voorzorgsgrens)',
     'general_limit_rule' => 'Overig: {GEN_GENERAL} generaties',
-    'double_factor_dark_message' => 'Vermijd donker DF x DF',
+    'double_factor_dark_message' => 'Vermijd {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'ouder en kind, of volle broer en zus',
     'kin_high' => 'halfbroer en halfzus, of grootouder en kleinkind',
@@ -773,7 +773,7 @@ $guardian_translations = [
 'tl' => [
     // --- BreedingValidator メッセージ ---
     'bv_danger' => 'Masyadong malapit ang pagkakamag-anak (kasinlapit ng {ui:kin_critical}). Maaaring mas mahina ang mga inakay',
-    'bv_warning' => 'Malapit ang pagkakamag-anak (kasinlapit ng {ui:kin_high}). Hindi ginagamit ng breeding plan ang ganitong pares',
+    'bv_warning' => 'Malapit ang pagkakamag-anak (kasinlapit ng {kin}). Hindi ginagamit ng breeding plan ang ganitong pares',
     'bv_sex_male' => 'Pakitukoy ang lalaki bilang ama.',
     'bv_sex_female' => 'Pakitukoy ang babae bilang ina.',
     'bv_same_bird' => 'Parehong ibon',
@@ -802,21 +802,21 @@ $guardian_translations = [
     // --- INO系色名フォールバック ---
 
     // --- 確定/推定ステータス ---
-    'confirmed_phenotype' => '✓ Nakumpirma (phenotype)',
+    'cert_sure' => '✓ Nakumpirma (phenotype)',
     'cert_look' => 'Hindi nakikita (maaaring nakatago)',
     'risk_critical' => 'Ipinagbabawal ang pagpapalahi',
     'risk_high' => 'Mataas ang panganib',
     'risk_moderate' => 'Mag-ingat',
     'lineage_exceeded_message' => '{type} × parehong katangian, ika-{gen} henerasyon - lampas sa hangganan',
-    'lineage_limit_message' => '{type} × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; hindi na puwede ang isa pa',
+    'lineage_limit_message' => '{type} × parehong katangian, ika-{gen} henerasyon - Ito na ang limitasyon; ang isa pang henerasyon ay “{risk}”',
     'lineage_limit_detail' => 'Binibilang kahit hindi magkamag-anak',
     'lineage_exceeded_action' => 'Huwag gamitin ang pares na ito. Ipares sa ibong walang {lineage} (kahit hindi kamag-anak na {lineage} ay nagpapatuloy ng sunod-sunod)',
     'lineage_limit_action' => 'Ipares ang susunod na henerasyon sa ibong walang {lineage} (kahit hindi kamag-anak na {lineage} ay nagpapatuloy ng sunod-sunod)',
                                                 'double_factor_dark_detail' => 'Humihina ang kalidad ng balahibo at lumiliit ang katawan (hindi ito ulat ng pagkamatay o mahihinang inakay)',
-    'double_factor_dark_action' => 'Para makakuha ng DF, ipares ang dalawang single factor; ipares ang DF sa ibong walang dark factor',
+    'double_factor_dark_action' => 'Para makakuha ng {DF}, ipares ang dalawang single factor; ipares ang {DF} sa ibong walang {locus:dark}',
     'lineage_rule' => '{lineage} × {lineage}: hanggang {limit} sunod na henerasyon, kahit hindi magkamag-anak (hangganan bilang pag-iingat)',
     'general_limit_rule' => 'Iba pa: {GEN_GENERAL} henerasyon',
-    'double_factor_dark_message' => 'Iwasan ang Dark DF x DF',
+    'double_factor_dark_message' => 'Iwasan ang {locus:dark} {DF} x {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_critical' => 'magulang at anak, o buong magkapatid',
     'kin_high' => 'magkapatid sa isang magulang, o lolo/lola at apo',

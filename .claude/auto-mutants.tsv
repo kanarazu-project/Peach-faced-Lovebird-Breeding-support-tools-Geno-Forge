@@ -11,9 +11,7 @@ f3a18cb403	equivalent:重み 0 を飛ばすのは省力のためで、飛ばさ�
 f371fabb74	equivalent:重み 0 を飛ばすのは省力のためで、飛ばさなくても 0 を足す・掛けるだけ	FamilyEstimatorV3::upWeight: if ($w <= 0) continue; → if ($w < 0) continue;
 4c11510a6f	equivalent:重み 0 を飛ばすのは省力のためで、飛ばさなくても 0 を足す・掛けるだけ	FamilyEstimatorV3::downWeight: if ($py <= 0) continue; → if ($py < 0) continue;
 04d6d3aca8	equivalent:重み 0 を飛ばすのは省力のためで、飛ばさなくても 0 を足す・掛けるだけ	FamilyEstimatorV3::downWeight: if ($w <= 0) break; → if ($w < 0) break;
-ca1e782ac1	equivalent:候補は inferLocus が 0.1 以上に寄せているので、確率 0 の候補は来ない	FamilyEstimatorV3::formatLocusResult: if ($data['probability'] > 0) { → if ($data['probability'] >= 0) {
 f9573eed0d	equivalent:合計が 0 になるのは一覧が空のときだけで、そのとき中のループは回らない	GeneticsCalculator::shares: return $total > 0 ? array_map(fn($p) => round($p / $total, 10), $dist) : $dist; （> → >=）
-e0682e40a5	equivalent:resolveParent が先に検証するので、この番人が真になる入力は来ない。正しい入力では元も書き換え後も偽	GeneticsCalculator::lone: if ($a === null || count($a) !== 2) throw new InvalidArgumentException("cross: invalid genotype for $locus: \"$genotype\""); （|| → &&）
 69c68682fb	unused:PHP 8 では組み込みの関数があり、このポリフィルは定義されない（検査は PHP 8 で走る）	?::str_contains: return $needle === '' || strpos($haystack, $needle) !== false; → return $needle === '' || strpos($haystack, $needle) === false;
 0250883f3d	unused:PHP 8 では組み込みの関数があり、このポリフィルは定義されない（検査は PHP 8 で走る）	?::str_contains: return $needle === '' || strpos($haystack, $needle) !== false; → return $needle === '' && strpos($haystack, $needle) !== false;
 6fb27e7b66	unused:PHP 8 では組み込みの関数があり、このポリフィルは定義されない（検査は PHP 8 で走る）	?::str_contains: return $needle === '' || strpos($haystack, $needle) !== false; → return $needle !== '' || strpos($haystack, $needle) !== false;
@@ -66,7 +64,6 @@ ea099ebdb5	equivalent:1つの座位は1つの連鎖群にしか属さないの�
 3aa51f0629	equivalent:観察と合わない遺伝子型を仮に決めても、そのあとの重みが 0 になる。先に飛ばすのは速さのため	FamilyEstimatorV3::locusPosterior: obsWeight(…) <= 0 → < 0
 2e49ff8d61	equivalent:子の尤度の控えを読まずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控えを読む行）
 543bc199b0	equivalent:子の尤度を控えずに、毎回数え直すだけ。答えは同じ（遅くなる）	FamilyEstimatorV3::childLikelihood: $key !== null → === null（控える行）
-4b1ff8b6d8	equivalent:境目の値（ちょうど 1 − ROUNDING(1e-9)）でだけ違う。無作為の250家系で答えに違いなし	FamilyEstimatorV3::alignSexTop: return ['sex' => $best['sex'], 'loci' => $best['loci'], 'genotypes' => $best['genotypes'], 'probability' => self::shown($best['p'] * 100, $best['p'] >= 1 - self （>= → >）
 4f5db23e1e	equivalent:性別の半々の重みは、性別不明の子ごとに全部の組へ同じ倍率で掛かり、合計で割ると消える。無作為の250家系で答えに違いなし	FamilyEstimatorV3::jointSum: $male = $female = 0.5; → 0.25
 db123d9465	equivalent:合計が 0 のときは、条件に入っても 0 を入れ直すだけ。無作為の250家系で答えに違いなし	FamilyEstimatorV3::inferLocus: if ($total > 0 && !$bySex → >= 0
 518e49c41c	equivalent:重み 0 の父母の組は、jointSum で重み 0 として飛ばされる。無作為の250家系で答えに違いなし	FamilyEstimatorV3::parentPairs: if (array_sum($post) > 0) $rows[] → >= 0
