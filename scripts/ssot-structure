@@ -69,10 +69,12 @@ for p in JS + ['index.php']:
         m = re.match(level + r'(?:let|var) (.*)', code)
         if m: hits += re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))
         m = re.match(level + r'const (\w+) = (?:new (?:Map|Set|WeakMap|WeakSet)\b|\{|\[)', code)   # あとで中身を変える入れ物
-        if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.(?:set|add|push|delete|clear|unshift|splice)\(|\[[^\]]*\] (?:=|\?\?=|\|\|=|\+=) )|delete ' + m.group(1) + r'\b', text): hits.append(m.group(1))
+        # 大文字で始まる物の欄（FamilyMap.data = …）は、下の this の行が欄ごとに数える
+        member = '' if m and m.group(1)[0].isupper() else r'\.\w+|'
+        if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.(?:set|add|push|delete|clear|unshift|splice)\(|(?:' + member + r'\[[^\]]*\])+ (?:=|\?\?=|\|\|=|\+=) )|delete ' + m.group(1) + r'\b', text): hits.append(m.group(1))
         m = re.match(r"    ([A-Za-z_]\w*): (?:null|\[\]|\{\}|\{ \w+: new|new \w+\(|\(\(\) =>|false|true|''|0)", code)
         if m: hits.append(m.group(1))
-        hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+)? (?:=|\?\?=|\|\|=|\+=|-=) ', code)]
+        hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+|\[[^\]]*\])*(?: (?:=|\?\?=|\|\|=|\+=|-=) |\+\+|--)', code)]
         hits += [v for v in re.findall(r'(?<![\w$])(?!this\b)[\w$]+\.(_\w+) (?:=|\?\?=|\|\|=|\+=) ', code)]
         for v in hits: states.setdefault(v, n)
         for w in re.findall(r'\b(?:local|session)Storage\b', code): h = ('store', f'{p} {w}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')

@@ -176,17 +176,12 @@ const BreedingPlanner = {
         };
         const last = pairsOf(1)[0];
         [['sire', last.male], ['dam', last.female]].forEach(([at, bird]) => {
-            data[at] = bird.isPlanned ? { id: `plan_${at}`, name: bird.name, sex: bird.sex, phenotype: {}, genotype: {}, position: at } : this.birdToFamilyMapFormat(bird, at);   // 残す子の羽色は未定
+            data[at] = bird.isPlanned ? { id: `plan_${at}`, name: bird.name, sex: bird.sex, phenotype: {}, genotype: {} } : BirdDB.mapBird(bird);   // 残す子の羽色は未定
             if (!bird.from) return;
-            data[`${at}_sire`] = this.birdToFamilyMapFormat(bird.from.male, `${at}_sire`);
-            data[`${at}_dam`] = this.birdToFamilyMapFormat(bird.from.female, `${at}_dam`);
+            data[`${at}_sire`] = BirdDB.mapBird(bird.from.male);
+            data[`${at}_dam`] = BirdDB.mapBird(bird.from.female);
         });
         return data;
-    },
-
-    /** 登録の個体を、計画の家系図に置く形にする（記録の読み方は BirdDB.mapBird） */
-    birdToFamilyMapFormat(bird, position) {
-        return { ...BirdDB.mapBird(bird), position, isExisting: true };
     }
 };
 

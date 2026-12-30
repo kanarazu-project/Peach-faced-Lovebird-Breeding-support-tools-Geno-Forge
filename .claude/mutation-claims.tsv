@@ -185,3 +185,5 @@ C6	php-test: KinPhases: the answer follows the records	記録された相の確�
 C6	php-test: Linkage phase: unknown loci, violet and rare alleles	相の推定で、ダークかバイオレットの片方が記録にあっても、もう片方をどちらもありうると数える
 C6	php-test: Linkage phase: every group, parent and record is handled on its own	並べ方の分からない組に、ヘテロが1座位だけの組も数える
 C21	php-test: Breeding plan and kinship: a bird read two ways	輪になる祖先が1羽あると、残りの祖先の親を補わない
+C3	php-test: A locus that is not written is unknown everywhere	一覧に無い、書かれていない座位を「確かめた野生型」と読む
+C6	php-test: Phase estimate: the records within STEPS links	相の推定に送る記録の範囲が、推定の読む範囲より1段短い

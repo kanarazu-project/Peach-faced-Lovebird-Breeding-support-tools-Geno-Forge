@@ -574,6 +574,10 @@ final class AgapornisLoci
      * この欄がある記録では、一覧に無い座位の値は確かめた遺伝子型（野生型を含む）。欄が無い記録（手で書いたファイル）は区別できない。
      */
     public const RECORD_UNKNOWN_LOCI = 'unknown_loci';
+    /** 相の推定（KinPhases）: 親・相手の並べ方を、その親・相手の親子の記録から求めるのを、何代先まで続けるか。親子のつながりが輪になる血統（戻し交配）でも止まる */
+    public const PHASE_KIN_REACH = 2;
+    /** その推定が読みうる記録の範囲: 親子のつながりを何段たどるか。1羽の親子の記録は2段（兄弟姉妹・相手）で、それを自分と PHASE_KIN_REACH 代ぶん */
+    public const PHASE_KIN_STEPS = 2 * (self::PHASE_KIN_REACH + 1);
 
     /**
      * 個体の記録（genotype）で、相が不明な連鎖する組について、親・子の記録から推定した並べ方の確率を入れる欄の名前。
@@ -918,6 +922,7 @@ final class AgapornisLoci
             'health' => self::healthRules(),
             'confidence' => self::CONFIDENCE,
             'recordUnknownLoci' => self::RECORD_UNKNOWN_LOCI,
+            'phaseKinSteps' => self::PHASE_KIN_STEPS,
             'maxOffspring' => self::MAX_OFFSPRING, 'maxInbreedingGen' => self::MAX_INBREEDING_GEN, 'awayStatuses' => self::AWAY_STATUSES,
             'recordPhaseWeights' => self::RECORD_PHASE_WEIGHTS,
         ];
@@ -2857,11 +2862,9 @@ class FamilyEstimatorV3
         $raw = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
         // 性別を仮に決めて計算しているあいだは、性別で読み替えずに読む（下で、アレルの数がその性別と合うかを見る）。読めない値は、そのまま入力の誤りとして知らせる
         $known = GeneticsCalculator::recordLocusGenotype($raw, $locusKey, isset($this->sexOverride[$pos]) ? '' : (string)$sex) ?? GeneticsCalculator::writtenValue($raw, $locusKey);
-        $unknown = $raw[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        if (is_array($unknown)) {
-            // 座位ごとの「不明」を持つ記録: 不明と記録された座位だけを羽色の観察へ回す。野生型の値は「確かめた野生型」
-            if (in_array($locusKey, $unknown, true)) $known = null;
-        } elseif (!empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) {
+        // 不明の座位は羽色の観察へ回す
+        if (in_array($locusKey, GeneticsCalculator::unknownLoci($raw), true)) $known = null;
+        elseif (GeneticsCalculator::listedUnknown($raw) === null && !empty($bird['fromDB']) && is_string($known) && !empty($loci['genotypes'][$known]['wild'])) {
             // 「不明」の一覧を持たない記録（手で書いたファイル）は、野生型の値が、確かめたものか分からない。
             // 野生型の値は「確かめた野生型」と区別できないので、記録された遺伝子型としては使わず、羽色の観察へ回す
             $known = null;
@@ -4038,20 +4041,12 @@ class GeneticsCalculator
                     return null;
                 }
                 $raw = $record;
-                $unknown = $record[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-                if (!is_array($unknown)) {
+                if ($unknown = self::unknownLoci($record)) {
+                    $alternatives = $this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions);
+                    if ($alternatives === null) return null;
+                } elseif (self::listedUnknown($record) === null) {
                     // 「不明」の一覧を持たない記録（手で書いたファイル）。野生型の値が、確かめたものか分からない
                     $assumptions[] = ['code' => 'record_as_entered', 'parent' => $side];
-                } else {
-                    // 「不明」の一覧を持つ記録で、値がどこにも書かれていない座位は、一覧に無くても不明として扱う（野生型で埋めない）。
-                    // 以前は野生型で埋めていたため、羽色が2通りに読める記録（ダーク1因子かバイオレット1因子か）で violet の欄が無いと、
-                    // バイオレットの読み方が「グリーン」になり、バイオレットの子が結果から消えていた
-                    $unknown = array_values(array_filter(array_keys(AgapornisLoci::LOCI),
-                        fn($l) => in_array($l, $unknown, true) || !$this->recordHasLocus($raw, $l)));
-                    if ($unknown) {
-                        $alternatives = $this->fillUnknownFromColour($raw, $unknown, $input, $side, $sex, $errors, $assumptions);
-                        if ($alternatives === null) return null;
-                    }
                 }
             } elseif ((string)($input[$side . '_db_baseColor'] ?? '') !== '') {
                 $raw = $this->phenotypeToGenotype(
@@ -4339,7 +4334,7 @@ class GeneticsCalculator
     }
 
     /** 記録に、その座位の値が何か書かれているか（ハプロタイプか欄）。無効な値も「書かれている」 */
-    private function recordHasLocus(array $raw, string $locus): bool
+    private static function recordHasLocus(array $raw, string $locus): bool
     {
         if (self::writtenValue($raw, $locus) !== null) return true;
         foreach (AgapornisLoci::LINKAGE_GROUPS as $g => $cfg) {
@@ -4347,6 +4342,29 @@ class GeneticsCalculator
             foreach (self::LINKED_INPUT[$g]['fields'] as $f) if (isset($raw[$g][$f][$locus])) return true;
         }
         return false;
+    }
+
+    /**
+     * 記録に書いてある「不明」の座位の一覧。一覧の無い記録（手で書いたファイル）は null: 野生型の値が、確かめたものか分からない
+     * @return string[]|null
+     */
+    public static function listedUnknown(array $genotype): ?array
+    {
+        $list = $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        return is_array($list) ? array_values(array_intersect(array_keys(AgapornisLoci::LOCI), $list)) : null;
+    }
+
+    /**
+     * 記録の遺伝子型が分からない座位。「この記録で、どの座位が分からないか」は、すべてここに聞く。
+     * 「不明」の一覧がある記録では、一覧の座位と、値がどこにも書かれていない座位。値が1つも無い記録では、全座位。
+     * 一覧の無い記録（値はある）では、書かれていない座位を野生型と読む取り決め（前提 record_as_entered を添える）なので、入れない
+     * @return string[]
+     */
+    public static function unknownLoci(array $genotype): array
+    {
+        $listed = self::listedUnknown($genotype);
+        $open = array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => in_array($l, $listed ?? [], true) || !self::recordHasLocus($genotype, $l)));
+        return $listed !== null || count($open) === count(AgapornisLoci::LOCI) ? $open : [];
     }
 
     /** 記録の遺伝子型の表にありうる欄の名前: 座位の欄、連鎖する組、相の印、相の確率、「不明」の一覧 @return string[] */
@@ -4392,10 +4410,10 @@ class GeneticsCalculator
      */
     public static function lookOf(array $genotype, array $observed): array
     {
-        $unknown = $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        $unknown = self::listedUnknown($genotype);
         $locus = AgapornisLoci::DARKNESS_LOCUS; $dark = self::recordLocusGenotype($genotype, $locus);
         // 「不明」の一覧の無い記録の野生型は、確かめた値か分からない
-        $told = is_array($unknown) ? $dark !== null || in_array($locus, $unknown, true) : !in_array($dark, [null, AgapornisLoci::wildGenotype($locus)], true);
+        $told = $unknown !== null ? $dark !== null || in_array($locus, $unknown, true) : !in_array($dark, [null, AgapornisLoci::wildGenotype($locus)], true);
         return $told ? array_diff_key($observed, ['darkness' => 1]) : $observed;
     }
 
@@ -4466,7 +4484,7 @@ class GeneticsCalculator
     /** 記録の値で2座位以上がヘテロなのに、並べ方が確定と記録されていない連鎖群（「不明」の座位は数えない） @return string[] */
     public static function openPhases(array $genotype, string $sex): array
     {
-        $unknown = is_array($genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null) ? $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] : [];
+        $unknown = self::unknownLoci($genotype);
         $het = function (string $l) use ($genotype, $sex, $unknown): bool {
             $v = in_array($l, $unknown, true) ? null : self::recordLocusGenotype($genotype, $l, $sex);
             return count(array_unique($v === null ? [] : AgapornisLoci::splitGenotype($l, $v) ?? [])) > 1;
@@ -4749,8 +4767,8 @@ class GeneticsCalculator
 
     /**
      * 相の推定に使う形で記録を読む。値は交配計算と同じ resolveParent で読み（「不明」の座位は羽色どおり）、
-     * どの座位が既知かと、ありうる遺伝子型（can）を別に持つ。既知なのは: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、一覧があれば一覧に無い座位、
-     * 一覧の無い記録なら野生型でない値。
+     * どの座位が既知かと、ありうる遺伝子型（can）を別に持つ。既知なのは: 見た目で遺伝子型が1つに決まる座位（メスの Z・ダークなど）と、不明（unknownLoci）でない座位の値
+     * （一覧の無い記録の野生型は、確かめたものか分からないので除く）。
      * 読めない記録（羽色も遺伝子型も無いなど）は null。
      */
     public function readRecord(array $rec, string $sex): ?array
@@ -4764,7 +4782,7 @@ class GeneticsCalculator
         $r = $this->resolveParent($input, $side, $sex, $errors, $notices, $assumptions);
         if ($r === null || $errors) return null;
         $data = AgapornisLoci::genotypeData();
-        $list = $geno[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        $unknown = self::unknownLoci($geno); $verified = self::listedUnknown($geno) !== null;
         $known = []; $can = []; $each = [];
         $seen = ['baseColor' => (string)($ph['baseColor'] ?? '')];
         $looked = $seen['baseColor'] !== '';
@@ -4794,7 +4812,7 @@ class GeneticsCalculator
             $info = $data['loci'][$locus]['genotypes'][$value];
             // 見た目からとりうる遺伝子型（AgapornisLoci::genotypesOfLook。家系推定・見た目からの推定と同じ読み）。1つに決まる座位は、記録が何であれ既知
             $look = $looked ? AgapornisLoci::genotypesOfLook($locus, $seen, $sex) : null;
-            $known[$locus] = $agree && (in_array($locus, $settled, true) || $look !== null && count($look) === 1 || (is_array($list) ? !in_array($locus, $list, true) : empty($info['wild'])));
+            $known[$locus] = $agree && (in_array($locus, $settled, true) || $look !== null && count($look) === 1 || !in_array($locus, $unknown, true) && ($verified || empty($info['wild'])));
             // ありうる遺伝子型: 既知ならその値だけ。分からなければ見た目から。見た目から何も言えない座位は、どれでもよい（null）
             $pairs = fn(array $gs) => array_fill_keys(array_map(fn($g) => self::pairKey($data['loci'][$locus]['genotypes'][$g]['alleles'][0], $data['loci'][$locus]['genotypes'][$g]['alleles'][1] ?? null), $gs), true);
             $can[$locus] = $known[$locus] ? $pairs([$info['canonical']]) : ($look === null ? null : $pairs($look));
@@ -6284,32 +6302,25 @@ final class PairEvaluator
     public static function genotypeOf(array $bird): array
     {
         $sex = self::sexOf($bird);
-        $unknown = self::unknownLoci($bird);
+        $genotype = self::recorded($bird); $unknown = GeneticsCalculator::unknownLoci($genotype);
         $seen = $unknown ? self::seenLoci($bird, $sex) : [];
         $out = [];
         foreach (array_keys(AgapornisLoci::LOCI) as $locus) {
-            $value = in_array($locus, $unknown, true) ? ($seen[$locus] ?? null) : GeneticsCalculator::recordLocusGenotype($bird['genotype'], $locus, $sex);
+            $value = in_array($locus, $unknown, true) ? ($seen[$locus] ?? null) : GeneticsCalculator::recordLocusGenotype($genotype, $locus, $sex);
             $out[$locus] = $value ?? AgapornisLoci::wildGenotype($locus, $sex);
         }
         return $out;
     }
 
+    /** 記録の遺伝子型の表。無ければ空 */
+    private static function recorded(array $bird): array
+    {
+        return is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
+    }
+
     private static function sexOf(array $bird): string
     {
         return ($bird['sex'] ?? '') === 'female' ? 'female' : 'male';
-    }
-
-    /**
-     * 遺伝子型が分からない座位。「不明」の一覧がある記録では、一覧の座位と、値の書かれていない座位。値が1つも無い記録では、全座位。
-     * 一覧の無い記録（値はある）では、書かれていない座位を交配計算と同じく野生型と読むので、入れない
-     */
-    public static function unknownLoci(array $bird): array
-    {
-        $raw = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [];
-        $list = $raw[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        $empty = array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => GeneticsCalculator::recordLocusGenotype($raw, $l, self::sexOf($bird)) === null));
-        if (!is_array($list)) return count($empty) === count(AgapornisLoci::LOCI) ? $empty : [];
-        return array_values(array_unique(array_merge(array_intersect(array_keys(AgapornisLoci::LOCI), $list), $empty)));
     }
 
     /** 羽色から読める座位 [座位 => 遺伝子型]（見た目から1つに確定するもの、無ければ羽色の名前の遺伝子型） */
@@ -6324,7 +6335,7 @@ final class PairEvaluator
     {
         $observed = is_array($bird['observed'] ?? null) ? $bird['observed'] : [];
         $colour = (string)($observed['baseColor'] ?? '');
-        $darkness = (string)(GeneticsCalculator::lookOf(is_array($bird['genotype'] ?? null) ? $bird['genotype'] : [], $observed)['darkness'] ?? 'none');
+        $darkness = (string)(GeneticsCalculator::lookOf(self::recorded($bird), $observed)['darkness'] ?? 'none');
         static $cache = [];
         $key = "$sex|$colour|$darkness";
         if (isset($cache[$key])) return $cache[$key];
@@ -6359,7 +6370,7 @@ final class PairEvaluator
     /** 遺伝子型が「不明」で、羽色からも決まらない座位 */
     private static function openLoci(array $bird): array
     {
-        return array_values(array_diff(self::unknownLoci($bird), array_keys(self::seenLoci($bird, self::sexOf($bird)))));
+        return array_values(array_diff(GeneticsCalculator::unknownLoci(self::recorded($bird)), array_keys(self::seenLoci($bird, self::sexOf($bird)))));
     }
 
     /**
@@ -6686,8 +6697,7 @@ final class BreedingPlan
         $calc = $calc ?? new GeneticsCalculator();
         $genotype = is_array($b['genotype'] ?? null) ? $b['genotype'] : [];
         $loci = AgapornisLoci::genotypeData()['loci'];
-        $list = $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        $unknown = PairEvaluator::unknownLoci($b);
+        $unknown = GeneticsCalculator::unknownLoci($genotype);
         $record = $genotype || ($b['observed']['baseColor'] ?? '') !== '' ? $calc->readRecord(['genotype' => $genotype, 'phenotype' => $b['observed'] ?? []], $sex) : null;
         if ($record === null) {
             // 羽色の無い記録・壊れた記録: 読める座位だけを使い、残りは野生型と仮定したことを結果に添える
@@ -6714,7 +6724,7 @@ final class BreedingPlan
         $unsure = array_values(array_filter($unknown, fn($l) => !isset($sure[$l])));
         $isNamed = fn($l) => (bool)array_filter($readings, fn($r) => !$loci[$l]['genotypes'][$r[1][$l]]['wild']);
         return ['id' => $b['id'], 'record' => $b, 'readings' => $readings, 'traits' => $this->pairs->traits($b), 'unrecorded' => $this->pairs->unrecorded($b), 'parentUnknown' => $this->pairs->parentUnknown($b),
-            'entered' => is_array($list) || count($unknown) === count($loci) ? [] : array_values(array_filter(array_diff(array_keys($loci), $unsure, array_keys(PairEvaluator::sureLoci($b, $sex))), fn($l) => !$isNamed($l))),
+            'entered' => GeneticsCalculator::listedUnknown($genotype) !== null || count($unknown) === count($loci) ? [] : array_values(array_filter(array_diff(array_keys($loci), $unsure, array_keys(PairEvaluator::sureLoci($b, $sex))), fn($l) => !$isNamed($l))),
             'named' => array_values(array_filter($unsure, $isNamed)), 'assumed' => array_values(array_filter($unsure, fn($l) => !$isNamed($l))),
             'score' => $this->geneScore($readings[0][1]), 'kind' => $this->kinds[serialize($readings)] ??= count($this->kinds),
             'at' => array_map(fn($l) => implode(',', array_unique(array_column(array_column($readings, 1), $l))), array_combine(array_keys($loci), array_keys($loci)))];
@@ -7486,9 +7496,9 @@ final class BirdForm
     public static function recordClashes(array $bird): bool
     {
         $genotype = is_array($bird['genotype'] ?? null) ? $bird['genotype'] : []; $sex = is_string($bird['sex'] ?? null) ? $bird['sex'] : '';
-        $colour = $bird['observed']['baseColor'] ?? null; $unknown = $genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
+        $colour = $bird['observed']['baseColor'] ?? null;
         $values = [];
-        foreach (array_diff(array_keys(AgapornisLoci::LOCI), is_array($unknown) ? array_filter($unknown, 'is_string') : []) as $l) $values[$l] = GeneticsCalculator::recordLocusGenotype($genotype, $l, $sex);
+        foreach (array_diff(array_keys(AgapornisLoci::LOCI), GeneticsCalculator::unknownLoci($genotype)) as $l) $values[$l] = GeneticsCalculator::recordLocusGenotype($genotype, $l, $sex);
         return is_string($colour) && !self::colourFits($sex, array_filter($values), $colour);
     }
 
@@ -7586,8 +7596,6 @@ final class BirdForm
 final class KinPhases
 {
     private const SIDES = ['sire', 'dam'];
-    /** 親・相手の並べ方を、その親・相手の親子の記録から求めるのを、何代先まで続けるか。親子のつながりが輪になる血統（戻し交配）でも止まる */
-    private const REACH = 2;
 
     /** @var array<string, array> 番号の鍵 → 記録 */
     private array $birds = [];
@@ -7629,7 +7637,7 @@ final class KinPhases
     public function around($id): array
     {
         $k = self::key($id);
-        return $this->kin($k ?? '', [], self::REACH, [$k ?? ''], true);
+        return $this->kin($k ?? '', [], AgapornisLoci::PHASE_KIN_REACH, [$k ?? ''], true);
     }
 
     /**
@@ -7685,7 +7693,7 @@ final class KinPhases
         $genotype = $rec['genotype'];
         unset($genotype[AgapornisLoci::RECORD_PHASE_WEIGHTS]);
         if (!GeneticsCalculator::openPhases($genotype, $rec['sex'])) return $genotype;
-        foreach ($this->calc->phasePosterior($rec, ...array_values($this->kin($k, [], self::REACH, [$k], false))) as $group => $e) {
+        foreach ($this->calc->phasePosterior($rec, ...array_values($this->kin($k, [], AgapornisLoci::PHASE_KIN_REACH, [$k], false))) as $group => $e) {
             if (!$e['informative']) continue;
             $rows = self::rows($e);
             $sure = array_values(array_filter($rows, fn($r) => $r[2] > 1 - AgapornisLoci::ROUNDING));
@@ -7770,19 +7778,22 @@ final class BirdRecord
         return $flat;
     }
 
-    /**
-     * 「不明」と記録した座位の一覧。一覧の無い記録（手で書いたファイル）は null（野生型の値が、確かめたものか分からない）
-     */
-    private function unknown(): ?array
+    /** 分からない座位 */
+    private function unknown(): array
     {
-        $list = $this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] ?? null;
-        return is_array($list) ? array_values(array_filter($list, 'is_string')) : null;
+        return GeneticsCalculator::unknownLoci($this->genotype);
+    }
+
+    /** 書いてある「不明」の一覧。無ければ null */
+    private function listed(): ?array
+    {
+        return GeneticsCalculator::listedUnknown($this->genotype);
     }
 
     /** 記録に書かれている座位の遺伝子型。書かれていない・「不明」の座位は ''（野生型と読み替えない） */
     public function recorded(string $locus): string
     {
-        if (in_array($locus, $this->unknown() ?? [], true)) return '';
+        if (in_array($locus, $this->unknown(), true)) return '';
         return $this->read($locus) ?? '';
     }
 
@@ -7793,7 +7804,7 @@ final class BirdRecord
     private function short(array $flat): string
     {
         if (!$this->genotype) return '?';
-        $unknown = $this->unknown() ?? [];
+        $unknown = $this->unknown();
         $parts = [];
         foreach ($flat as $l => $v) if (!in_array($l, $unknown, true) && !AgapornisLoci::isWild($l, $v)) $parts[] = $v;
         if ($unknown) return ($parts ? implode('/', $parts) . ' ' : '') . '?' . count($unknown);
@@ -7820,7 +7831,7 @@ final class BirdRecord
             $recorded = $this->recorded($l);
             ['standing' => $standing, 'confidence' => $confidence] = $byLook[$l] ?? ['standing' => 'unknown', 'confidence' => AgapornisLoci::CONFIDENCE['unknown']];
             $known = !empty($byLook[$l]['isConfirmed']) ? $byLook[$l]['genotype'] : '';
-            $definite = $recorded !== '' && (!AgapornisLoci::isWild($l, $recorded) || $this->unknown() !== null);
+            $definite = $recorded !== '' && (!AgapornisLoci::isWild($l, $recorded) || $this->listed() !== null);
             if ($known !== '' && ($known === $recorded || !$definite)) $rows[$l] = [$known, $confidence, $standing === 'look' ? 'look' : 'phenotype'];
             elseif ($definite) $rows[$l] = [$recorded, AgapornisLoci::CONFIDENCE['recorded'], 'manual'];
             elseif ($confidence > 0) $rows[$l] = ['', $confidence, 'phenotype'];
@@ -7884,7 +7895,8 @@ final class BirdRecord
      */
     private function normalize(): array
     {
-        $this->observed ??= self::observedFromName($this->phenotype);
+        if (($this->observed['baseColor'] ?? '') === '' && ($named = self::observedFromName($this->phenotype))['baseColor'] !== '') $this->observed = $named + ($this->observed ?? []);
+        $this->observed ??= ['baseColor' => ''];
         $this->dropPartialHaplotypes();
         $this->settleValues();
         $refused = $this->takeDarkness();
@@ -7939,7 +7951,7 @@ final class BirdRecord
         $told = $this->observed['darkness'] ?? null;
         unset($this->observed['darkness']);
         $dark = AgapornisLoci::toldDark(['darkness' => $told]); $locus = AgapornisLoci::DARKNESS_LOCUS;
-        $written = $this->recorded($locus); $list = $this->unknown();
+        $written = $this->recorded($locus); $list = $this->listed();
         if ($dark === null || $dark === $written || in_array($locus, $list ?? [], true)) return [];
         if ($written !== '' && ($list !== null || !AgapornisLoci::isWild($locus, $written))) return ['darkness: ' . $told];
         if (in_array('dark_conflict', array_column(AgapornisLoci::phenotypeConflicts(array_filter(['darkness' => $told] + $this->observed, 'is_string')), 'code'), true)) return ['darkness: ' . $told];
@@ -7966,7 +7978,7 @@ final class BirdRecord
         foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) {
             if ($this->haplotypes($group) === null) continue;
             foreach ($cfg['loci'] as $l) {
-                if (!empty($this->genotype[$l]) && !in_array($l, $this->unknown() ?? [], true)) $this->genotype[$l] = $this->locus($l);
+                if (!empty($this->genotype[$l]) && !in_array($l, $this->unknown(), true)) $this->genotype[$l] = $this->locus($l);
             }
         }
     }
@@ -8022,7 +8034,7 @@ final class BirdRecord
         unset($this->observed['eyeColor']);
         array_push($written, ...$this->normalize());
         // 「不明」の一覧が無く、書かれていない座位の変異が羽色に出ている: 野生型と読むと、羽色と食い違う（パリッドの続けがけが数えられない）
-        if ($this->genotype && $this->unknown() === null) {
+        if ($this->genotype && $this->listed() === null) {
             $look = AgapornisLoci::colours()[$this->observed['baseColor'] ?? '']['genotype'] ?? [];
             foreach ($look as $l => $v) if ($this->recorded($l) === '' && !AgapornisLoci::isWild($l, (string)$v)) $loci[$l] = $l;
         }
@@ -8033,15 +8045,15 @@ final class BirdRecord
     /** 座位を「不明」にする。「不明」の一覧が無い記録では、野生型の座位も確かめた値か分からないので、一緒に不明にする */
     private function markUnknown(array $loci): void
     {
-        $open = $this->unknown() ?? $this->unverified();
+        $open = $this->open();
         foreach ($loci as $l) $this->genotype[$l] = self::wild($l, $this->sex);
         $this->genotype[AgapornisLoci::RECORD_UNKNOWN_LOCI] = array_values(array_unique([...$open, ...$loci]));
     }
 
-    /** 記録が無いか、野生型と書かれている座位 */
-    private function unverified(): array
+    /** 記録に書く「不明」の一覧の元。一覧の無い記録では、野生型の座位（書いてあっても無くても、確かめた値か分からない） */
+    private function open(): array
     {
-        return array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => AgapornisLoci::isWild($l, $this->recorded($l))));
+        return $this->listed() ?? array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => AgapornisLoci::isWild($l, $this->recorded($l))));
     }
 
     /**
@@ -8071,8 +8083,8 @@ final class BirdRecord
             if ($value($l) !== '') $out[$l] = $value($l);
         }
         // 「不明」の一覧: 値を入れた座位は外し、空にした座位は足す。一覧の無い登録の記録は、触っていない野生型の座位を不明として一覧を作る
-        if ($this->unknown() !== null || $registered) {
-            $was = $this->unknown() ?? $this->unverified();
+        if ($this->listed() !== null || $registered) {
+            $was = $this->open();
             $out[AgapornisLoci::RECORD_UNKNOWN_LOCI] = array_values(array_filter(array_keys(AgapornisLoci::LOCI),
                 fn($l) => in_array($l, $touched, true) ? $value($l) === '' : in_array($l, $was, true)));
         }
@@ -8141,7 +8153,6 @@ final class PageData
             'GENOTYPE_DATA' => AgapornisLoci::genotypeData(),   // 座位ごとの遺伝子型・色ごとの遺伝子型など。JS は genodata.js 経由で引く
             'PLAN_TARGETS' => PathFinder::targets(),   // 繁殖計画の目標
             'ANCESTOR_NAMES' => self::ancestorNames(),
-            'RECORD_FIELDS' => GeneticsCalculator::recordFields(),   // 記録にあってよい欄の名前（これ以外は、座位名のつづりの誤り）
         ];
     }
 }

@@ -198,7 +198,6 @@ try {
             'name' => $bird['name'] ?? '',
             'phenotype' => $bird['phenotype'] ?? [],
             'genotype' => $bird['genotype'] ?? [],
-            'tentativeGeno' => $bird['tentativeGeno'] ?? [],
         ];
         
         // offspring_N 形式の場合

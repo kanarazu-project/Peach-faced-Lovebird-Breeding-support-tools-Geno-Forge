@@ -45,7 +45,7 @@ state	birds.js _listeners	1	登録の変更などの知らせを受け取る画�
 state	birds.js _locked	1	上書きを止めている保存データと、その理由
 state	birds.js _phases	1	親子の記録から求めた並べ方の、サーバーの答え（登録の版ごと。版が変われば捨てる）
 state	birds.js _queue	1	まだサーバーに聞いていない記録と、答えが届いたら描き直すもの
-state	birds.js _revision	1	登録の版。変えるのは BirdDB.changed だけ
+state	birds.js _revisions	1	2つの登録それぞれの版。変えるのは BirdDB.changed だけ
 state	birds.js _snapshot	1	続けて何度も読む間（withSnapshot の中だけ）の、読んだ登録。抜けたら捨てる
 state	birds.js _views	1	個体の記録の読みの、サーバーの答え（記録の中身が鍵。中身が変われば引かれない）
 state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。待つ側はこれを待つ
@@ -60,7 +60,7 @@ state	family.js _works	1	モードごとの、この窓の作業中の家系図�
 state	family.js currentDemoFamily	1	デモで選んだ家系
 state	family.js data	1	いまの家系図に置いた個体
 state	family.js familyMode	1	利用者が選んだ、事実と計画のどちらのモードか
-state	family.js readOnly	1	繁殖計画の図を見ているか（自分の家系図には書かない）
+state	family.js plan	1	見ている繁殖計画（shownPlan の物そのもの）。自分の家系図を見ていれば null
 state	family.js targetPosition	1	利用者が選んだ、推論の対象
 state	genodata.js _edited	1	開いてから入力したか（閉じるときに、破棄してよいかを聞く）
 state	genodata.js _opener	1	窓を開く前のフォーカスの場所（閉じたら戻す）

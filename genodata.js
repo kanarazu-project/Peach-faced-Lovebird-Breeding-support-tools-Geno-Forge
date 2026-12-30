@@ -147,6 +147,9 @@ const GenoData = {
 };
 
 /** 画面・血統書の HTML に入れる文字を無害にする（書き方はここだけ）。値が無ければ空文字 */
+/** 表（配列でも null でもない）か */
+const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -380,7 +383,6 @@ const SAVED = {
     WORK: 'genoforge_family_work',      // 作業中の家系図
     WINDOW: 'genoforge_window',         // この窓の印（ページを離れるときに次のページへ渡す）
     FORMS: 'genoforge_calc_forms',      // 計算の入力の控え { calculate: [[名前, 値], …], pathfind: …, estimate: … }
-    PARENTS: 'genoforge_calc_parents',  // 計算したときの親の版 { 結果の URL の引数: 版の並び }
     LANG: 'genoforge_lang_carry',       // 言語の切り替えで引き継ぐ選択
 };
 
