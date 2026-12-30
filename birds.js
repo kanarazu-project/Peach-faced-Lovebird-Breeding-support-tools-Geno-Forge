@@ -1674,7 +1674,7 @@ const BirdDB = {
 
     /** 羽色の名前（いまの言語）。定義に無い組み合わせは、サーバーが作った名前 {ja, en} */
     _nameOf(observed, name) {
-        return observed?.baseColor ? keyToLabel(observed.baseColor) : name ? name[LANG === 'ja' ? 'ja' : 'en'] : '';
+        return observed?.baseColor ? keyToLabel(observed.baseColor) : localName(name);
     },
 
     _views: new Map(),

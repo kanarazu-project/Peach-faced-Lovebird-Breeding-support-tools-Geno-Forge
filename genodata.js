@@ -12,8 +12,11 @@ function uiText(key, values = {}) {
     return Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), window.T?.[key] || key);
 }
 
-/** 座位の名前（日本語の画面は日本語、ほかは英語） */
-const locusLabel = (locus, lang = LANG) => (LOCI_MASTER[locus]?.name || {})[lang === 'ja' ? 'ja' : 'en'] || locus;
+/** 遺伝の名前 {ja, en} のうち、画面の言語で読むほう（日本語の画面は日本語、ほかは英語）。どちらを読むかは、ここだけで決める */
+const localName = (name, lang = LANG) => name?.[lang === 'ja' ? 'ja' : 'en'] || '';
+
+/** 座位の名前 */
+const locusLabel = (locus, lang = LANG) => localName(LOCI_MASTER[locus]?.name, lang) || locus;
 
 /** 羽色の名前（COLOR_LABELS。genetics.php の labels() が作ったもの。英語は ALBS 名つき） */
 const keyToLabel = key => key ? COLOR_LABELS[key] || key : '';

@@ -16,17 +16,14 @@ $pf_ja = [
     'pf_prev_gen_carrier' => '前の世代の保因個体',
     'pf_multi_carrier' => '必要な変異をすべて受け継いだ個体',
     'pf_multi_carrier_or_expressing' => '必要な変異をすべて受け継いだ個体（発現個体でもよい）',
-    'pf_warning_dd_pairing' => '⚠️ ダーク2因子（DD）どうしの交配は避けてください。羽がややゆるくなり、羽並みが整いにくくなります（羽の質の話で、致死や虚弱の報告ではありません）。DD を作るなら1因子どうし、DD を使うならダークなしの相手と組みます。',
-    // ステップタイトル
+        // ステップタイトル
 
     // 親の説明
 
     // 結果説明
 
     // 警告
-    'pf_warning_ino' => '⚠️ INO・パリッド系どうしの交配は、血縁が無くても続けて{GEN_INO}世代までにしてください（用心のための上限）',
-    'pf_warning_fallow' => '⚠️ ファロー系は健康リスクに注意してください',
-    'pf_warning_complex' => '⚠️ 複合形質（Tier {tier}）：複数世代が必要です',
+            'pf_warning_complex' => '複合形質（Tier {tier}）：複数世代が必要です',
 
     // エラー
     'pf_unsupported_target' => '未対応の目標形質です: {target}',
@@ -47,7 +44,7 @@ $pf_ja = [
     'bp_ethics_description' => '倫理基準（近交係数{F_LIMIT}%以上は禁止）に抵触するペアが含まれています。血縁の近い組では、弱い子や育たない子が増えるおそれがあります（近交弱勢）',
     'bp_select_target' => '目標形質を選択してください',
         'bp_no_birds' => '登録された個体がありません',
-    'bp_register_hint' => '個体管理タブで個体を登録してください',
+    'bp_register_hint' => '「{ui:tab0}」タブで個体を登録してください',
     'bp_need_both_sex' => '♂と♀の両方が必要です',
     'bp_current_count' => '現在: ♂{m}羽、♀{f}羽',
     'bp_no_ethical_pairs' => '倫理基準を満たすペアがありません',
@@ -58,7 +55,7 @@ $pf_ja = [
     'bp_generations_needed' => '必要世代数',
     'bp_missing_genes' => '不足遺伝子',
     'bp_gene_absent' => '未保有（導入が必要）',
-    'bp_gene_unknown' => '分からない（この座位が「不明」の個体が居る。試し交配か記録で確かめる）',
+    'bp_gene_unknown' => '分からない（この座位が「{ui:unknown}」の個体が居る。試し交配か記録で確かめる）',
     'bp_unknown_assumed_wild' => '{loci}: 遺伝子型が不明 — この確率は野生型と仮定した値',
     'bp_in_stock_needs_gen' => '手持ちにあるが、いまのペアからは出ない（間に1世代以上が必要）',
     'bp_raise_carriers' => '{gene}を持つ子を残す',
@@ -151,7 +148,7 @@ $pf_ja = [
     'pf_caution_two_alleles' => '目標には、{a} と {b} が1つずつ要ります。前の世代の子はどちらか1つしか持たず、見た目では見分けられません。同じ側どうしの組からは目標が出ないので、{color_a}から始める系統と{color_b}から始める系統を別々に作り、最後に掛け合わせてください',
     'pf_caution_alike' => '見た目が同じ子のうち、この遺伝子型なのは {shares} だけです。見た目では選べないので、試し交配で確かめてから使ってください',
     'pf_note_early' => 'この組の子に、もう目標の色が {p}% 出ます。出れば、残りの手順は要りません',
-    'pf_caution_siblings' => '1つの系統だけで進めると、この組は兄妹どうしになり、近交係数が {f}%（健康評価では繁殖禁止）になります。同じ手順を血縁の無い別の系統でも進め、それぞれの子を掛けてください',
+    'pf_caution_siblings' => '1つの系統だけで進めると、この組は兄妹どうしになり、近交係数が {f}%（「{ui:tab6}」では「{ui:risk_critical}」）になります。同じ手順を血縁の無い別の系統でも進め、それぞれの子を掛けてください',
     'pf_lineage_advice' => '💡 近親交配回避のヒント: 父方系統と母方系統の2系統を別々に作り、最後の交配で合流させると、兄弟婚・従兄弟婚を避けられます。',
 
     // v7.2追加: 計画済み個体
@@ -177,17 +174,14 @@ $pf_en = [
     'pf_prev_gen_carrier' => 'Carrier from the previous generation',
     'pf_multi_carrier' => 'Bird carrying all required mutations',
     'pf_multi_carrier_or_expressing' => 'Bird carrying all required mutations (visual is fine too)',
-    'pf_warning_dd_pairing' => '⚠️ Avoid pairing two double dark factor (DD) birds: the feathers become looser and the plumage less tight (this is about feather quality, not a report of lethality or weak chicks). To produce DD, pair two single factor birds; pair a DD bird with one without a dark factor.',
-    // Step titles
+        // Step titles
 
     // Parent descriptions
 
     // Result descriptions
 
     // Warnings
-    'pf_warning_ino' => '⚠️ Pair INO/Pallid birds with each other for no more than {GEN_INO} generations in a row, even if unrelated (precautionary limit)',
-    'pf_warning_fallow' => '⚠️ Fallow: Health risks require attention',
-    'pf_warning_complex' => '⚠️ Complex trait (Tier {tier}): Multiple generations required',
+            'pf_warning_complex' => 'Complex trait (Tier {tier}): Multiple generations required',
 
     // Errors
     'pf_unsupported_target' => 'Unsupported target trait: {target}',
@@ -208,7 +202,7 @@ $pf_en = [
     'bp_ethics_description' => 'This plan contains a pair that breaks the ethics limit (inbreeding coefficient of {F_LIMIT}% or more is not allowed). Close relatives may produce more weak or non-viable chicks (inbreeding depression)',
     'bp_select_target' => 'Please select a target trait',
         'bp_no_birds' => 'No birds registered',
-    'bp_register_hint' => 'Register birds in the Bird Management tab first',
+    'bp_register_hint' => 'Register birds in the "{ui:tab0}" tab first',
     'bp_need_both_sex' => 'Both males and females are required',
     'bp_current_count' => 'Current: {m} males, {f} females',
     'bp_no_ethical_pairs' => 'No pairs meet ethical standards',
@@ -312,7 +306,7 @@ $pf_en = [
     'pf_caution_two_alleles' => 'The target needs one {a} and one {b}. Chicks of the previous generation carry only one of them and look alike, and two carriers of the same allele never give the target. Build one line from {color_a} and another from {color_b}, and join them in this pairing',
     'pf_caution_alike' => 'Among chicks that look the same, only {shares} have this genotype. Looks cannot pick them out, so confirm by a test breeding before using them',
     'pf_note_early' => 'This pair already gives the target colour in {p}% of its chicks. If one appears, the remaining steps are not needed',
-    'pf_caution_siblings' => 'If you follow only one line, this pair will be siblings: inbreeding coefficient {f}%, which the health check prohibits. Run the same steps in a second, unrelated line and pair one chick from each',
+    'pf_caution_siblings' => 'If you follow only one line, this pair will be siblings: inbreeding coefficient {f}%, which is "{ui:risk_critical}" in "{ui:tab6}". Run the same steps in a second, unrelated line and pair one chick from each',
     'pf_lineage_advice' => '💡 Inbreeding avoidance tip: Build 2 separate lineages (sire line and dam line) and join them only in the final pairing to avoid sibling/cousin mating.',
 
     // v7.2: Planned bird
@@ -338,17 +332,14 @@ $pf_de = [
     'pf_prev_gen_carrier' => 'Träger aus der vorherigen Generation',
     'pf_multi_carrier' => 'Vogel mit allen benötigten Mutationen',
     'pf_multi_carrier_or_expressing' => 'Vogel mit allen benötigten Mutationen (auch sichtbar)',
-    'pf_warning_dd_pairing' => '⚠️ Zwei doppelfaktorige Dunkelfaktor-Vögel (DD) nicht miteinander verpaaren: Das Gefieder wird lockerer und liegt weniger glatt an (es geht um die Federqualität, nicht um Letalität oder schwache Junge). DD aus zwei Einfaktorigen züchten; einen DD-Vogel mit einem Vogel ohne Dunkelfaktor verpaaren.',
-    // Schritttitel
+        // Schritttitel
 
     // Elternbeschreibungen
 
     // Ergebnisbeschreibungen
 
     // Warnungen
-    'pf_warning_ino' => '⚠️ INO-/Pallid-Vögel höchstens {GEN_INO} Generationen hintereinander miteinander verpaaren, auch wenn sie nicht verwandt sind (vorsorgliche Grenze)',
-    'pf_warning_fallow' => '⚠️ Fallow: Gesundheitsrisiken beachten',
-    'pf_warning_complex' => '⚠️ Komplexes Merkmal (Stufe {tier}): Mehrere Generationen erforderlich',
+            'pf_warning_complex' => 'Komplexes Merkmal (Stufe {tier}): Mehrere Generationen erforderlich',
 
     // Fehler
     'pf_unsupported_target' => 'Nicht unterstütztes Zielmerkmal: {target}',
@@ -448,7 +439,7 @@ $pf_de = [
     'pf_caution_two_alleles' => 'Das Ziel braucht je ein {a} und ein {b}. Junge der vorigen Generation tragen nur eines davon und sehen gleich aus; zwei Träger desselben Allels ergeben das Ziel nie. Bauen Sie eine Linie aus {color_a} und eine aus {color_b} auf und verbinden Sie sie hier',
     'pf_caution_alike' => 'Unter gleich aussehenden Jungen haben nur {shares} diesen Genotyp. Am Aussehen sind sie nicht zu erkennen: vor dem Einsatz durch eine Testverpaarung prüfen',
     'pf_note_early' => 'Schon dieses Paar bringt die Zielfarbe bei {p}% der Jungen. Erscheint sie, entfallen die übrigen Schritte',
-    'pf_caution_siblings' => 'Mit nur einer Linie wären das Geschwister: Inzuchtkoeffizient {f}%, laut Gesundheitsprüfung verboten. Führen Sie dieselben Schritte in einer zweiten, nicht verwandten Linie durch und verpaaren Sie je ein Junges',
+    'pf_caution_siblings' => 'Mit nur einer Linie wären das Geschwister: Inzuchtkoeffizient {f}%, laut „{ui:tab6}“: „{ui:risk_critical}“. Führen Sie dieselben Schritte in einer zweiten, nicht verwandten Linie durch und verpaaren Sie je ein Junges',
     'pf_lineage_advice' => '💡 Inzuchtvermeidung: Bauen Sie 2 getrennte Linien (Vater- und Mutterlinie) auf und führen Sie sie erst bei der letzten Verpaarung zusammen, um Geschwister-/Cousinenpaarung zu vermeiden.',
     
     // v7.3.10: Marktverfügbarkeit
@@ -465,7 +456,7 @@ $pf_de = [
 
     'bp_select_target' => 'Bitte ein Zielmerkmal auswählen',
         'bp_no_birds' => 'Keine Vögel registriert',
-    'bp_register_hint' => 'Registrieren Sie zuerst Vögel im Tab „Vogelverwaltung“',
+    'bp_register_hint' => 'Registrieren Sie zuerst Vögel im Tab „{ui:tab0}“',
     'bp_need_both_sex' => 'Es werden sowohl Männchen als auch Weibchen benötigt',
     'bp_current_count' => 'Aktuell: {m} Männchen, {f} Weibchen',
     'bp_no_ethical_pairs' => 'Kein Paar erfüllt die ethischen Standards',
@@ -479,17 +470,14 @@ $pf_fr = [
     'pf_prev_gen_carrier' => 'Porteur de la génération précédente',
     'pf_multi_carrier' => 'Oiseau portant toutes les mutations requises',
     'pf_multi_carrier_or_expressing' => 'Oiseau portant toutes les mutations requises (exprimées ou non)',
-    'pf_warning_dd_pairing' => '⚠️ Évitez d\'accoupler deux oiseaux à double facteur foncé (DD) : le plumage devient plus lâche et moins lisse (il s\'agit de la qualité des plumes, pas de létalité ni de jeunes faibles). Pour obtenir des DD, accouplez deux simples facteurs ; accouplez un DD avec un oiseau sans facteur foncé.',
-    // Titres des étapes
+        // Titres des étapes
 
     // Descriptions des parents
 
     // Descriptions des résultats
 
     // Avertissements
-    'pf_warning_ino' => '⚠️ N\'accouplez pas des oiseaux INO/Pallid entre eux plus de {GEN_INO} générations de suite, même sans parenté (limite de précaution)',
-    'pf_warning_fallow' => '⚠️ Fallow: Risques pour la santé à surveiller',
-    'pf_warning_complex' => '⚠️ Trait complexe (Tier {tier}): Plusieurs générations nécessaires',
+            'pf_warning_complex' => 'Trait complexe (Tier {tier}): Plusieurs générations nécessaires',
 
     // Erreurs
     'pf_unsupported_target' => 'Trait cible non supporté: {target}',
@@ -512,7 +500,7 @@ $pf_fr = [
     'bp_generations_needed' => 'Générations nécessaires',
     'bp_missing_genes' => 'Gènes manquants',
     'bp_gene_absent' => 'absent (introduction nécessaire)',
-    'bp_gene_unknown' => 'inconnu — ce locus est noté « inconnu » chez certains oiseaux (à vérifier par un accouplement test ou les registres)',
+    'bp_gene_unknown' => 'inconnu — ce locus est noté « {ui:unknown} » chez certains oiseaux (à vérifier par un accouplement test ou les registres)',
     'bp_unknown_assumed_wild' => '{loci} : génotype inconnu — cette probabilité suppose le type sauvage',
     'bp_in_stock_needs_gen' => 'présent dans l\'élevage, mais aucun couple actuel ne peut le produire (une génération intermédiaire est nécessaire)',
     'bp_raise_carriers' => 'Garder les jeunes porteurs de {gene}',
@@ -589,7 +577,7 @@ $pf_fr = [
     'pf_caution_two_alleles' => 'L’objectif demande un {a} et un {b}. Les jeunes de la génération précédente n’en portent qu’un et se ressemblent ; deux porteurs du même allèle ne donnent jamais l’objectif. Formez une lignée à partir de {color_a} et une autre à partir de {color_b}, puis réunissez-les ici',
     'pf_caution_alike' => 'Parmi les jeunes d’aspect identique, seuls {shares} ont ce génotype. L’aspect ne permet pas de les choisir : confirmez par un accouplement test avant de les utiliser',
     'pf_note_early' => 'Ce couple donne déjà la couleur visée chez {p}% des jeunes. Si elle apparaît, les étapes restantes sont inutiles',
-    'pf_caution_siblings' => 'Avec une seule lignée, ce couple serait frère et sœur : consanguinité de {f}%, interdite par l’évaluation de santé. Suivez les mêmes étapes dans une seconde lignée non apparentée et accouplez un jeune de chacune',
+    'pf_caution_siblings' => 'Avec une seule lignée, ce couple serait frère et sœur : consanguinité de {f}%, « {ui:risk_critical} » selon « {ui:tab6} ». Suivez les mêmes étapes dans une seconde lignée non apparentée et accouplez un jeune de chacune',
     'pf_lineage_advice' => '💡 Évitement de la consanguinité : créez 2 lignées séparées (paternelle et maternelle) et ne les réunissez qu\'au dernier accouplement pour éviter l\'accouplement entre frères/sœurs/cousins.',
     
     // v7.3.10: Disponibilité sur le marché
@@ -606,7 +594,7 @@ $pf_fr = [
 
     'bp_select_target' => 'Veuillez sélectionner un trait cible',
         'bp_no_birds' => 'Aucun oiseau enregistré',
-    'bp_register_hint' => 'Enregistrez d\'abord des oiseaux dans l\'onglet « Gestion oiseaux »',
+    'bp_register_hint' => 'Enregistrez d’abord des oiseaux dans l’onglet « {ui:tab0} »',
     'bp_need_both_sex' => 'Il faut à la fois des mâles et des femelles',
     'bp_current_count' => 'Actuellement : {m} mâles, {f} femelles',
     'bp_no_ethical_pairs' => 'Aucune paire ne respecte les normes éthiques',
@@ -620,17 +608,14 @@ $pf_it = [
     'pf_prev_gen_carrier' => 'Portatore della generazione precedente',
     'pf_multi_carrier' => 'Uccello con tutte le mutazioni richieste',
     'pf_multi_carrier_or_expressing' => 'Uccello con tutte le mutazioni richieste (anche visibili)',
-    'pf_warning_dd_pairing' => '⚠️ Evitare di accoppiare due soggetti a doppio fattore scuro (DD): il piumaggio diventa più lasso e meno aderente (riguarda la qualità delle penne, non letalità né piccoli deboli). Per ottenere DD accoppiare due singoli fattori; accoppiare un DD con un soggetto senza fattore scuro.',
-    // Titoli dei passaggi
+        // Titoli dei passaggi
 
     // Descrizioni dei genitori
 
     // Descrizioni dei risultati
 
     // Avvertenze
-    'pf_warning_ino' => '⚠️ Non accoppiare tra loro uccelli INO/Pallid per più di {GEN_INO} generazioni di seguito, anche se non imparentati (limite prudenziale)',
-    'pf_warning_fallow' => '⚠️ Fallow: Rischi per la salute da monitorare',
-    'pf_warning_complex' => '⚠️ Tratto complesso (Tier {tier}): Richiede più generazioni',
+            'pf_warning_complex' => 'Tratto complesso (Tier {tier}): Richiede più generazioni',
 
     // Errori
     'pf_unsupported_target' => 'Tratto obiettivo non supportato: {target}',
@@ -730,7 +715,7 @@ $pf_it = [
     'pf_caution_two_alleles' => 'L’obiettivo richiede un {a} e un {b}. I piccoli della generazione precedente ne portano solo uno e sono uguali alla vista; due portatori dello stesso allele non danno mai l’obiettivo. Crea una linea da {color_a} e una da {color_b} e uniscile qui',
     'pf_caution_alike' => 'Tra i piccoli dall’aspetto identico, solo {shares} hanno questo genotipo. L’aspetto non basta per sceglierli: verificateli con un accoppiamento di prova prima di usarli',
     'pf_note_early' => 'Già questa coppia dà il colore desiderato nel {p}% dei piccoli. Se compare, i passaggi restanti non servono',
-    'pf_caution_siblings' => 'Con una sola linea questa coppia sarebbe di fratelli: consanguineità {f}%, vietata dalla valutazione sanitaria. Ripeti i passi in una seconda linea non imparentata e accoppia un piccolo per linea',
+    'pf_caution_siblings' => 'Con una sola linea questa coppia sarebbe di fratelli: consanguineità {f}%, «{ui:risk_critical}» in «{ui:tab6}». Ripeti i passi in una seconda linea non imparentata e accoppia un piccolo per linea',
     'pf_lineage_advice' => '💡 Evitare la consanguineità: crea 2 linee separate (paterna e materna) e uniscile solo nell\'ultimo accoppiamento per evitare accoppiamenti tra fratelli/cugini.',
     
     // v7.3.10: Disponibilità sul mercato
@@ -747,7 +732,7 @@ $pf_it = [
 
     'bp_select_target' => 'Seleziona un tratto obiettivo',
         'bp_no_birds' => 'Nessun uccello registrato',
-    'bp_register_hint' => 'Registra prima gli uccelli nella scheda «Gestione uccelli»',
+    'bp_register_hint' => 'Registra prima gli uccelli nella scheda «{ui:tab0}»',
     'bp_need_both_sex' => 'Servono sia maschi sia femmine',
     'bp_current_count' => 'Attuale: {m} maschi, {f} femmine',
     'bp_no_ethical_pairs' => 'Nessuna coppia soddisfa gli standard etici',
@@ -761,17 +746,14 @@ $pf_es = [
     'pf_prev_gen_carrier' => 'Portador de la generación anterior',
     'pf_multi_carrier' => 'Ave con todas las mutaciones requeridas',
     'pf_multi_carrier_or_expressing' => 'Ave con todas las mutaciones requeridas (también visibles)',
-    'pf_warning_dd_pairing' => '⚠️ Evite emparejar dos aves de doble factor oscuro (DD): el plumaje queda más suelto y menos liso (se trata de la calidad de la pluma, no de letalidad ni de crías débiles). Para obtener DD empareje dos de un factor; empareje un DD con un ave sin factor oscuro.',
-    // Títulos de pasos
+        // Títulos de pasos
 
     // Descripciones de padres
 
     // Descripciones de resultados
 
     // Advertencias
-    'pf_warning_ino' => '⚠️ No cruce aves INO/Pallid entre sí más de {GEN_INO} generaciones seguidas, aunque no sean parientes (límite de precaución)',
-    'pf_warning_fallow' => '⚠️ Fallow: Riesgos de salud a vigilar',
-    'pf_warning_complex' => '⚠️ Rasgo complejo (Tier {tier}): Requiere múltiples generaciones',
+            'pf_warning_complex' => 'Rasgo complejo (Tier {tier}): Requiere múltiples generaciones',
 
     // Errores
     'pf_unsupported_target' => 'Rasgo objetivo no soportado: {target}',
@@ -871,7 +853,7 @@ $pf_es = [
     'pf_caution_two_alleles' => 'El objetivo necesita un {a} y un {b}. Las crías de la generación anterior llevan solo uno y se ven iguales; dos portadores del mismo alelo nunca dan el objetivo. Forme una línea desde {color_a} y otra desde {color_b} y únalas aquí',
     'pf_caution_alike' => 'Entre las crías de igual aspecto, solo {shares} tienen este genotipo. No se distinguen a simple vista: confírmelo con un cruce de prueba antes de usarlas',
     'pf_note_early' => 'Esta pareja ya da el color buscado en el {p}% de las crías. Si aparece, los pasos restantes no hacen falta',
-    'pf_caution_siblings' => 'Con una sola línea, esta pareja sería de hermanos: consanguinidad {f}%, prohibida por la evaluación de salud. Repita los pasos en otra línea no emparentada y cruce una cría de cada una',
+    'pf_caution_siblings' => 'Con una sola línea, esta pareja sería de hermanos: consanguinidad {f}%, «{ui:risk_critical}» en «{ui:tab6}». Repita los pasos en otra línea no emparentada y cruce una cría de cada una',
     'pf_lineage_advice' => '💡 Evitar endogamia: cree 2 líneas separadas (paterna y materna) y únalas solo en el último cruce para evitar el apareamiento entre hermanos/primos.',
     
     // v7.3.10: Disponibilidad en el mercado
@@ -888,7 +870,7 @@ $pf_es = [
 
     'bp_select_target' => 'Seleccione un rasgo objetivo',
         'bp_no_birds' => 'No hay aves registradas',
-    'bp_register_hint' => 'Registre primero aves en la pestaña «Gestión de aves»',
+    'bp_register_hint' => 'Registre primero aves en la pestaña «{ui:tab0}»',
     'bp_need_both_sex' => 'Se necesitan tanto machos como hembras',
     'bp_current_count' => 'Actual: {m} machos, {f} hembras',
     'bp_no_ethical_pairs' => 'Ninguna pareja cumple las normas éticas',
@@ -902,17 +884,14 @@ $pf_id = [
     'pf_prev_gen_carrier' => 'Pembawa dari generasi sebelumnya',
     'pf_multi_carrier' => 'Burung yang membawa semua mutasi yang diperlukan',
     'pf_multi_carrier_or_expressing' => 'Burung yang membawa semua mutasi yang diperlukan (boleh yang tampak)',
-    'pf_warning_dd_pairing' => '⚠️ Hindari memasangkan dua burung faktor gelap ganda (DD): bulu menjadi lebih longgar dan kurang rapat (ini soal kualitas bulu, bukan laporan kematian atau anakan lemah). Untuk menghasilkan DD, pasangkan dua burung satu faktor; pasangkan burung DD dengan burung tanpa faktor gelap.',
-    // Judul langkah
+        // Judul langkah
 
     // Deskripsi induk
 
     // Deskripsi hasil
 
     // Peringatan
-    'pf_warning_ino' => '⚠️ Jangan kawinkan sesama INO/Pallid lebih dari {GEN_INO} generasi berturut-turut, meski tidak berkerabat (batas kehati-hatian)',
-    'pf_warning_fallow' => '⚠️ Fallow: Risiko kesehatan perlu diperhatikan',
-    'pf_warning_complex' => '⚠️ Sifat kompleks (Tier {tier}): Memerlukan beberapa generasi',
+            'pf_warning_complex' => 'Sifat kompleks (Tier {tier}): Memerlukan beberapa generasi',
 
     // Error
     'pf_unsupported_target' => 'Sifat target tidak didukung: {target}',
@@ -931,7 +910,7 @@ $pf_id = [
     'bp_ethics_description' => 'Rencana ini memuat pasangan yang melanggar batas etika (koefisien perkawinan sedarah {F_LIMIT}% atau lebih dilarang). Kerabat dekat dapat menghasilkan lebih banyak anak yang lemah atau tidak bertahan (depresi silang dalam)',
     'bp_select_target' => 'Silakan pilih sifat target',
         'bp_no_birds' => 'Tidak ada burung terdaftar',
-    'bp_register_hint' => 'Daftarkan burung di tab Manajemen Burung terlebih dahulu',
+    'bp_register_hint' => 'Daftarkan burung di tab "{ui:tab0}" terlebih dahulu',
     'bp_need_both_sex' => 'Diperlukan jantan dan betina',
     'bp_current_count' => 'Saat ini: {m} jantan, {f} betina',
     'bp_no_ethical_pairs' => 'Tidak ada pasangan yang memenuhi standar etika',
@@ -1018,7 +997,7 @@ $pf_id = [
     'pf_caution_two_alleles' => 'Target membutuhkan satu {a} dan satu {b}. Anak generasi sebelumnya hanya membawa salah satunya dan tampak sama; dua pembawa alel yang sama tidak akan menghasilkan target. Buat satu garis dari {color_a} dan satu dari {color_b}, lalu gabungkan di sini',
     'pf_caution_alike' => 'Di antara anakan yang tampak sama, hanya {shares} yang memiliki genotipe ini. Penampilan tidak dapat membedakannya, jadi pastikan dengan perkawinan uji sebelum dipakai',
     'pf_note_early' => 'Pasangan ini sudah menghasilkan warna target pada {p}% anakannya. Jika muncul, langkah selanjutnya tidak diperlukan',
-    'pf_caution_siblings' => 'Jika hanya satu garis, pasangan ini adalah saudara: koefisien inbreeding {f}%, dilarang oleh evaluasi kesehatan. Jalankan langkah yang sama di garis kedua yang tidak berkerabat dan kawinkan satu anak dari masing-masing',
+    'pf_caution_siblings' => 'Jika hanya satu garis, pasangan ini adalah saudara: koefisien inbreeding {f}%, "{ui:risk_critical}" di "{ui:tab6}". Jalankan langkah yang sama di garis kedua yang tidak berkerabat dan kawinkan satu anak dari masing-masing',
     'pf_lineage_advice' => '💡 Tips menghindari inbreeding: Buat 2 garis keturunan terpisah (garis ayah dan garis ibu), lalu gabungkan hanya pada perkawinan terakhir untuk menghindari perkawinan saudara/sepupu.',
     
     // v7.3.8: Ketersediaan pasar
@@ -1042,17 +1021,14 @@ $pf_th = [
     'pf_prev_gen_carrier' => 'ตัวพาหะจากรุ่นก่อน',
     'pf_multi_carrier' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว',
     'pf_multi_carrier_or_expressing' => 'นกที่มีการกลายพันธุ์ที่ต้องการครบทุกตัว (แสดงลักษณะก็ได้)',
-    'pf_warning_dd_pairing' => '⚠️ หลีกเลี่ยงการจับคู่นกดาร์กแฟกเตอร์คู่ (DD) สองตัว: ขนจะหลวมขึ้นและเรียบแนบน้อยลง (เป็นเรื่องคุณภาพขน ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ) หากต้องการ DD ให้จับคู่นกหนึ่งแฟกเตอร์สองตัว และจับคู่นก DD กับนกที่ไม่มีดาร์กแฟกเตอร์',
-    // ชื่อขั้นตอน
+        // ชื่อขั้นตอน
 
     // คำอธิบายพ่อแม่
 
     // คำอธิบายผลลัพธ์
 
     // คำเตือน
-    'pf_warning_ino' => '⚠️ อย่าผสม INO/Pallid ด้วยกันเองติดต่อกันเกิน {GEN_INO} รุ่น แม้ไม่ได้เป็นญาติกัน (ขีดจำกัดเพื่อความระมัดระวัง)',
-    'pf_warning_fallow' => '⚠️ Fallow: ต้องระวังความเสี่ยงสุขภาพ',
-    'pf_warning_complex' => '⚠️ ลักษณะซับซ้อน (Tier {tier}): ต้องการหลายรุ่น',
+            'pf_warning_complex' => 'ลักษณะซับซ้อน (Tier {tier}): ต้องการหลายรุ่น',
 
     // ข้อผิดพลาด
     'pf_unsupported_target' => 'ลักษณะเป้าหมายไม่รองรับ: {target}',
@@ -1071,7 +1047,7 @@ $pf_th = [
     'bp_ethics_description' => 'แผนนี้มีคู่ที่เกินเกณฑ์จริยธรรม (ห้ามค่าสัมประสิทธิ์เลือดชิดตั้งแต่ {F_LIMIT}% ขึ้นไป) ญาติใกล้ชิดอาจให้ลูกที่อ่อนแอหรือไม่รอดมากขึ้น (ความเสื่อมจากเลือดชิด)',
     'bp_select_target' => 'กรุณาเลือกลักษณะเป้าหมาย',
         'bp_no_birds' => 'ไม่มีนกลงทะเบียน',
-    'bp_register_hint' => 'ลงทะเบียนนกในแท็บจัดการนกก่อน',
+    'bp_register_hint' => 'ลงทะเบียนนกในแท็บ "{ui:tab0}" ก่อน',
     'bp_need_both_sex' => 'ต้องการทั้งตัวผู้และตัวเมีย',
     'bp_current_count' => 'ปัจจุบัน: {m} ตัวผู้, {f} ตัวเมีย',
     'bp_no_ethical_pairs' => 'ไม่มีคู่ที่ผ่านมาตรฐานจริยธรรม',
@@ -1158,7 +1134,7 @@ $pf_th = [
     'pf_caution_two_alleles' => 'เป้าหมายต้องมี {a} หนึ่งและ {b} หนึ่ง ลูกรุ่นก่อนมีเพียงอย่างเดียวและดูเหมือนกัน คู่ที่มีอัลลีลเดียวกันจะไม่ให้เป้าหมาย ให้สร้างสายหนึ่งจาก {color_a} และอีกสายจาก {color_b} แล้วรวมกันในคู่นี้',
     'pf_caution_alike' => 'ในบรรดาลูกที่ดูเหมือนกัน มีเพียง {shares} ที่มีจีโนไทป์นี้ ดูจากภายนอกแยกไม่ได้ จึงควรยืนยันด้วยการผสมทดสอบก่อนใช้',
     'pf_note_early' => 'คู่นี้ให้สีเป้าหมายในลูก {p}% อยู่แล้ว หากได้ลูกสีนั้น ไม่ต้องทำขั้นตอนที่เหลือ',
-    'pf_caution_siblings' => 'ถ้าใช้สายเดียว คู่นี้จะเป็นพี่น้องกัน ค่าเลือดชิด {f}% ซึ่งการประเมินสุขภาพห้าม ให้ทำขั้นตอนเดียวกันในอีกสายที่ไม่ใช่ญาติ แล้วผสมลูกจากแต่ละสาย',
+    'pf_caution_siblings' => 'ถ้าใช้สายเดียว คู่นี้จะเป็นพี่น้องกัน ค่าเลือดชิด {f}% ซึ่งใน "{ui:tab6}" คือ "{ui:risk_critical}" ให้ทำขั้นตอนเดียวกันในอีกสายที่ไม่ใช่ญาติ แล้วผสมลูกจากแต่ละสาย',
     'pf_lineage_advice' => '💡 เคล็ดลับหลีกเลี่ยงการผสมเลือดชิด: สร้าง 2 สายแยกกัน (สายพ่อและสายแม่) แล้วรวมกันเฉพาะในการผสมครั้งสุดท้าย เพื่อหลีกเลี่ยงการผสมระหว่างพี่น้อง/ลูกพี่ลูกน้อง',
     
     // v7.3.8: ความพร้อมในตลาด
@@ -1182,8 +1158,7 @@ $pf_pt = [
     'pf_prev_gen_carrier' => 'Portador da geração anterior',
     'pf_multi_carrier' => 'Ave com todas as mutações necessárias',
     'pf_multi_carrier_or_expressing' => 'Ave com todas as mutações necessárias (visíveis ou não)',
-    'pf_warning_dd_pairing' => '⚠️ Evite acasalar duas aves de duplo fator escuro (DD): as penas ficam mais soltas e a plumagem menos lisa (trata-se da qualidade das penas, não de letalidade nem de filhotes fracos). Para obter DD, acasale duas aves de fator simples; acasale uma ave DD com uma sem fator escuro.',
-    // ステップタイトル
+        // ステップタイトル
 
     // ステップ解説
 
@@ -1202,7 +1177,7 @@ $pf_pt = [
     // v7.3: 連鎖遺伝対応
 
     // v7.3.5: BreedingPlanner連携
-    'bp_register_hint' => 'Primeiro registre aves na aba Gestão de aves',
+    'bp_register_hint' => 'Primeiro registre aves na aba "{ui:tab0}"',
 
     // v7.3.7: 多段階交配支援
 
@@ -1218,7 +1193,7 @@ $pf_pt = [
     'pf_caution_two_alleles' => 'O objetivo precisa de um {a} e um {b}. As crias da geração anterior têm só um deles e parecem iguais; dois portadores do mesmo alelo nunca dão o objetivo. Forme uma linhagem a partir de {color_a} e outra de {color_b} e una-as aqui',
     'pf_caution_alike' => 'Entre as crias de aparência igual, só {shares} têm este genótipo. A aparência não permite escolhê-las: confirme com um cruzamento de teste antes de usá-las',
     'pf_note_early' => 'Este casal já dá a cor pretendida em {p}% das crias. Se aparecer, os passos restantes não são necessários',
-    'pf_caution_siblings' => 'Com uma só linhagem, este casal seria de irmãos: consanguinidade {f}%, proibida pela avaliação de saúde. Repita os passos noutra linhagem sem parentesco e acasale uma cria de cada',
+    'pf_caution_siblings' => 'Com uma só linhagem, este casal seria de irmãos: consanguinidade {f}%, "{ui:risk_critical}" em "{ui:tab6}". Repita os passos noutra linhagem sem parentesco e acasale uma cria de cada',
     'pf_lineage_advice' => '💡 Dica para evitar consanguinidade: forme 2 linhagens separadas (paterna e materna) e una-as só no último acasalamento, para evitar acasalamento entre irmãos/primos.',
     
     // v7.3.8: 市場入手性
@@ -1233,9 +1208,7 @@ $pf_pt = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_warning_ino' => '⚠️ Não acasale aves INO/Pallid entre si por mais de {GEN_INO} gerações seguidas, mesmo sem parentesco (limite de precaução)',
-    'pf_warning_fallow' => '⚠️ Fallow: os riscos à saúde exigem atenção',
-    'pf_warning_complex' => '⚠️ Característica complexa (Tier {tier}): são necessárias várias gerações',
+            'pf_warning_complex' => 'Característica complexa (Tier {tier}): são necessárias várias gerações',
     'pf_unsupported_target' => 'Característica alvo não suportada: {target}',
     'pf_estimated_gen' => 'Gerações estimadas',
     'bp_production_plan' => 'Plano de produção',
@@ -1330,8 +1303,7 @@ $pf_nl = [
     'pf_prev_gen_carrier' => 'Drager uit de vorige generatie',
     'pf_multi_carrier' => 'Vogel met alle benodigde mutaties',
     'pf_multi_carrier_or_expressing' => 'Vogel met alle benodigde mutaties (zichtbaar mag ook)',
-    'pf_warning_dd_pairing' => '⚠️ Paar geen twee dubbelfactorige donkerfactorvogels (DD): de bevedering wordt losser en sluit minder strak aan (dit gaat over de veerkwaliteit, niet over letaliteit of zwakke jongen). Kweek DD uit twee enkelfactorige vogels; paar een DD-vogel met een vogel zonder donkerfactor.',
-    // PathFinder クラスメッセージ
+        // PathFinder クラスメッセージ
 
     // BreedingPlanner メッセージ
 
@@ -1368,9 +1340,7 @@ $pf_nl = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_warning_ino' => '⚠️ Paar INO/Pallid-vogels niet langer dan {GEN_INO} generaties achter elkaar met elkaar, ook als ze niet verwant zijn (voorzorgsgrens)',
-    'pf_warning_fallow' => '⚠️ Fallow: let op de gezondheidsrisico\'s',
-    'pf_warning_complex' => '⚠️ Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
+            'pf_warning_complex' => 'Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
     'pf_unsupported_target' => 'Niet-ondersteunde doeleigenschap: {target}',
     'pf_estimated_gen' => 'Geschatte generaties',
     'bp_production_plan' => 'Productieplan',
@@ -1383,7 +1353,7 @@ $pf_nl = [
     'bp_ethics_description' => 'Het plan bevat een paar dat de ethische grens overschrijdt (inteeltcoëfficiënt van {F_LIMIT}% of meer is niet toegestaan). Nauwe verwanten kunnen meer zwakke of niet-levensvatbare jongen geven (inteeltdepressie)',
     'bp_select_target' => 'Selecteer een doeleigenschap',
         'bp_no_birds' => 'Geen vogels geregistreerd',
-    'bp_register_hint' => 'Registreer eerst vogels op het tabblad Vogelbeheer',
+    'bp_register_hint' => 'Registreer eerst vogels op het tabblad "{ui:tab0}"',
     'bp_need_both_sex' => 'Er zijn zowel mannen als poppen nodig',
     'bp_current_count' => 'Nu: {m} mannen, {f} poppen',
     'bp_no_ethical_pairs' => 'Geen paren voldoen aan de ethische normen',
@@ -1462,7 +1432,7 @@ $pf_nl = [
     'pf_caution_two_alleles' => 'Het doel vraagt één {a} en één {b}. Jongen van de vorige generatie dragen er maar één en zien er gelijk uit; twee dragers van hetzelfde allel geven het doel nooit. Bouw één lijn op uit {color_a} en één uit {color_b} en breng ze hier samen',
     'pf_caution_alike' => 'Van de jongen die er hetzelfde uitzien heeft maar {shares} dit genotype. Uiterlijk is dit niet te zien: bevestig het met een testparing voordat u ze gebruikt',
     'pf_note_early' => 'Dit paar geeft de doelkleur al bij {p}% van de jongen. Verschijnt die, dan zijn de overige stappen niet nodig',
-    'pf_caution_siblings' => 'Met maar één lijn zijn dit broer en zus: inteeltcoëfficiënt {f}%, verboden volgens de gezondheidscontrole. Doorloop dezelfde stappen in een tweede, niet-verwante lijn en koppel van elk een jong',
+    'pf_caution_siblings' => 'Met maar één lijn zijn dit broer en zus: inteeltcoëfficiënt {f}%, volgens "{ui:tab6}": "{ui:risk_critical}". Doorloop dezelfde stappen in een tweede, niet-verwante lijn en koppel van elk een jong',
     'pf_lineage_advice' => '💡 Tip om inteelt te vermijden: bouw twee aparte lijnen op (vaderlijn en moederlijn) en voeg ze pas bij de laatste paring samen, zodat je paringen tussen broers/zussen of neven/nichten vermijdt.',
         'pf_avail_warning_difficult' => '⚠️ Moeilijk verkrijgbaar',
     'pf_avail_note_difficult' => 'De volgende kleuren zijn zeldzaam en het kan tijd kosten om ze te vinden',
@@ -1476,8 +1446,7 @@ $pf_tl = [
     'pf_prev_gen_carrier' => 'Carrier mula sa nakaraang henerasyon',
     'pf_multi_carrier' => 'Ibong may lahat ng kailangang mutation',
     'pf_multi_carrier_or_expressing' => 'Ibong may lahat ng kailangang mutation (puwede ring nakikita)',
-    'pf_warning_dd_pairing' => '⚠️ Iwasang ipares ang dalawang ibong double dark factor (DD): lumuluwag ang balahibo at hindi gaanong makinis ang plumahe (tungkol ito sa kalidad ng balahibo, hindi ulat ng pagkamatay o mahihinang inakay). Para makakuha ng DD, ipares ang dalawang single factor; ipares ang DD sa ibong walang dark factor.',
-    // PathFinder クラスメッセージ
+        // PathFinder クラスメッセージ
 
     // BreedingPlanner メッセージ
 
@@ -1514,9 +1483,7 @@ $pf_tl = [
 
     // v7.3.14: フェーズ推論表示
 
-    'pf_warning_ino' => '⚠️ Huwag pagparisin ang INO/Pallid sa isa\'t isa nang higit sa {GEN_INO} sunod na henerasyon, kahit hindi magkamag-anak (hangganan bilang pag-iingat)',
-    'pf_warning_fallow' => '⚠️ Fallow: bigyang-pansin ang mga panganib sa kalusugan',
-    'pf_warning_complex' => '⚠️ Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',
+            'pf_warning_complex' => 'Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',
     'pf_unsupported_target' => 'Hindi suportadong target na katangian: {target}',
     'pf_estimated_gen' => 'Tinatayang bilang ng henerasyon',
     'bp_production_plan' => 'Plano ng Produksyon',
@@ -1529,7 +1496,7 @@ $pf_tl = [
     'bp_ethics_description' => 'May pares sa plano na lumalabag sa hangganang etikal (bawal ang inbreeding coefficient na {F_LIMIT}% pataas). Maaaring mas maraming mahina o hindi mabubuhay na inakay ang malalapit na magkamag-anak (inbreeding depression)',
     'bp_select_target' => 'Pumili ng target na katangian',
         'bp_no_birds' => 'Walang nakarehistrong ibon',
-    'bp_register_hint' => 'Irehistro muna ang mga ibon sa tab na Pamamahala ng Ibon',
+    'bp_register_hint' => 'Irehistro muna ang mga ibon sa tab na "{ui:tab0}"',
     'bp_need_both_sex' => 'Kailangan ng parehong lalaki at babae',
     'bp_current_count' => 'Kasalukuyan: {m} lalaki, {f} babae',
     'bp_no_ethical_pairs' => 'Walang pares na pasok sa pamantayang etikal',
@@ -1608,7 +1575,7 @@ $pf_tl = [
     'pf_caution_two_alleles' => 'Kailangan ng target ng isang {a} at isang {b}. Isa lang ang dala ng mga inakay ng naunang henerasyon at magkamukha sila; hindi kailanman magbibigay ng target ang dalawang may parehong allele. Bumuo ng isang linya mula sa {color_a} at isa mula sa {color_b}, at pagsamahin dito',
     'pf_caution_alike' => 'Sa mga inakay na magkakamukha, {shares} lang ang may ganitong genotype. Hindi ito mapipili sa itsura, kaya tiyakin muna sa test breeding bago gamitin',
     'pf_note_early' => 'Nagbibigay na ang paresang ito ng target na kulay sa {p}% ng mga inakay. Kapag lumabas ito, hindi na kailangan ang natitirang hakbang',
-    'pf_caution_siblings' => 'Kung isang linya lang, magkapatid ang paresang ito: inbreeding {f}%, bawal sa health check. Gawin ang parehong hakbang sa ikalawang linyang hindi kamag-anak at ipares ang tig-isang inakay',
+    'pf_caution_siblings' => 'Kung isang linya lang, magkapatid ang paresang ito: inbreeding {f}%, "{ui:risk_critical}" sa "{ui:tab6}". Gawin ang parehong hakbang sa ikalawang linyang hindi kamag-anak at ipares ang tig-isang inakay',
     'pf_lineage_advice' => '💡 Payo para maiwasan ang inbreeding: Bumuo ng 2 magkahiwalay na linya (linyang ama at linyang ina) at pagsamahin lamang sa huling pagpapares para maiwasan ang pagpapares ng magkapatid/magpinsan.',
         'pf_avail_warning_difficult' => '⚠️ Mahirap makuha',
     'pf_avail_note_difficult' => 'Bihira ang mga sumusunod na kulay at maaaring matagalan bago makuha',

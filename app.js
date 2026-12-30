@@ -594,7 +594,7 @@ async function saveBird(event) {
     try {
         [record] = await asked;
         // 選べる羽色が無い組み合わせ: 「不明」の座位の変異が見た目に出ていないかを聞いてから登録する
-        if (record.combination && !(stored && JSON.stringify(formRequest()) === screen.atOpen) && await customConfirm(uiText('reg_combination').replace('{name}', () => record.name[LANG === 'ja' ? 'ja' : 'en'] || '')) && screen === birdForm) [record] = await BirdDB.recordsFromForm([formRequest(true)]);
+        if (record.combination && !(stored && JSON.stringify(formRequest()) === screen.atOpen) && await customConfirm(uiText('reg_combination').replace('{name}', () => localName(record.name) || '')) && screen === birdForm) [record] = await BirdDB.recordsFromForm([formRequest(true)]);
         // 親子の記録が遺伝として成り立つか。親・羽色・遺伝子型・性別のどれも変えない保存では聞かない
         if (!record.error) conflicts = await recordConflicts({ ...birdData, pedigree, genotype: record.genotype, observed: record.observed, id: screen.bird });
     }
@@ -973,7 +973,7 @@ function exportBirdsCSV() {
  */
 function downloadImportTemplate(format) {
     // 5羽分のサンプルデータ。名前は、日本語の画面では日本語、ほかは英語
-    const label = (ja, en) => (LANG === 'ja' ? ja : en);
+    const label = (ja, en) => localName({ ja, en });
     // ssot-data:begin テンプレート用サンプル個体の記録。表記は scripts/ssot-literal-check が正本と照合する
     const sampleBirds = [
         {

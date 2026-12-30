@@ -159,22 +159,26 @@ function renderPhenotypeSelect(string $prefix, string $field, bool $isJa = true,
  * 全ての結果セクションで共通使用
  */
 function renderInbreedingLimitSection(): string {
-    $rules = AgapornisLoci::HEALTH_RULES['lineages'];
-    ['ino' => $ino, 'pallid' => $pallid, 'fallow' => $fallow] = array_map(fn($rule) => $rule['limit'], $rules);
+    $rules = AgapornisLoci::HEALTH_RULES; $row = fn(string $level, string $title, string $text): string => '<li class="urgency-' . $level . '"><strong>' . htmlspecialchars($title) . '</strong><span class="rec-detail">' . htmlspecialchars($text) . '</span></li>';
+    $rows = '';
+    foreach ($rules['lineages'] as $key => $rule) $rows .= $row($rule['over'], lineageName($key) . ': ' . $rule['limit'] . ' ' . t('generation'), lineageRuleText($key));
+    $double = 'double_factor_' . $rules['doubleFactor']['locus'];
+    $rows .= $row($rules['doubleFactor']['at'], t($double . '_message'), t($double . '_detail') . ' — ' . t($double . '_action'));
     return '
     <div class="card inbreeding-limit-section" style="margin-top: 1.5rem;">
         <h3 class="card-title">' . t('inbreeding_limit') . '</h3>
         <div class="health-recommendations">
             <ul>
-                <li class="urgency-' . $rules['ino']['over'] . '"><strong>INO (' . t('lutino') . '/' . t('creamino') . '/' . t('pure_white') . '): ' . $ino . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_ino_limit_desc') . '</span></li>
-                <li class="urgency-' . $rules['pallid']['over'] . '"><strong>' . t('pallid') . ': ' . $pallid . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_pallid_limit_desc') . '</span></li>
-                <li class="urgency-' . $rules['fallow']['over'] . '"><strong>' . t('fallow') . ': ' . $fallow . ' ' . t('generation') . '</strong><span class="rec-detail">' . t('static_fallow_limit_desc') . '</span></li>
-                <li class="urgency-moderate"><strong>' . t('static_dark_df_title') . '</strong><span class="rec-detail">' . t('static_dark_df_desc') . '</span></li>
-                <li><strong>' . t('static_general_limit') . '</strong></li>
+                ' . $rows . '
+                <li><strong>' . t('general_limit_rule') . '</strong></li>
             </ul>
         </div>
     </div>';
 }
+
+/** 続けがけを数える系統の名前と、その上限の文（近親の制限の欄と、育成経路の注意が使う） */
+function lineageName(string $key): string { global $lang; return AgapornisLoci::nameIn(AgapornisLoci::lineageNames()[$key], $lang); }
+function lineageRuleText(string $key): string { return strtr(t('lineage_rule'), ['{lineage}' => lineageName($key), '{limit}' => (string)AgapornisLoci::HEALTH_RULES['lineages'][$key]['limit']]); }
 
 /** 結果の近くに出す「記号の見方」（tqaq・+W などの読み方）。記号と名前は AgapornisLoci::notation */
 function renderNotation(string $lang): string {
@@ -500,7 +504,7 @@ if ($action === 'calculate') {
                     <div class="card-header">
                         <div class="card-icon">🗂️</div>
                         <div>
-                            <h2 class="card-title"><?= t('bird_management') ?></h2>
+                            <h2 class="card-title"><?= t('tab0') ?></h2>
                             <p class="card-subtitle"><?= t('bird_management_desc') ?></p>
                             <p class="card-subtitle" id="dataWhere">💾 <?= htmlspecialchars(t('data_where')) ?></p>
                         </div>
@@ -772,7 +776,7 @@ if ($action === 'calculate') {
                     $warnKey = is_array($warn) ? ($warn['key'] ?? '') : $warn;
                     $warnParams = is_array($warn) ? ($warn['params'] ?? []) : [];
                     ?>
-                    <div class="warning-box" style="margin-bottom:.5rem;"><?= htmlspecialchars(t_pf($warnKey, $warnParams)) ?></div>
+                    <div class="warning-box" style="margin-bottom:.5rem;">⚠️ <?= htmlspecialchars(isset($warnParams['lineage']) ? lineageRuleText($warnParams['lineage']) : (strpos($warnKey, 'double_factor_') === 0 ? t($warnKey . '_message') . ' — ' . t($warnKey . '_detail') . ' — ' . t($warnKey . '_action') : t_pf($warnKey, $warnParams))) ?></div>
                     <?php endforeach; ?>
                     <?php endif; ?>
 
@@ -1187,7 +1191,7 @@ if ($action === 'calculate') {
                         <div style="margin-top:1rem;padding:1rem;background:rgba(100,150,255,0.1);border-radius:8px;border-left:3px solid #6496ff;">
                             <strong style="color:#6496ff;">💡 <?= t('est_more_title') ?></strong>
                             <p style="font-size:.85rem;color:#b0bec5;margin-top:0.5rem;">
-                                <?= htmlspecialchars(strtr(t('est_more_desc'), ['{tool}' => t('tab7')])) ?>
+                                <?= htmlspecialchars(t('est_more_desc')) ?>
                             </p>
                         </div>
 

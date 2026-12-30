@@ -1031,26 +1031,32 @@ final class AgapornisLoci
      * - general: 系統によらない世代の上限
      * - doubleFactor: 両親ともこの因子の数なら注意する座位
      * - manySplits: 両親とも、隠れた変異のある座位がこの数以上なら注意
-     * 系統の名前は、変異が1つなら、その変異の名前（healthRules が足す）。
+     * 系統の名前は、変異が1つなら、その変異の名前（lineageNames）。文は辞書の〈規則の符号〉_message・_detail・_action
      * 上限の数字に、出典の記録は無い（ダーク2因子どうしを避けることだけは Lovebirds Compendium による）
      */
     public const HEALTH_RULES = [
         'inbreeding' => ['critical' => 0.25, 'high' => 0.125, 'moderate' => 0.0625],
         'lineages' => [
-            'ino' => ['limit' => 2, 'warning' => 'pf_warning_ino', 'calledByColour' => true, 'genes' => ['ino' => ['ino']], 'over' => 'critical', 'at' => 'high'],
-            'pallid' => ['limit' => 2, 'warning' => 'pf_warning_ino', 'genes' => ['ino' => ['pld']], 'over' => 'critical', 'at' => 'high'],
-            'fallow' => ['name' => ['ja' => 'ファロー', 'en' => 'Fallow'], 'limit' => 2, 'warning' => 'pf_warning_fallow', 'genes' => ['fallow_pale' => ['flp'], 'fallow_bronze' => ['flb']], 'over' => 'critical', 'at' => 'moderate'],
+            'ino' => ['limit' => 2, 'calledByColour' => true, 'genes' => ['ino' => ['ino']], 'over' => 'critical', 'at' => 'high'],
+            'pallid' => ['limit' => 2, 'genes' => ['ino' => ['pld']], 'over' => 'critical', 'at' => 'high'],
+            'fallow' => ['name' => ['ja' => 'ファロー', 'en' => 'Fallow'], 'limit' => 2, 'genes' => ['fallow_pale' => ['flp'], 'fallow_bronze' => ['flb']], 'over' => 'critical', 'at' => 'moderate'],
         ],
         'general' => ['limit' => 4, 'at' => 'moderate'],
         'doubleFactor' => ['locus' => 'dark', 'dose' => 2, 'at' => 'moderate'],
         'manySplits' => ['count' => 3, 'at' => 'moderate'],
     ];
 
+    /** 続けがけを数える系統の名前 [系統 => ['ja','en']]。変異が1つなら、その変異の名前 */
+    public static function lineageNames(): array
+    {
+        return array_map(fn(array $rule): array => $rule['name'] ?? self::alleleName((string)key($rule['genes']), current($rule['genes'])[0]), self::HEALTH_RULES['lineages']);
+    }
+
     /** 健康と近交の規則に、系統の名前を足したもの（画面が引く） */
     private static function healthRules(): array
     {
         $rules = self::HEALTH_RULES;
-        foreach ($rules['lineages'] as &$rule) $rule += ['name' => self::alleleName((string)key($rule['genes']), current($rule['genes'])[0])];
+        foreach (self::lineageNames() as $key => $name) $rules['lineages'][$key]['name'] = $name;
         return $rules + ['severities' => self::SEVERITIES];
     }
 
@@ -4446,11 +4452,10 @@ class GeneticsCalculator
             'REC_CIN_INO' => $percent($ci), 'REC_INO_OP' => $percent($io), 'REC_CIN_OP' => $percent($co), 'REC_DARK_PB' => $percent($r['dark-parblue']), 'REC_DOUBLE' => $percent($double),
             'RF_CIN_INO' => $n($ci, 2), 'RF_INO_OP' => $n($io, 2), 'RF_CIN_OP' => $n($co, 2), 'RF_DOUBLE' => $double == 0 ? '0' : $n($double, 3),
             'F_LIMIT' => $percent($health['inbreeding']['high']),
-            'GEN_GENERAL' => (string)$health['general']['limit'],
+            'GEN_GENERAL' => (string)$health['general']['limit'], 'LINEAGES' => implode($lang === 'ja' ? '・' : ', ', array_map(fn($n) => AgapornisLoci::nameIn($n, $lang), AgapornisLoci::lineageNames())),
             'SHOWN_MIN' => $percent(self::LIST_THRESHOLD), 'PERCENT_MIN' => (string)AgapornisLoci::SMALLEST_PERCENT, 'PERCENT_MAX' => (string)(100 - AgapornisLoci::SMALLEST_PERCENT),
             'PERCENT_ZERO' => $n(0, AgapornisLoci::PERCENT_DIGITS), 'PERCENT_ALL' => $n(100, AgapornisLoci::PERCENT_DIGITS), 'COLOURS_MAX' => $n(self::COLOUR_LIMIT_ALL, 0),
         ];
-        foreach (['INO', 'PALLID'] as $key) $facts["GEN_$key"] = (string)$health['lineages'][strtolower($key)]['limit'];   // 文に出る系統だけ
         return array_combine(array_map(fn($k) => '{' . $k . '}', array_keys($facts)), $facts);
     }
 
@@ -5051,16 +5056,12 @@ class PathFinder
     {
         // 目標が、世代の上限のある系統を発現する色なら知らせる
         $warnings = [];
-        foreach (self::shownLineages($genotype) as $lineage) {
-            $key = AgapornisLoci::HEALTH_RULES['lineages'][$lineage]['warning'];
-            $warnings[$key] = ['key' => $key];
-        }
-        $warnings = array_values($warnings);
+        foreach (self::shownLineages($genotype) as $lineage) $warnings[] = ['key' => 'lineage_rule', 'params' => ['lineage' => $lineage]];
 
         // ダーク2因子が目標のとき: 2因子どうしの交配は避ける（羽の質の話。致死や虚弱の報告ではない。Lovebirds Compendium p.277）
         $loci = AgapornisLoci::genotypeData()['loci']; $dose = fn(string $l): int => $loci[$l]['genotypes'][$genotype[$l] ?? '']['dose'] ?? 0;
         ['locus' => $doubleLocus, 'dose' => $double] = AgapornisLoci::HEALTH_RULES['doubleFactor'];
-        if ($dose($doubleLocus) === $double) $warnings[] = ['key' => 'pf_warning_dd_pairing'];
+        if ($dose($doubleLocus) === $double) $warnings[] = ['key' => "double_factor_$doubleLocus"];
 
         // 重ねる変異の数（基本の色を作るパーブルーとダークは数えない）
         $combined = count(array_filter(array_diff(array_keys($genotype), [AgapornisLoci::SERIES_LOCUS, AgapornisLoci::DARKNESS_LOCUS]), fn($l) => $dose($l) > 0));
@@ -6475,7 +6476,7 @@ final class PairEvaluator
             $item = ['lineage' => $key, 'gen' => $run] + (!empty($rule['calledByColour']) ? ['colour' => self::inoColour($s['series'], $d['series'])] : []);
             $items[] = ($run > $rule['limit'] ? ['rule' => 'lineage_exceeded', 'severity' => $rule['over']] : ['rule' => 'lineage_limit', 'severity' => $rule['at']]) + $item;
         }
-        if ($s['doubleFactor'] && $d['doubleFactor']) $items[] = ['rule' => 'double_factor', 'severity' => $rules['doubleFactor']['at']];
+        if ($s['doubleFactor'] && $d['doubleFactor']) $items[] = ['rule' => 'double_factor', 'severity' => $rules['doubleFactor']['at'], 'locus' => $rules['doubleFactor']['locus']];
         $kin = self::kinLevel($f);
         if ($kin !== null) $items[] = ['rule' => "f_$kin", 'severity' => $kin, 'f' => $f];
         if (min($s['splits'], $d['splits']) >= $rules['manySplits']['count']) {

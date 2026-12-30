@@ -27,7 +27,7 @@
 #  17. アプリの名前と版: version.php の APP_NAME・APP_VERSION と README.md の題名が同じ。画面・血統書・アプリ内 README に名前と版の数字を直に書かず、style.css の番号を固定しない
 #  18. 公開の手順（README「Publishing on a web server」）: 置くファイルの一覧が、追跡中の最上位の *.php / *.js / *.css（試験を除く）と同じ。
 #      開発用のフォルダを、Apache と Nginx の例の両方が遮る。「up to 30 seconds」が infer.php の上限と、書いたクラスの数が genetics.php と同じ
-#  19. 危険を伝える言葉（risk_*・hg_*_reason）の全言語の訳は、読んで確かめた版の指紋（.claude/warning-words.tsv）と同じ。訳を直したら、読み直して指紋を直す
+#  19. 危険を伝える言葉（risk_*・lineage_exceeded_detail）の全言語の訳は、読んで確かめた版の指紋（.claude/warning-words.tsv）と同じ。訳を直したら、読み直して指紋を直す
 #   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
@@ -136,12 +136,12 @@ require_once "lang.php";
 $marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
 // 同じ項目を2つの辞書に書かない（後から足す辞書が黙って勝ち、直した文が画面に出なくなる）
 $owners = [];
-foreach (["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations] as $name => $set) {
+foreach (["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations] as $name => $set) {
     foreach (array_keys($set["en"]) as $k) $owners[$k][] = $name;
 }
 $twice = array_keys(array_filter($owners, fn($o) => count($o) > 1));
 $check(!$twice, "画面の辞書: 同じ項目が2つの辞書にある: " . implode(", ", $twice));
-$dicts = ["統合後" => $translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations];
+$dicts = ["統合後" => $translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations];
 foreach ($dicts as $name => $set) {
     $check(array_keys($set) === array_keys(README_LANG), "画面の辞書（{$name}）の言語の並びがアプリ内 README と違う: " . implode(",", array_keys($set)));
     foreach ($set as $lang => $dict) {
@@ -174,7 +174,7 @@ $check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.
 $guardian = file_get_contents("guardian.js");
 $rules = AgapornisLoci::HEALTH_RULES;
 $limit = fn(string $trait) => (string)($rules["lineages"][$trait]["limit"] ?? $rules[$trait]["limit"] ?? "") ?: null;
-$raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "lang.php の static" => $static_translations, "readme_lang.php" => README_LANG];
+$raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "readme_lang.php" => README_LANG];
 // 説明文の数字は、正本から差し込む（GeneticsCalculator::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明だけで、項目を名指しする
 $written = array_fill_keys(["notation_f", "bp_one_gen_possible", "pf_scenario_green_result", "pf_scenario_wildtype_summary", "pf_scenario_slr_result1", "pf_scenario_slr_result2", "pf_scenario_slr_summary",
     "pf_scenario_dom_result1", "pf_scenario_dom_summary", "pf_scenario_simple_summary", "pf_scenario_ar_result1", "pf_scenario_ar_result2", "pf_scenario_ar_summary", "feat_db_2", "feat_db_3", "demo_desc", "demo_health_1", "demo_health_2", "demo_health_3",
@@ -187,19 +187,54 @@ foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] a
 }
 $check(!$digits, "説明文に数字が手書きされている（genetics.php の GeneticsCalculator::textFacts の印にする）: " . $short($digits));
 $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧に、数字の無い項目がある（一覧から消す）: " . $short(array_keys($written, 0, true)));
+// 文の中で画面の名前（タブ・ボタン・欄の名前）を呼ぶときは {ui:項目名} で差し込む。手で書くと、ほかの言語や、名前を変えたあとに、画面に無い名前を案内する
+$uiNames = []; foreach ($translations["ja"] as $k => $v) if (!preg_match("/[。{]/u", $v) && strlen($v) >= 6) $uiNames[$v][] = $k;
+$byHand = $lost = [];
+foreach ($raw as $name => $set) if ($name !== "readme_lang.php") foreach ($set as $l => $dict) foreach ($dict as $k => $v) {
+    preg_match_all("/\\{ui:([^}]*)\\}/", $v, $x); foreach ($x[1] as $ui) if (!isset($set[$l]) || strpos($translations[$l][$ui] ?? "{", "{") !== false) $lost[] = "$l.$k {ui:$ui}";
+    if ($l !== "ja") continue;
+    preg_match_all("/「([^「」]+)」/u", $v, $x); foreach ($x[1] as $said) if (isset($uiNames[$said])) $byHand[] = "$k 「{$said}」（{ui:" . $uiNames[$said][0] . "}）";
+}
+$check(!$byHand, "文の中に、画面の名前が手で書かれている（{ui:項目名} で差し込む）: " . $short($byHand));
+$check(!$lost, "{ui:…} の指す項目が、その言語の辞書に無い: " . $short($lost));
 // 使われていない項目を辞書に残さない（コードのどこにも名前が出てこない。符号から組み立てる名前は、頭の形で見分ける）
 $bare = preg_replace("~^\\s*(//|\\*|/\\*).*$~m", "", $code);
-$built = "/^(calc_|eye_|dark_|fc_|hg_(ino|pallid|fallow)_reason$|(ino|pallid|fallow)_limit_|phase_(" . implode("|", AgapornisLoci::PHASES) . ")_note$)/";
+foreach ($raw as $set) foreach ($set as $dict) if (preg_match_all("/\\{ui:(\\w+)\\}/", implode(" ", $dict), $x)) $bare .= " " . implode(" ", $x[1]);
+// 規則の符号ごとの文（guardian.js の _text が〈符号〉_message などで引く）は、PairEvaluator::judge が実際に出す符号の分だけ
+preg_match_all("/\\x27rule\\x27 => [\\x27\\x22]([a-z_]+)(\\\$kin)?[\\x27\\x22]/", (string)file_get_contents("genetics.php"), $x, PREG_SET_ORDER);
+$codes = []; foreach ($x as $m) $codes = array_merge($codes, isset($m[2]) ? array_map(fn($l) => $m[1] . $l, array_keys(AgapornisLoci::HEALTH_RULES["inbreeding"])) : [$m[1] === "double_factor" ? "double_factor_" . AgapornisLoci::HEALTH_RULES["doubleFactor"]["locus"] : $m[1]]);
+$built = "/^(calc_|eye_|dark_|fc_|bv_|(" . implode("|", array_unique($codes)) . ")_(message|detail|action)$|phase_(" . implode("|", AgapornisLoci::PHASES) . ")_note$)/";
 $unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($built, $k)
     && !(preg_match("/^(?:pf|status)_(.+)$/", $k, $m) && preg_match("/[\\x27\\x22]" . $m[1] . "[\\x27\\x22]/", $bare)));
 $check(!$unused, "画面の辞書に、使われていない項目がある: " . $short($unused));
-$check(preg_match_all("/\\) \\. \\x27\\)?: \\x27 \\. \\$(ino|pallid|fallow) \\. /", $index, $gm) === 3, "index.php の近親交配制限の世代数が、genetics.php の HEALTH_RULES から出ていない");
-// ダーク2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
-foreach (["static_dark_df_title", "static_dark_df_desc"] as $key) {
+foreach (preg_grep("/^(lineage|many|general|double|f)_/", array_unique($codes)) as $c) foreach (["message", "detail", "action"] as $part) $check(isset($translations["en"]["{$c}_$part"]), "健康の規則の符号 $c の文 {$c}_$part が辞書に無い（画面に項目名が出る）");
+// 2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
+foreach (["message", "detail", "action"] as $part) {
+    $key = "double_factor_" . AgapornisLoci::HEALTH_RULES["doubleFactor"]["locus"] . "_$part";
     $off = array_keys(array_filter($translations, fn($d) => ($d[$key] ?? "") === "" || preg_match("/\\d(?!因子)/u", $d[$key])));
     $check(!$off, "文言 $key に数字（世代の上限）があるか、文言が無い: " . $short($off));
 }
-$check(strpos($guardian, "dark_df: {") === false && !preg_match("/^- Dark DF.*\\d+ generations/m", file_get_contents("README.md")), "ダーク2因子の世代の上限が guardian.js か README に戻っている");
+$check(!preg_match("/^- Dark DF.*\\d+ generations/m", file_get_contents("README.md")), "ダーク2因子の世代の上限が README に戻っている");
+// 同じ配列に同じ項目を2回書かない（PHP は後ろだけを使い、先の文を黙って捨てる。続けがけの世代数の説明が、計算と逆の文に11言語で入れ替わっていた）
+$twice = (function (): array {   // 検査のほかの所の名前とぶつからないよう、関数の中で数える
+    $twice = [];
+    foreach (glob("*.php") as $f) {
+        $t = array_values(array_filter(token_get_all(file_get_contents($f)), fn($x) => !is_array($x) || !in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+        $open = [];
+        foreach ($t as $i => $x) {
+            $s = is_array($x) ? $x[1] : $x;
+            if (in_array($s, ["[", "(", "{"], true) || (is_array($x) && in_array($x[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) $open[] = [];
+            elseif (in_array($s, ["]", ")", "}"], true)) array_pop($open);
+            elseif ($open && is_array($x) && in_array($x[0], [T_CONSTANT_ENCAPSED_STRING, T_LNUMBER], true) && is_array($t[$i + 1] ?? 0) && $t[$i + 1][0] === T_DOUBLE_ARROW && in_array($t[$i - 1], ["[", ",", "("], true)) {
+                $top = count($open) - 1; $at = trim($s, "\\x27\\x22");
+                if (isset($open[$top][$at])) $twice[] = "$f:{$x[2]} $at";
+                $open[$top][$at] = 1;
+            }
+        }
+    }
+    return $twice;
+})();
+$check(!$twice, "同じ配列に、同じ項目が2回書かれている（後ろだけが効き、先は黙って捨てられる）: " . $short($twice));
 // 8. 商用利用の扱い: 「要相談」で統一（ヘッダ・フッタ・README）
 $files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
 $strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));
@@ -381,7 +416,7 @@ $check(preg_match("/遺伝のクラスをすべて（(\\d+) 個）/u", (string)f
 // 19. 危険を伝える言葉: 訳を「安全」に替えても、ほかの検査は気付かない
 $words = [];
 foreach (is_file(".claude/warning-words.tsv") ? file(".claude/warning-words.tsv", FILE_IGNORE_NEW_LINES) : [] as $line) if ($line !== "" && $line[0] !== "#") { [$k, $v] = explode("\t", $line) + [1 => ""]; $words[$k] = $v; }
-foreach (preg_grep("/^risk_|^hg_\\w+_reason$/", array_keys($translations["en"])) as $k) foreach ($translations as $l => $dict) {
+foreach (preg_grep("/^risk_|^lineage_exceeded_detail$/", array_keys($translations["en"])) as $k) foreach ($translations as $l => $dict) {
     $now = substr(sha1($dict[$k] ?? ""), 0, 12);
     $check(($words["$k.$l"] ?? "") === $now, "危険を伝える言葉 {$k}（{$l}）「{$dict[$k]}」は、読んで確かめた訳でない。意味を確かめて .claude/warning-words.tsv を $k.$l<TAB>$now にする");
 }

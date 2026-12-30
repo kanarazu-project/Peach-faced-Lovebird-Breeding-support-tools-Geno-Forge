@@ -464,7 +464,7 @@ hm-mixed-z	C16	bash scripts/browser-test --flow '聞いている間の別の窓�
 hm-delete-full	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	kept ? 'delete_full' : 'storage_full'	'storage_full'	満杯で消せない理由
 hm-infer-shown	C25	bash scripts/browser-test --flow '記号の見方'	family.js	(${escapeHtml(c.probability)}%)</span>	(${escapeHtml(100 - c.probability)}%)</span>	推論の画面の確率が、サーバーの答えと違う
 hm-block-hidden	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	style.css	.breeding-block {\n    padding	.breeding-block {\n    display: none;\n    padding	父と娘の組を止める箱
-hm-lineage-word	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	guardian.js	keyToLabel(x.colour) : this.lineageName(x.lineage), gen	keyToLabel(x.colour) : '', gen	続けがけの禁止が見えないか、系統の名前が無い
+hm-lineage-word	C18	bash scripts/browser-test --flow '家系図の同じ個体・空欄'	guardian.js	type: x.colour ? keyToLabel(x.colour) : lineage }	type: x.colour ? keyToLabel(x.colour) : '', lineage: '' }	続けがけの禁止が見えないか、系統の名前が無い
 hm-plan-escape	C25	bash scripts/browser-test --flow '悪意のある記録'	planner.js	${escapeHtml(birdTag(p.male))}	${birdTag(p.male)}	記録の文字が、画面の部品になる（計画）
 hm-plan-red	C17	bash scripts/browser-test --flow '計画の最後の組'	planner.js	getRiskStyle(p.tooClose ? 'critical' : p.kin).color	getRiskStyle('safe').color	高い近交係数を、赤で書かない
 hm-csp-wide	C25	bash scripts/browser-test --flow '悪意のある記録'	index.php	script-src 'self' 'unsafe-inline';	script-src * 'unsafe-inline' 'unsafe-eval';	守りの見出しが足りない

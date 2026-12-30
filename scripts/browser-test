@@ -1231,7 +1231,7 @@ const base = process.env.BASE, ng = [];
       must(!same.test(await plan()) && !above.test(await plan()), '不明な親の無い計画で、同じ親かもしれないと言う'); await at(p, 'planner'); await p.selectOption('#plannerTarget', 'turquoise'); await p.evaluate(() => runPlanner());
       must(same.test(await plan()), '計画が、不明な父が同じかもしれないことを言わない'); must(/先祖に.*同じ1羽なら/.test(await plan()), '計画が、先祖の父が同じかもしれないことを言わない: ' + (await plan()).slice(-400));
       const path = async k => { await p.goto(p.url().split(/[?#]/)[0] + '?lang=ja&action=pathfind&target=' + k); return p.innerText('#pathfinder'); };
-      await path('creamino_seagreen').then(x => must(/ターコイズから始める系統/.test(x) && /25%（健康評価では繁殖禁止）/.test(x), 'シーグリーン複合の経路が、組の条件か兄妹交配のことを言わない'));
+      await path('creamino_seagreen').then(x => must(/ターコイズから始める系統/.test(x) && /25%（「健康評価」では「繁殖禁止」）/.test(x), 'シーグリーン複合の経路が、組の条件か兄妹交配のことを言わない'));
       must(/推定世代数: 0/.test(await path('green')) && /推定世代数: 1/.test(await path('violet_aqua')), 'グリーンか、バイオレットアクアの世代数が違う'); },
     'ダーク因子の申告は、遺伝子型だけが持つ': async p => {
       await ready(p); await p.evaluate(() => BirdDB.setMode('user')); await at(p, 'birddb');
@@ -1387,7 +1387,7 @@ const base = process.env.BASE, ng = [];
       await p.click('[onclick="FamilyMap.showLoadModal()"]'); await p.click('.custom-select-row [aria-label*="本命"]'); await p.click('.btn-confirm-ok'); await p.waitForFunction(() => !BirdDB.savedFamilyMaps().length);
       must(await p.evaluate(() => FamilyMap._isUnsaved()), '控えを消した家系図を、聞かずに置き換える');
       if (!await p.isVisible('[onclick="FamilyMap.clearAll()"]')) await p.click('.fmap-more summary'); await p.click('[onclick="FamilyMap.clearAll()"]');
-      const clear = await p.textContent('.custom-confirm-message'); must(/羽/.test(clear) && /個体管理の登録は消えません/.test(clear) && /元に戻せません/.test(clear), '全消去の確認が、何が消えるかを言わない: ' + clear); await p.click('.btn-confirm-cancel');
+      const clear = await p.textContent('.custom-confirm-message'); must(/羽/.test(clear) && clear.includes(`「${await p.evaluate(() => T.tab0)}」の登録は消えません`) && /元に戻せません/.test(clear), '全消去の確認が、何が消えるかを言わない: ' + clear); await p.click('.btn-confirm-cancel');
       // 試し交配・事実モードへ替えたあとの答え・もう一度押した実運用・言語の切り替え
       await p.click('[data-position=sire] .target-select-btn'); const h = await holdAnswers(p); h.on = true; await p.click('#inferBtn'); for (let i = 0; !h.held.length; i++) { must(i < 600, '推論の問い合わせが来ない'); await p.waitForTimeout(50); } await p.click('.family-mode-toggle button'); await h.release();
       must(!await p.locator('.inference-success').count(), '事実モードへ替えたあとに、推論の結果が出る'); await p.click('.family-mode-toggle button');

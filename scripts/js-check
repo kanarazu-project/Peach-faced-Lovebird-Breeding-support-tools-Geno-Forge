@@ -232,7 +232,7 @@ for (const [pb, color] of D.inoTypes) {
   if (drawn !== known) { console.log(`NG   js-check: 健康の重さ: 色と呼び名の表（RISK_LEVELS）が、正本の重さの一覧と違う（${drawn}）`); process.exit(1); }
   const rules = D.health, bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: Facts.colorGenotype(colour, sex) }), seen = new Set();
   const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J._health(h);
-    for (const x of [...text.blocks, ...text.warnings]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
+    for (const x of [...text.blocks, ...text.warnings]) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{|_(message|detail|action)/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
     check(!!text.summary && !!text.riskStyle.label, `健康の見出し ${colour}: ${text.summary}`); return h; };
   for (const [key, colour] of [['ino', 'lutino'], ['pallid', 'pallid_green'], ['fallow', 'fallow_pale_green'], ['fallow', 'fallow_bronze_green']]) {
     const limit = rules.lineages[key].limit;

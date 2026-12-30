@@ -2646,7 +2646,7 @@ if ($runTests) {
                 $nAvail++;
             }
         }
-        $warn = fn(string $c) => array_map(fn($w) => $w['key'] . (isset($w['params']['tier']) ? ':' . $w['params']['tier'] : ''), $pf->findPath($c, false)['warnings']);
+        $warn = fn(string $c) => array_map(fn($w) => $w['key'] . (isset($w['params']) ? ':' . implode(',', $w['params']) : ''), $pf->findPath($c, false)['warnings']);
         // 検算つきの計画（手計算）
         //   アクアダーク: アクア × ダークグリーン → 子の半分が D+ / d aq（trans）。その兄妹どうしで aqaq・Dd は 2 × 0.07 × 0.43 = 0.0602
         //   クリーミノ: ルチノーのオス × アクアのメスなら 息子 +ino・娘 inoW → 孫は雌雄とも 1/2 × 1/4 = 0.125。
@@ -2674,7 +2674,7 @@ if ($runTests) {
         $checks = [
             'warnings: INO, either fallow, two dark factors, and combinations of mutations (parblue and dark are not counted)' =>
                 [$warn('green'), $warn('lutino'), $warn('fallow_pale_green'), $warn('fallow_bronze_green'), $warn('olive'), $warn('cinnamon_ino_aqua'), $warn('violet_aqua_dark')]
-                    === [[], ['pf_warning_ino'], ['pf_warning_fallow'], ['pf_warning_fallow'], ['pf_warning_dd_pairing'], ['pf_warning_ino', 'pf_warning_complex:2'], []],
+                    === [[], ['lineage_rule:ino'], ['lineage_rule:fallow'], ['lineage_rule:fallow'], ['double_factor_dark'], ['lineage_rule:ino', 'pf_warning_complex:2'], []],
             'availability: each mutation is listed under its market class, for every colour (' . implode(',', array_slice($bad['availability'], 0, 3)) . ')' => !$bad['availability'] && $nAvail >= 100,
             'availability: the mutations without market information are named (both pieds, orange face, pale headed)' => (function () use ($unknownLoci) { $x = array_keys($unknownLoci); sort($x); return $x === ['orangeface', 'pale_headed', 'pied_dom', 'pied_rec']; })(),
             'availability: the parent birds of a plan carry it (dominant pied aqua: aqua easy, pied unknown)' => (function () { $p = (new PathFinder())->findPath('pied_dom_aqua', false)['scenario']['phases'][0]['pairings'][0]; $o = [$p['male_key'] => $p['male_availability'], $p['female_key'] => $p['female_availability']]; ksort($o); return $o === ['aqua' => 'easy', 'pied_dom_green' => 'unknown']; })(),
@@ -3864,8 +3864,8 @@ if ($runTests) {
             'three heterozygous Z loci: the double-crossover assumption is reported' => in_array('z_double_crossover', array_column($triple['assumptions'] ?? [], 'code'), true),
             'two heterozygous Z loci: not reported' => !in_array('z_double_crossover', array_column($double['assumptions'] ?? [], 'code'), true),
             'PathFinder olive: the pairing shown is single factor x single factor, not olive x olive' => ($pair['male_key'] ?? '') === 'darkgreen' && ($pair['female_key'] ?? '') === 'darkgreen' && count($olive['scenario']['phases']) === 1,
-            'PathFinder olive: warns against DD x DD' => in_array('pf_warning_dd_pairing', array_column($olive['warnings'] ?? [], 'key'), true)
-                && !in_array('pf_warning_dd_pairing', array_column((new PathFinder())->findPath('darkgreen', false)['warnings'] ?? [], 'key'), true),
+            'PathFinder olive: warns against DD x DD' => in_array('double_factor_dark', array_column($olive['warnings'] ?? [], 'key'), true)
+                && !in_array('double_factor_dark', array_column((new PathFinder())->findPath('darkgreen', false)['warnings'] ?? [], 'key'), true),
         ];
         $failed = array_keys(array_filter($checks, fn($v) => !$v));
         return [!$failed, $failed ? 'NG: ' . implode(' / ', $failed) . ' ' . json_encode($pair) : count($checks) . ' checks OK'];
@@ -4878,7 +4878,7 @@ if ($runTests) {
             '日本語の名前には添えない' => AgapornisLoci::labels(true)['darkgreen'] === 'ダークグリーン',
             '画面の名前から、同じ色に戻れる: ' . implode(',', array_slice($lost, 0, 3)) => !$lost,
             '濃さ欄の例は、羽色の名前と同じ' => !array_filter(array_keys($translations), fn($l) => !$dark($l, 'dark_sf', 'darkgreen', 'aqua_dark') || !$dark($l, 'dark_df', 'olive', 'aqua_olive')),
-            '欧文の言語では Pallid と書く（翻訳した語にしない）' => !array_filter(['en', 'de', 'fr', 'it', 'es', 'id', 'pt', 'nl', 'tl'], fn($l) => $translations[$l]['pallid'] !== 'Pallid'),
+            '欧文の言語では Pallid と書く（翻訳した語にしない）' => AgapornisLoci::lineageNames()['pallid']['en'] === 'Pallid',
         ]);
     });
     $reg('Tables that follow the locus list: founders of a plan, hens of an estimate, and the three rates on Z', function () use ($bad) {
@@ -6143,7 +6143,7 @@ if ($runTests) {
         return $bad([
             '差し込まれていない印: ' . implode(', ', array_slice($left, 0, 5)) => $left === [],
             '正本の数字' => $facts['{REC_CIN_INO}'] === '3' && $facts['{REC_CIN_OP}'] === '33' && $facts['{REC_DARK_PB}'] === '14' && $facts['{REC_DOUBLE}'] === '0' && $facts['{RF_INO_OP}'] === '0.30'
-                && (float)$facts['{F_LIMIT}'] === 100 * AgapornisLoci::HEALTH_RULES['inbreeding']['high'] && $facts['{GEN_INO}'] === '2' && $facts['{GEN_PALLID}'] === '2' && $facts['{GEN_GENERAL}'] === '4'
+                && (float)$facts['{F_LIMIT}'] === 100 * AgapornisLoci::HEALTH_RULES['inbreeding']['high'] && $facts['{LINEAGES}'] === 'INO, Pallid, Fallow' && GeneticsCalculator::textFacts('ja')['{LINEAGES}'] === 'INO・パリッド・ファロー' && $facts['{GEN_GENERAL}'] === '4'
                 && $facts['{SHOWN_MIN}'] === '0.01' && $facts['{COLOURS_MAX}'] === '90,000' && $facts['{COLOURS}'] === (string)count(AgapornisLoci::colours()) && $facts['{LOCI}'] === (string)count(AgapornisLoci::LOCI) && $facts['{RF_DOUBLE}'] === '0',
             '使われていない印: ' . implode(' ', $idle = array_filter(array_keys($facts), fn($m) => strpos($source, $m) === false)) => $idle === [],
             '小数点はどの言語でも「.」（計算した値と同じ）' => $de['{F_LIMIT}'] === '12.5' && $de['{COLOURS_MAX}'] === "90\u{a0}000" && $de['{REC_INO_OP}'] === '30' && GeneticsCalculator::textFacts('fr')['{COLOURS_MAX}'] === "90\u{a0}000",

@@ -6,32 +6,6 @@
  */
 
 // ============================================================
-// BreedingValidator - 交配の可否の文言と、家系図の「事実・計画」の区別（判定は genetics.php の PairEvaluator）
-// ============================================================
-
-const BreedingValidator = {
-    
-    // v7.0: 翻訳対応メッセージ取得
-    _msg(key, fallback) {
-        const T = window.T || {};
-        return T[key] || fallback;
-    },
-
-    // メッセージ定義（翻訳キー対応）
-    get MESSAGES() {
-        return {
-            DANGER: this._msg('bv_danger', 'These birds are too closely related'),
-            WARNING: this._msg('bv_warning', 'These birds are closely related'),
-            SEX_MALE: this._msg('bv_sex_male', 'Please select a male for sire'),
-            SEX_FEMALE: this._msg('bv_sex_female', 'Please select a female for dam'),
-            SAME_BIRD: this._msg('bv_same_bird', 'Same individual'),
-            PEDIGREE_CONFLICT: this._msg('bv_pedigree_conflict', 'This bird cannot be placed. Please manually modify the pedigree data.')
-        };
-    }
-};
-
-
-// ============================================================
 // HealthGuardian - 健康評価の文言と色（判定は genetics.php の PairEvaluator）
 // ============================================================
 
@@ -56,7 +30,6 @@ const HealthGuardian = {
 };
 
 // グローバル公開
-window.BreedingValidator = BreedingValidator;
 window.HealthGuardian = HealthGuardian;
 
 // ============================================================
@@ -111,7 +84,7 @@ const PairJudge = {
 
     /** 可否の符号 → { allowed, type, reason?, warning? } */
     _validation({ allowed, type, rule }) {
-        const text = rule && BreedingValidator.MESSAGES[rule.toUpperCase()];
+        const text = rule && uiText('bv_' + rule);
         return { allowed, type: type || undefined, ...(allowed ? (text ? { warning: '⚠️ ' + text } : {}) : { reason: text }) };
     },
 
@@ -124,25 +97,13 @@ const PairJudge = {
     },
 
     /** 続けがけの系統の名前（INO・パリッド・ファロー） */
-    lineageName(key) { return GenoData.health().lineages[key].name[typeof LANG !== 'undefined' && LANG === 'ja' ? 'ja' : 'en']; },
+    lineageName(key) { return localName(GenoData.health().lineages[key].name); },
 
+    /** 規則の符号 → 文。どの規則も、辞書の〈符号（と座位）〉_message・_detail・_action を引く。規則を足したら、辞書にその3つを足す（doc-check が確かめる） */
     _text(x) {
-        if (x.lineage) {
-            const p = { type: x.colour ? keyToLabel(x.colour) : this.lineageName(x.lineage), gen: x.gen }, key = `${x.lineage}_limit_`;
-            // 色名だけを書くと、色違いの INO（ルチノーの代わりのクリーミノ）なら良いと読める
-            const action = name => uiText(key + name, { ...p, type: this.lineageName(x.lineage) }) + (x.colour ? ' — ' + uiText('ino_same_lineage', p) : '');
-            return x.rule === 'lineage_exceeded'
-                ? { message: uiText(key + 'exceeded', p), detail: uiText(`hg_${x.lineage}_reason`, p), action: action('action') }
-                : { message: uiText(key + 'warning', p), detail: uiText(key + 'detail', p), action: action('action_plan') };
-        }
-        const pct = GenoData.percentF(x.f);
-        return {
-            double_factor: () => ({ message: uiText('dark_df_message'), detail: uiText('dark_df_detail'), action: uiText('dark_df_action') }),
-            f_critical: () => ({ message: uiText('f_critical_message', { f: pct }), detail: uiText('f_critical_detail'), action: uiText('f_critical_action') }),
-            f_high: () => ({ message: uiText('f_high_message', { f: pct }), detail: uiText('f_high_detail'), action: uiText('f_high_action') }),
-            f_moderate: () => ({ message: uiText('f_moderate_message', { f: pct }), detail: uiText('f_moderate_detail'), action: uiText('f_moderate_action') }),
-            many_splits: () => ({ message: uiText('multi_split_message', { m: x.male, f: x.female }), detail: uiText('multi_split_detail'), action: uiText('multi_split_action') }),
-            general_limit: () => ({ message: uiText('general_limit_message', { gen: x.gen }), detail: uiText('general_limit_detail'), action: uiText('general_limit_action') })
-        }[x.rule]();
+        const lineage = x.lineage && this.lineageName(x.lineage), key = x.rule + (x.locus ? `_${x.locus}` : '') + '_';
+        const values = { ...x, f: GenoData.percentF(x.f), lineage, type: x.colour ? keyToLabel(x.colour) : lineage };
+        // 色名だけを書くと、色違いの INO（ルチノーの代わりのクリーミノ）なら良いと読める
+        return { message: uiText(key + 'message', values), detail: uiText(key + 'detail', values), action: uiText(key + 'action', values) + (x.colour ? ' — ' + uiText('ino_same_lineage', values) : '') };
     }
 };

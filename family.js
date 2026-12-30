@@ -1184,7 +1184,7 @@ const FamilyMap = {
         modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h3>📥 ${uiText('import_title')}</h3><button type="button" class="modal-close" aria-label="${T.close}" onclick="FamilyMap.closeImportModal()">×</button></div>
             <p>${uiText('import_desc')}</p>
             <div class="form-group"><label for="familyImportFile">${uiText('import_file')}</label><input type="file" id="familyImportFile" accept=".json" class="form-input"></div>
-            <p>💡 ${uiText('import_sample').replace('{more}', uiText('family_more')).replace('{sample}', uiText('family_sample_dl'))}</p>
+            <p>💡 ${uiText('import_sample')}</p>
             <div class="btn-group"><button type="button" class="btn btn-primary" onclick="FamilyMap.executeImport()">📥 ${T.import}</button><button type="button" class="btn btn-outline" onclick="FamilyMap.closeImportModal()">${T.cancel}</button></div></div>`;
         document.body.appendChild(modal);
         focusModal(modal);
@@ -1282,47 +1282,47 @@ const FamilyMap = {
      * v7.3.21: サンプルテンプレートJSONをダウンロード
      */
     downloadTemplate() {
-        const isJa = (typeof LANG !== 'undefined' && LANG === 'ja');
+        const label = (ja, en) => localName({ ja, en });
 
         // サンプルデータ（最小限の家系図）
         // ssot-data:begin ダウンロード用サンプル家系図（個体の記録。表記は scripts/ssot-literal-check が正本と照合する）
         const template = {
-            name: isJa ? 'サンプル家系図' : 'Sample Family Map',
+            name: label('サンプル家系図', 'Sample Family Map'),
             savedAt: new Date().toISOString(),
                     sire: {
                 sex: 'male',
-                name: isJa ? '父太郎' : 'Father Taro',
+                name: label('父太郎', 'Father Taro'),
                 phenotype: { baseColor: 'green' },
                 genotype: { parblue: '+aq', ino: '++', dark: 'dd', opaline: '++', cinnamon: '++' }
             },
             dam: {
                 sex: 'female',
-                name: isJa ? '母花子' : 'Mother Hanako',
+                name: label('母花子', 'Mother Hanako'),
                 phenotype: { baseColor: 'aqua' },
                 genotype: { parblue: 'aqaq', ino: '+W', dark: 'dd', opaline: '+W', cinnamon: '+W' }
             },
             sire_sire: {
                 sex: 'male',
-                name: isJa ? '父方祖父' : 'Paternal Grandfather',
+                name: label('父方祖父', 'Paternal Grandfather'),
                 phenotype: { baseColor: 'green' },
                 genotype: { parblue: '++', ino: '++' }
             },
             sire_dam: {
                 sex: 'female',
-                name: isJa ? '父方祖母' : 'Paternal Grandmother',
+                name: label('父方祖母', 'Paternal Grandmother'),
                 phenotype: { baseColor: 'aqua' },
                 genotype: { parblue: 'aqaq', ino: '+W' }
             },
             offspring: [
                 {
                     sex: 'male',
-                    name: isJa ? '子1（オス）' : 'Child 1 (Male)',
+                    name: label('子1（オス）', 'Child 1 (Male)'),
                     phenotype: { baseColor: 'aqua' },
                     genotype: { parblue: 'aqaq', ino: '++' }
                 },
                 {
                     sex: 'female',
-                    name: isJa ? '子2（メス）' : 'Child 2 (Female)',
+                    name: label('子2（メス）', 'Child 2 (Female)'),
                     phenotype: { baseColor: 'green' },
                     genotype: { parblue: '+aq', ino: '+W' }
                 }

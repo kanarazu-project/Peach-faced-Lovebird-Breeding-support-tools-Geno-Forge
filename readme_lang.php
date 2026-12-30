@@ -41,7 +41,7 @@ const README_LANG = [
         
         'feat_health' => '健康評価（交配リスク判定）',
         'feat_health_1' => '近交係数計算: F値の自動計算。血統の記録が無い個体は「安全」とせず、名前を出す',
-        'feat_health_2' => 'リスク評価: INO系・パリッド系の続けがけ（同じ形質どうしの交配が続く世代数）の上限チェック',
+        'feat_health_2' => 'リスク評価: 同じ系統の変異（{LINEAGES}）の続けがけ（同じ形質どうしの交配が続く世代数）の上限チェック',
         'feat_health_3' => '世代制限: 形質別の推奨世代制限を表示',
         
         'feat_planner' => '目標計画（交配経路）',
@@ -222,7 +222,7 @@ const README_LANG = [
         
         'feat_health' => 'Health Evaluation',
         'feat_health_1' => 'Inbreeding Coefficient: Automatic F-value calculation. Birds without a recorded pedigree are named, not called safe',
-        'feat_health_2' => 'Risk assessment: checks the limit on consecutive same-trait generations for the INO and Pallid series',
+        'feat_health_2' => 'Risk assessment: checks the limit on consecutive same-trait generations ({LINEAGES})',
         'feat_health_3' => 'Generation Limits: Recommended limits by trait',
         
         'feat_planner' => 'Target Planner',
@@ -403,7 +403,7 @@ const README_LANG = [
         
         'feat_health' => 'Gesundheitsbewertung',
         'feat_health_1' => 'Inzuchtkoeffizient: Automatische F-Wert-Berechnung. Vögel ohne erfassten Stammbaum werden genannt und nicht als sicher eingestuft',
-        'feat_health_2' => 'Risikobewertung: prüft die Grenze aufeinanderfolgender Generationen gleichen Merkmals für INO und Pallid',
+        'feat_health_2' => 'Risikobewertung: prüft die Grenze aufeinanderfolgender Generationen gleichen Merkmals ({LINEAGES})',
         'feat_health_3' => 'Generationsgrenzen: Empfohlene Grenzen nach Merkmal',
         
         'feat_planner' => 'Zielplaner',
@@ -584,7 +584,7 @@ const README_LANG = [
         
         'feat_health' => 'Évaluation santé',
         'feat_health_1' => 'Coefficient consanguinité: Calcul automatique F. Les oiseaux sans pedigree enregistré sont nommés, pas déclarés sûrs',
-        'feat_health_2' => 'Évaluation des risques : vérifie la limite de générations consécutives du même caractère pour INO et Pallid',
+        'feat_health_2' => 'Évaluation des risques : vérifie la limite de générations consécutives du même caractère ({LINEAGES})',
         'feat_health_3' => 'Limites générationnelles: Limites recommandées par trait',
         
         'feat_planner' => 'Planificateur objectif',
@@ -765,7 +765,7 @@ const README_LANG = [
         
         'feat_health' => 'Valutazione salute',
         'feat_health_1' => 'Coefficiente consanguineità: Calcolo automatico F. Gli uccelli senza pedigree registrato vengono indicati, non dichiarati sicuri',
-        'feat_health_2' => 'Valutazione del rischio: controlla il limite di generazioni consecutive dello stesso carattere per INO e Pallid',
+        'feat_health_2' => 'Valutazione del rischio: controlla il limite di generazioni consecutive dello stesso carattere ({LINEAGES})',
         'feat_health_3' => 'Limiti generazionali: Limiti raccomandati per tratto',
         
         'feat_planner' => 'Pianificatore obiettivo',
@@ -946,7 +946,7 @@ const README_LANG = [
         
         'feat_health' => 'Evaluación salud',
         'feat_health_1' => 'Coeficiente consanguinidad: Cálculo automático F. Las aves sin pedigrí registrado se nombran, no se dan por seguras',
-        'feat_health_2' => 'Evaluación de riesgos: comprueba el límite de generaciones seguidas del mismo carácter en INO y Pallid',
+        'feat_health_2' => 'Evaluación de riesgos: comprueba el límite de generaciones seguidas del mismo carácter ({LINEAGES})',
         'feat_health_3' => 'Límites generacionales: Límites recomendados por rasgo',
         
         'feat_planner' => 'Planificador objetivo',
@@ -1127,7 +1127,7 @@ const README_LANG = [
 
         'feat_health' => 'Evaluasi Kesehatan',
         'feat_health_1' => 'Koefisien Inbreeding: Perhitungan nilai F otomatis. Burung tanpa silsilah tercatat disebutkan, tidak dinyatakan aman',
-        'feat_health_2' => 'Penilaian risiko: memeriksa batas generasi berturut-turut dengan sifat sama untuk seri INO dan Pallid',
+        'feat_health_2' => 'Penilaian risiko: memeriksa batas generasi berturut-turut dengan sifat sama ({LINEAGES})',
         'feat_health_3' => 'Batas Generasi: Batas yang direkomendasikan berdasarkan sifat',
 
         'feat_planner' => 'Perencana Target',
@@ -1308,7 +1308,7 @@ const README_LANG = [
 
         'feat_health' => 'การประเมินสุขภาพ',
         'feat_health_1' => 'ค่าสัมประสิทธิ์การผสมเลือดชิด: คำนวณค่า F อัตโนมัติ. นกที่ไม่มีพงศาวลีจะถูกระบุชื่อ ไม่ถือว่าปลอดภัย',
-        'feat_health_2' => 'ประเมินความเสี่ยง: ตรวจขีดจำกัดจำนวนรุ่นที่ผสมลักษณะเดียวกันต่อเนื่องของกลุ่ม INO และ Pallid',
+        'feat_health_2' => 'ประเมินความเสี่ยง: ตรวจขีดจำกัดจำนวนรุ่นที่ผสมลักษณะเดียวกันต่อเนื่อง ({LINEAGES})',
         'feat_health_3' => 'ขีดจำกัดจำนวนรุ่น: ขีดจำกัดที่แนะนำตามลักษณะ',
 
 
@@ -1481,7 +1481,7 @@ const README_LANG = [
 
         'feat_health' => 'Avaliação de Saúde',
         'feat_health_1' => 'Coeficiente de consanguinidade: Cálculo automático do valor F. Aves sem pedigree registrado são indicadas, não dadas como seguras',
-        'feat_health_2' => 'Avaliação de risco: verifica o limite de gerações seguidas da mesma característica nas séries INO e Pallid',
+        'feat_health_2' => 'Avaliação de risco: verifica o limite de gerações seguidas da mesma característica ({LINEAGES})',
         'feat_health_3' => 'Limites de gerações: limites recomendados por característica',
 
 
@@ -1721,7 +1721,7 @@ const README_LANG = [
         'feat_db_5' => 'Status en controles: vogels die als rustend, weggegeven of dood zijn gemarkeerd, komen niet in de koppels van het kweekplan, maar tellen mee voor de verwantschap. Een vogel van onbekend geslacht kan worden geregistreerd (zonder geslachtsgebonden loci). Een kleur of genotype dat de geregistreerde ouders niet kunnen geven, wordt vóór het opslaan nagevraagd',
         'feat_health' => 'Gezondheidsbeoordeling',
         'feat_health_1' => 'Inteeltcoëfficiënt: automatische berekening van de F-waarde. Vogels zonder vastgelegde stamboom worden genoemd, niet veilig verklaard',
-        'feat_health_2' => 'Risicobeoordeling: controleert de grens van opeenvolgende generaties met hetzelfde kenmerk voor INO en Pallid',
+        'feat_health_2' => 'Risicobeoordeling: controleert de grens van opeenvolgende generaties met hetzelfde kenmerk ({LINEAGES})',
         'feat_health_3' => 'Generatielimieten: aanbevolen limieten per kenmerk',
         'feat_planner' => 'Doelplanner',
         'feat_planner_1' => 'Route naar de doelkleur: vind kweekroutes naar het gewenste fenotype',
@@ -1904,7 +1904,7 @@ const README_LANG = [
         'feat_db_5' => 'Katayuan at pagsusuri: ang mga ibong minarkahang nagpapahinga, naibigay, o patay ay hindi kasama sa mga pares ng plano, pero binibilang pa rin sa pagkakamag-anak. Maaaring irehistro ang ibong hindi alam ang kasarian (walang sex-linked na locus). Tinatanong bago i-save ang kulay o genotype na hindi kayang ibigay ng mga nakarehistrong magulang',
         'feat_health' => 'Pagsusuri ng Kalusugan',
         'feat_health_1' => 'Inbreeding Coefficient: Awtomatikong pagkalkula ng F-value. Pinapangalanan ang mga ibong walang nakatalang pedigree at hindi sinasabing ligtas',
-        'feat_health_2' => 'Pagtatasa ng panganib: sinusuri ang hangganan ng sunod-sunod na henerasyong may parehong katangian para sa INO at Pallid',
+        'feat_health_2' => 'Pagtatasa ng panganib: sinusuri ang hangganan ng sunod-sunod na henerasyong may parehong katangian ({LINEAGES})',
         'feat_health_3' => 'Limitasyon ng Henerasyon: Mga inirerekomendang limitasyon ayon sa katangian',
         'feat_planner' => 'Tagaplano',
         'feat_planner_1' => 'Paghahanap ng Ruta sa Target na Kulay: Hanapin ang mga ruta ng pagpapalahi tungo sa target na phenotype',
