@@ -12,9 +12,9 @@ JS は `index.php` が注入した定数を表として引くだけにし、PHP 
 
 ```
 genetics.php（正本）
-  AgapornisLoci        LOCI / COLOURS（colours()・categoryOf()）/ ALBS_PEACHFACED_CLASSES（albsClass）/ genotypeOptions()・notationOf() /
-                       LINKAGE_GROUPS / RECOMBINATION_RATES / independentLoci() / hiddenByIno() /
-                       splitGenotype() / wildAllele() / isExpressedAlleles() / resolveDarkGenotype() / phenotypeConflicts() /
+  AgapornisLoci        LOCI / COLOURS（colours()）/ ALBS_PEACHFACED_CLASSES（albsClass）/ genotypeOptions() /
+                       LINKAGE_GROUPS / RECOMBINATION_RATES / independentLoci() / lociHiddenByIno() /
+                       splitGenotype() / wildAllele() / resolveDarkGenotype() / phenotypeConflicts() /
                        canonicalGenotypes() / canonicalGenotype() / wildGenotype() / genotypeData()
   GeneticsCalculator   子の確率・座位ごとの交配表（crossTable()）・連鎖する組の交配表（linkedCrossTable()）。繁殖計画が引く
   FamilyEstimatorV3    家系推定
@@ -27,31 +27,34 @@ genetics.php（正本）
       └─ index.php（PageData::constants() を1つずつ const X にする）→ JS 定数 → genodata.js（引き出し）→ *.js
 ```
 
+画面へ渡すのは、画面の部品が読む表と欄だけ。読まれない表・欄は `scripts/js-check` が、この表と実物の食い違いは `scripts/doc-check` が不合格にする。
+
 | JS 定数 | 正本 |
 |---|---|
-| LOCI_MASTER | AgapornisLoci::LOCI |
-| COLOR_MASTER | AgapornisLoci::colours()（COLOURS に、遺伝子型から求めた分類などを足したもの） |
+| COLOR_MASTER | AgapornisLoci::colours() の、名前（ja・en）と眼の色 |
 | COLOR_LABELS / LABEL_TO_KEY / COLOR_GROUPED / CATEGORY_LABELS | AgapornisLoci の各メソッド・定数 |
+| ALBS_ELSEWHERE | AgapornisLoci::namesAlbsUsesElsewhere()（ALBS では別の色を指す名前） |
+| WILD_COLOUR | AgapornisLoci::wildColour()（野生型の羽色のキー） |
+| LOCI_MASTER | AgapornisLoci::LOCI の座位の順と、座位の名前 |
 | GENOTYPE_OPTIONS | AgapornisLoci::genotypeOptions()（座位 → 選べる遺伝子型と学術表記。LOCI から作る） |
-| APP_BUILD | version.php の appBuild()（部品の中身の印。古い画面が計算も保存もしないように、infer.php と BirdDB.lockReason() が見比べる。遺伝の事実ではない） |
-| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（座位順・伴性座位・学術表記） |
-| GENOTYPE_DATA | AgapornisLoci::genotypeData()（下記） |
-| PLAN_TARGETS | PathFinder::targets()（繁殖計画の目標（required = 全座位）と、確率の判定に使う allowed（座位ごとに目標と同じ見た目の遺伝子型。INO の色はダークを問わない）） |
-| LINKED_CROSS_TABLE | GeneticsCalculator::linkedCrossTable()（連鎖する組 → 父のハプロタイプの組 → 母のハプロタイプ（伴性は1本）→ 性別ごとの子の遺伝子型の組。calcZLinkedV7 / calcAutosomal1V7 で組換え率込み。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
-| CROSS_TABLE | GeneticsCalculator::crossTable()（座位 → 父の遺伝子型 → 母の遺伝子型 → 性別ごとの子の分布。calculateOffspring を1座位ずつ走らせて集計。繁殖計画 BreedingPlan が引く。JS へは渡さない） |
+| PEDIGREE_DATA | GenotypeEstimator::pedigreeData()（学術表記・記号の名前） |
+| GENOTYPE_DATA | AgapornisLoci::genotypeData() のうち、下の欄 |
+| ANCESTOR_NAMES / GENERATION_NAMES | PageData（祖先の位置・世代の呼び名の、辞書の鍵） |
 
-`GENOTYPE_DATA` の中身（JS は `genodata.js` の `GenoData` から引く）:
+`GENOTYPE_DATA` の欄（JS は `genodata.js` の `GenoData` から引く）:
 
-| キー | 中身 | 主な利用者 |
-|---|---|---|
-| loci[座位].genotypes[表記] | canonical / alleles / mutant / dose / wild / expressed / bySex（性別ごとの読み。伴性座位だけ） / phenoForm。並び順違い（ino+）と旧表記（eded）も引ける | 全 JS |
-| loci[座位].wild / byAlleles | 野生型（オス/メス）、アレルの組 → 正規の遺伝子型 | planner.js, birds.js |
-| byColor[色][性別] | 色の定義の遺伝子型（伴性メスはヘミ接合） | family.js（整合性チェックの補完） |
-| inoTypes | パーブルー → INO 色（表示の優先順） | genetics.php（PairEvaluator） |
-| colorKey | 定義済みの色の署名 → 色キー（bySignature）と、INO の発現時に署名から除く座位（hiddenByIno）。署名は座位ごとの見た目（phenoForm。ALLELE_DOMINANCE と優性のそろえ方込み）。PHP の findColorKey も同じ署名で引く | genetics.php（BirdRecord ほか） |
-| colorName | 定義に無い組み合わせの色名の規則（部品は COLOR_NAME_PARTS、基本色の名前は COLOURS）。PHP の generateColorName も同じ表を使う | genetics.php（BirdRecord ほか） |
-| health | 健康と近交の規則（AgapornisLoci::healthRules(): 近交係数の区切り、INO・パリッド・ファローと一般の世代の上限、重さ）。判定は PHP（PairEvaluator）。JS は表示の色分けと説明の数字だけを GenoData.health() で引く | genetics.php, planner.js |
-| darknessByDark | ダーク因子の遺伝子型 → 濃さの言葉（none・sf・df） | birds.js・app.js（表の取り込みの照合・見本の表） |
+| 欄 | 中身 |
+|---|---|
+| loci | 座位 → 遺伝子型の表記 → アレルの一覧。並び順違い（ino+）と旧表記（eded）も引ける |
+| ancestors | 祖先14か所の位置（AgapornisLoci::PEDIGREE_PARENTS） |
+| linkageGroups | 連鎖する組 → 座位の順 |
+| darknessByDark / darknessWords | ダーク因子の遺伝子型 → 濃さの言葉、濃さの書き方 → 濃さの言葉 |
+| health | 健康と近交の規則（AgapornisLoci::healthRules()）。判定は PHP（PairEvaluator）。JS が引くのは、表示の色分けと説明の数字だけ |
+| confidence | 確度の区分 → 数字 |
+| recordUnknownLoci | 記録の「不明」の座位の一覧の鍵 |
+| phaseKinSteps / maxOffspring / maxInbreedingGen / awayStatuses | 相の推定で送る親族の近さ・子の数の上限・近親の世代数の上限・居ない個体の状態 |
+
+`AgapornisLoci::genotypeData()` のほかの欄（色の定義の遺伝子型・色の署名・色名の部品・優性やアレルの数など）は、PHP の計算と検査（`scripts/facts.js`）だけが引く。画面には、答え（羽色・相・血縁・健康・計画）を infer.php が返す。
 
 ### 画面と記録の状態
 
@@ -90,7 +93,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 
 ## 2. JS・他の PHP に置いてよいもの
 
-- 描画、入力の受け取り、表引き、座位名・アレル名での問い合わせ（`GenoData.dose('dark', g)` など）。
+- 描画、入力の受け取り、表引き、座位名での問い合わせ（`GenoData.alleles('dark', g)` など）。
 - 個体の記録（デモの鳥・サンプル家系）。`ssot-data:begin` 〜 `ssot-data:end` で囲み、表記は正本の選択肢に合わせる。
 - テストの入力と期待値（`.claude/ssot-literal.tsv` に載せたファイル）。
 

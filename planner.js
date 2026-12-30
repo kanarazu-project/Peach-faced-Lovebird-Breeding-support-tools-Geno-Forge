@@ -8,12 +8,6 @@
 const BreedingPlanner = {
 
     // v7.0: 翻訳対応ヘルパー
-    // SSOT: 繁殖計画の目標（必要な遺伝子型・世代数・難易度・近交制限）は genetics.php が色の定義から作る
-    // （PathFinder::targets()。index.php が PLAN_TARGETS として注入）
-    get TARGET_REQUIREMENTS() {
-        return (typeof PLAN_TARGETS !== 'undefined') ? PLAN_TARGETS : {};
-    },
-
     /**
      * 繁殖計画。計算は infer.php の plan（genetics.php の BreedingPlan）。つながらないときは例外
      * 2世代以上の計画の最終世代は、どの子を残すかで確率が変わるので、確率を出さない（probability: null）。
@@ -21,7 +15,7 @@ const BreedingPlanner = {
      * @returns {Promise<Object>} 計画（FamilyMap互換形式を含む）か { error, suggestion }
      */
     async planMultiGeneration(targetKey) {
-        if (!this.TARGET_REQUIREMENTS[targetKey]) return { error: uiText('pf_unsupported_target', { target: targetKey }) };
+        if (!COLOR_MASTER[targetKey]) return { error: uiText('pf_unsupported_target', { target: targetKey }) };
         // 登録から消した個体と、休ませている・譲った・死んだ個体は、血縁を数えるためだけに送る（候補にはならない。印は numbering の record が付ける）
         const kept = BirdDB.getAllBirds(), birds = [...kept, ...BirdDB.leftBirds()], numbers = BirdDB.numbering(), away = kept.filter(b => BirdDB.isAway(b)).length, unsexed = kept.filter(b => !BirdDB.isAway(b) && !['male', 'female'].includes(b.sex)).length;
         const answer = kept.length ? await askServer(JSON.stringify({ action: 'plan', targetKey, birds: birds.map(b => numbers.record(b)) })) : { success: true, error: 'no_birds' };
@@ -36,7 +30,7 @@ const BreedingPlanner = {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge._health(p.health), cautions = cautionsOf(h);
             const unsure = PairJudge.unsureText({ ifUnknown: p.ifUnknown.map(x => ({ ...x, ...PairJudge._text(x) })) });   // 「不明」の座位しだいで当てはまる注意
             return { male, female, probability: p.probability, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, kin: h.kin, tooClose: h.tooClose, unrecorded: !!p.unrecorded, parentUnknown: !!p.parentUnknown, canBreed: h.canBreed,
-                cautions: unsure ? [...cautions, unsure] : cautions, assumesUnknown: p.assumed || [], readAsWild: p.entered || [],
+                cautions: unsure ? [...cautions, unsure] : cautions,
                 recommendation: p.carries ? this._carryText(male, female, p) + this._basisText(p) : this._recommendation(p, h.canBreed, cautions.length > 0 || !!unsure) };
         };
         const targetName = keyToLabel(targetKey), pairings = answer.pairs.map(pair);
@@ -44,7 +38,7 @@ const BreedingPlanner = {
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, unrecorded: answer.unrecorded, halfRecorded: answer.halfRecorded.map(n => byNumber.get(n)).filter(Boolean), sharedParents: answer.sharedParents, ancestorF: answer.ancestorF, away, unsexed, familyMapData: null, generations: [], onlyRelated: answer.onlyRelated,
             totalGenerations: answer.oneGeneration ? 1 : answer.finalStop === 'later' ? 3 : 2,
-            analysis: { target: this.TARGET_REQUIREMENTS[targetKey], missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
+            analysis: { missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
             plan.generations.push({ genNumber: 1, goal, pairings, probability: pairings[0].probability });
@@ -127,7 +121,7 @@ const BreedingPlanner = {
     /** 間の世代の2組の子どうしに血縁が残るときの知らせ */
     _relatednessWarning({ kind, f, kin }) {
         const key = { full_siblings: 'bp_same_parents_warning', half_siblings: 'bp_half_sibling_warning', related: 'bp_cousin_warning' }[kind];
-        return { recommendation: HealthGuardian.getRiskStyle(kin || 'moderate').icon + ' ' + uiText(key, { f: GenoData.percentF(f) }), probability: 0, isWarning: true };
+        return { recommendation: HealthGuardian.getRiskStyle(kin || 'moderate').icon + ' ' + uiText(key, { f: GenoData.percentF(f) }), probability: 0 };
     },
 
     /** 2つの文をつなぐ（文の終わりの印が無い文も、続けて読める形にする） */
@@ -146,17 +140,17 @@ const BreedingPlanner = {
         const goals = gap.missing.map(m => {
             const label = this._geneLabel(m);
             if (m.status === 'unknown') {
-                return { locus: m.locus, label, alleles: m.alleles, strategy: 'resolve_unknown', needsNewBlood: false, needsRecord: true,
+                return { label, needsNewBlood: false, needsRecord: true,
                     description: label + ': ' + uiText('bp_gene_unknown') };
             }
             return m.status === 'absent'
-                ? { locus: m.locus, label, alleles: m.alleles, strategy: 'need_introduction', needsNewBlood: true,
+                ? { label, needsNewBlood: true,
                     description: uiText('bp_introduce_gene', { gene: label }) }
-                : { locus: m.locus, label, alleles: m.alleles, strategy: 'raise_carriers', needsNewBlood: false,
+                : { label, needsNewBlood: false,
                     description: uiText('bp_raise_carriers', { gene: label }) };
         });
         if (gap.combinationOnly) {
-            goals.push({ locus: null, label: gap.wanted.map(t => this._geneLabel(t)).join(' + '), strategy: 'combine',
+            goals.push({ label: gap.wanted.map(t => this._geneLabel(t)).join(' + '),
                 needsNewBlood: false, description: uiText('bp_combination_needed') });
         }
         return goals;

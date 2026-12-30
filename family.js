@@ -279,7 +279,7 @@ const FamilyMap = {
                 // 子は現在セットされているものを優先（ユーザーが複数セットしている場合）
                 // その後ろに、登録済みの兄弟を足す（以前は探しておいて捨てていた。子は上限まで）
                 const placed = new Set(currentOffspring.map(b => b && (b.dbId || b.id)));
-                const max = (GenoData.data() || {}).maxOffspring, all = [...currentOffspring, ...(found || []).filter(b => !placed.has(b.dbId))];
+                const max = GenoData.data().maxOffspring, all = [...currentOffspring, ...(found || []).filter(b => !placed.has(b.dbId))];
                 this.data.offspring = all.slice(0, Math.max(currentOffspring.length, max));
                 const cut = all.length - this.data.offspring.length;
                 if (!this.data.name) this.data.name = '';
@@ -886,7 +886,7 @@ const FamilyMap = {
     /** 子を足せるか。上限は正本（genetics.php の AgapornisLoci::MAX_OFFSPRING。GENOTYPE_DATA.maxOffspring）。家族推定も同じ上限で受け付ける */
     _canAddOffspring() {
         if (!this.data.offspring) this.data.offspring = [];
-        const maxOffspring = (GenoData.data() || {}).maxOffspring;
+        const maxOffspring = GenoData.data().maxOffspring;
         if (this.data.offspring.length < maxOffspring) return true;
         showToast(uiText('max_children').replace('{n}', maxOffspring), 'error');
         return false;

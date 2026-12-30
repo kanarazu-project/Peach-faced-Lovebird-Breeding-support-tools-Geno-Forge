@@ -176,17 +176,17 @@ done
 if node -e "require('playwright')" >/dev/null 2>&1; then
   cat > "$work/ui.js" <<'JS'
 // ブラウザの中の操作を乱数で並べ、ページのエラーと記録の不変条件を確かめる（探り）
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), factsInPage = require(process.cwd() + '/scripts/facts.js').inPage();
 const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map(Number), STEPS = +(process.env.STEPS || 60);
 (async () => {
   const browser = await chromium.launch();
   const found = new Map();
   {
-    const page = await browser.newPage(); await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));   // 外部の書体の返事を待たない（browser-test の noFonts と同じ）
+    const page = await browser.newPage(); await page.addInitScript(factsInPage); await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));   // 外部の書体の返事を待たない（browser-test の noFonts と同じ）
     await page.goto(base + '/index.php?lang=en', { waitUntil: 'load', timeout: 120000 });
     const bad = await page.evaluate(async () => {
       localStorage.clear(); await BirdDB.setMode('demo');
-      const D = GenoData.data(), out = [];
+      const D = Facts.data, out = [];
       const snap = () => JSON.stringify(BirdDB.getAllBirds().map(b => [b.id, b.genotype, b.observed]).sort());
       const all = BirdDB.getAllBirds(), views = await BirdDB.views(all);
       if (all.length < 72) out.push(`デモの個体が ${all.length} 羽しかいない`);
@@ -194,7 +194,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
         const g = bird.genotype || {}, unk = g[D.recordUnknownLoci], k = bird.observed && bird.observed.baseColor;
         if (k && !COLOR_MASTER[k]) out.push(`デモ ${bird.name} の羽色 ${k} が色の定義に無い`);
         if (Array.isArray(unk) && unk.length === Object.keys(D.loci).length) {
-          const def = GenoData.colorGenotype(k, bird.sex);
+          const def = Facts.colorGenotype(k, bird.sex);
           if (!def) out.push(`デモ ${bird.name}（全座位不明）の羽色 ${k} から遺伝子型を読めない`);
           else if ('darkness' in bird.observed) out.push(`デモ ${bird.name} の羽色の記録に、濃さの写しがある（持ち主は遺伝子型の dark だけ）`);
           continue;
@@ -216,7 +216,7 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
   // 種ごとに別のブラウザ環境（localStorage を共有しない）で、並行に回す
   await Promise.all(seeds.map(async seed => {
     const stepSeed = mulberry32(seed >>> 0);
-    const context = await browser.newContext(), page = await context.newPage(); await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
+    const context = await browser.newContext(), page = await context.newPage(); await context.addInitScript(factsInPage); await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
     const errs = [];
     page.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0]));
     page.on('console', m => { if (m.type() === 'error') errs.push('console.error: ' + m.text().slice(0, 200)); });
@@ -244,13 +244,13 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             const sex = sexEl.value === 'female' ? 'female' : 'male';
             const colour = rnd() < 0.9 ? pick(colours) : '';
             const cs = document.getElementById('birdColor'); if (cs) { cs.value = colour; cs.dispatchEvent(new Event('change')); }
-            const cg = colour ? (GenoData.colorGenotype(colour, sex) || {}) : {};
+            const cg = colour ? (Facts.colorGenotype(colour, sex) || {}) : {};
             for (const l of Object.keys(LOCI_MASTER)) {
               const sel = document.getElementById('geno_' + l); if (!sel) continue;
               const opts = [...sel.options].map(o => o.value);
               const r2 = rnd(); let v;
               if (r2 < 0.45) v = "";
-              else if (r2 < 0.985) v = cg[l] || GenoData.wildGenotype(l, sex);   // 羽色どおり
+              else if (r2 < 0.985) v = cg[l] || Facts.wildGenotype(l, sex);   // 羽色どおり
               else if (r2 < 0.995) v = pick(opts.filter(Boolean));                     // 別の値（スプリットなど。食い違えば保存されない）
               else v = pick(opts);
               if (opts.includes(v)) { sel.value = v; sel.dispatchEvent(new Event('change')); }
@@ -296,10 +296,10 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
             if (m.length && f.length) { const s = pick(m); JSON.stringify(s.genotype); }
           }
           // 記録の不変条件
-          const D = GenoData.data(), loci = Object.keys(D.loci);
+          const D = Facts.data, loci = Object.keys(D.loci);
           for (const b of birds()) {
             const g = b.genotype || {};
-            for (const l of loci) if (typeof g[l] === 'string' && GenoData.canonical(l, g[l]) !== g[l]) return { act, bad: `記録 ${b.name} の ${l}=${g[l]} が正規の表記でない` };
+            for (const l of loci) if (typeof g[l] === 'string' && Facts.canonical(l, g[l]) !== g[l]) return { act, bad: `記録 ${b.name} の ${l}=${g[l]} が正規の表記でない` };
             const unk = g[D.recordUnknownLoci];
             if (unk !== undefined && (!Array.isArray(unk) || unk.some(l => !loci.includes(l)))) return { act, bad: `記録 ${b.name} の不明の一覧が不正 ${JSON.stringify(unk)}` };
             const bc = b.observed && b.observed.baseColor;
@@ -333,7 +333,7 @@ JS
 // 血縁の乱数検査: 本当の家系を乱数で作り、その親子を、登録・編集・取り込み（名前で書いた祖先を含む）・削除・登録し直しの順番を混ぜて入れる。
 // 途中で、登録の組と家系図の組の近交係数を、ここで別に書いた血縁係数の計算と比べる。順番や入れ方で血縁が抜ければ落ちる。
 // 述べた親子は、1羽に1つの記録で持つ。本人の父母の欄は書いたとおりになり、ほかの鳥の欄からは、空いている親だけを入れる。だれの欄に書いた親子も、その鳥が登録の誰かの祖先であるかぎり、書いた鳥を消しても残る
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), factsInPage = require(process.cwd() + '/scripts/facts.js').inPage();
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 36;
 const scenario = async ([seed, STEPS]) => {
   let s = Math.imul(seed + 6, 2654435761) >>> 0;
@@ -422,7 +422,7 @@ JS
   cat > "$work/rec.js" <<'JS'
 // 記録の乱数検査: 2つの窓で、登録・編集・性別の直し・消す・家系図に置く・家系図の中で直す・家系図を保存して開く・控えの書き出しと取り込み・モードの往復・開き直しを混ぜ、
 // 1手ごとに、保存データの全部の欄を、ここで別に書いた台帳と比べる。触っていない記録が変わる・消える、古い中身が出る、作業中の家系図が無くなれば落ちる
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), factsInPage = require(process.cwd() + '/scripts/facts.js').inPage();
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 60;
 const PLACES = ['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'], FIELDS = ['name', 'code', 'sex', 'birthDate', 'lineage', 'notes', 'inbreedingGen', 'status', 'colour', 'sire', 'dam'];
 // 窓の中で使う道具。聞かれたことには、決めておいた答えを返す
@@ -444,9 +444,9 @@ const KEPT = {
   genoforge_birds_user: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.ids\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
 KEPT.genoforge_birds_demo = KEPT.genoforge_birds_user;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
-const MAP_BIRD = /^(id|dbId|dbUpdated|name|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|colourName|inbreedingGen|fromDB|editedHere|position|phenotype\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { genoforge_mode: /^$/, genoforge_window: /^$/, genoforge_family_work: KEPT.genoforge_family_work };
-// 遺伝子型の欄は、正本の座位・組の名前だけ（words は画面の GENOTYPE_DATA）
+// 遺伝子型の欄は、正本の座位・組の名前だけ（words は正本の表）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
   const genotype = `genotype\\.(?:${loci}|${words.unknown}\\[\\]|phase_known(?:_${groups})?|phase_weights\\.${groups}\\[\\]|${groups}\\.\\w+\\.${loci})`, look = `(?:observed\\.(?:baseColor|source)|${genotype})`, at = '(?:sire|dam|(?:sire|dam)(?:_(?:sire|dam)){1,2}|offspring\\[\\])';
   const slot = `${at}(?:\\.dbId)?|${at}\\.FULL`;
@@ -457,7 +457,7 @@ const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci =
 const run = async (browser, seed) => {
   let s = Math.imul(seed + 11, 2654435761) >>> 0;
   const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, log = [], errs = [], context = await browser.newContext(), wins = []; await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
+  const pick = l => l[Math.floor(rnd() * l.length)], chance = x => rnd() < x, log = [], errs = [], context = await browser.newContext(), wins = []; await context.addInitScript(factsInPage); await context.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   const open = async w => { await w.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await w.waitForFunction(() => typeof FamilyMap !== 'undefined'); await w.evaluate(tools); };
   for (const n of ['A', 'B']) { const w = await context.newPage(); w.on('pageerror', e => errs.push('pageerror: ' + e.message.split('\n')[0])); await open(w); await w.evaluate(() => BirdDB.setMode('user')); wins.push({ w, n, mode: 'user', map: {}, clean: {} }); }
   // 台帳: 個体（番号 → 欄）・最後の中身（消した個体）・保存した家系図（名前 → 位置 → { id, 直した中身 }）
@@ -482,7 +482,7 @@ const run = async (browser, seed) => {
       places.forEach(p => { const a = win.map[p] && want(win.map[p], p), b = now.map[p] && face(now.map[p]); if (!same(a, b)) errs.push(`${at}家系図の ${p} が ${JSON.stringify(b)?.slice(0, 260)}（正しくは ${JSON.stringify(a)?.slice(0, 260)}）`); }); }
   };
   // 保存データそのもの: 知らない欄が無い。登録にある個体の中身を、家系図が写しで持たない
-  const inspect = async () => { const words = await wins[0].w.evaluate(() => ({ loci: Object.keys(GENOTYPE_DATA.loci), groups: Object.keys(GENOTYPE_DATA.linkageGroups), unknown: GENOTYPE_DATA.recordUnknownLoci })), out = strange(await wins[0].w.evaluate(() => ({ ...localStorage })), words); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
+  const inspect = async () => { const words = await wins[0].w.evaluate(() => ({ loci: Object.keys(Facts.data.loci), groups: Object.keys(Facts.data.linkageGroups), unknown: Facts.data.recordUnknownLoci })), out = strange(await wins[0].w.evaluate(() => ({ ...localStorage })), words); if (out.size) errs.push('保存してよい欄の一覧に無い: ' + [...out].slice(0, 5).join('・'));
     // この窓だけの控え: 作業中の家系図は、モードごとに文字列で入っている
     for (const { w, n } of wins) { const mine = await w.evaluate(() => ({ ...sessionStorage })), work = JSON.parse(mine.genoforge_family_work || '{}'); mine.genoforge_family_work = JSON.stringify(Object.fromEntries(Object.entries(work).map(([m, t]) => [m, JSON.parse(t)])));
       const odd = strange(mine, words, SESSION); if (odd.size) errs.push(`窓${n}だけの控えに、一覧に無い欄がある: ` + [...odd].slice(0, 5).join('・')); }

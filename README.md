@@ -17,7 +17,7 @@ Supports 14 loci with 396 defined phenotypes.
 | Item | Value |
 |------|-------|
 | Estimated Development Cost | **$150k - $500k+** |
-| Codebase Size | ~31,000 lines (PHP + JS + CSS) |
+| Codebase Size | ~30,000 lines (PHP + JS + CSS) |
 | External Dependencies | **Zero** libraries (by design). The page asks Google Fonts for its typefaces; without them it uses the device's fonts |
 | Supported Languages | 11 (ja/en/de/fr/it/es/pt/nl/id/th/tl) |
 | Genetic Loci | 14 |
@@ -141,7 +141,7 @@ genetics.php (SSOT)
     ├─ LOCI (14 locus definitions)
     ├─ COLOURS (396 colours)
     ├─ RECOMBINATION_RATES (linkage rates)
-    ├─ GenotypeEstimator::pedigreeData() (locus order, academic notation)
+    ├─ GenotypeEstimator::pedigreeData() (academic notation, symbol names)
     ├─ AgapornisLoci::genotypeData() (genotype table, colour genotypes, colour keys, colour-name rules)
     ├─ PathFinder::targets() (planner targets)
     ├─ GeneticsCalculator::crossTable() (per-locus offspring distributions for the planner)
@@ -149,12 +149,12 @@ genetics.php (SSOT)
     │
     ├─ PairEvaluator / BreedingPlan / BirdForm / BirdRecord (inbreeding, health rules, breeding plan, registration, reading stored birds) ← infer.php ← JS asks over HTTP
     │
-    └─→ index.php → JS constant injection → genodata.js (lookup helper) → JS files
+    └─→ PageData::constants() (only the fields a page reads) → index.php → JS constant injection → genodata.js (lookup helper) → JS files
 ```
 
 Inside `genetics.php` the classes depend on each other in one direction only: `AgapornisLoci` uses no other class, and no class reaches itself through the classes it uses (`debug_test.php`, "Dependencies between the classes go one way").
 
-Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, PHP computes a table and `index.php` injects it (`GENOTYPE_DATA`, `PEDIGREE_DATA`), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus and allele names (`GenoData.isWild('dark', g)`, `GenoData.dose('fallow_pale', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
+Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, `index.php` injects the table (`GENOTYPE_DATA`, `PEDIGREE_DATA`; `PageData` passes only the fields the page reads), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus name (`GenoData.alleles('dark', g)`, `GenoData.linkageLoci('Z_linked')`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,423 lines)
+### File List (18 files, 30,291 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,174 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,154 | Genetics calculation engine (SSOT) |
 | style.css | 1,948 | All styles |
-| debug_test.php | 6,830 | Debug test suite |
+| debug_test.php | 6,829 | Debug test suite |
 | index.php | 1,241 | Main UI + JS constant injection |
-| birds.js | 2,652 | Bird DB + 72 demo specimens |
+| birds.js | 2,648 | Bird DB + 72 demo specimens |
 | lang_pathfinder.php | 1,616 | PathFinder i18n (11 languages) |
-| planner.js | 381 | Breeding planner + linkage evaluation |
+| planner.js | 375 | Breeding planner + linkage evaluation |
 | readme_lang.php | 1,984 | README i18n (11 languages) |
 | family.js | 1,398 | Family tree UI + Auto Populate |
 | lang_guardian.php | 908 | Guardian i18n (11 languages) |
 | app.js | 1,513 | Main application logic |
-| pedigree.js | 362 | Pedigree chart rendering |
+| pedigree.js | 342 | Pedigree chart rendering |
 | guardian.js | 148 | Asks the server about a pair and words the answer |
 | readme.php | 379 | README page |
 | infer.php | 233 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 206 | Base i18n (11 languages) |
-| genodata.js | 423 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 342 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 

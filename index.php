@@ -248,7 +248,7 @@ if ($action === 'calculate') {
         $prob = ($o['probability'] ?? 0) * 100; $at = $o['sex'] . '|' . $o['colorKey'] . '|' . $o['phenotype_ja'];
         $csvRow([
             $o['sex'] === 'male' ? 'Male' : 'Female',
-            $o['phenotype_ja'] ?? $o['phenotype'] ?? '',
+            $o['phenotype_ja'],
             AgapornisLoci::displayName((AgapornisLoci::colours()[$o['colorKey'] ?? ''] ?? []) + ['en' => $o['phenotype_en'] ?? ''], false),   // 画面と同じ名前（ALBS の区分名が違えば添える）
             // 分母は画面と同じ2つ: 子全体と、同じ性別の子（オスとメスは半々なので2倍）
             $percent($prob),
@@ -268,7 +268,7 @@ if ($action === 'calculate') {
     exit;
 } elseif ($action === 'pathfind') {
     $pathfinder = new PathFinder();
-    $result = $pathfinder->findPath($_GET['target'] ?? '', true);
+    $result = $pathfinder->findPath($_GET['target'] ?? '');
     $activeTab = 'pathfinder';
 } elseif ($action === 'estimate') {
     $estimator = new GenotypeEstimator();
@@ -1050,7 +1050,7 @@ if ($action === 'calculate') {
                 <?php if ($action === 'calculate' && $result): ?>
                 <?php
                 // v7: phenotype（表現型別集約）を優先、なければ results（遺伝子型別）
-                $offspring = $result['phenotype'] ?? $result['results'] ?? [];
+                $offspring = $result['phenotype'] ?? [];
                 $calcErrors = $result['errors'] ?? [];
                 $calcNotes = array_merge($result['notices'] ?? [], $result['assumptions'] ?? []);
                 ?>

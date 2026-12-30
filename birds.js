@@ -1151,7 +1151,7 @@ const BirdDB = {
         const createInferenceBird = (id, name, sex, colorKey, pedigree = null, generation = 0) => {
             // 遺伝子型は家系推定で推論する。全座位を「不明」として記録する（以前は空の記録で、交配計算が「入力どおりの記録」
             // として全座位を野生型で計算していた: ルチノーがグリーンになる）
-            const unknownAll = { [(GenoData.data() || {}).recordUnknownLoci]: Object.keys((GenoData.data() || {}).loci || {}) };
+            const unknownAll = { [GenoData.data().recordUnknownLoci]: Object.keys(GenoData.data().loci) };
 
             return {
                 id: id,
@@ -2492,7 +2492,7 @@ const BirdDB = {
         const columns = this.csvColumns(rows[0]);
         const ignoredColumns = rows[0].filter((h, k) => !columns[k] && h.trim() !== '' && rows.slice(1).some(cells => (cells[k] || '').trim() !== '')).map(h => h.trim().slice(0, 30));
         if (!['name', 'sex', 'colour'].every(c => columns.includes(c))) return { success: false, error: uiText('import_invalid') };
-        const loci = Object.keys((GenoData.data() || {}).loci || {}), skipped = [], badDates = [], laterBirths = [], badDarkness = [], badEyes = [], sameIds = [], twoNames = [], touched = [];
+        const loci = Object.keys(GenoData.data().loci), skipped = [], badDates = [], laterBirths = [], badDarkness = [], badEyes = [], sameIds = [], twoNames = [], touched = [];
         let count = 0, existing = 0;
         const read = rows.slice(1).map((cells, i) => {
             if (cells.every(c => c.trim() === '')) return null;
@@ -2563,10 +2563,6 @@ const BirdDB = {
     /** この端末の今日より後の日か。日付の遅れた端末もあるので、取り込みでは消さずに知らせる（以前は、正しい生年月日まで空になった） */
     isLater(day) { return !!day && day > localDate(new Date()); },
 
-    clear() {
-        Disk.drop('local', this.STORAGE_KEY);
-        this.init();
-    },
 
     /** デモの登録を、最初の状態に戻す。戻せたら true（つながらないときは、いまの登録のまま） */
     async resetDemoData() {

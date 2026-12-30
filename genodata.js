@@ -35,7 +35,7 @@ function setGenotype(el, locus, v) {
 
 const GenoData = {
     data() {
-        return (typeof GENOTYPE_DATA !== 'undefined') ? GENOTYPE_DATA : null;
+        return GENOTYPE_DATA;
     },
 
     /** 祖先14か所の位置（genetics.php の AgapornisLoci::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
@@ -53,103 +53,22 @@ const GenoData = {
         return (100 * (f || 0)).toFixed(2);
     },
 
-    locus(locusKey) {
-        const d = this.data();
-        return d ? (d.loci[locusKey] || null) : null;
-    },
-
-    /** 遺伝子型の情報 {canonical, alleles, mutant, dose, wild, expressed, bySex}。未知の表記は null */
-    info(locusKey, genotype) {
-        const l = this.locus(locusKey);
-        return (l && genotype) ? (l.genotypes[genotype] || null) : null;
-    },
-
-    /** 正規の表記（並び順違い・旧表記をそろえる）。未知の表記はそのまま返す */
-    canonical(locusKey, genotype) {
-        const i = this.info(locusKey, genotype);
-        return i ? i.canonical : genotype;
-    },
-
-    /** 野生型か。未入力は野生型、未知の表記は野生型ではないとみなす */
-    isWild(locusKey, genotype) {
-        if (!genotype) return true;
-        const i = this.info(locusKey, genotype);
-        return i ? i.wild : false;
-    },
-
-    /** 表現型に現れるか */
-    isExpressed(locusKey, genotype) {
-        const i = this.info(locusKey, genotype);
-        return i ? i.expressed : false;
-    },
-
-    /** 変異アレルの数 */
-    dose(locusKey, genotype) {
-        const i = this.info(locusKey, genotype);
-        return i ? i.dose : 0;
-    },
-
-    /** 変異アレルの一覧 */
-    mutantAlleles(locusKey, genotype) {
-        const i = this.info(locusKey, genotype);
-        return i ? i.mutant : [];
-    },
-
-    /** アレルの一覧（正規の並び） */
+    /** 遺伝子型のアレルの一覧（正規の並び）。未知の表記は null */
     alleles(locusKey, genotype) {
-        const i = this.info(locusKey, genotype);
-        return i ? i.alleles : null;
-    },
-
-    /** 野生型の遺伝子型 */
-    wildGenotype(locusKey, sex = 'male') {
-        const l = this.locus(locusKey);
-        return l ? (sex === 'female' ? l.wild.female : l.wild.male) : '';
-    },
-
-    /** アレルの組から正規の遺伝子型を引く（伴性メスは1アレル） */
-    fromAlleles(locusKey, alleles) {
-        const l = this.locus(locusKey);
-        if (!l || !alleles || !alleles.length) return null;
-        const key = alleles.slice().sort().join('|') + (alleles.length === 1 ? '|W' : '');
-        return l.byAlleles[key] || null;
+        return this.data().loci[locusKey]?.genotypes[genotype]?.alleles || null;
     },
 
     /** 連鎖する組の座位（LINKAGE_GROUPS の順）。group を省くと {組: [座位...]} */
     linkageLoci(group) {
-        const d = this.data();
-        const groups = d ? (d.linkageGroups || {}) : {};
-        return group ? (groups[group] || null) : groups;
-    },
-
-    /** 座位が属する連鎖する組。無ければ null */
-    linkageGroupOf(locusKey) {
-        const groups = this.linkageLoci();
-        return Object.keys(groups).find(g => groups[g].includes(locusKey)) || null;
-    },
-
-    /** 変異アレルを1つ持つ保因の遺伝子型（targetGenotype の変異アレルと野生型アレルの組。伴性メスはヘミ接合） */
-    carrier(locusKey, targetGenotype, sex = 'male') {
-        const mutant = this.mutantAlleles(locusKey, targetGenotype)[0];
-        const wild = (this.alleles(locusKey, this.wildGenotype(locusKey, 'male')) || [])[0];
-        if (!mutant || !wild) return null;
-        const l = this.locus(locusKey);
-        if (l && l.sexLinked && sex === 'female') return this.fromAlleles(locusKey, [mutant]);
-        return this.fromAlleles(locusKey, [wild, mutant]);
-    },
-
-    /** 色の定義の遺伝子型（伴性メスはヘミ接合） */
-    colorGenotype(colorKey, sex = 'male') {
-        const d = this.data();
-        const row = d ? d.byColor[colorKey] : null;
-        return row ? (sex === 'female' ? row.female : row.male) : null;
+        const groups = this.data().linkageGroups;
+        return group ? groups[group] : groups;
     }
 };
 
-/** 画面・血統書の HTML に入れる文字を無害にする（書き方はここだけ）。値が無ければ空文字 */
 /** 表（配列でも null でもない）か */
 const isRecord = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** 画面・血統書の HTML に入れる文字を無害にする（書き方はここだけ）。値が無ければ空文字 */
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }

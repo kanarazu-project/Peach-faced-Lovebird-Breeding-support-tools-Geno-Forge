@@ -16,27 +16,9 @@ const PedigreeGenerator = {
     // SSOT参照（index.php から注入される定数を使用）
     // ========================================
     
-    /**
-     * 座位一覧を取得（LOCI_MASTER から動的取得）
-     */
-    getLoci() {
-        const data = this.data();
-        if (data) return data.loci;
-        if (typeof LOCI_MASTER !== 'undefined') return Object.keys(LOCI_MASTER);
-        console.warn('PEDIGREE_DATA / LOCI_MASTER not defined');
-        return [];
-    },
-
-    /**
-     * 血統書用の遺伝情報（index.php が genetics.php から注入）
-     */
-    data() {
-        return (typeof PEDIGREE_DATA !== 'undefined') ? PEDIGREE_DATA : null;
-    },
-    
     /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
     symbolKey(genotypes, lang) {
-        const { symbols = {}, wild = [] } = this.data() || {};
+        const { symbols, wild } = PEDIGREE_DATA;
         const used = [...new Set(genotypes.flatMap(g => g.split('/')))].filter(a => symbols[a]);
         return uiText('cert_symbol_key').replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
     },
@@ -49,9 +31,7 @@ const PedigreeGenerator = {
      * 遺伝子型を学術形式に変換
      */
     toAcademicFormat(locusKey, alleles) {
-        const data = this.data();
-        if (!alleles) return '?';
-        return (data && data.academic[alleles]) || alleles;
+        return alleles ? PEDIGREE_DATA.academic[alleles] || alleles : '?';
     },
 
     // ========================================
@@ -63,7 +43,7 @@ const PedigreeGenerator = {
      */
     calculateLocusConfidences(bird) {
         const result = {}, rows = BirdDB.knownView(bird).certificate;
-        for (const locus of this.getLoci()) {
+        for (const locus of Object.keys(LOCI_MASTER)) {
             const [alleles, confidence, source] = rows[locus];
             result[locus] = {
                 alleles,
@@ -106,7 +86,7 @@ const PedigreeGenerator = {
         const ancestors = BirdDB.getAncestors(birdId, generations), columns = this._columns(ancestors, generations);
         const lang = LANG;
         const issueDate = localDate(new Date());
-        const loci = this.getLoci();
+        const loci = Object.keys(LOCI_MASTER);
 
         // 形質別確度を計算
         const locusConfidences = this.calculateLocusConfidences(bird);

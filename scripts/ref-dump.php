@@ -100,7 +100,7 @@ foreach ($req['phases'] ?? [] as $id => $c) {
 if (!empty($req['paths'])) {
     $pf = new PathFinder();
     foreach (AgapornisLoci::colours() as $key => $def) {
-        $e = $pf->findPath((string)$key, true)['evaluation'] ?? null;
+        $e = $pf->findPath((string)$key)['evaluation'] ?? null;
         if ($e === null) continue;
         $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']])),
             'best' => $e['best'] === null ? null : ($e['best']['final']['total'] ?? null)];
