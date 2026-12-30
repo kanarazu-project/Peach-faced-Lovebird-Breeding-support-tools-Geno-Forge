@@ -52,7 +52,7 @@ const PairJudge = {
 
     /** 近交係数が拠っている仮定の断り [{id, text}]。組の評価を出すどの画面も、これを出す（以前は画面ごとに書いていて、配合結果は親が不明でも黙っていた） */
     kinshipNotes({ unrecorded, halfRecorded, sharedParents, ancestorF }, sire, dam) {
-        const names = sides => () => sides.map(s => (s === 'sire' ? '♂ ' + (birdTag(sire) || uiText('sire')) : '♀ ' + (birdTag(dam) || uiText('dam')))).join(', ');
+        const names = sides => () => sides.map(s => `${GenoData.sexMark(GenoData.sexAt(s))} ${birdTag({ sire, dam }[s]) || uiText(s)}`).join(', ');
         return [unrecorded.length && { id: 'Unrecorded', text: uiText('health_unrecorded').replace('{names}', names(unrecorded)) },
             halfRecorded.length && !sharedParents.length && { id: 'HalfRecorded', text: uiText('health_partly').replace('{names}', names(halfRecorded)) },
             sharedParents.length && { id: 'SharedParent', text: uiText('shared_parent_unknown') },

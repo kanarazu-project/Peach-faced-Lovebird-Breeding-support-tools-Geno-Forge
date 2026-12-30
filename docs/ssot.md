@@ -49,11 +49,12 @@ genetics.php（正本）
 |---|---|
 | loci | 座位 → 遺伝子型の表記 → アレルの一覧。並び順違い（ino+）と旧表記（eded）も引ける |
 | ancestors | 祖先14か所の位置（AgapornisLoci::PEDIGREE_PARENTS） |
-| linkageGroups | 連鎖する組 → 座位の順 |
 | darknessByDark / darknessLocus / darknessWords | ダーク因子の遺伝子型 → 濃さの言葉、濃さを決める座位、濃さの書き方 → 濃さの言葉 |
 | health | 健康と近交の規則（AgapornisLoci::healthRules()）。判定は PHP（PairEvaluator）。JS が引くのは、表示の色分けと説明の数字だけ |
 | confidence | 確度の区分 → 数字 |
 | recordUnknownLoci | 記録の「不明」の座位の一覧の鍵 |
+| placeSex | 親の位置（血統欄の鍵 sire・dam と、配合計算の欄の頭 f・m）→ 性別。`GenoData.sexAt`・`sideOf` が引く |
+| sexMarks | 性別 → 記号（♂・♀）。性別の一覧でもある。`GenoData.sexes`・`isSexed`・`sexMark`・`otherSex` が引く |
 | phaseKinSteps / maxOffspring / maxInbreedingGen / awayStatuses | 相の推定で送る親族の近さ・子の数の上限・近親の世代数の上限・居ない個体の状態 |
 
 `AgapornisLoci::genotypeData()` のほかの欄（色の定義の遺伝子型・色の署名・色名の部品・優性やアレルの数など）は、PHP の計算と検査（`scripts/facts.js`）だけが引く。画面には、答え（羽色・相・血縁・健康・計画）を infer.php が返す。
@@ -71,7 +72,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 名前を付けて保存した家系図（`familyMaps`） | `BirdDB.savedFamilyMaps` と `BirdDB.storeFamilyMaps`（読み書きはここだけ） | 家系図の保存・読み込み、控えの書き出し・取り込み |
 | ダーク因子の申告（1因子・2因子・なし） | 記録の遺伝子型の `dark`（書いた値か「不明」）だけ。羽色の記録・家系図の個体は、濃さの欄を持たない | ファイルに書かれた濃さは、取り込むときに `BirdRecord::takeDarkness` がダークの遺伝子型へ移す。記録から見た目を読む所は `GeneticsCalculator::lookOf` |
 | 見た目（羽色・濃さ）から言える遺伝子型 | `AgapornisLoci::observedLocus`（`genetics.php`） | 家系推定・見た目からの推定・相の推定・組の評価・血統書（`genotypesOfLook`）。遺伝子型と同じ見た目の個体が持ちうる値は `genotypesAlike`（配合結果の登録の下書き） |
-| 記録の値が、確かめた値か | `GeneticsCalculator::isRecorded`（`genetics.php`） | 交配計算・家系推定・相の推定・計画・血統書・登録画面。「不明」の一覧の座位・値の無い座位・一覧の無い記録の野生型は、確かめた値でない |
+| 記録の値が、確かめた値か | `GeneticsCalculator::unknownLoci`（`genetics.php`。書き込む口は `withLocus`・`listUnknown`） | 交配計算・家系推定・相の推定・計画・血統書・登録画面。「不明」の一覧の座位・値の無い座位・一覧の無い記録の野生型は、確かめた値でない。一覧が有るか無いかを、ほかの場所で聞かない（取り込んだ記録は、必ず一覧を持つ） |
 | 性別の分からない個体で、ありうる性別 | `AgapornisLoci::sexesOf`（`genetics.php`。記録からは `GeneticsCalculator::sexesOfRecord`） | 家系推定・相の推定・健康評価・血統書・取り込み・登録画面 |
 | 伴性座位の表記の、性別ごとの読み | 座位の表の `bySex`（`AgapornisLoci::ofSex`） | 配合計算・家系推定・推定・繁殖計画・色の表・取り込み |
 | 画面の文 | `lang.php` の辞書（JS は `uiText(key)`） | 全画面。訳が無いときの英文を JS に書かない |

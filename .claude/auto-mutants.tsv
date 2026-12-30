@@ -40,7 +40,6 @@ fc9e4ad6dc	equivalent:壊れたハプロタイプの印（$bad）を立てたあ
 0ac4ce69e6	equivalent:文字列でないアレルを見逃しても、次の行（アレル名が座位の一覧にあるか）が必ず落とす。結果は同じ invalid_haplotype	GeneticsCalculator::parentFromRaw: if (!is_string($v1) || (!$hemi && !is_string($v2))) { $bad = true; continue; } → if (!is_string($v1) && (!$hemi && !is_string($v2))) { $bad = true; continue; }
 3e08610199	equivalent:壊れたハプロタイプの印（$bad）を立てたあとの扱いだけが変わる。印が立てば、残りの座位をどう読んでも、その組は invalid_haplotype のエラーになる	GeneticsCalculator::parentFromRaw: if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) { $bad = true; continue; → if (!in_array($h1[$l], $names, true) || (!$hemi && !in_array($h2[$l], $names, true))) { $bad = true; break; }
 95e66d314e	equivalent:ヘテロがちょうど2座位のときだけ通る。1本目の染色体にある変異アレルの数と野生型アレルの数は足して 2 なので、「1 でない」の判定は数え方を逆にしても同じ	GeneticsCalculator::parentFromRaw: $onFirst = count(array_filter($hetLoci, fn($l) => $a[0][$l] !== AgapornisLoci::wildAllele($l))); → $onFirst = count(array_filter($hetLoci, fn($l) => $a[0][$l] === AgapornisLoci::wildAllele($l)));
-ff0c79cc39	equivalent:ヘテロを置けるのは常染色体の組（2座位）だけ（伴性の座位には、羽色でヘテロと分かる色が無い）。置く座位の向きを半々に分けるので、元の相が既知でも不明でも、できる並べ方は 0.5 / 0.5 になる。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	GeneticsCalculator::placeHetInStore: if (($r[$cfg['flag']] ?? true) !== false) { → if (($r[$cfg['flag']] ?? true) === false) {
 e7f837106d	equivalent:許容差の境界ちょうど（差が厳密に ROUNDING(1e-9)・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::phasePosterior: $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) > ROUNDING)) > 0 → $informative = $total > 0 && count(array_filter($arr, fn($x) => abs($x['probability'] - $uniform) >= ROUNDING)) > 
 afc542fa4a	equivalent:入力欄の接頭辞（f / m）を逆にするだけ。同じ関数の中で作って同じ関数の中で読むので、読んだ結果は同じ（エラーの parent の名前は返さない）	GeneticsCalculator::readRecord: $side = $sex === 'female' ? 'm' : 'f'; → $side = $sex !== 'female' ? 'm' : 'f';
 cacda872e1	equivalent:許容差の境界ちょうど（差が厳密に ROUNDING(1e-9)・1e-6 に等しい）でしか結果が変わらない。確率の計算の結果がその値に厳密に一致する入力は作れない	GeneticsCalculator::recordedPhaseWeights: return abs(array_sum($out) - 1) < 1e-6 ? $out : null; → return abs(array_sum($out) - 1) <= 1e-6 ? $out : null;
@@ -78,7 +77,7 @@ ae001fc572	equivalent:重み 0 の組は、足しても合計・確率に 0 を�
 1a02074d2f	equivalent:見る種類が増えるだけ。並びが打ち切りの組より後ろの種類は、出す6組に入らないので、答えは同じ	BreedingPlan::middlePairs: count($good) >= $limit → >
 4fd0b3b205	equivalent:打ち切りをしないだけで、全部の種類を見る。省くための近道なので、答えは同じ（遅くなる）	BreedingPlan::middlePairs: if ($last === null && … → !==
 6cb1488e2f	equivalent:同じ種類の組のうち、並びの同じ組のどれを代表にするか。代表からは並びと種類だけを読むので、答えは同じ	BreedingPlan::middlePairs: $order($r, $types[$k]) < 0 → <=
-845db5fe37	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	PathFinder::nameCarriers: $p['alike'] < 1 - ROUNDING → <=
+a8cfd301fc	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	PathFinder::nameCarriers: $p['alike'] < 1 - ROUNDING → <=
 8e3c03f091	equivalent:境目の値（率の和より、ちょうど ROUNDING(1e-9) 大きい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 > $r12 + $r23 + ROUNDING → >=
 32f4848bff	equivalent:境目の値（率の差より、ちょうど ROUNDING(1e-9) 小さい）でだけ違う。率は小数2〜3桁の定数で、丸めの誤差は 1e-16 の桁	AgapornisLoci::doubleRecombination: $r13 < abs($r12 - $r23) - ROUNDING → <=
 bae63fe68c	equivalent:同じアレル2本なら、どちらの順でも同じ文字列になる	GeneticsCalculator::pairKey: strcmp($a, $b) <= 0 → <

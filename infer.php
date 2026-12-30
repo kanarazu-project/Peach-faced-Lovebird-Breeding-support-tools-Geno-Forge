@@ -119,7 +119,9 @@ try {
     if ($action === 'records') {
         $items = array_map(function ($in) {
             $in = is_array($in) ? $in : [];
-            return BirdRecord::answer($in) + (($in['do'] ?? '') === 'import' && is_array($in['bird'] ?? null) && BirdForm::recordClashes($in['bird']) ? ['clash' => true] : []);
+            $answer = BirdRecord::answer($in);
+            // 羽色と遺伝子型の食い違いは、直し終わった記録で見る（直す前の記録で見ると、直した所まで食い違いと知らせる）
+            return $answer + (($in['do'] ?? '') === 'import' && BirdForm::recordClashes(['sex' => $in['bird']['sex'] ?? ''] + $answer['record']) ? ['clash' => true] : []);
         }, is_array($input['items'] ?? null) ? array_values($input['items']) : []);
         echo json_encode(['success' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
         exit;
@@ -191,7 +193,7 @@ try {
         if (!is_string($position) || $position === '') continue;
         
         $birdData = [
-            'sex' => in_array($bird['sex'] ?? null, ['male', 'female'], true) ? $bird['sex'] : 'unknown',
+            'sex' => in_array($bird['sex'] ?? null, AgapornisLoci::SEXES, true) ? $bird['sex'] : 'unknown',
             'individual' => $bird['individual'] ?? '',   // 同じ個体が2か所に居るときの、その場かぎりの番号
             'name' => $bird['name'] ?? '',
             'phenotype' => $bird['phenotype'] ?? [],
@@ -203,7 +205,7 @@ try {
             $idx = (int)$m[1];
             $familyMap['offspring'][$idx] = $birdData;
         } else {
-            // sire, dam, sire_sire, etc.
+            if (!in_array($position, AgapornisLoci::ancestorPlaces(), true)) throw new InvalidArgumentException('unknown position');
             $familyMap[$position] = $birdData;
         }
     }

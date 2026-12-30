@@ -36,6 +36,15 @@ door	locus-table	js	genodata.js=2	\bLOCI_MASTER\b	座位の並びは GenoData.lo
 door	option-table	js	genodata.js=2	\bGENOTYPE_OPTIONS\b	遺伝子型を選ぶ欄は genodata.js の genotypeFields、選ぶ値を入れるのは setGenotype を使う
 door	window-export	js	-	^\s*window\.[A-Z]\w* = (?!\w+;)	window には宣言した名前だけを出す。値を直に入れない
 door	css-words	css	-	content:\s*[\'"][^\'"\\]*[A-Za-zぁ-んァ-ヶ一-龠]{2}	見た目の中に文を書かない。文は lang.php に置き、要素の中へ出す
+door	unknown-list	core	genetics.php=2	\[AgapornisLoci::RECORD_UNKNOWN_LOCI\]|\[['"]unknown_loci['"]\]	記録の「不明」の一覧を直に読み書きしない。分からない座位は GeneticsCalculator::unknownLoci に聞き、書くのは listUnknown・withLocus を使う
+door	phase-flag	core	genetics.php=1	\['flag'\]\] *\?\?	相が確かかを直に読まない。GeneticsCalculator::phaseKnown に聞く
+door	sex-mark-php	core	genetics.php=2	[♂♀]	性別の記号を書かない。AgapornisLoci::SEX_MARKS を引く
+door	sex-mark-page	page	-	[♂♀]	性別の記号を書かない。AgapornisLoci::SEX_MARKS を引く
+door	sex-mark-js	js	birds.js=2	[♂♀]	性別の記号を書かない。GenoData.sexMark(性別) を使う（置いてある2つは「不明」と読む言葉）
+door	sex-list-php	core	genetics.php=1	\['male', *'female'\]	性別の一覧を書かない。AgapornisLoci::SEXES を使う
+door	sex-list-page	page	-	\['male', *'female'\]	性別の一覧を書かない。AgapornisLoci::SEXES を使う
+door	sex-list-js	js	-	\['male', *'female'\]	性別の一覧を書かない。GenoData.sexes()・isSexed(性別) を使う
+door	sex-place-js	js	-	\? *'(?:sire|dam|male|female)' *: *'(?:sire|dam|male|female)'|/(?:sire|dam)\$/	親の位置と性別の対応を書かない。GenoData.sexAt(位置)・sideOf(性別)・otherSex(性別) を使う
 door	core-html	core	-	<(?:div|span|p|br|b|strong|li|ul|table)\b[ >/]	genetics.php は符号と値を返す。HTML は index.php か JS が組み立てる
 door	custom-event	js	-	\bCustomEvent\b|\bdispatchEvent\(	名前だけの合図で上の段に命令すると、依存が見えなくなる。記録の変化は BirdDB.onChange で知らせ、押したことは data-act の印で app.js が受ける
 page	index.php	AgapornisLoci,BirdForm,BirdRecord,GeneticsCalculator,GenotypeEstimator,PageData,PathFinder,genetics.php,lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く

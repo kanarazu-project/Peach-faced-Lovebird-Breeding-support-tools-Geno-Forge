@@ -154,7 +154,7 @@ genetics.php (SSOT)
 
 Inside `genetics.php` the classes depend on each other in one direction only: `AgapornisLoci` uses no other class, and no class reaches itself through the classes it uses (`debug_test.php`, "Dependencies between the classes go one way").
 
-Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, `index.php` injects the table (`GENOTYPE_DATA`, `PEDIGREE_DATA`; `PageData` passes only the fields the page reads), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus name (`GenoData.alleles('dark', g)`, `GenoData.linkageGroups('Z_linked')`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
+Genotype strings and genetic rules live only in `genetics.php`. JavaScript holds no copy of a genetic rule: when it needs a fact or a result, `index.php` injects the table (`GENOTYPE_DATA`, `PEDIGREE_DATA`; `PageData` passes only the fields the page reads), or JS asks the server (`infer.php`: registration, reading stored birds and imported files, colour names, genotype inference, pair evaluation, breeding plan). The app therefore needs the server; when it cannot be reached the page says so, saves nothing and shows no result. Stored birds are read in one request for all of them, and the answers are kept while the page is open. The request carries genotypes, sexes, colours, generation counts and pedigree links under temporary numbers — no names, codes or notes. JS reads it through `genodata.js`, asking by locus name (`GenoData.alleles('dark', g)`). Other PHP files call `AgapornisLoci` instead of writing genotypes. Bird records (demo and sample data) sit inside `ssot-data:begin` / `ssot-data:end` blocks and are checked against the canonical notation.
 
 `scripts/agent-check` enforces this rule:
 - `scripts/ssot-literal-check` reads its vocabulary from `genetics.php` and flags every genotype literal outside it.
@@ -170,28 +170,28 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (18 files, 30,494 lines)
+### File List (18 files, 30,597 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,306 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,335 | Genetics calculation engine (SSOT) |
 | style.css | 2,086 | All styles |
-| debug_test.php | 6,942 | Debug test suite |
-| index.php | 1,102 | Main UI + JS constant injection |
-| birds.js | 2,641 | Bird DB + 72 demo specimens |
-| lang_pathfinder.php | 1,583 | PathFinder i18n (11 languages) |
-| planner.js | 375 | Breeding planner + linkage evaluation |
+| debug_test.php | 7,017 | Debug test suite |
+| index.php | 1,101 | Main UI + JS constant injection |
+| birds.js | 2,665 | Bird DB + 72 demo specimens |
+| lang_pathfinder.php | 1,572 | PathFinder i18n (11 languages) |
+| planner.js | 374 | Breeding planner + linkage evaluation |
 | readme_lang.php | 2,006 | README i18n (11 languages) |
-| family.js | 1,399 | Family tree UI + Auto Populate |
+| family.js | 1,394 | Family tree UI + Auto Populate |
 | lang_guardian.php | 842 | Guardian i18n (11 languages) |
-| app.js | 1,513 | Main application logic |
+| app.js | 1,498 | Main application logic |
 | pedigree.js | 333 | Pedigree chart rendering |
 | guardian.js | 109 | Asks the server about a pair and words the answer |
 | readme.php | 380 | README page |
-| infer.php | 231 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
+| infer.php | 233 | JSON endpoint: genotype inference, pair evaluation, breeding plan |
 | version.php | 27 | App version (single source) |
 | lang.php | 106 | Base i18n (11 languages) |
-| genodata.js | 513 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
+| genodata.js | 519 | Genetic fact lookups (reads GENOTYPE_DATA injected from genetics.php) |
 
 ### Key Classes
 
@@ -331,7 +331,6 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `phase_estimated`: the phase is not fixed, but the record holds probabilities estimated from the parents and offspring; the arrangements are averaged with them.
-- `record_as_entered`: "from database" input uses the registered genotype as it is. It is shown for a record that has a value for every locus but no list of unknown loci (a hand-written file): such a record cannot say whether a wild-type value was confirmed. A locus with no value is unknown, not wild type (`record_unknown_loci`).
 - `dominant_single_factor`: colour input of a mutation whose one-factor and two-factor birds look the same (dominant pied, `Pi+` / `PiPi`). The colour is calculated as one factor; a two-factor bird would give only chicks showing the mutation.
 - `ino_violet_unknown`: colour input of an INO colour. Whether violet shows in an INO bird has not been established, so the calculation assumes no violet and says so.
 - `record_unknown_loci`: the record marks some loci as unknown (`unknown_loci`), or has the list and no value for them. The calculation takes those loci from the recorded colour, with no hidden splits, and names them. When such a locus is filled as homozygous inside a linked group, the recorded phase probabilities of the other loci are kept (summed over the filled locus; before 19 December 2026 they were dropped and the phase went back to equal weights). The breeding planner and the health check read a locus marked unknown the same way only when the colour settles it (`PEDIGREE_DATA.known`, e.g. INO in a lutino); the record itself is not changed.
@@ -476,7 +475,7 @@ When the phase is not recorded, every phase arrangement of the heterozygous loci
 
 **Entering the phase.** In the bird registration form, a phase field appears for a linkage group when two or more of its loci are heterozygous (Z group: males only). It lists the arrangements by the mutant alleles each chromosome carries, e.g. `cin·op / +` (cis) or `op / cin` (trans), plus "Unknown". The choice is saved as haplotypes (`Z_linked`, `autosomal_1`) with `phase_known` / `phase_known_autosomal_1`. The genotype is saved under locus keys (`opaline`, `cinnamon`, …).
 
-**Unknown loci in a record (December 2026).** Every locus field in the registration form starts at "Unknown". The record keeps the list of unknown loci in `genotype.unknown_loci` (the field name is `AgapornisLoci::RECORD_UNKNOWN_LOCI`); a value outside the list, wild type included, is a recorded fact. The breeder's statement about the dark factor (none, one or two) has one home: `genotype.dark`. The colour record and the birds on the family map have no darkness field; a darkness word in an imported file is moved into `genotype.dark` (`BirdRecord::takeDarkness()`), and reported when it contradicts the record or the colour. (Until December 2026 the record kept a second copy, `observed.darkness`: editing the notes of a bird could lose the statement, and a dark factor chosen on the family map was ignored by the inference.) A locus with no value anywhere in such a record is treated as unknown too, not as wild type (before 19 December 2026 the offspring calculator filled it with wild type: for a dark-green record with `dark` unknown and no `violet` field, the violet reading became plain green and the violet chicks disappeared). A bird with an unknown locus needs its colour as seen; the colour is checked against the recorded loci (a split does not change the colour, a different phenotype does) and saved as the observed colour. Family inference uses the recorded values and sends only the unknown loci to the colour observation. The offspring calculator fills unknown loci from the colour and says so (`record_unknown_loci`). In a record without the list (a hand-written file, and the demo birds), a mutant or split value is a fact, a stored wild type is not known to be wild, and a locus with no value is unknown. Every screen asks one function, `GeneticsCalculator::isRecorded()`, whether a value is confirmed. The bird list shows unknown loci as `?n`.
+**Unknown loci in a record (December 2026).** Every locus field in the registration form starts at "Unknown". The record keeps the list of unknown loci in `genotype.unknown_loci` (the field name is `AgapornisLoci::RECORD_UNKNOWN_LOCI`); a value outside the list, wild type included, is a recorded fact. The breeder's statement about the dark factor (none, one or two) has one home: `genotype.dark`. The colour record and the birds on the family map have no darkness field; a darkness word in an imported file is moved into `genotype.dark` (`BirdRecord::takeDarkness()`), and reported when it contradicts the record or the colour. (Until December 2026 the record kept a second copy, `observed.darkness`: editing the notes of a bird could lose the statement, and a dark factor chosen on the family map was ignored by the inference.) A locus with no value anywhere in such a record is treated as unknown too, not as wild type (before 19 December 2026 the offspring calculator filled it with wild type: for a dark-green record with `dark` unknown and no `violet` field, the violet reading became plain green and the violet chicks disappeared). A bird with an unknown locus needs its colour as seen; the colour is checked against the recorded loci (a split does not change the colour, a different phenotype does) and saved as the observed colour. Family inference uses the recorded values and sends only the unknown loci to the colour observation. The offspring calculator fills unknown loci from the colour and says so (`record_unknown_loci`). In a record without the list (a hand-written file), a mutant or split value is a fact, a stored wild type is not known to be wild, and a locus with no value is unknown. Every screen asks one function, `GeneticsCalculator::unknownLoci()`, which loci are not confirmed; an imported record always gets the list. The bird list shows unknown loci as `?n`.
 
 **Registering offspring from a calculation (December 2026).** Each result card of the offspring calculator (one colour × one sex) has a "Register as a bird" button. It opens the registration form with the sex, the colour and the parents (when they were picked from the database). A locus is filled in when every chick in that card has the same genotype there; when the chicks differ (for example a green son that may or may not be split for ino), the locus is left "Unknown". A linkage group whose haplotypes are the same in every chick of the card gets its phase fixed. The draft is built in `GeneticsCalculator::offspringRecordTemplate()`, only when the page asks for it (`offspring_records`). A card whose colour is not in the colour table and whose genotype is partly open (for example pallid-ino) cannot be registered; since 27 December 2026 the card says so and names the open loci instead of only leaving the button out.
 
@@ -587,7 +586,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 219 (PHP 205 + JS 14) |
+| Total Tests | 221 (PHP 207 + JS 14) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

@@ -26,8 +26,7 @@ $pf_ja = [
             'pf_warning_complex' => '複合形質（Tier {tier}）：複数世代が必要です',
 
     // エラー
-    'pf_unsupported_target' => '未対応の目標形質です: {target}',
-
+    
     // その他
     'pf_estimated_gen' => '推定世代数',
 
@@ -184,8 +183,7 @@ $pf_en = [
             'pf_warning_complex' => 'Complex trait (Tier {tier}): Multiple generations required',
 
     // Errors
-    'pf_unsupported_target' => 'Unsupported target trait: {target}',
-
+    
     // Other
     'pf_estimated_gen' => 'Estimated generations',
 
@@ -342,8 +340,7 @@ $pf_de = [
             'pf_warning_complex' => 'Komplexes Merkmal (Stufe {tier}): Mehrere Generationen erforderlich',
 
     // Fehler
-    'pf_unsupported_target' => 'Nicht unterstütztes Zielmerkmal: {target}',
-
+    
     // Sonstiges
     'pf_estimated_gen' => 'Geschätzte Generationen',
 
@@ -480,8 +477,7 @@ $pf_fr = [
             'pf_warning_complex' => 'Trait complexe (Tier {tier}): Plusieurs générations nécessaires',
 
     // Erreurs
-    'pf_unsupported_target' => 'Trait cible non supporté: {target}',
-
+    
     // Autre
     'pf_estimated_gen' => 'Générations estimées',
 
@@ -618,8 +614,7 @@ $pf_it = [
             'pf_warning_complex' => 'Tratto complesso (Tier {tier}): Richiede più generazioni',
 
     // Errori
-    'pf_unsupported_target' => 'Tratto obiettivo non supportato: {target}',
-
+    
     // Altro
     'pf_estimated_gen' => 'Generazioni stimate',
 
@@ -756,8 +751,7 @@ $pf_es = [
             'pf_warning_complex' => 'Rasgo complejo (Tier {tier}): Requiere múltiples generaciones',
 
     // Errores
-    'pf_unsupported_target' => 'Rasgo objetivo no soportado: {target}',
-
+    
     // Otro
     'pf_estimated_gen' => 'Generaciones estimadas',
 
@@ -894,8 +888,7 @@ $pf_id = [
             'pf_warning_complex' => 'Sifat kompleks (Tier {tier}): Memerlukan beberapa generasi',
 
     // Error
-    'pf_unsupported_target' => 'Sifat target tidak didukung: {target}',
-
+    
     // Lainnya
     'pf_estimated_gen' => 'Perkiraan generasi',
 
@@ -1031,8 +1024,7 @@ $pf_th = [
             'pf_warning_complex' => 'ลักษณะซับซ้อน (Tier {tier}): ต้องการหลายรุ่น',
 
     // ข้อผิดพลาด
-    'pf_unsupported_target' => 'ลักษณะเป้าหมายไม่รองรับ: {target}',
-
+    
     // อื่นๆ
     'pf_estimated_gen' => 'รุ่นโดยประมาณ',
 
@@ -1209,8 +1201,7 @@ $pf_pt = [
     // v7.3.14: フェーズ推論表示
 
             'pf_warning_complex' => 'Característica complexa (Tier {tier}): são necessárias várias gerações',
-    'pf_unsupported_target' => 'Característica alvo não suportada: {target}',
-    'pf_estimated_gen' => 'Gerações estimadas',
+        'pf_estimated_gen' => 'Gerações estimadas',
     'bp_production_plan' => 'Plano de produção',
     'bp_probability' => 'Probabilidade',
     'bp_f_value' => 'Valor F',
@@ -1341,8 +1332,7 @@ $pf_nl = [
     // v7.3.14: フェーズ推論表示
 
             'pf_warning_complex' => 'Complexe eigenschap (Tier {tier}): meerdere generaties nodig',
-    'pf_unsupported_target' => 'Niet-ondersteunde doeleigenschap: {target}',
-    'pf_estimated_gen' => 'Geschatte generaties',
+        'pf_estimated_gen' => 'Geschatte generaties',
     'bp_production_plan' => 'Productieplan',
     'bp_probability' => 'Kans',
     'bp_f_value' => 'F-waarde',
@@ -1484,8 +1474,7 @@ $pf_tl = [
     // v7.3.14: フェーズ推論表示
 
             'pf_warning_complex' => 'Komplikadong katangian (Tier {tier}): kailangan ng maraming henerasyon',
-    'pf_unsupported_target' => 'Hindi suportadong target na katangian: {target}',
-    'pf_estimated_gen' => 'Tinatayang bilang ng henerasyon',
+        'pf_estimated_gen' => 'Tinatayang bilang ng henerasyon',
     'bp_production_plan' => 'Plano ng Produksyon',
     'bp_probability' => 'Posibilidad',
     'bp_f_value' => 'F-value',

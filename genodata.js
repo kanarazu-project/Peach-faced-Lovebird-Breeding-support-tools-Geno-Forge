@@ -61,6 +61,17 @@ const GenoData = {
         return { ...genotype, [this.data().recordUnknownLoci]: this.loci().filter(l => !genotype[l]) };
     },
 
+    /** 性別の一覧（これ以外の値は「性別が分からない」） */
+    sexes() { return Object.keys(this.data().sexMarks); },
+    isSexed(sex) { return this.sexes().includes(sex); },
+    /** 性別の記号（分からなければ空） */
+    sexMark(sex) { return this.isSexed(sex) ? this.data().sexMarks[sex] : ''; },
+    otherSex(sex) { return this.sexes().find(s => s !== sex); },
+    /** 親や祖先の欄（位置の名前）に入る個体の性別。子の位置は決まらないので undefined */
+    sexAt(place) { return this.data().placeSex[place.split('_').pop()]; },
+    /** その性別の個体が入る親の欄（sire・dam）。性別が分からなければ undefined */
+    sideOf(sex) { return ['sire', 'dam'].find(side => this.sexAt(side) === sex); },
+
     /** 祖先14か所の位置（genetics.php の AgapornisLoci::PEDIGREE_PARENTS）。親 → 祖父母 → 曾祖父母の順 */
     ancestors() {
         return this.data().ancestors;
@@ -79,11 +90,6 @@ const GenoData = {
     /** 遺伝子型のアレルの一覧（正規の並び）。未知の表記は null */
     alleles(locusKey, genotype) {
         return this.data().loci[locusKey]?.genotypes[genotype]?.alleles || null;
-    },
-
-    /** 連鎖する組 → 座位（LINKAGE_GROUPS の順） */
-    linkageGroups() {
-        return this.data().linkageGroups;
     }
 };
 

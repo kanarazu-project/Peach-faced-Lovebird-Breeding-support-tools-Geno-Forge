@@ -199,13 +199,13 @@ const PedigreeGenerator = {
 
         // 性別は枠の色だけでなく ♂♀ でも出す（白黒の印刷では色が同じ灰色になる）。祖先の性別は、父・母の位置で決まる
         const renderNode = (node, at, generation) => {
-            const sex = generation ? (at % 2 ? 'female' : 'male') : (node?.bird || node)?.sex, mark = { male: '♂ ', female: '♀ ' }[sex] || '';
+            const sex = generation ? GenoData.sexes()[at % 2] : (node?.bird || node)?.sex, mark = GenoData.isSexed(sex) ? GenoData.sexMark(sex) + ' ' : '';
             if (!node || node.blank) return `<div class="pedigree-node empty">${mark}-</div>`;
             const data = node.bird || node;
             const name = data.name || uiText('unknown');
             const code = data.code || '';
             const pheno = this.colourOf(data, lang) || (data.unregistered ? uiText('cert_removed') : uiText('cert_no_colour'));   // 空白のままにしない
-            const sexClass = ['male', 'female'].includes(data.sex) ? data.sex : '';   // 記録の文字を、そのまま HTML に入れない
+            const sexClass = GenoData.isSexed(data.sex) ? data.sex : '';   // 記録の文字を、そのまま HTML に入れない
             
             return `<div class="pedigree-node ${sexClass}">
                 <div class="node-name">${mark}${escapeHtml(name)}</div>
