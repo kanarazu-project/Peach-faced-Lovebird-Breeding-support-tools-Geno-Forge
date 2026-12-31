@@ -2186,7 +2186,7 @@ class FamilyEstimatorV3
         if (empty($this->targetBird['sex'])) throw new InvalidArgumentException('no sex for the target');
 
         $results = [];
-        $this->inputIssues = [];
+        $this->inputIssues = $this->readings = [];
         $this->sexJoint = [];
 
         // AgapornisLoci::LOCI の全座位を処理
@@ -2214,7 +2214,6 @@ class FamilyEstimatorV3
             $inference['hiddenPossible'] = empty($inference['inconsistent']) && !self::isOpen($inference) && AgapornisLoci::mayNotShow($locusKey, (string)$inference['topGenotype']);
             $results[] = $inference;
         }
-        $this->inputIssues = array_values(array_unique($this->inputIssues, SORT_REGULAR));
         $jointTop = $this->alignJointTop($results);
         $sexTop = $this->alignSexTop($results);
 
@@ -2234,7 +2233,7 @@ class FamilyEstimatorV3
             'loci' => $results,
             'testBreedings' => $testBreedings,
             'confidence' => $this->confidenceSummary($results, $jointTop, $sexTop),
-            'inputIssues' => $this->inputIssues,
+            'inputIssues' => array_values($this->inputIssues),
             'clashing' => array_keys(array_filter($this->birds(), [GeneticsCalculator::class, 'recordClashes'])),
             'lookless' => $this->lookless(),
             // 連鎖遺伝情報
@@ -2768,6 +2767,9 @@ class FamilyEstimatorV3
 
     private array $locusCache = [];
 
+    /** 座位 → 位置 → [読んだ記録, 仮に決めた性別, 観察（observation の答え）] */
+    private array $readings = [];
+
     /** true のあいだ、「羽色に出ていない」という観察（羽色からの読み取り）を制約にしない。矛盾の説明を探すときだけ使う */
     private bool $ignoreNonExpression = false;
 
@@ -2939,11 +2941,10 @@ class FamilyEstimatorV3
             $readings = $this->locusCache[$jk];
             return ($readings === null || in_array($g, $readings, true)) ? $w : 0.0;
         }
-        $key = "O|$locusKey|$pos|" . $this->positionSex($pos);
-        if (!isset($this->locusCache[$key])) {
-            $this->locusCache[$key] = $this->observation($locusKey, $pos);
-        }
-        $o = $this->locusCache[$key];
+        // 観察は、その個体の記録と、仮に決めた性別だけで決まる。どちらかが替わったときだけ読み直す
+        $bird = $this->getBirdAt($pos); $assumed = $this->sexOverride[$pos] ?? null; $read = $this->readings[$locusKey][$pos] ?? null;
+        if ($read === null || $read[0] !== $bird || $read[1] !== $assumed) $read = $this->readings[$locusKey][$pos] = [$bird, $assumed, $this->observation($locusKey, $pos)];
+        $o = $read[2];
         if ($o === null) return 1.0;
         if ($o['type'] === 'impossible') return 0.0;
         $info = AgapornisLoci::genotypeData()['loci'][$locusKey]['genotypes'][$g];
@@ -2972,14 +2973,14 @@ class FamilyEstimatorV3
                 && !in_array($sex, GeneticsCalculator::sexesOfRecord($raw, ''), true)) return ['type' => 'impossible'];
             $canonical = AgapornisLoci::ofSex($locusKey, $known, (string)$sex);
             if ($canonical !== null) return ['type' => 'set', 'values' => [$canonical]];
-            $this->inputIssues[] = ['position' => $pos, 'locus' => $locusKey, 'value' => $known];
+            $this->inputIssues["$pos|$locusKey"] = ['position' => $pos, 'locus' => $locusKey, 'value' => $known];
         }
 
         $pheno = $this->phenotypeOf($bird);
         return AgapornisLoci::observedLocus($locusKey, $pheno);
     }
 
-    /** 無効な遺伝子型の記録（推定には使わなかったもの）。結果の inputIssues に載せる */
+    /** 無効な遺伝子型の記録（推定には使わなかったもの）。位置と座位で1つ（同じ記録を何度読んでも、知らせは1つ）。結果の inputIssues に載せる */
     private array $inputIssues = [];
 
     /**
@@ -6356,6 +6357,8 @@ final class FamilyLines
             $loops = array_filter($loops, fn($up, $child) => count(array_filter(self::trio($child, $up), fn($k) => $times[$k] > 1)) > 1, ARRAY_FILTER_USE_BOTH);
         }
         $near = self::around($loops); $with = self::around($line); $narrowed = $sets;
+        // 値を決めるのは、2つ以上の3羽に居る個体だけ。1つの3羽にしか居ない個体は、ほかの2羽が決まれば、残った値のどれでもそろう
+        $joints = array_filter($near, fn($mine) => count($mine) > 1);
         $seen = $whole = [];   // 個体の鍵 → 値 → 全員がそろう答えに出たか・いちばん新しい、全員がそろう答え
         $weight = array_fill_keys(array_keys($loops), 1); $tries = 0;
         // 値を1つに決めて、そこから決まることを全部決める。だれかの値が無くなれば null（その3羽を重くする）
@@ -6364,34 +6367,38 @@ final class FamilyLines
             if ($clash !== null) { $weight[$clash]++; return null; }
             return $sets;
         };
-        // $now（いま仮に決めてある、全員の値）を進めて、全員がそろえば true。そろわなければ元に戻して false。
-        // 全員の一覧を段ごとに写すと、子が千羽を超える家族でメモリが足りなくなるので、段ごとに覚えるのは、変わった個体の前の値だけ
-        $now = [];
-        $solve = function () use (&$solve, &$now, &$seen, &$whole, &$weight, &$tries, $near, $fix): bool {
-            $next = null; $best = 0.0;
-            foreach ($near as $k => $mine) if (($n = count($now[$k])) > 1) {
-                $rank = 0; foreach ($mine as $child => $_) $rank += $weight[$child];
-                if ($rank / $n > $best) { $best = $rank / $n; $next = $k; }
+        // $now（いま仮に決めてある、全員の値）を進めて、全員がそろった値を返す。そろわなければ null。
+        // 段の数は羽数まで伸びるので、自分を呼び重ねず $steps に積む（呼び重ねると、段の数に上限のあるサーバーで止まる）。
+        // 積むのは、変わった個体の前の値だけ（全員の一覧を段ごとに写すと、子が千羽を超える家族でメモリが足りなくなる）
+        $solve = function (array $now) use (&$seen, &$whole, &$weight, &$tries, $joints, $fix): ?array {
+            for ($steps = [];;) {
+                $next = null; $best = 0.0;
+                foreach ($joints as $k => $mine) if (($n = count($now[$k])) > 1) {
+                    $rank = 0; foreach ($mine as $child => $_) $rank += $weight[$child];
+                    if ($rank / $n > $best) { $best = $rank / $n; $next = $k; }
+                }
+                if ($next === null) return $now;
+                // まだ確かめていない値、前の答えの値、残りの順に試す
+                $order = array_merge(array_filter($now[$next], fn($v) => !isset($seen[$next][$v])), array_intersect($whole[$next] ?? [], $now[$next]), $now[$next]);
+                $steps[] = [$next, array_values(array_unique($order)), []];
+                for ($fixed = null; $fixed === null;) {
+                    if (!$steps || $tries > self::LOOP_TRIES) return null;
+                    [$k, $left, $before] = array_pop($steps);
+                    $now = array_replace($now, $before);   // 先へ進めなかった値を戻す
+                    if (!$left) continue;
+                    $value = array_shift($left);
+                    $fixed = $fix($now, $k, $value);
+                    $steps[] = [$k, $left, $fixed === null ? [] : array_filter($now, fn($can, $b) => $can !== $fixed[$b], ARRAY_FILTER_USE_BOTH)];
+                }
+                $now = $fixed;
             }
-            if ($next === null) return true;
-            // まだ確かめていない値、前の答えの値、残りの順に試す
-            $order = array_merge(array_filter($now[$next], fn($v) => !isset($seen[$next][$v])), array_intersect($whole[$next] ?? [], $now[$next]), $now[$next]);
-            foreach (array_unique($order) as $value) {
-                if ($tries > self::LOOP_TRIES) return false;
-                if (($fixed = $fix($now, $next, $value)) === null) continue;
-                $before = array_filter($now, fn($can, $k) => $can !== $fixed[$k], ARRAY_FILTER_USE_BOTH);
-                $now = $fixed; $fixed = null;
-                if ($solve()) return true;
-                $now = array_replace($now, $before);
-            }
-            return false;
         };
         foreach (array_keys($near) as $k) foreach ($sets[$k] as $value) {
             if (count($sets[$k]) < 2 || isset($seen[$k][$value]) || !in_array($value, $sets[$k], true)) continue;
-            $now = $fix($sets, $k, $value); $found = $now !== null && $solve();
+            $found = ($fixed = $fix($sets, $k, $value)) === null ? null : $solve($fixed);
             if ($tries > self::LOOP_TRIES) return $narrowed;
-            if (!$found) $sets = $this->narrow($unit, $with, [$k => array_values(array_diff($sets[$k], [$value]))] + $sets, $with[$k]);
-            else foreach ($whole = array_intersect_key($now, $near) as $b => $of) $seen[$b][$of[0]] = true;
+            if ($found === null) $sets = $this->narrow($unit, $with, [$k => array_values(array_diff($sets[$k], [$value]))] + $sets, $with[$k]);
+            else foreach ($whole = array_intersect_key($found, $near) as $b => $of) foreach ($of as $v) $seen[$b][$v] = true;
         }
         return $sets;
     }

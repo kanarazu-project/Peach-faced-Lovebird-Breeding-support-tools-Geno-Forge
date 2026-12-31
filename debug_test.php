@@ -4751,6 +4751,12 @@ if ($runTests) {
             '同じ読み方の組の確率は1度だけ計算する' => count($get($plan, 'kinds')) === 2 && count($get($plan, 'byKind')) === 1,
         ]);
     });
+    $reg('Family inference: an unreadable value is reported once, however many times it is read', function () use ($bad) {
+        $b = fn(string $sex, string $colour, array $g = []) => ['sex' => $sex, 'phenotype' => ['baseColor' => $colour], 'genotype' => $g];
+        $told = (new FamilyEstimatorV3())->estimate(['sire' => $b('male', 'green'), 'offspring' => [$b('male', 'darkgreen', ['violet' => 'zz']), $b('female', 'aqua', ['violet' => 'zz', 'ino' => 'zz'])]], 'sire')['inputIssues'];
+        $at = array_map(fn($i) => $i['position'] . ' ' . $i['locus'], $told); sort($at);
+        return $bad(['読めない値の知らせ: ' . implode(', ', $at) => $at === ['offspring_0 violet', 'offspring_1 ino', 'offspring_1 violet']]);
+    });
     $reg('Large families: the phase probabilities do not collapse to "impossible" with hundreds of chicks or siblings; every name goes through the declared languages', function () use ($bad) {
         // D-aq の並びの父母から、組換えの子が 1/15 の家族（矛盾は無い）
         $family = function (int $n): array {

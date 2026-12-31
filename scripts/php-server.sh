@@ -4,7 +4,8 @@
 serve() {
   local name="$1" dir="$2" log="$3" port pid; shift 3
   port="$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();})")"
-  php -d memory_limit=128M "$@" -S "127.0.0.1:$port" -t "$dir" >>"$log" 2>&1 & pid=$!
+  # 開発用の Xdebug は本番のサーバーに無いので切る（入っている CI では計算が2倍以上遅くなり、頁の時間の上限に当たる）。Xdebug の呼び重ねの上限は、php-test が受け持つ
+  XDEBUG_MODE=off php -d memory_limit=128M "$@" -S "127.0.0.1:$port" -t "$dir" >>"$log" 2>&1 & pid=$!
   printf -v "${name}_port" %s "$port"; printf -v "${name}_pid" %s "$pid"
   for _ in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$port/none" && return 0; sleep 0.1; done
 }
