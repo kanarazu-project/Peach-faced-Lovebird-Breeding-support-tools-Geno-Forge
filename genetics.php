@@ -8266,6 +8266,8 @@ final class KinPhases
     private array $line = [];
     /** @var array<string, string[]> 親の鍵 → 子の鍵 */
     private array $young = [];
+    /** @var array<string, ?array> 番号の鍵 → 記録の読み（reading の控え） */
+    private array $read = [];
     /** @var array<string, array> weights の控え */
     private array $memo = [];
     /** @var array<string, GeneticsCalculator> 分からない座位のアレルの頻度の仮定（equal = 等しい・rare = 変異はまれ）ごとの、途中の計算（印は調べない） */
@@ -8298,8 +8300,15 @@ final class KinPhases
         return $b === null ? null : ['sex' => is_string($b['sex'] ?? null) ? $b['sex'] : '', 'phenotype' => AgapornisLoci::observedInput($b['observed'] ?? null), 'genotype' => is_array($b['genotype'] ?? null) ? $b['genotype'] : []];
     }
 
-    /** 並べ方の決まっていない組（渡した記録だけから） */
-    private function openOf(array $rec): array { return $this->calc['equal']->readOwn($rec)['open'] ?? []; }
+    /** 一覧の個体の記録の読み（GeneticsCalculator::readOwn）。1羽に1回だけ読む。一覧に居ない・読めない個体は null */
+    private function reading(string $k): ?array
+    {
+        if (!array_key_exists($k, $this->read)) $this->read[$k] = ($rec = $this->record($k)) === null ? null : $this->calc['equal']->readOwn($rec);
+        return $this->read[$k];
+    }
+
+    /** 並べ方の決まっていない組（その個体の記録だけから） */
+    private function openOf(string $k): array { return $this->reading($k)['open'] ?? []; }
 
     /** その個体の記録に、家族の記録から1つに決まる座位の値を入れたもの（phasePosterior が読む形）。一覧に居なければ null */
     public function own($id): ?array { return $this->record(self::key($id)); }
@@ -8310,7 +8319,7 @@ final class KinPhases
         $rec = $this->own($id);
         if ($rec === null) return [];
         $left = GeneticsCalculator::cisTransOpen($this->calc['equal']->readOwn(['genotype' => $this->genotype($id)] + $rec));
-        return array_map(fn($group) => !in_array($group, $left, true), array_combine($open = $this->openOf($rec), $open));
+        return array_map(fn($group) => !in_array($group, $left, true), array_combine($open = $this->openOf(self::key($id)), $open));
     }
 
     /** その個体の相を求めるのに使う親子の記録 ['sire', 'dam', 'children', 'siblings', 'joint']（phasePosterior の2番目からの引数） */
@@ -8361,7 +8370,7 @@ final class KinPhases
         // 分からない座位の手がかりになるので、輪が無くても全員を同時に数える（以前は使っていなくて、正 25% を 50% と答える家族があった）
         $up = array_map(fn($s) => $this->parent($k, $s), AgapornisLoci::PARENTS);
         $far = array_filter($nests, fn($nest) => !in_array($k, array_slice($nest, 0, 2), true) && array_slice($nest, 0, 2) !== $up);
-        $wide = (bool)array_filter(array_keys(array_filter($birds)), fn($b) => (string)$b !== $k && ($rec = $this->record((string)$b)) !== null && !$this->settledBird((string)$b) && !$this->openOf($rec) && array_filter($far, fn($nest) => in_array((string)$b, $nest, true)));
+        $wide = (bool)array_filter(array_keys(array_filter($birds)), fn($b) => (string)$b !== $k && $this->record((string)$b) !== null && !$this->settledBird((string)$b) && !$this->openOf((string)$b) && array_filter($far, fn($nest) => in_array((string)$b, $nest, true)));
         // 並べ方も遺伝子型も1つに決まっている個体は、輪を切る（どちらの側から見ても、同じ値）。残りの個体と、親子の組とをつなぐ線が輪になるかを見る
         $root = []; $find = function (string $x) use (&$root, &$find): string { return !isset($root[$x]) || $root[$x] === $x ? $x : $root[$x] = $find($root[$x]); };
         // 同じ父母の子は1つの組にまとめる（兄弟姉妹が何羽いても、それだけでは輪ではない。片親でも番号が無ければ、子ごとに別の組）
@@ -8400,8 +8409,8 @@ final class KinPhases
     /** 連鎖する座位もバイオレットも記録で決まっていて、並べ方の余地が無い個体か */
     private function settledBird(string $k): bool
     {
-        $own = ($rec = $this->record($k)) === null ? null : $this->calc['equal']->readOwn($rec);
-        return $own !== null && !$own['open'] && in_array($rec['sex'], AgapornisLoci::SEXES, true) && count($own['readings']) === 1
+        $own = $this->reading($k);
+        return $own !== null && !$own['open'] && in_array($this->record($k)['sex'], AgapornisLoci::SEXES, true) && count($own['readings']) === 1
             && !array_filter([...array_merge(...array_column(AgapornisLoci::LINKAGE_GROUPS, 'loci')), AgapornisLoci::VIOLET_LOCUS], fn($l) => !$own['known'][$l]);
     }
 
@@ -8409,7 +8418,7 @@ final class KinPhases
     private function weighted(?string $k, array $except, int $reach, array $path, array $ways): ?array
     {
         $rec = $this->record($k);
-        if ($rec === null || $reach < 1 || in_array($k, $path, true) || !($open = $this->openOf($rec))) return $rec;
+        if ($rec === null || $reach < 1 || in_array($k, $path, true) || !($open = $this->openOf($k))) return $rec;
         $path[] = $k; sort($except);
         $memo = implode('|', $path) . '||' . implode('|', $except) . '||';
         $rec['weights'] = [];
@@ -8435,7 +8444,7 @@ final class KinPhases
         if ($rec === null) return [];
         $genotype = $rec['genotype'];
         unset($genotype[AgapornisLoci::RECORD_PHASE_WEIGHTS]);
-        if (!($open = $this->openOf(['genotype' => $genotype] + $rec))) return $genotype;
+        if (!($open = $this->calc['equal']->readOwn(['genotype' => $genotype] + $rec)['open'] ?? [])) return $genotype;
         foreach ($this->calc['equal']->phasePosterior($rec, ...array_values($this->kin($k, [], AgapornisLoci::PHASE_KIN_REACH, [$k], ['equal']))) as $group => $e) {
             if (!$e['informative'] || !in_array($group, $open, true)) continue;   // 相が確定と記録されている組は、そのまま
             $rows = self::rows($e);

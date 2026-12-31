@@ -5355,6 +5355,7 @@ if ($runTests) {
         }
         $picked = (new BirdForm(['sex' => 'male', 'known' => [], 'unknown' => $all, 'colour' => 'seagreen_dark']))->answer(['autosomal_1' => 'D·aq / tq'], [], ['sire' => null, 'dam' => null, 'children' => []])['genotype'];
         return $bad(array_map(fn($x) => $x === [['autosomal_1'], ['D·aq / tq', '100.0'], true, [7.0, 7.0, 43.0, 43.0], true], $out) + [
+            '羽色だけの記録でも、並べ方の決まっていない組を数える（D·aq と D·tq は cis / trans では決まらないので、計算の画面では選べない）' => array_map(fn($g) => (new KinPhases([$b('s', 'male', 'seagreen_dark', $g)]))->open('s'), $records) === array_map(fn($g) => ['autosomal_1' => true], $records),
             '羽色から決まる2座位の並べ方を選んだら、その2座位は決まった値になる' => array_values(array_diff($all, $picked[$uk])) === ['parblue', 'dark'] || array_values(array_diff($all, $picked[$uk])) === ['dark', 'parblue'],
             // cis / trans は、ヘテロがちょうど2座位で、どちらも野生型アレルを持つときだけ選べる。ほかの組では、選んでも計算が使わない
             '計算の画面の相の欄は、選んだ相を計算が使う父にだけ出る' => (function () use ($calc) {
