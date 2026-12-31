@@ -33,7 +33,7 @@ foreach ($req['crosses'] ?? [] as $id => $input) {
         'assumptions' => array_column($r['assumptions'] ?? [], 'code'),
         'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
         'phenotype' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
-        'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . preg_replace('/ \(ALBS: .*\)$/', '', $p['name']['en']), $p['probability']], $r['phenotype'] ?? []),
+        'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . preg_replace('/ \((?:no Dark; )?ALBS: .*\)$/', '', $p['name']['en']), $p['probability']], $r['phenotype'] ?? []),
     ];
 }
 // 画面と CSV の羽色の表と、省く基準（省くかどうかの判定を照合するため）

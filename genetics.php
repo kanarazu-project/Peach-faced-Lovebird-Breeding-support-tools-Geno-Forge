@@ -1398,7 +1398,8 @@ final class AgapornisLoci
     /** 性染色体にある座位（座位の表の順） */
     public static function sexLinkedLoci(): array
     {
-        return array_values(array_filter(array_keys(self::LOCI), [self::class, 'isSexLinked']));
+        static $loci = null;
+        return $loci ??= array_values(array_filter(array_keys(self::LOCI), [self::class, 'isSexLinked']));
     }
 
     /** 性染色体の組か（連鎖群の名前か、独立な座位の名前） */
@@ -1699,6 +1700,10 @@ final class AgapornisLoci
 
     /** ALBS の区分名が、組み立てた形（変異の呼び名 + 系列の呼び名）と違う色 */
     private const ALBS_IRREGULAR = ['opaline_creamino' => 'Opaline Creamino'];
+    /** 画面の名前に「ダークなし」を添える色。出典（Lovebirds Compendium pp.551–560）の "violet turquoise" は、ダーク1因子を持つ鳥を指す（docs/evidence.md 2c 節の 3） */
+    private const NO_DARK_SAID = ['violet_aqua', 'violet_turquoise'];
+    /** その添え書きの、濃さの名前（COLOUR_DARKNESS）の前と後に付ける語 */
+    private const NO_DARK_WORDS = ['before' => ['ja' => '', 'en' => 'no '], 'after' => ['ja' => 'なし', 'en' => '']];
 
     /**
      * 一覧にある羽色: 色のキー → albs（ALBS の出陳名。区分が無ければ null）・genotype。名前を持つ基本の色（変異の重ならない色）だけ ja・en。
@@ -1746,14 +1751,14 @@ final class AgapornisLoci
     }
 
     
-    /** 羽色の表に、遺伝子型から求まる名前・目の色・分類を足したもの。色のキー → ja・en・eye・albs・genotype・category */
+    /** 羽色の表に、遺伝子型から求まる名前・目の色・分類を足したもの。色のキー → ja・en・eye・albs・genotype・category・noDark（名前に「ダークなし」を添えるか） */
     public static function colours(): array
     {
         static $all = null;
         if ($all !== null) return $all;
         $all = [];
         foreach (self::definedColours() as $key => $def) {
-            $all[$key] = self::generateColorName($def['genotype']) + ['albs' => $def['albs'], 'genotype' => $def['genotype'], 'category' => self::categoryOf($def['genotype'])];
+            $all[$key] = self::generateColorName($def['genotype']) + ['albs' => $def['albs'], 'genotype' => $def['genotype'], 'category' => self::categoryOf($def['genotype']), 'noDark' => in_array($key, self::NO_DARK_SAID, true)];
         }
         return $all;
     }
@@ -1834,13 +1839,15 @@ final class AgapornisLoci
 
     /**
      * 画面に出す羽色の名前。英語の名前には、ALBS の出陳区分名が違えば添える: 「Dark Green」はここではダーク1因子だが、
-     * ALBS の Dark Green は2因子（ここの Olive）で、名前だけでは別の鳥になる
+     * ALBS の Dark Green は2因子（ここの Olive）で、名前だけでは別の鳥になる。出典の呼び方ではダークを持つ鳥になる名前（NO_DARK_SAID）には、「ダークなし」を添える
      * @param array $def 色の定義（colours() の値）か resolveColor の値
      */
     public static function displayName(array $def, string $lang = 'ja'): string
     {
         $name = self::nameIn($def + ['en' => ''], $lang);
-        return isset($def['albs']) && $name === $def['en'] && $def['albs'] !== $name ? "$name (ALBS: {$def['albs']})" : $name;
+        $notes = empty($def['noDark']) ? [] : [implode('', array_map(fn($n) => self::nameIn($n, $lang), [self::NO_DARK_WORDS['before'], current(self::COLOUR_DARKNESS)['name'], self::NO_DARK_WORDS['after']]))];
+        if (isset($def['albs']) && $name === $def['en'] && $def['albs'] !== $name) $notes[] = "ALBS: {$def['albs']}";
+        return $notes ? "$name (" . implode('; ', $notes) . ')' : $name;
     }
 
     /** 遺伝の名前を持っている言語（ほかの言語の画面は、英語の名前を出す。nameIn） */
@@ -5034,10 +5041,11 @@ class GeneticsCalculator
      * 並べ方 $options ごとの重み: 全員の、ありうる並べ方の組をすべて数える（1羽ずつ足し込んで消していく）。
      * @param array $birds 個体の鍵 → [親としての性別（親でなければ空）, 記録|null]
      * @param array $nests 子の鍵 → [父の鍵|null, 母の鍵|null, 子の鍵]
-     * 表は ['vars' => 個体の鍵, 'rows' => [各個体の並べ方の番号を空白でつないだ鍵 => 重み]]。行が JOINT_ROWS を超えたら null
+     * 表は ['vars' => 個体の鍵, 'rows' => [各個体の並べ方の番号を空白でつないだ鍵 => 重み]]。行が JOINT_ROWS を超えたら null（1羽が父でも母でもある記録も null）
      */
     public function jointScores(string $group, array $options, array $loci, string $me, array $birds, array $nests): ?array
     {
+        foreach ($nests as [$sire, $dam]) if ($sire !== null && $sire === $dam) return null;   // 1羽が父でも母でもある、ありえない記録。どちらの染色体を渡したかを数えられない
         $z = AgapornisLoci::isSexLinkedGroup($group);
         $records = []; $violet = false;
         foreach ($birds as $b => [$as, $rec]) {
@@ -5121,7 +5129,7 @@ class GeneticsCalculator
         foreach ($two['rows'] as $row => $w) $by[$pick($two['vars'], (string)$row, $shared)][$pick($two['vars'], (string)$row, $new)] = $w;
         $rows = []; $most = 0.0;
         foreach ($one['rows'] as $row => $w) foreach ($by[$pick($one['vars'], (string)$row, $shared)] ?? [] as $more => $u) {
-            $rows[$new ? "$row $more" : $row] = $w * $u; $most = max($most, $w * $u);
+            $rows[!$new ? $row : ($one['vars'] ? "$row $more" : $more)] = $w * $u; $most = max($most, $w * $u);
             if (count($rows) > self::JOINT_ROWS) return null;
         }
         // 比だけが答えになるので、いちばん大きい行を1にそろえる（子が何百羽でも 0 にならない）
@@ -7022,7 +7030,8 @@ final class PairEvaluator
     {
         $rules = AgapornisLoci::HEALTH_RULES;
         $out = ['lineages' => [], 'doubleFactor' => false];
-        foreach (GeneticsCalculator::unknownLoci(self::recorded($bird)) as $l) {   // 見た目で決まる座位は、ありうる遺伝子型（can）が1つになる
+        $asked = array_flip([$rules['doubleFactor']['locus'], ...array_merge(...array_map(fn($rule) => array_keys($rule['genes']), array_values($rules['lineages'])))]);   // 規則の使う座位だけを読む
+        foreach (array_filter(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn($l) => isset($asked[$l])) as $l) {   // 見た目で決まる座位は、ありうる遺伝子型（can）が1つになる
             $can = $canOf === null ? $this->line->can($bird, $l) : $canOf($l);
             $info = AgapornisLoci::genotypeData()['loci'][$l]['genotypes'];
             $holds = fn(callable $test): bool => count(array_filter($can, $test)) >= ($sure ? count($can) : 1);

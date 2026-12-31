@@ -30,6 +30,7 @@ foreach (glob("*.php") as $file) foreach ($toks = token_get_all((string)file_get
     $n = trim($x[1], "\x27\""); $own = $case[strtolower($n)] ?? (($toks[$i + 1] ?? "") === "(" && !in_array(is_array($toks[$i - 1] ?? "") ? $toks[$i - 1][0] : 0, [T_OBJECT_OPERATOR, T_DOUBLE_COLON], true) ? $case[strtolower($n) . "("] ?? $n : $n);
     if ($own !== $n && ($x[0] === T_STRING || !in_array($file, array_slice($argv, 1), true) && preg_match("/^[A-Z]/", $own) && strtolower($n) !== $n)) $cased[] = ["$file:$x[2]", $x[1], $own];
 }
+// 「文」はひらがなが2字続く文字列。定数の表に [言語 => 名前] の形で置いた、2字だけの名前の部品（ダーク「なし」）は数えない
 foreach ($t as $i => $x) {
     if ($x === ";") $throwing = false;
     if (!is_array($x)) continue;
@@ -39,7 +40,7 @@ foreach ($t as $i => $x) {
     if ((in_array($id, [T_STRING, T_CONSTANT_ENCAPSED_STRING], true) || $s[0] === "\\") && isset($names[$n = trim($s, "\x27\"\\")]) && $n !== $cls) $uses[$cls][$n] = $line;
     if ($id === T_VARIABLE && preg_match("/^\\$(_[A-Z]+|GLOBALS)$/", $s) || in_array($id, [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) $odd[] = [$line, $s, "正本は、画面の入力・辞書・ほかのファイルを知らない。値は引数で受け、文は符号で返して index.php が訳す"];
     if (in_array($id, [T_ECHO, T_PRINT], true) || $id === T_STRING && $next === "(" && !in_array($before, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true) && preg_match("/^(filter_input|file|file_\w+|glob|is_(file|dir|readable|writable)|scandir|parse_ini_\w+|trigger_error|strtotime|mktime|gmdate|date_\w+|exec|shell_exec|system|set_time_limit|f(open|write|puts|read|gets)|readfile|header|http_response_code|setcookie|getenv|ini_\w+|call_user_func\w*|constant|define|error_log|v?printf|print_r|var_dump|session_\w+|apcu_\w+|time|microtime|hrtime|memory_get_\w+|memory_reset_\w+|gc_\w+|date|mt_rand|rand|random_int|random_bytes|lcg_value|shuffle|array_rand|str_shuffle|uniqid|spl_object_\w+|mail|curl_\w+|unlink)$/", $s)) $odd[] = [$line, "$s", "正本は、外を読み書きしない。値は引数で受け、答えは返り値にする（受け口は infer.php と index.php）"];
-    if (in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match("/[ぁ-ん]{2}/u", $s) && !in_array($before, [T_NEW], true) && !(($t[$i - 1] ?? "") === "(" && is_array($t[$i - 2] ?? "") && substr($t[$i - 2][1], -9) === "Exception")) $odd[] = [$line, "文 " . substr($s, 0, 40), "正本は文を作らない。符号と {…} に入れる値を返し、文は lang.php に置く"];
+    if (in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match("/[ぁ-ん]{2}/u", $s) && !($table && $before === T_DOUBLE_ARROW && preg_match("/^.[ぁ-ん]{2}.$/u", $s)) && !in_array($before, [T_NEW], true) && !(($t[$i - 1] ?? "") === "(" && is_array($t[$i - 2] ?? "") && substr($t[$i - 2][1], -9) === "Exception")) $odd[] = [$line, "文 " . substr($s, 0, 40), "正本は文を作らない。符号と {…} に入れる値を返し、文は lang.php に置く"];
     if ($id === T_EXIT || $id === T_NEW && is_array($next) && preg_match("/^\\\\?Date/", $next[1])) $odd[] = [$line, $id === T_EXIT ? $s : "new $next[1]", "正本は、外を読み書きせず、途中で終わらない。値は引数で受け、答えは返り値か例外にする"];
     if ($id === T_CONST) $table = true; elseif ($id === T_FUNCTION) $table = false;
     if (!$table && !$throwing && $id === T_CONSTANT_ENCAPSED_STRING && preg_match("/^[^ぁ-ん]*[一-龠]{2}/u", $s)) $odd[] = [$line, "文 " . substr($s, 0, 40), "正本は文を作らない。符号と {…} に入れる値を返し、文は lang.php に置く"];

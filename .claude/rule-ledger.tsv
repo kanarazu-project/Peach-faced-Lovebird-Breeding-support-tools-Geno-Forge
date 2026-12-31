@@ -52,5 +52,5 @@ docs/llm-software-design-constitution.md	10. Self-Optimization Prompt	judgment:�
 docs/ssot.md	(冒頭)	check:ssot-doors,ssot-literal-check,rule-lint	b0dd449f1153
 docs/ssot.md	1. 正本と注入の経路	check:ssot-doors,ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test,ui-fuzz	65f1cdd9ab7a
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	c3e10e0717cb
-docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	f5a32206bb72
+docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	dcd31371006b
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	-
