@@ -35,7 +35,7 @@ MUTANTS = [
     ('同じ個体の2か所目でも、親と事前分布を数える', "if (isset($this->repeated[$pos])) return $this->locusCache[$key] = array_fill_keys(", "if (false) return $this->locusCache[$key] = array_fill_keys(", ['C9']),
     ('同じ個体が2か所に居ても、遺伝子型をそろえない', "foreach ($places as $pos) $this->pinned[$pos] = $g;", "foreach ($places as $pos) unset($this->pinned[$pos]);", ['C9']),
     ('試し交配で変異が出る確率を、出ない確率と取り違える', "100 * (1 - (1 - $share) ** $n)", "100 * (1 - $share) ** $n", ['C19']),
-    ('「不明」の座位の健康の注意を、見た目で決まる座位にも出す', "foreach (self::openLoci($bird) as $l) {", "foreach (array_keys(AgapornisLoci::LOCI) as $l) {", ['C3']),
+    ('「不明」の座位の健康の注意を、見た目で決まる座位にも出す', "$can = $canOf === null ? $this->line->can($bird, $l) : $canOf($l);", "$can = $canOf === null ? array_keys(AgapornisLoci::genotypeData()['loci'][$l]['genotypes']) : $canOf($l);", ['C3']),
     ('繁殖計画の候補の総数を数えない', "                $candidates++;\n", "", ['C17']),
     ('取り込みで、メスの伴性のスプリットを受け入れる', "AgapornisLoci::ofSex($l, $v, $this->sex) !== null;", "AgapornisLoci::ofSex($l, $v, '') !== null;", ['C3']),
     ('見た目に出ない個体がいる座位の野生型を「確定」とする', "AgapornisLoci::mayNotShow($locusKey, $genoValue)) $standing = 'look';", "false) $standing = 'look';", ['C24']),

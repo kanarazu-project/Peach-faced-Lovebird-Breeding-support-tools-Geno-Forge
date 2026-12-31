@@ -6686,18 +6686,12 @@ final class PairEvaluator
             'splits' => count(array_filter(array_keys($open), fn($l) => $always($l, fn(string $g): bool => $loci[$l]['genotypes'][$g]['mutant'] && !$loci[$l]['genotypes'][$g]['expressed'])))];
     }
 
-    /** 遺伝子型が「不明」で、羽色からも決まらない座位 */
-    private static function openLoci(array $bird): array
-    {
-        return array_values(array_diff(GeneticsCalculator::unknownLoci(self::recorded($bird)), array_keys(self::seenLoci($bird, self::sexOf($bird)))));
-    }
-
     /** 「不明」の座位に、家族の記録からありうる遺伝子型（$canOf を渡せば、その答え）を見て、当てはまる系統とダブルファクター。$sure なら、どの遺伝子型でも当てはまるものだけ ['lineages' => [系統 => true], 'doubleFactor' => bool] */
     private function openTraits(array $bird, bool $sure, ?callable $canOf = null): array
     {
         $rules = AgapornisLoci::HEALTH_RULES;
         $out = ['lineages' => [], 'doubleFactor' => false];
-        foreach (self::openLoci($bird) as $l) {
+        foreach (GeneticsCalculator::unknownLoci(self::recorded($bird)) as $l) {   // 見た目で決まる座位は、ありうる遺伝子型（can）が1つになる
             $can = $canOf === null ? $this->line->can($bird, $l) : $canOf($l);
             $info = AgapornisLoci::genotypeData()['loci'][$l]['genotypes'];
             $holds = fn(callable $test): bool => count(array_filter($can, $test)) >= ($sure ? count($can) : 1);

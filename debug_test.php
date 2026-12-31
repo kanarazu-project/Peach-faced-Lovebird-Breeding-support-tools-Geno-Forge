@@ -5400,6 +5400,7 @@ if ($runTests) {
             'ルチノーどうしは、隠れたダーク2因子があれば当てはまる' => $if('lutino', 'lutino', 0) === ['double_factor'],
             'メスの ino は見た目で決まる' => $if('lutino', 'green', 2) === ['lineage_exceededfallow'],
             '系統の続けがけ' => $if('green', 'green', 2) === ['lineage_exceededfallow'],
+            '見分けにくい組み合わせ（ドミナントパイドとパリッド）は、羽色の名前だけでパリッドと決めない: INO の続けがけも注意する' => in_array('lineage_exceededino', $if('green', 'pied_dom_pallid_green', 2), true),
             '不明の座位が無ければ出さない' => $if('lutino', 'lutino', 2, []) === [],
         ]);
     });
@@ -5801,7 +5802,7 @@ if ($runTests) {
         $row = fn(string $l, float $p) => ['locusKey' => $l, 'topPercent' => $p, 'isConfirmed' => $p >= 99, 'candidates' => $p < 100 ? [['genotype' => 'a', 'exactPercent' => $p], ['genotype' => 'b', 'exactPercent' => 0.1]] : [['genotype' => 'a', 'exactPercent' => $p]]];
         $loci = array_keys(AgapornisLoci::LOCI); $at = fn(float $last) => inner(new FamilyEstimatorV3(), 'confidenceSummary')(array_map(fn($l) => $row($l, $l === end($loci) ? $last : 100.0), $loci), null, null);
         [$open, $all] = [$at(99.9), $at(100.0)];
-        return $bad(['決まらない座位がある' => $open['meanLocus'] < 100 && $open['allLoci'] < 100, '全部決まれば 100' => (float)$all['meanLocus'] === 100.0 && (float)$all['allLoci'] === 100.0]);
+        return $bad(['決まらない座位がある' => $open['meanLocus'] < 100 && $open['allLoci'] < 100, '画面に出す文字も 100 にしない' => [$open['meanLocusText'], $all['meanLocusText']] === ['>99.9', '100.0'], '全部決まれば 100' => (float)$all['meanLocus'] === 100.0 && (float)$all['allLoci'] === 100.0]);
     });
     $reg('Certificate: a wild type that may stay hidden is not called confirmed', function () use ($bad) {
         $row = function (string $colour, string $locus) {
