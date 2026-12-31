@@ -35,7 +35,7 @@ echo json_encode(["facts" => $out, "built" => ["sex-" => AgapornisLoci::SEXES, "
 exec python3 -I - "$facts" "$@" <<'PY'
 import collections, glob, hashlib, json, os, re, subprocess, sys
 sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
-TABLE = '.claude/ssot-structure.tsv'; SIZE = 45; shrink = '--shrink' in sys.argv[2:]; first = '--first' in sys.argv[2:]
+TABLE = '.claude/ssot-structure.tsv'; SIZE = 45; TOOL_SIZE = 60; shrink = '--shrink' in sys.argv[2:]; first = '--first' in sys.argv[2:]
 facts = json.load(open(sys.argv[1])); found = collections.Counter(('fact', x) for x in facts['facts']); where = {}
 planted = {k: found.pop(k) for k in [k for k in found if k[1].startswith('Probe::')]}
 if planted != {('fact', 'Probe:: dark'): 1, ('fact', 'Probe::planted dark'): 1, ('fact', 'Probe::planted 0.25'): 1}: print(f'NG   ssot-structure: 植えた事実を数えられない（検査が空振りしている）: {planted}'); sys.exit(1)
@@ -57,6 +57,14 @@ at = collections.defaultdict(list); all_tokens = {}
 for p in CODE:
     all_tokens[p] = T = tokens(p)
     for i in range(len(T) - SIZE + 1): at[tuple(t for t, _ in T[i:i + SIZE])].append((p, i))
+# 検査の道具どうしの写し: 書いたままの字句で比べる（言語が混ざるので、名前はそろえない）。独立検算（ref-check）の期待値の並びは、1つずつ手で書くものなので外す
+for p in sorted(q for q in glob.glob('scripts/*') + glob.glob('.githooks/*') + glob.glob('.github/workflows/*') if os.path.isfile(q) and not q.endswith('ref-check')):
+    text = re.sub(r'(?m)^\s*(?:#|//|\*).*$', '', open(p, encoding='utf-8').read()); T = []; n = 1
+    for m in TOKEN.finditer(text):
+        if not m[0].isspace(): T.append((m[0], n))
+        n += m[0].count('\n')
+    all_tokens[p] = T
+    for i in range(len(T) - TOOL_SIZE + 1): at[tuple(t for t, _ in T[i:i + TOOL_SIZE])].append((p, i))
 inside = {(p, i): k for k, v in at.items() if len(v) > 1 for p, i in v}
 for (p, i), k in inside.items():   # 続きの一致は1つに数える: 並びの始まりだけを取る。同じ並びの2か所め以降を、写し1つと数える
     if (p, i - 1) in inside and len(at[inside[(p, i - 1)]]) == len(at[k]): continue
@@ -78,6 +86,7 @@ for p in JS + ['index.php']:
         member = '' if m and m.group(1)[0].isupper() else r'\.\w+|'
         if m and member and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.\w+|\[[^\]]*\])+(?:\+\+|--| (?:=|\?\?=|\|\|=|\+=|-=) )', text): hits.append(m.group(1))
         if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.(?:set|add|push|delete|clear|unshift|splice)\(|(?:' + member + r'\[[^\]]*\])+ (?:=|\?\?=|\|\|=|\+=) )|delete ' + m.group(1) + r'\b', text): hits.append(m.group(1))
+        if m and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.\w+)+\.(?:set|add|push|delete|clear|unshift|splice)\(', text): hits.append(m.group(1))   # 物の中の並びに足す
         m = re.match(r"    ([A-Za-z_]\w*): (?:null|\[\]|\{\}|\{ \w+: new|new \w+\(|\(\(\) =>|false|true|''|0)", code)
         if m: hits.append(m.group(1))
         hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+|\[[^\]]*\])*(?: (?:=|\?\?=|\|\|=|\+=|-=) |\+\+|--)', code)]

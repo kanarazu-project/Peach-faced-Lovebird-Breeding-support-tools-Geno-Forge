@@ -142,7 +142,7 @@ door	look-source	js	-	\bsource\b[^;\n]{0,20}'genotype'|\.source\b	羽色が遺�
 door	look-write	js	birds.js=1	\.baseColor = 	記録の羽色を画面で書き換えない。サーバー（BirdRecord）が返した observed をそのまま保存する
 door	look-write-php	core	genetics.php=2	\['baseColor'\] = 	羽色の書き換えは BirdRecord の読み取りの中だけ
 door	kin-limit	core	-	\['inbreeding'\]\['	境目の段を名指ししない。PairEvaluator::kinLevel・tooClose に聞く	AgapornisLoci::HEALTH_RULES['inbreeding']['high']
-door	page-query	server	index.php=2,page_data.php=1	\$_(?:GET|POST|REQUEST|COOKIE)\b	画面の条件は asked() と entered() で読む
+door	page-query-php	server	index.php=2,page_data.php=1,lang.php=2	\$_(?:GET|POST|REQUEST|COOKIE)\b	画面の条件は asked() と entered() で読む
 door	inner-click	js	-	\bon[a-z]+=\\?["'][^"']*\._[a-z]	押したときの処理に、物の内部（_名前）を書かない。data-act の印か、公開の関数を呼ぶ	onclick="FamilyMap._put(1)"
 door	server-success	js	genodata.js=1,app.js=2	\.success\b	サーバーの答えの成否は askServer が見る（失敗は例外になる）
 door	old-colour-field	outside	-	phenotype_(?:ja|en)	羽色の名前は、羽色のキーから作る（JS は BirdDB.phenotypeLabel、PHP は AgapornisLoci::displayName）	row.phenotype_ja
@@ -207,19 +207,19 @@ door	disk-names	js	birds.js=1	\bDisk\.names\(	保存の名前の一覧は、Bird
 door	live-list	js	-	(?:getAllBirds|leftBirds)\(\)\.(?:sort|reverse|splice|push|shift|pop)\(	登録の一覧を直に並べ替えない。写し [...BirdDB.getAllBirds()] を作る	BirdDB.getAllBirds().sort((a, b) => 0)
 door	by-class	js	-	getElementsBy\w+\(	画面の部品は、描く側のファイルの関数に読ませる	document.getElementsByClassName('x')
 door	tab-url	js	-	[?&]tab=	画面を移るのは data-act="tab" の印（app.js の showTab）に任せる	'?tab=planner'
-door	look-size	js	app.js=2	\.offset(?:Parent|Width|Height)\b|getBoundingClientRect\(|\[open\]	開いているかは isOpen・狭い画面かは isNarrow に聞く。大きさは style.css に任せる	el.offsetParent ¦ el.getBoundingClientRect() ¦ querySelector('details[open]')
+door	look-size	js	genodata.js=2	\.offset(?:Parent|Width|Height)\b|get(?:Bounding)?ClientRects?\(|\[open\]	開いているかは isOpen・狭い画面かは isNarrow・フォーカスを当てられるかは canFocus に聞く。大きさは style.css に任せる	el.offsetParent ¦ el.getBoundingClientRect() ¦ el.getClientRects() ¦ querySelector('details[open]')
 door	global-put	js	-	\bglobalThis\.\w+ ?(?:=|\?\?=|\|\|=)(?!=)	状態は、持ち主のファイルの let 1つに置き、読む関数を出す	globalThis.x = 1
 door	page-mouth	server	-	\bfile_put_contents\(|\bset_time_limit\(|\bfilter_input\(|QUERY_STRING|ACCEPT_LANGUAGE|array_key_first\(AgapornisLoci::LOCI	画面の入力は page_data.php の asked()、言語は getLang()、時間の上限は version.php の CALC_SECONDS、座位の役目は AgapornisLoci の関数に聞く	file_put_contents('x', 'y') ¦ set_time_limit(60) ¦ filter_input(INPUT_GET, 'x') ¦ $_SERVER['QUERY_STRING'] ¦ HTTP_ACCEPT_LANGUAGE ¦ array_key_first(AgapornisLoci::LOCI)
 door	page-words	html	-	>[^<>?\n]*[ぁ-んァ-ヶ]{2}[^<>?\n]*<	画面に出す文は、辞書に鍵を1つ足し、<?= t('鍵') ?> で引く	<p>羽を選んでください</p>
 door	page-lines	html	-	>\s*\n\s*[^<>?\n{};=$]*(?:[A-Z][a-z]+ [a-z]+|[一-龠ぁ-ん]{2})[^<>?\n{};=$]*\n\s*</|<(?:summary|td|th|legend|dt|dd|a|li|small)\b[^>\n]*>[A-Z][a-z]{2,}<	文は lang.php の全言語に項目を足し、t(…) で出す	<p>{{NL}} Select both parents{{NL}} </p> ¦ <summary>Details</summary>
 door	words-lines	js	-	>\s*\n\s*(?:[A-Z][a-z]+ [a-z]+|[^<>\n$]*[一-龠ぁ-ん]{2})[^<>\n]*\n\s*</	文は lang.php の全言語に項目を足し、uiText(…) で出す	`<p>{{NL}} Select both parents{{NL}} </p>`
 door	page-said	server	page_data.php=9	(?<!\w)'[A-Z][a-z]+(?: [a-z]+){2,}[^'\n]*'	画面に出す文は lang.php の全言語に項目を足し、t(…) で出す。記録（error_log）と例外の文は、英語の小文字で始める	$msg = 'No birds registered yet'
-door	dict-read	server	page_data.php=2	\bglobal \$\w*translations	辞書を直に読まない。t(鍵)・dictionary() で引く	global $translations; $x = 1;
+door	dict-read-php	server	page_data.php=2,lang.php=2	\bglobal \$\w*translations	辞書を直に読まない。t(鍵)・dictionary() で引く	global $translations; $x = 1;
 door	words-server	server	-	<(?:p|b|li|td|h\d|span)>[A-Z][a-z]+ [a-z]+|\(max\. |= '[A-Z][a-z]+(?: [a-z]+){2,}	文は lang.php の全言語に項目を足し、t(…) で出す	'<p>No limits are set</p>' ¦ ' (max. ' . $n ¦ $note = 'Please select both parents'
 door	hidden-call	php	-	\bReflection\w*|getConstant\(|\bconstant\(|\$\w+::	依存を隠さない。クラス名::定数 とそのまま書く（private なら、答える公開の関数をそのクラスに置く）	new ReflectionClass('X') ¦ $r->getConstant('X') ¦ constant('X::Y') ¦ $of::tooClose(0.0)
 door	core-screen	core	-	'class' =>|\bdefined\(|\bCALC_SECONDS|\bAPP_[A-Z]+	正本は、画面のクラスの名前・ページの設定を知らない。要るなら引数で受ける	['class' => 'x'] ¦ defined('X') ¦ CALC_SECONDS ¦ APP_VERSION
 door	core-tab	core	genetics.php=9	'(?:birddb|planner|pathfinder|feasibility|estimator)'	画面の名前は PageData::TABS・PAGE_OF だけに書く。計算の側は、どの画面から呼ばれたかを知らない	$goto = 'birddb';
-door	gamete-share	core	genetics.php=2	\(1(?:\.0)? - \$\w+\)|1(?:\.0)? - \$r\w*|0?\.5 \* \$r\b|\$r / 2\b	配偶子の割合を式で書かない。GametesGenerator::gametes が、組換え率から全部の種類の割合を返す	$f = (1 - $rate) / 2; ¦ 1 - $r ¦ $r / 2 ¦ 0.5 * $r
+door	gamete-share	core	genetics.php=1	\(1(?:\.0)? - \$\w+\)|1(?:\.0)? - \$r\w*|0?\.5 \* \$r\b|\$r / 2\b	配偶子の割合を式で書かない。GametesGenerator::gametes が、組換え率から全部の種類の割合を返す	$f = (1 - $rate) / 2; ¦ 1 - $r ¦ $r / 2 ¦ 0.5 * $r
 door	state-class	js	genodata.js=1	\bclass [A-Z]\w* (?:extends \w+ )?\{	状態の入れ物（クラス）を新しく作らない。登録・家系図・控えは BirdDB・FamilyMap・Kept が持つ	class ListMemo {
 door	record-write	js	birds.js=8,family.js=3	\b(?:b|bird|x|c|p|male|female|sire|dam|one)\.(?:name|code|sex|notes|lineage|genotype|observed|pedigree|birthDate|phenotype|inbreedingGen|status) = 	登録から読んだ記録は写し。書いても保存されない。直すときは BirdDB.updateBird に渡す	b.notes = b.notes || ''
 door	page-global	server	index.php=1	\bglobal \$(?!translations)|SCRIPT_NAME	ほかのファイルの変数を直に読まない。関数の引数で受ける。どのページかは、呼ぶ側が渡す	global $result
@@ -398,3 +398,16 @@ door	alias-part	js	-	= \[(?:BirdDB|FamilyMap|PairJudge|GenoData)\]|\{ (?:BirdDB|
 door	count-judge	js	-	items\??\.length [<>]=? ?[1-9]|items\??\.length [=!]==? ?[1-9]	注意の件数で重さを決めない。いちばん重い段階はサーバーの答え（riskLevel）を読む	x.health.items.length > 1 ¦ items.length === 2
 door	group-by-hand	js	genodata.js=1	zKinds\??\.?\[|Object\.keys\([^()\n]*(?:\(\))?\.zKinds\)|in GenoData\.data\(\)\.zKinds	伴性の座位の並びを画面で作り直さない。並べて見せる文は {LINKED} の差し込み、性別との食い違いは GenoData の関数に聞く	data.zKinds[l] ¦ Object.keys(GenoData.data().zKinds) ¦ l in GenoData.data().zKinds
 door	side-sex	core	-	\['(?:sire|dam)' => '(?:male|female)'	どちらの側がどの性別かは AgapornisLoci::PARENTS（parentSide）だけが持つ。それを引く	['sire' => 'male']
+door	side-order	core	-	\] = array_map\([^;]*(?:AgapornisLoci|self)::PARENTS\);|(?:AgapornisLoci|self)::PARENTS\)?\[|array_combine\((?:AgapornisLoci|self)::PARENTS, \$(?!up\b)	「並びの0番が父」と決めない。父・母を分けて使う所では、'sire'・'dam' の名前で1つずつ引く（親の側の表の並びを替えると、scripts/ssot-shift が落ちる）	[$sire, $dam] = array_map(fn($s) => $this->parent($k, $s), AgapornisLoci::PARENTS); ¦ AgapornisLoci::PARENTS[0] ¦ self::PARENTS[1] ¦ array_combine(AgapornisLoci::PARENTS, $of)
+door	family-lines-new	core	-	new FamilyLines\(	同じ一覧からの絞り込みは重い。FamilyLines::among($birds) に聞く（直前と同じ一覧なら、作ってあるものを返す）	$line = new FamilyLines($birds);
+door	lock-form	js	genodata.js=2	= lockInputs\(|= \(\) => \{ \w+\.release = null	欄を止めて答えを待つのは holdForm(画面, 欄の箱, ボタン, 待つ処理) に任せる。解き忘れ・止め忘れが起きない	const unlock = lockInputs(form);
+door	fold-open	js	family.js=1	\?\.open \?\?	描き直した欄の開閉は foldOpen(見分け, 初めの値) に聞く	document.querySelector('.x')?.open ?? false
+door	static-start	core	-	(?<!public )(?<!private )static \$\w+\b(?! = (?:null|\[\])[;,])|(?:private|protected) static \$	答えの控えは static $x = null; か = []; で始める。前の問いを覚えて答えを変えない	static $worst = 0.0; ¦ private static $last = 1;
+door	js-url	html	-	(?i)\bjavascript:	押したときの処理は data-act の印と app.js の ACTS に置く	<a href="javascript:x()">
+door	js-url-js	js	-	(?i)\bjavascript:	押したときの処理は data-act の印と app.js の ACTS に置く	'javascript:x()'
+door	script-src	html	-	<script\s+src="(?!<\?= \$file)	画面が読み込むのは pageScripts の *.js だけ。検査の道具（scripts/）は読み込まない	<script src="scripts/facts.js">
+door	state-key	outside	-	case '{{STATES}}'|'{{STATES}}' ?[=!]==?|\{[^{}\n]*\b(?:sold|dead|resting): ?[\w!]	居ない個体かは BirdDB.isAway、状態の名前は uiText('status_' + 状態) を使う。状態ごとの表や分け方を書き写さない	case '{{STATES}}': ¦ '{{STATES}}' === b.status ¦ { sold: 1, dead: 1 }[b.status]
+door	page-url-php	php	index.php=1,readme.php=1	index\.php\?	画面へのリンクを作るのは index.php と readme.php だけ。ほかの段は、画面の番号を知らない
+door	submit-asked	js	-	(?m)^(?!.*\bcurrent\(\)).*\.requestSubmit\(	待ってから送る所は、newest() の current() が真のときだけ送る（待つ間に欄を替えた・画面を移った計算を送らない）	 wait.then(() => form.requestSubmit())
+door	saved-first	js	-	(?m)^(?!.*\bif \(save).*uiText\('exported'	「書き出しました」は、ファイルを渡せたとき（saveFile・saveJson の答えが真）だけ出す	showToast(uiText('exported'))
+door	failure-log	server	version.php=1	\berror_log\(	失敗の記録は logFailure() の1つで書く	

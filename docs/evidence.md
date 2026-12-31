@@ -96,7 +96,7 @@
     2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（国際名を作る処理は、画面のどこにも出ないので 2026-12-29 に消した）。以前は1因子を "violet" と書いていた。
     3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
     4. （解決、2026-12-07）交配計算で「ダークグリーン」に見える個体を `Dd`・`vv` の1通りとして計算していた（取り決め）。いまは「`Dd`・`vv`」と
-       「`dd`・`Vv`」（`AgapornisLoci::violetLookalike`）の2通りを同じ重みで平均し、前提 `dark_or_violet` を出す。同じ重みは取り決め
+       「`dd`・`Vv`」（`AgapornisLoci::violetLookalike`）の2通りを `AgapornisLoci::founderShare` の比（どのアレルも等しい頻度とした割合。50 : 50）で平均し、前提 `dark_or_violet` を出す。この比は取り決め
        （どちらが多いかの数字は出典に無い。**未確認**）。記録でダークかバイオレットが分かっていれば、合う読み方だけを使う。
        debug_test.php Test 22-32・22-39、scripts/ref-check 14 節。
     5. （解決、2026-12-07）グリーン系のバイオレット（1因子・2因子）とブルー系のバイオレット2因子に色の名前が無く、記録の羽色として書けなかった。
@@ -107,7 +107,7 @@
        エッジドのグリーン系バイオレットは区分表に無いので null。2因子はブルー系と同じく ALBS 区分が未確認（null）。
        バイオレットの名前を選ぶのは利用者の申告として扱い、平均しない。
     6. （解決、2026-12-07、利用者の指示）p.555 "DF violet green looks like a D green with one violet factor": 色名「バイオレットダークグリーン」（`Dd`・`Vv`）を、
-       `dd`・`VV` と同じ重みで平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確度 narrowed）にした。
+       `dd`・`VV` と、同じ取り決めの比（80 : 20。2026-12-31 までは 50 : 50）で平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確度 narrowed）にした。
        debug_test.php Test 22-32・22-39、scripts/ref-check 14 節（REF_LOOKALIKES）。
 
 ## 2d. SL ino の個体で、ほかの変異が見た目に出るか（2026-12-07、頁の画像で確認）
@@ -136,7 +136,7 @@
 | バイオレット | **未確認**（記述が見つからない） | — |
 
 - 実装（2026-12-07、利用者の指示で変更）: `AgapornisLoci::hiddenByIno()` を上の表の「出ない」7座位にした（推論の5つも利用者の判断で入れた）。
-  見た目の読み（`AgapornisLoci::observedLocus`。見た目からの推定と家系推定が使う）は、INO の個体でこの7座位だけを読まない。独立検算 `REF_HIDDEN_BY_INO` も同じ。
+  見た目の読み（`AgapornisLoci::observedLocus`。見た目からの推定と家系推定が使う）は、INO の個体では、この7座位と、出典に記述の無いバイオレットを読まない（ほかの座位は色名どおりに読む）。独立検算 `REF_HIDDEN_BY_INO` も同じ。
 - 変更前の突き合わせ（記録）:
   1. 見た目からの推定（`GenotypeEstimator::estimate`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確度 unknown）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
   2. ドミナントパイドは INO では見えない（p.620）。推定の「決められない」は出典と合う。独立検算（`REF_HIDDEN_BY_INO = ['dark']`）はこれを入れておらず、15 節の「本番が慎重すぎる」ドミナントパイド 48 件は、独立検算の側の誤り。
@@ -214,7 +214,7 @@ Lovebirds Compendium の PDF（769 頁、画像のみ）は利用者から提供
 - 原文: "an individual may carry a dominant gene for a certain feather pattern, yet some birds with that gene do not develop the pattern. In those cases, the gene is considered 'non-penetrant.'" / "I had a case where two green birds were paired and several of the offspring were dominant pied. … Test mating revealed that the male was SF dominant pied, but the mutation was not visually expressed."
 - 証拠水準: **C**（専門家の記述。著者自身の 1 例で、頻度・個体数・種は書かれていない）。
 - 実装との関係: Geno-Forge は、優性・不完全優性の変異（ドミナントパイド・ダーク・バイオレット・ペールヘッド）が色に出ていない個体を「持っていない」と確定する（段階は `AgapornisLoci::CONFIDENCE`、例外は `mayNotShow`。`FamilyEstimatorV3` の観察、交配計算の `no_hidden_splits` の前提）。不完全浸透の個体では、この前提が破れる。
-- 採否: **確信度・事後確率は現行のまま。家系図が矛盾したときの注記にだけ使う（2026-12-06、利用者の指示）。** `AgapornisLoci::NON_PENETRANCE_REPORTED = ['pied_dom']`。 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
+- 採否: **確信度・事後確率は現行のまま。家系図が矛盾したときの注記にだけ使う（2026-12-06、利用者の指示）。** `AgapornisLoci::NON_PENETRANCE_REPORTED = ['pied_dom']`。その観察を外せば記録がそろう座位に、`AgapornisLoci::contradictionNote()` の文を添える（同じ仕組みで、見分けの難しいシナモンイノの座位にも添える。`docs/audit-compendium.md` の 09）。確率は変えない。 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
 - 実務上の現れ方: 両親がどちらもドミナントパイドに見えないのにドミナントパイドの子が出ると、家系推定はその座位を「矛盾」と報告する。記録の誤りのほかに、不完全浸透の親がありうる。
 - 確定に要るもの: 不完全浸透の頻度の観察（何羽中何羽）、または著者への照会。
 

@@ -35,8 +35,7 @@ try {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    // 計算の途中の失敗: 詳しいことはサーバーの記録にだけ書く（index.php と同じ。送られた記録の中身は書かない）
-    error_log('infer: ' . get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+    logFailure('infer', $e);
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'internal error'], JSON_UNESCAPED_UNICODE);
 }

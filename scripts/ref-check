@@ -77,7 +77,7 @@ REF_HIDDEN_BY_INO = ['dark', 'pied_dom', 'pied_rec', 'dilute', 'fallow_pale', 'f
 #   "SF violet green looks practically the same as a D green bird" → ダーク1因子・バイオレットなし ↔ ダークなし・バイオレット1因子
 #   "DF violet green looks like a D green with one violet factor"  → ダーク1因子・バイオレット1因子 ↔ ダークなし・バイオレット2因子
 # 記録の羽色が各組の1つ目（似ている先）なら、2つ目でもありうる。参照の取り決め: 記録で分かっている
-# ダーク・バイオレットと合う読み方だけを残し、残った読み方を同じ重みで平均する（どちらが多いかを示す数字は出典に無い）。
+# ダーク・バイオレットと合う読み方だけを残し、残った読み方を、先祖の分からない個体がその遺伝子型である割合（どのアレルも等しい頻度）の比で平均する（どちらが多いかを示す数字は出典に無い）。
 REF_LOOKALIKES = [
     ({'dark': ('D',), 'violet': None}, {'dark': None, 'violet': ('V',)}),
     ({'dark': ('D',), 'violet': ('V',)}, {'dark': None, 'violet': ('V', 'V')}),
@@ -797,6 +797,14 @@ def genos_of(locus, sex):
     al = LOCI[locus]['alleles']
     if sex == 'female' and locus in REF_SEX_LINKED: return [(a,) for a in al]
     return list(itertools.combinations_with_replacement(al, 2))
+def wild_bird(sex):
+    """全部の座位が野生型の1羽"""
+    return {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+def answered(locus, got):
+    """本番の家系推定の候補を、アレルの組（W を除き、順不同）ごとの確率にする"""
+    out = defaultdict(float)
+    for name, pct in (got['candidates'] or {}).items(): out[tuple(sorted(t for t in tokens(locus, name) if t != 'W'))] += pct / 100
+    return out
 def notation(locus, g):
     return g[0] + 'W' if len(g) == 1 else g[0] + g[1]
 def ref_min(locus, look, sex):
@@ -821,7 +829,7 @@ for i in range(400 if not quick else 120):
 # 本当はもう一方の読み方の個体であるものを、下で混ぜる）
 for i in range(80 if not quick else 30):
     sex = rng.choice(['male', 'female'])
-    g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+    g = wild_bird(sex)
     with_violet = i % 2 == 1
     # バイオレット1因子のダークグリーンは、色の名前があるのがパイド・オパーリン・エッジドとの組までなので、ほかの座位は 0〜1 個
     for l in rng.sample([l for l in LOCI if l not in ('parblue', 'ino', 'dark', 'violet')], rng.choice([0, 1]) if with_violet else 2):
@@ -835,7 +843,7 @@ for i in range(80 if not quick else 30):
 # INO が出ている個体を足す（ダークは見た目に出ない。REF_HIDDEN_BY_INO の場面を必ず含める）
 for i in range(80 if not quick else 30):
     sex = rng.choice(['male', 'female'])
-    g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+    g = wild_bird(sex)
     for l in rng.sample([l for l in LOCI if l not in ('ino', 'dark', 'violet')], 2):
         g[l] = ref_min(l, ref_look(l, rng.choice(genos_of(l, sex))), sex)
     g['ino'] = ref_min('ino', ('ino', 'ino'), sex)
@@ -849,7 +857,7 @@ for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male
     for dk_look in sorted({ref_look('dark', g) for g in genos_of('dark', 'male')}, key=str):
         for vi_look in sorted({ref_look('violet', g) for g in genos_of('violet', 'male')} - {None}, key=str):
             sex = rng.choice(['male', 'female'])
-            g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+            g = wild_bird(sex)
             g['parblue'], g['dark'], g['violet'] = ref_min('parblue', pb_look, sex), ref_min('dark', dk_look, sex), ref_min('violet', vi_look, sex)
             if any(v is None for v in g.values()): continue
             cid = f'vi{len(VIOLET_IDS)}'
@@ -861,7 +869,7 @@ PH_INO_IDS = []
 for pb_look in sorted({ref_look('parblue', g) for g in genos_of('parblue', 'male')}, key=str):
     for ph_look in sorted({ref_look('pale_headed', g) for g in genos_of('pale_headed', 'male')} - {None}, key=str):
         sex = rng.choice(['male', 'female'])
-        g = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+        g = wild_bird(sex)
         g['parblue'], g['pale_headed'], g['ino'] = ref_min('parblue', pb_look, sex), ref_min('pale_headed', ph_look, sex), ref_min('ino', ('ino', 'ino'), sex)
         if any(v is None for v in g.values()): continue
         cid = f'ph{len(PH_INO_IDS)}'
@@ -1088,15 +1096,16 @@ for cid0, sex, g in COLOUR_CASES:
     creq[cid] = {f'{side}_mode': 'fromdb', f'{side}_db_genotype': json.dumps(rec), f'{side}_db_baseColor': colour,
                  f'{other}_mode': 'genotype', **{f'{other}_{k}': v for k, v in oin.items()}}
     obird = read_bird(oin, osex)
-    # 読み方ごとの子の分布を、同じ重みで平均する
+    # 読み方ごとの子の分布を、先祖の分からない個体がその遺伝子型である割合（どのアレルも等しい頻度。ヘテロは2通り）の比で平均する
+    share = [math.prod((1 if len(set(v)) == 1 else 2) / len(LOCI[l]['alleles']) ** 2 for l, v in reading.items()) for reading in readings]
     mix = defaultdict(float)
-    for reading in readings:
+    for reading, part in zip(readings, share):
         bird = read_bird({l: notation(l, v) for l, v in {**final, **reading}.items()}, sex)
-        for k, p in (offspring(bird, obird) if sex == 'male' else offspring(obird, bird)).items(): mix[k] += p / len(readings)
+        for k, p in (offspring(bird, obird) if sex == 'male' else offspring(obird, bird)).items(): mix[k] += p * part / sum(share)
     cexp[cid] = dict(mix)
     UNK_COLOURED[cid] = (colour, unknown, expect_asm)
 
-# ================= 既定の経路（画面と同じ計算。組み合わせが多いと一覧を省く）でも確率を失わない =================
+# ================= 画面と同じ計算（羽色が多いと表を省く）でも確率を失わない =================
 dreq = {f'c{i}': creq[f'c{i}'] for i in range(0, N, 4)}
 def many_het(k):
     """独立な座位 k 個を両親ともヘテロにした交配（組み合わせの数を増やす）"""
@@ -1259,7 +1268,7 @@ for case in range(500 if not quick else 120):
     phexp[pid] = (group, ph_ref(group, bird, sire, dam, kids))
 
 T0 = time.time()
-# 省く判定の例: 多くの座位がヘテロのオス × ダークグリーンのメス（羽色の入力。2通りの読み方を平均する）。組み合わせは 20,000 を超える
+# 組の多い交配の例: 多くの座位がヘテロのオス × ダークグリーンのメス（羽色の入力。2通りの読み方を平均する）。組み合わせは 20,000 を超える
 CUTS = {}
 for drop in (('parblue', 'pale_headed'), ('opaline', 'cinnamon')):
     hets = {'parblue': '+aq', 'dark': 'Dd', 'violet': 'Vv', 'fallow_pale': '+flp', 'fallow_bronze': '+flb', 'pied_dom': 'Pi+', 'pied_rec': '+pi',
@@ -1270,8 +1279,12 @@ for drop in (('parblue', 'pale_headed'), ('opaline', 'cinnamon')):
     for reading in REF_LOOKALIKES[0]:
         mother_in = {l: notation(l, ref_min(l, look, 'female')) for l, look in reading.items()}
         for k, p in offspring(father, read_bird(mother_in, 'female')).items(): mix[k] += p / len(REF_LOOKALIKES[0])
-    CUTS['cut_' + '_'.join(drop)] = (finp, dict(mix))
-R2 = php({'cuts': {cid: {'m_mode': 'phenotype', 'm_baseColor': 'darkgreen', **{f'f_{k}': v for k, v in finp.items()}} for cid, (finp, _) in CUTS.items()}})
+    CUTS['cut_' + '_'.join(drop)] = ({'m_mode': 'phenotype', 'm_baseColor': 'darkgreen', **{f'f_{l}': v for l, v in finp.items()}}, dict(mix))
+# 画面の表の上限を超え、確率の低い羽色を省く例: 11座位がヘテロのオス × 見た目に出る変異を持つメス
+many = ({'dark': 'Dd', 'parblue': '+aq', 'violet': 'Vv', 'pale_headed': '+ph', 'fallow_pale': '+flp', 'fallow_bronze': '+flb', 'pied_rec': '+pi', 'dilute': '+dil', 'orangeface': '+of', 'pied_dom': 'Pi+', 'edged': '+Ed'},
+        {'parblue': 'aqaq', 'violet': 'Vv', 'pale_headed': '+ph', 'fallow_pale': 'flpflp', 'fallow_bronze': 'flbflb', 'pied_rec': 'pipi', 'dilute': 'dildil', 'orangeface': 'ofof', 'edged': 'EdEd'})
+CUTS['over'] = ({**{f'f_{l}': v for l, v in many[0].items()}, **{f'm_{l}': v for l, v in many[1].items()}}, offspring(read_bird(many[0], 'male'), read_bird(many[1], 'female')))
+R2 = php({'cuts': {cid: finp for cid, (finp, _) in CUTS.items()}})
 R = php({'defaults': dreq, 'crosses': creq, 'gametes': greq, 'families': freq, 'parse': preq, 'phases': phreq, 'paths': not quick})
 
 T1 = time.time()
@@ -1387,8 +1400,7 @@ for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l
     got = R['families'][name]
     if not exp:
         check('9. 矛盾した家系図は、確率を作らず矛盾として返す', got['inconsistent'] and not got['candidates'], f'{name}: {got}'); continue
-    gotk = defaultdict(float)
-    for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    gotk = answered(locus, got)
     check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < EPS, f'{name}: {sum(gotk.values())}')
     check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < EPS for k in set(gotk) | set(exp)),
           f'{name}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
@@ -1400,29 +1412,22 @@ for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l
 T2 = time.time()
 # ---- 既定の経路 ----
 for did, d in R['defaults'].items():
-    om = d['omitted'] or 0.0
-    check('2・3. 既定の経路: 一覧の和 + 省いた分 = 1（黙って捨てない）', abs(d['genotypeSum'] + om - 1) < EPS and abs(d['phenotypeSum'] + (d['coloursOmitted'] or 0.0) - 1) < EPS, f'{did}: 一覧 {d["genotypeSum"]} 省略 {d["omitted"]}')
-check('2・3. 既定の経路: 組み合わせの少ない交配は全部が一覧に載る', all(R['defaults'][f'het{k}']['omitted'] is None for k in (2, 3, 4)), str({k: R['defaults'][f'het{k}'] for k in (2, 3, 4)}))
-# 既定の経路で省く判定: 一覧に載るのは、正確な確率（参照計算）が基準以上の遺伝子型ちょうど。読み方が2通りある親（ダークグリーンの母。
-# REF_LOOKALIKES）では、同じ遺伝子型が2通りから来る。合わせた確率で判定しなければならない（各通りだけでは基準未満になりうる）
+    check('2・3. 画面の羽色の表: 表の和 + 省いた分 = 1（黙って捨てない）', abs(d['phenotypeSum'] + (d['coloursOmitted'] or 0.0) - 1) < EPS, f'{did}: 表 {d["phenotypeSum"]} 省略 {d["coloursOmitted"]}')
+check('2・3. 画面の羽色の表: 羽色の少ない交配は全部が載る', all(R['defaults'][f'het{k}']['coloursOmitted'] is None for k in (2, 3, 4)), str({k: R['defaults'][f'het{k}'] for k in (2, 3, 4)}))
+# 羽色の表: 羽色ごとの確率は正確（参照は全部の遺伝子型を見た目でまとめる）。CSV は全部、画面は多すぎるときだけ基準以上。読み方が2通りある親（ダークグリーンの母。
+# REF_LOOKALIKES）では、同じ羽色が2通りから来るので、合わせた確率で判定しなければならない
 for cid, (finp, exact) in CUTS.items():
     r = R2['cuts'][cid]
     T = r['threshold']
-    check('2・3. 既定の経路: 省く交配では基準を申告する', T is not None and r['omitted'] is not None, f'{cid} {r["threshold"]} {r["omitted"]}')
-    if T is None: continue
-    got = {prod_key(sex, g) for sex, g, p in r['genotype']}
-    want = {k for k, p in exact.items() if p >= T - 1e-15}
-    check('2・3. 既定の経路: 一覧に載る遺伝子型は、正確な確率が基準以上のものちょうど（読み方を合わせたあとで判定）', got == want and len(want) > 0,
-          f'{cid}: 基準以上 {len(want)} 通り、一覧 {len(got)} 通り、載っていない {len(want - got)}、余分 {len(got - want)}')
-    # 羽色の表: 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確（参照は全部の遺伝子型を見た目でまとめる）。CSV は全部、画面は多すぎるときだけ基準以上
     looks = defaultdict(float)
     for k, p in exact.items(): looks[ref_appearance(k)] += p
-    for name, rows, cut in (('CSV', r['coloursAll'], 0.0), ('画面', r['colours'], T if (r['coloursOmitted'] or 0) > 0 else 0.0)):
+    for name, rows, cut in (('CSV', r['coloursAll'], 0.0), ('画面', r['colours'], T or 0.0)):
         for sex in ('male', 'female'):
             want_p = sorted(p for k, p in looks.items() if k[0] == sex and p > 0 and p >= cut - 1e-15); have_p = sorted(p for s2, _, p in rows if s2 == sex)
-            check('2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない', len(want_p) == len(have_p) > 0 and all(abs(x - y) < EPS for x, y in zip(want_p, have_p)),
+            check('2・3. 組み合わせの多い交配でも、羽色ごとの確率は正確で、欠けない', len(want_p) == len(have_p) > 0 and all(abs(x - y) < EPS for x, y in zip(want_p, have_p)),
                   f'{cid} {name} {sex}: 参照 {len(want_p)} 色 {sum(want_p):.6f}、本番 {len(have_p)} 色 {sum(have_p):.6f}')
-check('2・3. 既定の経路: 省くときは省いた確率を申告する', R['defaults']['het9']['omitted'] is not None and R['defaults']['het9']['omitted'] > 0, str(R['defaults']['het9']))
+    shown = sum(p for _, _, p in r['colours'])
+    check('2・3. 画面の羽色の表: 省くときは省いた確率を申告し、省かないときは申告しない', abs(shown + (r['coloursOmitted'] or 0.0) - 1) < EPS and (cid == 'over') == ((r['coloursOmitted'] or 0) > 0), f'{cid}: 表 {shown} 省略 {r["coloursOmitted"]}')
 
 # ---- メタモルフィック ----
 def dist(cid):
@@ -1437,8 +1442,7 @@ for name, a, b in meta:
 for sid, (locus, alleles, sl, people, target, truth) in SYN.items():
     exp = family_posterior(alleles, sl, people, target)
     got = R['families'][sid]
-    gotk = defaultdict(float)
-    for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    gotk = answered(locus, got)
     tg = tuple(sorted(truth[target]))
     check('E. 真の遺伝子型が候補から外れない', gotk.get(tg, 0) > 0 and not got['inconsistent'], f'{sid} {locus} 真 {tg} 本番 {dict(gotk)}')
     check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < EPS for k in set(gotk) | set(exp)),
@@ -1462,8 +1466,7 @@ for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.i
         check('E2. 羽色の家系: 真の遺伝子型から作った家系は、参照でも成り立つ', False, f'{fid} ／ {shown}')
         continue
     got = R['families'].get(fid) or {'candidates': {}, 'inconsistent': True}
-    gotk = defaultdict(float)
-    for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
+    gotk = answered(locus, got)
     if joint is not None and locus == 'dark' and not got['inconsistent']:
         # ダークとバイオレットの組の事後確率（読み方の組み合わせごとには独立なので、積を足し合わせる）
         pairs = defaultdict(float)

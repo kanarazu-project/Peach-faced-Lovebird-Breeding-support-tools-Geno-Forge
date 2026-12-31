@@ -367,7 +367,7 @@ JS
 // 血縁の乱数検査: 本当の家系を乱数で作り、その親子を、登録・編集・取り込み（名前で書いた祖先を含む）・削除・登録し直しの順番を混ぜて入れる。
 // 途中で、登録の組と家系図の組の近交係数を、ここで別に書いた血縁係数の計算と比べる。順番や入れ方で血縁が抜ければ落ちる。
 // 述べた親子は、1羽に1つの記録で持つ。本人の父母の欄は書いたとおりになり、ほかの鳥の欄からは、空いている親だけを入れる。だれの欄に書いた親子も、その鳥が登録の誰かの祖先であるかぎり、書いた鳥を消しても残る
-const { openBrowser, mulberry32 } = require(process.cwd() + '/scripts/facts.js');
+const { openBrowser, mulberry32, badSeeds } = require(process.cwd() + '/scripts/facts.js');
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 36;
 const scenario = async ([seed, STEPS]) => {
   let s = Math.imul(seed + 6, 2654435761) >>> 0;
@@ -445,8 +445,7 @@ const scenario = async ([seed, STEPS]) => {
   const browser = await openBrowser(), results = await Promise.all(seeds.map(async seed => { const page = await (await browser.newContext()).newPage();
     try { await page.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => typeof FamilyMap !== 'undefined'); return { seed, ...await page.evaluate(scenario, [seed, STEPS]) }; }
     catch (e) { return { seed, pairs: 0, related: 0, kinds: 4, log: [], errs: ['止まった: ' + e.message.slice(0, 300)] }; } }));
-  await browser.close(); const sum = k => results.reduce((n, r) => n + r[k], 0), bad = results.filter(r => r.errs.length);
-  bad.forEach(r => console.log(`NG   ui-fuzz: 血縁の種 ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.join(' → ')}`));
+  await browser.close(); const sum = k => results.reduce((n, r) => n + r[k], 0), bad = badSeeds('血縁の種', results, 0);
   const idle = !bad.length && (sum('related') < 40 || Math.max(...results.map(r => r.kinds)) < 4);   // 0% の組ばかり・操作が片寄った検査では、抜けても気付かない
   if (idle) console.log(`NG   ui-fuzz: 血縁の検査が空回りしている（近親の組 ${sum('related')}）`);
   if (!bad.length && !idle) console.log(`OK   ui-fuzz: 登録・編集・取り込み・削除の順番を混ぜた群れ ${seeds.length} 通りで、近交係数 ${sum('pairs')} 組（うち近親 ${sum('related')} 組）が別の計算と一致`);
@@ -456,7 +455,7 @@ JS
   cat > "$work/rec.js" <<'JS'
 // 記録の乱数検査: 2つの窓で、登録・編集・性別の直し・消す・家系図に置く・家系図の中で直す・家系図を保存して開く・控えの書き出しと取り込み・モードの往復・開き直しを混ぜ、
 // 1手ごとに、保存データの全部の欄を、ここで別に書いた台帳と比べる。触っていない記録が変わる・消える、古い中身が出る、作業中の家系図が無くなれば落ちる
-const { openBrowser, mulberry32 } = require(process.cwd() + '/scripts/facts.js');
+const { openBrowser, mulberry32, badSeeds } = require(process.cwd() + '/scripts/facts.js');
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 60;
 const PLACES = ['sire', 'dam', 'sire_sire', 'sire_dam', 'dam_sire', 'dam_dam'], FIELDS = ['name', 'code', 'sex', 'birthDate', 'lineage', 'notes', 'inbreedingGen', 'status', 'colour', 'sire', 'dam'];
 // 窓の中で使う道具。聞かれたことには、決めておいた答えを返す
@@ -614,8 +613,7 @@ const run = async (browser, seed) => {
 };
 (async () => {
   const browser = await openBrowser(), results = await Promise.all(seeds.map(seed => run(browser, seed).catch(e => ({ seed, errs: ['止まった: ' + e.stack.slice(0, 500)], log: [], checked: 0 }))));
-  await browser.close(); const bad = results.filter(r => r.errs.length);
-  bad.forEach(r => console.log(`NG   ui-fuzz: 記録の種 ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.slice(-14).join(' → ')}`));
+  await browser.close(); const bad = badSeeds('記録の種', results, 14);
   // 空回りしていないこと: 家系図を保存し、登録から消える個体があり、操作の種類が片寄っていない
   const sum = k => results.reduce((n, r) => n + (r[k] || 0), 0), kinds = new Set(results.flatMap(r => r.kinds || [])).size, idle = !bad.length && (sum('maps') < seeds.length || sum('moult') < seeds.length || kinds < 10);
   if (idle) console.log(`NG   ui-fuzz: 記録の検査が空回りしている（保存した家系図 ${sum('maps')}・消えた個体 ${sum('moult')}・操作 ${kinds} 種類）`);

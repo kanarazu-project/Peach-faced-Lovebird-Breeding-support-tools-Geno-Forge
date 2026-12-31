@@ -29,6 +29,25 @@ function inner(part, name, ...put) {
   if (put.length) part[name] = put[0];
   return typeof now === 'function' && !put.length ? now.bind(part) : now;
 }
+/** 画面の知らせ（トースト）を、出しながら window[name] に控える（呼び直すと、控えは空から） */
+function hearToasts(name) {
+  window[name] = []; const show = window.showToast; if (show.heardAs?.includes(name)) return;   // 二重に控えない
+  window.showToast = Object.assign((...a) => { window[name].push(a[0]); return show(...a); }, { heardAs: [...show.heardAs || [], name] });
+}
+/** 家系図の読み込みの窓で、この内容のファイルを選ぶ */
+function chooseFamilyFile(map) {
+  const files = new DataTransfer(); files.items.add(new File([JSON.stringify(map)], 'f.json')); document.getElementById('familyImportFile').files = files.files;
+}
+/** 記録に無い座位を、確かめた野生型として全部そろえた個体で、登録を作り直す: [名前, 性別, 変異の座位, ほかの欄] の一覧 */
+function registerFull(list) {
+  clearBirds();
+  list.forEach(([name, sex, g, more = {}]) => BirdDB.addBird({ name, sex, ...more, genotype: { ...Object.fromEntries(Object.keys(Facts.data.loci).map(l => [l, Facts.wildGenotype(l, sex)])), [Facts.data.recordUnknownLoci]: [], ...g } }));
+}
+/** 登録の個体を、家系図の位置に置いて描く: { 位置: 番号 } */
+function placeBirds(at) {
+  for (const [place, id] of Object.entries(at)) FamilyMap.data[place] = BirdDB.mapBird(BirdDB.getBird(id));
+  FamilyMap.renderUI();
+}
 /** 種の決まった乱数（0 以上 1 未満） */
 const mulberry32 = a => () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** 書体は外部のサーバーから読む。返事が来ないと、どのページも「開いた」にならないので、ここで答える（2026-12-29 の CI は、これと同じ形で5分待って落ちた） */
@@ -42,5 +61,26 @@ async function openBrowser(more = '') {
   browser.newPage = async o => (await browser.newContext(o)).newPage();
   return browser;
 }
-const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32};`;
-module.exports = { pinMessage, inner, mulberry32, openBrowser, facts: () => makeFacts(table()) };
+const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
+/** ブラウザの代わりの土台（node）で、家系図と画面の入口を除く画面の JS を読み込む。保存は、この土台の中だけ */
+function standIn(consts, root) {
+  const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; }, vm = require('vm');
+  const page = { ...consts, LANG: 'ja', location: { search: '', href: '' }, document: { readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
+    console: { log() {}, warn() {}, error() {} }, URLSearchParams, localStorage: mem(), sessionStorage: mem(), setTimeout, clearTimeout, addEventListener() {} };
+  page.window = page; vm.createContext(page);
+  for (const f of consts.PAGE_SCRIPTS.filter(f => !['family.js', 'app.js'].includes(f))) vm.runInContext(require('fs').readFileSync(`${root}/${f}`, 'utf8'), page);
+  return page;
+}
+/** 血縁の行列に1羽足す（最初の個体から順に。up は父母の番号 [父, 母]、始祖は null）: A[i][j] は2羽の血縁の強さ、A[i][i] - 1 は近交係数 */
+function kinRow(A, up) {
+  const i = A.length; A.push([]);
+  for (let j = 0; j < i; j++) A[i][j] = A[j][i] = up ? (A[j][up[0]] + A[j][up[1]]) / 2 : 0;
+  A[i][i] = 1 + (up ? A[up[0]][up[1]] / 2 : 0);
+}
+/** 乱数検査の落ちた種の知らせ（種ごとに、違いの最初の3つと、そこまでの操作の終わり）。落ちた数を返す */
+function badSeeds(name, results, last) {
+  const bad = results.filter(r => r.errs.length);
+  bad.forEach(r => console.log(`NG   ui-fuzz: ${name} ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.slice(-last).join(' → ')}`));
+  return bad;
+}
+module.exports = { pinMessage, inner, mulberry32, standIn, kinRow, badSeeds, openBrowser, facts: () => makeFacts(table()) };

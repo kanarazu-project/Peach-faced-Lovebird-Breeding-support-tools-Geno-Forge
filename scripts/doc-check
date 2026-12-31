@@ -80,18 +80,16 @@ def block(s,i):
             if dep==0: return s[i:j+1]
     return ''
 out=[]; n=0
+def fits(f,key,given):
+    have=set(re.findall(r"\{([a-z]\w*)\}",raw.get(key,''))); out.extend((f,key,k) for k in given if '{'+k+'}' not in raw.get(key,'')); out.extend((f,key,'足りない '+k) for k in have-set(given))
 for f in sorted(glob.glob('*.js'))+shared.product():
     s=open(f).read()
     for m in re.finditer(r"uiText\('(\w+)', (?=\{)",s):
         b=block(s,m.end()); keys=re.findall(r"(?:^\{|,)\s*(\w+)(?=\s*[:,}])",re.sub(r"\([^()]*\)","",re.sub(r"\([^()]*\)","",b))); n+=1
-        for k in keys:
-            if '{'+k+'}' not in raw.get(m.group(1),''): out.append((f,m.group(1),k))
-        for k in set(re.findall(r"\{([a-z]\w*)\}",raw.get(m.group(1),'')))-set(keys): out.append((f,m.group(1),'足りない '+k))
+        fits(f,m.group(1),keys)
     for m in re.finditer(r"strtr\(t(?:_pf)?\('(\w+)'\), (?=\[)",s):
         keys=re.findall(r"'\{(\w+)\}' =>",block(s,m.end())); n+=1
-        for k in keys:
-            if '{'+k+'}' not in raw.get(m.group(1),''): out.append((f,m.group(1),k))
-        for k in set(re.findall(r"\{([a-z]\w*)\}",raw.get(m.group(1),'')))-set(keys): out.append((f,m.group(1),'足りない '+k))
+        fits(f,m.group(1),keys)
     for m in re.finditer(r"(?:uiText\('(\w+)'\)|T\.(\w+))((?:\.replace\('\{\w+\}', [^\n]*)+)",s):
         key=m.group(1) or m.group(2); k0=re.findall(r"^\.replace\('\{(\w+)\}'",m.group(3)); n+=1
         for k in k0:
@@ -390,6 +388,11 @@ $hidden = AgapornisLoci::hiddenByIno();
 $words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
 preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);
 $check(count($hm[1]) > 0, "README に INO が隠す座位の数の記述が無い");
+// その座位の名前も、(1) の「隠される」文と一致する（README の英語の名前 = 鍵を英語の並びにしたもの）
+$names = fn(string $text): array => array_values(array_filter(array_keys(AgapornisLoci::LOCI), fn($l) => preg_match("/\\b" . (["fallow_pale" => "pale fallow", "fallow_bronze" => "bronze fallow", "pied_dom" => "dominant pied", "pied_rec" => "recessive pied", "orangeface" => "orange face"][$l] ?? strtr($l, "_", " ")) . "\\b/i", $text) === 1));
+$told = preg_match("/^\\*\\*Epistasis in this model\\.\\*\\* \\(1\\) Loci hidden by INO [^ ]+: (.*?)\\. (Parblue, .*?) stay visible on INO/m", $readme, $ep) ? [$names(preg_replace("/\\([^)]*\\)/", "", $ep[1])), $names($ep[2])] : [[], []];
+$check(!array_diff($told[0], $hidden) && !array_diff($hidden, $told[0]), "README の Epistasis in this model が挙げる、INO に隠される座位が正本と違う: " . implode(",", $told[0]) . "（実際は " . implode(",", $hidden) . "）");
+$check($told[1] && !array_intersect($told[1], AgapornisLoci::unreadInIno()), "README の Epistasis in this model が、INO でも見えると書いた座位に、隠されるか記述の無い座位がある: " . implode(",", $told[1]));
 foreach ($hm[1] as $w) $check($words[$w] === count($hidden), "README の INO が隠す座位の数 {$w}（実際は " . count($hidden) . "）");
 // 12. 数と分類の記述
 $sumLines = array_sum(array_map(fn($r) => is_file($r[1]) ? count(file($r[1])) : 0, $fileRows));

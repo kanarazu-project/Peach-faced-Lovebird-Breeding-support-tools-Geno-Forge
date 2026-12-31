@@ -36,7 +36,7 @@ const BreedingPlanner = {
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, kinNotes: PairJudge.kinshipNotes(answer, ids => namesOf(ids.map(n => byNumber.get(n)))),
-            away, unsexed, onlyRelated: answer.onlyRelated, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
+            away, unsexed, detour: answer.onlyRelated ? 'plan_only_related' : answer.onlyBarred ? 'plan_only_barred' : null, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
             analysis: { missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -261,7 +261,7 @@ async function drawPlan(mine) {
             });
             html += `</ul>`;
         }
-        if (multiGenPlan.onlyRelated) html += `<p id="planOnlyRelated">${MARKS.caution} ${escapeHtml(uiText('plan_only_related'))}</p>`;
+        if (multiGenPlan.detour) html += `<p id="planOnlyRelated">${MARKS.caution} ${escapeHtml(uiText(multiGenPlan.detour))}</p>`;
         if (analysis.combinationOnly) {
             html += `<p><strong>🔗 ${uiText('bp_combination_needed')}</strong></p>`;
         }

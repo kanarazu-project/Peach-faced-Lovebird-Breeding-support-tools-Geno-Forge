@@ -31,6 +31,11 @@ function serverSetup(): void {
     if (function_exists('header_remove')) header_remove('X-Powered-By');
 }
 
+/** 計算の途中の失敗を、サーバーの記録に書く（画面にも infer.php の答えにも出さない）。送られた記録の中身は書かない: 呼び出しの段（引数が付くことがある）は書かず、起きた場所だけを書く */
+function logFailure(string $what, Throwable $e): void {
+    error_log($what . ': ' . get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+}
+
 /** 計算と記録の読み書きをする部品の中身の印。更新の前に開いた画面が、新しい部品と食い違ったまま動き続けないように見比べる */
 function appBuild(): string {
     // 自分だけで完結したページは数えない（更新しても、開いてある画面とは食い違わない）

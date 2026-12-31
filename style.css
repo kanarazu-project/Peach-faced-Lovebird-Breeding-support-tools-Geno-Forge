@@ -488,7 +488,6 @@ body {
     color: var(--accent-cyan);
     border: 1px solid var(--border-active);
     padding: 0.35rem 0.7rem;
-    font-size: 0.75rem;
 }
 
 .btn.btn-ghost:hover {
@@ -519,7 +518,6 @@ button, .btn, .fmap-btn { font-family: inherit; }
 
 /* フォーム内のプライマリボタン - 全幅・適切なマージン */
 .card > .btn-primary,
-.card form > .btn-primary,
 form .btn-primary:last-child {
     width: 100%;
     margin-top: var(--space-lg);
@@ -967,11 +965,14 @@ footer {
     border-width: 3px;
 }
 
-.bird-card .card-header {
+.fmap-chart .card-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: .2rem;
+    width: 100%;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: var(--space-sm);
+    margin-bottom: .3rem;
     padding-bottom: var(--space-xs);
     border-bottom: 1px solid var(--border-subtle);
 }
@@ -1236,7 +1237,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
    ======================================== */
 #family .card { overflow: clip; }   /* hidden だと、中の sticky が効かない */
 .current-map-badge { margin: 0 auto 0 0; padding: .2rem 0; font-size: .85rem; font-weight: 500; color: var(--accent-turquoise); }
-.family-mode-toggle { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: 0; width: auto; }
+.family-mode-toggle { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; }
 .fmap-toolbar, .fmap-more-items, .fmap-children { display: flex; flex-wrap: wrap; gap: .6rem; }
 .fmap-toolbar .fmap-btn:hover { border-color: var(--accent-cyan); }
 #fmapBackToEdit { margin-top: .6rem; }
@@ -1263,7 +1264,6 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .fmap-ancestor-side summary { cursor: pointer; font-weight: 700; color: var(--text-bright); min-height: max(28px, var(--tap)); }
 .fmap-ancestor-side summary small { color: var(--blue4); font-weight: 400; margin-left: .6rem; }
 .fmap-chart .bird-card { min-width: 0; padding: .6rem; }
-.fmap-chart .bird-card .card-header { width: 100%; padding-top: 0; margin-bottom: .3rem; }
 .fmap-chart .bird-card .card-empty, .fmap-chart .bird-card .card-filled { padding: .2rem 0; }
 .fmap-chart .bird-card .pheno-color, .fmap-chart .bird-card .bird-name { overflow-wrap: anywhere; }
 .btn-add-child { border: 2px dashed var(--cyan4); color: var(--cyan5); background: var(--blue6); border-radius: var(--radius-sm); padding: .8rem 1.1rem; font-weight: 700; font-size: .95rem; min-height: 56px; cursor: pointer; }
@@ -1272,12 +1272,11 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .inference-panel .target-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; min-width: 0; }
 .target-label { color: var(--blue4); font-size: .85rem; }
 .target-name { color: var(--text-bright); font-size: 1rem; overflow-wrap: anywhere; }
-.inference-panel .btn-infer { min-height: 48px; width: auto; }
+.inference-panel .btn-infer { min-height: 48px; }
 #inferenceResult { scroll-margin-top: 1rem; }
 #feasibility-result, #pathfinder-result, #estimator-result { scroll-margin-top: 1rem; }
 #family :is(button, summary, select, [tabindex]) { scroll-margin-bottom: calc(var(--panel-height, 0px) + .5rem); }   /* キーボードで移った欄を、下に固定した帯の後ろに隠さない */
 .inference-panel button { scroll-margin-bottom: 0 !important; }
-.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }
 .fmap-chart .card-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; flex: 1 1 auto; }
 .fmap-chart .card-actions, .bird-list .sex-badge { flex: none; margin-left: auto; }
 .result-parents { margin: 0 0 .75rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -1302,7 +1301,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .locus-results { list-style: none; margin: .75rem 0; padding: 0; }
 .locus-results li { padding: .45rem .75rem; margin-bottom: .25rem; border-left: 3px solid var(--accent-turquoise, var(--teal-glow)); background: var(--bg-elevated); border-radius: var(--radius-xs); overflow-wrap: anywhere; }
 .fam-phase, .fam-record { margin: .75rem 0; }
-.fam-non-penetrance, .fam-pied-hidden { display: block; color: var(--text-secondary); font-size: .85rem; }
+.fam-excuse, .fam-pied-hidden { display: block; color: var(--text-secondary); font-size: .85rem; }
 
 .guide-item, .health-recommendations li, .advice, #pathfinder-result { overflow-wrap: anywhere; }
 .advice { margin-top: 1rem; padding: 1rem; background: var(--blue-15); border: 1px solid var(--blue-40); border-radius: var(--radius-sm); color: var(--blue17); }
@@ -1317,7 +1316,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 /* ── 画面の部品（以前は index.php の中にあった） ── */
 /* ロービジ対策：明るい文字色 */
 .guide-item p { font-size: 0.85rem; line-height: 1.5; color:var(--blue8) !important; }
-.guide-item strong { display: flex; align-items: center; gap: var(--space-sm); font-size: 1rem; font-weight: 700; margin-bottom: var(--space-sm); color:var(--text-bright) !important; }
+.guide-item strong { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm); color:var(--text-bright) !important; }
 .guide-item[aria-current] {background:var(--blue6);border-color:var(--cyan-glow);box-shadow:inset 0 4px 0 var(--cyan-glow)}
 
 /* グローバルモード切替（アプリ全体のヘッダー直下） */
@@ -1330,8 +1329,6 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .family-map-header {
     flex-direction: row;
     text-align: left;
-    padding-bottom: 0;
-    border-bottom: 0;
     display:flex;
     justify-content:space-between;
     align-items:center;
@@ -1426,7 +1423,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .bird-list .bird-actions .btn {padding:.45rem .55rem}
 
 .section-title { font-weight: 700; padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border-subtle); color:var(--accent-turquoise); margin:1rem 0 .5rem; font-size:.9rem; }
-.genotype-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
+.genotype-grid {grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
 
 /* 言語切り替え - 左上固定 */
 .lang-switch {
@@ -1471,7 +1468,7 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
 .custom-confirm-buttons {display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end}
 .custom-prompt-input {margin-bottom:1rem}
 .custom-select-modal {max-width:360px;display:flex;flex-direction:column;max-height:calc(100dvh - 2rem)}
-.custom-select-options {flex:0 1 auto;min-height:4rem;max-height:60vh;overflow-y:auto;margin-bottom:1rem}
+.custom-select-options {min-height:4rem;max-height:60vh;overflow-y:auto;margin-bottom:1rem}
 .custom-select-option {display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:var(--radius-sm);cursor:pointer;transition:all .2s;color:var(--text-primary)}
 .custom-confirm-message { color:var(--text-primary); margin-bottom:1.5rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
 .pedigree-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;margin-bottom:.4rem}
@@ -1606,7 +1603,7 @@ input[readonly] { opacity: .6; }
     .fmap-ancestors { grid-template-columns: 1fr; }
     .inference-panel { justify-content: space-between; padding: .55rem .7rem; }
     .inference-panel .target-info { flex: 1 1 7rem; }
-    .inference-panel .btn-infer { padding: .5rem .8rem; font-size: .95rem; flex: 0 1 auto; white-space: normal; }
+    .inference-panel .btn-infer { padding: .5rem .8rem; font-size: .95rem; white-space: normal; }
     .fmap-toolbar { gap: .45rem; }
     .fmap-toolbar .fmap-btn { padding: .5rem .6rem; font-size: .85rem; gap: .3rem; }
 }

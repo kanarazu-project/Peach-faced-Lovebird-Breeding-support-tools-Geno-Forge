@@ -36,28 +36,23 @@ foreach ($req['crosses'] ?? [] as $id => $input) {
         'names' => array_map(fn($p) => [$p['sex'], $p['colorKey'] . '|' . preg_replace('/ \(ALBS: .*\)$/', '', $p['name']['en']), $p['probability']], $r['phenotype'] ?? []),
     ];
 }
-// 既定の経路で一覧に載った遺伝子型と、省く基準（画面と同じ計算。省くかどうかの判定を照合するため）
+// 画面と CSV の羽色の表と、省く基準（省くかどうかの判定を照合するため）
 foreach ($req['cuts'] ?? [] as $id => $input) {
-    $r = $calc->calculateOffspring($input);
+    $r = $calc->calculateOffspring($input + ['offspring_records' => 1]);
     $out['cuts'][$id] = [
-        'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
         'threshold' => isset($r['omitted']) ? (new ReflectionClassConstant('GeneticsCalculator', 'LIST_THRESHOLD'))->getValue() : null,
         // 羽色の表: 画面と同じもの（記録の下書きつき）と、CSV と同じ全部のもの
         'colours' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
         'coloursOmitted' => $r['omitted']['phenotypeProbability'] ?? null,
         'coloursAll' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $calc->calculateOffspring($input + ['phenotype_only' => 1])['phenotype'] ?? []),
-        'omitted' => $r['omitted']['probability'] ?? null,
     ];
 }
-// 既定の経路（画面と同じ。no_filter を付けない）: 一覧の和と、省いた分の申告だけを返す
+// 画面と同じ計算: 羽色の表の和と、省いた分の申告だけを返す
 foreach ($req['defaults'] ?? [] as $id => $input) {
-    $r = $calc->calculateOffspring($input);
+    $r = $calc->calculateOffspring($input + ['offspring_records' => 1]);
     $out['defaults'][$id] = [
-        'genotypeSum' => array_sum(array_column($r['genotype'] ?? [], 'probability')),
         'phenotypeSum' => array_sum(array_column($r['phenotype'] ?? [], 'probability')),
-        'omitted' => $r['omitted']['probability'] ?? null,
         'coloursOmitted' => $r['omitted']['phenotypeProbability'] ?? null,
-        'rows' => count($r['genotype'] ?? []),
     ];
 }
 foreach ($req['gametes'] ?? [] as $id => $g) {

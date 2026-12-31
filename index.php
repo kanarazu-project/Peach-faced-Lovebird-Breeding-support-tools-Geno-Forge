@@ -44,7 +44,7 @@ register_shutdown_function(function () use ($lang) {
     if (!cutByLimit()) return;
     header('Content-Type: text/html; charset=utf-8'); header('X-Refused: calc_too_long');   // 画面の fetch は、理由の符号だけを読む
     if (function_exists('header_remove')) header_remove('Content-Disposition');
-    echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>' . PageData::MARKS['caution'] . ' ' . htmlspecialchars(t('calc_too_long')) . '</p><p><a href="index.php?lang=' . $lang . '">←</a></p>';
+    echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>' . PageData::MARKS['caution'] . ' ' . htmlspecialchars(t('calc_too_long')) . '</p><p><a href="index.php?lang=' . $lang . '">← ' . APP_ICON . ' ' . APP_NAME . '</a></p>';
 });
 // セキュリティ: langパラメータをホワイトリストで検証
 if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() が辞書の言語だけに絞った値
@@ -174,6 +174,11 @@ function calcErrors(?array $result, string $lang, string $who = ''): string {
     return calcNotice('calc-errors', 'refused', t('calc_err_title'), array_map(fn($e) => calcMessage($e, $lang, $who), $result['errors'] ?? []));
 }
 
+/** 1つだけ選ぶ欄の組。読み上げに、何を選ぶ組かの名前（$label）を必ず添える。$items は 値 => 札の HTML */
+function radios(string $label, string $name, array $items, ?string $on, string $attr = ''): string {
+    return '<div class="choices" role="radiogroup" aria-label="' . htmlspecialchars($label) . '">' . implode('', array_map(fn($value, $text) => '<label><input type="radio" name="' . $name . '" value="' . $value . '"' . ((string)$value === $on ? ' checked' : '') . " $attr> $text</label>", array_keys($items), $items)) . '</div>';
+}
+
 /** 羽色の欄と、選んだ羽色の眼の色の欄。$darkness があれば、濃さの欄も添える（配合・推定・家系図の入力が使う）。
  *  濃さで選べる値は、正本の濃さの言葉（ダークの遺伝子型ごと）と、羽色から決める「自動」 */
 function colourFields(string $prefix, string $colour, ?string $darkness): string {
@@ -182,9 +187,11 @@ function colourFields(string $prefix, string $colour, ?string $darkness): string
     $html = $group(t('base_color_observed'), '<select name="' . $name . '">' . ($darkness === null ? '<option value="">' . t('unknown') . '</option>' : unlisted(isset(AgapornisLoci::colours()[$colour]))) . colourOptions($colour) . '</select>')
         . $group(t('eye_color'), '<output data-eye-of="' . $name . '"></output>');
     if ($darkness === null) return $html;
-    $options = '';
-    foreach ([AgapornisLoci::UNSAID => 'dark_auto'] + array_map(fn($word) => 'dark_' . $word, array_combine(AgapornisLoci::darknessChoices(), AgapornisLoci::darknessChoices())) as $value => $label)
-        $options .= '<option value="' . $value . '"' . ($darkness === $value ? ' selected' : '') . '>' . t($label) . '</option>';
+    $words = array_combine(AgapornisLoci::darknessChoices(), AgapornisLoci::darknessChoices());
+    $told = AgapornisLoci::darknessOf(['darkness' => $darkness]); $chosen = $told === '' ? AgapornisLoci::UNSAID : $told;   // 書いていない濃さは「自動」、読めない言葉は「選択してください」
+    $options = unlisted($chosen !== null);
+    foreach ([AgapornisLoci::UNSAID => 'dark_auto'] + array_map(fn($word) => 'dark_' . $word, $words) as $value => $label)
+        $options .= '<option value="' . $value . '"' . ($chosen === $value ? ' selected' : '') . '>' . t($label) . '</option>';
     return $html . $group(locusName(AgapornisLoci::DARKNESS_LOCUS), '<select name="' . GeneticsCalculator::fieldOf($prefix, GeneticsCalculator::INPUT_LOOK['darkness']) . '" data-darkness-of="' . $name . '">' . $options . '</select>');
 }
 
@@ -216,7 +223,7 @@ try {
         $result = $stray ? ['errors' => $stray] : (new GenotypeEstimator())->estimate(...array_values(estimateInput()));
     }
 } catch (Throwable $e) {
-    error_log($action . ': ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+    logFailure($action, $e);
     http_response_code(500);
     $result = ['errors' => [['code' => 'failed']]];
 }
@@ -255,12 +262,12 @@ if ($action === 'calculate_csv') {
             implode(AgapornisLoci::JOINS['any'], array_column(offspringNotes($noted[$at] ?? $o, $lang), 1)) . (isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))   // 画面と同じ、見た目に出ない変異と、見分けのつかない色
         ]);
     }
+    // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
+    foreach (array_merge($result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '', '']);
     // 羽色が多すぎて省いたときは、省いた割合を最後の行に書く（黙って省かない）
     if (!empty($result['omitted'])) {
         $csvRow(['', t('csv_left_out'), '', $percent($result['omitted']['phenotypeProbability'] * 100), '', '', '', '']);
     }
-    // 画面と同じ前提と読み替えも書く（相が不明のとき、割合は並べ方の平均になる、など）
-    foreach (array_merge($result['notices'] ?? [], $result['assumptions'] ?? []) as $note) $csvRow(['', calcMessage($note, $lang), '', '', '', '', '', '']);
     fclose($output);
     exit;
 }
@@ -304,7 +311,7 @@ if ($action === 'calculate_csv') {
         </header>
         <!-- アプリ全体のモード切替（アカウント相当） -->
         <noscript><?= noticeBox('caution', htmlspecialchars(t('no_javascript')), '', 'role="alert"') ?></noscript>
-        <?= noticeBox('caution', htmlspecialchars(t('script_missing')), '<button type="button" class="btn btn-small btn-outline" onclick="location.reload()">↻</button>', 'id="scriptMissing" role="alert" hidden') ?>
+        <?= noticeBox('caution', htmlspecialchars(t('script_missing')), '<button type="button" class="btn btn-small btn-outline" onclick="location.reload()">🔄 ' . htmlspecialchars(t('btn_retry')) . '</button>', 'id="scriptMissing" role="alert" hidden') ?>
         <div id="storageBlocked" role="alert" hidden></div>
         <?php // 知らない計算の名前（書き誤り・途中で切れた URL）は、読み飛ばさずに言う ?>
         <?= $action === '' || isset(PageData::PAGE_OF[$action]) ? '' : calcErrors(['errors' => [['code' => 'unknown_action', 'value' => $action]]], $lang) ?>
@@ -477,10 +484,8 @@ if ($action === 'calculate_csv') {
                 <div id="pedigreeModal" class="modal">
                     <div class="modal-content modal-large">
                         <?= modalHead(t('pedigree_preview'), 'closePedigreeModal()') ?>
-                        <div class="choices">
-                            <?php foreach (PageData::certificateGenerations() as $i => $n): ?><label><input type="radio" name="pedigreeGen" value="<?= $n ?>"<?= $i ? '' : ' checked' ?>> <?= strtr(t('n_generations'), ['{n}' => $n]) ?></label>
-                            <?php endforeach; ?>
-                        </div>
+                        <?php $spans = PageData::certificateGenerations(); ?>
+                        <?= radios(t('pedigree_preview'), 'pedigreeGen', array_combine($spans, array_map(fn($n) => strtr(t('n_generations'), ['{n}' => $n]), $spans)), (string)$spans[0]) ?>
                         <div id="pedigreePreview"></div>
                         <div class="btn-group">
                             <button type="button" class="btn btn-primary" onclick="printPedigree()">🖨️ <?= t('print') ?></button>
@@ -720,11 +725,7 @@ if ($action === 'calculate_csv') {
                     <!-- 親の欄 -->
                     <div class="parent-block" role="group" aria-labelledby="<?= $parent ?>Heading">
                         <h3 id="<?= $parent ?>Heading"><?= AgapornisLoci::SEX_MARKS[$sex] ?> <?= t($parent) ?></h3>
-                        <div class="choices">
-                            <?php foreach ([[$modes['look'], t('tab_estimator_func')], [$modes['typed'], t('direct_genotype')], [$modes['record'], PageData::icon('birddb') . ' ' . t('from_db')]] as [$value, $label]): ?>
-                            <label><input type="radio" name="<?= GeneticsCalculator::fieldOf($p, GeneticsCalculator::PARENT_MODE) ?>" value="<?= $value ?>"<?= $mode === $value ? ' checked' : '' ?> onchange="toggleInputMode('<?= $p ?>')"> <?= $label ?></label>
-                            <?php endforeach; ?>
-                        </div>
+                        <?= radios(t($parent), GeneticsCalculator::fieldOf($p, GeneticsCalculator::PARENT_MODE), [$modes['look'] => t('tab_estimator_func'), $modes['typed'] => t('direct_genotype'), $modes['record'] => PageData::icon('birddb') . ' ' . t('from_db')], $mode, "onchange=\"toggleInputMode('$p')\"") ?>
                         <!-- DB選択 -->
                         <div id="<?= GeneticsCalculator::fieldOf($p, $modes['record']) ?>_inputs" class="input-panel" hidden>
                             <div class="form-group">
@@ -758,12 +759,9 @@ if ($action === 'calculate_csv') {
 
                         <!-- オス用 相(Phase)選択 - 複数伴性変異かつ相が不明な場合のみ表示 -->
                         <div id="fatherPhaseUI" hidden class="tile spaced">
-                            <div class="pair-title"><?= AgapornisLoci::SEX_MARKS['male'] ?> <?= t('phase_z') ?></div>
-                            <div class="choices">
-                                <?php foreach ([$fatherPhase['none'] => t('unknown')] + array_combine($fatherPhase['choices'], array_map(fn($c) => withNote(ucfirst($c), t("phase_{$c}_note")), $fatherPhase['choices'])) as $phaseValue => $phaseText): ?>
-                                <label><input type="radio" name="<?= $fatherPhase['field'] ?>" value="<?= $phaseValue ?>"> <?= htmlspecialchars($phaseText) ?></label>
-                                <?php endforeach; ?>
-                            </div>
+                            <?php $title = AgapornisLoci::SEX_MARKS['male'] . ' ' . t('phase_z'); ?>
+                            <div class="pair-title" aria-hidden="true"><?= $title ?></div>
+                            <?= radios($title, $fatherPhase['field'], array_map('htmlspecialchars', [$fatherPhase['none'] => t('unknown')] + array_combine($fatherPhase['choices'], array_map(fn($c) => withNote(ucfirst($c), t("phase_{$c}_note")), $fatherPhase['choices']))), null) ?>
                             <p class="hint-small"><?= PageData::MARKS['info'] ?> <?= t('phase_cinnamon_ino_note') ?></p>
                         </div>
                     </div>
@@ -783,7 +781,7 @@ if ($action === 'calculate_csv') {
                 ?>
                 <?= calcErrors($result, $lang) ?>
                 <?php if (empty($calcErrors) && ($result['omitted']['phenotypeProbability'] ?? 0) > 0): $om = $result['omitted']; ?>
-                <?= calcNotice('calc-omitted', 'caution', strtr(t('calc_omitted'), ['{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100)])) ?>
+                <?= calcNotice('calc-omitted', 'caution', strtr(t('calc_omitted'), ['{shown}' => GeneticsCalculator::displayPercent((1 - $om['phenotypeProbability']) * 100), '{omitted}' => GeneticsCalculator::displayPercent($om['phenotypeProbability'] * 100)]) . ($om['csvCut'] ? '' : ' ' . t('calc_omitted_csv'))) ?>
                 <?php endif; ?>
                 <?= $calcErrors ? '' : calcNotice('calc-assumptions', 'caution', t('calc_asm_title'), array_map(fn($w) => calcMessage($w, $lang), $calcNotes)) ?>
                 <?php if (empty($calcErrors)):

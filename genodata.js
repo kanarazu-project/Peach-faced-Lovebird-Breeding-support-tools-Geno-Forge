@@ -318,9 +318,12 @@ function focusKey(el) {
     return does ? `${at} ${el.localName}[onclick="${CSS.escape(does)}"]`.trim() : null;
 }
 
+/** フォーカスを当てられる所に居るか（隠れたタブ・たたんだ欄の中の部品には当てられない） */
+function canFocus(el) { return el.getClientRects().length > 0 && !el.closest('details:not([open]) > :not(summary)'); }
+
 function restoreFocus(opener, key) {
     // 隠れたタブに移ったボタン（推論結果の「編集」など）には戻せないので、いまの画面に当てる
-    const shown = el => el && el.getClientRects().length && el, el = shown(opener) || shown(key && document.querySelector(key)) || openTab();
+    const shown = el => el && canFocus(el) && el, el = shown(opener) || shown(key && document.querySelector(key)) || openTab();
     if (!el) return;
     if (el.matches('.tab-content')) el.tabIndex = -1;
     el.focus({ preventScroll: true });
@@ -354,7 +357,7 @@ function openModal(modal) {
 function linkLabels(root) {
     root.querySelectorAll('.form-group').forEach(group => {
         const label = group.querySelector('label');
-        const field = group.querySelector('select, textarea, input:not([type="hidden"])');
+        const field = group.querySelector('select, textarea, output, input:not([type="hidden"])');
         if (!label || !field || label.control) return;
         if (!field.id) field.id = 'field_' + crypto.getRandomValues(new Uint32Array(1))[0];
         label.htmlFor = field.id;
@@ -375,6 +378,14 @@ function lockInputs(form) {
     const focused = document.activeElement, fields = [...form.querySelectorAll(':is(input, select, textarea):enabled')];
     fields.forEach(el => { el.disabled = true; });
     return () => { fields.forEach(el => { el.disabled = false; }); if (form.contains(focused) && document.activeElement === document.body) focused.focus({ preventScroll: true }); };
+}
+
+/** 入力の画面（screen。閉じる側が release を呼ぶ）の欄とボタンを止めて、答え（job）を待つ。済んだら解く（待つ間に閉じたら、閉じた側が解いている） */
+async function holdForm(screen, form, button, job) {
+    const unlock = lockInputs(form);
+    if (button) button.disabled = true;
+    screen.release = () => { screen.release = null; if (button) button.disabled = false; unlock(); };
+    try { return await job(); } finally { screen.release?.(); }
 }
 
 /** 「破棄しますか」などの確認が出ていれば、答えるまで待つ（聞いている間に、裏で保存しない） */

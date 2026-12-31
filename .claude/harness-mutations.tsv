@@ -145,7 +145,7 @@ hm-ui-parent-nest	C25	bash scripts/browser-test --index	index.php	              
 hm-ui-infer-bar	C25	bash scripts/browser-test --index	style.css	.inference-panel { position: sticky;	.inference-panel { position: static;	推論実行が見える
 hm-ui-toast-cover	C25	bash scripts/browser-test --index	style.css	bottom: calc(var(--panel-height, 0px) + .5rem);   /* 家系図の画面の下	bottom: 1rem;   /* 家系図の画面の下	通知が推論実行に重ならない
 hm-ui-target-name	C25	bash scripts/browser-test --index	family.js	const label = target ? escapeHtml(this._getPositionLabelDetailed(target)) : fact	const label = fact	推定対象の名前
-hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	document.querySelector(`.fmap-ancestor-side[data-side="${side}"]`)?.open ?? (	(	祖先の開け閉めを保つ
+hm-ui-ancestor-fold	C25	bash scripts/browser-test --index	family.js	foldOpen(`.fmap-ancestor-side[data-side="${side}"]`, 	foldOpen('.no-such', 	祖先の開け閉めを保つ
 hm-ui-field-names	C25	bash scripts/browser-test --index	genodata.js	        label.htmlFor = field.id;\n		読み上げの名前が無い
 hm-ui-work-lost	C25	bash scripts/browser-test --flow '家系図の作業'	family.js	if (!this._restoreWork() && this._demoMode && this.isDataEmpty()	if (this._demoMode && this.isDataEmpty()	再読み込みで家系図が消える
 hm-ui-ime-enter	C25	bash scripts/browser-test --flow '家系図の作業'	genodata.js	if (e.key === 'Enter' && !e.isComposing)	if (e.key === 'Enter')	日本語の変換を確定する Enter
@@ -189,7 +189,7 @@ hm-ui-lang-carry	C25	bash scripts/browser-test --flow '計算の画面'	app.js	i
 hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css	    --accent-cyan: var(--cyan-glow);		定義の無い色の名前
 hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	    if (el) restoreFocus(el, key);	    el;	フォーカスが落ちる
 hm-redraw-focus	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	    if (at) restoreFocus(document.querySelector(at) || document.getElementById(spare));	    at;	描き直すと、フォーカスが落ちる
-hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.css	.fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }	.fmap-chart .card-actions { margin-right: -60px; }	はみ出す
+hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.css	.fmap-chart .card-header {	.fmap-chart .card-actions { margin-right: -60px; }\n.no-such {	はみ出す
 hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	birds.js	${more}${button}`);	${more}`);	登録へ進めない
 hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['gene' => $this->geneOf($gene)],\n                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_prev_gen_carrier',	                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_prev_gen_carrier',	gene
 hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	birds.js	return BirdDB.phenotypeLabel(bird) || NONE.unknown;	return bird.phenotype || NONE.unknown;	前の言語の羽色名が残る
@@ -223,7 +223,7 @@ hm-js-calc-back	C13	bash scripts/rule-lint	planner.js	    /** 計画を立てら
 hm-ui-pair-after-close	C25	bash scripts/browser-test --flow '待つ間に'	family.js	closed = () => opened !== this._input || this.readOnly;	closed = () => GenoData.childIndex(position) !== null && opened !== this._input;	捨てた母が、あとから家系図に入る
 hm-ui-form-after-close	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (screen !== birdForm) return;   // 待つ間に画面を閉じた・別の個体を開いた		保存の確認が、あとから出る
 hm-ui-form-names	C25	bash scripts/browser-test --flow '相の推定'	birds.js	...this.sent(bird), inbreedingGen	...this.sent(bird), name: bird.name, inbreedingGen	相の推定
-hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (button) button.disabled = true;		もう一度押せる
+hm-ui-form-twice	C25	bash scripts/browser-test --flow '相の推定'	genodata.js	if (button) button.disabled = true;		もう一度押せる
 hm-ui-records-private	C25	bash scripts/browser-test --flow '相の推定'	birds.js	({ do: 'import', bird: this._asWritten(bird) })	({ do: 'import', bird })	記録の読み・取り込み・家系図の入力で、名前
 hm-ui-genotype-private	C25	bash scripts/browser-test --flow '相の推定'	family.js	bird: BirdDB.sent({ ...bird, sex: (prev || bird).sex }),	bird: { ...bird, sex: (prev || bird).sex },	記録の読み・取り込み・家系図の入力で、名前
 hm-ui-form-unreachable	C25	bash scripts/browser-test --flow '相の推定'	app.js	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { showToast(askFailure(e), 'error'); return; }	if (!view) try { await whileAsking(BirdDB.views([bird])); } catch (e) { return; }	つながらないとき、編集画面が
@@ -292,7 +292,7 @@ hm-stamp-content	C25	bash scripts/browser-test --flow '取り込みと、記録'
 hm-stamp-quiet	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	was.updatedAt === b.updatedAt && !same)) b.updatedAt = same && was.updatedAt || at;	was.updatedAt === b.updatedAt)) b.updatedAt = at;	中身の変わらない保存で、更新日時が変わる
 hm-maps-broken	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	        this._keepBroken(key, raw);\n        this._emit	        this._emit	残さずに上書きする
 hm-demo-inbreeding	C25	bash scripts/browser-test --flow '取り込みと、記録'	birds.js	notes: `Demo G${generation}${note}`,	inbreedingGen: 2, notes: `Demo G${generation}${note}`,	血統と合わない近親の世代数がある
-hm-csv-darkness	C25	bash scripts/php-test	genetics.php	unset($this->observed['darkness']);\n        [$dark	unset($this->observed['darkness']); return;\n        [$dark	外から届いた濃さは、ダークの遺伝子型になる
+hm-csv-darkness	C25	bash scripts/php-test	genetics.php	if ($dark !== null) $this->genotype = GeneticsCalculator::withLocus(	if (false) $this->genotype = GeneticsCalculator::withLocus(	外から届いた濃さは、ダークの遺伝子型になる
 hm-dark-undeclared	C25	bash scripts/php-test	genetics.php	$silent ? [] : ['darkness' => 1]);	[]);	a darkness statement that says otherwise is not read
 hm-eye-undefined	C25	bash scripts/php-test	genetics.php	            'eye' => $generated['eye'],	            'eye' => self::genotypeData()['colorName']['eyeDefault'],	定義に無い組み合わせの赤目
 hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	'en' => [	'en' => [ 'cancel' => 'Cancel',	同じ項目が2つの辞書にある
@@ -311,7 +311,7 @@ hm-definition-eye	C25	bash scripts/php-test	genetics.php	EYE_DEFAULT = 'black';	
 hm-class-loop	C13	bash scripts/php-test	genetics.php	    public const MAX_OFFSPRING = 30;	    public const MAX_OFFSPRING = GeneticsCalculator::PARENT_MODES === [] ? 0 : 30;	輪になっているクラス: .*AgapornisLoci
 hm-escape-copy	C25	bash scripts/ssot-doors	pedigree.js	const PedigreeGenerator = {	const PedigreeGenerator = {\n    esc: s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'),	\[escape\]
 hm-escape-quote	C25	bash scripts/js-check	genodata.js	/[&<>"']/g	/[&<>"]/g	escapeHtml が
-hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    error_log('infer: '	    strval('infer: '	計算の途中の失敗の扱いが違う.*理由が無い
+hm-infer-silent	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	    logFailure('infer', $e);	    strval('infer');	計算の途中の失敗の扱いが違う.*理由が無い
 hm-infer-leak	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	infer.php	'error' => 'internal error'	'error' => $e->getMessage()	計算の途中の失敗の扱いが違う.*secret-detail
 hm-infer-open	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	header('Content-Type: application/json; charset=utf-8');	header('Content-Type: application/json; charset=utf-8'); header('Access-Control-Allow-Origin: *');	ほかのサイトの画面が、計算の答えを読める
 hm-infer-any-type	C25	bash scripts/browser-test --flow 'このアプリの画面からだけ'	infer.php	if (!preg_match('~^application/json	if (false && !preg_match('~^application/json	ほかのサイトからの問い合わせを、断らずに計算する
@@ -414,7 +414,7 @@ hm-plan-stop	C25	bash scripts/browser-test --flow '計画の最後の組'	planne
 hm-plan-later	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	const genLabel = gen.later ?	const genLabel = false ?	最終世代と呼ぶ
 hm-plan-unknown	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	notes: unsure ? [unsure] : [],	notes: [],	計画が注意なしで勧める
 hm-plan-best-unrecorded	C25	bash scripts/browser-test --flow '計画の最後の組'	genetics.php	&& $checked['unsure'] === null;	&& ($checked['unsure'] === null || PairEvaluator::kinUnsure($checked) !== null);	血縁の記録が無い組を「最適」
-hm-plan-only-related	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	if (multiGenPlan.onlyRelated) html	if (false) html	間に1世代をはさむ計画だと言わない
+hm-plan-only-related	C25	bash scripts/browser-test --flow '計画の最後の組'	planner.js	if (multiGenPlan.detour) html	if (false) html	間に1世代をはさむ計画だと言わない
 hm-import-ignored	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	birds.js	[...new Set(notes.map(n => n.kind))].map(	[...new Set(notes.map(n => n.kind))].filter(k => k !== 'ignored').map(	書き誤りを、黙って捨てる
 hm-import-columns	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	app.js	if (result.ignoredColumns?.length) notes.push(	if (false) notes.push(	CSV の読まない列
 hm-import-clash	C25	bash scripts/browser-test --flow '取り込みで使わなかった'	birds.js	if (answers[i].clash) notes.push(this.noteOf(bird, 'clashing'));		羽色と遺伝子型の食い違いを言わない
@@ -444,7 +444,7 @@ hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	if
 hm-phase-ask-failed	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	form.requestSubmit(); }, e => { if (current()) showToast(askFailure(e), 'error'); });	form.requestSubmit(); }, () => {});	相を聞けないのに
 hm-phase-stale	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	v !== null && v !== (PAGE_QUERY	v !== null && k !== 'db_genotype' && v !== (PAGE_QUERY	前の結果に古い印が付かない
 hm-kin-young-record	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	                if (!child) return;\n	                if (!child || (below && ix.isBird(child.id))) return;\n	孫の記録だけが知る父母
-hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	if (!bird.whole) told.push({ kept: this._fill(ix, newBird, gone, lost), lost }); 		控えの親と近親世代数が捨てられる
+hm-relink-lost	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	const kept = whole ? [] : this._fill(ix, bird, gone, lost, counted);	const kept = [];	控えの親と近親世代数が捨てられる
 hm-import-up	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	if (up.length && await	if (false && await	手書きの祖先が、登録済みと同じ名前でも聞かない
 hm-import-many	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	app.js	filter(list => list.length > 1).forEach(list => notes.push(	filter(list => false).forEach(list => notes.push(	つながなかったことを言わない
 hm-same-name-sexes	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	GenoData.sexMark(GenoData.sexAt(at || 'sire')) + nameKey(id)	nameKey(id)	同じ名前を、同じ1羽と数える
@@ -501,7 +501,7 @@ hm-gone-ghost	C18	bash scripts/browser-test --flow '名前で書いた祖先の�
 hm-write-claims	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	if (!said && real && (mine || seen)) { child[side] = null; at[i][k] = null; }	if (!said && real) { child[side] = null; at[i][k] = null; }	控えにだけ名前のある祖先を登録すると、血縁が切れる
 hm-write-conflict	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	if (heard.some(c => c.next !== next) || (!mine && other)) {	if (false) {	食い違う2つの記録の片方を、黙って選ぶ
 hm-blank-join	C18	bash scripts/js-check	birds.js	this._join(ix, from, next);	ix.drop(from);	きょうだいのつながりが切れる
-hm-tidy-merge	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	data.kin.splice(data.kin.indexOf(k), 1); const lost = [], bird = ix.get(k.id); tell(bird, this._fill(ix, bird, k, lost, counted.has(k.id)), lost); });	data.kin.splice(data.kin.indexOf(k), 1); });	聞かずに付けるか、消す
+hm-tidy-merge	C18	bash scripts/browser-test --flow '名前で書いた祖先の先'	birds.js	const bird = ix.get(k.id), { kept, lost } = this._revive(ix, k, bird, { counted: counted.has(k.id) }); tell(bird, kept, lost); });	data.kin.splice(data.kin.indexOf(k), 1); });	聞かずに付けるか、消す
 hm-write-rename	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (seen && real.written && !apart && typed	if (false && typed	祖先の名前を直すと、その先の祖先か、ほかの子孫とのつながりが切れる
 hm-write-apart	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	    const apart = shared.length > 0 && !await	    const apart = shared.length > 0 && await	その先の祖先か、ほかの子孫とのつながりが切れる
 hm-write-clash	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	if (clash.length && !await	if (false && !await	同じ祖先の食い違う親を、聞かずに捨てる
@@ -524,7 +524,7 @@ hm-map-own	C23	bash scripts/browser-test --flow '家系図は登録の写しを�
 hm-map-own-reload	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	family.js	try { kept = JSON.parse(Disk.read('session', this.WORK_KEY) || '{}'); }	try { kept = Object.fromEntries(Object.entries(this._lastWorks()).map(([m, w]) => [m, JSON.stringify(w)])); }	別の窓の家系図に入れ替わる
 hm-map-noref	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	family.js	this._recordFor(b, p) || b.unread ? this._ref(b) : b	this._recordFor(b, p) ? this._ref(b) : b	引けない番号
 hm-parent-name	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	app.js	                    birdForm.names[parent] = { name, code };\n		名前の無い親になる
-hm-relink-sex	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	birds.js	 if (gone.sex !== newBird.sex) this._swapMovedParents(ix, newBird.id);		合わない欄に残る
+hm-relink-sex	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	birds.js	        if (gone.sex !== bird.sex) this._swapMovedParents(ix, bird.id);		合わない欄に残る
 hm-rec-field	C23	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	inbreedingGen: 0, notes: '' },	inbreedingGen: 0, notes: '', copied: 1 },	記録の種 [0-9]+: .*保存してよい欄の一覧に無い
 hm-rec-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	kinds < 10)	kinds < 1000)	記録の検査が空回りしている
 hm-relink-whole	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	app.js	birdData.whole = true;		画面で直した値が、消した記録の値に戻る
@@ -669,7 +669,7 @@ hm-map-unused-field	C23	bash scripts/browser-test --flow '取り込みの知ら�
 hm-only-here	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	if ((mine.wrote === now && !this._onlyHere(mode)) ||	if ((mine.wrote === now) ||	書けなかった家系図の書き直しを忘れる
 hm-aside-self	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	if (key !== this.WORK_KEY || !this.onlyHere()) return;	return;	元の窓の作りかけが消える
 hm-blocked-redraw	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	FamilyMap.storageChanged(e.key); drawBlocked();	FamilyMap.storageChanged(e.key);	waitForSelector
-hm-conflict-all	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	possible: found.every(x => x.possible)	possible: found[0].possible	最初の1つだけで決める
+hm-conflict-all	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	possible: found.every(x => x.excuses.length)	possible: found[0].excuses.length	最初の1つだけで決める
 hm-import-closed	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	            if (closed() || !await this._mayReplace() || closed()) return;	            if (!await this._mayReplace()) return;	読み込みの窓を閉じても、読み込みが続く
 hm-wait-input	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	openPedigree = null; FamilyMap.closeInputModal(); }	openPedigree = null; }	家系図の入力の窓が開く
 hm-url-colour	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	genetics.php	$in[$k] = AgapornisLoci::colorKeyFromName($v);	$in[$k] = $v;	旧称の URL
@@ -724,6 +724,6 @@ hm-import-code	C23	bash scripts/js-check	birds.js	file.get(b.id).code ||= added[
 hm-import-cut	C23	bash scripts/js-check	birds.js	if (up && !up.blank && !seen.has(up.id)) cut.push({ k, side, up }); 		血統欄より先の祖先が、知らせなしに切れる
 hm-print-stuck	C16	bash scripts/browser-test --flow '印刷に残る字と、同じ役の部品の見た目'	style.css	    .inference-panel { position: static; }   /*	    /*	画面へ貼り付いた物が残る
 hm-map-same-side	C23	bash scripts/browser-test --flow '図の同じ1羽・自動配置・使わない欄'	family.js	.sort((p, q) => !!map[q].editedHere?.length - !!map[p].editedHere?.length)		どちらの側で直したかで
-hm-shift-joint-groups	C13	bash scripts/ssot-shift	genetics.php	self::LOOKALIKE_LOCI), fn($g) => $g !== null);	self::LOOKALIKE_LOCI), fn($g) => $g === null);	紛れる2座位を同じ組に入れた表で、計算を始めてしまう
+hm-shift-joint-groups	C13	bash scripts/ssot-shift	genetics.php	[self::class, 'groupOf'], self::LOOKALIKE_LOCI);	[self::class, 'wildGenotype'], [self::DARKNESS_LOCUS, 'cinnamon']);	紛れる2座位を同じ組に入れた表で、計算を始めてしまう
 hm-shift-two-sexed	C13	bash scripts/ssot-shift	genetics.php	[self::class, 'isSexLinkedGroup'])) !== 1) throw	[self::class, 'isSexLinkedGroup'])) < 1) throw	伴性の組を2つにした表で、計算を始めてしまう
 hm-ui-fuzz-shared-junk	H14	bash scripts/ui-fuzz	scripts/ui-fuzz	copy.deepcopy(rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind]))	rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind])	手持ちの値（JUNK・VALUES）まで変わる

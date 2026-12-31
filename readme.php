@@ -29,7 +29,10 @@ function rtList(string $key): array {
 <?= iconTag() ?>
 <title>README - <?= rt('title') ?></title>
 <style>
-<?php preg_match('/:root ?\{[^}]*\}/', (string)file_get_contents(__DIR__ . '/style.css'), $m); echo $m[0] ?? ''; /* 色の正本は style.css */ ?>
+<?php // 色と、画面にも同じ部品のある書式（いまの言語の札・印刷の白い紙に黒い字）の正本は style.css
+$css = (string)file_get_contents(__DIR__ . '/style.css');
+$rule = fn(string $of): string => preg_match('/^ *' . $of . ' ?\{[^}]*\}/m', $css, $m) ? trim($m[0]) . "\n" : '';
+echo $rule(':root'), $rule('\.lang-switch a\[aria-current\]'), '@media print { ', $rule('body, body \*'), "}\n"; ?>
 body{background:var(--bg-void);color:var(--text-secondary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
 h1{color:var(--accent-turquoise);border-bottom:1px solid var(--border-color);padding-bottom:.5rem}
 h2{color:var(--cyan-glow);margin-top:2.5rem;border-left:3px solid var(--cyan-glow);padding-left:.75rem}
@@ -38,11 +41,10 @@ a{color:var(--cyan-glow);text-decoration:none}
 a:hover{text-decoration:underline}
 code{background:var(--blue11);padding:.15rem .4rem;border-radius:var(--radius-xs);font-family:var(--font-mono);font-size:.9em;color:var(--gray5)}
 pre{background:var(--blue11);padding:1rem;border-radius:var(--radius-sm);overflow-x:auto;border-left:3px solid var(--accent-turquoise)}
-pre code{padding:0;background:none}
+pre code,table code{padding:0;background:none}
 table{width:100%;border-collapse:collapse;margin:1rem 0}
 th,td{border:1px solid var(--border-color);padding:.5rem .75rem;text-align:left}
 th{background:var(--blue11);color:var(--accent-turquoise)}
-table code{padding:0;background:none}
 @media(max-width:600px){body{padding:1rem}th,td{padding:.4rem;font-size:.85rem;overflow-wrap:anywhere}}
 tr:nth-child(even){background:var(--bg-glass-light)}
 ul,ol{padding-left:1.5rem}
@@ -52,7 +54,6 @@ hr{border:none;border-top:1px solid var(--border-color);margin:2rem 0}
 .lang-switch{display:flex;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap}
 .lang-switch a{padding:.4rem .8rem;border-radius:var(--radius-sm);background:var(--blue11);color:var(--gray4);font-size:.8rem}
 .lang-switch a:hover{background:var(--border-color);color:var(--accent-turquoise);text-decoration:none}
-.lang-switch a[aria-current]{background:var(--gradient-neon);color:var(--black)}
 </style>
 </head>
 <body>
