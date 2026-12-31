@@ -171,22 +171,22 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 29,962 lines)
+### File List (19 files, 30,132 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 8,714 | Genetics calculation engine (SSOT) |
+| genetics.php | 8,734 | Genetics calculation engine (SSOT) |
 | style.css | 1,652 | All styles |
-| debug_test.php | 7,052 | Test suite |
+| debug_test.php | 7,189 | Test suite |
 | index.php | 963 | Main UI + JS constant injection |
-| birds.js | 2,658 | Bird register, import / export, demo birds |
+| birds.js | 2,667 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |
 | page_data.php | 183 | Constants handed to the page scripts (facts, dictionary, version) |
-| planner.js | 345 | Breeding plan: asks the server and words the answer |
+| planner.js | 344 | Breeding plan: asks the server and words the answer |
 | readme_lang.php | 1,768 | README i18n (11 languages) |
-| family.js | 1,453 | Family tree |
+| family.js | 1,459 | Family tree |
 | lang_guardian.php | 790 | Health check i18n (11 languages) |
-| app.js | 1,490 | Main application logic |
+| app.js | 1,489 | Main application logic |
 | pedigree.js | 311 | Pedigree chart rendering |
 | guardian.js | 120 | Asks the server about a pair and words the answer |
 | readme.php | 325 | README page |
@@ -211,7 +211,7 @@ BreedingPlan::make()                      // Breeding plan from the registered b
 
 ---
 
-## 🧬 Supported Loci (14)
+## 🧬 Supported Loci
 
 | Locus | Type | Name on the screens | Other names |
 |-------|------|-----------|----------------------|
@@ -241,7 +241,7 @@ BreedingPlan::make()                      // Breeding plan from the registered b
 
 ---
 
-## 🧬 Linkage Genetics (v7.0)
+## 🧬 Linkage Genetics
 
 Implements recombination rates for Z-chromosome linkage and autosomal linkage.
 
@@ -333,7 +333,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 - `dark_or_violet`: colour input of a green-series colour with one dark factor; the bird may instead be a single-factor violet green, so both readings are averaged with equal weight (see *Dark green that may be violet* below).
 - `eumelanin_combination`: colour input of a colour that combines two or more eumelanin mutations (see *Combinations of eumelanin mutations* below).
 - `double_crossover`: a cock heterozygous at all three Z loci. The result then depends on the share of double crossovers, which is 0% by the three published rates but has never been counted directly.
-- `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele. (Before, the choice was not read and an unknown phase was calculated as cis.)
+- `phase_unknown`: two or more linked loci are heterozygous and the phase (cis / trans) was not given. Every arrangement gets the same weight. Example, cinnamon + ino split cock × green hen, cinnamon-ino daughters: cis 48.5%, trans 1.5%, unknown 25% (the mean). The cis/trans choice of the form (`f_z_phase`; also `f_a1_phase` / `m_a1_phase` for dark–parblue) is used when exactly two loci are heterozygous and each has a wild allele; the calculator page shows the choice only for such a father (`GeneticsCalculator::cisTransOpen()`). (Before, the choice was not read and an unknown phase was calculated as cis.)
 
 - `phase_estimated`: the phase is not fixed, but the record holds probabilities estimated from the parents and offspring; the arrangements are averaged with them.
 - `dominant_single_factor`: colour input of a mutation whose one-factor and two-factor birds look the same (dominant pied, `Pi+` / `PiPi`). The colour is calculated as one factor; a two-factor bird would give only chicks showing the mutation.
@@ -364,7 +364,7 @@ P(target genotype | observations) ∝ Σ over all genotype assignments of the fa
 
 The pedigree is a tree, so the sum is computed by passing weights up and down it (`upWeight` / `downWeight`); `scripts/ref-check` recomputes it by brute-force enumeration.
 
-**Observations** (`observation()`): a recorded genotype; the dark factor (below); the colour, as the phenotype form of each locus (expressed or not). In INO birds the loci INO hides (dark, dominant and recessive pied, dilute, both fallows, edged; see *Epistasis* below) are not judged; the others (parblue, orange face, pale headed, opaline, cinnamon, …) are read from the colour like in any bird. Violet: a colour that shows it is an observation; a parblue-series colour without violet in its name means `vv`; so does a plain green look (green series, no dark factor in the colour name, no darkness stated; `AgapornisLoci::looksPlainGreen()`), because a bird that carries violet looks dark green (below); a dark-green-looking bird keeps two readings (one dark factor, or one violet factor) until its darkness is stated, and stated as one dark factor it means `vv`; olive, a green-series bird whose stated darkness differs from its colour name, and INO birds say nothing about violet. A missing or unknown colour constrains nothing.
+**Observations** (`observation()`): a recorded genotype; the dark factor (below); the colour, as the phenotype form of each locus (expressed or not). In INO birds the loci INO hides (listed under *Epistasis* below) are not judged; the others are read from the colour like in any bird. Violet: a colour that shows it is an observation; a parblue-series colour without violet in its name means `vv`; so does a plain green look (green series, no dark factor in the colour name, no darkness stated; `AgapornisLoci::looksPlainGreen()`), because a bird that carries violet looks dark green (below); a dark-green-looking bird keeps two readings (one dark factor, or one violet factor) until its darkness is stated, and stated as one dark factor it means `vv`; olive, a green-series bird whose stated darkness differs from its colour name, and INO birds say nothing about violet. A missing or unknown colour constrains nothing.
 
 **Blank positions and unknown sex.** A position left blank between recorded birds (e.g. a grandparent whose parents are recorded) is a bird with no observation: its genotypes are summed over, so the birds beyond it still count, and full siblings count even when both parents are blank. A target chick of unknown sex is computed as a cock and as a hen with equal weight at the sex-linked loci (the candidates list both, e.g. lutino `inoino` 50% / `inoW` 50% from two lutino parents whose opaline and cinnamon are recorded as `++` / `+W`; when they are not recorded, the cock may hide them, a normal-looking hen is then less likely, and the split becomes 69.2% / 30.8%); siblings of unknown sex are counted the same way. For a bird of unknown sex, a recorded genotype at a sex-linked locus tells the sex by its number of alleles: one allele (`inoW`, `+W`) is a hen, two (`+ino`, `inoino`, `++`) is a cock; the other reading gets weight 0 and no input warning. (Until 19 December 2026 the reading that did not fit dropped the record instead: a chick of unknown sex recorded `inoW` came out 66.7% cock, and `opop` was read as a cock or a hen, half each.) The sex of such a bird is one across loci, and every chick of the brood comes from the same two parents: for each pair of parental genotypes at the three sex-linked loci the estimator multiplies, chick by chick, the average over the two sexes of the likelihoods at all three loci, and adds the products up. The result is exact for any number of chicks of unknown sex. (Until 28 December 2026 the other chicks were taken half and half, and the evidence of the parents was counted locus by locus: two lutino chicks of unknown sex and unknown parents came out slightly off, and the "depends on the assumed frequencies" mark was missing for some.) The rewriting of a hen's two-allele notation (`inoino` → `inoW`) applies only to birds recorded as hens. **Contradictions anywhere in the pedigree.** With no offspring entered, the sire's side and the dam's side are not connected; a locus is reported as contradictory when the records on either side cannot all be true (e.g. a wild-type cock × a recessive pied hen with a recessive pied son), even if the target is on the other side, because which record is wrong is not known. (Before, only contradictions connected to the target were reported.) (Before December 2026, a blank position cut the pedigree there, siblings were ignored when both parents were blank, and a target of unknown sex got the founder prior, ignoring its parents.)
 
@@ -436,7 +436,7 @@ The number of generations of the plan the Pathfinder shows (the length of `scena
 
 It is the length of this plan, not a search over every possible route. (Before December 2026 it was computed by a separate formula, `1 + ceil(log2 n) + fixation`, that assumed each mutation is first crossed to a wild-type bird; it disagreed with the plan for 269 of the 380 colours defined then, e.g. pure white 3 against the plan's 2.)
 
-A plan for a visible dominant colour starts from birds the reader can recognise (violet aqua: one generation, a violet bird × an aqua). A plan whose last step pairs siblings says so and states the 25% inbreeding coefficient; a target that needs two different alleles at one locus says that the two parents must carry one each.
+A plan for a visible dominant colour starts from birds the reader can recognise (for violet aqua, a violet bird × an aqua). A plan whose last step pairs siblings says so and states the 25% inbreeding coefficient; a target that needs two different alleles at one locus says that the two parents must carry one each.
 
 **Two dark factors.** The source advises against pairing two double dark factor birds (looser plumage; it says the mutation cannot be said to produce weaker young) and recommends single × single to produce them (*Lovebirds Compendium* p.277). The plan for a double dark target (olive, …) shows single factor × single factor (dark green × dark green) and a warning. Before, it labelled both birds with the target colour ("olive × olive") and added a second step that cannot produce the target. The full record of the collation of the source is `docs/audit-compendium.md`.
 
@@ -513,7 +513,7 @@ Before this, the match compared notation strings, so offspring carrying `+aq`, `
 ### ALBS show classes and AOC
 
 `AgapornisLoci::ALBS_PEACHFACED_CLASSES` holds the ALBS 2016 Show Classifications for peachfaced (Sections 5–13, class names verbatim).
-- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. This applies to 186 of the 396 colours. The English screens show it after the usual name (`displayName()`). `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
+- **ALBS name.** A colour has an ALBS name (`albs`) only if ALBS has a class for it. The English screens show it after the usual name (`displayName()`). `AgapornisLoci::albsClass()` returns the class. A depth (Medium/Dark) belongs to the "Medium and Dark …" class or the "… - All" class.
 - **AOC colours.** The other 210 colours are AOC (Any Other Color) and have `albs` = null. For a combination without a colour definition (a name built by `generateColorName()`), `resolveColor()` returns `albs` = null: the app attaches no ALBS name to it. That does not mean AOC: ALBS does have a class for some of them (e.g. several single-factor violet, orangefaced and yellowfaced combinations). The defined AOC colours:
   - every colour with recessive pied, dilute, pale fallow, bronze fallow or pale headed (ALBS has no peachfaced class for these);
   - most turquoise/seagreen combinations (e.g. pied Australian cinnamon whitefaced par-blue);
@@ -582,7 +582,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 230 (PHP 216 + JS 14) |
+| Total Tests | 233 (PHP 219 + JS 14) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 
@@ -632,7 +632,7 @@ It also checks: the default calculation path (the one the page uses) loses no pr
 
 *Unknown loci read from the recorded colour.* 400 random birds (120 with `--quick`) of either sex; about 250 of them have a defined colour, spread over about 70 colours (green is one of them). The reference builds each bird without hidden splits from its own mode table: for every locus, the genotype with the fewest mutant alleles among those with the same look (`ref_look`), with violet and dark drawn like any other locus. The production code is asked only for the colour key of that genotype. The bird is then given as a database record with random loci marked unknown (their stored values are random and must not be used), split alleles added on some entered recessive loci (they do not change the colour), and the colour key as its recorded colour. The reference expects the unknown loci to be the split-free genotype and the entered loci to be as recorded, and compares the whole offspring distribution of a cross with a random mate. Before, these cases used green only, so a calculation that filled unknown loci with wild type instead of reading the colour would have passed.
 
-Two looks cannot be read back into one genotype, and the reference states both from the source itself. (1) A bird showing SL ino does not show dark, dominant pied, recessive pied, dilute, the two fallows or edged (`REF_HIDDEN_BY_INO`, pp.388–389, 620): 80 extra INO birds (30 with `--quick`) get random true values at these loci; when one is marked unknown, the reference expects it calculated as wild type and the assumption named (`ino_dark_unknown` for dark, `ino_hidden` for the others), and when it is entered, the entered value used and no such note. (2) In the green series without INO, single violet looks practically the same as single dark, and double violet like single dark with single violet (`REF_LOOKALIKES`, pp.554–555): 80 extra dark-green birds (30 with `--quick`; half of them also single violet), half of which are really the other reading, are recorded under the look's colour name with dark and violet both unknown, or only one of them unknown. The reference keeps the readings that agree with the recorded dark and violet and averages the offspring of the remaining readings with equal weight; it expects the assumption `dark_or_violet` exactly when two readings remain. In addition, every violet combination (green series and each parblue type × dark 0–2 × single and double violet, 24 birds) must have a colour name, and the calculation from that name must match the reference. Blue-series violet (for example violet aqua) has its own colour names and is read back as single violet.
+Two looks cannot be read back into one genotype, and the reference states both from the source itself. (1) A bird showing SL ino does not show the loci INO hides (`REF_HIDDEN_BY_INO`, pp.388–389, 620): 80 extra INO birds (30 with `--quick`) get random true values at these loci; when one is marked unknown, the reference expects it calculated as wild type and the assumption named (`ino_dark_unknown` for dark, `ino_hidden` for the others), and when it is entered, the entered value used and no such note. (2) In the green series without INO, single violet looks practically the same as single dark, and double violet like single dark with single violet (`REF_LOOKALIKES`, pp.554–555): 80 extra dark-green birds (30 with `--quick`; half of them also single violet), half of which are really the other reading, are recorded under the look's colour name with dark and violet both unknown, or only one of them unknown. The reference keeps the readings that agree with the recorded dark and violet and averages the offspring of the remaining readings with equal weight; it expects the assumption `dark_or_violet` exactly when two readings remain. In addition, every violet combination (green series and each parblue type × dark 0–2 × single and double violet, 24 birds) must have a colour name, and the calculation from that name must match the reference. Blue-series violet (for example violet aqua) has its own colour names and is read back as single violet.
 
 *Reading the genotype from the look (`GenotypeEstimator`).* Every bird of the colour cases above (and, for single dark birds, again with the darkness field set to `sf`) is given to the estimator by its colour name. The reference builds, per locus, the set of genotypes with the same look from its own inheritance table (`ref_look`), with three rules taken from the source: INO hides the loci of `REF_HIDDEN_BY_INO`, the look-alike pairs of dark and violet (`REF_LOOKALIKES`), and combinations of eumelanin mutations cannot be told apart (`REF_EUMELANIN`, p.266; cinnamon with the ino locus is the recognisable exception, p.267). The step `sure` must mean exactly one candidate, the one shown; `narrowed` must mean exactly the two candidates shown. `unknown` is accepted whenever the reference has two or more candidates. Where the reference finds one candidate but the estimator says `unknown` (more careful than the source requires), this is counted and printed; it is an error except for violet in the green-series colours the estimator leaves open (olive, and a single dark factor stated in the darkness field); a plain green look is `vv`, `sure`, in both. Before December 2026 opaline, cinnamon and pale headed on INO birds were counted here too; dominant pied on INO birds was counted only because the reference did not yet hide it (p.620).
 

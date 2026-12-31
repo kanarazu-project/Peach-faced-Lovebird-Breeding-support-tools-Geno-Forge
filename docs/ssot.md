@@ -13,16 +13,17 @@ JS は `page_data.php` が渡した定数を表として引くだけにし、PHP
 ```
 genetics.php（正本）
   AgapornisLoci        LOCI / colours()（COLOUR_SERIES・COLOR_NAME_PARTS・COLOUR_COMBINATIONS から作る）/ ALBS_PEACHFACED_CLASSES（albsClass）/ genotypeOptions() /
-                       LINKAGE_GROUPS / RECOMBINATION_RATES / independentLoci() / lociHiddenByIno() /
+                       LINKAGE_GROUPS / RECOMBINATION_RATES / independentLoci() / hiddenByIno() / lociHiddenByIno() /
                        splitGenotype() / wildAllele() / resolveDarkGenotype() / phenotypeConflicts() /
-                       canonicalGenotypes() / canonicalGenotype() / wildGenotype() / genotypeData()
+                       canonicalGenotypes() / canonicalGenotype() / wildGenotype() / genotypeData() /
+                       INHERITANCE（遺伝の型 AR・AD・AID → 優性・不完全優性）/ worldWord()（国際名と記号）
   GametesGenerator     配偶子と組換え、子の鍵の形
-  GeneticsCalculator   子の確率・座位ごとの交配表（crossTable()）・連鎖する組の交配表（linkedCrossTable()）。繁殖計画が引く
+  GeneticsCalculator   計算の画面で相を選べる組（cisTransOpen()）・子の確率・座位ごとの交配表（crossTable()）・連鎖する組の交配表（linkedCrossTable()）。繁殖計画が引く
   FamilyEstimatorV3    家系推定
   FamilyLines          記録から、誰の親が誰かを決める（近交係数も相の推定も、ここで同じ親をたどる。座位の値の候補も、親子の記録からここで絞る。血統の輪で試す回数には上限があり、超えたら3羽ずつの絞り込みの答えのまま返す。ありうる値は落とさない）
   KinPhases            親子の記録から相を求める（使うたび。記録には書かない）
   GenotypeEstimator    表現型からの推定・確信度・pedigreeData()
-  PathFinder           目標までの経路・その手順の世代数
+  PathFinder           目標までの経路・その手順の世代数・系統の助言（LINEAGE_ADVICE。計画の答えの advice も）
   PairEvaluator / BreedingPlan  近交係数・交配の可否・健康の規則／繁殖計画
   BirdForm / BirdRecord         登録の記録と相・家系図の入力／保存した記録の読み・取り込み
   Api                  infer.php が受ける問いと答えの形
@@ -162,7 +163,7 @@ JS にも他の PHP にも書かない。結果は infer.php（Api）に答え�
 | ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があり、捕まえたあとに誤りも検査の中身（php-test は試験の本文と共通の関数、ref-check は全体）も変わっていないことを確かめる。誤りを足した・中身や印や名指しや検査を変えたら、`--pending` が足りない分だけを当てて記録を書く。多ければ作業ブランチの CI で20台を走らせ、ログを `--take` で取り込む。記録は手で書かない） | genetics.php の写しに誤りを151種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（ハプロタイプにだけ書いた記録と、座位の欄に書いた記録の名前が同じか）、genodata.js の引き方、組の評価（PairEvaluator: 近交係数は教科書の値と血縁行列、可否、健康の規則）、繁殖計画（BreedingPlan の確率・組の順・足りない座位を calculateOffspring と手持ちの記録に照合し、planner.js が画面の計画にしたものを見る）。検査の間 PHP を1つ動かし、infer.php と同じ計算を1件ずつ聞く |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（件数は README）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと全言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
-| 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。CI の `fresh-seeds.yml` が、新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモ 72 羽の記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
+| 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。CI の `fresh-seeds.yml` が、新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモの記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
 | 回帰テスト | `scripts/php-test`（debug_test.php） | 計算・推定の挙動 |
 | アプリの名前と版 | `version.php` の `APP_NAME`・`APP_VERSION` | 画面の題名・血統書・アプリ内 README はここから引く。README.md の題名との一致は `scripts/doc-check` が確かめる。保存先の名前 `genoforge_…` は、公開後に変えない（保存済みの記録が読めなくなる）。公開先の URL はサーバーの場所で、名前とは別。保存した記録の形に版の番号は無い（形を変えたら、旧い形は読まない） |
 | 文書の数字 | `scripts/doc-check` | README のファイル行数・色と座位の数・ALBS 区分と AOC の数・PHP テスト数・コード規模が、コードと一致するか。アプリ内 README の辞書（readme_lang.php）は英語版が正本で、全言語が英語版と同じ項目を持つか（欠け・余り・空の値・HTML タグの違いなし）、readme.php が引く項目と英語版の項目が一致するか。画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本で、源ごと・統合後のどちらでも全言語が英語版と同じ項目を持つか、差し込み記号 {…} と HTML タグが英語版と同じか、コードが引く項目と計算が返す符号の項目（calc_…）が英語版にあるか、言語の切り替えが辞書の全言語を扱うか。世代の上限の文言の数字が genetics.php の HEALTH_RULES と同じか。商用利用の扱いが「要相談」で統一されているか。CLAUDE.md の検証入口の一覧と README の agent-check の説明が、scripts/agent-check が呼ぶ検査とちょうど同じか。訂正の記録（docs/harness-corrections.md）の各行が 5 列で、日付の形が正しく、昇格先が空でないか |
@@ -188,7 +189,7 @@ JS にも他の PHP にも書かない。結果は infer.php（Api）に答え�
 | PathFinder の型 | 変異を1つずつ足す鎖だけを比べる。並行系統・戻し交配は比べない。伴性の変異1つの計画は2世代（発現オス × 任意のメスなら1世代で発現メスが出る） | 範囲を画面と README に明記。型そのものの見直しは未着手 |
 | 独立検算が共有する仮定 | 組換え率の値（本番も検算も出典の同じ頁の値を使う）、dark–parblue の率が雌雄で同じ、等頻度の事前分布、優性パイドの1因子と2因子が同じ見た目 | 一致しても確かめたことにならない。一次資料での確認が要る |
 | 二重組換えの割合 | 出典（Lovebirds Compendium p.231）の3つの値（3%・30%・33%）から 0% に決まる。直接数えた実測ではなく、33% が足し算（地図距離）なら真の値は不明。OGVZW の FAQ（2023）の「opaline–cinnamon +/- 40%」（種もデータも無し）とは合わない | 3点交雑の実測が見つかれば置き換える |
-| INO が隠す座位 | `AgapornisLoci::hiddenByIno()` = ダーク（p.389）・ドミナントパイド（p.620）・レセッシブパイド・ダイリュート・ペールファロー・ブロンズファロー・エッジド（p.388 と p.266 からの推論。利用者の判断、2026-12-07）。見えるのはパーブルー・オレンジフェイス・ペールヘッド・オパーリン・シナモン。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）で、隠していない。docs/evidence.md 2d 節 | バイオレットの見え方が確かめられたら足す |
+| INO が隠す座位 | `AgapornisLoci::hiddenByIno()`。一覧と典拠は README.md の Epistasis（推論で足した座位は利用者の判断、2026-12-07）。INO × バイオレットは AGASSCOM に「見えない」との記述（水準 C。Compendium に直接の記述なし）で、隠していない。docs/evidence.md 2d 節 | バイオレットの見え方が確かめられたら足す |
 | グリーン系のバイオレット | 出典（Compendium pp.551–555）で確認: 野生型のグリーンとは違って見えるが、ダーク1因子のグリーンとほとんど同じに見える。色の署名で別の色にする。逆推定は、「ただのグリーン」の見た目なら vv（バイオレットを持てばダークグリーンの見た目になるため。`AgapornisLoci::looksPlainGreen`、2026-12-20）、ダークグリーンに見える色は、濃さの申告が無ければ2通り、ダーク1因子と申告してあれば1通り（ダークグリーンなら vv、バイオレットダークグリーンなら Vv）、オリーブ・色名のダークと違う濃さの申告・INO では結論しない | 解決（残りは上の「判断待ち」） |
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 

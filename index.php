@@ -518,7 +518,7 @@ if ($action === 'calculate_csv') {
                 <div class="card">
                     <?= tabHead('planner', htmlspecialchars(t('tab_planner_desc'))) ?>
                     <?= targetField('plannerTarget') ?>
-                    <button type="button" class="btn btn-primary" onclick="runPlanner()">🔍 <?= t('btn_plan') ?></button>
+                    <button type="button" class="btn btn-primary" onclick="runPlanner()"><?= PageData::icon('planner') ?> <?= t('btn_plan') ?></button>
                 </div>
                 <div id="plannerResult" aria-live="polite" class="output-panel" hidden></div>
                 <div id="plannerEmpty" class="output-panel">
@@ -689,7 +689,7 @@ if ($action === 'calculate_csv') {
                         <?php // 2世代以上の計画で表示（兄弟婚防止の重要性） ?>
                         <?php if(!empty($scenario['lineage_advice_key'])): ?>
                         <div class="advice">
-                            <?= htmlspecialchars(t_pf($scenario['lineage_advice_key'])) ?>
+                            💡 <?= htmlspecialchars(t_pf($scenario['lineage_advice_key'])) ?>
                         </div>
                         <?php endif; ?>
 

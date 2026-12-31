@@ -5,6 +5,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   php-test: php が無い"; exit 1; }
 # メモリの上限: CLI の PHP には既定で上限が無く、計算が暴走すると（刈り込みを壊した変異など）機械ごと止まる。ふだんの最大は約 90MB。ブラウザで開く debug_test.php は PHP の標準の 128MB で動く必要があり、browser-test が確かめる
 # --count: 試験の件数だけを出す（README の数の照合に doc-check が使う）。試験を走らせる口は、ここだけ
+# --first: 1件でも落ちたら、その場で不合格を出して終わる（機械的に作った誤りを何百個も当てる auto-mutation が使う。全部通るときの答えは、ふだんと同じ）
 exec env COUNT="${1:-}" php -d memory_limit=512M -r '
 $_GET["run_tests"] = 1;
 // テストの実行中に出た PHP の警告・注意は不合格にする（本番の計算が警告を出していても、テストの合否だけでは見えない）。@ で抑えたものは数えない
@@ -14,17 +15,30 @@ set_error_handler(function ($no, $msg, $file, $line) use (&$phpWarnings) {
     $phpWarnings[] = basename($file) . ":{$line}: {$msg}";
     return true;
 });
+$report = function () use (&$testCategories, &$phpWarnings) {
+    foreach (($testCategories ?? []) as $cat => $d) {
+        foreach ($d["tests"] as $t) {
+            if (!$t["passed"]) echo "NG   php-test: [$cat] {$t["name"]}: {$t["message"]}\n";
+        }
+    }
+    foreach (array_slice(array_unique($phpWarnings), 0, 10) as $w) echo "NG   php-test: PHP の警告: {$w}\n";
+};
+if (getenv("COUNT") === "--first" && function_exists("pcntl_async_signals")) {
+    pcntl_async_signals(true);
+    pcntl_signal(SIGALRM, function () use (&$failedTests, &$phpWarnings, $report) {
+        if (empty($failedTests) && !$phpWarnings) { pcntl_alarm(1); return; }
+        while (ob_get_level()) ob_end_clean();
+        $report(); echo "NG   php-test: 落ちた試験があるので、残りを走らせずに終えた（--first）\n"; exit(1);
+    });
+    pcntl_alarm(1);
+}
 ob_start(); include "debug_test.php"; ob_end_clean();
+if (function_exists("pcntl_alarm")) pcntl_alarm(0);
 restore_error_handler();
 if (getenv("COUNT") === "--count") { echo (int)($totalTests ?? 0); exit; }
-foreach (($testCategories ?? []) as $cat => $d) {
-    foreach ($d["tests"] as $t) {
-        if (!$t["passed"]) echo "NG   php-test: [$cat] {$t["name"]}: {$t["message"]}\n";
-    }
-}
+$report();
 // テストが1件も走らなければ不合格（debug_test.php が壊れてテストを作らなくなっても「0/0 passed」で通っていた）
 if (empty($totalTests)) { echo "NG   php-test: テストが1件も走らなかった（debug_test.php がテストを作っていない）\n"; exit(1); }
-foreach (array_slice(array_unique($phpWarnings), 0, 10) as $w) echo "NG   php-test: PHP の警告: {$w}\n";
 $bad = $failedTests || $phpWarnings;
 echo ($bad ? "NG" : "OK") . "   php-test: {$passedTests}/{$totalTests} passed" . ($phpWarnings ? "、PHP の警告 " . count($phpWarnings) . " 件" : "") . "\n";
 exit($bad ? 1 : 0);

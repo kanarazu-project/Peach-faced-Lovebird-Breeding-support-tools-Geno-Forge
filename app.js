@@ -504,11 +504,10 @@ function updateParentSelectors() {
 }
 
 /** 記録に書く親 {id, name, code}。登録に無い親は、いまの記録にある名前を残す */
-function parentRef(id, side) {
+function parentRef(id) {
     if (!id) return null;
-    const kept = birdForm.bird ? BirdDB.getBird(birdForm.bird)?.[side] : null;
     // 開いている間に別の窓で消された親は、開いたときの名前で書く（以前は、内部の番号が確認の文に出て、名前の無い親として残った）
-    const { name = '', code = '' } = BirdDB.getBird(id) || (kept?.id === id ? kept : null) || BirdDB.keptRef(id) || birdForm.names[id] || {};
+    const { name = '', code = '' } = BirdDB.known(id) || birdForm.names[id] || {};
     return { id, name, code };
 }
 
@@ -553,7 +552,7 @@ async function saveBird(event) {
     }
 
     // 書いた祖先が、登録済みの子の記録にある親と違う: 記録のほうを使うので、黙って捨てずに言う
-    const unused = tried.unused.filter(x => x.kept), clash = tried.unused.filter(x => !x.kept), nameOf = id => { const bird = BirdDB.getBird(id) || BirdDB.keptRef(id); return bird ? birdTag(bird) : id; };
+    const unused = tried.unused.filter(x => x.kept), clash = tried.unused.filter(x => !x.kept), nameOf = id => { const bird = BirdDB.known(id); return bird ? birdTag(bird) : id; };
     if (unused.length && !await customConfirm(uiText('ancestor_recorded', { items: unused.map(x => labelled(BirdDB.positionName(x.field), `${nameOf(x.id)} → ${nameOf(x.kept)}`)).join('\n') }))) { goToPedigreeField(unused[0].field); return; }
     // 同じ祖先を2か所に書いて、その親が違う: どちらが正しいか分からないので、どちらも使わない
     if (clash.length && !await customConfirm(uiText('ancestor_clash', { items: clash.map(x => labelled(BirdDB.positionName(x.field), x.name)).join('\n') }))) { goToPedigreeField(clash[0].field); return; }
@@ -566,8 +565,8 @@ async function saveBird(event) {
         ...typed,
         fromParents: [...screen.derived].filter(l => formGenotype()[l]),
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
-        sire: parentRef(sireId, 'sire'),
-        dam: parentRef(damId, 'dam'),
+        sire: parentRef(sireId),
+        dam: parentRef(damId),
         pedigree: entered, shown, apart   // 書いたまま渡す（下見で付けた番号を渡すと、それを書いた文字と読んでしまう）
     };
 

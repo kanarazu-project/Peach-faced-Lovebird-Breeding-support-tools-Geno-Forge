@@ -21,15 +21,15 @@ foreach (AgapornisLoci::colours() as $color => $def) {
         }
     }
 }
-echo json_encode(["constants" => pageConstants(), "birds" => $birds]);
+echo json_encode(["constants" => pageConstants(), "birds" => $birds, "scripts" => array_values(array_intersect(pageScripts(), ["genodata.js", "pedigree.js"]))]);
 ' > "$tmp" || { echo "NG   pedigree-check: PHP 側の出力に失敗"; exit 1; }
-exec node - "$tmp" "$root/pedigree.js" "$root/genodata.js" <<'JS'
+exec node - "$tmp" <<'JS'
 const fs = require('fs'), vm = require('vm'), { inner, pinMessage } = require(process.cwd() + '/scripts/facts.js');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const ctx = { ...d.constants, location: { search: '' }, document: {}, console: { warn() {}, log() {} }, URLSearchParams,
               BirdDB: { knownView: bird => bird.view } };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(process.argv[4], 'utf8') + fs.readFileSync(process.argv[3], 'utf8') + '\nthis.PG = PedigreeGenerator;', ctx);
+vm.runInContext(d.scripts.map(f => fs.readFileSync(f, 'utf8')).join('') + '\nthis.PG = PedigreeGenerator;', ctx);
 let bad = 0, total = 0;
 for (const [bird, view, expect] of d.birds) {
   const { baseColor, darkness } = bird.observed, rows = inner(ctx.PG, '_calculateLocusConfidences')({ ...bird, view });

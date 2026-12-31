@@ -91,7 +91,7 @@ agent-propagates-failure	require	scripts/agent-check	^  \[ "\$bad" -eq 0 \] \|\|
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$	終わりの exit "$rc" を戻す
 ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 ci-full-history	require	.github/workflows/verify.yml	^ +fetch-depth: 0\b	fetch-depth: 0 に戻す（ssot-structure が、台帳がこれまでのどの版よりも増えていないことを確かめるには、全部の履歴が要る）
-ci-auto-mutation-timeout	require	.github/workflows/auto-mutation.yml	^\s+timeout-minutes: (2[4-9]\d|[3-9]\d\d)\b	timeout-minutes を 240 以上に戻す（遅い機械では 120 分で切れた）
+ci-auto-mutation-timeout	require	.github/workflows/auto-mutation.yml	^\s+timeout-minutes: 35\d\b	timeout-minutes を 350 に戻す（遅い機械では 240 分で切れた。1つのジョブの上限は 360 分）
 ci-fresh-seeds-timeout	require	.github/workflows/fresh-seeds.yml	(?s)timeout-minutes: (4[5-9]|[5-9]\d|\d{3}).*timeout-minutes: (4[5-9]|[5-9]\d|\d{3})	2つの timeout-minutes を 45 以上に戻す
 scripts-php-memory	forbid	scripts/*	^(?!\s*#)(?!.*memory_limit=).*\bphp\b[^|;]* -S "	php に -d memory_limit=128M を付ける（上限の緩い機械でだけ通る、重い処理を見つける）
 php-test-one-door	forbid	scripts/*	\["run_tests"\] = 1;(?!\n// テストの実行中に出た)	scripts/php-test を呼ぶ（件数だけなら --count）。試験を別の起動で走らせない
@@ -167,7 +167,7 @@ html-display-none	forbid	index.php	display: ?none	見せない欄は hidden と�
 js-toast-time	forbid	*.js	setTimeout\([^\n]*\.remove\(\), \d	消える時間を数で書かない。getAnimations() の終わりを待つ
 css-font-name	forbid	style.css	font-family:(?! ?(?:var\(--font-|inherit))	書体は :root の --font-title・--font-mono・--font-body を使う
 css-font-weight	forbid	style.css	font-weight: ?[689]00	読み込む太さ（index.php の書体の URL）だけを使う
-check-private-name	forbid	scripts/* !scripts/ssot-doors !scripts/ssot-structure !scripts/ssot-literal-check !scripts/shared.py	\b(?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)(?:\??\._|\[['\"`]|\?\.\[)|typeof (?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)\??\.	部品の内側は inner(部品, '_名前')（scripts/facts.js）で触る。名前が変わったときに、黙って通らないため
+check-private-name	forbid	scripts/* !scripts/ssot-doors !scripts/ssot-structure !scripts/ssot-literal-check !scripts/shared.py	\b(?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)(?:\??\._|\[['\"`]|\?\.\[)|typeof (?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)\??\.|(?<![\w.$])(?:[A-Z]|(?:\w+\.)?\$[A-Z]|\w+\.[A-Z])\??\._[a-z]	部品の内側は inner(部品, '_名前')（scripts/facts.js）で触る。名前が変わったときに、黙って通らないため
 check-server-start	forbid	scripts/* !scripts/php-server.sh	\bphp\b[^\n|;]* -S |--server\b|'-S'	PHP のサーバーは scripts/php-server.sh の serve で起動する
 check-shared-tool	forbid	scripts/* !scripts/facts.js	route\([^)\n]*fonts\\?\.[^)\n]*(?:fulfill|abort)|6D2B79F5	書体の遮断・乱数は scripts/facts.js の noFonts・mulberry32 を使う
 parent-record-js	forbid	*.js	db_(?:id|genotype|baseColor)\b	登録から選んだ親の欄は PARENT_RECORD（genetics.php）から引く
@@ -201,7 +201,7 @@ changed-class	forbid	docs/core-contract.md docs/harness-method.md CLAUDE.md READ
 ui-dots	forbid	*.js	uiText\([^\n]*\) ?\+ ?'(?:\.\.\.|…)	点は辞書の文に入っている。uiText の答えをそのまま出す
 family-one-name	forbid	{dictionaries}	Familienkarte|carte familiale|mappa famil|mapa familiar|familiekaart	家系図の呼び名は1つ（辞書の family_map）。文の中では {ui:family_map} で差し込む
 ref-one-width	forbid	scripts/ref-check	<=? ?(?:0?\.0\d*|1e-\d+)\b	確率を比べる幅は EPS だけを使う
-ino-hides-all	forbid	docs/*.md README.md genetics_summary.txt scripts/ref-check readme_lang.php	INO が隠すのは、?ダーク(?:だけ|。|）)|INO hides only	INO が隠す座位の一覧は AgapornisLoci::lociInoCanHide（独立検算は REF_HIDDEN_BY_INO）。1つだけを言わない
+ino-hides-all	forbid	docs/*.md README.md genetics_summary.txt scripts/ref-check readme_lang.php	INO が隠すのは、?ダーク(?:だけ|。|）)|INO hides only	INO が隠す座位の一覧は AgapornisLoci::hiddenByIno（独立検算は REF_HIDDEN_BY_INO）。1つだけを言わない
 table-note-numbers	forbid	.claude/*.tsv	^#[^\n]*(?: /\d+\b|1〜\d)	注釈に組の数や範囲を書かず、読む道具の名前を書く（数を変えたとき、注釈だけが古くなる）
 rate-by-loci	forbid	*.php scripts/doc-check	RECOMBINATION_RATES\[	AgapornisLoci::rate(座位, 座位) を呼ぶ（鍵の書き方を知るのは ratePairs() だけ）
 view-less-parts	forbid	birds.js guardian.js	\bdocument\b	登録と組の評価は画面を知らない。文や答えを返し、描く側（app.js・family.js・planner.js）が画面に置く

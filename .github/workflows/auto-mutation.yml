@@ -18,7 +18,7 @@ permissions:
 jobs:
   all:
     runs-on: ubuntu-24.04
-    timeout-minutes: 240   # 遅い機械では 120 分で切れた（2026-12-29、20 台のうち 2 台）
+    timeout-minutes: 350   # 遅い機械では 240 分でも切れた（2026-12-31、20 台のうち 9 台）。1つのジョブの上限は 360 分
     strategy:
       fail-fast: false
       matrix:

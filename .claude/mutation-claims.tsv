@@ -120,7 +120,7 @@ C21	php-test: Coverage gaps found by generated mutants: what counts as phase evi
 C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	2座位の同時推定で、創始個体の事前分布を座位ごとの積にしない（割る）
 C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	子のいない家系図で、対象と反対側の矛盾を確かめない
 C21	php-test: Coverage gaps found by the full sweep of generated mutants: joint founder prior, contradiction on the other side, gamete products, display boundaries, injected tables	配偶子の組み合わせの確率を引く（符号が反転する）
-C21	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	「不明」のヘテロを連鎖する組へ置くとき、向きごとの重みを 1/3 にする（合計が 1 にならない）
+C21	php-test: Coverage gaps of generated mutants (records and phase): every broken part of a record is reported, recorded phase weights are used only when well-formed, unreadable chicks are skipped	「不明」のヘテロを連鎖する組へ置くとき、片方の向きだけを数える
 C21	php-test: Coverage gaps of generated mutants (calculator lists and records): the cut list holds exactly the genotypes at or above the threshold, record drafts, splits, unknown loci filled from the colour	一覧から省いた分の確率を、載せた分に足す（1 + 載せた分）
 C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	性別不明のきょうだいの半々を、メス 1/4 にする
 C21	php-test: Coverage gaps of generated mutants (family inference): prior-sensitivity mark, chicks of unknown sex, record notations, the 99% / 90% / 50% boundaries, which test breeding is proposed	事前分布への依存の印を、10.1 ポイントより大きく動くときだけ付ける
@@ -163,9 +163,9 @@ C4	php-test: Records: names that are not in the source of truth are refused, nev
 C17	php-test: Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption	繁殖計画の確率の幅に、確率 0 の並べ方も入れる
 C18	php-test: PairEvaluator: unknown parents that may be the same bird	同じ1羽だと分かっている名前の分からない親を、別の2羽かもしれないと数える
 C18	php-test: Kinship: ancestors that are not registered still connect their descendants; birds that left still count	もう居ない個体も、繁殖計画の候補に入れる
-C24	php-test: Certificate: no value at an unknown locus, and one of dark / violet settles the other	血統書で、決められない座位にも記録の値を書く
+C24	php-test: Certificate: no value at an unknown locus, and one of dark / violet settles the other	血統書で、決められない座位に野生型を書く
 C20	php-test: Family inference: an undecided locus keeps the overall confidence below 100	決まっていない座位があるのに、平均を 100 と書く
-C23	php-test: Registration: a bird of unknown sex gets no Z haplotypes, and keeps the autosomal phase	性別不明の登録に、伴性の座位の相と染色体を書く
+C23	php-test: Registration: a bird of unknown sex gets no Z haplotypes, and keeps the autosomal phase	登録の画面で、性別の欄が「不明」の個体を、Z が2本ある値でもメスとして読む
 C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	繁殖計画の途中の組の確率の表示を、ふつうの四捨五入にする
 C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	繁殖計画の組の確率の表示を、ふつうの四捨五入にする
 C20	php-test: Display: plan and phase percentages, and the chick counts of dominant advice, follow the calculated probability	相の推定の確率を、丸めて 100.0% と書く
@@ -185,7 +185,7 @@ C6	php-test: KinPhases: the answer follows the records	記録された相の確�
 C6	php-test: Linkage phase: unknown loci, violet and rare alleles	相の推定で、ダークかバイオレットの片方が記録にあっても、もう片方をどちらもありうると数える
 C6	php-test: Linkage phase: every group, parent and record is handled on its own	並べ方の分からない組に、ヘテロが1座位だけの組も数える
 C6	php-test: Linkage phase: every group, parent and record is handled on its own (nothing stops at the first one)	相の推定が、親子のつながり1つ先の記録までしか読まない
-C21	php-test: Breeding plan and kinship: a bird read two ways	繁殖計画で、1因子のペールヘッドの目標をグリーンの親から始める
+C21	php-test: Breeding plan and kinship: a bird read two ways	配偶子の組み合わせの確率を引く（符号が反転する）
 C3	php-test: A locus that is not written is unknown everywhere	一覧に無い、書かれていない座位を「確かめた野生型」と読む
 C7	php-test: One rule for a colour name, a settled locus	見た目に出ない個体がありうる座位を、計画だけが確定とする
 C7	php-test: One rule for a colour name, a settled locus	推定の入口が、羽色の名前をそろえない

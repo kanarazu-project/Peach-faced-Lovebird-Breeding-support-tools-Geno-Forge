@@ -6,7 +6,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   js-check: php が無い"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "NG   js-check: node が無い"; exit 1; }
 work="$(mktemp -d)"; tmp="$work/consts"; trap 'rm -rf "$work"' EXIT
-php -r '$_GET["lang"] = "en"; require "page_data.php"; echo json_encode(pageConstants() + ["PAGE_SCRIPTS" => pageScripts(), "TARGETS" => PathFinder::targets(), "COLOURS" => AgapornisLoci::colours(), "NOTICES" => PageData::NOTICES, "PAGE_DATA" => array_keys(PageData::constants("en")), "LANGS" => array_keys($translations), "LOOK" => (function () { $out = []; foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex) foreach ((new GenotypeEstimator())->estimate($sex, (string)$c, "none")["loci"] as $l) if (in_array($l["standing"], ["look", "faint"], true)) $out[$c][$sex][$l["locusKey"]] = $l["standing"]; return $out; })(),
+php -r '$_GET["lang"] = "en"; require "page_data.php"; require "scripts/words.php"; echo json_encode(pageConstants() + ["HEALTH_CODES" => healthCodes(), "MANY_SPLITS" => (function () { $o = []; foreach (AgapornisLoci::LOCI as $l => $d) if (!AgapornisLoci::isDominant($d["type"]) && !AgapornisLoci::isSexLinked($l)) $o[$l] = AgapornisLoci::canonicalGenotype($l, AgapornisLoci::wildAllele($l) . current(array_diff(array_map("strval", array_keys($d["alleles"])), [AgapornisLoci::wildAllele($l)]))); return array_slice($o, 0, AgapornisLoci::HEALTH_RULES["manySplits"]["count"], true); })(), "PAGE_SCRIPTS" => pageScripts(), "TARGETS" => PathFinder::targets(), "COLOURS" => AgapornisLoci::colours(), "NOTICES" => PageData::NOTICES, "PAGE_DATA" => array_keys(PageData::constants("en")), "LANGS" => array_keys($translations), "LOOK" => (function () { $out = []; foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex) foreach ((new GenotypeEstimator())->estimate($sex, (string)$c, "none")["loci"] as $l) if (in_array($l["standing"], ["look", "faint"], true)) $out[$c][$sex][$l["locusKey"]] = $l["standing"]; return $out; })(),
   "SURE" => (function () { $e = new GenotypeEstimator(); $out = [];
     foreach (array_keys(AgapornisLoci::colours()) as $c) foreach (["male", "female"] as $sex)
       foreach ($e->estimate($sex, (string)$c, "none")["loci"] as $l) if ($l["standing"] === "sure") $out[$c][$sex][$l["locusKey"]] = $l["genotype"];
@@ -164,7 +164,7 @@ const planShape = (title, plan) => {
   const last = plan.generations.at(-1), cards = plan.generations.flatMap(g => g.pairings);
   check(cards.every(p => p.male && p.female) && plan.generations.filter(g => g.final).length === 1 && plan.generations.at(-1).final, `${title}: 組でないものが組の札に混じるか、最後の世代が1つでない`);
   if (!told.finalParents || told.finalStop || !last.pairings[0].canBreed) return;
-  const said = last.pairings[0].recommendation, kept = Object.values(told.finalParents).filter(x => x.pair && x.carries.length), names = kept.map(x => x.carries.map(c => ctx.$P._geneLabel(c)).join(' + '));
+  const said = last.pairings[0].recommendation, kept = Object.values(told.finalParents).filter(x => x.pair && x.carries.length), names = kept.map(x => x.carries.map(c => inner(ctx.$P, '_geneLabel')(c)).join(' + '));
   planShape.seen = (planShape.seen || 0) + 1;
   check(!last.note && said === [...new Set(names)].map(gene => ctx.uiText('bp_select_offspring', { gene, gen: plan.generations.length - 1 })).join(' / '), `${title}: 残す子（${names.join('・')}）と、選べと言う遺伝子「${last.note}${said}」が違う`);
 };
@@ -183,6 +183,7 @@ const read = k => new RegExp(`\\.${k}\\b|\\['${k}'\\]|[{,] *${k}\\b(?= *[,}:=])`
 for (const [, mark] of code.matchAll(/(?<!const )\bnoticeBox\(([^,)]*)/g)) check(consts.NOTICES.some(k => mark === `'${k}'`), `知らせの箱の印 ${mark} が、サーバーの一覧（PageData::NOTICES）に無い`);
 // 0. 画面へ渡す表と欄は、どれも画面の部品が読む（一覧は index.php と同じ page_data.php）
 {
+  for (const c of consts.PAGE_DATA) check(consts[c] !== undefined, `画面へ渡す表 ${c} を、この検査が画面と同じようには読み込んでいない（直し方: pageConstants() をそのまま使う）`);
   for (const c of consts.PAGE_DATA) check(new RegExp(`\\b${c}\\b`).test(code), `画面へ渡す表 ${c} を、どの部品も読まない（PageData::constants から外す）`);
   for (const [c, row] of [['GENOTYPE_DATA', consts.GENOTYPE_DATA], ['PEDIGREE_DATA', consts.PEDIGREE_DATA], ['COLOR_MASTER', Object.values(consts.COLOR_MASTER)[0]], ['LOCI_MASTER', Object.values(consts.LOCI_MASTER)[0]]])
     for (const k of Object.keys(row)) check(read(k) || consts.GENOTYPE_DATA.nameLanguages.includes(k), `画面へ渡す ${c} の欄 ${k} を、どの部品も読まない（PageData で落とす）`);
@@ -234,7 +235,7 @@ for (const [pb, color] of D.inoTypes) {
   const marked = ['safe', ...D.health.severities].filter(level => !consts.MARKS[level]);
   if (marked.length) { console.log(`NG   js-check: 健康の重さ: 印の表（PageData::MARKS）に無い重さ: ${marked}（直し方: 印を足す）`); process.exit(1); }
   const rules = D.health, bird = (colour, sex, gen) => ({ sex, inbreedingGen: gen, genotype: Facts.colorGenotype(colour, sex) }), seen = new Set();
-  const run = (colour, gen, f = 0) => { const h = healthOf(bird(colour, 'male', gen), bird(colour, 'female', gen), f), text = ctx.$J.healthText(h);
+  const run = (colour, gen, f = 0, more = {}) => { const of = sex => { const b = bird(colour, sex, gen); return { ...b, genotype: { ...b.genotype, ...more } }; }, h = healthOf(of('male'), of('female'), f), text = ctx.$J.healthText(h);
     for (const x of text.items) { seen.add(x.rule); check([x.message, x.detail, x.action].every(v => typeof v === 'string' && v && !/undefined|null|\{|_(message|detail|action)/.test(v)), `健康の文 ${colour} ${x.rule}: ${JSON.stringify(x)}`); }
     check(!!text.summary && !!text.riskStyle.label, `健康の見出し ${colour}: ${text.summary}`); return h; };
   for (const [key, colour] of [['ino', 'lutino'], ['pallid', 'pallid_green'], ['fallow', 'fallow_pale_green'], ['fallow', 'fallow_bronze_green']]) {
@@ -243,13 +244,15 @@ for (const [pb, color] of D.inoTypes) {
       `健康の規則 ${colour}: ${limit} 世代の上限で止まらない`);
   }
   check(codes(milder(run('olive', 0))) === 'double_factor' && codes(milder(run('darkgreen', 0))) === '', '健康の規則: ダーク2因子どうしの注意');
+  const fewer = Object.fromEntries(Object.entries(consts.MANY_SPLITS).slice(1));
+  check(codes(milder(run('green', 0, 0, consts.MANY_SPLITS))) === 'many_splits' && codes(milder(run('green', 0, 0, fewer))) === '', '健康の規則: スプリットの多い組の注意');
   const { critical, high, moderate } = rules.inbreeding, levels = [moderate - 0.01, moderate, high, critical].map(f => run('green', 0, f).riskLevel).join();
   check(levels === 'safe,moderate,high,critical', `近交係数の区切り: ${levels}`);
   check(codes(milder(run('green', rules.general.limit - 1))) === 'general_limit' && codes(milder(run('green', rules.general.limit - 2))) === '', '健康の規則: 系統によらない世代の上限');
   // 羽色だけで登録したパリッドどうし: 因子の数が決まらなくても、見えている変異は持つと読む
   const only = sex => ({ sex, inbreedingGen: 2, observed: { baseColor: 'pallid_green' }, genotype: { [D.recordUnknownLoci]: Object.keys(D.loci) } });
   check(codes(barred(healthOf(only('male'), only('female')))) === 'pallid:lineage_exceeded', '健康の規則: 羽色だけで登録したパリッドどうしの上限が効かない');
-  check(['f_moderate', 'f_high', 'f_critical', 'general_limit', 'double_factor', 'lineage_limit', 'lineage_exceeded'].every(c => seen.has(c)), `健康の文: 照合した符号が足りない（${[...seen]}）`);
+  check(consts.HEALTH_CODES.length > 5 && consts.HEALTH_CODES.every(c => seen.has(c)), `健康の文: 照合した符号が足りない（${consts.HEALTH_CODES.filter(c => !seen.has(c))}）`);
 }
 check(vm.runInContext(`escapeHtml('<a b="c">&\\'') + '|' + escapeHtml(0) + '|' + escapeHtml(null) + escapeHtml(undefined)`, ctx) === '&lt;a b=&quot;c&quot;&gt;&amp;&#39;|0|', 'escapeHtml が、HTML で意味を持つ文字を無害にしない');
 for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {
@@ -721,7 +724,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   check(idOf(t.sire) === 'ext' && idOf(t.sire.sire) === 'GF' && t.dam?.blank === true && idOf(t.dam.dam) === 'GM' && idOf(t.dam.dam.dam) === 'GGM', `血統図 手で入力した祖先: ${short(t)}`);
   check(idOf(u.sire) === 'reg' && idOf(u.sire.sire) === 'now' && !u.sire.sire.sire, `血統図 古い写し: ${short(u)}`);
   for (const gen of [3, 4, 5]) {
-    const html = inner(C, '_renderPedigreeTree')(C._columns(B.getAncestors('k', gen), gen)), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
+    const html = inner(C, '_renderPedigreeTree')(inner(C, '_columns')(B.getAncestors('k', gen), gen)), cols = (html.match(/class="gen-col/g) || []).length, nodes = (html.match(/class="pedigree-node/g) || []).length;
     check(cols === gen && nodes === 2 ** gen - 1 && html.includes('>♂ GF<') && html.includes('>♀ GM<') && html.includes('>♀ GGM<') === gen > 3, `血統図 ${gen} 世代: 列 ${cols}・枠 ${nodes}`);
   }
   restore();
@@ -960,7 +963,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   check(!('foo' in extra.B.getBird('z').observed) && JSON.stringify(extra.told.notes).includes('foo'), `知らない羽色の欄: ${JSON.stringify([extra.B.getBird('z').observed, extra.told.notes])}`);
   // 不完全浸透では説明のつかない座位が混じる食い違いに、「説明がつくかもしれない」と添えない
   const [clash, words] = vm.runInContext('[familyConflicts, conflictText]', ctx), of = (id, sex, baseColor) => ({ id, name: id, sex, observed: { baseColor }, genotype: {} });
-  const aqua = [of('s', 'male', 'aqua'), of('d', 'female', 'aqua')], dash = vm.runInContext("uiText('fam_non_penetrance')", ctx);
+  const aqua = [of('s', 'male', 'aqua'), of('d', 'female', 'aqua')], dash = vm.runInContext("uiText('fam_non_penetrance', { locus: locusLabel('pied_dom') })", ctx);
   const [no] = await clash([[of('k', 'male', 'pied_dom_green'), ...aqua]]), [may] = await clash([[of('k', 'male', 'pied_dom_aqua'), ...aqua]]);
   check(no && no.loci.length === 2 && no.possible === false && !words(no).includes(dash) && may && may.possible === true && words(may).includes(dash), `食い違いの説明: ${JSON.stringify([no, may])}`);
 }
@@ -1097,8 +1100,8 @@ for (const k of consts.CSV_WORDS.template) check(consts.CSV_WORDS.columns[k] !==
   const unread = [...gave].filter(([k]) => !data.has(k) && !/^\d+$/.test(k) && !read(k)).map(([k, a]) => `${a} の ${k}`);
   check(gave.size > 60 && unread.length === 0, `サーバーの答えの、どの部品も読まない欄（${gave.size} 欄のうち）: ${unread.join('、')}（genetics.php の Api の答えから外す）`);
 }
-{ const msg = pinMessage('js-check.total', n + 1); check(msg === null, msg || ''); }
-if (ng.length) { console.log(ng.slice(0, 20).map(m => 'NG   js-check: ' + m).join('\n')); console.log(`NG   js-check: ${ng.length} 件不一致 / ${n} 件`); process.exit(ng.every(m => m.startsWith('件数の固定')) ? 3 : 1); }   // 3: 件数の固定だけが違う
+const wrong = ng.length, countNote = pinMessage('js-check.total', n + 1); check(countNote === null, countNote || '');
+if (ng.length) { console.log(ng.slice(0, 20).map(m => 'NG   js-check: ' + m).join('\n')); console.log(`NG   js-check: ${ng.length} 件不一致 / ${n} 件`); process.exit(wrong ? 1 : 3); }   // 3: 件数の固定だけが違う
 if (n === 0) { console.log('NG   js-check: 照合が1件も走らなかった'); process.exit(1); }
 console.log(`OK   js-check: ${n} 件すべて正本どおり`);
 process.exit(0);

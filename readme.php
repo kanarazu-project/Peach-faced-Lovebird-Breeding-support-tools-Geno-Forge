@@ -126,7 +126,7 @@ foreach ($readmeFiles as $f => $what) {
     $readmeTree[] = ($f === $readmeLast ? '└── ' : '├── ') . str_pad($f, 21) . '# ' . $what . ' (' . $lines . ' lines)';
 }
 ?>
-<pre><code>Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge/
+<pre><code><?= basename(REPO_URL) ?>/
 <?= htmlspecialchars(implode("\n", $readmeTree)) ?></code></pre>
 
 <hr>
@@ -141,7 +141,7 @@ foreach ($readmeFiles as $f => $what) {
 
 <h3><?= rt('installation') ?></h3>
 <pre><code>git clone <?= REPO_URL ?>.git
-cd Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge
+cd <?= basename(REPO_URL) . "\n" ?>
 php -S <?= LOCAL_HOST ?></code></pre>
 <p><?= str_replace('{local}', LOCAL_HOST, rt('open_browser')) ?></p>
 
@@ -167,7 +167,7 @@ $few = 3; foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $exampl
 $codes = fn(array $list) => implode(AgapornisLoci::JOINS['list'], array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
 $row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
 $locusName = fn(string $l) => AgapornisLoci::nameIn(AgapornisLoci::LOCI[$l]['name'], $lang);
-$hiddenNames = implode(AgapornisLoci::JOINS['list'], array_map($locusName, AgapornisLoci::lociInoCanHide()));   // INO が隠す座位の名前
+$hiddenNames = implode(AgapornisLoci::JOINS['list'], array_map($locusName, AgapornisLoci::hiddenByIno()));   // INO が隠す座位の名前
 $sexLinked = AgapornisLoci::sexLinkedLoci();
 foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>

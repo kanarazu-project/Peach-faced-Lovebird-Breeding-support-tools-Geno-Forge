@@ -105,7 +105,7 @@ if opt('--shard'):
 if '--show' in args: print(f'     選んだ誤り {len(pick)} 個（当てていない）: ' + ','.join(c['id'] for c in pick)); sys.exit(0)
 stage = opt('--stage', 'full')
 files = shared.tree()
-CHECKS = ['php-test'] if stage == 'php' else ['php-test', 'ref-check --quick', 'js-check', 'pedigree-check']
+CHECKS = ['php-test --first'] if stage == 'php' else ['php-test --first', 'ref-check --quick', 'js-check', 'pedigree-check']
 LIMIT = shared.clean_run('auto-mutation', CHECKS, files)
 def run(c):
     i = c['line']; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:]
@@ -122,14 +122,14 @@ def run(c):
     finally: shutil.rmtree(tmp, ignore_errors=True)
 out = []
 with concurrent.futures.ThreadPoolExecutor(int(opt('-j', str(os.cpu_count() or 2)))) as ex:
-    for r in ex.map(run, pick):
-        out.append(r)
+    # 台帳に無いすり抜けは、分かった順にすぐ出す（最後にまとめて出すと、上限の時間で切られた台の結果が全部無くなる）
+    for f in concurrent.futures.as_completed([ex.submit(run, c) for c in pick]):
+        r = f.result(); out.append(r)
+        if r['res'] == 'survived' and r['id'] not in ledger:
+            ng.append(f'NG   auto-mutation: 誤り {r["id"]}（{r["where"]}、{r["line"]} 行目）を入れても、どの検査も落ちない。試験を足すか、{table} に分類して載せる')
+            print('\n'.join([ng[-1], f'       - {r["old"][:170]}', f'       + {r["new"][:170]}']), flush=True)
         if opt('--out'): json.dump(out, open(opt('--out'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
 surv = [r for r in out if r['res'] == 'survived']
-for r in surv:
-    if r['id'] not in ledger:
-        ng.append(f'NG   auto-mutation: 誤り {r["id"]}（{r["where"]}、{r["line"]} 行目）を入れても、どの検査も落ちない。試験を足すか、{table} に分類して載せる')
-        ng.append(f'       - {r["old"][:170]}'); ng.append(f'       + {r["new"][:170]}')
 if stage == 'full':
     for r in out:
         if r['res'] != 'survived' and r['id'] in ledger:

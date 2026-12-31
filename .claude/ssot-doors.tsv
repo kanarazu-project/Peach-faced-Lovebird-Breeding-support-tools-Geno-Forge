@@ -28,6 +28,7 @@ class	PageData	AgapornisLoci,GeneticsCalculator,GenotypeEstimator,PairEvaluator,
 door	server	js	genodata.js=1	\bfetch\(	サーバーへの問いは genodata.js の askServer を通す（画面の版・待つ時間・読めない答え・中断の扱いがそこにある）
 door	server-app	js	app.js=2,genodata.js=2	\bfetchApp\(	計算の答えは PairJudge・BreedingPlanner など、いまある問いの関数から受ける。新しい問いは genodata.js の askServer を通す
 door	server-by-picture	js	guardian.js=1	new Image\(|\.src = |PairJudge\.request\(|\baction: (?!')	サーバーへは askServer（組なら PairJudge.ask）で聞き、計算の名前は字のまま書く	new Image() ¦ img.src = x ¦ PairJudge.request(a, b)
+door	screen-read	js	app.js=19,genodata.js=4,planner.js=1	\bfieldValue\(|(?<!function )\bnew FormData\(|\.options\.(?:length|some|filter|find)\b|(?:!|if \(|&& |\|\| |\? )(?:\w+\.)*querySelector(?:All)?\([^()]*\)(?:\.length)?(?=\)|;| [&|?])	画面の部品の有無・選択肢の数・欄の値を、状態の出どころにしない。画面へ出す前の値（記録・答え・部品の持つ欄）を使う。入力欄は、送るときに1か所で読む	if (!document.querySelector('.x')) go(); ¦ const n = el.options.length; ¦ const v = new FormData(form).get('x'); ¦ const v = fieldValue('x');
 door	const-fill	js	-	Object\.assign\([A-Z][A-Z_]+\b|(?:\w[eE]l|El|Box|Btn|Card)\.(?!on|value|hidden|title|disabled|checked|textContent|innerHTML|className|open|dataset|scroll|style|tabIndex|id\b|selected|type|placeholder|returnValue|download|href|inert|htmlFor|aria|readOnly|files)[a-z]\w* = 	状態を、定数や画面の要素に覚えさせない。登録や答えから使うたびに計算する。利用者の入力なら、いまある持ち主（birdForm など）に置く	Object.assign(LAST_LIST, x) ¦ listEl.birds = birds
 door	disk-local	js	birds.js=5	Disk\.write\('local'	登録・家系図の記録は、持ち主の公開の関数（BirdDB.addBird・updateBird、FamilyMap の保存）を呼んで書く（書けなかった理由が返り、ほかの窓へ知らせが届く）
 door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓ごとの作業は、いまある書き手（家系図の作業・画面の戻り先・モード）に載せる。保存欄は増やせない
@@ -227,7 +228,7 @@ door	css-width	css	style.css=4	(?:max|min)-width: ?[\d.]+[a-z]+\)	幅の境目�
 door	copy-severity-core	core	genetics.php=1	\[ *'{{SEVERITIES}}'(?: *, *'{{SEVERITIES}}')+|[=!]==? '{{SEVERITIES}}'	重さの順は AgapornisLoci::weightOf、組ませない重さは barred() に聞く	['{{SEVERITIES}}', '{{SEVERITIES}}'] ¦ $x === '{{SEVERITIES}}'
 door	copy-state-core	core	genetics.php=2	\[ *'{{STATES}}'(?: *, *'{{STATES}}')+|[=!]==? '{{STATES}}'	状態・相の一覧は AgapornisLoci::AWAY_STATUSES・PHASES を読む	['{{STATES}}', '{{STATES}}'] ¦ $x === '{{STATES}}'
 door	copy-place-core	core	-	\[ *'{{PLACES}}'(?: *, *'{{PLACES}}'){2,}	祖先の位置は AgapornisLoci::ancestorPlaces() から読む	['{{PLACES}}', '{{PLACES}}', '{{PLACES}}']
-door	type-core	core	genetics.php=3	[=!]==? '(?:AD|AID|AR)'	1因子で出るかは AgapornisLoci::isDominant、1因子と2因子で違うかは isIncomplete に聞く	$c['type'] === 'AD'
+door	type-core	core	-	[=!]==? '(?:AD|AID|AR)'	1因子で出るかは AgapornisLoci::isDominant、1因子と2因子で違うかは isIncomplete に聞く	$c['type'] === 'AD'
 door	unknown-list-js	js	genodata.js=2	recordUnknownLoci|unknown_loci	「不明」の一覧は GenoData.unknownLoci で読み、GenoData.sampleGenotype で書く	{ [GenoData.data().recordUnknownLoci]: [] } ¦ record.unknown_loci
 door	loci-set-js	js	-	join\('–'\)	連鎖する座位の組の名前は lociLabel を使う	g.loci.map(l => locusLabel(l)).join('–')
 door	loci-set-php	page	-	implode\('–'	連鎖する座位の組の名前は lociName を使う	implode('–', $loci)
@@ -264,19 +265,21 @@ door	copy-mode-core	core	-	[=!]==? '{{PARENT_MODES}}'	親の入力の種類は s
 door	parent-sides	js	-	\['f', ?'m'\]|'fm'	親の側（f・m）の並びは、注入した PARENT_SIDES（AgapornisLoci::PARENT_SIDES）	['f', 'm'].forEach(x) ¦ 'fm'[i]
 door	parent-sides-php	php	-	\['f', ?'m'\]|data-side='[fm]'|(?<!'field' => )'m'(?=,|\))|'m_|\?\s*'father'\s*:\s*'mother'	親の側と呼び名は、AgapornisLoci::PARENT_SIDES から引く	foreach (['f', 'm'] as $p) ¦ $p ? 'father' : 'mother' ¦ <div data-side="f"> ¦ $side('m') ¦ $_GET['m_mode']
 door	child-key	php	genetics.php=2	'/W'	子の鍵の形（染色体/染色体・W）を知るのは GametesGenerator だけ。isDaughter・genotypeOf・haplotypes に聞く
-door	raw-table	outside	-	genotypeData\(\)	genotypeData() は計算と注入のための表。画面は、その問いに答える AgapornisLoci の関数（lociInoCanHide・darknessChoices など）を呼ぶ。無ければ1つ足す	AgapornisLoci::genotypeData()['x']
+door	raw-table	outside	-	genotypeData\(\)	genotypeData() は計算と注入のための表。画面は、その問いに答える AgapornisLoci の関数（hiddenByIno・darknessChoices など）を呼ぶ。無ければ1つ足す	AgapornisLoci::genotypeData()['x']
 door	away	js	birds.js=1	awayStatuses	休み・手放した個体かは BirdDB.isAway に聞く
 door	default-generations	js	-	\bgenerations = \d	世代の数の既定は、PageData::certificateGenerations の先頭だけ。関数の既定値に書かない	f(id, generations = 3)
 door	phase-text	js	genodata.js=3	phase_estimate(?:_fixed)?'|phase_no_double	相の推定の文は genodata.js の phaseEstimateText だけが作る
 door	health-items	js	guardian.js=1	\bitems\.map\(\w+ => \(\{ \.\.\.	組の評価の項目は PairJudge.healthText の items を使う（画面ごとに並べない）
-door	family-birds	js	-	Object\.(?:values|entries)\(this\.data\)	家系図に置いてある個体の全部は、family.js の中の _birds() に聞く。ほかのファイルは、FamilyMap に公開の関数を足して答えだけを受ける	Object.values(this.data).flat()
+door	family-birds	js	-	Object\.(?:values|entries)\(this\.data\)|\.\.\.\w+ \} = this\.data\b	家系図に置いてある個体の全部は、family.js の中の _birds() に聞く。ほかのファイルは、FamilyMap に公開の関数を足して答えだけを受ける	Object.values(this.data).flat() ¦ const { name, ...rest } = this.data;
+door	known-name	js	birds.js=1	\bgetBird\([^()]*\) \|\| (?:this|BirdDB)\.keptRef\(	名前を出す個体は BirdDB.known に聞く	const bird = BirdDB.getBird(id) || BirdDB.keptRef(id);
+door	generation-count	js	family.js=1	Math\.max\([^;]*[gG]en|(?:[gG]en|inbreedingGen)\w*\)? *\+ *1\b	近親世代数・世代の数え上げは infer.php に聞き、答えを出すだけにする	1 + Math.max(record.sireGen, record.damGen) ¦ bird.inbreedingGen + 1
 door	map-put	js	family.js=1	maps\.push\(	保存した家系図の一覧へ入れるのは family.js の _putMap だけ。ほかのファイルは、記録を BirdDB.on の受け手に渡して family.js に入れさせる
 door	from-parents	js	birds.js=2	\w\.fromParents\b	親の記録から導いた座位は BirdDB.derivedLoci に聞く
 door	wild-flag	php	genetics.php=1	\['genotypes'\]\[[^\]]+\]\['wild'\]	野生型かは AgapornisLoci::isWild に聞く
 door	modal-close	js	genodata.js=1	[.#]modal-close\b	窓を閉じるのは genodata.js の pressClose（× を押したのと同じ手順）	m.querySelector('.modal-close')?.click()
 door	failure-box	js	-	\$\{[^`\n]*askFailure\(	サーバーに聞けなかったことは genodata.js の failureBox で出す	el.innerHTML = `<b>${escapeHtml(askFailure(e))}</b>`
 door	risk-look	js	-	risk-box|var\(--risk	組の注意は HealthGuardian.box・PairJudge.brief で出す（色はクラス risk-（重さ））	`<div class="risk-box">` ¦ color: var(--risk-high)
-door	dominant-type	php	genetics.php=3	(?<!'type'=>)'AI?D'	優性かは AgapornisLoci::isDominant、不完全優性かは isIncomplete に聞く	if ($t === 'AID')
+door	dominant-type	php	genetics.php=2	(?<!'type'=>)'AI?D'	優性かは AgapornisLoci::isDominant、不完全優性かは isIncomplete に聞く	if ($t === 'AID')
 door	gene-sign	outside	-	(?:indexOf|strpos|includes|str_contains)\([^)\n]*'\+'	野生型の印や分離を、文字で見分けない。サーバーの答えの欄（recorded・short・phaseOpen など）か、AgapornisLoci の関数を使う	g.indexOf('+') ¦ strpos($g, '+')
 door	kin-none	js	-	\bf [<>]=? ?0\b|\.f [<>]=? ?0\b	血縁の有る無しを近交係数から決めない。答えの kin・riskLevel を使う	pair.f > 0 ¦ f > 0
 door	percent-rest	js	-	\b100 - |\.percent - 	残りの割合を引き算で作らない。サーバーの答えに、その割合の欄を足す	100 - p.percent ¦ x.percent - y

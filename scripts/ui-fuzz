@@ -29,7 +29,7 @@ root = os.environ['ROOT']
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 rng = random.Random(seed)
-V = json.loads(subprocess.run(['php', '-r', 'require "genetics.php"; $d=AgapornisLoci::genotypeData(); echo json_encode(["record"=>GeneticsCalculator::PARENT_RECORD, "modes"=>GeneticsCalculator::PARENT_MODES, "mode"=>GeneticsCalculator::PARENT_MODE, "loci"=>array_map(fn($l)=>array_keys($l["genotypes"]),$d["loci"]),"colours"=>array_keys(AgapornisLoci::colours()),"groups"=>AgapornisLoci::LINKAGE_GROUPS,"places"=>array_values(array_filter(AgapornisLoci::ancestorPlaces(),fn($k)=>AgapornisLoci::placeDepth($k)<AgapornisLoci::ANCESTOR_DEPTH)),"asks"=>array_keys(Api::ASKS)]);'], cwd=root, capture_output=True, text=True).stdout)
+V = json.loads(subprocess.run(['php', '-r', 'require "genetics.php"; $d=AgapornisLoci::genotypeData(); echo json_encode(["record"=>GeneticsCalculator::PARENT_RECORD, "modes"=>GeneticsCalculator::PARENT_MODES, "mode"=>GeneticsCalculator::PARENT_MODE, "loci"=>array_map(fn($l)=>array_keys($l["genotypes"]),$d["loci"]),"colours"=>array_keys(AgapornisLoci::colours()),"groups"=>AgapornisLoci::LINKAGE_GROUPS,"places"=>AgapornisLoci::ancestorPlaces(),"asks"=>Api::ASKS]);'], cwd=root, capture_output=True, text=True).stdout)
 base = os.environ['BASE']; logpath = os.environ['SERVER_LOG']
 GARB = ['', 'x', '++++', 'W', 'WW', '<script>', '0', '-1', 'null', 'inoino', 'aqaq', 'ÄÖ', '  ', 'Pi+', 'EdEd']
 def val(choices):
@@ -123,9 +123,21 @@ def ask_case():
     return {'action': 'plan', 'targetKey': rng.choice(V['colours'] * 3 + ['x', None, ['a']]), 'birds': rng.choice([[record(i) for i in range(7)]] * 6 + ['x', None, []])}
 bad = collections.OrderedDict()
 # 組の評価と繁殖計画（infer.php）には、画面の項目とは別に N 件送る。壊れた値は success: false で返してよい。PHP のエラー・警告と、JSON でない答えは問題
+# 種類と欄は、正本の表（Api::ASKS）の全部に送る。ask_case が書かなかった欄は、表の型を見て、まだ送っていなければ必ず、送っていれば3割で足す
+VALUES = {'flag': [True, False, 'x'], 'text': [*V['colours'][:5], 'male', '', 'x', 5], 'any': GARB + JUNK, 'table': JUNK, 'look': JUNK + [{'baseColor': c, 'darkness': 'sf'} for c in V['colours'][:5]]}
+told = set()
+def fill(spec, obj, at):
+    if not isinstance(spec, dict) or not isinstance(obj, dict): return
+    for name, kind in spec.items():
+        key = name.rstrip('[]!'); p = at + '.' + key
+        if key not in obj and (p not in told or rng.random() < 0.3): obj[key] = rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind])
+        if key in obj: told.add(p)
+        for row in obj[key] if isinstance(obj.get(key), list) else [obj.get(key)]: fill(kind, row, p)
+def paths(spec, at): return {p for name, kind in spec.items() for p in [at + '.' + name.rstrip('[]!')] for p in [p, *(paths(kind, p) if isinstance(kind, dict) else [])]}
 asks = [ask_case() for _ in range(N)]
-unasked = sorted(set(V['asks']) - {a['action'] for a in asks})   # 受け口の種類は、正本の表（Api::ASKS）の全部に送る
-if unasked and N >= 100: print('NG   ui-fuzz: 1度も送っていない問い合わせの種類がある: ' + ','.join(unasked) + '（ask_case に足す）'); sys.exit(1)
+for a in asks: fill(V['asks'][a['action']], a, '.' + a['action'])
+unasked = sorted(paths(V['asks'], '') - told - {'.' + a['action'] for a in asks})
+if unasked and N >= 300: print('NG   ui-fuzz: 1度も送っていない種類か欄がある: ' + ' '.join(unasked) + '（ask_case に足す）'); sys.exit(1)
 for i in range(2 * N):
     p = case() if i < N else asks[i - N]; q = enc(p) if i < N else json.dumps(p, ensure_ascii=False)
     try:

@@ -36,7 +36,7 @@ const BreedingPlanner = {
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, kinNotes: PairJudge.kinshipNotes(answer, ids => namesOf(ids.map(n => byNumber.get(n)))),
-            away, unsexed, onlyRelated: answer.onlyRelated, familyMapData: null, generations: [], totalGenerations: answer.generations, atLeast: answer.atLeast,
+            away, unsexed, onlyRelated: answer.onlyRelated, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
             analysis: { missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -329,11 +329,10 @@ async function drawPlan(mine) {
         html += HealthGuardian.box(GenoData.barred(), `<p>${uiText('bp_ethics_description')}</p>`, uiText('bp_ethics_standard'));
     }
 
-    // 多世代計画（2世代以上）では2系統維持のアドバイスを表示
-    // 兄弟婚・従兄弟婚を避けるため、最終世代直前で合流させる戦略を推奨
-    if (multiGenPlan.generations.length >= 2) {
+    // 2系統を分けておく助言。付けるかはサーバーが決める
+    if (multiGenPlan.advice) {
         html += `<div class="advice">`;
-        html += `<p>💡 ${uiText('pf_lineage_advice')}</p>`;
+        html += `<p>💡 ${uiText(multiGenPlan.advice)}</p>`;
         html += `</div>`;
     }
 

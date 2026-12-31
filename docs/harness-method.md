@@ -305,7 +305,7 @@
 | 関門 | `.claude/hooks/post-edit-check.sh`（編集直後）・`.githooks/pre-commit`・`.claude/hooks/session-check.sh`（開始時の自己修復） |
 | CI | `.github/workflows/verify.yml`（毎 push は `--light`、週1回は全部）・`.github/workflows/mutation.yml`（週1回、20 ジョブ並行） |
 | 典拠・誤植 | `docs/evidence.md`・`docs/compendium-errata.md`・`docs/audit-compendium.md` |
-| 訂正の記録 | `docs/harness-corrections.md`（40 行。形は doc-check が確かめる） |
+| 訂正の記録 | `docs/harness-corrections.md`（形は doc-check が確かめる） |
 
 ### GGG のメソッドとの対応（受け取って照合した結果）
 

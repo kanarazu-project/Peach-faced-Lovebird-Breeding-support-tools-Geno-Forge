@@ -67,7 +67,7 @@ hm-planner-absent	C17	bash scripts/js-check	genetics.php	'status' => $reachable 
 hm-inbreeding-ancestor-f	C18	bash scripts/js-check	genetics.php	$a === $b ? 0.5 * (1 + $kin($s, $d))	$a === $b ? 0.5	近交係数
 hm-inbreeding-lookup	C18	bash scripts/js-check	genetics.php	        return $this->birds[self::key($id)] ?? null;	        return null;	近交係数
 hm-inbreeding-own-record	C18	bash scripts/js-check	genetics.php	$id === null ? $bird : $this->bird($id) ?? $bird)	$id === null ? $bird : $bird)	NG   js-check
-hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	json_encode(pageConstants() + ["PAGE_SCRIPTS"	json_encode(array_diff_key(pageConstants(), ["TABS" => 1]) + ["PAGE_SCRIPTS"	NG   js-check
+hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	json_encode(pageConstants() + ["HEALTH_CODES"	json_encode(array_diff_key(pageConstants(), ["TABS" => 1]) + ["HEALTH_CODES"	NG   js-check
 hm-inbreeding-ancestor-conflict	C18	bash scripts/js-check	genetics.php	self::leadsTo($table, $d, $s) && self::leadsTo($table, $s, $d)	(self::leadsTo($table, $d, $s) || self::leadsTo($table, $s, $d))	交配の判定 祖父 × 孫
 hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r))	$needsNew ? null : 0.0	計画の近交係数
 hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	|| $rank < $best[$i]['rank'] ||	||	計画の組の選択
@@ -184,7 +184,7 @@ hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	...bi
 hm-ui-work-tabs	C25	bash scripts/browser-test --flow 'デモに'	family.js	if ((mine.wrote === now && !this._onlyHere(mode)) || (mine	if ((mine	作業を消す|別の家系図に移す
 hm-ui-stale-result	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (result) calcResult.check();	if (false) calcResult.check();	前の結果だと分からない
 hm-ui-form-kept	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (ran !== key && Array.isArray(drafts[key])) {	if (false) {	入力が消える
-hm-ui-dark-conflict	C25	bash scripts/browser-test --flow '計算の画面'	genetics.php	if (!self::darknessFits($phenotype)) $out[]	if (false) $out[]	黙って捨てる
+hm-ui-dark-conflict	C25	bash scripts/browser-test --flow '計算の画面'	genetics.php	if ($def === null || self::darknessFits($phenotype)) return [];	return [];	黙って捨てる
 hm-ui-lang-carry	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (!(e.ctrlKey || e.metaKey || e.shiftKey)) carryOnLeave();	;	言語を替えると
 hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css	    --accent-cyan: var(--cyan-glow);		定義の無い色の名前
 hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	setTimeout(() => { if (document.activeElement === document.body) restoreFocus(el, key); }, 0);		フォーカスが落ちる
@@ -298,8 +298,8 @@ hm-eye-undefined	C25	bash scripts/php-test	genetics.php	            'eye' => $ge
 hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	'en' => [	'en' => [ 'cancel' => 'Cancel',	同じ項目が2つの辞書にある
 hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い
 hm-read-partial	C16	bash scripts/php-test	genetics.php	            if ($half) $this->markUnknown($half);		片方のアレルしか無い組は、不明にして外す
-hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => (new GeneticsCalculator	'phaseOpen' => ($this->genotype['phase_known'] ?? null) !== false ? [] : (new GeneticsCalculator	相の決まっていない組
-hm-phase-look	C6	bash scripts/php-test	genetics.php	'phenotype' => AgapornisLoci::observedInput($this->observed)])['open']	'phenotype' => []])['open']	read the same open groups from the same record
+hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => GeneticsCalculator::cisTransOpen(	'phaseOpen' => ($this->genotype['phase_known'] ?? null) !== false ? [] : GeneticsCalculator::cisTransOpen(	相の決まっていない組
+hm-phase-look	C6	bash scripts/php-test	genetics.php	$this->calc['equal']->readOwn($rec)['open']	$this->calc['equal']->readOwn(['phenotype' => []] + $rec)['open']	read the same open groups from the same record
 hm-look-unseen	C3	bash scripts/php-test	genetics.php	|| !self::confirmedUnseen($genotype)) return $look;	|| true) return $look;	unknown loci were confirmed as not showing
 hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	app.js	if (genotype) open = phases[FATHER_PHASE.group] === false;	if (genotype) open = bird.genotype.phase_known === false;	配合結果の相
 hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが
@@ -464,7 +464,7 @@ hm-calc-mixed	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ�
 hm-csv-note	C17	bash scripts/browser-test --flow '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥'	index.php	(isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))	''	注記を省いた行が黙って
 hm-late-edit	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	else if (now && BirdDB.versionOf(now) !== agreed) {	else if (false) {	黙って上書き
 hm-late-back	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (birdData.relink && BirdDB.getBird(birdData.relink)) {	if (false) {	2羽になる|NG 
-hm-lost-parent-name	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	|| BirdDB.keptRef(id) || birdForm.names[id] || {};	|| {};	内部の番号
+hm-lost-parent-name	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	BirdDB.known(id) || birdForm.names[id] || {};	BirdDB.known(id) || {};	内部の番号
 hm-idle-window	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	family.js	JSON.stringify([this._bare(this.data),	JSON.stringify([this.data,	取って代わる
 hm-spread-compare	C18	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	same = k => called(a, mine[k]) === called(b, said[k]);	same = k => true;	置き換えで
 hm-link-gone	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	if (bird) told.push(this._applyLinks(ix, [link], bird)); });	told.push(this._applyLinks(ix, [link], bird || { id })); });	消された個体の番号

@@ -19,7 +19,7 @@ facts="$(mktemp)"; trap 'rm -f "$facts"' EXIT
 php -r '
 require "page_data.php"; require "scripts/words.php"; $words = namedWords();
 $t = array_values(array_filter(token_get_all((string)file_get_contents("genetics.php")), fn($x) => !is_array($x) || !in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
-$names = $uses = $odd = []; $cls = ""; $throwing = $table = false;
+$builtin = get_defined_functions()["internal"]; $names = $uses = $odd = []; $cls = ""; $throwing = $table = false;
 foreach ($t as $i => $x) if (is_array($x) && $x[0] === T_CLASS && is_array($t[$i + 1]) && $t[$i + 1][0] === T_STRING) $names[$t[$i + 1][1]] = 1;
 foreach ($t as $i => $x) {
     if ($x === ";") $throwing = false;
@@ -39,7 +39,7 @@ foreach ($t as $i => $x) {
     if (in_array($id, [T_TRAIT, T_INTERFACE], true)) $odd[] = [$line, $s, "向きの検査が読めるのは final class だけ。クラスとして書き、class の行を足す"];
     if (in_array($id, [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match("/[a-z]{2,} [a-z]{2,} [a-z]{2,}/", $s) && !$throwing) $odd[] = [$line, "文 " . substr($s, 0, 40), "正本は文を作らない。符号と {…} に入れる値を返し、文は lang.php に置く"];
     if ($id === T_VARIABLE && is_array($next) && $next[0] === T_DOUBLE_COLON || $id === T_NEW && is_array($next) && $next[0] === T_VARIABLE) $odd[] = [$line, $s, "クラス名を変数に入れると、依存が見えなくなる。クラス名をそのまま書く"];
-    if ($id === T_STRING && $next === "(" && !in_array($before, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true) && !function_exists($s)) $odd[] = [$line, "$s()", "genetics.php の外の関数を呼ばない。値は引数で受け、文は符号で返して index.php が訳す"];
+    if ($id === T_STRING && $next === "(" && !in_array($before, [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true) && !in_array(strtolower($s), $builtin, true)) $odd[] = [$line, "$s()", "genetics.php の外の関数を呼ばない。値は引数で受け、文は符号で返して index.php が訳す"];
 }
 $at = $decimals = [];
 foreach ($t as $x) if (is_array($x) && $x[0] === T_DNUMBER && !in_array($v = (float)$x[1], [0.0, 0.5, 1.0], true)) { if (isset($at[(string)$v])) $decimals[] = [$x[2], $x[1]]; $at[(string)$v] = 1; }
