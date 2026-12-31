@@ -1700,9 +1700,7 @@ final class AgapornisLoci
 
     /** ALBS の区分名が、組み立てた形（変異の呼び名 + 系列の呼び名）と違う色 */
     private const ALBS_IRREGULAR = ['opaline_creamino' => 'Opaline Creamino'];
-    /** 画面の名前に「ダークなし」を添える色。出典（Lovebirds Compendium pp.551–560）の "violet turquoise" は、ダーク1因子を持つ鳥を指す（docs/evidence.md 2c 節の 3） */
-    private const NO_DARK_SAID = ['violet_aqua', 'violet_turquoise'];
-    /** その添え書きの、濃さの名前（COLOUR_DARKNESS）の前と後に付ける語 */
+    /** 画面の名前に添える「ダークなし」（saysNoDark）の、濃さの名前（COLOUR_DARKNESS）の前と後に付ける語 */
     private const NO_DARK_WORDS = ['before' => ['ja' => '', 'en' => 'no '], 'after' => ['ja' => 'なし', 'en' => '']];
 
     /**
@@ -1758,9 +1756,19 @@ final class AgapornisLoci
         if ($all !== null) return $all;
         $all = [];
         foreach (self::definedColours() as $key => $def) {
-            $all[$key] = self::generateColorName($def['genotype']) + ['albs' => $def['albs'], 'genotype' => $def['genotype'], 'category' => self::categoryOf($def['genotype']), 'noDark' => in_array($key, self::NO_DARK_SAID, true)];
+            $all[$key] = self::generateColorName($def['genotype']) + ['albs' => $def['albs'], 'genotype' => $def['genotype'], 'category' => self::categoryOf($def['genotype']), 'noDark' => self::saysNoDark($def['genotype'])];
         }
         return $all;
+    }
+
+    /**
+     * 画面の名前に「ダークなし」を添える色か: パーブルー系のバイオレット1因子で、ダークを持たない色。出典（Lovebirds Compendium pp.551–560）の
+     * "violet turquoise" は、ダーク1因子を持つ鳥を指す（docs/evidence.md 2c 節の 3）。グリーン系と2因子は、出典の呼び名と食い違わない
+     */
+    private static function saysNoDark(array $genotype): bool
+    {
+        return isset(self::shownParts($genotype)[self::VIOLET_LOCUS]) && $genotype[self::SERIES_LOCUS] !== self::wildGenotype(self::SERIES_LOCUS)
+            && $genotype[self::DARKNESS_LOCUS] === self::wildGenotype(self::DARKNESS_LOCUS);
     }
 
     /** 部品の名前。変異の名前と違う言い方をする言語だけ、COLOR_NAME_PARTS に書いてある */
@@ -1839,7 +1847,7 @@ final class AgapornisLoci
 
     /**
      * 画面に出す羽色の名前。英語の名前には、ALBS の出陳区分名が違えば添える: 「Dark Green」はここではダーク1因子だが、
-     * ALBS の Dark Green は2因子（ここの Olive）で、名前だけでは別の鳥になる。出典の呼び方ではダークを持つ鳥になる名前（NO_DARK_SAID）には、「ダークなし」を添える
+     * ALBS の Dark Green は2因子（ここの Olive）で、名前だけでは別の鳥になる。出典の呼び方ではダークを持つ鳥になる名前（saysNoDark）には、「ダークなし」を添える
      * @param array $def 色の定義（colours() の値）か resolveColor の値
      */
     public static function displayName(array $def, string $lang = 'ja'): string

@@ -21,7 +21,7 @@ if stray: print(f'NG   mutation-test: 知らない指定 {" ".join(stray)}（何
 MUTANTS = [
     ('繁殖計画の始祖の色に、目当ての変異を持たない色を引く', "'violet' => ['V' => 'violet_aqua']", "'violet' => ['V' => 'aqua']", ['C11']),
     ('英語の色名に、ALBS 名を添えない', '$notes[] = "ALBS: {$def[\'albs\']}";', '$notes = $notes;', ['C12']),
-    ('出典ではダークを持つ鳥を指す名前に、「ダークなし」を添えない', "NO_DARK_SAID = ['violet_aqua', 'violet_turquoise'];", "NO_DARK_SAID = ['violet_aqua'];", ['C12']),
+    ('出典ではダークを持つ鳥を指す名前に、「ダークなし」を添えない', "return isset(self::shownParts($genotype)[self::VIOLET_LOCUS]) && ", "return !isset(self::shownParts($genotype)['opaline']) && isset(self::shownParts($genotype)[self::VIOLET_LOCUS]) && ", ['C12']),
     ('見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する', '            if ($mine === $first) return [$other, true];', '            if (false) return [$other, true];', ['C3']),
     ('続けがけの世代数を、親に手で書いた世代数から数えない', "$d['runs'][$key] ?? 0, $s['gen'], $d['gen'])", "$d['runs'][$key] ?? 0)", ['C18']),
     ('健康の規則で外した組の数を、繁殖計画で言わない', "['canBreed']) { $blocked++; if ($ic", "['canBreed']) { if ($ic", ['C17']),

@@ -5,7 +5,7 @@
 Genetic calculation engine for Rosy-faced Lovebirds (Agapornis roseicollis).
 Supports 14 loci with 396 defined phenotypes.
 
-> **Naming:** colours are shown by their usual English (or Japanese) names. Where ALBS (African Love Bird Society) has a show class (186 colours), the English screens add its name, e.g. *Dark Green (ALBS: Medium Green)*. Violet Aqua and Violet Turquoise are marked *no Dark*: the Lovebirds Compendium uses “violet turquoise” for birds with one dark factor. The other 210 colours are AOC
+> **Naming:** colours are shown by their usual English (or Japanese) names. Where ALBS (African Love Bird Society) has a show class (186 colours), the English screens add its name, e.g. *Dark Green (ALBS: Medium Green)*. Par-blue colours with one violet factor and no dark factor (12 colours, e.g. Violet Aqua) are marked *no Dark*: the Lovebirds Compendium uses “violet turquoise” for birds with one dark factor. The other 210 colours are AOC
 > **Science:** Based on Dirk Van den Abeele / Ornitho-Genetics VZW research
 
 ---
@@ -171,13 +171,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 31,061 lines)
+### File List (19 files, 31,070 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 9,217 | Genetics calculation engine (SSOT) |
+| genetics.php | 9,225 | Genetics calculation engine (SSOT) |
 | style.css | 1,649 | All styles |
-| debug_test.php | 7,571 | Test suite |
+| debug_test.php | 7,572 | Test suite |
 | index.php | 961 | Main UI + JS constant injection |
 | birds.js | 2,714 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |

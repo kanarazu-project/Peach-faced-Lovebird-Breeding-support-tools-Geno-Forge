@@ -265,7 +265,7 @@ Z染色体連鎖:
 
 【色名と ALBS の区分】
   ALBS の出陳区分（2016）に区分がある色だけ、色の定義の albs に ALBS 名を持つ（186色。英語の画面は、ふだんの名前に ALBS 名を添える。グリーン系のバイオレット1因子の 9 色を含む）。
-  「バイオレットアクア」「バイオレットターコイズ」には「ダークなし」（英語の名前では no Dark）を添える。出典の violet turquoise はダーク1因子を持つ鳥を指すため（NO_DARK_SAID）。
+  パーブルー系のバイオレット1因子でダークを持たない色（バイオレットアクアなど12色）には「ダークなし」（英語の名前では no Dark）を添える。出典の violet turquoise はダーク1因子を持つ鳥を指すため（saysNoDark）。
   区分の無い色（210色）は AOC（Any Other Color）で albs は null。画面の名前は、ふだんの名前（日本語・英語）のまま。名前は見た目と1対1（php-test で確かめる）。
   ALBS の対照表に無い変異の国際名の典拠:
     dilute — Van den Abeele (2014) "Agapornis roseicollis: dilute versus pallid"（BVA が国際名を導入したときの名）

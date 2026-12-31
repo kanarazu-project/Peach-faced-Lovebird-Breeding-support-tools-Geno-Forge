@@ -4484,8 +4484,9 @@ if ($runTests) {
             'ペールヘッドの1因子・2因子と、バイオレット × パイド・エッジドは、パーブルー4 × ダーク3 のどれにも色がある: ' . implode(',', $missing) => !$missing,
             '因子の数を名前に書く' => $defs['sf_paleheaded_aqua']['en'] === 'SF Pale Headed Aqua' && $defs['paleheaded_aqua']['en'] === 'DF Pale Headed Aqua' && $defs['paleheaded_lutino']['ja'] === 'DFペールヘッドルチノー',
             'ALBS では別の鳥の名前になる色' => $labels['darkgreen'] === 'Dark Green (ALBS: Medium Green)' && $labels['olive'] === 'Olive (ALBS: Dark Green)' && $labels['cinnamon_ino_green'] === $defs['cinnamon_ino_green']['en'],
-            '出典ではダーク1因子の鳥を指す名前には「ダークなし」を添える（この2色だけ。ダークのある色・2因子には添えない）' =>
-                array_keys(array_filter(AgapornisLoci::labels('ja'), fn($n) => str_contains($n, 'ダークなし'))) === ['violet_aqua', 'violet_turquoise'] && $defs['violet_aqua']['genotype']['dark'] === 'dd' && $defs['violet_turquoise']['genotype']['dark'] === 'dd'
+            '出典ではダーク1因子の鳥を指す名前には「ダークなし」を添える（パーブルー系・バイオレット1因子・ダークなしの12色だけ。グリーン系・ダークのある色・2因子には添えない）' =>
+                ($plain = array_keys(array_filter(AgapornisLoci::labels('ja'), fn($n) => str_contains($n, 'ダークなし')))) === array_keys(array_filter($defs, fn($d) => ($d['genotype']['violet'] ?? '') === 'Vv' && $d['genotype']['dark'] === 'dd' && $d['genotype']['parblue'] !== '++'))
+                && count($plain) === 12 && !array_diff(['violet_seagreen', 'opaline_violet_aqua', 'violet_pied_dom_turquoise', 'violet_edged_seagreen'], $plain)
                 && AgapornisLoci::labels('ja')['violet_turquoise'] === 'バイオレットターコイズ (ダークなし)' && $defs['violet_turquoise']['ja'] === 'バイオレットターコイズ'
                 && $labels['violet_aqua'] === 'Violet Aqua (no Dark; ALBS: Violet Par-Blue)' && AgapornisLoci::labels('de')['violet_aqua'] === $labels['violet_aqua'],
             '日本語の名前には ALBS 名を添えない' => AgapornisLoci::labels('ja')['darkgreen'] === 'ダークグリーン',
