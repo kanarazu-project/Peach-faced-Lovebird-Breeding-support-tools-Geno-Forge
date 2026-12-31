@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ハーネス自身の検証入口。CI（.github/workflows/verify.yml）と人は、この1本を呼ぶ。
-# --light: 「検査が効いているかを確かめる検査」（harness-mutation。全体の約8割の時間）だけを外す。CI が push ごとに使う。
+# --light: 「検査が効いているかを確かめる検査」（harness-mutation）だけを外す。CI が push ごとに使う。
 #   週1回の CI は、付けずに全部を走らせる。
 # --auto: main へ入れる前の手元で使う。前に全部合格した版（道具が .git/agent-check-passed に書いた記録）からの差分が、文書と規則だけなら、
-#   それを読まない検査（browser-test・ui-fuzz・ref-check と、harness-mutation のうち計算と画面の検査の行）を省く。
-#   README.md が変わったら browser-test は走らせる（テストの件数を読む）。省く検査が文書を読み始めたら、規則表（scope-reads-*）が止める。
-#   記録が無い・一覧（docs_only）に無いファイルが1つでも変わった・判定できないときは、全部を走らせる。
+#   それを読まない検査（.claude/doc-free.tsv の skip の行と、harness-mutation のうち、その検査の行）を省く。
+#   README.md が変わったら browser-test は走らせる（テストの件数を読む）。省く検査が文書を読み始めたら、rule-lint が .claude/doc-free.tsv と照合して止める。
+#   記録が無い・一覧（doc-free.tsv の docs の行）に無いファイルが1つでも変わった・判定できないときは、全部を走らせる。
 # 検査を足したら、ここに1行、CLAUDE.md と README の一覧（doc-check 13）、規則表の配線の行（agent-wired-*）を同じ変更で足せ。
 # fail-closed: 検査が SKIP（Playwright が無いなど、確かめられなかった）を出したら、全体を不合格にする。
 # 確かめられないことを承知で通すときだけ、AGENT_CHECK_ALLOW_SKIP=1 を明示する（CI では使わない）。
@@ -17,21 +17,24 @@ case "${1:-}" in -*)
   echo "NG   agent-check: 知らない指定 $1（何も走らせていない）。使えるのは --light・--auto"
   exit 1
 esac
-whole=1; if [ "$light" -eq 1 ] || [ $# -gt 0 ]; then whole=0; fi
+whole=1; if [ "$light" -eq 1 ] || [ $# -gt 0 ] || env | grep -q '^UI_FUZZ_'; then whole=0; fi   # 量を変えて走らせた回は、全部合格と記録しない
 record="$(git rev-parse --git-common-dir 2>/dev/null)/agent-check-passed"; start="$(git rev-parse HEAD 2>/dev/null)"
 clean() { [ -n "$start" ] && [ "$(git rev-parse HEAD 2>/dev/null)" = "$start" ] && [ -z "$(git status --porcelain 2>&1)" ]; }
 clean || whole=0
 # 版 $1 からいまの作業ツリーまでに変わったのが、文書と規則だけか
 docs_only() {
-  local files f
+  local files f pat hit docs
+  read -r -a docs <<< "$(awk -F'\t' '$1 == "docs" { print $2 }' .claude/doc-free.tsv)"
+  [ "${#docs[@]}" -ge 5 ] || return 1
   git cat-file -e "$1^{commit}" 2>/dev/null || return 1
-  files="$(git diff --name-only --no-renames "$1" -- && git ls-files --others --exclude-standard)" || return 1
+  files="$(git diff --name-only --no-renames "$1" -- && git -c core.quotePath=false status --porcelain --untracked-files=all | sed -n 's/^?? //p')" || return 1
   while IFS= read -r f; do
-    case "$f" in
-      ''|CLAUDE.md|README.md|docs/*.md|.claude/skills/*/SKILL.md|.claude/rule-lint.tsv|.claude/rule-ledger.tsv|.claude/harness-mutations.tsv) ;;
-      .claude/pins.tsv) git diff -U0 "$1" -- "$f" | grep -E '^[-+][^-+]' | grep -qvE '^[-+]rule-lint\.' && return 1 ;;   # 計算・画面の件数が変わったら全部
-      *) return 1 ;;
-    esac
+    [ -n "$f" ] || continue
+    if [ "$f" = .claude/pins.tsv ]; then   # 計算・画面の件数が変わったら全部
+      git diff -U0 "$1" -- "$f" | grep -E '^[-+][^-+]' | grep -qvE '^[-+]rule-lint\.' && return 1; continue
+    fi
+    hit=0; for pat in "${docs[@]}"; do [[ "$f" == $pat ]] && hit=1; done
+    [ "$hit" -eq 1 ] || return 1
   done <<< "$files"
   return 0
 }
@@ -39,27 +42,29 @@ base=""
 if [ "$auto" -eq 1 ] && [ -f "$record" ]; then
   for v in $(tail -n 20 "$record" | tac); do if docs_only "$v"; then base="$v"; break; fi; done
 fi
-readme=0; if [ -n "$base" ] && ! git diff --quiet "$base" -- README.md; then readme=1; fi
 if [ "$auto" -eq 1 ]; then
   if [ -n "$base" ]; then echo "--   agent-check: 全部合格した版 ${base:0:7} からの差分は文書と規則だけ。それを読まない検査を省く"
   else echo "--   agent-check: 省ける根拠が無いので、全部を走らせる（合格の記録が無いか、文書と規則のほかも変わっている）"; fi
 fi
 run() {
-  local out
+  local out docs code bad=0
   if [ "$light" -eq 1 ] && [ "${1##*/}" = "harness-mutation" ]; then
     echo "--   harness-mutation: --light なので走らせていない（手元の全検査と、週1回の CI が受け持つ）"; return 0
   fi
   if [ -n "$base" ]; then
-    case "${1##*/}$readme" in
-      browser-test0|ui-fuzz?|ref-check?) echo "--   ${1##*/}: 省いた（${base:0:7} で合格済み。変わったファイルを読まない）"; return 0 ;;
-      harness-mutation?) set -- "$@" --since "$base" ;;
-    esac
+    if [ "${1##*/}" = "harness-mutation" ]; then set -- "$@" --since "$base"; fi
+    docs="$(awk -F'\t' -v n="${1##*/}" '$1 == n && $3 == "skip" { print $2 }' .claude/doc-free.tsv)"   # 省ける検査と、それが読む文書
+    if [ "$docs" = "-" ] || { [ -n "$docs" ] && git diff --quiet "$base" -- $docs; }; then
+      echo "--   ${1##*/}: 省いた（${base:0:7} で合格済み。変わったファイルを読まない）"; return 0
+    fi
   fi
-  out="$(bash "$@" 2>&1)" || rc=1
+  # 落ちたと決めるのは、ここだけ: 終了コードが 0 でない、NG の行がある、結果の行（OK・NG・SKIP）が1つも無い（途中の exit などで、何も確かめずに 0 で終わる）
+  out="$(bash "$@" 2>&1)"; code=$?
   printf '%s\n' "$out"
-  printf '%s\n' "$out" | grep -q '^NG ' && failed="$failed ${1##*/}"
-  # 結果の行（OK・NG・SKIP）を1つも出さない検査は不合格（読み込んだファイルの途中の exit などで、何も確かめずに終了コード 0 で終わる）
-  printf '%s\n' "$out" | grep -qE '^(OK|NG|SKIP) ' || { echo "NG   agent-check: $1 が結果の行を出さずに終わった（何も確かめていない）"; rc=1; }
+  [ "$code" -eq 0 ] || bad=1
+  printf '%s\n' "$out" | grep -q '^NG ' && bad=1
+  printf '%s\n' "$out" | grep -qE '^(OK|NG|SKIP) ' || { echo "NG   agent-check: $1 が結果の行を出さずに終わった（何も確かめていない）"; bad=1; }
+  [ "$bad" -eq 0 ] || { rc=1; failed="$failed ${1##*/}"; }
   printf '%s\n' "$out" | grep -q '^SKIP' && skipped=1
   return 0
 }

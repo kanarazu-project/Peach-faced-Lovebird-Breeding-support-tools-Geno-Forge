@@ -41,7 +41,7 @@ foreach ($req['cuts'] ?? [] as $id => $input) {
     $r = $calc->calculateOffspring($input);
     $out['cuts'][$id] = [
         'genotype' => array_map(fn($g) => [$g['sex'], $g['genotype'], $g['probability']], $r['genotype'] ?? []),
-        'threshold' => $r['omitted']['threshold'] ?? null,
+        'threshold' => isset($r['omitted']) ? (new ReflectionClassConstant('GeneticsCalculator', 'LIST_THRESHOLD'))->getValue() : null,
         // 羽色の表: 画面と同じもの（記録の下書きつき）と、CSV と同じ全部のもの
         'colours' => array_map(fn($p) => [$p['sex'], $p['colorKey'], $p['probability']], $r['phenotype'] ?? []),
         'coloursOmitted' => $r['omitted']['phenotypeProbability'] ?? null,
@@ -86,21 +86,22 @@ foreach ($req['colours'] ?? [] as $id => $g) {
     $out['colours'][$id] = in_array(null, $canon, true) ? null : AgapornisLoci::findColorKey($canon);
 }
 // 連鎖の相の推定: 個体・父・母・子（と相手）の記録 → 組ごとの並べ方の事後確率
-// 見た目からの推定（GenotypeEstimator）: 座位ごとに [座位, アレル, 確信度, 見た目が同じ候補のアレル]。遺伝子型の文字列は本番の読み方でアレルに分ける
+// 見た目からの推定（GenotypeEstimator）: 座位ごとに [座位, アレル, 確度の段階, 見た目が同じ候補のアレル]。遺伝子型の文字列は本番の読み方でアレルに分ける
 $est = new GenotypeEstimator();
 foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
     $r = $est->estimate($sex, $colour, $darkness, false);
     $out['estimates'][$id] = isset($r['error']) ? null : array_map(fn($l) => [$l['locusKey'], AgapornisLoci::splitGenotype($l['locusKey'], $l['genotype']),
-        $l['confidence'], array_map(fn($g) => AgapornisLoci::splitGenotype($l['locusKey'], $g), $l['alternatives'])], $r['loci']);
+        $l['standing'], array_map(fn($g) => AgapornisLoci::splitGenotype($l['locusKey'], $g), $l['alternatives'])], $r['loci']);
 }
 foreach ($req['phases'] ?? [] as $id => $c) {
     $out['phases'][$id] = $calc->phasePosterior($c['bird'], $c['sire'] ?? null, $c['dam'] ?? null, $c['children'] ?? []);
 }
 if (!empty($req['paths'])) {
-    $pf = new PathFinder();
+    // 候補の鎖の全部は、画面に出さない。検算だけが、内部の計算を直に呼ぶ
+    $pf = new PathFinder(); $inner = function (string $name, ...$a) use ($pf) { $m = new ReflectionMethod($pf, $name); $m->setAccessible(true); return $m->invoke($pf, ...$a); };
     foreach (AgapornisLoci::colours() as $key => $def) {
-        $e = $pf->findPath((string)$key)['evaluation'] ?? null;
-        if ($e === null) continue;
+        if (!($genes = $inner('chained', $def['genotype'], (string)$key))) continue;
+        $e = $inner('evaluateChains', $genes, (string)$key);
         $out['paths'][$key] = ['target' => $def['genotype'], 'chains' => array_values(array_filter([$e['legacy'], $e['best']])),
             'best' => $e['best'] === null ? null : ($e['best']['final']['total'] ?? null)];
     }

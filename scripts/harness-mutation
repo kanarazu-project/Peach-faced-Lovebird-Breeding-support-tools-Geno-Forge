@@ -2,9 +2,9 @@
 # ハーネス・ミューテーション: ハーネスの検査（規則表・SSOT・文書・登録・核契約など）が、わざと約束を破ると本当に落ちるかを毎回確かめる。
 # 変異の一覧は .claude/harness-mutations.tsv（1行 = 1つの約束破り）。各変異について、追跡中のファイルを作業用の写しへ写し、
 # 写しの中だけで1か所を書き換え、名指しの検査を走らせて「終了コードが 0 でない」ことを確かめる。本番のファイルは変えない。
-# 変異を捕まえられなかった検査は、効いていない検査として NG（終了コード 1）。約 20〜45 分かかる。agent-check が走らせる（CI の push ごとの --light だけは外す）。
+# 変異を捕まえられなかった検査は、効いていない検査として NG（終了コード 1）。agent-check が走らせる（CI の push ごとの --light だけは外す）。
 # 遺伝の計算の変異は scripts/mutation-test（遅い。CI が全量を走らせる）が受け持つ。
-# --since <版>: 文書と規則だけが変わったとき（agent-check --auto）。計算と画面の検査（APP）だけを呼ぶ行は、その版から行が変わっていなければ省く。
+# --since <版>: 文書と規則だけが変わったとき（agent-check --auto）。計算と画面の検査（.claude/doc-free.tsv）だけを呼ぶ行は、その版から行が変わっていなければ省く。
 # 列: id<TAB>約束 id（docs/core-contract.md）<TAB>検査のコマンド<TAB>ファイル<TAB>書き換える前<TAB>書き換えた後<TAB>目印
 #     書き換える前は、そのファイルにちょうど1つ在ること。\n と \t は改行・タブとして読む。
 #     目印は、変異を入れたときに検査の出力に現れるはずの正規表現（その約束に固有の NG。規則表の規則なら [規則の id]）。
@@ -14,6 +14,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import atexit, os, re, sys, time, shutil, subprocess, tempfile, concurrent.futures
 root = sys.argv[1]; os.chdir(root)
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
 table = '.claude/harness-mutations.tsv'
 if not os.path.isfile(table):
     print(f'NG   harness-mutation: {table} が無い'); sys.exit(1)
@@ -42,21 +43,24 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
 ids = [r[0] for r in rows]
 omitted = 0
 if sys.argv[2:3] == ['--since']:
-    APP = {'browser-test', 'ui-fuzz', 'ref-check', 'js-check', 'php-test'}
+    moved = set(subprocess.run(['git', 'diff', '--name-only', sys.argv[3], '--'], capture_output=True, text=True).stdout.split('\n'))
+    _, free = shared.scope_table()
+    app = {f[0] for f in free if not set(f[1].split()) & moved}   # 変わった文書を読まない検査
     old_table = subprocess.run(['git', 'show', f'{sys.argv[3]}:{table}'], capture_output=True, text=True)
     if old_table.returncode:
         print(f'NG   harness-mutation: 版 {sys.argv[3]} の {table} が読めない'); sys.exit(1)
     before = set(old_table.stdout.split('\n'))
     same = {l.split('\t')[0] for l in open(table, encoding='utf-8').read().split('\n') if l in before}
-    keep = [r for r in rows if r[0] not in same or not (set(re.findall(r'scripts/([a-z-]+)', r[2])) or {'?'}) <= APP]
+    keep = [r for r in rows if r[0] not in same or r[3] in moved or not (set(re.findall(r'scripts/([a-z-]+)', r[2])) or {'?'}) <= app]
     omitted = len(rows) - len(keep); rows = keep
 for d in sorted({x for x in ids if ids.count(x) > 1}):
     ng.append(f'NG   {table}: 変異の id「{d}」が重複している')
 if not rows and not ng:
     ng.append(f'NG   {table}: 変異が1つも無い')
-# 作業ツリーのとおりに写す: 追跡しているファイルと、まだ追跡していない（無視もしていない）ファイル。追跡しているものだけを写すと、
-# 新しく足してまだコミットしていないファイル（変異の表そのものなど）が写しに無く、壊していない写しでも検査が落ちる（2026-12-19）
-tracked = [p for p in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if p and os.path.isfile(p)]
+if sys.argv[2:3] == ['--list']:   # 表の確かめだけ（contract-check が呼ぶ。1行 = id・約束・検査・目印）
+    print('\n'.join(ng + ['\t'.join((r[0], r[1], r[2], r[6])) for r in rows])); sys.exit(1 if ng else 0)
+# 作業ツリーのとおりに写す（一覧の作り方は scripts/tree-files）
+tracked = shared.tree()
 LIMIT = 600   # 1個の検査の上限（秒）
 counts = tempfile.mkdtemp(prefix='hmut-counts-')   # doc-check が、中身の同じ写しで数えた PHP テストの件数を使い回す場所
 atexit.register(shutil.rmtree, counts, True)
@@ -66,10 +70,7 @@ def run(row):
     mid, cid, cmd, path, old, new, expect = row
     tmp = tempfile.mkdtemp(prefix='hmut-')
     try:
-        for p in tracked:
-            if os.path.isfile(p):
-                os.makedirs(os.path.join(tmp, os.path.dirname(p)), exist_ok=True)
-                shutil.copy2(p, os.path.join(tmp, p))
+        shared.copy_tree(tmp, tracked)
         subprocess.run(['git', 'init', '-q'], cwd=tmp)
         subprocess.run(['git', 'add', '-A'], cwd=tmp)
         if old:

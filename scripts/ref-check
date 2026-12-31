@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 独立検算。本番（genetics.php）の交配計算・家系推定・繁殖計画・連鎖の相の推定を、本番の関数を使わない別の計算（下の Python）で計算し直して比べる。
-# 参照計算の根拠は定義だけ: 減数分裂（各区間の乗換えは独立）、メンデルの分離、ZW 型の性決定、ベイズの定理（家系図の総当たり）。
+# 参照計算の根拠は定義だけ: 減数分裂（3座位の組換えは、出典の対ごとの3つの率だけから。二重の組換えの扱いは下の REF_OUTER）、メンデルの分離、ZW 型の性決定、ベイズの定理（家系図の総当たり）。
 # 本番から受け取るのは、名前の表（座位・アレル・入力欄）と計算結果だけ（scripts/ref-dump.php）。
-# 使い方: scripts/ref-check [--quick] [--seed <整数>]   （--quick は繁殖計画の全色の再現を省く。pre-commit 用）
-#   --seed: 乱数の場面を別の種で作る。CI（fresh-seeds.yml）が push ごとにコミットから作った種で回す。件数は種ごとに違うので、
+# 使い方: scripts/ref-check [--quick] [--seed <整数>]   （--quick は繁殖計画の全色の再現を省く）
+#   --seed: 乱数の場面を別の種で作る。CI の fresh-seeds.yml が、コミットから作った種で回す。件数は種ごとに違うので、
 #   件数の固定（pins.tsv）は既定の種でだけ照合する。検証入口は既定の種で回す（--seed を付けない。規則 agent-no-weakening）
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   ref-check: php が無い"; exit 1; }
@@ -875,11 +875,11 @@ check('14. ペールヘッドの INO: 4 × 2 = 8 組を含み、名前がすべ�
 COLOUR_CASES_FOR_EST = list(COLOUR_CASES)
 # ================= 15. 見た目からの推定（GenotypeEstimator）の照合 =================
 # 参照: 参照が作った遺伝子型 g と、座位ごとに同じ見た目になる遺伝子型の集合（候補）を、出典から書いた様式（ref_look）だけで作る。
-#   - INO が出ている個体のダーク（REF_HIDDEN_BY_INO）は見た目に出ない → 決められない
+#   - INO が隠す座位（REF_HIDDEN_BY_INO）は見た目に出ない → 決められない
 #   - 紛れる見た目（REF_LOOKALIKES の組の1つ目の色名）では、ダークとバイオレットの候補に組の2つ目も入る（濃さ欄で sf を入れたら、ダークは入力どおり）
 #   - ユーメラニン変異どうしの組み合わせ（REF_EUMELANIN、p.266。乗換えで成り立つ cinnamon と ino 座位の組は例外、p.267）→ その座位は決められない
-# 本番の確信度 100 は「候補が1つで、それが本番の遺伝子型」、50 は「候補が本番の2つの候補とちょうど同じ」でなければ NG（本当より確かだと言わない）。
-# 本番の 0（決められない）は、候補が2つ以上か「決められない」のときに合う。候補が1つなのに 0 のもの（本番が慎重すぎる）は数え、
+# 本番の sure は「候補が1つで、それが本番の遺伝子型」、narrowed は「候補が本番の2つの候補とちょうど同じ」でなければ NG（本当より確かだと言わない）。
+# 本番の unknown（決められない）は、候補が2つ以上か「決められない」のときに合う。候補が1つなのに unknown のもの（本番が慎重すぎる）は数え、
 # グリーン系のバイオレット（本番の取り決め）以外なら NG。
 REF_EUMELANIN = {'ino', 'cinnamon', 'fallow_pale', 'fallow_bronze', 'dilute', 'edged', 'pied_dom', 'pied_rec'}
 REF_EUMELANIN_RECOGNISABLE = {'cinnamon', 'ino'}
@@ -921,19 +921,20 @@ for eid, sex, g, darkness, colour in EST_CASES:
     for locus, alleles, conf, alts in rows:
         c = cand[locus]
         got = tuple(sorted(alleles or ()))
-        if conf in (100, 90):   # 90 は、見た目に出ない個体がありうる座位（ドミナントパイドの野生型・INO の個体のシナモン）。遺伝子型の読みは 100 と同じに確かめる
-            check('15. 推定の確信度 90: 見た目に出ない個体がありうる座位だけ', (conf == 90) == (locus == 'pied_dom' and got == ('+', '+') or locus == 'cinnamon' and ref_look('ino', g['ino']) == ('ino', 'ino')), f'{eid} {colour} {locus}: {conf}')
-            check('15. 推定の確信度 100: 見た目から遺伝子型が1つに決まり、それが本番の遺伝子型', c is not None and c == {got},
+        if conf in ('sure', 'look', 'faint'):   # look は見た目に出ない個体がありうる座位（ドミナントパイドの野生型）、faint は見分けにくい座位（INO の個体のシナモン）。遺伝子型の読みは sure と同じに確かめる
+            check('15. 推定の確度 look: 見た目に出ない個体がありうる座位だけ', (conf == 'look') == (locus == 'pied_dom' and got == ('+', '+')), f'{eid} {colour} {locus}: {conf}')
+            check('15. 推定の確度 faint: INO の個体のシナモンだけ', (conf == 'faint') == (locus == 'cinnamon' and ref_look('ino', g['ino']) == ('ino', 'ino')), f'{eid} {colour} {locus}: {conf}')
+            check('15. 推定の確度 sure・look・faint: 見た目から遺伝子型が1つに決まり、それが本番の遺伝子型', c is not None and c == {got},
                   f'{eid} {colour} {locus}: 本番 {got} 参照の候補 {c}')
-        elif conf == 50:
-            check('15. 推定の確信度 50: 見た目が同じ2通りが、参照の候補とちょうど同じ', c is not None and len(c) == 2 and c == {tuple(sorted(a)) for a in alts} and got in c,
+        elif conf == 'narrowed':
+            check('15. 推定の確度 narrowed: 見た目が同じ2通りが、参照の候補とちょうど同じ', c is not None and len(c) == 2 and c == {tuple(sorted(a)) for a in alts} and got in c,
                   f'{eid} {colour} {locus}: 本番 {alts} 参照の候補 {c}')
         else:
-            check('15. 推定の確信度は 100・90・50・0 のどれか', conf == 0, f'{eid} {locus} {conf}')
+            check('15. 推定の確度は sure・look・narrowed・unknown のどれか', conf == 'unknown', f'{eid} {locus} {conf}')
             if c is not None and len(c) == 1:
                 too_careful[locus] += 1
-                # 慎重すぎてよいのは、グリーン系のバイオレットだけ（本番の取り決め。docs/evidence.md 2c 節）。ほかの座位は見た目から決まるのに 0 なら NG
-                check('15. 推定の確信度 0: 参照で1つに決まる座位を「決められない」としない（グリーン系のバイオレットを除く）', locus == 'violet',
+                # 慎重すぎてよいのは、グリーン系のバイオレットだけ（本番の取り決め。docs/evidence.md 2c 節）。ほかの座位は見た目から決まるのに unknown なら NG
+                check('15. 推定の確度 unknown: 参照で1つに決まる座位を「決められない」としない（グリーン系のバイオレットを除く）', locus == 'violet',
                       f'{eid} {colour} {locus}: 参照の候補 {c}')
 check('15. 推定の照合: 紛れる見た目（組の1つ目）を 2 組とも含む', len({id(ref_lookalike({l: ref_look(l, v) for l, v in g.items()})) for _, _, g, d, _ in EST_CASES
       if d == 'none' and ref_lookalike({l: ref_look(l, v) for l, v in g.items()})}) == len(REF_LOOKALIKES), '')
@@ -1284,7 +1285,7 @@ for pid, (group, exp) in phexp.items():
     loci = REF_GROUPS[group][0]
     prod = {frozenset((tuple(a['haps'][0][l] for l in loci), tuple(a['haps'][1][l] for l in loci))): a['probability'] for a in got['arrangements']}
     d = max(abs(prod.get(k, 0) - exp.get(k, 0)) for k in set(prod) | set(exp))
-    check('12. 相の推定: 並べ方ごとの事後確率が参照計算と一致（親の配偶子・母の Z・娘・息子と相手・不明の座位）', d < 1e-9, f'{pid} diff={d} req={json.dumps(phreq[pid])[:300]}')
+    check('12. 相の推定: 並べ方ごとの事後確率が参照計算と一致（親の配偶子・母の Z・娘・息子と相手・不明の座位）', d < EPS, f'{pid} diff={d} req={json.dumps(phreq[pid])[:300]}')
 # ---- 配偶子の照合 ----
 for gid, exp in gexp.items():
     got = {('W' if k == 'W' else tuple(k.split('|'))): v for k, v in R['gametes'][gid].items()}
@@ -1317,7 +1318,7 @@ for cid, exp in cexp.items():
         for k, p in sorted(colours.items()): print('PROD', k[0], round(p, 5), k[1])
     for sex in ('male', 'female'):
         want = sorted(p for k, p in looks.items() if k[0] == sex); have = sorted(p for k, p in colours.items() if k[0] == sex)
-        check('3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致（色の数と確率）', len(want) == len(have) and all(abs(x - y) < 1e-6 for x, y in zip(want, have)),
+        check('3・10. 見た目のまとめ方が、出典から書いた様式・隠蔽と一致（色の数と確率）', len(want) == len(have) and all(abs(x - y) < EPS for x, y in zip(want, have)),
               f'{cid} {sex}: 参照 {len(want)} 色、本番 {len(have)} 色 input={creq[cid]}')
     bysex = defaultdict(float)
     for sex, key, p in r['phenotype']:
@@ -1380,7 +1381,7 @@ check('13. 値の書かれていない座位を不明として扱う例と、す
 # ---- 家系推定の照合 ----
 JCASES = [(f'J:{locus}:{name}', locus, joint_posterior(f[0], f[1], f[2], f[3], locus)) for name, f in JFAM.items() for locus in ('dark', 'violet')]
 check('9. 紛れる見た目の家系の例: 矛盾の例と、半々の例と、一方に決まる例を含む',
-      any(not e for _, _, e in JCASES) and any(e and abs(max(e.values()) - 0.5) < 1e-9 for _, _, e in JCASES) and any(e and max(e.values()) > 0.999 for _, _, e in JCASES), '')
+      any(not e for _, _, e in JCASES) and any(e and abs(max(e.values()) - 0.5) < EPS for _, _, e in JCASES) and any(e and max(e.values()) > 0.999 for _, _, e in JCASES), '')
 for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l, None, False, e, None, None)) for n, l, e in JCASES]:
     exp = people if alleles is None else family_posterior(alleles, sl, people, target)
     got = R['families'][name]
@@ -1388,8 +1389,8 @@ for name, (locus, alleles, sl, people, target, _) in list(FAM.items()) + [(n, (l
         check('9. 矛盾した家系図は、確率を作らず矛盾として返す', got['inconsistent'] and not got['candidates'], f'{name}: {got}'); continue
     gotk = defaultdict(float)
     for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
-    check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < 0.003, f'{name}: {sum(gotk.values())}')
-    check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 1e-9 for k in set(gotk) | set(exp)),
+    check('9. 家系推定の候補の確率の和が1', abs(sum(gotk.values()) - 1) < EPS, f'{name}: {sum(gotk.values())}')
+    check('9. 家系推定の事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < EPS for k in set(gotk) | set(exp)),
           f'{name}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
     if name.startswith('unknown-sex chick recorded') or 'control' in name:
         check('9. 性別不明の個体の記録・対照の例は、候補が1つ以上に絞られる', len(exp) >= 1 and max(exp.values()) > 0.3, f'{name}: {exp}')
@@ -1419,7 +1420,7 @@ for cid, (finp, exact) in CUTS.items():
     for name, rows, cut in (('CSV', r['coloursAll'], 0.0), ('画面', r['colours'], T if (r['coloursOmitted'] or 0) > 0 else 0.0)):
         for sex in ('male', 'female'):
             want_p = sorted(p for k, p in looks.items() if k[0] == sex and p > 0 and p >= cut - 1e-15); have_p = sorted(p for s2, _, p in rows if s2 == sex)
-            check('2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない', len(want_p) == len(have_p) > 0 and all(abs(x - y) < 1e-9 for x, y in zip(want_p, have_p)),
+            check('2・3. 遺伝子型の一覧を省く交配でも、羽色ごとの確率は正確で、欠けない', len(want_p) == len(have_p) > 0 and all(abs(x - y) < EPS for x, y in zip(want_p, have_p)),
                   f'{cid} {name} {sex}: 参照 {len(want_p)} 色 {sum(want_p):.6f}、本番 {len(have_p)} 色 {sum(have_p):.6f}')
 check('2・3. 既定の経路: 省くときは省いた確率を申告する', R['defaults']['het9']['omitted'] is not None and R['defaults']['het9']['omitted'] > 0, str(R['defaults']['het9']))
 
@@ -1440,7 +1441,7 @@ for sid, (locus, alleles, sl, people, target, truth) in SYN.items():
     for gname, pct in (got['candidates'] or {}).items(): gotk[tuple(sorted(t for t in tokens(locus, gname) if t != 'W'))] += pct / 100
     tg = tuple(sorted(truth[target]))
     check('E. 真の遺伝子型が候補から外れない', gotk.get(tg, 0) > 0 and not got['inconsistent'], f'{sid} {locus} 真 {tg} 本番 {dict(gotk)}')
-    check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 1e-9 for k in set(gotk) | set(exp)),
+    check('E. 成り立たない候補が残らない・確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < EPS for k in set(gotk) | set(exp)),
           f'{sid} {locus}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} }')
     check('E. 決まらない遺伝子型を確定にしない', (max(gotk.values()) > 0.9995) == (max(exp.values()) > 0.9995), f'{sid}')
 
@@ -1473,10 +1474,10 @@ for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.i
         ptot = sum(pairs.values()); jt = got.get('jointTop')
         mine_pair = tuple(tuple(sorted(tokens(l, x))) for l, x in zip(('dark', 'violet'), jt['genotypes'])) if jt else None
         check('E2. 羽色の家系: ダークとバイオレットの最有力の組が、同時にありうる組のうち一番で、確率も総当たりと一致',
-              jt is not None and abs(pairs.get(mine_pair, 0) - max(pairs.values())) < 1e-9 * ptot and abs(jt['exactPercent'] / 100 - max(pairs.values()) / ptot) < 1e-9,
+              jt is not None and abs(pairs.get(mine_pair, 0) - max(pairs.values())) < EPS * ptot and abs(jt['exactPercent'] / 100 - max(pairs.values()) / ptot) < EPS,
               f'{fid} 対象 {target}: 本番 {jt} / 参照 { {k: round(v / ptot, 4) for k, v in pairs.items() if v > 0} } ／ {shown}')
         rest = max(pairs.values()) / ptot * math.prod(p / 100 for l, p in got['tops'].items() if l not in ('dark', 'violet'))
-        check('E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積', abs(got['allLoci'] / 100 - rest) < 1e-9, f'{fid}: 本番 {got["allLoci"]} / 参照 {rest * 100:.2f} ／ {shown}')
+        check('E2. 羽色の家系: 全座位が同時に正しい確率は、組の確率 × ほかの座位の最有力の積', abs(got['allLoci'] / 100 - rest) < EPS, f'{fid}: 本番 {got["allLoci"]} / 参照 {rest * 100:.2f} ／ {shown}')
         cf_stats['pairs_open'] += max(pairs.values()) / ptot < 0.98
     cf_stats['families'] += 1
     cf_stats['observed'] += sum(1 for p in people.values() if p[3] is not None)
@@ -1484,8 +1485,7 @@ for fid, (locus, alleles, sl, people, joint, combo, target, tg, shown) in CFAM.i
     cf_stats['open'] += 0.02 < max(exp.values()) < 0.98
     cf_stats['sexlinked'] += sl
     check('E2. 羽色の家系: 真の遺伝子型が候補から外れない', gotk.get(tg, 0) > 0 and not got['inconsistent'], f'{fid} 対象 {target} 真 {tg} 本番 {dict(gotk)} ／ {shown}')
-    # 本番の表示は 0.1% 刻みで、残る候補は 0.1% 以上・99.9% 以下に丸める（消さない）ので、許す差は 0.11%
-    check('E2. 羽色の家系: 事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < 0.0011 for k in set(gotk) | set(exp)),
+    check('E2. 羽色の家系: 事後確率が総当たりと一致', all(abs(gotk.get(k, 0) - exp.get(k, 0)) < EPS for k in set(gotk) | set(exp)),
           f'{fid} 対象 {target}: 本番 {dict(gotk)} / 参照 { {k: round(v, 4) for k, v in exp.items()} } ／ {shown}')
     check('E2. 羽色の家系: 成り立たない候補が残らない・成り立つ候補が消えない', {k for k, v in gotk.items() if v > 0} == {k for k, v in exp.items() if v > 0},
           f'{fid} 対象 {target}: 本番 {sorted(gotk)} / 参照 {sorted(exp)} ／ {shown}')
@@ -1584,7 +1584,7 @@ for key, pth in (R.get('paths') or {}).items():
             got = ch['final'][sex] * 0.5
             inside = L[sex] - 1e-6 <= got <= U[sex] + 1e-6
             check('10. 計画の最終交配で目標が出る確率が、参照計算の下限と上限の間にある', inside, f'{key} {sex}: 本番 {got} / 参照 [{L[sex]}, {U[sex]}]')
-            if abs(U[sex] - L[sex]) < 1e-6: tight += 1
+            if abs(U[sex] - L[sex]) < EPS: tight += 1
             else: loose += 1
 
 # ---- 遺伝子型空間（語彙の表から数える） ----
@@ -1599,23 +1599,12 @@ sp = {
     'メスの遺伝子型（相を区別する）': len(zh) * len(apairs) * indep_n,
 }
 
-# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 検査の件数・例外の件数は、縮んでも増えても検査は合格のまま通る。
-# 固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
-def pinned(key):
-    rows = {}
-    for line in open(os.path.join(root, '.claude/pins.tsv'), encoding='utf-8'):
-        c = line.rstrip('\n').split('\t')
-        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
-    return rows.get(key)
-def pin_message(key, actual):
-    want = pinned(key)
-    if want == str(actual): return None
-    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
+sys.dont_write_bytecode = True; sys.path.insert(0, os.path.join(root, 'scripts')); from shared import pin_message
 mode = 'quick' if quick else 'full'
 for key, actual in [(f'ref-check.too-careful.{mode}', ' '.join(f'{k}={v}' for k, v in sorted(too_careful.items())) or 'none'),
                     (f'ref-check.total.{mode}', sum(counts.values()) + 2)]:
     if seed != DEFAULT_SEED:
-        if 'total' in key and pinned(key) == str(actual): fails.append(f'種 {seed} を渡したのに、件数が既定の種と同じ（{actual}）。種が場面に効いていない')
+        if 'total' in key and pin_message(key, actual) is None: fails.append(f'種 {seed} を渡したのに、件数が既定の種と同じ（{actual}）。種が場面に効いていない')
         continue
     msg = pin_message(key, actual)
     check('件数の固定: 照合の件数・「慎重すぎてよい」例外の件数が .claude/pins.tsv と一致', msg is None, msg or '')
@@ -1631,5 +1620,5 @@ REPORTED[0] = True
 for f in fails: print('NG   ref-check: ' + f)
 for name, k in failed.items(): print(f'NG   ref-check: {name}: 不一致 {k} 件（照合の名前ごとの要約）')
 print(('NG' if fails else 'OK') + f'   ref-check: {total} 件の照合' + ('（--quick: 繁殖計画の再現は省略）' if quick else '') + (f'（種 {seed}。件数の固定は既定の種でだけ照合する。再現: scripts/ref-check{" --quick" if quick else ""} --seed {seed}）' if seed != DEFAULT_SEED else ''))
-sys.exit(1 if fails else 0)
+sys.exit(0 if not fails else 3 if all(f.startswith('件数の固定') for f in fails) else 1)   # 3: 照合は全部合い、件数の固定だけが違う（auto-mutation が、誤りを捕まえたのと区別する）
 PY

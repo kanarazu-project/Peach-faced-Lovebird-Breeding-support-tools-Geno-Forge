@@ -12,6 +12,6 @@ fi
 [ -f "$root/scripts/route-check" ] || exit 0
 if ! out="$(bash "$root/scripts/route-check" 2>&1)"; then
   echo "【最優先】Skill の登録か発動条件に不一致がある。依頼された作業に入る前に、次の不一致と修正案を報告し、直せ（CLAUDE.md「このファイルの保ち方」）。"
-  printf '%s\n' "$out" | grep '^NG'
+  printf '%s\n' "$out" | grep '^NG' || { echo "照合が途中で落ちた。出力の終わり:"; printf '%s\n' "$out" | tail -n 5; }
 fi
 exit 0

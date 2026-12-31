@@ -28,7 +28,7 @@ Turn what went wrong in this session into a mechanism that catches or repairs it
    - environment drift (core.hooksPath lost when the container was replaced).
 3. **Choose the strongest mechanism that fits**, in this order:
    1. **Self-repair** — the harness fixes it itself (`scripts/doc-check --fix` re-staged by pre-commit; the session hook re-enabling pre-commit).
-   2. **Derive instead of duplicate** — make the check compute its expectation from the source of truth (`browser-test` asks `generateColorName`).
+   2. **Derive instead of duplicate** — make the check compute its expectation from the source of truth (`browser-test` asks `resolveColor`).
    3. **Blocking check** — a script or rule-lint row that exits non-zero; never a warning that passes.
    4. **Automatic trigger** — CI or a hook that runs the step nobody should have to remember (`.github/workflows/mutation.yml`).
    5. **Skill or docs text** — last resort; say in the record that it is not machine-enforced.

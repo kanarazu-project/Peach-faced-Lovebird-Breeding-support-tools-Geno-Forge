@@ -1,0 +1,9 @@
+# 文書と規則だけの変更で省ける検査（agent-check --auto・harness-mutation --since・rule-lint が、この表だけを引く。2026-12-30）
+# docs の行: 「文書と規則」に数えるファイルの形。変わったのがこの中だけなら、下の検査を省く
+# ほかの行: 検査<TAB>読んでよい文書（無ければ -。変わったら省かない）<TAB>agent-check が省くか（skip）、速いので走らせるか（run）。検査が動かすファイルは、名指しをたどって集める（scripts/shared.py の runs）
+docs	CLAUDE.md README.md docs/*.md .claude/skills/*/SKILL.md .claude/rule-lint.tsv .claude/rule-ledger.tsv .claude/harness-mutations.tsv
+browser-test	README.md	skip
+ui-fuzz	-	skip
+ref-check	-	skip
+js-check	-	run
+php-test	-	run

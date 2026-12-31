@@ -5,8 +5,8 @@
 #   1. route-check  … Skill の名指し・経路の登録・語の一致
 #   2. rule-lint    … ステージした変更ファイルだけ（規則表 .claude/rule-lint.tsv）
 #   3. ssot-literal-check … ステージした変更ファイルだけ（遺伝子型を genetics.php 以外に書かない）
-#   3a. ssot-structure … 写しを作れる口が増えていない（全ファイル。約1秒）
-#   3b. ssot-doors … 書き込み・判定の入口（.claude/ssot-doors.tsv）を通らないコードと、許していない向きの依存が無い（全ファイル。約1秒）
+#   3a. ssot-structure … 写しを作れる口が増えていない（全ファイル）
+#   3b. ssot-doors … 書き込み・判定の入口（.claude/ssot-doors.tsv）を通らないコードと、許していない向きの依存が無い（全ファイル）
 #   4. mutation-test --targets … 遺伝の計算の誤りに、当てた記録が無い（記録が古いだけなら警告。当て直しは push したあとの20台で、CI は当て直すまで不合格）
 #   5. doc-check --fix … 1–4 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
@@ -20,15 +20,19 @@ staged="$(mktemp -d)"; trap 'rm -rf "$staged"' EXIT
 git checkout-index -a --prefix="$staged/" || exit 1
 # 書き出した中身の中で検査を走らせる。git の場所と索引は、いつも渡す
 inside() { (cd "$staged" && GIT_DIR="$gitdir" GIT_WORK_TREE="$staged" bash "$@"); }
+# 落ちた検査の出力から、NG の行を出す。NG を書かずに落ちた（例外・構文の誤り）なら、終わりの数行をそのまま出す
+why() { printf '%s\n' "$1" | grep '^NG' || { echo "NG   pre-commit: 検査が途中で落ちた。出力の終わり:"; printf '%s\n' "$1" | tail -n 5; }; }
 rc=0
-bash "$staged/scripts/route-check" >/dev/null || { bash "$staged/scripts/route-check" | grep '^NG'; rc=1; }
+out="$(bash "$staged/scripts/route-check" 2>&1)" || { why "$out"; rc=1; }
 files=()
 while IFS= read -r -d '' f; do [ -f "$staged/$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -z)
-if [ "${#files[@]}" -gt 0 ]; then
-  inside scripts/rule-lint "${files[@]}" || rc=1
-  inside scripts/ssot-literal-check "${files[@]}" || rc=1
-  out="$(inside scripts/ssot-structure 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
-  out="$(inside scripts/ssot-doors 2>&1)" || { printf '%s\n' "$out" | grep '^NG'; rc=1; }
+if ! git diff --cached --quiet; then   # ファイルを消すだけのコミットでも、全ファイルを見る検査は走らせる
+  if [ "${#files[@]}" -gt 0 ]; then
+    inside scripts/rule-lint "${files[@]}" || rc=1
+    inside scripts/ssot-literal-check "${files[@]}" || rc=1
+  fi
+  out="$(inside scripts/ssot-structure 2>&1)" || { why "$out"; rc=1; }
+  out="$(inside scripts/ssot-doors 2>&1)" || { why "$out"; rc=1; }
   out="$(inside scripts/mutation-test --targets --warn-old 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
   printf '%s\n' "$out" | grep '^WARN'
 fi
@@ -39,7 +43,7 @@ fi
 # 自己修復: ステージしたファイルに *.php / *.js / *.css があれば、ステージした内容で README の機械的な数字（行数・テスト数など）を
 # 書き直し、README.md を一緒にステージする。README.md にステージしていない変更があるときは、その変更を混ぜないよう何もしない
 # （検査だけ CI が受ける）。直したあとも合わない数字（NG）は隠さずに出す
-if printf '%s\n' "${files[@]}" | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
+if git -c core.quotePath=false diff --cached --name-only | grep -qE '\.(php|js|css)$' && git diff --quiet -- README.md; then
   out="$(inside scripts/doc-check --fix 2>&1)"
   printf '%s\n' "$out" | grep -E '^(FIX|NG)'
   if printf '%s\n' "$out" | grep -q '^FIX'; then

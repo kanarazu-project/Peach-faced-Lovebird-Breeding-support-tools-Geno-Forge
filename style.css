@@ -14,70 +14,73 @@
    DESIGN TOKENS
    ======================================== */
 :root {
+    color-scheme: dark;   /* ブラウザが描く部分（日付・数の欄・棒・ラジオ）も暗い配色で */
+    --font-title: 'Orbitron', monospace;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-body: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+    /* 透けた色と元の色の両方に使う色の、赤・緑・青。同じ色の数字は、ここに1回だけ書く */
+    --bg-surface-rgb: 21 28 40;
+    --text-bright-rgb: 255 255 255;
+    --cyan-glow-rgb: 0 229 255;
+    --teal-glow-rgb: 0 255 200;
+    --pink-glow-rgb: 255 64 129;
+    --danger-glow-rgb: 255 82 82;
+    --warning-glow-rgb: 255 171 64;
+    --accent-turquoise-rgb: 78 205 196;
+    --fact-mode-color-rgb: 139 92 246;
+    --plan-mode-color-rgb: 16 185 129;
+    --red-rgb: 239 68 68;
+    --green-rgb: 34 197 94;
+    --pink-rgb: 255 0 128;
+    --black-rgb: 0 0 0;
+    --yellow-rgb: 234 179 8;
+    --orange2-rgb: 245 158 11;
+    --cyan6-rgb: 0 255 204;
+    --blue-rgb: 30 136 229;
+    --red5-rgb: 244 67 54;
+    --yellow2-rgb: 255 193 7;
+
     /* Color Palette */
     --bg-void: #050810;
     --bg-base: #0f1520;
-    --bg-surface: #151c28;
+    --bg-surface: rgb(var(--bg-surface-rgb));
     --bg-elevated: #1a2332;
-    --bg-glass: rgba(21, 28, 40, 0.85);
-    --bg-glass-light: rgba(255, 255, 255, 0.03);
+    --bg-glass: rgb(var(--bg-surface-rgb) / 0.85);
+    --bg-glass-light: rgb(var(--text-bright-rgb) / 0.03);
 
     /* Accent Colors */
-    --cyan-glow: #00e5ff;
-    --teal-glow: #00ffc8;
-    --pink-glow: #ff4081;
-    --gold-glow: #ffd740;
-    --danger-glow: #ff5252;
-    --warning-glow: #ffab40;
+    --cyan-glow: rgb(var(--cyan-glow-rgb));
+    --teal-glow: rgb(var(--teal-glow-rgb));
+    --pink-glow: rgb(var(--pink-glow-rgb));
+    --danger-glow: rgb(var(--danger-glow-rgb));
 
     /* 画面の部品が使う名前（以前は定義が無く、フォーカスの枠や、選んだ推定対象の色が出なかった） */
     --accent-cyan: var(--cyan-glow);
     --accent-pink: var(--pink-glow);
-    --accent-turquoise: #4ecdc4;
-    --accent-blue: #64b5f6;
-    --bg-primary: var(--bg-base);
+    --accent-turquoise: rgb(var(--accent-turquoise-rgb));
     --bg-secondary: var(--bg-elevated);
     --bg-tertiary: #1e2a3a;
     --bg-card: var(--bg-surface);
     --border-color: #34465a;
 
-    /* v6.7.4: モード関連カラー */
-    --fact-mode-color: #8b5cf6;
-    --fact-mode-bg: rgba(139, 92, 246, 0.15);
-    --plan-mode-color: #10b981;
-    --plan-mode-bg: rgba(16, 185, 129, 0.15);
-
-    /* v6.7.3: 32色対応 Phenotype Colors */
-    /* グリーン系（野生型） */
-
-    /* アクア系（旧ブルー系） */
-
-    /* ターコイズ系 */
-
-    /* INO系（赤目） */
-
-    /* パリッド系（黒目・淡色） */
-
-    /* シナモン系（茶色メラニン） */
-
-    /* オパーリン系 */
-
-    /* フォロー系（赤目） */
-
-    /* パイド系 */
+    /* モード関連カラー */
+    --fact-mode-color: rgb(var(--fact-mode-color-rgb));
+    --fact-mode-bg: rgb(var(--fact-mode-color-rgb) / 0.15);
+    --plan-mode-color: rgb(var(--plan-mode-color-rgb));
+    --plan-mode-bg: rgb(var(--plan-mode-color-rgb) / 0.15);
 
     /* Text - ALL BRIGHT */
-    --text-bright: #ffffff;
+    --text-bright: rgb(var(--text-bright-rgb));
     --text-primary: #f0f4fa;
     --text-secondary: #d0dae8;
     --text-muted: #a8b8cc;
 
     /* Borders & Shadows */
-    --border-subtle: rgba(0, 229, 255, 0.2);
-    --border-default: rgba(0, 229, 255, 0.35);
-    --border-active: rgba(0, 229, 255, 0.6);
+    --border-subtle: rgb(var(--cyan-glow-rgb) / 0.2);
+    --border-default: rgb(var(--cyan-glow-rgb) / 0.35);
+    --border-active: rgb(var(--cyan-glow-rgb) / 0.6);
     --shadow-glow: 0 0 40px var(--cyan-15);
-    --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --shadow-card: 0 8px 32px rgb(var(--black-rgb) / 0.4);
     --shadow-button: 0 4px 20px var(--cyan2-30);
 
     /* Gradients */
@@ -92,11 +95,15 @@
     --space-2xl: 3rem;
 
     /* Radius */
+    --radius-xs: 4px;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-full: 9999px;
+
+    /* 押す所の最小の高さ（指で押す端末では広げる） */
+    --tap: 0px;
 
     /* Transitions */
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -104,56 +111,46 @@
     --duration-normal: 0.25s;
 
     /* 色の値を書くのは、この :root の中の1か所だけ（scripts/ssot-doors の color）。ほかは名前で引く */
-    --cyan-2: rgba(0, 229, 255, 0.02);
-    --cyan-50: rgba(0, 229, 255, 0.5);
-    --cyan-40: rgba(0, 229, 255, 0.4);
-    --cyan-10: rgba(0, 229, 255, 0.1);
-    --red-15: rgba(255, 82, 82, 0.15);
-    --red-25: rgba(255, 82, 82, 0.25);
+    --cyan-2: rgb(var(--cyan-glow-rgb) / 0.02);
+    --cyan-50: rgb(var(--cyan-glow-rgb) / 0.5);
+    --cyan-40: rgb(var(--cyan-glow-rgb) / 0.4);
+    --cyan-10: rgb(var(--cyan-glow-rgb) / 0.1);
+    --red-15: rgb(var(--danger-glow-rgb) / 0.15);
+    --red-25: rgb(var(--danger-glow-rgb) / 0.25);
     --blue: #1c2836;
     --blue2: #3f6f7c;
     --cyan: #eaf6f8;
-    --pink-20: rgba(255, 64, 129, 0.2);
-    --orange-10: rgba(255, 171, 64, 0.1);
-    --red-10: rgba(255, 82, 82, 0.1);
-    --red: #ef4444;
+    --pink-20: rgb(var(--pink-glow-rgb) / 0.2);
+    --orange-10: rgb(var(--warning-glow-rgb) / 0.1);
+    --red: rgb(var(--red-rgb));
     --red2: #dc2626;
-    --red-50: rgba(239, 68, 68, 0.5);
-    --green: #22c55e;
+    --red-50: rgb(var(--red-rgb) / 0.5);
+    --green: rgb(var(--green-rgb));
     --green2: #16a34a;
-    --green-50: rgba(34, 197, 94, 0.5);
-    --cyan-8: rgba(0, 229, 255, 0.08);
-    --cyan-4: rgba(0, 255, 200, 0.04);
-    --pink-40: rgba(255, 0, 128, 0.4);
-    --pink-60: rgba(255, 0, 128, 0.6);
-    --white-10: rgba(255, 255, 255, 0.1);
+    --green-50: rgb(var(--green-rgb) / 0.5);
+    --cyan-8: rgb(var(--cyan-glow-rgb) / 0.08);
+    --cyan-4: rgb(var(--teal-glow-rgb) / 0.04);
+    --pink-40: rgb(var(--pink-rgb) / 0.4);
+    --pink-60: rgb(var(--pink-rgb) / 0.6);
+    --white-10: rgb(var(--text-bright-rgb) / 0.1);
     --red3: #ff4757;
-    --pink-10: rgba(255, 0, 128, 0.1);
-    --pink-30: rgba(255, 0, 128, 0.3);
+    --pink-10: rgb(var(--pink-rgb) / 0.1);
+    --pink-30: rgb(var(--pink-rgb) / 0.3);
     --pink: #c2185b;
-    --pink-50: rgba(255, 0, 128, 0.5);
-    --pink-80: rgba(255, 0, 128, 0.8);
-    --violet-25: rgba(139, 92, 246, 0.25);
-    --violet-30: rgba(139, 92, 246, 0.3);
-    --cyan-25: rgba(16, 185, 129, 0.25);
-    --cyan-30: rgba(16, 185, 129, 0.3);
-    --red2-15: rgba(255, 0, 50, 0.15);
-    --red4: #ff0032;
-    --orange-12: rgba(255, 100, 0, 0.12);
-    --orange: #ff6400;
-    --violet-12: rgba(139, 92, 246, 0.12);
+    --pink-50: rgb(var(--pink-rgb) / 0.5);
+    --pink-80: rgb(var(--pink-rgb) / 0.8);
+    --violet-25: rgb(var(--fact-mode-color-rgb) / 0.25);
+    --violet-30: rgb(var(--fact-mode-color-rgb) / 0.3);
+    --cyan-25: rgb(var(--plan-mode-color-rgb) / 0.25);
+    --cyan-30: rgb(var(--plan-mode-color-rgb) / 0.3);
     --blue3: #a5b0bb;
-    --black-30: rgba(0, 0, 0, 0.3);
-    --black: #000000;
-    --cyan2-10: rgba(16, 185, 129, 0.1);
-    --yellow-10: rgba(234, 179, 8, 0.1);
-    --yellow: #eab308;
-    --orange2-10: rgba(245, 158, 11, 0.1);
-    --orange2: #f59e0b;
-    --red2-10: rgba(239, 68, 68, 0.1);
+    --black-30: rgb(var(--black-rgb) / 0.3);
+    --black: rgb(var(--black-rgb));
+    --yellow: rgb(var(--yellow-rgb));
+    --orange2: rgb(var(--orange2-rgb));
     --blue-5: rgba(0, 150, 200, 0.05);
-    --cyan2-30: rgba(0, 229, 255, 0.3);
-    --white-20: rgba(255, 255, 255, 0.2);
+    --cyan2-30: rgb(var(--cyan-glow-rgb) / 0.3);
+    --white-20: rgb(var(--text-bright-rgb) / 0.2);
     --cyan2: #0d3a42;
     --cyan3: #00d5e0;
     --blue4: #a9bcc4;
@@ -162,7 +159,7 @@
     --cyan5: #7ff0f7;
     --blue6: #0d2a31;
     --blue7: #0c131c;
-    --black-45: rgba(0, 0, 0, 0.45);
+    --black-45: rgb(var(--black-rgb) / 0.45);
     --blue8: #b8c0cc;
     --blue9: #1a1f26;
     --gray: #444444;
@@ -170,74 +167,57 @@
     --blue10: #2d333b;
     --gray3: #3d444d;
     --gray4: #888888;
-    --cyan6: #00ffcc;
+    --cyan6: rgb(var(--cyan6-rgb));
     --cyan7: #00d4aa;
-    --cyan2-50: rgba(0, 255, 204, 0.5);
+    --cyan2-50: rgb(var(--cyan6-rgb) / 0.5);
     --gray5: #e0e0e0;
-    --black-80: rgba(0, 0, 0, 0.8);
-    --black-50: rgba(0, 0, 0, 0.5);
+    --black-80: rgb(var(--black-rgb) / 0.8);
+    --black-50: rgb(var(--black-rgb) / 0.5);
     --gray6: #aaaaaa;
     --blue11: #1a2535;
-    --blue12: #3a4555;
     --gray7: #555555;
     --gray8: #cccccc;
-    --cyan3-10: rgba(78, 205, 196, 0.1);
-    --black-70: rgba(0, 0, 0, 0.7);
-    --cyan-15: rgba(0, 229, 255, 0.15);
-    --blue13: #4fc3f7;
-    --black-20: rgba(0, 0, 0, 0.2);
+    --cyan-15: rgb(var(--cyan-glow-rgb) / 0.15);
     --blue14: #2a3441;
     --blue15: #3a4451;
-    --cyan2-8: rgba(78, 205, 196, 0.08);
-    --cyan2-40: rgba(78, 205, 196, 0.4);
-    --white-75: rgba(255, 255, 255, 0.75);
-    --white-60: rgba(255, 255, 255, 0.6);
+    --cyan2-8: rgb(var(--accent-turquoise-rgb) / 0.08);
+    --cyan2-40: rgb(var(--accent-turquoise-rgb) / 0.4);
+    --white-75: rgb(var(--text-bright-rgb) / 0.75);
+    --white-60: rgb(var(--text-bright-rgb) / 0.6);
     --blue16: #1f252d;
-    --white-30: rgba(255, 255, 255, 0.3);
+    --white-30: rgb(var(--text-bright-rgb) / 0.3);
     --orange3: #ffd27a;
-    --blue-15: rgba(30, 136, 229, 0.15);
-    --blue-40: rgba(30, 136, 229, 0.4);
+    --blue-15: rgb(var(--blue-rgb) / 0.15);
+    --blue-40: rgb(var(--blue-rgb) / 0.4);
     --blue17: #90caf9;
-    --red5: #f44336;
     --red6: #ff8a80;
-    --red3-15: rgba(244, 67, 54, 0.15);
-    --yellow2: #ffc107;
-    --yellow-15: rgba(255, 193, 7, 0.15);
-    --cyan2-15: rgba(78, 205, 196, 0.15);
-    --cyan-6: rgba(78, 205, 196, 0.06);
-    --blue-10: rgba(100, 150, 255, 0.1);
-    --blue18: #6496ff;
-    --blue19: #b0bec5;
-    --green-12: rgba(40, 167, 69, 0.12);
-    --green3: #28a745;
-    --green4: #8ee6b0;
+    --red3-15: rgb(var(--red5-rgb) / 0.15);
+    --yellow2: rgb(var(--yellow2-rgb));
+    --yellow-15: rgb(var(--yellow2-rgb) / 0.15);
+    --cyan2-15: rgb(var(--accent-turquoise-rgb) / 0.15);
+    --cyan-6: rgb(var(--accent-turquoise-rgb) / 0.06);
     --blue20: #d5dbe2;
-    --red7: #ffb4ab;
-    --red-12: rgba(244, 67, 54, 0.12);
-    --red8: #aa3333;
-    --blue21: #2a6f8f;
-    --blue22: #9fd8ff;
-    --red4-15: rgba(239, 68, 68, 0.15);
+    --red4-15: rgb(var(--red-rgb) / 0.15);
     --red9: #fca5a5;
-    --orange-15: rgba(245, 158, 11, 0.15);
+    --orange-15: rgb(var(--orange2-rgb) / 0.15);
     --yellow3: #fcd34d;
-    --yellow2-15: rgba(234, 179, 8, 0.15);
+    --yellow2-15: rgb(var(--yellow-rgb) / 0.15);
     --yellow4: #fef08a;
     --green5: #6ee7b7;
 
-    /* 健康の注意の重さの色（guardian.js の RISK_LEVELS が、この名前で引く） */
+    /* 健康の注意の重さの色（重さの名前で引く。印は PageData::MARKS） */
     --risk-critical: var(--red);
-    --risk-critical-bg: var(--red4-15);
-    --risk-critical-text: var(--red9);
+    --risk-bg-critical: var(--red4-15);
+    --risk-text-critical: var(--red9);
     --risk-high: var(--orange2);
-    --risk-high-bg: var(--orange-15);
-    --risk-high-text: var(--yellow3);
+    --risk-bg-high: var(--orange-15);
+    --risk-text-high: var(--yellow3);
     --risk-moderate: var(--yellow);
-    --risk-moderate-bg: var(--yellow2-15);
-    --risk-moderate-text: var(--yellow4);
+    --risk-bg-moderate: var(--yellow2-15);
+    --risk-text-moderate: var(--yellow4);
     --risk-safe: var(--plan-mode-color);
-    --risk-safe-bg: var(--plan-mode-bg);
-    --risk-safe-text: var(--green5);
+    --risk-bg-safe: var(--plan-mode-bg);
+    --risk-text-safe: var(--green5);
 }
 
 /* ========================================
@@ -259,7 +239,7 @@ html {
 }
 
 body {
-    font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-body);
     background: var(--bg-void);
     color: var(--text-primary);
     min-height: 100vh;
@@ -327,15 +307,15 @@ body {
 
 /* 言語切替バー - 左上固定 */
 
-.lang-switch a:hover:not(.active) {
+.lang-switch a:hover:not([aria-current]) {
     color: var(--text-bright);
     background: var(--bg-glass-light);
 }
 
 .logo {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-title);
     font-size: clamp(2rem, 8vw, 3.5rem);
-    font-weight: 900;
+    font-weight: 700;
     background: var(--gradient-neon);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -343,14 +323,6 @@ body {
     letter-spacing: 0.08em;
     text-shadow: 0 0 60px var(--cyan-50);
     margin-bottom: var(--space-sm);
-}
-
-.subtitle {
-    font-size: 0.95rem;
-    color: var(--text-secondary);
-    font-weight: 300;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
 }
 
 .version-badge {
@@ -364,7 +336,7 @@ body {
     backdrop-filter: blur(12px);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-full);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
     font-size: 0.8rem;
     color: var(--cyan-glow);
     max-width: 100%;   /* 長い言語でも、狭い画面から横にはみ出さず折り返す */
@@ -373,15 +345,6 @@ body {
 /* ========================================
    GUIDE CARD - NAVIGATION TILES
    ======================================== */
-.guide-card {
-    background: var(--bg-glass);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-    padding: var(--space-lg);
-    margin-bottom: var(--space-xl);
-}
-
 .guide-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -420,27 +383,13 @@ body {
 
 @keyframes tabIn { from { opacity: 0; } }
 
-@keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 /* ========================================
    CARDS
    ======================================== */
+.card, .output-panel, .inference-result { padding: var(--space-xl); background: var(--bg-glass); border: 1px solid var(--border-subtle); border-radius: var(--radius-xl); }
 .card {
     position: relative;
-    background: var(--bg-glass);
     backdrop-filter: blur(20px);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-    padding: var(--space-xl);
     margin-bottom: var(--space-lg);
     overflow: hidden;
 }
@@ -466,7 +415,9 @@ body {
 /* 文字を大きくしても、長い見出しを画面の外へ出さない */
 .card-header > div { min-width: 0; }
 .card-title,
-.card-subtitle {
+.card-subtitle,
+.inference-success,
+.modal-header {
     overflow-wrap: anywhere;
     hyphens: auto;
 }
@@ -478,7 +429,7 @@ body {
 }
 
 .card-title {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-title);
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--text-bright);
@@ -493,31 +444,18 @@ body {
 /* ========================================
    IMPORT/EXPORT SECTION
    ======================================== */
-.import-export-section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-bottom: var(--space-lg);
-    padding: var(--space-md);
-    background: var(--bg-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
-}
+.import-export-section, .header-actions, .stat-card { padding: var(--space-md); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }
+.import-export-section, .header-actions, .search-bar { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 
 .import-export-group {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
     min-width: 200px;
     padding: var(--space-sm);
     background: var(--bg-glass-light);
     border-radius: var(--radius-md);
-}
-
-.import-export-group .group-label {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin-bottom: var(--space-sm);
 }
 
 .import-export-group .btn-row {
@@ -561,6 +499,8 @@ body {
 /* ========================================
    BUTTONS
    ======================================== */
+button, .btn, .fmap-btn { font-family: inherit; }
+:where(button, .btn, .fmap-btn, summary, select, input, .lang-switch a, label:has(> input[type=radio])) { min-height: var(--tap); }   /* 押す所の高さは、ここだけ */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -569,7 +509,6 @@ body {
     padding: 0.9rem 1.8rem;
     border: none;
     border-radius: var(--radius-md);
-    font-family: 'Noto Sans JP', sans-serif;
     font-size: 0.9rem;
     font-weight: 700;
     cursor: pointer;
@@ -644,18 +583,15 @@ form .btn-primary:last-child {
 }
 
 /* 種類の指定が無い小さなボタン（ブラウザの素のままの灰色にしない） */
-.btn-tiny:not(.btn-danger):not(.btn-ghost) {
-    background: var(--blue);
-    border: 1px solid var(--blue2);
-    color: var(--cyan);
-}
+.btn-tiny:not(.btn-danger):not(.btn-ghost), .fmap-toolbar .fmap-btn, #fmapBackToEdit { background: var(--blue); border: 1px solid var(--blue2); color: var(--cyan); }
 
 .btn-group {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-md);
-    margin-top: var(--space-lg);
+    gap: .5rem;
+    margin-top: 1.5rem;
 }
+.btn-group .btn { flex: 1; padding: var(--space-md); font-size: 1rem; }
 
 /* ========================================
    FORM ELEMENTS
@@ -674,21 +610,17 @@ form .btn-primary:last-child {
 }
 
 /* 単独フォームグループ（グリッド外）の余白 */
-.card > .form-group {
-    margin-bottom: var(--space-md);
-}
+:is(.card, form, .modal-content) > .form-group { margin-bottom: var(--space-md); }
 
-.form-label {
+.form-label, .form-group > label {
+    display: block;
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-secondary);
 }
 
-select,
-input[type="text"],
-input[type="date"],
-input[type="number"],
-textarea {
+/* 地・枠・角・字の色は、ここだけが決める。窓・検索・入力の板は、余白と大きさだけを替える */
+:where(input:not([type="checkbox"], [type="radio"], [type="file"])), select, textarea {
     width: 100%;
     padding: 0.85rem var(--space-md);
     background: var(--bg-surface);
@@ -698,14 +630,6 @@ textarea {
     font-size: 0.9rem;
     color: var(--text-primary);
     transition: all var(--duration-fast) var(--ease-out);
-}
-
-select:focus,
-input:focus,
-textarea:focus {
-    outline: none;
-    border-color: var(--cyan-glow);
-    box-shadow: 0 0 0 3px var(--cyan-10);
 }
 
 select {
@@ -727,14 +651,14 @@ textarea {
     min-height: 80px;
 }
 
-.search-bar select {
-    min-width: 120px;
-}
-
 /* ========================================
    DB STATS (Card Grid)
    ======================================== */
-#dbStats {
+.db-stats {
+    margin-top: 1rem;
+    padding: .75rem;
+    background: var(--bg-tertiary);
+    border-radius: var(--radius-sm);
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
     gap: var(--space-md);
@@ -746,10 +670,6 @@ textarea {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: var(--space-lg);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
     text-align: center;
 }
 
@@ -771,13 +691,9 @@ textarea {
    BIRD LIST
    ======================================== */
 
-.bird-info {
-    min-width: 0;
-}
-
 .bird-code {
     overflow-wrap: anywhere;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
     font-size: 0.7rem;
     color: var(--text-secondary);
 }
@@ -789,21 +705,18 @@ textarea {
 
 .bird-meta {
     display: flex;
-    gap: var(--space-md);
+    flex-wrap: wrap;
+    gap: .2rem .8rem;
     font-size: 0.75rem;
     color: var(--text-secondary);
     margin-top: var(--space-xs);
 }
 
 /* 空白の無い長い名前・系統名がカードや枠をはみ出さないように */
-.bird-meta, .child-card, .current-map-badge, .pairing-header, .pairing-recommendation, .info-value { overflow-wrap: anywhere; min-width: 0; }
+.bird-meta, .child-card, .current-map-badge, .pairing-header, .pairing-recommendation { overflow-wrap: anywhere; min-width: 0; }
 .custom-select-row { display: flex; gap: .25rem; align-items: flex-start; }
-.custom-select-row[hidden] { display: none; }
 
-.bird-actions {
-    display: flex;
-    gap: var(--space-xs);
-}
+.bird-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: .4rem; }
 
 .sex-badge {
     display: inline-flex;
@@ -830,12 +743,8 @@ textarea {
    OUTPUT PANEL
    ======================================== */
 .output-panel {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-xl);
-    padding: var(--space-xl);
     min-height: 200px;
-    margin-top: var(--space-lg);
+    margin-top: 1rem;
 }
 
 .output-header {
@@ -850,22 +759,9 @@ textarea {
 }
 
 .output-title {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-title);
     font-size: 1rem;
     color: var(--teal-glow);
-}
-
-/* ========================================
-   WARNING BOXES
-   ======================================== */
-.warning-box {
-    padding: var(--space-md);
-    margin-bottom: var(--space-lg);
-    background: var(--orange-10);
-    border: 1px solid var(--warning-glow);
-    border-radius: var(--radius-md);
-    color: var(--warning-glow);
-    font-size: 0.85rem;
 }
 
 /* Health Recommendations */
@@ -879,40 +775,33 @@ textarea {
     border-bottom: none;
 }
 
-.urgency-critical strong { color: var(--danger-glow); }
-.urgency-high strong { color: var(--warning-glow); }
-.urgency-moderate strong { color: var(--gold-glow); }
+/* 組の注意の重さ: 色を決めるのは、このクラスだけ（印は genetics.php の PageData::MARKS）。箱は guardian.js の HealthGuardian.box と page_data.php の riskBox */
+.risk-critical { --risk: var(--risk-critical); --risk-bg: var(--risk-bg-critical); --risk-text: var(--risk-text-critical); }
+.risk-high { --risk: var(--risk-high); --risk-bg: var(--risk-bg-high); --risk-text: var(--risk-text-high); }
+.risk-moderate { --risk: var(--risk-moderate); --risk-bg: var(--risk-bg-moderate); --risk-text: var(--risk-text-moderate); }
+.risk-safe { --risk: var(--risk-safe); --risk-bg: var(--risk-bg-safe); --risk-text: var(--risk-text-safe); }
+.risk-box { margin-top: 1rem; padding: 1rem; border-radius: var(--radius-sm); border-left: 4px solid var(--risk); background: var(--risk-bg); }
+.pairing-card { margin: 5px 0; padding: 10px; border-radius: var(--radius-xs); background: var(--risk-bg, var(--bg-tertiary)); }
+.pairing-card p { margin: 0; }
+.pairing-header { font-weight: bold; }
+.pairing-recommendation { color: var(--blue20); }
+.plan-box, .generation-card { margin-bottom: 15px; padding: 12px; border-radius: var(--radius-sm); color: var(--gray5); }
+.generation-card { border: 1px solid var(--border-subtle); background: var(--bg-elevated); }
+.plan-box { border: 1px solid var(--yellow2); background: var(--orange-10); }
+.plan-box h4 { margin-top: 0; color: var(--orange3); }
+.plan-box ul { margin: 5px 0; padding-left: 20px; }
+.generation-card h4 { margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
+.generation-note { color: var(--blue3); font-style: italic; }
+.plan-open { margin-top: 15px; text-align: center; }
+.risk-title { color: var(--risk, var(--blue3)); font-weight: bold; }
+/* 近交係数が拠っている仮定の断り（guardian.js の PairJudge.notesHtml） */
+.kin-note { margin: .5rem 0; color: var(--risk-text-high); font-size: .9rem; }
+.risk-text { color: var(--risk-text); font-size: .9rem; }
+.risk-list, .risk-box ul { margin: .5rem 0; padding-left: 1.5rem; }
 
 /* ========================================
    OFFSPRING GRID
    ======================================== */
-
-.probability {
-    font-family: 'Orbitron', monospace;
-    font-size: 1.4rem;
-    font-weight: 700;
-    background: var(--gradient-neon);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-.phenotype {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--text-bright);
-    margin-bottom: var(--space-sm);
-}
-
-.genotype {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-    padding: var(--space-sm);
-    background: var(--bg-surface);
-    border-radius: var(--radius-sm);
-    word-break: break-all;
-}
 
 /* ========================================
    EMPTY STATE
@@ -940,19 +829,11 @@ textarea {
    MODAL
    ======================================== */
 
-.modal.show {
-    display: flex;
-}
-
 /* 血統書: 枠の中だけを動かし、世代の選択と印刷のボタンはいつも見えるようにする */
 #pedigreeModal .modal-content { display: flex; flex-direction: column; }
 #pedigreeModal .modal-content > * { flex-shrink: 0; }
 #pedigreeModal #pedigreePreview { flex: 1 1 600px; min-height: 240px; margin: var(--space-sm) 0; }
 #pedigreePreview iframe { display: block; width: 100%; height: 100%; border: none; }
-
-.modal-large {
-    max-width: 900px;
-}
 
 /* ========================================
    INBREEDING WARNING (Feasibility Tab)
@@ -960,10 +841,6 @@ textarea {
 .inbreeding-warning {
     margin-top: var(--space-md);
     padding: var(--space-md);
-    background: var(--red-10);
-    border: 1px solid var(--danger-glow);
-    border-radius: var(--radius-md);
-    color: var(--danger-glow);
     font-size: 0.85rem;
 }
 
@@ -971,34 +848,17 @@ textarea {
     display: none !important;
 }
 
-/* ========================================
-   PEDIGREE OPTIONS
-   ======================================== */
-.pedigree-options {
-    display: flex;
-    gap: var(--space-lg);
-    margin-bottom: var(--space-lg);
-}
-
-.pedigree-options label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    cursor: pointer;
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-}
-
-.pedigree-options input[type="radio"] {
-    accent-color: var(--cyan-glow);
-}
+/* 1つを選ぶ組（ラジオ）: どの画面でも同じ見た目 */
+.choices { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-bottom: 1rem; }
+.choices label { display: flex; align-items: center; gap: var(--space-sm); cursor: pointer; font-size: .9rem; color: var(--text-secondary); }
+.choices input { accent-color: var(--cyan-glow); }
 
 /* ========================================
    TOAST NOTIFICATION
    ======================================== */
 #toasts {
     position: fixed;
-    bottom: 6.5rem;   /* 家系図の画面の下に出ている「推論実行」を隠さない */
+    bottom: calc(var(--panel-height, 0px) + .5rem);   /* 家系図の画面の下に出ている帯（高さは family.js が測る）を隠さない */
     pointer-events: none;
     right: var(--space-xl);
     z-index: 10001;   /* 確認の窓より手前 */
@@ -1010,8 +870,6 @@ textarea {
 
 .toast {
     padding: var(--space-md) var(--space-lg);
-    background: var(--bg-elevated);
-    border: 1px solid var(--teal-glow);
     border-radius: var(--radius-md);
     color: var(--text-primary);
     font-size: 0.9rem;
@@ -1024,6 +882,11 @@ textarea {
 .toast.show {
     opacity: 1;
     transform: translateY(0);
+}
+
+.toast-info {
+    background: var(--bg-elevated);
+    border: 1px solid var(--teal-glow);
 }
 
 .toast-error {
@@ -1046,11 +909,6 @@ footer {
     border-top: 1px solid var(--border-subtle);
 }
 
-footer p {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-}
-
 .footer-credits summary::-webkit-details-marker {
     display: none;
 }
@@ -1058,13 +916,6 @@ footer p {
 .footer-credits[open] summary {
     margin-bottom: var(--space-lg);
     color: var(--text-secondary);
-}
-
-.simple-credits p {
-    margin: var(--space-xs) 0;
-    font-size: 0.8rem;
-    color: var(--text-bright);
-    line-height: 1.6;
 }
 
 @keyframes creditsReveal {
@@ -1075,22 +926,17 @@ footer p {
 /* ========================================
    UTILITIES
    ======================================== */
-.mono {
-    font-family: 'JetBrains Mono', monospace;
-}
 
 /* ========================================
    BIRD CARD (Family Map)
    ======================================== */
 .bird-card {
-    grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: var(--space-md);
     background: var(--bg-surface);
     border: 2px dashed var(--border-default);
     border-radius: var(--radius-lg);
     padding: var(--space-md);
-    min-height: 120px;
     display: flex;
     flex-direction: column;
     cursor: pointer;
@@ -1135,7 +981,6 @@ footer p {
     font-weight: 700;
     color: var(--text-secondary);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
 }
 
 .card-actions {
@@ -1146,7 +991,7 @@ footer p {
 .act-btn {
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     border: none;
     background: var(--white-10);
     color: var(--text-secondary);
@@ -1180,12 +1025,12 @@ footer p {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-xs);
+    gap: .15rem;
     text-align: center;
 }
 
 .sex-icon {
-    font-size: 1.8rem;
+    font-size: 1.2rem;
     line-height: 1;
 }
 
@@ -1196,21 +1041,22 @@ footer p {
 
 .pheno-color {
     font-size: 0.9rem;
-    font-weight: 600;
+    font-weight: 700;
     color: var(--text-bright);
 }
 
 /* Target Selection Button */
 .target-select-btn {
     width: 100%;
-    padding: 8px;
+    padding: .4rem .3rem;
     margin-top: var(--space-sm);
     border: 2px solid var(--accent-pink);
     border-radius: var(--radius-md);
     background: var(--pink-10);
     color: var(--text-bright);
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: .78rem;
+    min-height: max(36px, var(--tap));
+    font-weight: 700;
     cursor: pointer;
     transition: all 0.2s;
 }
@@ -1220,7 +1066,7 @@ footer p {
     transform: scale(1.02);
 }
 
-.target-select-btn.active {
+.target-select-btn[aria-pressed="true"] {
     background: var(--pink);
     color: var(--text-bright);
     box-shadow: 0 0 15px var(--pink-50);
@@ -1262,42 +1108,20 @@ footer p {
     text-align: center;
 }
 
-/* ========================================
-   v6.7.4: TARGET BUTTON DISABLED STATE
-   事実モードでの推論対象ボタン非活性化
-   ======================================== */
-.target-select-btn.target-btn-disabled,
-.child-target-btn.target-btn-disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    border-color: var(--border-subtle);
-    background: transparent;
-}
+/* 使えないボタン（使えないかは disabled 属性だけが言う） */
+button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; }
+.target-select-btn:disabled { border-color: var(--border-subtle); background: transparent; }
+.btn-infer:disabled { background: var(--bg-elevated); border: 2px dashed var(--border-subtle); color: var(--text-muted); }
+.fmap-btn:disabled { text-decoration: line-through; }
 
-.target-select-btn.target-btn-disabled:hover,
-.child-target-btn.target-btn-disabled:hover {
-    transform: none;
-    background: transparent;
-}
-
-/* ========================================
-   v6.7.4: INFERENCE BUTTON DISABLED MODE
-   事実モードでの遺伝推定ボタン
-   ======================================== */
-
-.btn-infer.disabled-mode {
-    opacity: 0.5;
-    background: var(--bg-elevated);
-    border: 2px dashed var(--border-subtle);
-    color: var(--text-muted);
-    cursor: not-allowed;
-    box-shadow: none;
-}
-
-.btn-infer.disabled-mode:hover {
-    transform: none;
-    box-shadow: none;
-}
+/* 推定の座位の行。確かさの3段（正本は AgapornisLoci::CONFIDENCE） */
+.est-locus { padding: 0.5rem; margin: 0.25rem 0; border-radius: var(--radius-xs); background: var(--cyan-6); border-left: 3px dashed var(--accent-turquoise); }
+.est-locus strong { color: var(--blue3); }
+.est-genotype { color: var(--gray5); }
+.est-locus.certainty-strong { background: var(--cyan2-15); border-left-style: solid; }
+.est-locus.certainty-strong strong { color: var(--accent-turquoise); }
+.est-locus.certainty-none { background: var(--bg-glass-light); border-left: 3px solid var(--gray7); }
+.certainty-none .est-genotype { color: var(--blue3); }
 
 .infer-mode-notice {
     font-size: 0.8rem;
@@ -1317,68 +1141,6 @@ footer p {
 .child-card.readonly:hover {
     transform: none;
     box-shadow: none;
-}
-
-/* ========================================
-   v6.7.4: BREEDING BLOCK & WARNING
-   近親交配阻止/警告表示
-   ======================================== */
-.breeding-block {
-    padding: var(--space-lg);
-    border-radius: var(--radius-lg);
-    border-left: 4px solid;
-    margin: var(--space-md) 0;
-}
-
-.breeding-block.absolute {
-    background: var(--red2-15);
-    border-color: var(--red4);
-}
-
-.breeding-block.ethics {
-    background: var(--orange-12);
-    border-color: var(--orange);
-}
-
-.breeding-block.fact {
-    background: var(--violet-12);
-    border-color: var(--fact-mode-color);
-}
-
-.breeding-block .block-header {
-    font-size: 1rem;
-    font-weight: 700;
-    margin-bottom: var(--space-sm);
-}
-
-.breeding-block .block-message {
-    font-size: 0.9rem;
-    color: var(--text-primary);
-    margin-bottom: var(--space-sm);
-}
-
-.breeding-block .block-hint {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-style: italic;
-}
-
-.breeding-warning {
-    padding: var(--space-md);
-    background: var(--orange-10);
-    border: 1px solid var(--warning-glow);
-    border-radius: var(--radius-md);
-    margin: var(--space-md) 0;
-}
-
-.breeding-warning .warning-message {
-    font-size: 0.85rem;
-    color: var(--warning-glow);
-}
-
-@keyframes pulse-warn {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.8; }
 }
 
 /* ========================================
@@ -1424,40 +1186,12 @@ footer p {
     font-size: 0.8rem;
 }
 
-.child-body .bird-name {
-    font-size: 0.7rem;
-}
-
-.child-target-btn {
-    width: 100%;
-    padding: 6px;
-    margin-top: var(--space-xs);
-    border: 2px solid var(--accent-pink);
-    border-radius: var(--radius-sm);
-    background: var(--pink-10);
-    color: var(--text-bright);
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.child-target-btn:hover {
-    background: var(--pink-30);
-}
-
-.child-target-btn.active { animation: pulse-pink 1.5s infinite; background: var(--accent-pink); color: var(--text-bright); box-shadow: 0 0 10px var(--pink-50); }
+.child-card .target-select-btn { margin-top: var(--space-xs); border-radius: var(--radius-sm); }
 
 /* ========================================
    INFERENCE RESULT
    ======================================== */
-.inference-result {
-    margin-top: var(--space-xl);
-    padding: var(--space-xl);
-    background: var(--bg-glass);
-    border-radius: var(--radius-xl);
-    border: 1px solid var(--border-subtle);
-}
+.inference-result { margin-top: var(--space-xl); }
 
 .inference-result:empty {
     display: none;
@@ -1467,124 +1201,22 @@ footer p {
    MODAL ENHANCEMENTS
    ======================================== */
 
-.modal-header h3 { font-family: 'Orbitron', monospace; margin: 0; font-size: 1.25rem; color: var(--text-bright); }
+.modal-header h3 { font-family: var(--font-title); margin: 0; font-size: 1.25rem; color: var(--text-bright); }
 
 .modal-close:hover {
     background: var(--accent-pink);
     color: var(--text-bright);
 }
 
-/* Form inside modal */
-.modal .form-group {
-    margin-bottom: var(--space-md);
-}
-
-.modal .form-group label {
-    display: block;
-    margin-bottom: var(--space-xs);
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-}
-
-.modal .form-group select,
-.modal .form-group input {
-    width: 100%;
-    padding: var(--space-sm) var(--space-md);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background-color: var(--bg-void);
-    color: var(--text-primary);
-    font-size: 1rem;
-}
-
-.modal .form-group select:focus,
-.modal .form-group input:focus {
-    outline: none;
-    border-color: var(--accent-cyan);
-    box-shadow: 0 0 0 3px var(--border-subtle);
-}
-
-.modal .btn-group {
-    display: flex;
-    gap: var(--space-md);
-    margin-top: var(--space-xl);
-}
-
-.modal .btn-group .btn {
-    flex: 1;
-    padding: var(--space-md);
-    font-size: 1rem;
-    font-weight: 600;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: all 0.2s;
-    text-align: center;
-}
-
-.modal .btn-group .btn.btn-primary {
-    background: var(--gradient-neon);
-    color: var(--bg-void);
-    border: none;
-    font-weight: 700;
-}
-
-.modal .btn-group .btn.btn-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px var(--cyan-40);
-}
-
-.modal .btn-group .btn.btn-outline {
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid var(--border-default);
-}
-
-.modal .btn-group .btn.btn-outline:hover {
-    border-color: var(--accent-cyan);
-    color: var(--accent-cyan);
-}
-.bird-id {font-size:.7rem;color:var(--blue3);font-family:monospace;margin-top:.2rem}
-.fmap-btn {display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.2rem;border-radius:10px;font-size:.95rem;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--text-primary);white-space:nowrap}
+.bird-id {font-size:.7rem;color:var(--blue3);font-family: var(--font-mono);margin-top:.2rem}
+.fmap-btn {display:flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;transition:all .2s}
 .fmap-btn:hover {transform:translateY(-2px);box-shadow:0 4px 12px var(--black-30)}
-.current-map-badge {display:inline-block;padding:.4rem .8rem;background:var(--bg-tertiary);border:1px solid var(--accent-turquoise);border-radius:6px;font-size:.9rem;color:var(--accent-turquoise);margin-bottom:.75rem;font-weight:500}
-.mode-label {font-size:.8rem;color:var(--text-secondary)}
-.mode-btn {padding:.4rem .8rem;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-secondary);font-size:.85rem;cursor:pointer;transition:all .2s}
-.mode-btn:hover {background:var(--bg-primary);border-color:var(--accent-turquoise)}
-.mode-btn.active {background:linear-gradient(135deg,var(--accent-turquoise),var(--accent-blue));color:var(--black);border-color:transparent;font-weight:600}
-
-/* 健康評価結果 */
-.health-result {
-    padding: 1rem;
-    border-radius: 8px;
-    margin-top: 1rem;
-}
-
-.health-result.safe {
-    background: var(--cyan2-10);
-    border-left: 4px solid var(--plan-mode-color);
-}
-
-.health-result.caution {
-    background: var(--yellow-10);
-    border-left: 4px solid var(--yellow);
-}
-
-.health-result.warning {
-    background: var(--orange2-10);
-    border-left: 4px solid var(--orange2);
-}
-
-.health-result.danger {
-    background: var(--red2-10);
-    border-left: 4px solid var(--red);
-}
 
 /* デモ家系図セレクタ */
 .demo-family-selector {
     background: linear-gradient(135deg, var(--cyan-10), var(--blue-5));
     border: 1px solid var(--cyan2-30);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     padding: 0.75rem 1rem;
     margin-bottom: 1rem;
 }
@@ -1594,55 +1226,31 @@ footer p {
     font-size: 0.85rem;
     color: var(--accent-cyan);
     margin-bottom: 0.5rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
-.demo-family-selector .form-select {
-    width: 100%;
-    background-color: var(--bg-secondary);
-    border: 1px solid var(--white-20);
-    color: var(--text-primary);
-    padding: 0.5rem 2.2rem 0.5rem 0.5rem;
-    border-radius: 6px;
-    font-size: 0.9rem;
-}
-
-/* デモモード無効化スタイル */
-.fmap-btn-disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    text-decoration: line-through;
-    pointer-events: none;
-}
-
-.fmap-btn-disabled:hover {
-    background: inherit !important;
-    transform: none !important;
-}
+.demo-family-selector select { padding: 0.5rem 2.2rem 0.5rem 0.5rem; }
 
 /* ========================================
    家系図の画面: 親 → 子 → 祖先。推定対象と「推論実行」は画面の下に出し続ける
    ======================================== */
 #family .card { overflow: clip; }   /* hidden だと、中の sticky が効かない */
-.family-map-header .current-map-badge { margin: 0 auto 0 0; padding: .2rem 0; background: none; border: 0; font-size: .85rem; }
+.current-map-badge { margin: 0 auto 0 0; padding: .2rem 0; font-size: .85rem; font-weight: 500; color: var(--accent-turquoise); }
 .family-mode-toggle { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: 0; width: auto; }
 .fmap-toolbar, .fmap-more-items, .fmap-children { display: flex; flex-wrap: wrap; gap: .6rem; }
 .fmap-toolbar .fmap-btn:hover { border-color: var(--accent-cyan); }
-#fmapBackToEdit { background: var(--cyan2); border: 1.5px solid var(--cyan3); color: var(--cyan); border-radius: 8px; padding: .55rem 1rem; min-height: 44px; margin-top: .6rem; }
-.fmap-toolbar .fmap-btn {
-    background: var(--blue);
-    border: 1.5px solid var(--blue2);
-    color: var(--cyan);
-    border-radius: 8px;
+#fmapBackToEdit { margin-top: .6rem; }
+.fmap-toolbar .fmap-btn, #fmapBackToEdit {
+    border-radius: var(--radius-sm);
     padding: .55rem .85rem;
     font-size: .9rem;
-    font-weight: 600;
+    font-weight: 700;
     min-height: 44px;
     white-space: normal;
     overflow-wrap: anywhere;
     max-width: 100%;
 }
-.fmap-toolbar .fmap-btn-main { background: var(--cyan2); border-color: var(--cyan3); }
+.fmap-btn.fmap-btn-main { background: var(--cyan2); border-color: var(--cyan3); }
 .fmap-more summary { list-style: none; }
 .fmap-more summary::-webkit-details-marker { display: none; }
 .fmap-more[open] { flex-basis: 100%; }
@@ -1651,83 +1259,73 @@ footer p {
 .fmap-generation { font-size: .8rem; font-weight: 400; color: var(--blue4); margin: .7rem 0 .35rem; }
 .fmap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .fmap-ancestors { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; align-items: start; }
-.fmap-ancestor-side { border: 1px solid var(--blue5); border-radius: 10px; padding: .7rem .85rem; min-width: 0; }
-.fmap-ancestor-side summary { cursor: pointer; font-weight: 700; color: var(--text-bright); min-height: 28px; }
+.fmap-ancestor-side { border: 1px solid var(--blue5); border-radius: var(--radius-sm); padding: .7rem .85rem; min-width: 0; }
+.fmap-ancestor-side summary { cursor: pointer; font-weight: 700; color: var(--text-bright); min-height: max(28px, var(--tap)); }
 .fmap-ancestor-side summary small { color: var(--blue4); font-weight: 400; margin-left: .6rem; }
-.fmap-chart .bird-card { min-width: 0; min-height: 0; padding: .6rem; }
+.fmap-chart .bird-card { min-width: 0; padding: .6rem; }
 .fmap-chart .bird-card .card-header { width: 100%; padding-top: 0; margin-bottom: .3rem; }
-.fmap-chart .bird-card .card-empty, .fmap-chart .bird-card .card-filled { padding: .2rem 0; gap: .15rem; }
-.fmap-chart .bird-card .sex-icon { font-size: 1.2rem; }
+.fmap-chart .bird-card .card-empty, .fmap-chart .bird-card .card-filled { padding: .2rem 0; }
 .fmap-chart .bird-card .pheno-color, .fmap-chart .bird-card .bird-name { overflow-wrap: anywhere; }
-.fmap-chart .target-select-btn { padding: .4rem .3rem; font-size: .78rem; min-height: 36px; }
-.fmap-chart .card-body:focus-visible, .fmap-chart .child-body:focus-visible, .fmap-ancestor-side summary:focus-visible, .fmap-toolbar .fmap-btn:focus-visible { outline: 3px solid var(--accent-cyan); outline-offset: 2px; }
-.btn-add-child { border: 2px dashed var(--cyan4); color: var(--cyan5); background: var(--blue6); border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; font-size: .95rem; min-height: 56px; cursor: pointer; }
+.btn-add-child { border: 2px dashed var(--cyan4); color: var(--cyan5); background: var(--blue6); border-radius: var(--radius-sm); padding: .8rem 1.1rem; font-weight: 700; font-size: .95rem; min-height: 56px; cursor: pointer; }
 .btn-add-child:hover { border-style: solid; }
-.inference-panel { position: sticky; bottom: 0; z-index: 5; margin-top: 1.2rem; padding: .65rem 1rem; background: var(--blue7); border: 1px solid var(--cyan4); border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem 1rem; }
+.inference-panel { position: sticky; bottom: 0; z-index: 5; margin-top: 1.2rem; padding: .65rem 1rem; background: var(--blue7); border: 1px solid var(--cyan4); border-radius: var(--radius-sm); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem 1rem; }
 .inference-panel .target-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; min-width: 0; }
 .target-label { color: var(--blue4); font-size: .85rem; }
 .target-name { color: var(--text-bright); font-size: 1rem; overflow-wrap: anywhere; }
 .inference-panel .btn-infer { min-height: 48px; width: auto; }
-.btn-infer:disabled { opacity: .5; cursor: not-allowed; }
 #inferenceResult { scroll-margin-top: 1rem; }
-#feasibility-result, #pathfinder-result, #estimator-result { scroll-margin-top: 45px; }   /* 画面を開く動き（30px）の途中で位置を測るので、その分の余裕 */
-#family :is(button, summary, select, [tabindex]) { scroll-margin-bottom: 7rem; }   /* キーボードで移った欄を、下に固定した帯の後ろに隠さない */
+#feasibility-result, #pathfinder-result, #estimator-result { scroll-margin-top: 1rem; }
+#family :is(button, summary, select, [tabindex]) { scroll-margin-bottom: calc(var(--panel-height, 0px) + .5rem); }   /* キーボードで移った欄を、下に固定した帯の後ろに隠さない */
 .inference-panel button { scroll-margin-bottom: 0 !important; }
 .fmap-chart .card-header { flex-wrap: wrap; gap: .2rem; }
-.fmap-chart .card-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; flex: 1 1 auto; }
-.fmap-chart .card-actions { flex: none; margin-left: auto; }
-.fmap-stale { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
-.result-parents { margin: 0 0 .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.fmap-chart .card-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; flex: 1 1 auto; }
+.fmap-chart .card-actions, .bird-list .sex-badge { flex: none; margin-left: auto; }
+.result-parents { margin: 0 0 .75rem; font-weight: 700; overflow-wrap: anywhere; }
 #toasts .toast { white-space: pre-line; }
 /* 文字を大きくした狭い画面: 帯が画面の半分を覆うので固定をやめ、長いボタンは折り返す（em は、文字の大きさに合わせて変わる） */
 .family-mode-toggle .fmap-btn {
     transition: all 0.3s var(--ease-out);
     width: auto;
     min-width: 0;
-    min-height: 36px;
+    min-height: max(36px, var(--tap));
     padding: .35rem .9rem;
-    border-width: 1px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font-size: .85rem;
     white-space: normal;
     max-width: 100%;
 }
 
 /* 一族推論の結果 */
-.inference-success { padding: 1rem; background: var(--bg-tertiary); border: 1px solid var(--border-subtle); border-radius: 8px; line-height: 1.6; }
-.inference-success h3 { margin: 0 0 .5rem; color: var(--teal-glow); }
-.confidence-summary { margin: .75rem 0; padding: .75rem; background: var(--bg-elevated); border-radius: 6px; }
+.inference-success { padding: 1rem; background: var(--bg-tertiary); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); line-height: 1.6; }
+.confidence-summary { margin: .75rem 0; padding: .75rem; background: var(--bg-elevated); border-radius: var(--radius-sm); }
 .confidence-summary small { display: block; margin-top: .35rem; color: var(--text-secondary); }
 .locus-results { list-style: none; margin: .75rem 0; padding: 0; }
-.locus-results li { padding: .45rem .75rem; margin-bottom: .25rem; border-left: 3px solid var(--accent-turquoise, var(--teal-glow)); background: var(--bg-elevated); border-radius: 4px; overflow-wrap: anywhere; }
+.locus-results li { padding: .45rem .75rem; margin-bottom: .25rem; border-left: 3px solid var(--accent-turquoise, var(--teal-glow)); background: var(--bg-elevated); border-radius: var(--radius-xs); overflow-wrap: anywhere; }
 .fam-phase, .fam-record { margin: .75rem 0; }
-.fam-non-penetrance { display: block; color: var(--text-secondary); font-size: .85rem; }
+.fam-non-penetrance, .fam-pied-hidden { display: block; color: var(--text-secondary); font-size: .85rem; }
 
-.guide-item, .health-recommendations li, .lineage-advice, #pathfinder-result { overflow-wrap: anywhere; }
+.guide-item, .health-recommendations li, .advice, #pathfinder-result { overflow-wrap: anywhere; }
+.advice { margin-top: 1rem; padding: 1rem; background: var(--blue-15); border: 1px solid var(--blue-40); border-radius: var(--radius-sm); color: var(--blue17); }
+.advice p { margin: 0; }
+.caution { margin-top: .35rem; color: var(--orange3); font-size: .85em; overflow-wrap: anywhere; }
 .child-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 /* 答えを待つ間、画面を覆って触れないようにする（genodata.js の whileAsking） */
 #askingCover { position: fixed; inset: 0; z-index: 10002; cursor: wait; display: flex; align-items: center; justify-content: center; }
 #askingCover.shown { background: var(--black-45); color: var(--text-bright); font-size: 1.05rem; }
-/* 幅の狭い画面で、長い語（ドイツ語など）とボタンを枠からはみ出させない */
-.inference-success, .modal-header { overflow-wrap: anywhere; hyphens: auto; }
-
 /* 推論の結果: 試し交配の助言 */
-.fam-test-breeding { margin-top: 1rem; }
-.fam-test-breeding ul { padding-left: 1.25rem; margin-top: .5rem; }
-.fam-test-breeding li { margin-bottom: .4rem; }
 
 /* ── 画面の部品（以前は index.php の中にあった） ── */
 /* ロービジ対策：明るい文字色 */
 .guide-item p { font-size: 0.85rem; line-height: 1.5; color:var(--blue8) !important; }
 .guide-item strong { display: flex; align-items: center; gap: var(--space-sm); font-size: 1rem; font-weight: 700; margin-bottom: var(--space-sm); color:var(--text-bright) !important; }
-.guide-item.active {background:var(--blue6);border-color:var(--cyan-glow);box-shadow:inset 0 4px 0 var(--cyan-glow)}
+.guide-item[aria-current] {background:var(--blue6);border-color:var(--cyan-glow);box-shadow:inset 0 4px 0 var(--cyan-glow)}
 
 /* グローバルモード切替（アプリ全体のヘッダー直下） */
-.global-mode-switch {display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem 1.5rem;background:var(--blue9);border-radius:10px;margin:0 auto 1.5rem;max-width:400px;border:2px solid var(--gray)}
+.global-mode-switch {display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem 1.5rem;background:var(--blue9);border-radius:var(--radius-sm);margin:0 auto 1.5rem;max-width:400px;border:2px solid var(--gray)}
 .global-mode-switch .mode-label {white-space:nowrap;font-size:1.1rem;color:var(--text-bright);font-weight:bold}
-.global-mode-switch .mode-btn {padding:.7rem 1.5rem;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid var(--gray2);transition:all .2s;background:var(--blue10);color:var(--text-bright)}
+.global-mode-switch .mode-btn {padding:.7rem 1.5rem;border-radius:var(--radius-sm);font-size:1rem;font-weight:bold;cursor:pointer;border:2px solid var(--gray2);transition:all .2s;background:var(--blue10);color:var(--text-bright)}
 .global-mode-switch .mode-btn:hover {background:var(--gray3);border-color:var(--gray4)}
-.global-mode-switch .mode-btn.active {background:linear-gradient(135deg,var(--cyan6),var(--cyan7));color:var(--black);border-color:var(--cyan6);box-shadow:0 0 12px var(--cyan2-50);font-weight:900}
+.global-mode-switch .mode-btn[aria-pressed="true"] {background:linear-gradient(135deg,var(--cyan6),var(--cyan7));color:var(--black);border-color:var(--cyan6);box-shadow:0 0 12px var(--cyan2-50);font-weight: 700}
 
 .family-map-header {
     flex-direction: row;
@@ -1741,43 +1339,14 @@ footer p {
     flex-wrap:wrap;
     gap:.5rem;
 }
-.family-map-header h2 { color: var(--text-bright); font-size: 1.3rem; margin:0; }
-.generation {display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:.5rem 0}
 .bird-name { overflow-wrap: anywhere; font-weight: 700; margin-bottom: 2px; font-size:.7rem; color:var(--accent-turquoise); margin-top:.2rem; }
-.offspring-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; }
-.test-item {background:var(--bg-tertiary);border-radius:6px;padding:.75rem;margin-bottom:.5rem;color:var(--gray5)}
-.modal {
-    padding: var(--space-md);
-    inset: 0;
-    backdrop-filter: blur(8px);
-    opacity: 0;
-    visibility: hidden;
-    transition: all 0.2s;
-    display:none;
-    position:fixed;
-    top:0;
-    left:0;
-    right:0;
-    bottom:0;
-    background:var(--black-80);
-    z-index:1000;
-    justify-content:center;
-    align-items:center;
-}
-.modal.active { opacity: 1; visibility: visible; display:flex; }
-.modal input[type="date"] {color-scheme:dark}
-.modal-content {
-    border: 1px solid var(--border-subtle);
-    box-shadow: 0 24px 48px var(--black-50);
-    background:var(--bg-card);
-    border-radius:12px;
-    padding:1.5rem;
-    max-width:500px;
-    width:90%;
-    max-height:80vh;
-    overflow-y:auto;
-    color:var(--gray5);
-}
+.offspring-grid { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; }
+
+.modal, .custom-confirm-overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; padding: var(--space-md); background: var(--black-80); backdrop-filter: blur(8px); }
+.modal { z-index: 1000; }
+.modal:not(.active) { display: none; }
+.modal-content, .custom-confirm-modal { width: 90%; max-height: 85vh; overflow-y: auto; padding: 1.5rem; background: var(--bg-card); color: var(--gray5); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: 0 24px 48px var(--black-50); }
+.modal-content { max-width: 500px; }
 .modal-content.modal-large {max-width:900px}
 .modal-header {
     padding-bottom: var(--space-md);
@@ -1803,25 +1372,14 @@ footer p {
     cursor:pointer;
     color:var(--gray6);
 }
-.modal-content .form-group {margin-bottom:1rem}
-.modal-content .form-group label {display:block;margin-bottom:.3rem;color:var(--gray5);font-size:.9rem}
-.modal-content .form-group select,.modal-content .form-group input {width:100%;padding:.6rem;background-color:var(--blue11);border:1px solid var(--blue12);border-radius:6px;color:var(--text-bright);font-size:1rem}
-.modal-content .form-group select:focus,.modal-content .form-group input:focus {border-color:var(--accent-turquoise);outline:none}
-.modal-content .btn-group {display:flex;gap:.5rem;margin-top:1.5rem}
-.modal-content .btn {padding:.6rem 1.2rem;border-radius:6px;cursor:pointer;font-size:.9rem}
-.modal-content .btn-primary {background:var(--accent-turquoise);color:var(--black);border:none}
-.modal-content .btn-outline {background:transparent;color:var(--gray6);border:1px solid var(--gray7)}
+.modal-content .form-group :is(select, input, textarea) {padding:.6rem;font-size:1rem}
 
 /* 親型配合結果推論用 */
-.parent-block {margin-bottom:1.5rem;padding:1rem;background:var(--bg-glass-light);border-radius:8px}
+.parent-block {margin-bottom:1.5rem;padding:1rem;background:var(--bg-glass-light);border-radius:var(--radius-sm)}
 .parent-block h3 {margin:0 0 .75rem 0;color:var(--text-bright)}
-.input-mode-toggle {display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:1rem}
-.input-mode-toggle label {display:flex;align-items:center;gap:.4rem;color:var(--gray8);cursor:pointer;font-size:.9rem}
-.input-mode-toggle input[type="radio"] {accent-color:var(--accent-turquoise)}
 .input-panel {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
 .input-panel .form-group {margin:0}
-.input-panel .form-group label {display:block;font-size:.8rem;color:var(--gray6);margin-bottom:.25rem}
-.input-panel .form-group select {width:100%;padding:.5rem;background-color:var(--blue11);border:1px solid var(--blue12);border-radius:4px;color:var(--text-bright);font-size:.85rem}
+.input-panel .form-group select {padding:.5rem;font-size:.85rem}
 
 /* フッター */
 .footer-credits { cursor: pointer; margin-top:2rem; padding:1rem; text-align:center; }
@@ -1835,10 +1393,10 @@ footer p {
     margin-top:1rem;
     padding:1rem;
     background:var(--bg-card);
-    border-radius:8px;
+    border-radius:var(--radius-sm);
     text-align:left;
 }
-.credits-content p {margin:.3rem 0;color:var(--gray8);font-size:.85rem}
+.credits-content p {margin:.3rem 0;color:var(--gray8);font-size:.85rem;line-height:1.6}
 
 /* 健康評価 */
 .health-recommendations ul {list-style:none;padding:0}
@@ -1849,42 +1407,24 @@ footer p {
     padding:.75rem;
     margin:.5rem 0;
     background:var(--bg-tertiary);
-    border-radius:6px;
-    border-left:3px solid var(--gray2);
+    border-radius:var(--radius-sm);
+    border-left:3px solid var(--risk);
 }
-.health-recommendations li.urgency-critical {border-left-color:var(--red)}
-.health-recommendations li.urgency-high {border-left-color:var(--orange2)}
-.health-recommendations li.urgency-moderate {border-left-color:var(--yellow)}
 .health-recommendations strong { margin-bottom: var(--space-xs); color:var(--text-bright); }
 .rec-detail {display:block;font-size:.85rem;color:var(--blue3);margin-top:.25rem}
 
 /* 個体管理 */
-.header-actions {
-    padding: var(--space-md);
-    background: var(--bg-surface);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-subtle);
-    display:flex;
-    gap:.5rem;
-    flex-wrap:wrap;
-    margin:1rem 0;
-}
-.db-stats {margin:1rem 0;padding:.75rem;background:var(--bg-tertiary);border-radius:6px}
-.search-bar {display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
-.search-bar input,.search-bar select {flex:1 1 160px;width:auto;padding:.6rem;background-color:var(--blue11);border:1px solid var(--blue12);border-radius:4px;color:var(--text-bright)}
-.modal-content .form-group select,.input-panel .form-group select,.search-bar select {padding-right:2.2rem;background-position:right .8rem center}
-.search-bar input[type="text"] { min-width: 200px; flex:2 1 220px; }
-.bird-list { flex-direction: column; display:grid; gap:.6rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
+.search-bar select {flex:1 1 160px;width:auto;min-width:120px;padding:.6rem 2.2rem .6rem .6rem;background-position:right .8rem center}
+.modal-content .form-group select,.input-panel .form-group select {padding-right:2.2rem;background-position:right .8rem center}
+.search-bar input { flex:2 1 220px; width: auto; min-width: 200px; padding: .6rem; }
+.bird-list { display:grid; gap:.6rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
 .bird-list .empty-state {grid-column:1/-1}
-.bird-list .bird-card {border:1px solid var(--border-default);cursor:default;min-height:0;gap:.35rem;align-items:stretch}
+.bird-list .bird-card {border:1px solid var(--border-default);cursor:default;gap:.35rem;align-items:stretch}
 .bird-list .bird-card:hover {transform:none}
 .bird-list .bird-card-header {display:flex;align-items:center;gap:.5rem;min-width:0}
-.bird-list .bird-name {overflow-wrap:anywhere;font-size:1rem}
-.bird-list .sex-badge {margin-left:auto;flex:none}
-.bird-list .bird-meta {display:flex;flex-wrap:wrap;gap:.2rem .8rem}
+.bird-list .bird-name {font-size:1rem}
 .bird-list .bird-actions .btn {padding:.45rem .55rem}
-.bird-list .bird-actions {display:flex;flex-wrap:wrap;gap:.4rem;margin-top:auto;padding-top:.4rem;justify-content:flex-start}
-.dropdown {position:relative;display:inline-block}
+
 .section-title { font-weight: 700; padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border-subtle); color:var(--accent-turquoise); margin:1rem 0 .5rem; font-size:.9rem; }
 .genotype-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
 
@@ -1897,31 +1437,30 @@ footer p {
     display:flex;
     gap:1px;
     background:var(--bg-surface);
-    border-radius:8px;
+    border-radius:var(--radius-sm);
     padding:3px;
     border:1px solid var(--border-subtle);
     z-index:10;
 }
 .lang-switch a {
-    font-weight: 600;
+    font-weight: 700;
     transition: all var(--duration-fast) var(--ease-out);
     color:var(--blue3);
     text-decoration:none;
     min-width:26px;
     text-align:center;
     padding:.35rem .3rem;
-    border-radius:4px;
+    border-radius:var(--radius-xs);
     font-size:.7rem;
 }
-.lang-switch a:hover {color:var(--accent-turquoise);background:var(--cyan3-10)}
-.lang-switch a.active {color:var(--black);background:linear-gradient(135deg,var(--cyan-glow),var(--teal-glow))}
+.lang-switch a[aria-current] {color:var(--black);background:var(--gradient-neon)}
 header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin-bottom: var(--space-xl); position:relative; padding-top:4.5rem; }
-.guide-item:focus-visible {outline:3px solid var(--cyan-glow);outline-offset:2px}
+:is(a, button, summary, select, input, textarea, [role=button], [tabindex="0"]):focus-visible { outline: 3px solid var(--cyan-glow); outline-offset: 2px; }   /* キーボードで選んだ所の枠は、ここだけ */
 .modal-content:focus {outline:none}
 
 /* カスタム確認ダイアログ */
-.custom-confirm-overlay {position:fixed;inset:0;background:var(--black-70);display:flex;justify-content:center;align-items:center;z-index:10000}
-.custom-confirm-modal {background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:1.5rem;max-width:90%;width:320px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px var(--black-50)}
+.custom-confirm-overlay { z-index: 10000; }
+.custom-confirm-modal { max-width: 320px; }
 .calc-dialog {text-align:center;outline:none}
 .calc-dialog .custom-confirm-message {margin-bottom:.75rem;font-size:1.1rem}
 .calc-dialog .custom-confirm-buttons {justify-content:center}
@@ -1930,27 +1469,66 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
 .calc-hint {margin-bottom:1.25rem;font-size:.85rem;line-height:1.5;color:var(--text-secondary)}
 @keyframes calcTurn {0%,60%{transform:rotate(0)}100%{transform:rotate(180deg)}}
 .custom-confirm-buttons {display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end}
-.custom-confirm-buttons button {padding:.6rem 1.2rem;border-radius:8px;font-size:.9rem;cursor:pointer;border:none;transition:all .2s}
-.btn-confirm-ok {background:linear-gradient(135deg,var(--cyan-glow),var(--teal-glow));color:var(--black)}
-.btn-confirm-ok:hover {transform:translateY(-2px);box-shadow:0 4px 12px var(--cyan-40)}
-.btn-confirm-cancel {background:var(--bg-elevated);color:var(--text-secondary);border:1px solid var(--border-subtle)}
-.btn-confirm-cancel:hover {background:var(--bg-surface)}
-.custom-prompt-input {width:100%;padding:.75rem;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:1rem;margin-bottom:1rem}
-.custom-prompt-input:focus {outline:none;border-color:var(--cyan-glow)}
-.custom-select-modal {width:360px;display:flex;flex-direction:column;max-height:calc(100dvh - 2rem)}
+.custom-prompt-input {margin-bottom:1rem}
+.custom-select-modal {max-width:360px;display:flex;flex-direction:column;max-height:calc(100dvh - 2rem)}
 .custom-select-options {flex:0 1 auto;min-height:4rem;max-height:60vh;overflow-y:auto;margin-bottom:1rem}
-.custom-select-option {display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:8px;cursor:pointer;transition:all .2s;color:var(--text-primary)}
+.custom-select-option {display:block;width:100%;text-align:left;font:inherit;background:none;border:1px solid var(--border-subtle);margin-bottom:.25rem;overflow-wrap:anywhere;padding:.75rem 1rem;border-radius:var(--radius-sm);cursor:pointer;transition:all .2s;color:var(--text-primary)}
 .custom-confirm-message { color:var(--text-primary); margin-bottom:1.5rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
-.custom-select-option:focus-visible,.custom-confirm-buttons button:focus-visible {outline:3px solid var(--cyan-glow);outline-offset:2px}
 .pedigree-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;margin-bottom:.4rem}
 .custom-select-option:hover {background:var(--cyan-15);color:var(--cyan-glow)}
-.version-tag {position:absolute;top:1rem;right:1rem;font-size:.75rem;color:var(--blue3);font-family:'JetBrains Mono',monospace}
+.version-tag {position:absolute;top:1rem;right:1rem;font-size:.75rem;color:var(--blue3);font-family: var(--font-mono)}
+.version-tag a { display: inline-block; padding: .3rem 0; min-height: max(24px, var(--tap)); color: var(--blue3); font-size: .7rem; text-decoration: none; }
 
-.notice-title { font-weight: bold; margin-bottom: .5rem; }
-.notice-error { background: var(--red3-15); border-left: 4px solid var(--red5); }
-.notice-error .notice-title { color: var(--red6); }
-.notice-assumed { background: var(--yellow-15); border-left: 4px solid var(--yellow2); }
-.notice-assumed .notice-title { color: var(--yellow2); }
+input[readonly] { opacity: .6; }
+/* 部品: 区切りの空き・横並び・小さい枠・帯 */
+.spaced { margin-top: 1rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.row-apart { justify-content: space-between; }
+.tile { padding: .5rem; background: var(--bg-tertiary); border-radius: var(--radius-xs); }
+.strip { padding: .75rem 1rem; background: var(--bg-secondary); border-radius: var(--radius-sm); }
+.outcome { text-align: center; }
+.outcome-share { font-size: 1.2rem; }
+.outcome > .register-offspring, .outcome > .register-offspring-no { margin-top: .35rem; }
+.pair-title { font-weight: bold; }
+.ancestor-field .form-label { font-size: .75rem; }
+.modal-content .ancestor-field input { padding: .4rem; font-size: .8rem; }
+.ancestor-gen { margin: .8rem 0 .4rem; color: var(--gray8); font-size: .85rem; }
+.health-line { margin-top: .5rem; color: var(--gray5); font-size: .9rem; }
+/* 育成経路の計画 */
+.pf-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-top: 1rem; padding: .75rem 1rem; background: var(--blue14); color: var(--text-bright); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.pf-body { padding: 1rem; background: var(--bg-elevated); color: var(--gray5); border: 2px solid var(--blue15); border-top: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.pf-box { margin-bottom: 1rem; padding: .5rem .75rem; background: var(--bg-surface); color: var(--white-60); border-radius: var(--radius-xs); }
+.pf-check { background: var(--cyan2-8); border: 1px solid var(--cyan2-40); font-size: .9em; }
+.pf-check strong { color: var(--accent-turquoise); }
+.pf-avail { background: var(--blue16); border-left: 4px solid var(--white-20); }
+.pf-phase { margin: 1rem 0; padding: 1rem; background: var(--bg-surface); border-left: 4px solid var(--white-30); border-radius: var(--radius-sm); }
+.pf-phase-title { margin-bottom: .75rem; color: var(--text-bright); font-size: 1.1em; font-weight: bold; }
+.pf-pair { margin: .5rem 0; padding: .75rem; background: var(--bg-base); border-radius: var(--radius-xs); }
+.pf-badge { margin-left: 4px; padding: 1px 4px; background: var(--white-20); color: var(--text-bright); border-radius: var(--radius-xs); font-size: .7em; }
+.pf-result { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--gray); color: var(--white-60); }
+/* 文の役: 補足・注意・助言 */
+.pf-line { margin-top: .25rem; color: var(--white-75); }
+.bright { color: var(--text-bright); }
+.hint { color: var(--text-muted); font-size: .85rem; }
+/* 補足の字 */
+.phase-estimate { margin-top: .25rem; }
+.fine { font-size: .85em; color: var(--white-60); }
+.hint-small { color: var(--text-muted); font-size: .8rem; }
+.derived-mark, .register-offspring-no { color: var(--text-muted); font-size: .75rem; }
+/* 折りたたみ */
+.fold > summary { cursor: pointer; color: var(--accent-turquoise); font-size: .9rem; }
+.fold > ul { margin: .5rem 0 0 1.25rem; font-size: .85rem; }
+.fold { margin: .75rem 0; }
+/* 色は印で決まる */
+.notice { margin: 1rem 0; padding: .75rem; border-left: 4px solid; border-radius: var(--radius-xs); font-size: .9rem; }
+.notice ul { margin: 0; padding-left: 1.5rem; }
+.notice-title:not(:last-child) { font-weight: bold; margin-bottom: .5rem; }
+.notice-caution, .notice-unsure { background: var(--yellow-15); border-color: var(--yellow2); }
+:is(.notice-caution, .notice-unsure) .notice-title { color: var(--yellow2); }
+.notice-refused { background: var(--red3-15); border-color: var(--red6); }
+.notice-refused .notice-title { color: var(--red6); }
+.notice-info { background: var(--cyan2-8); border-color: var(--accent-turquoise); }
+.notice-info .notice-title { color: var(--accent-turquoise); }
 
 /* ========================================
    RESPONSIVE
@@ -1991,10 +1569,6 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
         width: 100%;
     }
 
-    .offspring-grid {
-        grid-template-columns: 1fr;
-    }
-
     .btn-group {
         flex-direction: column;
     }
@@ -2003,17 +1577,8 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
         width: 100%;
     }
 
-    .modal-content {
-        padding: var(--space-lg);
-    }
-
     .bird-card {
-        grid-template-columns: 1fr;
         gap: var(--space-sm);
-    }
-
-    .bird-actions {
-        justify-content: flex-start;
     }
 
     #toasts {
@@ -2050,19 +1615,19 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
 @media (max-width: 480px) {
     .global-mode-switch { flex-wrap: wrap; gap: .5rem; padding: .75rem; }
     .global-mode-switch .mode-btn { padding: .6rem .9rem; font-size: .95rem; }
-    #modeSwitchFloat {bottom:10px;right:10px;left:10px;text-align:center}
     /* 右上の Github・README に重ねず、折り返した分だけロゴを下げる */
     header {padding-top:6.5rem}
     .lang-switch {max-width:calc(100% - 5.5rem);flex-wrap:wrap}
-    .lang-switch a {padding:.3rem .25rem;min-width:28px;text-align:center}
+    .lang-switch a {padding:.3rem .25rem;min-width:28px}
 }
 /* 指で押す端末: 隣り合う小さいボタンを広げる */
 @media (pointer: coarse) {
     input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }   /* 16px 未満だと、iPhone は触れたときに画面を拡大する */
-    .act-btn { width: 40px; height: 40px; font-size: 1rem; }
+    .act-btn { width: var(--tap); height: var(--tap); font-size: 1rem; }
     .card-actions { gap: 8px; }
-    .btn-small, .bird-actions button { min-height: 40px; }
-    .modal-close { min-width: 40px; min-height: 40px; }
+    :root { --tap: 40px; }
+    .modal-close { min-width: var(--tap); }
+    summary, .lang-switch a, .version-tag a, label:has(> input[type=radio]) { align-content: center; }
 }
 @media (max-width: 400px) { .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 
@@ -2073,14 +1638,15 @@ header { text-align: center; padding: var(--space-xl) 0 var(--space-2xl); margin
 
 /* 強制カラー（ハイコントラスト）: 背景色と影が消えるので、「いまここ」と主ボタンを枠で示す */
 @media (forced-colors: active) {
-    .guide-item.active, .mode-btn.active, .lang-switch a.active, .family-mode-toggle button.active, .target-select-btn.active, .child-target-btn.active { outline: 3px solid Highlight !important; outline-offset: -3px; }
-    .btn, .fmap-btn { border: 1px solid ButtonText !important; }
+    [aria-current], [aria-pressed="true"] { outline: 3px solid Highlight !important; outline-offset: -3px; }
+    button, .btn, .fmap-btn { border: 1px solid ButtonText !important; }
 }
 
 /* 画面の印刷: いま開いている機能だけを、白い紙に黒い字で出す（血統書は別の書式で印刷する） */
 @media print {
-    body, main, .card, .output-panel, .warning-box, .tab-content, .tab-content * { background: var(--text-bright) !important; color: var(--black) !important; box-shadow: none !important; text-shadow: none !important; }
-    header h1 { color: var(--black) !important; background: none !important; -webkit-text-fill-color: var(--black) !important; }
-    .bg-glow, .bg-glow-1, .bg-glow-2, .lang-switch, .global-mode-switch, .guide-item, footer, #toasts, .btn, .tab-content:not(.active) { display: none !important; }
+    .inference-panel { position: static; }   /* 画面の下に付いた帯が、紙の図に重ならないように */
+    body, body * { background: var(--text-bright) !important; color: var(--black) !important; box-shadow: none !important; text-shadow: none !important; }
+    header h1 { -webkit-text-fill-color: var(--black) !important; }
+    .bg-glow, .bg-grid, .lang-switch, .global-mode-switch, .card:has(> .guide-grid), .header-actions, .import-export-section, .bird-actions, .modal, .custom-confirm-overlay, footer, #toasts, button, .btn, .fmap-btn, .search-bar, .demo-family-selector, main form, main .form-group, main select, main input, .tab-content:not(.active) { display: none !important; }
     .bird-card, .child-card, .output-panel, tr { break-inside: avoid; }
 }

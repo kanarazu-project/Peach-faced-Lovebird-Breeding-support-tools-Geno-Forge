@@ -5,16 +5,15 @@
 #      - ssot-data:begin 〜 ssot-data:end のブロック（個体の記録）は 2 で照合する
 #      - .claude/ssot-literal.tsv に載せたファイル（テスト）は対象外
 #      - 意図した例外は、その行か直前の行に lint-allow:ssot-literal と理由を書く
-#      - 書き方を変えた写しも同じに見る: `inoino`（バッククォート）・{ inoino: 1 }（欄の名前）・x.inoino・座位名やアレル名を2つ以上並べた一覧・
-#        JS の数で組換え率か近交係数の境目と同じ値（0.03 など）
-#   2. データ: ブロック内の「座位: '値'」は、その座位の正規の遺伝子型かアレルであること。「baseColor: '色'」は COLOURS にあること
+#      - 書き方を変えた写しも同じに見る: `inoino`（バッククォート）・{ inoino: 1 }（欄の名前）・x.inoino・座位名やアレル名を2つ以上並べた一覧。見る形は FORMS（数は ssot-doors の number）
+#   2. データ: ブロック内の「座位: '値'」は、その座位の正規の遺伝子型かアレルであること。「baseColor: '色'」は羽色の一覧（colours()）にあること
 # 使い方: scripts/ssot-literal-check            （全ファイル）
 #         scripts/ssot-literal-check <file>...  （渡したファイルだけ。pre-commit 用）
-root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+here="$PWD"; root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   ssot-literal-check: php が無い"; exit 1; }
 vocab="$(mktemp)"; trap 'rm -f "$vocab"' EXIT
 php -r '
-require "genetics.php";
+require "genetics.php"; require "scripts/words.php";
 $d = AgapornisLoci::genotypeData(); $out = ["vocab" => [], "valid" => [], "colors" => array_keys(AgapornisLoci::colours())];
 foreach ($d["loci"] as $locus => $l) {
     foreach ($l["genotypes"] as $g => $_) $out["vocab"][$g] = 1;
@@ -22,19 +21,19 @@ foreach ($d["loci"] as $locus => $l) {
     $out["valid"][$locus] = array_values(array_unique(array_merge($c["male"], $c["female"], array_map("strval", array_keys(AgapornisLoci::LOCI[$locus]["alleles"])))));
 }
 $out["vocab"] = array_keys($out["vocab"]);
-$out["words"] = array_keys(AgapornisLoci::LOCI); foreach (AgapornisLoci::LOCI as $l) foreach ($l["alleles"] as $a => $_) $out["words"][] = (string)$a;
+$out["words"] = lociAndAlleles();
 $out["vocab"] = array_map("strval", $out["vocab"]);
+$out["said"] = []; foreach ([AgapornisLoci::colours(), AgapornisLoci::LOCI] as $set) foreach ($set as $x) foreach (["ja", "en"] as $k) $out["said"][] = $x["name"][$k] ?? $x[$k] ?? "";
+foreach (AgapornisLoci::LOCI as $locus => $x) foreach ($x["alleles"] as $a => $_) foreach (["ja", "en"] as $k) $out["said"][] = (string)$a === AgapornisLoci::wildAllele($locus) ? "" : AgapornisLoci::alleleName($locus, (string)$a)[$k];
+$out["said"][] = "ダーク";   // 「ダークファクター」の短い呼び名
 echo json_encode($out);
 ' > "$vocab" || { echo "NG   ssot-literal-check: 正本の語彙の取得に失敗"; exit 1; }
-exec python3 -I - "$vocab" "$@" <<'PY'
-import json, os, re, sys, glob
+exec python3 -I - "$vocab" "$here" "$@" <<'PY'
+import json, os, re, sys, glob, subprocess
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
+from shared import pin_message
 data = json.load(open(sys.argv[1], encoding='utf-8'))
-only = {os.path.normpath(a) for a in sys.argv[2:]}
-# 指定したファイルが無ければ不合格（名前の打ち間違いで「ファイル 0 本」の合格になるのを防ぐ）
-missing = sorted(a for a in only if not os.path.isfile(a))
-if missing:
-    for a in missing: print(f'NG   ssot-literal-check: 指定したファイルが無い: {a}')
-    sys.exit(1)
+only = shared.only('ssot-literal-check', sys.argv[2], sys.argv[3:])
 allowed = {}
 if os.path.isfile('.claude/ssot-literal.tsv'):
     for row in open('.claude/ssot-literal.tsv', encoding='utf-8'):
@@ -52,41 +51,32 @@ FORMS = [   # 書き方を変えた写し: (何の写しか, 正規表現, JS �
 PAIR = re.compile(r"""\b([A-Za-z_]+)\s*:\s*(['"])([^'"\n]*)\2""")
 valid = {k: set(v) for k, v in data['valid'].items()}
 colors = set(data['colors'])
-
-def strip_comments(text):
-    """コメントを空白に置き換える（文字列リテラルの中の // は残す）。行番号は保つ。"""
-    out, i, n, q, block = [], 0, len(text), None, False
-    while i < n:
-        c = text[i]
-        if block:
-            if text.startswith('*/', i): block = False; out.append('  '); i += 2; continue
-            out.append('\n' if c == '\n' else ' '); i += 1; continue
-        if q:
-            out.append(c)
-            if c == '\\' and i + 1 < n: out.append(text[i + 1]); i += 2; continue
-            if c == q or (c == '\n' and q != '`'): q = None
-            i += 1; continue
-        if c in '\'"`': q = c; out.append(c); i += 1; continue
-        if text.startswith('/*', i): block = True; out.append('  '); i += 2; continue
-        if text.startswith('//', i):
-            j = text.find('\n', i); j = n if j < 0 else j
-            out.append(' ' * (j - i)); i = j; continue
-        out.append(c); i += 1
-    return ''.join(out)
+HUE = re.compile(r'(?i)(?<![A-Za-z])(?:' + '|'.join(sorted({w for k in [*colors, *valid] for w in k.split('_') if len(w) > 2}, key=len, reverse=True)) + r')(?![A-Za-z])|' + '|'.join(sorted({re.escape(w) for w in data['said'] if len(w) > 1 and not w.isascii()}, key=len, reverse=True)))
 
 files = sorted(p for p in set(glob.glob('*.js') + glob.glob('*.php')) if p != 'genetics.php')
 if only: files = [p for p in files if os.path.normpath(p) in only]
-ng, nlit, ndata = [], 0, 0
+ng, nlit, ndata, nfence = [], 0, 0, 0
 for path in files:
     if allowed.get(os.path.normpath(path)): continue
     raw = open(path, encoding='utf-8', errors='replace').read()
-    lines = raw.split('\n'); code = strip_comments(raw).split('\n')
-    inblock = False
+    lines = raw.split('\n'); code = shared.bare(path, raw).split('\n')
+    fences, flat = shared.records(raw, path), set(); nfence += len(fences)
     for ln, (src, line) in enumerate(zip(lines, code), 1):
-        if 'ssot-data:begin' in src: inblock = True; continue
-        if 'ssot-data:end' in src: inblock = False; continue
+        if any(ln in f for f in fences): continue
+        inblock = any(a < ln < z for a, z in fences)
         allow = any('lint-allow:ssot-literal' in l for l in lines[max(0, ln - 2):ln])
         if inblock:
+            said = HUE.search(src[len(line.rstrip()):]) if '//' in src or '*' in src else None   # 注釈（色と遺伝子型は、すぐ下の記録にある）
+            if said: ng.append(f"NG   {path}:{ln}: [ssot-data] 記録の囲みの注釈に、羽色か変異の名前（{said[0]}）を書いている。直し方: 注釈から消す（記録の observed・genotype が正本で、注釈は直し忘れる）")
+            if re.search(r"\b(?:sire|dam)_(?:sire|dam)\w*: *['\"]", line): ng.append(f"NG   {path}:{ln}: [ssot-data] 祖父母より上の番号を、個体の記録に書いている。直し方: 消す（その個体の父と母だけを書く。上は、父母の記録から引かれる）")
+            if re.search(r"(?://|\*).*\d+ *(?:羽|カップル)", src): ng.append(f"NG   {path}:{ln}: [ssot-data] 記録の囲みの注釈に、羽数を書いている。直し方: 消す（数は記録の並びが正本）")
+            if re.search(r"DEMO_FAMILIES|\}, *\d+\);", line): ng.append(f"NG   {path}:{ln}: [ssot-data] 世代か家系を、個体ごとに書いている。直し方: 消す（世代は父の記録、家系は番号の頭から決まる）")
+            # 連鎖する組（Z1・chr1 …）に書いた座位を、同じ個体の平らな所にも書かない（サーバーが組から読む）
+            linked = re.match(r"\s*(?:Z|chr)\d: *\{", line)
+            if re.search(r"genotype: *\{|createBird\(", line): flat = set()
+            keys = {m.group(1) for m in PAIR.finditer(line) if m.group(1) in valid}
+            if not linked: flat |= keys
+            elif twice := sorted(keys & flat): ng.append(f"NG   {path}:{ln}: [ssot-data] 座位 {'・'.join(twice)} を、同じ個体の連鎖する組と平らな所の両方に書いている。直し方: 平らな所から消す（組の並びから読まれる）")
             for m in PAIR.finditer(line):
                 key, val = m.group(1), m.group(3)
                 if key in valid:
@@ -96,7 +86,7 @@ for path in files:
                 elif key == 'baseColor':
                     ndata += 1
                     if val not in colors and not allow:
-                        ng.append(f"NG   {path}:{ln}: [ssot-data] baseColor: '{val}' は COLOURS に無い")
+                        ng.append(f"NG   {path}:{ln}: [ssot-data] baseColor: '{val}' は羽色の一覧（colours()）に無い")
             continue
         found = [(what, m.group(0)) for what, rx, js in FORMS for m in rx.finditer(line)]
         for what, text in found:
@@ -107,17 +97,8 @@ for path in files:
             if not allow:
                 ng.append(f"NG   {path}:{ln}: [ssot-literal] 遺伝子型 {m.group(0)} は genetics.php にだけ書く（JS は GENOTYPE_DATA / genodata.js、PHP は AgapornisLoci から引く）")
 
-# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 例外の件数は、増えても検査は合格のまま通る。固定の値と照合し、
-# 変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
-def pin_message(key, actual):
-    rows = {}
-    for line in open('.claude/pins.tsv', encoding='utf-8'):
-        c = line.rstrip('\n').split('\t')
-        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
-    want = rows.get(key)
-    if want == str(actual): return None
-    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
 if not only:
+    if msg := pin_message('ssot-literal-check.fences', nfence): ng.append('NG   ssot-literal-check: ' + msg)
     msg = pin_message('ssot-literal-check.allowed', nlit)
     if msg: ng.append('NG   ssot-literal-check: ' + msg)
 if ng:

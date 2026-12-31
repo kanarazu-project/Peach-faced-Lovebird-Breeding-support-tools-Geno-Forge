@@ -29,6 +29,6 @@ o="$(bash scripts/ssot-literal-check "$rel" 2>&1)" || out+="$o"$'\n'
 [ -z "$out" ] && exit 0
 {
   echo "編集した ${rel} が規則に反している。次へ進む前に直せ（規則: .claude/rule-lint.tsv・docs/ssot.md）。"
-  printf '%s' "$out" | grep '^NG'
+  printf '%s' "$out" | grep '^NG' || printf '%s' "$out" | tail -n 5   # NG を書かずに落ちたら、出力の終わり
 } >&2
 exit 2

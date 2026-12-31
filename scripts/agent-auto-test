@@ -6,10 +6,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 cp "$root/README.md" "$root/CLAUDE.md" "$root/genetics.php" "$root/app.js" "$tmp/" && mkdir -p "$tmp/scripts" "$tmp/docs" "$tmp/.claude" || exit 1
-cp "$root/.claude/pins.tsv" "$root/.claude/rule-lint.tsv" "$tmp/.claude/"; cp "$root/docs/ssot.md" "$tmp/docs/"; cp "$root/scripts/agent-check" "$tmp/scripts/"
+cp "$root/.claude/pins.tsv" "$root/.claude/rule-lint.tsv" "$root/.claude/doc-free.tsv" "$tmp/.claude/"; cp "$root/docs/ssot.md" "$tmp/docs/"; cp "$root/scripts/agent-check" "$tmp/scripts/"
 cd "$tmp" || exit 1
 all="$(sed -n 's/^run scripts\/\([a-z-]*\).*/\1/p' scripts/agent-check | sort | tr '\n' ' ')"
-for s in $all; do printf 'echo %s >> .git/ran; [ ! -e .git/bad-%s ] || { echo "NG   stub"; exit 1; }; echo "OK   stub"\n' "$s" "$s" > "scripts/$s"; done
+for s in $all; do printf 'echo %s >> .git/ran; [ ! -e .git/bad-%s ] || { echo "NG   stub"; exit 1; }; [ ! -e .git/quiet-%s ] || { echo "NG   stub"; exit 0; }; echo "OK   stub"; [ ! -e .git/dies-%s ] || exit 1\n' "$s" "$s" "$s" "$s" > "scripts/$s"; done
 git init -q . && git config user.name t && git config user.email t@example.invalid && git config commit.gpgsign false && git config core.hooksPath /dev/null || exit 1
 commit() { git add -A && git commit -qm x; }
 rc=0
@@ -36,4 +36,11 @@ git checkout -q .claude/pins.tsv; sed -i 's/^\(rule-lint\.rules\t\)/\19/' .claud
 git checkout -q .claude/pins.tsv; expect "指定が無ければ、いつも全部" all ""
 echo '// y' >> app.js; commit; echo '// 直し' >> app.js; bash scripts/agent-check >/dev/null 2>&1; git checkout -q app.js; expect "コミットしていない変更があった回は、その版の合格と記録しない" all --auto
 echo '// z' >> app.js; commit; bash scripts/agent-check --light >/dev/null 2>&1; expect "--light の合格は記録しない" all --auto
+echo '// w' >> app.js; commit; UI_FUZZ_N=1 bash scripts/agent-check >/dev/null 2>&1; expect "量を変えて走らせた回は記録しない" all --auto
+# 落ちたと決めるのは1か所: 終了コードだけ・NG の行だけのどちらでも、全体が不合格になり、最後の一覧に名前が出る
+for how in quiet dies; do
+  touch .git/$how-ui-fuzz; if out="$(bash scripts/agent-check 2>&1)"; then what="でも合格になる"; else what=""; fi; rm .git/$how-ui-fuzz
+  printf '%s\n' "$out" | grep -q '^NG .*落ちた検査:.* ui-fuzz' || what="$what 名前が一覧に出ない"
+  if [ -z "$what" ]; then echo "OK   agent-auto-test: 落ちた検査（$how）を数え、名前を出す"; else echo "NG   agent-auto-test: 落ちた検査（$how）: $what"; rc=1; fi
+done
 exit "$rc"

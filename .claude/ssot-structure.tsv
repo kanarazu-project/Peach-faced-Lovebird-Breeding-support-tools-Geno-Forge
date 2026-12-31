@@ -1,6 +1,6 @@
 # そこにしか無い事実を持つ口（scripts/ssot-structure が、理由の無いもの・増えたものを止める）。ほかから計算できるものは、載せずに消す
 # 列: 種類<TAB>何<TAB>数<TAB>残す理由（どの事実の、ただ1つの置き場所か）
-screen	app.js 'resultParents')?.textContent	1	CSV の名前は、サーバーが書いた見出しの文字をそのまま使う（別に作ると2つになる）
+screen	app.js 'resultParents')?.textContent	1	CSV の名前は、画面に出ている見出しの文字を使う（親の説明はサーバーが書き、登録の名前は描くときに足す。別に組み立てると2つになる）
 screen	app.js action.value	1	サーバーが書いた、どの計算の画面かの名前
 screen	app.js btn.dataset.offspring	1	サーバーが計算した子の答え。押したボタンの子を渡すだけ
 screen	app.js button.dataset.act	1	押したボタンが、どの操作か
@@ -13,9 +13,10 @@ screen	app.js id]')?.dataset.id	1	押したボタンが、どの個体のもの�
 screen	app.js r.value	1	ラジオの1つが、選んである相のものか
 screen	app.js select.value	1	利用者が選んだ羽色（濃さの欄を戻すか）
 screen	app.js this.value	1	利用者が選んだ相を、持ち主（birdForm.chosen）へ入れる
+screen	family.js )?.open	1	祖先の欄を開いているか。持ち主は画面の details だけ（描き直す前に読み、描き直しに渡す）
 screen	family.js this.value	1	利用者が選んだデモの家系を渡す
 screen	genodata.js )?.value	1	ラジオの値を読む、ただ1つの関数（chosenRadio）
-screen	genodata.js .getAttribute('onclick')	2	描き直したあとに、同じボタンを探してフォーカスを戻す
+screen	genodata.js .getAttribute('onclick')	1	描き直したあとに、同じボタンを探してフォーカスを戻す
 screen	genodata.js classList.contains('active')	1	画面と窓の開閉の持ち主。読むのは isOpen だけ
 screen	genodata.js el.dataset.act	2	描き直したあとに、同じボタンを探してフォーカスを戻す
 screen	genodata.js el.textContent	1	同じ知らせが、いま画面に出ているか
@@ -26,9 +27,8 @@ screen	genodata.js o.value	1	その値を選べる欄かを見る、ただ1つ�
 screen	genodata.js out.dataset.eyeOf].value	1	利用者が選んだ羽色の、眼の色を出す
 screen	genodata.js place.dataset.position	1	描き直したあとに、同じ場所を探してフォーカスを戻す
 screen	genodata.js search.value	1	選ぶ窓で利用者が探している文字
-screen	genodata.js toast.textContent	1	同じ知らせが、いま画面に出ているか
 state	app.js _reached	1	届くかを確かめたあとの送り直しか。確かめた直後の1回だけに使う
-state	app.js awaited	1	選んであったのに、いまの登録に居ない個体の番号。欄には選べないので、ここだけが覚えている
+state	app.js picks	1	登録から選んだ個体の番号（登録ごと・欄ごと）。欄は描き直すたびに選択肢が替わり、いまの登録に居ない個体は選べないので、ここだけが覚えている
 state	app.js birdForm	1	登録画面で開いている1羽の、入力の途中の事実（版・選んだ相・よけた値など）。開くたびに作り直す
 state	app.js calcResult	1	出ている計算の結果が、いまの入力・親の相と合うか。親の相が違ってきたかは、サーバーに聞いた答え
 state	app.js fatherPhases	1	配合の画面で、利用者が父ごとに選んだ相
@@ -48,18 +48,17 @@ state	birds.js _queue	1	まだサーバーに聞いていない記録と、答�
 state	birds.js _revisions	1	2つの登録それぞれの版。変えるのは BirdDB.changed だけ
 state	birds.js _snapshot	1	続けて何度も読む間（withSnapshot の中だけ）の、読んだ登録。抜けたら捨てる
 state	birds.js _views	1	個体の記録の読みの、サーバーの答え（記録の中身が鍵。中身が変われば引かれない）
-state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。待つ側はこれを待つ
+state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。prepared はこれを待ってから、足りなければもう一度行う
 state	family.js _conflicts	1	親子の矛盾の、サーバーの答えと、それを聞いた並び。並びが変われば聞き直す
-state	family.js _importing	1	取り込みの途中か（2度押しで2回取り込まない）
+state	family.js _currentDemoFamily	1	デモで選んだ家系
+state	family.js _importing	1	取り込みの途中か（2度押しで2回取り込まない。待つ間に窓を閉じたら、読み込まない）
 state	family.js _inference	1	推論の、サーバーの答えと、それを聞いた問い。問いが変われば出さない
 state	family.js _input	1	家系図の入力の窓で開いている1羽の、入力の途中の事実。開くたびに作り直す
-state	family.js _openedAt	1	この窓を開いた時刻（どちらの窓の作業が新しいかを見分ける）
 state	family.js _windowMark	1	この窓の印（作業の控えが、別の窓のものかを見分ける）
 state	family.js _works	1	モードごとの、この窓の作業中の家系図と、ブラウザの控えに最後に書いた・読んだ中身
-state	family.js currentDemoFamily	1	デモで選んだ家系
 state	family.js data	1	いまの家系図に置いた個体
 state	family.js familyMode	1	利用者が選んだ、事実と計画のどちらのモードか
-state	family.js plan	1	見ている繁殖計画（shownPlan の物そのもの）。自分の家系図を見ていれば null
+state	family.js plan	1	家系図に出している計画の目標と、立てたときの登録の版（計画の画面の shownPlan とは別に替わる）。自分の家系図を見ていれば null
 state	family.js targetPosition	1	利用者が選んだ、推論の対象
 state	genodata.js _edited	1	開いてから入力したか（閉じるときに、破棄してよいかを聞く）
 state	genodata.js _opener	1	窓を開く前のフォーカスの場所（閉じたら戻す）

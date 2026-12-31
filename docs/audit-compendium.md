@@ -35,7 +35,7 @@
 - 付録（pp.638–763）: 交配表の集まり。2026-12-05 に照合した（下の「付録の交配表の照合」）。
 - Aqua・Turquoise への適用: 出典は aqua を "an allele of the bl-locus" とし（p.300）、aqua・turquoise でも D green/aqua の type 1 / type 2 を同じ扱いにする。blue と同じ座位の対立遺伝子なので、ダークとの距離は同じという扱いは出典に沿う。ただし A. roseicollis に真のブルーは無い（p.552）。
 - 他種からの転用: 出典は p.231 で「ラブバードで分かっている」値として挙げる。種ごとの内訳は書かれていない。ダーク因子の計算例は属全体（blue は personatus など）について書かれていて、roseicollis だけで測った値とは書かれていない。
-- 実装: `genetics.php:234`（`RECOMBINATION_RATES` = 0.03 / 0.30 / 0.33 / 0.14）。
+- 実装: `genetics.php`（`RECOMBINATION_RATES` = 0.03 / 0.30 / 0.33 / 0.14）。
 
 ## ISSUE-02: Z の3座位の組換えモデル
 
@@ -44,7 +44,7 @@
 - モデルから導く値: 乗換えが区間ごとに独立なら cin–op は 31.2%、二重組換えは 0.9%。3つの文献値をそのまま満たすなら二重組換えは (3 + 30 − 33) ÷ 2 = 0%。
 - 実装が採る値: 後者（`GametesGenerator::gametes()`）。配偶子は 組換えなし 67% / cin–ino だけ 3% / ino–op だけ 30% / 両方 0%、合計 100%。
 - 33% は直接の観察か、足し算か: 出典からは決まらない。centiMorgan と乗換えの割合を同じ数で書いている（p.442）ので、地図距離の足し算である可能性は残る。二重組換え・干渉についての記述は無い。
-- 採否の理由: 出典の2座位の表（opaline–cinnamon: 16.75% / 8.25%、p.441）は 33% で書かれている。独立モデル（31.2%）はこの表を再現しない。どちらのモデルも、3座位がすべてヘテロの場合についてはデータが無い。そこで、2座位の結果はすべて文献値に合わせ、**3座位がすべてヘテロのオスが入る計算では、結果が「二重組換え 0%」という未確認の値に依存することを前提として表示する**（`z_double_crossover`、`genetics.php:3335`）。二重組換えが起きないと主張するものではない。
+- 採否の理由: 出典の2座位の表（opaline–cinnamon: 16.75% / 8.25%、p.441）は 33% で書かれている。独立モデル（31.2%）はこの表を再現しない。どちらのモデルも、3座位がすべてヘテロの場合についてはデータが無い。そこで、2座位の結果はすべて文献値に合わせ、**3座位がすべてヘテロのオスが入る計算では、結果が「二重組換え 0%」という未確認の値に依存することを前提として表示する**（`double_crossover`、`genetics.php`）。二重組換えが起きないと主張するものではない。
 - 影響の大きさ: 3座位ヘテロのオスの配偶子で、両端だけ組み換わった型（例 `cin|ino|op` を cis-trans 混合の親から得る型）が 0% か 0.45% ずつかの違い。2座位までの計算と、PathFinder の計画（変異を1つずつ足す）は影響を受けない。
 - 検算: `scripts/ref-check` が、対ごとの組換え率 3%・30%・33%、配偶子の合計 1、Z の全ハプロタイプの組 936 通りを確かめる。
 
@@ -59,7 +59,7 @@
 
 - p.229・p.428: opaline-SL ino は乗換えで成り立つ組み合わせで、"rubino" は古い呼び名。国際名は変異名をハイフンでつなぐ。
 - 実装: `rubino` という座位・色キー・名前は無い（コード全体を検索）。opaline + ino は色キー `opaline_lutino` など。命名の順（opaline → cinnamon → ino）は `COLOR_NAME_PARTS` で、出典の例（opaline-cinnamon、cinnamon-SL ino）と合う。
-- 残る点: 国際名はハイフンでなく空白でつないでいる（"opaline ino green"。出典は "opaline-SL ino green"）。別名（rubino・lacewing）から色を引く辞書は無い。`genetics.php` の連鎖の相の推定に、色名の文字列 `lacewing` を探す古い処理が残っている（色キーに lacewing は無いので一致しない。未修正、次の課題）。
+- 国際名（出典の書き方をまねた英語の名前）は、2026-12-29 に消した（名前は座位・アレルの名前から作る。`docs/evidence.md`）。別名（rubino・lacewing）から色を引く辞書は無い。`genetics.php` の連鎖の相の推定に、色名の文字列 `lacewing` を探す古い処理は、2026-12-07 に置き換えた（`docs/ssot.md` の置き換えの記録）。
 
 ## ISSUE-05: pp.429–430 の表（原典の誤記）
 
@@ -74,14 +74,14 @@
 - OCR の誤認識ではない（画像で数値と見出しを確認）。見出しのハイフンとスラッシュも画像で確認した。
 - 独立の計算: 父の配偶子は親型 (1 − 0.30) ÷ 2 = 35% ずつ、組換え型 0.30 ÷ 2 = 15% ずつ。雌雄半々で 17.5% と 7.5%。
 - 実装: 正しい値を出す（修正不要）。回帰テスト `debug_test.php` Test 22-34 は、出典の誤った表ではなく、この独立の計算値を使う。p.430 左段の表（trans のオス × opaline のメス）も同じテストで確かめた。
-- 連鎖相の保存・継承: `scripts/browser-test`（登録 → 保存 → 編集 → エクスポート → インポート）と `scripts/ref-check`（4世代）で確認済み。FamilyEstimatorV3 は連鎖を使わない（相を推定しない）。PathFinder の検算は子のハプロタイプをそのまま次の親に渡す。
+- 連鎖相の保存・継承: `scripts/browser-test`（登録 → 保存 → 編集 → エクスポート → インポート）と `scripts/ref-check`（4世代）で確認済み。FamilyEstimatorV3 は座位の確率には連鎖を使わず、相は `inferLinkagePhase` が別に推定する。PathFinder の検算は子のハプロタイプをそのまま次の親に渡す。
 
 ## ISSUE-06: ダーク2因子どうしの交配
 
 - p.277: "The combination of two birds with both a double dark factor must be avoided"。理由は羽の構造（羽枝の間隔、羽小枝のかみ合わせ）で、同じ段落に "It cannot be said that this mutation produces weaker young" とある。勧めは DD × ダークなし、DD を作るなら D × D。
 - 実装:
   - HealthGuardian: DD × DD に警告 `double_factor`（`genetics.php` の `PairEvaluator::judge`、文は `guardian.js`、重さ moderate）がある。文言は「体格が小さくなるおそれ」。出典の理由は羽の質と体格（"plumage and size will be better"）で、致死・虚弱ではない。2026-12-07 に、理由の文言 `hg_dark_df_reason` を「体格縮小・繁殖能力低下」から「羽の質と体格の低下」に直した（繁殖能力の低下は出典に無く、同じ段落の "It cannot be said that this mutation produces weaker young" と合わない）。
-  - **PathFinder（確定バグ、表示）**: オリーブなど DD が目標の計画で、1因子どうしの交配を「オリーブ（SF 個体）× オリーブ（SF 個体）」と、目標の色名で表示していた。さらに2段目に「DF 個体 × 任意のメス → 目標」という、DD の目標では成り立たない交配を出していた。→ 1因子の色（ダークグリーン）で表示し、2段目を削除、警告 `pf_warning_dd_pairing`（11言語）を追加（`genetics.php:4270`・`4109`）。
+  - **PathFinder（確定バグ、表示）**: オリーブなど DD が目標の計画で、1因子どうしの交配を「オリーブ（SF 個体）× オリーブ（SF 個体）」と、目標の色名で表示していた。さらに2段目に「DF 個体 × 任意のメス → 目標」という、DD の目標では成り立たない交配を出していた。→ 1因子の色（ダークグリーン）で表示し、2段目を削除、2因子どうしの注意を足した。
   - 世代の上限（2026-12-23）: 画面と README にあった「ダーク2因子どうしは3世代まで」は、判定に使われておらず、出典（p.277）にも無い。ネット検索（英・日・蘭、7回）でも世代の上限を示す出典は見つからなかった（近い記述はセキセイの1992年の記事の検索要約だけで、本文は未確認）。→ 削除し、「2因子どうしは避ける」に書き換えた（11言語）。
 - 分離: 遺伝的に成り立つか（DD × DD → 100% DD）は交配計算が出す。勧めるかどうかは警告で示す。
 - 追加の研究: DD どうしの交配の観測データは見つけていない。
@@ -94,10 +94,10 @@
 | バイオレット | 根拠不足 | Compendium に直接の記述なし。AGASSCOM は「見えない」（水準 C） | C | 同じ色にまとめない。逆推定で結論しない |
 | オパーリン | 隠蔽されない | pp.428–430: opaline-SL ino は別の表現型として扱われ、aqua・turquoise での見た目も書かれている | B | 別の色（`opaline_lutino` など） |
 | シナモン | 部分的 | p.267 "clearly recognizable"。ただし p.445 は cinnamon-SL ino turquoise を通常の ino turquoise と "very difficult to distinguish" とする | B | 別の色（シナモンイノ）。ターコイズ系での見分けにくさは記録だけ |
-| ドミナントパイド | 部分的（熟練者には分かる） | p.503: 組み合わせは勧めない（"characteristics of both mutations will disappear"）。一方で、実物の dominant pied SL ino green は "clearly noticeable to the trained eye"（マスクが小さい、風切の外弁が黄色） | B（1例） | 逆推定で結論しない |
-| マーブルド（edged）・ダイリュート | 根拠不足 | p.503 がドミナントパイドとの組み合わせについて「特徴が消える」と書くだけ。INO との組は p.266 の一般の記述だけ | B（一般） | 逆推定で結論しない |
-| ペールファロー・ブロンズファロー | 根拠不足 | p.483 "Combinations of pale fallow with other eumelanin mutations are pointless"。見た目の記述なし | B（一般） | 逆推定で結論しない |
-| レセッシブパイド | 根拠不足 | INO との組の記述なし | D | 逆推定で結論しない |
+| ドミナントパイド | 部分的（熟練者には分かる） | p.503: 組み合わせは勧めない（"characteristics of both mutations will disappear"）。一方で、実物の dominant pied SL ino green は "clearly noticeable to the trained eye"（マスクが小さい、風切の外弁が黄色） | B（1例） | 逆推定で「決められない」にする（`AgapornisLoci::lociHiddenByIno`、`docs/evidence.md` の 2d） |
+| マーブルド（edged）・ダイリュート | 根拠不足 | p.503 がドミナントパイドとの組み合わせについて「特徴が消える」と書くだけ。INO との組は p.266 の一般の記述だけ | B（一般） | 逆推定で「決められない」にする（`AgapornisLoci::lociHiddenByIno`、`docs/evidence.md` の 2d） |
+| ペールファロー・ブロンズファロー | 根拠不足 | p.483 "Combinations of pale fallow with other eumelanin mutations are pointless"。見た目の記述なし | B（一般） | 逆推定で「決められない」にする（`AgapornisLoci::lociHiddenByIno`、`docs/evidence.md` の 2d） |
+| レセッシブパイド | 根拠不足 | INO との組の記述なし | D | 逆推定で「決められない」にする（`AgapornisLoci::lociHiddenByIno`、`docs/evidence.md` の 2d） |
 | オレンジフェイス・ペールヘッド（サイタシン系） | 隠蔽されない（機構から） | pp.387–388: INO では黄色と赤のサイタシンだけが見える。直接の観察の記述は探していない | B（機構） | 別の色（`orangefaced_lutino` など） |
 
 - 色素の仕組みからの推測と、実物で確かめられたことの区別: 実物についての記述があるのは、ダーク（p.264）とドミナントパイド（p.503 の1羽）だけ。
@@ -106,7 +106,7 @@
 ## ISSUE-08: 逆推定の限界
 
 - p.277: ダーク1因子は腰の色・緑の中の青み・風切の外弁で見分けるが、大型のタイプでは差が "minimally noticeable"。
-- 実装: グリーン系の「ダーク1因子」の色名は逆推定で `Dd` か `dd`（確信度 50）。「グリーン」と入力された個体は `dd` 100% のままで、**1因子を見落としている可能性は反映していない**（モデルの仮定。濃さの欄で明示できる）。
+- 実装: グリーン系の「ダーク1因子」の色名は逆推定で `Dd` か `dd`（段階 `narrowed`）。「グリーン」と入力された個体は `dd` 100% のままで、**1因子を見落としている可能性は反映していない**（モデルの仮定。濃さの欄で明示できる）。
 - Anticipation（p.233）: 著者が "I personally suspect" と書く仮説。実装には入っていない。ターコイズは固定の表現型として扱う。
 
 ## 付録の交配表の照合（pp.638–763、2026-12-05〜06。高解像度の頁の画像で全表を確定）
@@ -395,14 +395,14 @@ p.716（2）・726（2）・737（2）は父の `D` が、p.719（6）・729（6
 ## 独立検算と検証の実行結果
 
 - `bash scripts/agent-check`: 結果はこの記録のコミットの本文とレポートに書く（実行したものだけ）。
-- `scripts/ref-check` の対象: 配偶子の合計、2座位・3座位の組換え率、cis / trans の全ての組（Z 936 組、dark–blue 441 組）、複対立遺伝子（ino 座位の3アレル、parblue の3アレルを含む全数）、性染色体、多世代での相の継承、家系推定、PathFinder の計画の再現。エピスタシス（どの遺伝子型が同じ見た目か）は独立検算の対象外で、回帰テストだけが見ている。
+- `scripts/ref-check` の対象: 配偶子の合計、2座位・3座位の組換え率、cis / trans の全ての組（Z 936 組、dark–blue 441 組）、複対立遺伝子（ino 座位の3アレル、parblue の3アレルを含む全数）、性染色体、多世代での相の継承、家系推定、PathFinder の計画の再現。エピスタシス（どの遺伝子型が同じ見た目か）も、その後、独立検算に入れた（`scripts/ref-check` の `REF_HIDDEN_BY_INO`・`REF_LOOKALIKES`。隠す座位を変えるときは、出典を読み直して両方を直す）。
 
 ## 修正（この監査で入れたもの）
 
 | 対象 | 変更 | テスト |
 |---|---|---|
 | PathFinder の DD の計画（ISSUE-06） | 1因子の色で表示、成り立たない2段目を削除、警告を追加 | Test 22-34 |
-| 3座位ヘテロのオス（ISSUE-02） | 前提 `z_double_crossover` を表示（11言語） | Test 22-34 |
+| 3座位ヘテロのオス（ISSUE-02） | 前提 `double_crossover` を表示（11言語） | Test 22-34 |
 | pp.429–430 の表（ISSUE-05） | 実装の変更なし。独立に計算した値の回帰テストを追加 | Test 22-34 |
 
 ## 未解明・未実施

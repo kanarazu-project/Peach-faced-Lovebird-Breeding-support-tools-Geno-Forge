@@ -1,7 +1,7 @@
 # 事実・判定・書き込みの入口の一覧（scripts/ssot-doors が読む）。この表に無い道は不合格になる。
 # module<TAB>ファイル<TAB>使ってよい相手<TAB>直し方　／　class<TAB>クラス<TAB>使ってよい相手<TAB>直し方　（相手はカンマ区切り、無ければ -。使っていない相手が残っていても不合格）
 # page<TAB>PHP のファイル<TAB>使ってよいクラスと読み込むファイル<TAB>直し方
-# door<TAB>名前<TAB>範囲（js・php・page・core・css）<TAB>置き場所=数<TAB>見分け方（正規表現）<TAB>直し方<TAB>違反の見本　（置き場所が - なら、どこにも書けない。その行には見本が要る。複数は「 ¦ 」で並べ、{{名前}} には正本の一覧の先頭の語が入る）
+# door<TAB>名前<TAB>範囲（scripts/ssot-doors の scope の鍵）<TAB>置き場所=数<TAB>見分け方（正規表現）<TAB>直し方<TAB>違反の見本　（置き場所が - なら、どこにも書けない。その行には見本が要る。複数は「 ¦ 」で並べ、{{名前}} には正本の一覧の先頭の語が入る）
 module	genodata.js	-	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
 module	birds.js	genodata.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
 module	guardian.js	genodata.js,birds.js	下の段は、上の段の名前を知らない。押したら上が動くボタンには data-act の印だけを書き（受け手は app.js）、描き直しは BirdDB.on の知らせで頼み、ほかは答えを返す
@@ -15,121 +15,383 @@ class	AgapornisLoci	-	要る値を引数で受け取るか、2つのクラスが
 class	GametesGenerator	AgapornisLoci	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	GenotypeEstimator	AgapornisLoci	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	GeneticsCalculator	AgapornisLoci,GametesGenerator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
-class	KinPhases	AgapornisLoci,GeneticsCalculator,PairEvaluator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	BirdRecord	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
-class	PairEvaluator	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	FamilyLines	AgapornisLoci,GeneticsCalculator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	PairEvaluator	AgapornisLoci,GeneticsCalculator,GenotypeEstimator,FamilyLines	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	KinPhases	AgapornisLoci,GeneticsCalculator,FamilyLines	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	BirdForm	AgapornisLoci,BirdRecord,GeneticsCalculator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	FamilyEstimatorV3	AgapornisLoci,GeneticsCalculator,KinPhases	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	PathFinder	AgapornisLoci,GametesGenerator,GeneticsCalculator,PairEvaluator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
 class	BreedingPlan	AgapornisLoci,GametesGenerator,GeneticsCalculator,KinPhases,PairEvaluator,PathFinder	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
-class	PageData	AgapornisLoci,GeneticsCalculator,GenotypeEstimator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
-door	server	js	genodata.js=1,app.js=2	\bfetch\(	サーバーへの問いは genodata.js の askServer を通す（待つ時間・読めない答え・中断の扱いがそこにある）
-door	disk-local	js	birds.js=5	Disk\.write\('local'	登録・家系図の記録は BirdDB.write で書く（書けなかった理由が返り、ほかの窓へ知らせが届く）
-door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓ごとの作業は、いまある書き手（家系図の作業・画面の戻り先・モード）に載せる。新しい保存欄は docs/ssot.md の一覧に持ち主を書いてから
-door	disk-read	js	app.js=1,birds.js=8,family.js=4	Disk\.read\(	保存した記録は、持ち主（BirdDB・FamilyMap）の公開の関数から読む
-door	other-storage	js	genodata.js=2	\bindexedDB\b|document\.cookie|\bcaches\.open|\b(?:local|session)Storage\b	保存は genodata.js の Disk だけを使う
+class	Api	AgapornisLoci,BirdForm,BirdRecord,BreedingPlan,FamilyEstimatorV3,GeneticsCalculator,KinPhases,PairEvaluator	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+class	PageData	AgapornisLoci,GeneticsCalculator,GenotypeEstimator,PairEvaluator,PathFinder,FamilyEstimatorV3	要る値を引数で受け取るか、2つのクラスが使う規則を AgapornisLoci へ下ろす。上の段から呼ぶだけなら、呼ぶ側へ移す
+door	server	js	genodata.js=1	\bfetch\(	サーバーへの問いは genodata.js の askServer を通す（画面の版・待つ時間・読めない答え・中断の扱いがそこにある）
+door	server-app	js	app.js=2,genodata.js=2	\bfetchApp\(	計算の答えは PairJudge・BreedingPlanner など、いまある問いの関数から受ける。新しい問いは genodata.js の askServer を通す
+door	server-by-picture	js	guardian.js=1	new Image\(|\.src = |PairJudge\.request\(|\baction: (?!')	サーバーへは askServer（組なら PairJudge.ask）で聞き、計算の名前は字のまま書く	new Image() ¦ img.src = x ¦ PairJudge.request(a, b)
+door	const-fill	js	-	Object\.assign\([A-Z][A-Z_]+\b|(?:\w[eE]l|El|Box|Btn|Card)\.(?!on|value|hidden|title|disabled|checked|textContent|innerHTML|className|open|dataset|scroll|style|tabIndex|id\b|selected|type|placeholder|returnValue|download|href|inert|htmlFor|aria|readOnly|files)[a-z]\w* = 	状態を、定数や画面の要素に覚えさせない。登録や答えから使うたびに計算する。利用者の入力なら、いまある持ち主（birdForm など）に置く	Object.assign(LAST_LIST, x) ¦ listEl.birds = birds
+door	disk-local	js	birds.js=5	Disk\.write\('local'	登録・家系図の記録は、持ち主の公開の関数（BirdDB.addBird・updateBird、FamilyMap の保存）を呼んで書く（書けなかった理由が返り、ほかの窓へ知らせが届く）
+door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓ごとの作業は、いまある書き手（家系図の作業・画面の戻り先・モード）に載せる。保存欄は増やせない
+door	session-name	js	-	(?:read|write)Session\('|document\.(?:URL|baseURI|referrer)\b	保存の名前は SAVED.名前 で引き、持ち主の関数を通す。URL は PAGE_QUERY だけが読む	writeSession('birdFilter', x) ¦ new URL(document.URL)
+door	disk-read	js	app.js=1,birds.js=8,family.js=2	Disk\.read\(	保存した記録は、持ち主（BirdDB・FamilyMap）の公開の関数から読む
+door	other-storage	js	genodata.js=2	\bindexedDB\b|document\.cookie|\bcaches\.open|\b(?:local|session)Storage\b	保存は genodata.js の Disk だけを使う	indexedDB.open('x') ¦ document.cookie = 'x' ¦ caches.open('x')
 door	screen-as-state	js	genodata.js=1	\bgetComputedStyle\(	画面の見た目を値の出どころにしない。状態を持つ側（BirdDB・FamilyMap・shownPlan など）に聞く
-door	string-code	js	-	\beval\(|\bnew Function\(|setTimeout\(\s*['"`]|createElement\(['"`](?:style|script)['"`]	文字列にした処理は依存も事実も検査から隠れる。関数を直に渡し、見た目は style.css の class に書く	eval(x) ¦ new Function('x') ¦ setTimeout('go()', 1) ¦ document.createElement('script')
-door	text-as-fact	js	-	[=!]==? uiText\(|uiText\([^()]*\) ?(?:\|\||[=!]==)	訳した文で場合分けをしない。符号（kind・level・error）で分け、文は最後に出す	if (x === uiText('unknown')) ¦ uiText('a') === x ¦ uiText('a') || 'b'
+door	string-code	js	-	\beval\(|\bnew Function\(|setTimeout\(\s*['"`]|createElement\(['"`](?:style|script)['"`]	文字列にした処理は依存も事実も検査から隠れる。関数を直に渡し、見た目は style.css のクラス に書く	eval(x) ¦ new Function('x') ¦ setTimeout('go()', 1) ¦ document.createElement('script')
+door	text-as-fact	js	-	[=!]==? uiText\(|uiText\((?:[^()]|\([^()]*\))*\) ?(?:\|\||\?\?|[=!]==)	訳した文で場合分けをしない。符号（kind・level・error）で分け、文は最後に出す	if (x === uiText('unknown')) ¦ uiText('a') === x ¦ uiText('a') || 'b' ¦ uiText('a', { x: f(1) }) ?? 'b'
 door	data-table	js	genodata.js=1	\bGENOTYPE_DATA\b	GenoData に、目的を名前にした関数で聞く
 door	colour-table	js	genodata.js=2	\bCOLOR_MASTER\b	GenoData.colour(キー) を使う
 door	locus-table	js	genodata.js=2	\bLOCI_MASTER\b	座位の並びは GenoData.loci()、名前は locusLabel(座位) を使う
-door	option-table	js	app.js=2,family.js=1,genodata.js=2	<option|<optgroup|new Option\(	選択肢は index.php が書く。遺伝子型の欄は genotypeFields、登録から作る選択肢は fillOptions を使う
+door	option-table	js	app.js=2,family.js=1,genodata.js=2	<option|<optgroup|new Option\(	選択肢は index.php が書く。遺伝子型の欄は genotypeFields、登録から作る選択肢は fillOptions を使う	'<optgroup label=x>' ¦ new Option('x')
 door	window-export	js	-	^\s*window\.[A-Z]\w* = (?!\w+;)	window には宣言した名前だけを出す。値を直に入れない	window.Planner = {};
 door	css-words	css	-	content:\s*[\'"][^\'"\\]*[A-Za-zぁ-んァ-ヶー一-龠]{2}	見た目の中に文を書かない。文は lang.php に置き、要素の中へ出す	content: '計算中'
-door	unknown-list	core	genetics.php=2	\[AgapornisLoci::RECORD_UNKNOWN_LOCI\]|\[['"]unknown_loci['"]\]	記録の「不明」の一覧を直に読み書きしない。分からない座位は GeneticsCalculator::unknownLoci に聞き、書くのは listUnknown・withLocus を使う
-door	phase-flag	core	genetics.php=1	\['flag'\]\] *\?\?	相が確かかを直に読まない。GeneticsCalculator::phaseKnown に聞く
+door	unknown-list	core	genetics.php=2	\[AgapornisLoci::RECORD_UNKNOWN_LOCI\]|\[['"]unknown_loci['"]\]	記録の「不明」の一覧を直に読み書きしない。分からない座位は GeneticsCalculator::unknownLoci に聞き、書くのは listUnknown・withLocus を使う	$record['unknown_loci']
+door	phase-flag	core	genetics.php=1	\['flag'\]\] *\?\?	相が確かかを読むのは、GeneticsCalculator の中の phaseKnown だけ。ほかのクラスは、GeneticsCalculator::recordedLoci か相の推定の答えを使う
 door	sex-mark-php	core	genetics.php=2	[♂♀]	性別の記号を書かない。AgapornisLoci::SEX_MARKS を引く
-door	sex-mark-page	page	-	[♂♀]	性別の記号を書かない。AgapornisLoci::SEX_MARKS を引く	♂
+door	sex-mark-page	page	-	[♂♀]|&#(?:979[24]|x264[02]);|&(?:fe)?male;	性別の記号を書かない。AgapornisLoci::SEX_MARKS を引く	♂ ¦ &#9794; ¦ &male;
 door	sex-mark-js	js	birds.js=2	[♂♀]	性別の記号を書かない。GenoData.sexMark(性別) を使う（置いてある2つは「不明」と読む言葉）
-door	sex-list-php	core	genetics.php=1	\['male', *'female'\]	性別の一覧を書かない。AgapornisLoci::SEXES を使う
+door	sex-list-php	core	-	\['male', *'female'\]	性別の一覧を書かない。AgapornisLoci::SEXES を使う	$s = ['male', 'female'];
 door	sex-list-page	page	-	\['male', *'female'\]	性別の一覧を書かない。AgapornisLoci::SEXES を使う	foreach (['male', 'female'] as $s)
-door	sex-list-js	js	-	\['male', *'female'|\{ *male: *(?:'male'|\d)	性別の一覧は GenoData.sexes()、読める性別かは GenoData.isSexed() に聞く	['male', 'female'].map(f) ¦ { male: 'male' } ¦ {male: 0}
+door	sex-list-js	js	-	\['male', *'female'|\[ *\['male',|\{ *male: *(?:'male'|\d)	性別の一覧は GenoData.sexes()、読める性別かは GenoData.isSexed() に聞く	['male', 'female'].map(f) ¦ { male: 'male' } ¦ {male: 0} ¦ new Map([['male', 0], ['female', 1]])
 door	sex-place-js	js	-	\? *'(?:sire|dam|male|female)' *: *'(?:sire|dam|male|female)'|/(?:sire|dam)\$/	親の位置と性別の対応を書かない。GenoData.sexAt(位置)・sideOf(性別)・otherSex(性別) を使う	p === x ? 'sire' : 'dam' ¦ /sire$/
 door	core-html	core	-	<(?:div|span|p|br|b|strong|li|ul|table)\b[ >/]	genetics.php は符号と値を返す。HTML は index.php か JS が組み立てる	return '<div class="x">';
+door	alleles-key	core	genetics.php=1	\['byAlleles'\]	アレルの組から遺伝子型を引くのは AgapornisLoci::genotypeFrom だけ	$loci['byAlleles'][$a . '|' . $b]
+door	public-field	core	-	^\s+public (?!static|function|const)[^(;=]*\$	外から書き換えられる欄を作らない。値はコンストラクタの引数で受ける	    public bool $x = true;
 door	custom-event	js	-	\bCustomEvent\b|\bdispatchEvent\(	名前だけの合図で上の段に命令すると、依存が見えなくなる。記録の変化は BirdDB.onChange で知らせ、押したことは data-act の印で app.js が受ける	new CustomEvent('x') ¦ el.dispatchEvent(e)
-page	index.php	AgapornisLoci,BirdForm,BirdRecord,GeneticsCalculator,GenotypeEstimator,PageData,PathFinder,genetics.php,lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
-page	infer.php	AgapornisLoci,BirdForm,BirdRecord,BreedingPlan,FamilyEstimatorV3,KinPhases,PairEvaluator,genetics.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
-page	lang.php	GeneticsCalculator,genetics.php,lang_guardian.php,lang_pathfinder.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	index.php	AgapornisLoci,BirdForm,BirdRecord,GeneticsCalculator,GenotypeEstimator,PageData,PathFinder,page_data.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	infer.php	Api,genetics.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	lang.php	PageData,genetics.php,lang_guardian.php,lang_pathfinder.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
 page	lang_guardian.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
 page	lang_pathfinder.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
-page	readme.php	AgapornisLoci,genetics.php,readme_lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
-page	readme_lang.php	GeneticsCalculator,genetics.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	readme.php	AgapornisLoci,PageData,PairEvaluator,page_data.php,readme_lang.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	readme_lang.php	page_data.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
+page	page_data.php	AgapornisLoci,PageData,genetics.php,lang.php,version.php	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
 page	version.php	-	画面とサーバーの受け口は、答えを出すクラスだけを呼ぶ。新しい判定が要るなら genetics.php に置き、いま使っているクラスから聞く
-door	inject	page	index.php=8	json_encode\(	画面へ渡す表は genetics.php の PageData::constants に足す（index.php と検査が、その1つの一覧を使う）
+door	inject	page	index.php=1,page_data.php=1	json_encode\(	画面へ渡す表は genetics.php の PageData::constants に、画面だけの値は page_data.php の pageConstants に足す（index.php と検査が、その1つの一覧を使う）
+door	csv-risky	js	birds.js=1	\[=\+	表計算の式よけは birds.js の csvGuard（付ける）・csvUnguard（外す）を使う	v.replace(/^[=+@]/, "'$&")
+door	borrow-html	js	-	\.outerHTML\b(?! = )	ほかの画面の部品を写さない。index.php の <template> か、描く関数を使う	document.querySelector('.x')?.outerHTML;
+door	text-dict	js	genodata.js=2	(?<![\w.$:\-])T(?:\.[a-z]|\[)|(?<![=!])= T;	辞書 T を直に読まない。画面の文は uiText(鍵, {名前: 値}) で引く（訳の無いとき・差し込みの扱いがそこにある）	T.cancel ¦ T[key] ¦ const { ok } = T;
+door	unsaid-js	js	-	(?:(?<![=!])=|:|\|\||\?\?) *'unknown'(?![)\w])	「言っていない」の値を書かない。GenoData.unsaid() を使う	sex = 'unknown'; ¦ b.sex || 'unknown';
 door	window-state	js	-	\bwindow\.[a-z]\w* (?:=|\|\|=|\?\?=) 	window に控えを置かない。状態は、その画面のファイルの持ち主（BirdDB・FamilyMap・shownPlan など）に置く	window.count = 1 ¦ window.count ||= 1
-door	hidden-state	js	-	^(?:const|let|var) \w+ = \(\((?:\w+)?\) => \{|^(?:const|let|var) \w+ = \(function	閉じた関数の中に状態を隠さない。状態は持ち主の欄に置き、理由を .claude/ssot-structure.tsv に書く	const next = (() => { let n = 0; ¦ var next = (function () {
+door	hidden-state	js	-	^(?:const|let|var) \w+ = \(\((?:\w+)?\) => \{|^(?:const|let|var) \w+ = \(function|^(?:[(!;]|void )+(?:\(\w*\) => \{|function\b)|^\{	閉じた関数の中に状態を隠さない。状態は、いまある持ち主の欄に置くか、使うたびに計算する	const next = (() => { let n = 0; ¦ var next = (function () { ¦ (() => { ¦ (function () { ¦ {
 door	screen-as-answer	js	-	\bhasAttribute\(|matches\??\.?\(['"`]:|\binnerWidth\b|\bclientWidth\b	画面の見た目を値の出どころにしない。状態を持つ側に聞き、画面の幅は isNarrow() に聞く	el.hasAttribute('open') ¦ el.matches(':checked') ¦ window.innerWidth ¦ el.clientWidth
-door	hen-mark	js	-	['"`}]W['"`]	メスの遺伝子型の表記を組み立てない。GenoData.data() の表か、サーバーの答えを使う	g + 'W'
-door	limit	js	birds.js=2,genodata.js=3	(?:[<>]=?|[=!]==?) ?(?:[3-9]|\d{2,})\b|(?:[<>]=?|[=!]==?) ?0?\.\d	件数や割合の境目は、genetics.php の定数を GenoData.data() から読む。判定そのものはサーバーの答えを使う
-door	escape	js	genodata.js=1	&(?:amp|lt|quot);.*&(?:amp|lt|gt|quot|#39);	HTML に入れる文字は escapeHtml を通す（書き換え方は、そこだけが持つ）
-door	child-place-js	js	-	[\x27"`^]offspring_(?!records\b)	子の位置の名前は、組み立ても読みも AgapornisLoci::childPlace・childIndex（JS は GenoData の同じ名前の関数）だけにする	'offspring_0'
+door	hen-mark	js	-	['"`}]W['"`]	メスの遺伝子型の表記を組み立てない。GenoData.data() の表か、サーバーの答えを使う。押したキーの名前なら e.code と比べる	g + 'W'
+door	limit	js	birds.js=2,genodata.js=1	(?:(?<!=)[<>]=?|[=!]==?) ?(?:[3-9]|\d{2,})\b|(?:[<>]=?|[=!]==?) ?0?\.\d|(?<![\w.$#%-])(?:[3-9]|\d{2,}) ?(?:<=?|>=?|===?) ?[a-zA-Z(]|[<>]=? ?0[bxo][\da-f]+	子の数・世代・近さの境目なら、GenoData.data() から読むか、サーバーの判定を使う。割合と近交係数は、どんな名前の定数とも比べない。遺伝と関係の無い数（文字数・待ちの回数など）だけ、意味を名前にした const に置いてから比べる	✓const MAX_TRIES = 12; if (n > MAX_TRIES) return; ¦ n >= 7 ¦ n === 0.5 ¦ 12 <= n ¦ n <= 0b11110
+door	kin-times	js	-	(?:\.f|\bf|percent|percentF\([^)\n]*\)\)?) ?(?:[*/]|[<>]=?) ?\w|[*/] ?\w+\.(?:percent|f)\b|(?:riskLevel|severity)\.\w+\(|[=!]== ?MARKS\.|MARKS\[[^\]\n]*\] ?[=!]==|(?:Date\.parse|new Date)\([^)\n]*birthDate	割合・近交係数・重さを画面で比べたり計算したりしない。判定はサーバーの答え（barred・riskLevel・optimal・sexPercent）を読む。年齢で決める規則は、いまは無い。答えに無いなら genetics.php の PairEvaluator か BreedingPlan が返す欄を足す	pair.f * 8 ¦ p.percent >= ENOUGH ¦ 2 * p.percent ¦ x.riskLevel.startsWith('crit') ¦ x === MARKS.critical ¦ MARKS[x.severity] === y ¦ new Date(b.birthDate)
+door	gene-read	js	pedigree.js=1	/\^?\\\+\$?/|(?<=\]) = [^;\n]*genotype\??\.?\[|Math\.pow\(|new Set\([^)\n]*genotype	遺伝子型の字を画面で読み分けない。GenoData の問い（isSplit・shows・sexesOf など）か、サーバーの答えを使う。確率は genetics.php が計算する	/\+/.test(g) ¦ const [x, y] = b.genotype?.[l] ¦ Math.pow(p, 5)
+door	child-place-js	js	-	[\x27"`^]offspring_(?!records\b)|'offspring', ?\w+\]\.join|'offspring' ?\+	子の位置の名前は、組み立ても読みも AgapornisLoci::childPlace・childIndex（JS は GenoData の同じ名前の関数）だけにする	'offspring_0' ¦ ['offspring', i].join('_') ¦ 'offspring' + i
 door	child-place-php	php	genetics.php=1	[\x27"`^]offspring_(?!records\b)	子の位置の名前は、組み立ても読みも AgapornisLoci::childPlace・childIndex（JS は GenoData の同じ名前の関数）だけにする
 # 正本の一覧の写し（{{名前}} は、scripts/ssot-doors が genetics.php の定数から作る）
-door	copy-colour	js	-	'{{COLOURS}}'(?! *=>)	羽色のキーを書かない。羽色は記録か利用者の選んだ値から取り、性質は GenoData.colour(キー) に聞く	x === '{{COLOURS}}'
+door	copy-colour	js	-	'{{COLOURS}}'(?! *=>)|\.(?:startsWith|endsWith|includes|indexOf)\('(?:luti|creami|{{COLOURS}})	羽色のキーを書かない。羽色は記録か利用者の選んだ値から取り、性質は GenoData.colour(キー) に聞く	x === '{{COLOURS}}' ¦ map.colour.startsWith('{{COLOURS}}
 door	copy-colour-php	server	-	'{{COLOURS}}'(?! *=>)	羽色のキーを書かない。AgapornisLoci の関数（wildColour など）に聞く	$x === '{{COLOURS}}'
 door	copy-severity	outside	-	\[ *'{{SEVERITIES}}'(?: *, *'{{SEVERITIES}}')+|\{ *'?{{SEVERITIES}}'?: [^{}]*?, *'?{{SEVERITIES}}'?: *\d	重さの並びは AgapornisLoci::SEVERITIES の写し。JS は GenoData.health() の値か、サーバーの riskLevel を使う	['{{SEVERITIES}}', '{{SEVERITIES}}'] ¦ { {{SEVERITIES}}: 1, {{SEVERITIES}}: 2
-door	copy-state	outside	-	\[ *'{{STATES}}'(?: *, *'{{STATES}}')+|[=!]==? '{{STATES}}'	状態・相の一覧と比べは AgapornisLoci::AWAY_STATUSES・PHASES の写し。サーバーの答えか、PageData の定数を使う	['{{STATES}}', '{{STATES}}'] ¦ b.status === '{{STATES}}'
+door	copy-state	outside	-	\[ *'{{STATES}}'(?: *, *'{{STATES}}')+|[=!]==? '{{STATES}}'	居ない個体かは BirdDB.isAway、状態の名前は uiText('status_' + 状態)、相は注入の FATHER_PHASE の choices を使う。一覧を書き写さない	['{{STATES}}', '{{STATES}}'] ¦ b.status === '{{STATES}}'
 door	copy-mode	outside	-	(?<!action) [=!]==? '{{PARENT_MODES}}'	親の入力の種類は PARENT_MODES.名前（PHP は GeneticsCalculator::PARENT_MODES）で比べる	mode === '{{PARENT_MODES}}'
-door	copy-darkness	outside	-	[=!]==? '{{DARKNESS}}'|\[ *'{{DARKNESS}}'(?: *, *'{{DARKNESS}}')+|\b(?:sf|df): *\d	濃さの言葉は genotypeData()['darknessByDark'] の写し。答えの欄を使う	x === '{{DARKNESS}}' ¦ ['{{DARKNESS}}', '{{DARKNESS}}'] ¦ { sf: 1 }
+door	copy-darkness	outside	-	\[[^\]\n]*'{{DARKNESS}}'[^\]\n]*\]\.(?:includes|indexOf)|[=!]==? '{{DARKNESS}}'|\[ *'{{DARKNESS}}'(?: *, *'{{DARKNESS}}')+|\b{{DARKNESS}}: *\d	濃さの言葉は genotypeData()['darknessByDark'] の写し。答えの欄を使う	x === '{{DARKNESS}}' ¦ ['{{DARKNESS}}', '{{DARKNESS}}'] ¦ { sf: 1 } ¦ ['x', '{{DARKNESS}}'].includes(d)
 door	copy-place	outside	-	\[ *'{{PLACES}}'(?: *, *'{{PLACES}}'){2,}	祖先の位置の一覧は GenoData.ancestors()（PHP は AgapornisLoci::ancestorPlaces()）に聞く	['{{PLACES}}', '{{PLACES}}', '{{PLACES}}']
+door	deep-place	js	-	\b(?:sire|dam)_(?:sire|dam)	祖父母より上は、親の記録の父母から引く（この登録なら BirdDB.recordOf(番号).pedigree、位置の一覧なら GenoData.ancestors()）。個体の記録に書くのは、その個体の父と母だけ	const p = { sire: 'a', sire_sire: 'b' };
 door	copy-locus-name	outside	-	'(?:{{LOCUS_NAMES}}|{{LOCUS_PARTS}}_?)'|/\^?{{LOCUS_PARTS}}_?/	座位の名前や名前の一部で分けない。座位の性質を GenoData（PHP は AgapornisLoci）に聞く	'{{LOCUS_NAMES}}' ¦ /^{{LOCUS_PARTS}}_/
-door	copy-limit	js	-	(?:const|let) \w+ = {{LIMITS}}\b(?!\.)|Math\.(?:min|max)\([^()]*\b{{LIMITS}}\)	上限は GenoData.data() の maxOffspring・maxInbreedingGen を読む	const most = {{LIMITS}}; ¦ Math.min(n, {{LIMITS}})
+door	copy-limit	js	-	(?:const|let) \w+ = {{LIMITS}}\b(?!\.)|Math\.(?:min|max)\([^()]*\b{{LIMITS}}\)	子の数か近親の世代の上限なら、GenoData.data() の maxOffspring・maxInbreedingGen を読む。遺伝と関係の無い、たまたま同じ数は、変数に置かず、使う欄に意味の名前（rows など）で直に書く	const most = {{LIMITS}}; ¦ Math.min(n, {{LIMITS}})
 door	copy-limit-core	core	genetics.php=2	const \w+ = {{LIMITS}};	同じ上限を2つの定数に書かない。もう有る定数を読む
 door	copy-loci-core	core	-	'(?:{{LOCI}}[,| ])+{{LOCI}}'	座位の一覧を文字列に書かない。LOCI の行から作る	'{{LOCI}},{{LOCI}}'
 door	gene-index	js	-	loci\(\)\[\d+\]	座位を並びの番号で引かない。性質を GenoData に聞く	GenoData.loci()[0]
 # 正本が答える計算・判定を、画面で作り直さない
-door	number-form	js	-	(?<![\w.#])\d+e-?\d+\b|(?:critical|high|moderate): *\d|Math\.pow\(0?\.5|0?\.5 ?\*\*	数の表や式を消し、サーバーの答え（PairJudge.ask など）を使う	x < 1e-9 ¦ { high: 2 } ¦ Math.pow(0.5, n) ¦ 0.5 ** n
-door	percent-form	js	genodata.js=1	\.toFixed\(	% の文は、サーバーの答えの percent か GenoData.percentF を使う
-door	own-wait	js	-	\baskServer\([^;\n]*, ?\d+\)	待ち時間を渡さず、askServer の既定に任せる	askServer(body, 5000)
+door	number-form	js	-	(?<![\w.#])\d+e-?\d+\b|(?:critical|high|moderate): *\d|Math\.pow\(0?\.5|0?\.5 ?\*\*	遺伝の計算や重さの順なら、数の表や式を消し、サーバーの答え（PairJudge.ask など）を使う。別の意味の表なら、high などの重さの言葉を鍵に使わない	x < 1e-9 ¦ { high: 2 } ¦ Math.pow(0.5, n) ¦ 0.5 ** n
+door	percent-form	js	genodata.js=1	\.toFixed\(	% の文は、サーバーの答えの percent か GenoData.percentF を使う。画面で数を丸めない
+door	own-wait	js	-	\baskServer\([^;\n]*, ?[\w.]+(?: ?[*+] ?\d+)+\)|\baskServer\([^;\n]*, ?\d+\)	待ち時間を渡さず、askServer の既定に任せる	askServer(body, 5000) ¦ askServer(body, CALC_SECONDS * 3 * 100)
 door	media-js	js	-	matchMedia\('\([^)]*\d	画面の幅は isNarrow() に聞く	matchMedia('(max-width: 600px)')
 door	limit-judge	js	-	\.inbreeding\b(?!-)	境目を読んで決め直さない。答えの riskLevel・kin を使う	if (HEALTH_RULES.inbreeding.high < f)
 door	allele-judge	js	-	GenoData\.alleles\(|[=!]==? '\+'|/W\$/	アレルを画面で比べない。サーバーの答えの欄を使うか、GenoData に目的の関数を足す	GenoData.alleles('x', g) ¦ a === '+' ¦ /W$/.test(g)
-door	code-judge	js	-	[=!]==? '(?:fromdb|trans|red|black)'|includes\('[ァ-ヶー一-龠]{2,}'\)	符号や訳した名前で分けない。サーバーの答えの欄か、正本の定数を使う	mode === 'trans' ¦ name.includes('ダーク')
-door	php-number	outside	-	count\([^()]*(?:\([^()]*\))?[^()]*\) *[<>]=? *(?:[3-9]|\d\d+)\b	上限は AgapornisLoci::MAX_OFFSPRING などの定数で比べる	count($birds) > 5
+door	code-judge	js	-	[=!]==? '{{EYES}}'|includes\('[ァ-ヶー一-龠]{2,}'\)	符号や訳した名前で分けない。サーバーの答えの欄か、正本の定数を使う	eye === '{{EYES}}' ¦ name.includes('ダーク')
+door	php-number	outside	index.php=1	[<>]=? *0?\.\d|count\([^()]*(?:\([^()]*\))?[^()]*\) *[<>]=? *(?:[3-9]|\d\d+)\b	子の数などの上限は AgapornisLoci の定数で比べる（上限の名前を付けた変数に数を置き直しても、写しになる）。遺伝と関係の無い個数だけ、同じ関数の中で、意味を名前にした変数（$rows など）に置いてから比べる	count($birds) > 5
 door	locus-column	outside	-	(?<!rt\()'sex_linked'	座位の性質の欄を直に読まない。AgapornisLoci の関数に聞く	$row['sex_linked']
-door	html-number	html	-	<input[^>]*\bmax="\d+"|(?:率|rate)[^<\n?]{0,20}\d+(?:\.\d+)? ?%	数は <?= AgapornisLoci::MAX_OFFSPRING ?> か、textFacts の {…} の印で差し込む	<input type="number" max="4"> ¦ 組換え率 30%
+door	html-number	html	-	<input[^>]*\bmax="\d+"|(?:率|rate)[^<\n?]{0,20}\d+(?:\.\d+)? ?%	子の数の上限は <?= AgapornisLoci::MAX_OFFSPRING ?>、割合は textFacts の {…} の印で差し込む。遺伝と関係の無い欄の上限は、意味を名前にした変数に置いて差し込む	<input type="number" max="4"> ¦ 組換え率 30%
 door	dict-number	dict	-	=> *0?\.\d+	数は GeneticsCalculator::textFacts に足し、{…} の印で差し込む	'x' => 0.33
-door	dict-code	dict	lang.php=4,readme_lang.php=2	(?m)^\s*function +\w+\(	辞書には文だけを置く。処理は genetics.php か index.php へ
+door	dict-code	dict	lang.php=4	(?m)^\s*function +\w+\(	辞書には文だけを置く。処理は genetics.php か index.php へ
 # ブラウザの口。向きの検査は宣言した名前しか見ないので、名前を出さずに上の段や外へ届く口を、置き場所ごと決める
-door	browser-page	js	app.js=15,genodata.js=2,index.php の on…=1	(?<![\w$.'-])(?:location|history|navigator)\b(?!['-])	画面の行き来は app.js の showTab に任せる（下の段は data-act の印を書く）。通信は genodata.js の askServer を通す
+door	browser-page	js	app.js=14	(?<![\w$'-])(?<!(?<!window)(?<!document)(?<!globalThis)(?<!parent)(?<!top)(?<!self)\.)(?:location|history)\b(?!['-])|\.href ?= ?['`]\?	画面の行き来は app.js の showTab に任せる（下の段は data-act の印を書く）。その場の変数なら、location・history と違う名前にする	go.href = '?target='
+door	browser-device	js	app.js=1	(?<![\w$'-])(?<!(?<!window)(?<!document)(?<!globalThis)(?<!parent)(?<!top)(?<!self)\.)navigator\b(?!['-])	機器の口（写し板・オンラインか・通信）を、画面の部品が直に使わない。通信が切れているかは、問い（askServer）の失敗で分かる。つながり直しは app.js が online の知らせで受ける
 door	browser-wire	js	-	\b(?:postMessage|BroadcastChannel|MessageChannel|EventSource|XMLHttpRequest|WebSocket|sendBeacon)\b|(?<!\w)Worker\(|\bimport\(|\bfetch\b(?!\()	通信は genodata.js の askServer を通し、知らせは BirdDB の知らせを使う	new BroadcastChannel('x') ¦ new XMLHttpRequest() ¦ new Worker('x.js') ¦ import('x.js') ¦ const send = fetch;
 door	window-value	js	-	(?<![\w$.'])(?:window|globalThis|self)\b(?!\??\.\w|')(?=[;,\[ )])(?<!typeof window)	window を値として渡さない。名前をそのまま書いて呼ぶ	const w = window;
 door	native-dialog	js	-	(?<![\w$.])(?:window\.)?(?:confirm|alert|prompt)\(	聞く窓は customConfirm、知らせは showToast を使う	confirm('x') ¦ window.alert('x')
-door	escape-part	js	genodata.js=4	'&(?:lt|gt|amp|quot);'	文字の無害化は escapeHtml を使う
-door	utc-day	js	birds.js=1	toISOString\(\)\.(?:slice|split|substr)	日付は localDate を使う（UTC の日付は、夜に1日ずれる）
+door	escape	js	genodata.js=5	&(?:amp|lt|gt|quot|#39);	HTML に入れる文字は escapeHtml を通す（書き換え方は、そこだけが持つ）	.replace(/</g, '&lt;') ¦ '&amp;' ¦ '&#39;'
+door	utc-day	js	birds.js=1	toISOString\(\)\.\w+	日付は localDate を使う（UTC の日付は、夜に1日ずれる）
 door	lang-pick	js	-	LANG === 'ja' \? 	名前は localName を使う	LANG === 'ja' ? a : b
-door	sex-escape	js	-	\\u264[02]|&(?:fe)?male;	性別の記号は GenoData.sexMark を使う	'\u2642' ¦ &male;
-door	child-place	js	-	'offspring', ?\w+\]\.join|'offspring_?' ?\+	子の位置は GenoData.childPlace を使う	['offspring', i].join('_') ¦ 'offspring_' + i
+door	sex-escape	js	-	\\u264[02]|&(?:fe)?male;|&#(?:979[24]|x264[02]);	性別の記号は GenoData.sexMark を使う	'\u2642' ¦ &male; ¦ &#9792;
 door	tag-form	js	-	\[\w+\.name, \w+\.code[^\]]*\]\.filter	個体の呼び名は birdTag を使う	[b.name, b.code].filter(Boolean)
-door	disk-drop	js	birds.js=1	\bDisk\.(?:write|drop)\((?!'(?:local|session)')|Disk\.drop\('local'	保存を消すのも、保存の持ち主（BirdDB・FamilyMap）の関数を通す
-door	class-count	js	-	querySelectorAll\([^)]*\)\.length|\.className\.(?:includes|indexOf|match)|\.children\.length|\.childElementCount	画面を数えない。状態の持ち主（BirdDB.getAllBirds() など）に聞く	document.querySelectorAll('.x').length ¦ el.className.includes('x') ¦ el.children.length ¦ el.childElementCount
+door	disk-drop	js	birds.js=1	\bDisk\.(?:write|drop)\((?!'(?:local|session)')|Disk\.drop\('local'	保存を消すのも、保存の持ち主（BirdDB・FamilyMap）の関数を通す	Disk.drop('local', 'x') ¦ Disk.write(place, 'x', y)
+door	class-count	js	-	querySelectorAll\([^)]*\)\.length|\.className\.(?:includes|indexOf|match)|\.children\.length|\.childElementCount	件数は、状態の持ち主（BirdDB.getAllBirds() など）に聞く。最後の部品を引くだけなら、組み込みの「最後の子」の欄を使う	document.querySelectorAll('.x').length ¦ el.className.includes('x') ¦ el.children.length ¦ el.childElementCount
 door	let-pattern	js	-	^(?:let|var) [\[{]	状態は1つずつ名前を付けて宣言する（分けて受ける形は、台帳の見分けから外れる）	let [a, b] = [1, 2];
 door	style-in-js	js	pedigree.js=1	<style	見た目は style.css に書く
-door	css-form	css	-	(?:color|background|border|outline|shadow|fill)[\w-]*: ?[^;{}]*?(?<![\w-])(?:white|black|red|orange|gold|green|blue|gray|grey|pink|purple|yellow|crimson|tomato|navy|teal)(?![\w-])|#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{4})\b|(?:rgba?|hsla?)\(\d+ +\d|\b(?:hwb|lab|lch|oklch|color-mix)\(|\[class[~^*$|]?=	色は :root の名前を var(--名前) で引き、選択子はクラスの名前で書く	color: white; ¦ color: #ff000080; ¦ background: rgb(255 0 0)
+door	css-form	css	-	(?:color|background|border|outline|shadow|fill)[\w-]*: ?[^;{}]*?(?<![\w-]){{CSS_COLOURS}}(?![\w-])|#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{4})\b|(?:rgba?|hsla?)\(\d+ +\d|\b(?:hwb|lab|lch|oklch|color-mix)\(|\[class[~^*$|]?=|hsla?\(\d+[a-z]|\b(?:oklab|color)\(|hue-rotate	色は :root の名前を var(--名前) で引き、選択子はクラスの名前で書く	color: white; ¦ color: #ff000080; ¦ background: rgb(255 0 0) ¦ color: lab(50% 0 0); ¦ [class^="risk-"] ¦ color: hsl(0deg 80% 40%) ¦ color: oklab(0.6 0.1 0.1) ¦ filter: hue-rotate(90deg)
 door	session-php	php	-	\$_SESSION|session_start	状態はサーバーに置かない。計算の条件は URL、言語は Cookie の1つだけ	$_SESSION['x'] = 1; ¦ session_start();
 door	script-tag	html	index.php=2	<script(?! src=)	画面の処理は *.js に置く
 door	copy-rate-rest	outside	-	(?<![\w.#])0?{{RATES_REST}}(?![\w.%])	組換え率の残り（1 − 率）も写し。サーバーの答えの確率を使う	$stay = {{RATES_REST}};
-door	copy-locus-list	core	genetics.php=3	\[ *'{{LOCI}}'(?: *, *'{{LOCI}}')+ *\]	座位の一覧を別の定数に書かない。LINKAGE_GROUPS と LOCI の行の性質から作る
-door	push-button	js	app.js=2,index.php の on…=1	\)\??\.click\(\)	ボタンを代わりに押さない。押したときと同じ関数を呼ぶ（上の段の画面なら data-act の印を書く）
+door	copy-locus-list	core	genetics.php=1	(?<!'loci' => )\[ *'{{LOCI}}'(?: *, *'{{LOCI}}')+ *\]	座位の一覧を別の定数に書かない。LINKAGE_GROUPS と LOCI の行の性質から作る
+door	copy-locus-regex	core	genetics.php=4	/\^?\((?:{{LOCI}})|[=!]== 'W'	座位の集まりは LINKAGE_GROUPS か LOCI の性質から引く。メスの空の側（W）かどうかは、いまある関数に聞く	preg_match('/^({{LOCI}})$/', $l)
+door	push-button	js	index.php の on…=1	\)\??\.click\(\)	ボタンを代わりに押さない。押したときと同じ関数を呼ぶ（上の段の画面なら data-act の印を書く）
 door	id-by-name	js	-	getElementById\([A-Z_]{3,}\)	部品の番号は、その場に '番号' と書く（どのファイルがどの部品を引くかを、検査が読めるように）	document.getElementById(RESULT_ID)
 door	record-store	js	family.js=2	\bBirdDB\.(?:load|save|write)\(	登録を書くのは BirdDB.addBird・updateBird・deleteBird などの公開の関数だけ
-door	css-name-js	js	-	(?:[cC]olor|background|border\w*|fill|stroke) ?[=:] ?'?[^;'"\n]*(?<![\w-])(?:crimson|red|orange|gold|green|blue|white|black|gray|grey|tomato|salmon|pink|purple|yellow|navy|teal)(?![\w-])	色は style.css の :root の名前を var(--名前) で引く	el.style.color = 'crimson'
-door	none-mark	js	genodata.js=2	(?:\|\||\?|:) ?'(?:\?|-|—|–)'	値の無い欄は NONE.unknown（分かっていない）か NONE.empty（書かれていない）を使う
+door	css-name-js	js	-	(?:[cC]olor|background|border\w*|fill|stroke) ?[=:] ?'?[^;'"\n]*(?<![\w-]){{CSS_COLOURS}}(?![\w-])	色は style.css のクラス に書き、classList で付ける	el.style.color = 'crimson'
+door	none-mark	js	-	(?:\|\||\?|:) ?'(?:\?|-|—|–)'|\}[-—–]<|(?:const|let) \w+ = '(?:\?|—|–)'|\|\| '(?:\?{2,}|N/A|−)'|>-</td>|return '-'|textContent = '-';	値の無い欄は NONE.unknown（分かっていない）か NONE.empty（書かれていない）を使う。この字に別の名前を付けても写しになる。区切りの記号なら、並べてから join する	x ?? '?' ¦ `${a}-<b>` ¦ ✓const JOINER = '-'; ¦ const NOT_KNOWN = '?'; ¦ x || '???' ¦ x || 'N/A' ¦ <td>-</td> ¦ return '-' ¦ el.textContent = '-';
 door	split-default	core	-	splitGenotype\([^;\n]*\) \?\? 	読めない遺伝子型を空と見なさない。正しいと分かっている値は AgapornisLoci::allelesOf、外から来た値は null を断りにする	AgapornisLoci::splitGenotype($l, $g) ?? []
 # 記録の読み方・合わせ方を、2つ目に作らせない
 door	merge-record	js	-	\{ \.\.\.kept, \.\.\.bird\b	控えと記録を混ぜない。1羽の記録は、登録にあれば登録のもの、無ければ控えのもの（BirdDB.recordOf）	const b = { ...kept, ...bird };
-door	says-genotype	js	-	Object\.keys\([^)]*genotype[^)]*\)\.length	遺伝子型が書いてあるかは BirdDB.says(個体) に聞く	Object.keys(b.genotype).length
+door	says-genotype	js	-	Object\.keys\([^)]*genotype[^)]*\)\.length	遺伝子型が書いてあるかは BirdDB.view(個体).told を見る（birds.js の中なら _knownLoci）	Object.keys(b.genotype).length
 door	says-genotype-php	core	-	empty\([^)]*\['genotype'\]\)	遺伝子型が書いてあるかは GeneticsCalculator::says に聞く	if (empty($b['genotype']))
-door	look-source	js	birds.js=1	\bsource\b[^;\n]{0,20}'genotype'|\.source\b	羽色が遺伝子型から導いたものかは、読み（BirdDB.view の derived）に聞く
+door	look-source	js	-	\bsource\b[^;\n]{0,20}'genotype'|\.source\b	羽色が遺伝子型から導いたものかは、読み（BirdDB.view の derived）に聞く。正規表現の .source なら、式をその場に書く	x.source ¦ source: 'genotype'
 door	look-write	js	birds.js=1	\.baseColor = 	記録の羽色を画面で書き換えない。サーバー（BirdRecord）が返した observed をそのまま保存する
 door	look-write-php	core	genetics.php=2	\['baseColor'\] = 	羽色の書き換えは BirdRecord の読み取りの中だけ
 door	kin-limit	core	-	\['inbreeding'\]\['	境目の段を名指ししない。PairEvaluator::kinLevel・tooClose に聞く	AgapornisLoci::HEALTH_RULES['inbreeding']['high']
-door	page-query	page	index.php=3	\$_(?:GET|POST|REQUEST|COOKIE)\b	画面の条件は asked() と entered() で読む
+door	page-query	server	index.php=2,page_data.php=1	\$_(?:GET|POST|REQUEST|COOKIE)\b	画面の条件は asked() と entered() で読む
 door	inner-click	js	-	\bon[a-z]+=\\?["'][^"']*\._[a-z]	押したときの処理に、物の内部（_名前）を書かない。data-act の印か、公開の関数を呼ぶ	onclick="FamilyMap._put(1)"
 door	server-success	js	genodata.js=1,app.js=2	\.success\b	サーバーの答えの成否は askServer が見る（失敗は例外になる）
-door	old-colour-field	outside	-	phenotype_(?:ja|en)	羽色の名前は、羽色のキーから作る（JS は BirdDB.phenotypeLabel、PHP は AgapornisLoci::nameIn）	row.phenotype_ja
-door	sex-word	js	birds.js=1	CSV_WORDS\.sexes	性別の言葉は BirdDB._sexWord で読む
-door	sex-default	core	genetics.php=1	\?\? (?:AgapornisLoci|self)::SEXES\[0\]	性別が書かれていない個体を、片方の性別と決めない。読み方は GeneticsCalculator::sexToRead に聞く
+door	old-colour-field	outside	-	phenotype_(?:ja|en)	羽色の名前は、羽色のキーから作る（JS は BirdDB.phenotypeLabel、PHP は AgapornisLoci::displayName）	row.phenotype_ja
+door	colour-name	server	-	nameIn\((?:AgapornisLoci::colours\(\)|\$d\b)	羽色の名前を画面に出すのは AgapornisLoci::displayName（日本語以外では ALBS 名を添える。名前だけでは別の鳥になる色がある）	AgapornisLoci::nameIn(AgapornisLoci::colours()[$k], $lang)
+door	sex-word	js	birds.js=1	CSV_WORDS\.sexes	ファイルに書いてあった性別の言葉を読むのは birds.js の _sexWord だけ。ほかのファイルは、読んだあとの記録（sex の欄）を GenoData.isSexed で見る
+door	sex-default	core	-	\?\? (?:AgapornisLoci|self)::SEXES\[0\]	性別が書かれていない個体を、片方の性別と決めない。読み方は GeneticsCalculator::sexToRead に聞く	$sexes[0] ?? AgapornisLoci::SEXES[0]
 door	canonical-read	core	genetics.php=2	\['canonical'\] \?\?	正規の表記は AgapornisLoci::canonicalGenotype・ofSex に聞く
 door	unknown-word	server	-	'Unknown'	「不明」は辞書の unknown（t('unknown')）で出し、計算では空文字か「不明」の一覧で表す	return 'Unknown';
+door	js-words	js	birds.js=4	'[^'\n]*[ぁ-んァ-ヶ][^'\n]*'|`[^`\n]*[ぁ-んァ-ヶ][^`\n]*`|(?:innerHTML|textContent) = '[^']*[A-Za-z]{2,} [a-z]{2,} [a-z]{2,}	画面に出す文は、辞書（lang.php の全言語）に鍵を1つ足し、uiText('鍵') で引く	showToast('保存しました') ¦ box.innerHTML = '<p>No birds registered yet ¦ `登録した個体が${n}羽`
+door	case-copy	js	-	\bcase '(?:{{SEVERITIES}}|{{STATES}}|{{DARKNESS}}|male|female|unknown)'	符号ごとの分け方を画面に持たない。文は uiText(符号の名前の鍵)、見た目は HealthGuardian.getRiskStyle・GenoData.sexMark、判定はサーバーの答えを使う	case '{{SEVERITIES}}': ¦ case '{{STATES}}': ¦ case 'male':
+door	severity-word	outside	planner.js=2	(?<![-\w])'{{SEVERITIES}}'|(?<![\w-]){{SEVERITIES}}: ?['\d]	組めるかは canBreed、いちばん重いかは GenoData.barred()、見た目は getRiskStyle に聞く	x === '{{SEVERITIES}}' ¦ { {{SEVERITIES}}: '⛔' }
+door	status-word	js	-	[=!]==? 'active'|\.sex [=!]==? 'unknown'	居る個体かは BirdDB.isAway、性別が読めるかは GenoData.isSexed に聞く	b.status === 'active' ¦ b.sex !== 'unknown'
+door	sex-pick	js	-	[=!]==? '(?:male|female)' \?	性別ごとの記号・位置・側は、GenoData の sexMark・sideOf・sexes に聞く	b.sex === 'male' ? 'f' : 'm'
+door	gene-part	js	-	\.(?:startsWith|endsWith|includes|split)\(['\"](?:\+|{{LOCUS_PARTS}}_?)['\"]\)|\[\^\+\]	遺伝子型・羽色のキーの文字を分けて読まない。サーバーの答えの欄（recorded・short・phaseOpen など）を使う	g.startsWith('+') ¦ /[^+]/ ¦ k.includes('{{LOCUS_PARTS}}')
+door	place-part	outside	-	endsWith\('_?(?:dam|sire)'\)|substr\(\$\w+, ?-[34]\)|replace\(/\\D/g	位置の名前を割らない。性別は GenoData.sexAt、祖先の位置は GenoData.ancestors、子の番号は childIndex に聞く	p.endsWith('dam') ¦ substr($p, -3) ¦ x.replace(/\D/g
+door	parent-list	js	-	\[ *'(?:sire|dam)', *'(?:sire|dam)'(?: *,[^\]]*)?\]	親の位置の一覧は GenoData.parents() を読む	['sire', 'dam'].map ¦ ['sire', 'dam', 'x']
+door	limit-size	js	-	length: {{LIMITS}}\b|(?<!toISOString\(\)\.)slice\(0, {{LIMITS}}\)|[(,] ?\w+ = {{LIMITS}}\)	上限は GenoData.data() の maxOffspring・maxInbreedingGen を読む。日付の頭の10字なら localDate を使う。見せる行の数なら、全部を渡して、CSS の max-height と overflow で畳む	{ length: {{LIMITS}} } ¦ list.slice(0, {{LIMITS}}) ¦ (id, n = {{LIMITS}}) ¦ ✓const most = GenoData.data().maxOffspring;
+door	percent-round	js	-	Math\.round\([^\n]*\) ?/ ?10\b|toLocale\w*\([^\n]*percent	% の文は、サーバーの答えの percent か GenoData.percentF を使う	Math.round(p * 1000) / 10 ¦ p.toLocaleString(LANG, { style: 'percent' })
+door	percent-js	js	-	\} ?%|\+ ?' ?%	割合の数に % を付けるのは genodata.js の withSign だけ: withSign(数) を呼ぶ	`${p}%` ¦ p + '%' ¦ ✓ withSign(p) ¦ `${p} %`
+door	note-parens	js	-	`(?:[^`$]|\$\{[^{}`]*\})*\$\{(?:[^{}`]|\([^`]*?\))*\} \(\$\{(?:listed|uiText|why)\(|' <small>\('	添え書きのかっこは withNote(文, 注)・noted(文, あるかもしれない注) が言語ごとに付ける	`${x} (${listed(y)})` ¦ ' <small>(' + y ¦ ✓ withNote(x, y)
+door	list-join	js	-	\.join\(', '\)|\? ', ' \+	並べる区切りは JOINS（genetics.php）の1つだけ: listed(並び) を呼ぶ	names.join(', ') ¦ ${one ? ', ' + b : ''} ¦ ✓ listed(names)
+door	list-join-php	php	genetics.php=1	implode\(' ?[,/] '	並べる区切りは AgapornisLoci::JOINS['list'] だけ: implode(AgapornisLoci::JOINS['list'], 並び)。座位の名前なら lociText	implode(', ', $names) ¦ implode(' / ', $names)
+door	bird-line	js	app.js=1,birds.js=1	\bstatusTag\(	登録した個体を選ぶ欄の1行は birdLine(個体) を呼ぶ
+door	json-file	js	genodata.js=2	application/json	JSON のファイルは saveJson(本文, 名前の部品) で保存する。サーバーに聞くのは askServer
+door	mode-name	js	-	[=!]== '(?:user|demo)'|\{ *user: *\d|_\w+\('(?:user|demo)'\)	どちらの登録かは BirdDB.isDemo(モード) に聞く。自分の登録を名指すなら BirdDB.OWN	mode === 'user' ¦ { user: 0 ¦ this._ownWork('user')
+door	input-look-core	core	genetics.php=1	_(?:baseColor|darkness)'	見た目を入れる欄の名前は INPUT_LOOK（親の羽色なら lookField）から作る
+door	input-look	server	-	_(?:baseColor|darkness)\b	見た目を入れる欄の名前は GeneticsCalculator::INPUT_LOOK（親の羽色なら lookField）から作る	'f_baseColor' ¦ $side . '_darkness'
+door	input-look-js	js	-	_(?:baseColor|darkness)\b	見た目を入れる欄の名前は INPUT_LOOK から作る	'bird_baseColor'
+door	parent-mode	server	-	\?>_mode|'_mode\b	親の入力元の欄の名前は GeneticsCalculator::PARENT_MODE から作る	name="<?= $p ?>_mode" ¦ $p . '_mode'
+door	box-shape	page	page_data.php=2	class=[\\"']+(?:risk-box|notice notice-)	注意の箱・知らせの箱は、サーバーは riskBox・noticeBox・calcNotice、画面は HealthGuardian.box・noticeBox・failureBox を呼ぶ（ひな形は page_data.php の BOXES だけ）	<div class="notice notice-caution"> ¦ <div class="risk-box risk-high">
+door	notice-mark	js	-	⚠️|ℹ️|⛔|❓	知らせの印は MARKS.caution・info・refused・unsure（正本は genetics.php の PageData::MARKS）	'⚠️ ' + t ¦ 'ℹ️' ¦ '⛔' ¦ '❓'
+door	notice-mark-page	server	-	⚠️|ℹ️|⛔|❓	知らせの印は PageData::MARKS から引く	'⚠️ ' . t ¦ 'ℹ️' ¦ '⛔' ¦ '❓'
+door	text-fill	js	-	\.replace\('\{\w+\}'|\.replace\(/\\\{\w+\\\}	辞書の文へ値を入れるのは uiText の2つめの引数で: uiText(鍵, { 名前: 値 })	uiText('k').replace('{n}', n) ¦ s.replace(/\{n\}/, n) ¦ ✓ uiText('k', { n })
+door	lang-arg	js	genodata.js=1	\[lang\] ?(?:\|\||\?\?)	言語ごとの名前は localName(名前, lang) で読む
+door	place-steps-js	js	birds.js=1,genodata.js=2,guardian.js=1	lastIndexOf\('_'\)|split\('_'\)|\+ '_(?:sire|dam)'|\}_(?:sire|dam)\b|\+ '_'(?!\w)|includes\('_'\)	位置の名前を割る・つなぐのは GenoData.placeStep・placeSteps・upPlace だけ	k.lastIndexOf('_') ¦ p + '_sire' ¦ `${at}_dam` ¦ k + '_' ¦ k.includes('_')
+door	place-steps	core	genetics.php=1	strrpos\(|explode\('_'|\. '_/'|implode\('_', \$steps	位置の名前を割るのは AgapornisLoci::placeStep・placeSteps だけ	strrpos($k, '_') ¦ '/^' . $k . '_/' ¦ implode('_', $steps)
+door	rate-pair	core	genetics.php=1	explode\('-'	率の表の2座位の名前を割るのは AgapornisLoci::ratePairs の所だけ（組と率の一覧をもらう）
+door	estimate-head	server	-	'est_?'	推定の欄の名前の頭は GeneticsCalculator::ESTIMATE（fieldOf・lookFields に渡す）	'est'
+door	gene-order	server	page_data.php=1	'double_factor_|'color_[ab]'|'gene[12]'	文の差し込みの中身は、サーバーの答え（params）を回して渡す。欄の名前で場合を分けない	$p['color_a'] ¦ $p['gene1']
+door	plan-maker	js	planner.js=3	\bplanMultiGeneration\(	計画を作らせるのは planner.js だけ。ほかの部品は planMap(目標の羽色) に聞く
+door	calc-input-id	js	app.js=2	_db_select|_inputs\b	親の入力の欄の id は app.js の selectId・inputsId から引く
+door	asked-parent	js	app.js=1	PAGE_QUERY\.get\(idField\(	結果の条件の親の番号は askedParent(側) に聞く（登録から選んだ親か、も見る）	PAGE_QUERY.get(idField(side))
+door	parent-pick-js	js	-	=== '(?:sire|dam)' (?:\|\||\?)	父か母の位置かは GenoData.parents().includes(位置)、もう一方の親は GenoData.parents().find(…) に聞く	k === 'sire' || k === 'dam'
+door	parent-pick	core	-	=== 'sire' (?:\|\||\?)|\? 'dam' : 'sire'	もう一方の親は AgapornisLoci::otherParent、親の一覧は PARENTS から引く	$k === 'sire' ? $a : $b ¦ $x ? 'dam' : 'sire'
+door	page-text-code	js	-	\bid='\w+'/	失敗の理由を、返ったページの HTML から読まない。応答ヘッダー X-Refused の符号を読む	/id='calcCut'/.test(text)
+door	side-sex-pair	outside	-	'?(?:sire|dam)'?(?:: | *=> *)'(?:fe)?male'|\{ sire: [\w'\"]+, dam: [\w'\"]+ \}\)	親の位置と性別の組は GenoData.sexAt・sideOf、親の一覧は GenoData.parents() に聞く	{ sire: 'male', dam: 'female' } ¦ Object.keys({ sire: 1, dam: 1 }) ¦ ['sire' => 'male', 'dam' => 'female']
+door	above-indexof	js	-	indexOf\([^)\n]*'_'\)	位置の上下は GenoData.isAbove に聞く	a.indexOf(b + '_') === 0
+door	take-apart	js	-	\} = (?:(?:GenoData|BirdDB|Disk|FamilyMap|PairJudge|HealthGuardian)[;,]|GenoData\.health\(\))	部品から値や関数を取り出して別の名前にしない。GenoData.health().inbreeding のように、その場で引く	const { kin } = GenoData.health() ¦ const { sexes } = GenoData;
+door	array-long	php	-	(?<![\w$>:])array\(	並びは […] で書く（書き方を1つにして、写しの見分けを抜けないようにする）	array('male', 'female')
+door	name-pick-php	php	genetics.php=1	\[\$lang\] ?\?\?(?!=)	言語ごとの名前は AgapornisLoci::nameIn(名前, 言語) で読む
+door	utc-json	js	-	\.toJSON\(	日付は localDate(日時) で書く（世界時の書き方は、日本では前の日になる）	new Date().toJSON().split('T')[0]
+door	media-width	css	-	@(?:media|container)[^{]*\bwidth ?[<>]|@(?:media|container)[^{]*\bmin-width|@container	幅で変えるものは、style.css の終わりにある、いまの (max-width: …) の条件の中へ足す	@media (width <= 768px) { ¦ @media (min-width: 769px) { ¦ @container (width < 600px) { ¦ @container side {
+door	tab-key	outside	-	'tab_{{TABS}}'	画面の呼び名は page_data.php の tabName('birddb')、画面の頭は tabHead、JS は genodata.js の tabName(TABS.birddb) で出す（辞書の項目 tab_〈画面の名前〉を組み立てるのは tabName だけ）	t('tab_birddb')
+door	parent-field-id	js	app.js=4	'(?:bird|health)(?:Sire|Dam)'	父母の欄の id は app.js の BIRD_PARENT・HEALTH_PARENT に位置（sire・dam）で聞く
+door	disabled-look	css	style.css=1	cursor: not-allowed	使えないボタンの見た目は button:disabled の規則1つが決める。個別の規則には、違う分だけを書く
+door	notice-look	js	-	class=[\\"']+notice\b|(?:noticeBox|calcNotice)\([^)\n]*MARKS	noticeBox(印の名前, 見出し, 続き) を呼ぶ（印は PageData::NOTICES の名前だけ。印の文字と色は、箱が決める）	<p class="notice notice-caution"> ¦ noticeBox(MARKS.caution + ' ' + x)
+door	percent-php	server	-	printf\('[^']*%%|round\([^;\n]*\) ?\. ?'%	% の文は AgapornisLoci::withSign(GeneticsCalculator::displayPercent($p)) で作る	sprintf('%.1f%%', $p) ¦ round($p, 1) . '%'
+door	ask-short	js	-	\{ ?action\b ?[,}]|\baction = ['\"]	問い合わせの種類は action: '名前' と、送る関数1つの中に直に書く（検査が、送る所を数えられるように）	{ action, birds } ¦ action = 'pair'
+door	server-url	outside	genodata.js=1,page_data.php=1	infer\.php	サーバーに聞くのは genodata.js の askServer だけ	fetch('infer.php')
+door	saved-name	js	-	(?<![A-Z]: )['\"`](?:genoforge_\w*|familyMaps)	保存の名前は genodata.js の SAVED の一覧に1行足し、SAVED.名前 で引く	Disk.read('local', 'genoforge_x') ¦ 'familyMaps'
+door	disk-names	js	birds.js=1	\bDisk\.names\(	保存の名前の一覧は、BirdDB が持つ関数を呼ぶ	Disk.names('local')
+door	live-list	js	-	(?:getAllBirds|leftBirds)\(\)\.(?:sort|reverse|splice|push|shift|pop)\(	登録の一覧を直に並べ替えない。写し [...BirdDB.getAllBirds()] を作る	BirdDB.getAllBirds().sort((a, b) => 0)
+door	by-class	js	-	getElementsBy\w+\(	画面の部品は、描く側のファイルの関数に読ませる	document.getElementsByClassName('x')
+door	tab-url	js	-	[?&]tab=	画面を移るのは data-act="tab" の印（app.js の showTab）に任せる	'?tab=planner'
+door	look-size	js	app.js=2	\.offset(?:Parent|Width|Height)\b|getBoundingClientRect\(|\[open\]	開いているかは isOpen・狭い画面かは isNarrow に聞く。大きさは style.css に任せる	el.offsetParent ¦ el.getBoundingClientRect() ¦ querySelector('details[open]')
+door	global-put	js	-	\bglobalThis\.\w+ ?(?:=|\?\?=|\|\|=)(?!=)	状態は、持ち主のファイルの let 1つに置き、読む関数を出す	globalThis.x = 1
+door	page-mouth	server	-	\bfile_put_contents\(|\bset_time_limit\(|\bfilter_input\(|QUERY_STRING|ACCEPT_LANGUAGE|array_key_first\(AgapornisLoci::LOCI	画面の入力は page_data.php の asked()、言語は getLang()、時間の上限は version.php の CALC_SECONDS、座位の役目は AgapornisLoci の関数に聞く	file_put_contents('x', 'y') ¦ set_time_limit(60) ¦ filter_input(INPUT_GET, 'x') ¦ $_SERVER['QUERY_STRING'] ¦ HTTP_ACCEPT_LANGUAGE ¦ array_key_first(AgapornisLoci::LOCI)
+door	page-words	html	-	>[^<>?\n]*[ぁ-んァ-ヶ]{2}[^<>?\n]*<	画面に出す文は、辞書に鍵を1つ足し、<?= t('鍵') ?> で引く	<p>羽を選んでください</p>
+door	page-lines	html	-	>\s*\n\s*[^<>?\n{};=$]*(?:[A-Z][a-z]+ [a-z]+|[一-龠ぁ-ん]{2})[^<>?\n{};=$]*\n\s*</|<(?:summary|td|th|legend|dt|dd|a|li|small)\b[^>\n]*>[A-Z][a-z]{2,}<	文は lang.php の全言語に項目を足し、t(…) で出す	<p>{{NL}} Select both parents{{NL}} </p> ¦ <summary>Details</summary>
+door	words-lines	js	-	>\s*\n\s*(?:[A-Z][a-z]+ [a-z]+|[^<>\n$]*[一-龠ぁ-ん]{2})[^<>\n]*\n\s*</	文は lang.php の全言語に項目を足し、uiText(…) で出す	`<p>{{NL}} Select both parents{{NL}} </p>`
+door	page-said	server	page_data.php=9	(?<!\w)'[A-Z][a-z]+(?: [a-z]+){2,}[^'\n]*'	画面に出す文は lang.php の全言語に項目を足し、t(…) で出す。記録（error_log）と例外の文は、英語の小文字で始める	$msg = 'No birds registered yet'
+door	dict-read	server	page_data.php=2	\bglobal \$\w*translations	辞書を直に読まない。t(鍵)・dictionary() で引く	global $translations; $x = 1;
+door	words-server	server	-	<(?:p|b|li|td|h\d|span)>[A-Z][a-z]+ [a-z]+|\(max\. |= '[A-Z][a-z]+(?: [a-z]+){2,}	文は lang.php の全言語に項目を足し、t(…) で出す	'<p>No limits are set</p>' ¦ ' (max. ' . $n ¦ $note = 'Please select both parents'
+door	hidden-call	php	-	\bReflection\w*|getConstant\(|\bconstant\(|\$\w+::	依存を隠さない。クラス名::定数 とそのまま書く（private なら、答える公開の関数をそのクラスに置く）	new ReflectionClass('X') ¦ $r->getConstant('X') ¦ constant('X::Y') ¦ $of::tooClose(0.0)
+door	core-screen	core	-	'class' =>|\bdefined\(|\bCALC_SECONDS|\bAPP_[A-Z]+	正本は、画面のクラスの名前・ページの設定を知らない。要るなら引数で受ける	['class' => 'x'] ¦ defined('X') ¦ CALC_SECONDS ¦ APP_VERSION
+door	core-tab	core	genetics.php=9	'(?:birddb|planner|pathfinder|feasibility|estimator)'	画面の名前は PageData::TABS・PAGE_OF だけに書く。計算の側は、どの画面から呼ばれたかを知らない	$goto = 'birddb';
+door	gamete-share	core	genetics.php=2	\(1(?:\.0)? - \$\w+\)|1(?:\.0)? - \$r\w*|0?\.5 \* \$r\b|\$r / 2\b	配偶子の割合を式で書かない。GametesGenerator::gametes が、組換え率から全部の種類の割合を返す	$f = (1 - $rate) / 2; ¦ 1 - $r ¦ $r / 2 ¦ 0.5 * $r
+door	state-class	js	genodata.js=1	\bclass [A-Z]\w* (?:extends \w+ )?\{	状態の入れ物（クラス）を新しく作らない。登録・家系図・控えは BirdDB・FamilyMap・Kept が持つ	class ListMemo {
+door	record-write	js	birds.js=8,family.js=3	\b(?:b|bird|x|c|p|male|female|sire|dam|one)\.(?:name|code|sex|notes|lineage|genotype|observed|pedigree|birthDate|phenotype|inbreedingGen|status) = 	登録から読んだ記録は写し。書いても保存されない。直すときは BirdDB.updateBird に渡す	b.notes = b.notes || ''
+door	page-global	server	index.php=1	\bglobal \$(?!translations)|SCRIPT_NAME	ほかのファイルの変数を直に読まない。関数の引数で受ける。どのページかは、呼ぶ側が渡す	global $result
+door	dict-closure	dict	lang.php=1	\bfn ?\(|\bfunction ?\(	辞書には文だけを置く。値は {…} の印にし、genetics.php の textFacts が入れる	fn($n) => $n ¦ function ($n) {
+door	css-width	css	style.css=4	(?:max|min)-width: ?[\d.]+[a-z]+\)	幅の境目は、いまある条件（狭い画面など）の中に規則を足す	@media (max-width: 700px)
+door	copy-severity-core	core	genetics.php=1	\[ *'{{SEVERITIES}}'(?: *, *'{{SEVERITIES}}')+|[=!]==? '{{SEVERITIES}}'	重さの順は AgapornisLoci::weightOf、組ませない重さは barred() に聞く	['{{SEVERITIES}}', '{{SEVERITIES}}'] ¦ $x === '{{SEVERITIES}}'
+door	copy-state-core	core	genetics.php=2	\[ *'{{STATES}}'(?: *, *'{{STATES}}')+|[=!]==? '{{STATES}}'	状態・相の一覧は AgapornisLoci::AWAY_STATUSES・PHASES を読む	['{{STATES}}', '{{STATES}}'] ¦ $x === '{{STATES}}'
+door	copy-place-core	core	-	\[ *'{{PLACES}}'(?: *, *'{{PLACES}}'){2,}	祖先の位置は AgapornisLoci::ancestorPlaces() から読む	['{{PLACES}}', '{{PLACES}}', '{{PLACES}}']
+door	type-core	core	genetics.php=3	[=!]==? '(?:AD|AID|AR)'	1因子で出るかは AgapornisLoci::isDominant、1因子と2因子で違うかは isIncomplete に聞く	$c['type'] === 'AD'
+door	unknown-list-js	js	genodata.js=2	recordUnknownLoci|unknown_loci	「不明」の一覧は GenoData.unknownLoci で読み、GenoData.sampleGenotype で書く	{ [GenoData.data().recordUnknownLoci]: [] } ¦ record.unknown_loci
+door	loci-set-js	js	-	join\('–'\)	連鎖する座位の組の名前は lociLabel を使う	g.loci.map(l => locusLabel(l)).join('–')
+door	loci-set-php	page	-	implode\('–'	連鎖する座位の組の名前は lociName を使う	implode('–', $loci)
+door	place-sex	js	-	['"](?:sire|dam|healthSire|healthDam)['"]\)?, *(?:T\.\w+, *)?['"](?:fe)?male|\.(?:sire|dam)\), *['"](?:fe)?male|sexes\(\)\[	位置の性別は GenoData.sexAt(位置) に聞く	_renderCard('sire', T.sire, 'male') ¦ build(ix.get(b.dam), 'female', 1) ¦ GenoData.sexes()[at % 2]
+door	note-code-read	core	-	array_column\([^;\n]*'code'\)	画面に出す注記の符号を読み戻して判定しない。判定の関数（darknessFits など）に聞く	in_array('x', array_column($notes, 'code'), true)
+door	gene-word	js	-	(?<![\w$-])(?:{{LOCI}}|{{COLOURS}})_?(?![\w-])	座位と羽色の名前は JS に書かない（分けて受ける欄の名前・表の鍵も）。GenoData.loci() をたどるか、サーバーの答えの欄を使う	const { {{LOCI}} } = b.genotype ¦ { {{COLOURS}}: 1 } ¦ key.startsWith('{{LOCI}}_')
+door	colour-php	server	-	'{{COLOURS}}'	羽色の表を genetics.php の外に書かない。AgapornisLoci に、その問いに答える関数を置いて呼ぶ	['{{COLOURS}}' => 'red']
+door	arith	js	-	\*\* ?|/ ?2\b|(?<![\w.$])0?\.5\b|\b1 ?<< ?|<< ?\w+\.|\* ?16\b	分離（半分ずつ）・近交係数の式を JS に書かない。サーバーの答えの確率・f を使う。画面の中央や半分の幅なら、JS で割らず CSS（50%・margin: auto）で置く	100 / 2 ** steps ¦ p / 2 ¦ p * 0.5 ¦ ✓const f = answer.f; ¦ 1 / (1 << n) ¦ x << map.steps ¦ f * 16
+door	arith-php	server	-	\bpow\(|\*\* ?[\w$(]|(?<![\w.$#-])0?\.5\b(?!rem|em|px|s)	分離・近交係数の式を画面の PHP に書かない。genetics.php の答えの確率・f を使う	pow(0.5, $n) ¦ $x ** $n ¦ $p * 0.5
+door	loci-first	js	-	\] = GenoData\.loci\(\)|GenoData\.loci\(\)\[	座位は並びの番号で引かない。要る性質を PageData::constants に足し、GenoData に聞く	const [first] = GenoData.loci() ¦ GenoData.loci()[0]
+door	table-out	js	-	(?:= ?|\(|return )GenoData\.data\(\)(?!\.|\[)	注入の表を、別の名前に入れて持ち出さない。GenoData.data().欄 と書いて、その場で引く	const { health } = GenoData.data();
+door	tab-name	js	app.js=5,planner.js=1	['"#]{{TABS}}['"]	画面の番号は index.php の `<section>` が持つ。JS は TABS.名前.id から引く。移るのは app.js の showTab、下の段は画面の番号で場合分けしない
+door	window-open	js	genodata.js=2	classList\.\w+\([^)]*'active'|\.includes\('active'\)	画面・窓の開け閉めは openModal・closeModal・setOpen（genodata.js）だけが行う。開いているかは isOpen で読む	modal.classList.add('active') ¦ ✓openModal(modal) ¦ classList.contains('active') ¦ [...el.classList].includes('active')
+door	file-text	js	genodata.js=1	\.arrayBuffer\(|\bfile\.text\(	選んだファイルを文字にするのは readFileText だけ（文字コードの読み違えを、そこで聞く）	await file.text() ¦ ✓await readFileText(file, nameInJSON)
+door	app-file-name	js	-	(?<!\w)(?<![A-Z]: ')genoforge	ファイルの名前の頭は saveFile が APP_NAME から付ける。保存の名前は genodata.js の SAVED の一覧に1行足し、SAVED.名前 で引く	saveFile(blob, ['genoforge', 'birds'], 'csv')
+door	text-fold	js	birds.js=2,genodata.js=2	\.toLowerCase\(|\.toUpperCase\(|\.normalize\(	名前の見比べは nameKey を使う（全角・空白・大文字小文字のそろえ方は、そこだけが持つ）。ファイルの拡張子や種類なら、変換せず、i の付いた正規表現で見る	✓/\.csv$/i.test(file.name)
+door	locale-form	js	genodata.js=1	\.toLocale\w+\(|\bIntl\.	日付は localDate・localTime、% は GenoData.percentF を使う	new Date(d).toLocaleDateString('ja-JP')
+door	file-save	js	genodata.js=1	createObjectURL	ファイルの保存は saveFile を使う
+door	page-lang	js	app.js=2,genodata.js=3,pedigree.js=1	(?<![\w$.])LANG\b(?!:)	言語ごとの名前は localName・locusLabel、文は uiText が選ぶ。LANG で場合分けしない
+door	js-dict	js	-	[{,] ?(?!id:)(?:{{LANGUAGES}}): ?['{]	文は lang.php の全言語に項目を足し、uiText('項目名') で出す	{ ja: '不明', en: 'Unknown' }
+door	app-name-js	js	-	Geno-?Forge(?!_)|\bv\d+\.\d	アプリの名前と版は version.php から注入した値を使う	'Geno-Forge v8.0'
+door	long-wait	js	genodata.js=8	(?<![\w.#'-])\d{4,}(?![\w.'-])	待つ時間・やり直しの間隔は genodata.js の関数（retryLater・showToast・askServer）に任せる。鳥の日齢の境目なら genetics.php に定数を置き、判定した答えを返す
+door	name-code	js	genodata.js=1	\(\$\{\w+\.code\}\)	個体の呼び名は birdTag を使う
+door	data-act-inline	html	index.php=1	\bon[a-z]+=(?:"[^"]*|'[^']*)(?:document|window|classList|style)\b	画面の要素を HTML から直に替えない。app.js の関数を呼ぶ	onclick="document.body.remove()" ¦ onclick='document.body.remove()'
+door	html-title	html	-	\b(?:title|aria-label|placeholder|alt)="[^"<'$]*[A-Za-zァ-ヶぁ-ん一-龠]{3,}	利用者に見える文は lang.php に置き、<?= htmlspecialchars(t('項目名')) ?> で出す	<button aria-label="Delete">
+door	html-literal	html	-	<\?= ?\d+ ?\?>|<(?:script|link|img)[^>]+(?:src|href)="(?!https://fonts\.g)(?:https?:)?//	数は AgapornisLoci の定数を差し込む。部品は同じサイトのファイルだけを読む	max="<?= 30 ?>" ¦ <script src="https://cdn.example.com/x.js">
+door	locus-field	server	page_data.php=2	\['(?:type|alleles)'(?:\]| =>)	優性か・アレルが幾つかを、画面で決め直さない。AgapornisLoci に、その問いに答える関数を置いて呼ぶ	$def['alleles']
+door	version-const	server	-	^(?:const (?!(?:APP_NAME|APP_VERSION|APP_ICON|REPO_URL|PHP_MIN|LICENSE|LICENSE_NAME|LOCAL_HOST|CALC_SECONDS) )\w+|define\()	定数は、遺伝なら AgapornisLoci に置く。version.php が持つのは、アプリの名前・印・版・置き場所・計算の秒だけ	const MAX = 1; ¦ define('MAX', 1);
+door	place-tail	core	-	substr\(\$\w+, -[2-9]\)|strpos\(\$\w+, '[a-z]+'\)	位置の性別は AgapornisLoci::sexOfPlace、変異の仲間は座位の表の欄に聞く。名前の文字から当てない	substr($place, -3) === 'dam' ¦ strpos($l, 'pied') === 0
+door	percent-sign	php	-	\. ?' ?%'|[}\]] ?%(?=['\" <.])|&#37;|\?> ?%	% の文は AgapornisLoci::withSign(GeneticsCalculator::displayPercent($p)) で作る	$n . '%' ¦ "{$p}%" ¦ '&#37;' ¦ <?= $p ?>%
+door	dict-write	dict	readme_lang.php=1	^\$\w+(?:\['\w+'\])+ ?=|^const |^define\(	項目は、その言語の表の中に1つだけ書く。あとから上書きしない。版や上限は、正本から {…} の印で差し込む	$translations['ja']['x'] = 'y'; ¦ const X = 1; ¦ define('X', 1);
+door	css-text	css	-	content: ?["'][^"']*[A-Za-zァ-ヶぁ-ん一-龠]	見た目の中に文を書かない。文は lang.php に置いて HTML に出す	content: 'N/A'
+door	copy-mode-core	core	-	[=!]==? '{{PARENT_MODES}}'	親の入力の種類は self::PARENT_MODES で比べる	$mode === 'fromdb'
+door	parent-sides	js	-	\['f', ?'m'\]|'fm'	親の側（f・m）の並びは、注入した PARENT_SIDES（AgapornisLoci::PARENT_SIDES）	['f', 'm'].forEach(x) ¦ 'fm'[i]
+door	parent-sides-php	php	-	\['f', ?'m'\]|data-side='[fm]'|(?<!'field' => )'m'(?=,|\))|'m_|\?\s*'father'\s*:\s*'mother'	親の側と呼び名は、AgapornisLoci::PARENT_SIDES から引く	foreach (['f', 'm'] as $p) ¦ $p ? 'father' : 'mother' ¦ <div data-side="f"> ¦ $side('m') ¦ $_GET['m_mode']
+door	child-key	php	genetics.php=2	'/W'	子の鍵の形（染色体/染色体・W）を知るのは GametesGenerator だけ。isDaughter・genotypeOf・haplotypes に聞く
+door	raw-table	outside	-	genotypeData\(\)	genotypeData() は計算と注入のための表。画面は、その問いに答える AgapornisLoci の関数（lociInoCanHide・darknessChoices など）を呼ぶ。無ければ1つ足す	AgapornisLoci::genotypeData()['x']
+door	away	js	birds.js=1	awayStatuses	休み・手放した個体かは BirdDB.isAway に聞く
+door	default-generations	js	-	\bgenerations = \d	世代の数の既定は、PageData::certificateGenerations の先頭だけ。関数の既定値に書かない	f(id, generations = 3)
+door	phase-text	js	genodata.js=3	phase_estimate(?:_fixed)?'|phase_no_double	相の推定の文は genodata.js の phaseEstimateText だけが作る
+door	health-items	js	guardian.js=1	\bitems\.map\(\w+ => \(\{ \.\.\.	組の評価の項目は PairJudge.healthText の items を使う（画面ごとに並べない）
+door	family-birds	js	-	Object\.(?:values|entries)\(this\.data\)	家系図に置いてある個体の全部は、family.js の中の _birds() に聞く。ほかのファイルは、FamilyMap に公開の関数を足して答えだけを受ける	Object.values(this.data).flat()
+door	map-put	js	family.js=1	maps\.push\(	保存した家系図の一覧へ入れるのは family.js の _putMap だけ。ほかのファイルは、記録を BirdDB.on の受け手に渡して family.js に入れさせる
+door	from-parents	js	birds.js=2	\w\.fromParents\b	親の記録から導いた座位は BirdDB.derivedLoci に聞く
+door	wild-flag	php	genetics.php=1	\['genotypes'\]\[[^\]]+\]\['wild'\]	野生型かは AgapornisLoci::isWild に聞く
+door	modal-close	js	genodata.js=1	[.#]modal-close\b	窓を閉じるのは genodata.js の pressClose（× を押したのと同じ手順）	m.querySelector('.modal-close')?.click()
+door	failure-box	js	-	\$\{[^`\n]*askFailure\(	サーバーに聞けなかったことは genodata.js の failureBox で出す	el.innerHTML = `<b>${escapeHtml(askFailure(e))}</b>`
+door	risk-look	js	-	risk-box|var\(--risk	組の注意は HealthGuardian.box・PairJudge.brief で出す（色はクラス risk-（重さ））	`<div class="risk-box">` ¦ color: var(--risk-high)
+door	dominant-type	php	genetics.php=3	(?<!'type'=>)'AI?D'	優性かは AgapornisLoci::isDominant、不完全優性かは isIncomplete に聞く	if ($t === 'AID')
+door	gene-sign	outside	-	(?:indexOf|strpos|includes|str_contains)\([^)\n]*'\+'	野生型の印や分離を、文字で見分けない。サーバーの答えの欄（recorded・short・phaseOpen など）か、AgapornisLoci の関数を使う	g.indexOf('+') ¦ strpos($g, '+')
+door	kin-none	js	-	\bf [<>]=? ?0\b|\.f [<>]=? ?0\b	血縁の有る無しを近交係数から決めない。答えの kin・riskLevel を使う	pair.f > 0 ¦ f > 0
+door	percent-rest	js	-	\b100 - |\.percent - 	残りの割合を引き算で作らない。サーバーの答えに、その割合の欄を足す	100 - p.percent ¦ x.percent - y
+door	ancestor-index	js	-	ancestors\(\)(?:\.slice|\[)	祖先の位置を番号で切り出さない。位置の名前（sire など）で引くか、genodata.js に位置の意味で答える関数を足す	GenoData.ancestors().slice(2, 6) ¦ GenoData.ancestors()[0]
+door	siblings	js	birds.js=2	\.pedigree\??\.(?:sire|dam) [=!]==	同じ父母の子は BirdDB.childrenOf(父, 母) に聞く。血縁の判定なら、サーバーの答えの kin を使う
+door	limit-php	php	-	\b(?:min|max|range)\([^;\n]*\b{{LIMITS}}\)|<= ?{{LIMITS}}\b	上限は AgapornisLoci の定数の名前で書く	range(1, {{LIMITS}}) ¦ $i <= {{LIMITS}}
+door	limit-asked	server	-	(?<![=-])[<>]=? ?{{LIMITS}}\b|\b(?:min|max)\({{LIMITS}},|\bRECOMBINATION_RATES\b|\? 'f' : 'm'|/\^?\((?:{{LOCI}}|{{LOCUS_PARTS}}|cin|dom)\b	上限は AgapornisLoci の定数、組換え率は AgapornisLoci::ratePairs、親の側は AgapornisLoci::PARENTS、座位の性質は AgapornisLoci の問いから引く	$n > {{LIMITS}} ¦ min({{LIMITS}}, $n) ¦ AgapornisLoci::RECOMBINATION_RATES ¦ $s ? 'f' : 'm' ¦ preg_match('/^(cin|ino)/', $l)
+door	kin-hundred	php	-	\* 100 ?[<>]	近さの段は PairEvaluator::kinLevel に聞く。境目は HEALTH_RULES だけに置く	$f * 100 >= 25
+door	register-io	js	app.js=4	BirdDB\.(?:importJSON|importCSV|exportJSON)\(	登録へ1羽を書くのは BirdDB.addBird・updateBird、読むのは getAllBirds。ファイルの取り込みと書き出しは、app.js の画面だけが呼ぶ
+door	url-write	js	-	PAGE_QUERY\.(?:set|delete|append)\(	PAGE_QUERY は、出ている結果の条件。書き替えず、変えるなら new URLSearchParams(PAGE_QUERY) の写しを使う	PAGE_QUERY.set('target', key)
+door	cookie	php	index.php=1	\bsetcookie\(|Set-Cookie	Cookie を書くのは index.php の言語の1か所だけ	header('Set-Cookie: a=b')
+door	request-body	php	infer.php=1	php://input	問い合わせの中身を読むのは infer.php の1か所だけ。新しい問いは Api::ASKS に足す
+door	own-answer	server	index.php=2	\['action'\]	問いの種類で分けるのは Api::answer だけ。Api::ASKS に種類を足す（index.php の2つは、画面の4つの操作の分け方）
+door	locus-write	js	-	[gG]enotype\[[^\]\n]+\] ?=(?!=)	遺伝子型の座位を直に書かない。GenoData.sampleGenotype で作るか、サーバーの genotype の答えを使う（「不明」の一覧も一緒に直る）	bird.genotype[locus] = value
+door	act-marks	js	app.js=2,genodata.js=2	\[data-(?:id|act)	ほかの画面のボタンや一覧を、印で引かない。描く側のファイルに関数を置き、それを呼ぶ
+door	page-attr	js	-	document\.(?:body|documentElement)\.(?:dataset|setAttribute)|\.attributes\b	状態をページの属性に写さない。持ち主（BirdDB・FamilyMap）に聞く。押された物の行き先は、data-… の印を書いた画面の、ただ1つの受け口（on）が渡す	document.body.dataset.mode = mode ¦ el.attributes['data-target']
+door	timer	js	genodata.js=1	\bsetInterval\(	時間ごとに描き直さない。変わったことを BirdDB.on で聞く
+door	register-kept	js	-	\blet \w+ = BirdDB\.(?:getAllBirds|leftBirds|getBird)\(	登録の一覧を変数に持ち続けない。使うたびに BirdDB に聞く	let birds = BirdDB.getAllBirds()
+door	family-data	js	family.js=1	\bFamilyMap\.data\b	家系図の中身は FamilyMap の公開の関数に聞く
+door	js-kanji	js	birds.js=5	'[^'\n]*[一-龠]{2}[^'\n]*'|`[^`\n]*[一-龠]{2}[^`\n]*`	画面に出す文は、辞書（lang.php の全言語）に鍵を1つ足し、uiText(鍵) で引く	'保存' ¦ `${n}羽を保存`
+door	js-english	js	-	(?:showToast|customConfirm)\(\s*['`][A-Za-z]|(?:aria-label|title|placeholder)=\\?['\"][A-Za-z一-龠]{3,}|>[A-Z][a-z]+(?: [a-z]+)+<|<(?:button|label|option|strong|span|h\d|p)\b[^>]*>[A-Z][a-z]{2,}<|(?:textContent|innerHTML) = '[A-Z][a-z]+(?: [a-z]+)*'	画面に出す文は、辞書（lang.php の全言語）に鍵を1つ足し、uiText(鍵) で引く	showToast('Saved') ¦ <button aria-label='Close'> ¦ <p>Select both</p> ¦ <button type='button'>Delete</button> ¦ box.textContent = 'Not found'
+door	words-joined	js	-	\+ ' [a-z]{3,}|setAttribute\('(?:aria-label|title|placeholder)', ?['`][A-Za-z]|uiText\([^)\n]*\) ?\+ ?'[a-z]|\.title = `[^`\n]*\} [a-z]{3,}|<(?:p|li|small)>[A-Z]{2,}<	文は lang.php の全言語に項目を足し、数や名前は {n} の形で差し込んで uiText(…) で出す	n + ' birds found' ¦ el.setAttribute('aria-label', 'Birds') ¦ uiText('generation') + 's' ¦ el.title = `${n} birds` ¦ `<p>OK</p>`
+door	server-words	server	index.php=6	'[^'\n]*[一-龠ぁ-んァ-ヶ]{2}[^'\n]*'	画面と CSV の文は、辞書に鍵を1つ足して t(鍵) で引く。infer.php は符号だけを返す
+door	page-kanji	html	-	>[^<>?\n]*[一-龠]{2}[^<>?\n]*<|>[A-Z][a-z]+ [a-z]+[^<>?\n]*<|<(?:button|label|option|strong|span|h\d|p)\b[^>]*>[A-Z][a-z]{2,}<	画面に出す文は、辞書に鍵を1つ足し、t(鍵) で引く	<h3>健康評価</h3> ¦ <p>Select both parents</p> ¦ <button type="button">Delete</button>
+door	style-direct	js	-	\.style\.(?:cssText|color|background|opacity)|setAttribute\('style'|\.style\.setProperty\((?!`--)|assign\([\w.]+\.style	見た目は style.css のクラス に書き、classList で付ける	el.style.cssText = x ¦ el.setAttribute('style', s) ¦ el.style.setProperty('color', x) ¦ Object.assign(el.style, x)
+door	date-form	js	birds.js=2	\\d\{4\}	日付の読み方は BirdDB.parseDate だけが持つ
+door	version-copy	outside	version.php=1	'{{VERSION}}'	アプリの版は version.php の APP_VERSION だけに書く
+door	place-depth-js	js	-	split\('_'\)\.length	位置が何世代前かは GenoData.placeDepth(位置) に聞く	k.split('_').length
+door	look-fields	js	-	'baseColor', *'(?:eyeColor|darkness|source)'	羽色の記録の欄は GenoData.data().lookFields を回す（読めない欄を外して知らせるのは、サーバーの import）	['baseColor', 'darkness']
+door	maxlength	html	-	maxlength=	文字の数で黙って切らない（切られた名前は、同じ鳥とつながらない）。上限が要るなら、断って知らせる	<input maxlength="80">
+door	bird-input	js	-	(?:fieldValue\('bird(?:Code|Lineage|Notes|Status)'\)|getElementById\('bird(?:Name|Code|Lineage|Notes|Status)'\)\.value)|document\.forms\b	登録の画面の欄と記録の対は、app.js の BIRD_INPUTS に足す（開くのと保存するのが、同じ表を回す）	fieldValue('birdNotes') ¦ document.forms.birdForm
+door	place-depth	php	-	substr_count\([^,\n]+, '_'\)|count\(explode\('_'	位置が何世代前かは AgapornisLoci::placeDepth(位置) に聞く	substr_count($position, '_') ¦ count(explode('_', $position))
+door	kin-words	js	guardian.js=4	'(?:health_unrecorded|health_partly|shared_parent_unknown|shared_ancestor_unknown)'	血縁の仮定の断りは PairJudge.kinshipNotes(答え, 名前) が出す	uiText('health_partly')
+door	risk-icon	outside	-	{{ICONS}}	重さと知らせの印は PageData::MARKS（PHP）・MARKS（JS）、画面の印は PageData::icon・TABS から引く	'🚫 ' ¦ '🎯 '
+door	safe-mark	outside	index.php=1	✓	「問題なし」の印は PageData::MARKS・MARKS の safe から引く	more += '✓'
+door	risk-list	js	guardian.js=2,planner.js=1	["'` ]risk-(?:list|title|text|box)\b	注意の一覧は PairJudge.lines、注意の箱は HealthGuardian.box・PairJudge.box が作る	`<ul class="risk-list">${x}</ul>`
+door	mark-twice	js	-	(?:MARKS\.\w+\}?|refused|caution) ?(?:\+ ' ' \+ |\$\{)(?:conflictText\(|\w+\.text\(\)|PairJudge\.)	conflictText・PairJudge の文には、もう印が付いている。印を足さずに出す	MARKS.refused + ' ' + conflictText(x) ¦ `${MARKS.caution} ${x.text()}`
+door	unsure-text	js	guardian.js=2,planner.js=1	\bunsureText\b	「不明」の座位しだいの注意は PairJudge.notes が添える	PairJudge.unsureText(p)
+door	join-text	js	-	join\(['`][、・|]|join\(' ?[,/×+] '\)|\+ ' [/+×] '|\} [×/] \$\{(?!places)|/\^(?:sire|dam)|addBird\(\{ id:	並べる区切りは paired・eachOf・listed・shortList か GenoData.data().joins、父方・母方の祖先は GenoData の問い、個体の番号は BirdDB が付ける	x.join('、') ¦ x.join(' × ') ¦ text + ' / ' + x ¦ `${a} × ${b}` ¦ /^sire/.test(p) ¦ BirdDB.addBird({ id: 'x' })
+door	label-colon	js	-	uiText\([^()\n]*(?:\([^()\n]*\)[^()\n]*)?\)\)?\}(?:</\w+>)?: |uiText\([^()\n]*\) \+ ': |\(\$\{(?:escapeHtml\()?uiText\(|\+ ' \('	名札と中身は labelled(名札, 中身)、かっこの補足は withNote(文, 補足) で書く（コロンとかっこの書き方は言語で違い、辞書が持つ）	`${uiText('x')}: ${v}` ¦ uiText('x') + ': ' + v ¦ `${a} (${uiText('x')})` ¦ a + ' (' + b
+door	aria-colon	js	-	aria-label="\$\{[^"\n]*?\}: 	名札と中身は labelled(名札, 中身) で書く（コロンの書き方は言語で違い、辞書が持つ）	`aria-label="${where}: ${x}"`
+door	sex-tag	js	genodata.js=1	sexMark\([^)\n]*\)\}? ?\$\{(?:escapeHtml\()?birdTag|\(\$\{\w+\.name\}\)	個体の呼び名は birdTag、性別の印つきは sexTag	`${GenoData.sexMark(b.sex)}${birdTag(b)}` ¦ `(${bird.name})`
+door	child-name	js	family.js=1	uiText\('child'\)	子の位置の名前は FamilyMap の _getPositionLabel だけが作る	`${uiText('child')}${idx + 1}`
+door	label-colon-php	server	page_data.php=1	t(?:_pf)?\([^()\n]*(?:\([^()\n]*\)[^()\n]*)?\)\)? \?>:|\bt(?:_pf)?\([^()\n]*(?:\([^()\n]*\)[^()\n]*)?\)\)? \. ': '|implode\('[^'\n]*', array_map\('t'	名札と中身は labelled(名札, 中身)、かっこの補足は withNote(文, 補足)、祖先の名前は ancestorLabels() で書く	<?= t('x') ?>: ¦ t('x') . ': ' . $v
+door	label-name-php	server	-	(?:locusName|lociName|tabName)\([^\n]*?\)\)? \?>:	名札と中身は labelled(名札, 中身) で書く	<?= htmlspecialchars(locusName($l)) ?>:
+door	mark-form	outside	-	[⚠🗑](?!\ufe0f)	同じ印を2通りに書かない。絵文字の形（⚠️・🗑️）で書く	'⚠ ' ¦ '🗑'
+door	kin-notes	js	-	\b(?:kinNotes|unsure)\.(?:map|forEach)\(	血縁の断りを画面に出すのは PairJudge.notesHtml(断り, id の頭)	kinNotes.forEach(n => 0)
+door	modal-head	js	genodata.js=2	\bmodal-header\b	窓の見出しは index.php の modalHead が作る。窓は index.php に置き、JS は開け閉めだけにする
+door	selected-class	page	-	(?:guide-item|mode-btn|target-select-btn|lang-switch)[^"\n]*\bactive\b	選んでいることは aria-current・aria-pressed だけが持つ。見た目は style.css がそれを見る	class="mode-btn active"
+door	app-icon	outside	version.php=1	🦜	アプリの印は APP_ICON（JS も同じ名前）	'🦜 Geno'
+door	rates	core	genetics.php=3	\bRECOMBINATION_RATES\b	組換え率は AgapornisLoci::rate(座位, 座位)・ratePairs() で引く	self::RECOMBINATION_RATES['a-b']
+door	ready	js	birds.js=1	\bready = 	登録の用意を始めるのは、birds.js の中の _prepare だけ。待つ側は BirdDB.ready を読む	BirdDB.ready = x
+door	untitled	js	family.js=1	'untitled'	名前の無い家系図の呼び名は、family.js の中の _titleOf(図) だけが作る。ほかのファイルは、FamilyMap に公開の関数を足して、答えの文字だけを受ける	uiText('untitled')
+door	saved-at	js	family.js=1	savedAt: new Date	保存した日時は、family.js の中の _savedMap だけが、保存するときに付ける。ほかのファイルは、FamilyMap に公開の関数を足して、保存を頼む	{ savedAt: new Date() }
+door	load-birds	js	-	load\(\)\.birds	登録の個体は BirdDB.getAllBirds()・getBird(番号) で読む（性別・親の読みが済んだ形）	BirdDB.load().birds.length
+door	parent-prefix	js	-	'[fm]'|["'`'][fm]_	親の欄の頭（f・m）は PARENT_SIDES と FATHER_PHASE.side から取る	`f_${locus}` ¦ side === 'f'
+door	js-action	js	-	'action' ?:	問いの種類を、送った文字から読み分けない。種類ごとの違い（待ち時間など）は、askServer の引数で渡す	body.includes('"action":"plan"')
+door	genotype-put	core	genetics.php=4	\$genotype\[\$(?:locus|l)\] ?=(?![=>])	記録の1座位を直に書かない。GeneticsCalculator::withLocus（値と「不明」の一覧をそろえて書く）を通す
+door	loci-whole	core	-	=> ?AgapornisLoci::LOCI\b(?!\[)	座位の表を丸ごと画面へ渡さない。画面が読む欄だけを AgapornisLoci::genotypeData に足す	'LOCI_TABLE' => AgapornisLoci::LOCI,
+door	rule-material	page-data	-	\['type'\]|EUMELANIN|hiddenByIno|ALLELE_DOMINANCE|NON_PENETRANCE|::(?:isIncomplete|isDominant|mayNotShow)\(	判定の材料（遺伝様式・優性・隠す座位）は画面へ渡さない。画面が要る答えを Api に足す	$out[$l] = AgapornisLoci::LOCI[$l]['type']; ¦ AgapornisLoci::EUMELANIN_LOCI ¦ AgapornisLoci::hiddenByIno($c) ¦ AgapornisLoci::ALLELE_DOMINANCE ¦ AgapornisLoci::NON_PENETRANCE_REPORTED ¦ AgapornisLoci::isIncomplete($l)
+
+door	severity-order	js	genodata.js=1	severities\??\.?indexOf|severities\??\.?\[|severities\??\.?slice|[/|(]{{SEVERITIES}}\||\b{{SEVERITIES}} {{SEVERITIES}}\b|severities\.(?:findIndex|at)\(	重さの順の番号で、画面が境目を決めない。並べる・いちばん重いものを選ぶのは genodata.js のいまある関数、断るかはサーバーの答え（barred・canBreed）を使う	x.severities.indexOf(y) ¦ x.severities[2] ¦ x.severities.slice(2) ¦ /{{SEVERITIES}}|x/ ¦ '{{SEVERITIES}} {{SEVERITIES}}' ¦ GenoData.data().severities.findIndex(s => s === x) ¦ x.severities.at(-1)
+door	half-kin	js	app.js=1,birds.js=1	pedigree\??\.?\[\w+\] ===	同じ親を持つかを画面で比べない。血縁は組の答え（PairJudge の kin・f）を読む	a.pedigree[side] === b
+door	birth-cut	js	-	birthDate(?: \|\| '')?\)?\??\.(?:slice|split|replace|substring)\(|birthDate\.substr\(|`\$\{\w+\.birthDate\}`\.split|parseInt\(\w+\.birthDate|\bbirthDate < 	生年月日の字を切って年齢や書式を作らない。年齢で決める規則は、いまは無い。要るなら genetics.php の PairEvaluator に足す	b.birthDate.slice(0, 4) ¦ b.birthDate.substr(0, 4) ¦ `${b.birthDate}`.split('-') ¦ parseInt(b.birthDate, 10) ¦ b.birthDate < x.birthDate
+door	answer-alias	js	app.js=1	\{[^{}\n]*\b(?:f|percent): \w+[^{}\n]*\} = |(?:const|let|,) (?!(?:f|percent)\b)\w+ = [\w.\[\]?]*\w\]?\??\.(?:f|percent)\b|= Number\(\w+\.(?:percent|f)\)|\.map\((\w+) => \w+\.percent\)	割合と近交係数に別の名前を付けると、画面で計算・比較する道ができる。表示は答えの欄のまま GenoData.percentF か withSign に渡し、判定はサーバーの答え（barred・riskLevel・optimal）を読む	const { f: near } = pair ¦ const share = p.percent ¦ const chance = answer.pairs[0].percent ¦ const odds = Number(p.percent) ¦ pairs.map(p => p.percent)
+door	percent-equal	js	-	\.percent [=!]==? (?!null)|\.percent===|\bbest === \w+\.percent\b|Object\.is\(\w+\.percent	割合を画面で比べない。「いちばん良い」「半分」などの判定はサーバーの答え（optimal）を読む	p.percent === HALF ¦ ✓p.percent === null ¦ p.percent=== best ¦ best === p.percent ¦ Object.is(p.percent, best)
+door	halving	outside	-	\b(?i:share|percent|prob\w*|chance|blood|kin\w*|f) ?[*/]= ?\d	割合や血の濃さを画面で作り直さない。世代や位置ごとの割合は、genetics.php が返す欄を読む	share /= 2 ¦ blood *= 0.5 ¦ ✓n /= 10
+door	gene-char	js	genodata.js=1	genotype\??\.?\[[^\]\n]+\]\??\.?\[|/\[\+\]/|/W/|replace(?:All)?\('\+'|genotype\??\.?\[[^\]\n]+\]\)	遺伝子型の字を画面で読まない。変異を持つか・分かっているかは GenoData の関数（unknownLoci など）か、サーバーの答え（records）で引く	b.genotype?.[l]?.[0] ¦ /[+]/.test(g) ¦ /W/.test(g) ¦ g.replaceAll('+', '') ¦ every(l => b.genotype?.[l])
+door	name-judge	js	-	/\.test\((?:keyToLabel|locusLabel)\(|(?:keyToLabel|locusLabel|phenotypeLabel)\((?:[^()\n]|\([^()\n]*\))*\)(?: ?[=!]==|\??\.(?:includes|startsWith|endsWith|split|slice|match|replace|indexOf)\()	画面に出す名前の字で場合分けしない（言語で変わる）。羽色の鍵を GenoData.colour(鍵) で引くか、座位の鍵で引く	keyToLabel(k).includes('Blue') ¦ /Blue/.test(keyToLabel(k)) ¦ keyToLabel(k) === 'Green' ¦ BirdDB.phenotypeLabel(b).includes('x')
+door	gene-suffix	js	-	_{{LOCI}}(?![\w-])	座位の名前を、欄の名前や id の中に書かない。座位は GenoData.loci()、サーバーへ送る欄の名前はサーバーの答えの欄名を使う（作るのは GeneticsCalculator::fieldOf だけ）	getElementById('geno_{{LOCI}}')
+door	gene-suffix-php	server	-	'[fm]_{{LOCI}}'|'(?:[^'\n]*[ |:(])?{{LOCI}}[ |]{{LOCI}}\b|asked\(\)\['[a-z]-	座位の名前を画面の PHP に書かない。欄の名前は GeneticsCalculator::fieldOf、並びは AgapornisLoci の LOCI・LINKAGE_GROUPS から引く	asked()['f_{{LOCI}}'] ¦ explode(' ', '{{LOCI}} {{LOCI}}') ¦ asked()['m-ino']
+door	gene-css	css	-	\[data-locus	座位ごとの見た目を CSS に書かない。違いが要るなら、意味を名前にしたクラスを描く側が付ける	[data-locus="ino"]
+door	gene-prefix	core	-	/\^{{LOCUS_PARTS}}_	座位の名前の頭で仲間を決めない。LOCI の欄（仲間を表す欄）で引く	preg_match('/^{{LOCUS_PARTS}}_/', $l)
+door	split-word	php	-	'\w+' ?\. ?'\w+|Closure::|call_user_func|'AgapornisLoci::' \.|array_map\('\w+::	名前を割って書いたり、文字で関数を呼んだりすると、何を使っているかを検査が読めない。名前はそのまま1つで書き、クラス名::関数() と呼ぶ	'i' . 'no' ¦ Closure::bind($f) ¦ call_user_func($f) ¦ 'AgapornisLoci::' . $x ¦ array_map('AgapornisLoci::colours', [1])
+door	key-cut	php	-	strncmp\(\$\w+, '[a-z]|strpos\(\$\w+, '[fm]_'\)|str_starts_with\(\$\w+, '[a-z]|substr\(\$\w+, 0, \d+\) ?[!=]==? ?'|preg_match\('/\^[a-z]	鍵や欄の名前の頭の字で意味を決めない。羽色は colours() の欄、親の欄は GeneticsCalculator::fieldOf と PARENT_SIDES から引く	strncmp($key, 'luti', 4) ¦ strpos($k, 'f_') ¦ str_starts_with($key, 'luti') ¦ substr($key, 0, 4) === 'luti' ¦ preg_match('/^luti/', $key)
+door	own-rate	core	-	\$rate / 2|\b100 - \d+\)	組換え率と配偶子の割合は、AgapornisLoci::RECOMBINATION_RATES と GametesGenerator だけが作る。それを呼ぶ	$rate / 2 ¦ (100 - 3) / 100
+door	own-limit	core	-	\$(?:f|coef\w*|kin\w*) [*/] \d|\$(?:n|chicks?|clutch|offspring|gen\w*|this->n) ?[<>]=? ?{{LIMITS}}\b|\bcount\([^()\n]*\) ?[<>]=? ?{{LIMITS}}\b|\b{{LIMITS}} ?[<>]=? ?\$	上限と区切りは定数（MAX_OFFSPRING・MAX_INBREEDING_GEN・HEALTH_RULES）で比べ、数を書かない	$f * 4 >= 1 ¦ $n > {{LIMITS}} ¦ $n >= {{LIMITS}} ¦ {{LIMITS}} < $n ¦ count($b) > {{LIMITS}} ¦ $coef * 8 ¦ ✓$rows > 7
+door	own-limit-server	server	-	\$(?:f|coef\w*|kin\w*) \* \d|max\(AgapornisLoci::HEALTH_RULES|\bmax=\d|(?:max|most|limit|chicks?|offspring|gen\w*)\w*\W{1,6}\[[^\]\n]*\b{{LIMITS}}\]|\$\w*(?i:max|most|limit|chick|offspring|gen)\w* = \d|\$(?:i|n|gen\w*) < \d\d+\b	上限の数を画面の PHP に写さない。AgapornisLoci の定数から引き、近さの判定は PairEvaluator に聞く。上限の名前を付けた変数に置いても写しになる。遺伝と関係の無い数は、その意味を名前にした変数（$rows など）に置く	$f * 8 ¦ max(AgapornisLoci::HEALTH_RULES[$k]) ¦ max=30 ¦ $limits = [5, {{LIMITS}}] ¦ $most = {{LIMITS}}; ¦ $i < 31 ¦ ✓$rows = {{LIMITS}}; ¦ ✓str_repeat(" ", $n * 2)
+door	own-limit-js	js	-	\bfield\.(?:max|min) = \d|Array\(\d{2,}\)|(?i:max|most|limit|chick|offspring|brood|clutch|gen)\w*(?:: ?| = )(?:{{LIMITS}}\b|\d+ \* \d+)|(?:const|let) \w*(?:CHICK|OFFSPRING|CLUTCH|BROOD|GENERATIONS?_MAX|INBREED)\w* = \d|(?i:max|most|limit|chick|offspring|gen)\w*(?:: ?| = )\[[^\]\n]*\b{{LIMITS}}\]	上限の数を書かない・組み立てない。GenoData.data() の maxOffspring・maxInbreedingGen を読む。遺伝と関係の無い数は、その意味の名前（rows・gap など）に置く	field.max = 30 ¦ new Array(30) ¦ { chicks: {{LIMITS}} } ¦ const most = 3 * 10; ¦ const MOST_CHICKS = 31; ¦ const limits = [10, 20, {{LIMITS}}] ¦ ✓const MINUTES = 24 * 60;
+door	mark-css	css	-	content: ?['\"][^'\"]*[⚠⚡⛔❓♂♀🚫]	印を CSS に書かない。描く側が MARKS・性別の印を文字として出す	content: '♂'
+door	mark-core	core	-	=> ?'(?:⚠️|ℹ️|⛔|❓)'\]	印は PageData::MARKS の鍵で引く	['icon' => '⚠️']
+door	mark-dict	dict	-	[⚠⛔❓♂♀🚫]	辞書の文に印を書かない。印は出す側が付ける（箱なら noticeBox、性別なら sexTag）ので、2つ並んでしまう	⚠️ x
+door	mark-code	js	-	\\u26a0|&#9888;|🔴|🟢|❗|\\u26A0|\\u\{1?[0-9a-fA-F]{4}\}|&#x[0-9a-fA-F]{4,5};|🟡|🛑|❌	印は MARKS の名前で引く（別の書き方・別の絵で、同じ意味の印を作らない）	'\u26a0' ¦ &#9888; ¦ 🔴 ¦ 🟢 ¦ ❗ ¦ '\u26A0' ¦ '\u{26A0}' ¦ &#x26A0; ¦ 🟡 ¦ 🛑 ¦ ❌
+door	join-own	js	app.js=1	join\('(?:,|; | x | and )'\)|\}, \$\{|\}、\$\{|\+ ', ' \+|join\(' ?[&・、] ?'\)	並べる区切りは JOINS（listed・uiText の join_ の文）だけが持つ。呼び名は birdTag が作る	join(' x ') ¦ `${a}, ${b}` ¦ `${a}、${c}` ¦ a + ', ' + c ¦ join(' & ')
+door	colon-own	js	genodata.js=1	'[：:]'|\}：\$\{|\}: \$\{(?:uiText|escapeHtml)	「名前: 値」の形は labelled（genodata.js）が作る	x + '：' ¦ `${a}：${c}` ¦ `${mark}: ${uiText(x)}`
+door	first-side	js	-	\] = GenoData\.(?:sexes|parents)\(\)|(?:sexes|parents)\(\)\[|PARENT_SIDES\[\d|parents\(\)\.at\(|const \[\w+\] = (?:PARENT_SIDES|GenoData\.parents\(\))	「並びの0番が父」と決めない。父母は side の鍵（sire・dam）、性別は GenoData.sexAt(位置)・sexTag(個体) で引く	const [a, b] = GenoData.sexes() ¦ GenoData.parents()[0] ¦ PARENT_SIDES[0] ¦ GenoData.parents().at(0) ¦ const [dad] = PARENT_SIDES
+door	place-cut	js	-	'(?:sire|dam)_' ?\+|(?:sire|dam)\)\$/|slice\(-[34]\) ===|match\(/_/g\)|startsWith\('offspring|`(?:sire|dam)_\$\{|/offspring/\.test|\.includes\('(?:sire|dam)'\)	位置の名前を切り貼りしない。GenoData.placeSteps・sexAt・childPlace など、位置を読む関数を呼ぶ	'sire_' + side ¦ /_?(sire|dam)$/ ¦ p.slice(-3) === 'dam' ¦ p.match(/_/g) ¦ p.startsWith('offspring') ¦ `sire_${side}` ¦ /offspring/.test(pos) ¦ pos.includes('sire')
+door	sex-else	js	birds.js=2	\.sex === '(?:male|female)'\)|\.sex(?: \|\| '')?\)?\.charAt|'[MF♂♀]{2}'	性別の分からない個体が居るので、「オスでなければ母」と決めない。印と名前は sexTag・sexMark、読めるかは GenoData.isSexed に聞く	if (b.sex === 'male') x ¦ b.sex.charAt(0) ¦ 'MF'[i]
+door	side-letter	server	-	[!=]==? ?'[fm]'|'[fm]' ?[!=]==?|case '[fm]':|'[fm]' => \d	親の側を字で比べない。PARENT_SIDES の鍵で引く	if ($side === 'f') return ¦ 'f' === $side ¦ case 'f': ¦ match ($side) { 'f' => 1 }
+door	drafts-one	js	app.js=2	writeSession\(SAVED\.FORMS|SAVED\.\w+ \+|SAVED\['|`\$\{SAVED\.\w+\}_	入力の控えには、計算の入力欄だけを入れる。別の事実を相乗りさせない・名前を継ぎ足さない。画面の状態なら、使うたびに計算する	writeSession(SAVED.FORMS, x) ¦ SAVED.FORMS + '_x' ¦ SAVED['FORMS'] ¦ `${SAVED.FORMS}_x`
+door	maps-one	js	birds.js=2,family.js=4	storeFamilyMaps\(|BirdDB\['store|storeFamilyMaps\?\.	家系図の一覧への書き込みは FamilyMap のいまある関数（保存・改名・削除・取り込み）を呼ぶ。番号の重なりは、そこが見る	BirdDB.storeFamilyMaps(x) ¦ BirdDB['storeFamilyMaps'](x) ¦ BirdDB.storeFamilyMaps?.(x)
+door	kept-write	js	-	getBird\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)(?:\.\w+)+ ?\+?= |\b\w+\.pedigree(?:\.\w+|\[[^\]\n]*\]) ?=(?![=>]) (?!this\._readParent)|for \(const (?P<a>\w+) of BirdDB\.\w+\(\)\) \{?\s*(?P=a)\.\w+ = |BirdDB\.\w+\(\)\.forEach\(\(?(?P<b>\w+)\)? => \{?\s*(?P=b)\.\w+ = |BirdDB\.\w+\(\)\[\d+\]\.\w+ = |delete \w+\.pedigree\.\w+	記録を直に書き換えない。変えたい欄だけを BirdDB.updateBird に渡す	BirdDB.getBird(id).notes = x ¦ BirdDB.getBird(id).notes += x ¦ b.pedigree.sire = x ¦ b.pedigree[side] = x ¦ for (const k of BirdDB.leftBirds()) k.name = x ¦ for (const b of BirdDB.getAllBirds()) { b.notes = x; } ¦ BirdDB.getAllBirds().forEach(b => { b.notes = x; }) ¦ BirdDB.getAllBirds()[0].name = x ¦ ✓for (const b of BirdDB.getAllBirds()) counts.total = 1 ¦ delete b.pedigree.sire
+door	derived-kept	js	-	updateBird\([^\n]*(?:Count|phenotype): |updateBird\([^\n]*\b(?:offspring|colourName|age|f): 	計算できる値を記録に書かない。子の数は BirdDB.getOffspring、羽色の名前は BirdDB.phenotypeLabel を、使うたびに呼ぶ	BirdDB.updateBird(id, { offspringCount: 1 }) ¦ BirdDB.updateBird(id, { offspring: n }) ¦ BirdDB.updateBird(id, { f: 1 })
+door	file-write	server	index.php=1	\bf(?:open|write)\(|\bSplFileObject\b|\b(?:copy|rename|unlink|touch|mkdir|file_put_contents) ?\(|new PDO|error_log\([^)\n]*, 3|move_uploaded_file\(|\bfopen \(	サーバーに記録を書かない（記録はブラウザの登録だけが持つ）。index.php の1件は CSV を画面へ送る口	fopen($p, 'a') ¦ copy($a, $b) ¦ new SplFileObject($p) ¦ new PDO($x) ¦ error_log($x, 3, $p) ¦ move_uploaded_file($a, $b) ¦ fopen ($p, 'a')
+door	ask-other	js	app.js=3	\['action'\] = |requestSubmit\(|\.submit\(\)|<iframe[^>]*src|\['action', ?'|\bask\.set\('action'|form\.append\('action'	サーバーへの問いは、種類ごとに1つの関数（PairJudge.ask など）から askServer で送る。action は { action: … } とそのまま書く	ask['action'] = 'pair' ¦ f.requestSubmit() ¦ f.submit() ¦ <iframe hidden src="x"> ¦ [['action', 'pair']] ¦ ask.set('action', 'pair') ¦ form.append('action', 'pair')
+door	css-url	css	-	url\((?!["']?data:)	CSS から外の物を読まない（サーバーへの別の口になる）。絵は inline の svg を描く側が出す	url('x') ¦ ✓url("data:image/svg+xml,x")
+door	form-spread	js	-	birdForm = \{|birdForm = Object\.assign|openPedigree = \{ \.\.\.|Object\.assign\((?:birdForm|openPedigree|this\.plan)\b|birdForm\[['\"]|openPedigree = Object\.assign	持ち主の物に、宣言に無い欄を継ぎ足さない。計算できる値なら、使うたびに計算する	birdForm = { ...birdForm, shown: 1 } ¦ birdForm = Object.assign(a, b) ¦ openPedigree = { ...openPedigree, n } ¦ Object.assign(birdForm, { shown: 1 }) ¦ birdForm['shown'] = 1 ¦ openPedigree = Object.assign({}, a)
+door	dom-state	js	-	childNodes|hasChildNodes\(|matches\(['\"]\.(?:is|has)-|querySelector\(['\"]\[data-count|querySelector\(['\"]#birdList	画面に描いた物を、値の出どころにしない。登録・答え（BirdDB.getAllBirds など）から、使うたびに計算する	el.childNodes.length ¦ el.hasChildNodes() ¦ el.matches('.is-empty') ¦ querySelector('[data-count]') ¦ querySelector('#birdList .x')
+door	hidden-state-made	js	-	^const \w+ = \(\(\w+ = |^\s+return \{ put|^\s+\[\w+\[\d\]\] = 	状態を閉じた関数や配列の中に隠さない。いまある持ち主の欄に置くか、使うたびに計算する	const next = ((n = 0) => 1)() ¦   return { put: f } ¦     [seen[0]] = [1]
+door	plan-field	js	-	this\.plan\.\w+ = |this\.plan = \{ \.\.\.|\{ plan \} = this\b	計画の答えに欄を足さない。答えはサーバーの物のまま持ち、足したい値は使うたびに計算する	this.plan.shown = 1 ¦ this.plan = { ...this.plan, shown: 1 } ¦ const { plan } = this
+door	words-in	js	-	(?:append|replaceChildren|insertAdjacentText)\([^)\n]*'[A-Z]|\.(?:title|placeholder|alt|ariaLabel) = '[A-Za-z]|showToast\(`[^`\n]*\} [a-z]{3,}`|\balt=[\"'][A-Za-z]|(?:const|let) \w+ = '[A-Z][a-z]+(?: [a-z]+)+'|<(?:b|th|td|em|li)>[A-Za-z]{3,}<|'[一-龠]'|'[^'\n]*\b(?:INO|Cinnamon|Opaline)\b	画面の文は lang.php の全言語に項目を足し、uiText(…) で出す。言語で場合分けしない。座位の名前は locusLabel(座位)	el.append('No birds') ¦ el.title = 'Delete' ¦ showToast(`${n} birds`) ¦ alt="Chart" ¦ const message = 'No birds match' ¦ <th>Name</th> ¦ n + '羽' ¦ 'INO・Cinnamon'
+door	lang-case	js	genodata.js=1	documentElement\.lang|data\(\)\.lang\b|querySelector\(['\"]html	言語で場合分けしない。文は uiText、並べ方は listed、数の単位は genodata.js の1か所（Intl）を使う	document.documentElement.lang === 'ja' ¦ GenoData.data().lang ¦ document.querySelector('html').lang
+door	dict-percent	dict	-	(?<![\w.#])(?!(?:0|100) ?%)\d+(?:\.\d+)? ?%(?![\w-])	辞書に割合の数を書かない。{…} の差し込みにし、値は genetics.php の定数から入れる（必ず・無いの意味の 100% と 0% は書いてよい）	above 12.5% is refused
+door	said-cut	js	-	uiText\((?:[^()\n]|\([^()\n]*\))*\)(?:\.trim\(\))?\.(?:split|replace(?:All)?|slice|includes|substr(?:ing)?|match|startsWith|indexOf)\(	辞書の文を切らない（言語で形が違う）。要る形の文を、辞書に項目として足す	uiText('reg_color').split('(') ¦ uiText('x', { n: f(1) }).split(' ') ¦ uiText('x').replaceAll('a', 'b')
+door	date-own	js	-	toDateString\(|replace\(/-/g|replaceAll\('-', '/'\)|split\('-'\)\.join\(	日付は localDate（genodata.js）の形で出す	d.toDateString() ¦ x.replace(/-/g, '/') ¦ x.replaceAll('-', '/') ¦ x.split('-').join('/')
+door	html-words	html	-	<input[^>]*type="submit"[^>]*value="[A-Za-z]|>[A-Z][a-z]+: ?<\?|\?> (?:is|are|loci|birds|of) |<em>[A-Z]|\? '[A-Z][a-z]+' : '[A-Z]	画面の文は lang.php の全言語に項目を足し、t(…) で出す	<input type="submit" value="Go"> ¦ <p>Total: <?= 1 ?> ¦ <?= 1 ?> is not set ¦ <em>Warning ¦ ? 'Yes' : 'No'
+door	words-short	server	-	= '[A-Z][a-z]+ [a-z]+'|\} [a-z]+ max<|\$(?!\w*(?:class|css|order|sql|fields?)\b)\w+ = '[a-z]+(?: [a-z]+){2,}'|= '[A-Z][a-z]+ [A-Z][a-z]+';|return '[a-z]+ [a-z]+(?: [a-z]+)*';|= \"[A-Z][a-z]+ \{\$	画面の文は lang.php の全言語に項目を足し、t(…) で出す。記録（error_log）と例外の文は、変数に置かずにその場で書く	$note = 'Not found' ¦ "{$n} generations max<" ¦ $m = 'no birds yet' ¦ ✓$order = 'name code sex' ¦ $note = 'Not Found'; ¦ return 'no birds'; ¦ $note = "No {$n} birds"
+door	page-known	server	-	PHP_SELF|\$GLOBALS|\$_SERVER\['(?:REQUEST_URI|SCRIPT_FILENAME)'\]|get_included_files\(|basename\(__FILE__	どのページから呼ばれたか・外の変数を、部品が読まない。引数で受ける	$_SERVER['PHP_SELF'] ¦ $GLOBALS['x'] ¦ $_SERVER['REQUEST_URI'] ¦ get_included_files() ¦ basename(__FILE__)
+door	core-look	core	-	'#[0-9a-fA-F]{6}'|index\.php|'risk-|return '[A-Z][a-z]+ [a-z]+'	正本は、画面の色・ページの名前・文を持たない。符号を返し、見た目と文は画面の側が決める	'#ffcc00' ¦ index.php?tab=x ¦ 'risk-high' ¦ return 'Too close'
+door	tab-low	js	-	(?:[!=]==? ?|case |includes\()TABS\.\w+\.id|TABS\.\w+\.id ?[!=]=|\[TABS\.	画面の番号で場合分けしない（下の段が、どの画面が開いているかで答えを変えない）。要る違いは、引数で受ける	x === TABS.planner.id ¦ x !== TABS.planner.id ¦ TABS.planner.id === x ¦ case TABS.planner.id: ¦ [TABS.planner.id].includes(x)
+door	section-order	js	-	:nth-of-type\(|querySelectorAll\([^()\n]*\)\[\d|:nth-(?:child|of-type)\(|:first-of-type|\.children\[\d	部品を、画面の並びの番号で引かない。id か、その部品のクラスで引く	querySelector('section:nth-of-type(4)') ¦ document.querySelectorAll('section')[3] ¦ querySelector('section:nth-child(4)') ¦ querySelector('.card:first-of-type') ¦ el.children[2]
+door	css-colour-more	css	style.css=1	(?:decoration|rule|stroke)[\w-]*: ?[^;{}]*\b(?:red|crimson)\b|rgba?\([^)]*%[^)]*/|fill='%23	色は :root の変数だけに書き、使う所は var(--名前) を使う	stroke: red ¦ rgb(100% 0% 0% / 50%) ¦ fill='%23f00'
+door	look-js	js	-	\.style\.(?!set|display|height|width|visibility)\w+ = '|screen\.width|scrollWidth|outerWidth|\balign=|<center>|\.style\.(?:fontSize|padding|margin)\b|\.style\[|<font\b	見た目は style.css のクラスに置き、JS はクラスを付けるだけにする。幅で変える所は @media に書く	el.style.fontSize = '1rem' ¦ screen.width < 768 ¦ el.scrollWidth ¦ window.outerWidth ¦ <hr align="left"> ¦ <center> ¦ el.style.fontSize = x ¦ el.style['margin'] = x ¦ <font size=2>
+door	server-colour	server	-	'#[0-9a-fA-F]*\d[0-9a-fA-F]*'|color: ?#|\b(?:rgba?|hsla?)\(\d|color: ?(?:red|blue|green|orange|gray|grey)\b	色は style.css の :root に置き、画面の PHP はクラスを付ける	'#cc0000' ¦ 'color:#c00' ¦ 'rgb(200, 0, 0)' ¦ ✓'#face' ¦ 'color: red'
+door	alias-part	js	-	= \[(?:BirdDB|FamilyMap|PairJudge|GenoData)\]|\{ (?:BirdDB|FamilyMap|PairJudge|GenoData) \}|\|\| BirdDB;|window\.(?:BirdDB|GenoData|PairJudge|FamilyMap)\b	部品に別の名前を付けると、誰が何を使うかを検査が読めない。BirdDB.名前 とそのまま呼ぶ	const [db] = [BirdDB] ¦ const x = { BirdDB } ¦ x || BirdDB; ¦ window.BirdDB
+door	count-judge	js	-	items\??\.length [<>]=? ?[1-9]|items\??\.length [=!]==? ?[1-9]	注意の件数で重さを決めない。いちばん重い段階はサーバーの答え（riskLevel）を読む	x.health.items.length > 1 ¦ items.length === 2
+door	group-by-hand	js	genodata.js=1	zKinds\??\.?\[|Object\.keys\([^()\n]*(?:\(\))?\.zKinds\)|in GenoData\.data\(\)\.zKinds	伴性の座位の並びを画面で作り直さない。並べて見せる文は {LINKED} の差し込み、性別との食い違いは GenoData の関数に聞く	data.zKinds[l] ¦ Object.keys(GenoData.data().zKinds) ¦ l in GenoData.data().zKinds
+door	side-sex	core	-	\['(?:sire|dam)' => '(?:male|female)'	どちらの側がどの性別かは AgapornisLoci::PARENTS（parentSide）だけが持つ。それを引く	['sire' => 'male']

@@ -1,26 +1,30 @@
 /**
- * Agapornis Geno-Forge v7.0
+ * Agapornis Geno-Forge
  * 血統書生成（Pedigree Certificate Generator）
  * 
  * 整合性原理：
- * - 座位定義・色定義は genetics.php → index.php → JavaScript定数 から取得
+ * - 座位定義・色定義は genetics.php から page_data.php が作る JavaScript 定数で受け取る
  * - このファイルはレンダリングロジックのみを担当
  * - ハードコードされた遺伝情報は一切持たない
  * - 座位ごとの遺伝子型と確度は BirdDB.view（genetics.php の BirdRecord）の答え、学術表記は PEDIGREE_DATA（GenotypeEstimator::pedigreeData()）を使うだけにする
- *   （規則表 .claude/rule-lint.tsv の ped-geno-literal が、このファイルの遺伝子型リテラルを検査する）
+ *   （scripts/ssot-literal-check が、このファイルの遺伝子型リテラルを検査する）
  */
+'use strict';
 
 const PedigreeGenerator = {
 
     // ========================================
-    // SSOT参照（index.php から注入される定数を使用）
+    // SSOT参照（page_data.php が作る定数を使用）
     // ========================================
     
+    /** 作った道具の名前と版（紙の題の下と、紙の終わり） */
+    get _MADE_BY() { return `Agapornis ${APP_NAME} v${APP_VERSION}`; },
+
     /** 遺伝子型の欄の記号の読み方。紙はこのアプリを使わない人の手にも渡る。変異の記号は、この血統書に出たものだけを書く */
-    symbolKey(genotypes, lang) {
+    _symbolKey(genotypes, lang) {
         const { symbols, wild } = PEDIGREE_DATA;
         const used = [...new Set(genotypes.flatMap(g => g.split('/')))].filter(a => symbols[a]);
-        return uiText('cert_symbol_key').replace('{wild}', wild.join(', ')) + (used.length ? ' ' + used.map(a => `${a} = ${symbols[a][lang] || symbols[a].en}`).join(', ') : '');
+        return uiText('cert_symbol_key', { wild: listed(wild) }) + (used.length ? ' ' + listed(used.map(a => `${a} = ${localName(symbols[a], lang)}`)) : '');
     },
 
     // ========================================
@@ -30,7 +34,7 @@ const PedigreeGenerator = {
     /**
      * 遺伝子型を学術形式に変換
      */
-    toAcademicFormat(locusKey, alleles) {
+    _toAcademicFormat(alleles) {
         return alleles ? PEDIGREE_DATA.academic[alleles] || alleles : NONE.unknown;
     },
 
@@ -41,15 +45,15 @@ const PedigreeGenerator = {
     /**
      * 座位ごとの遺伝子型と確度。記録と見た目の突き合わせは genetics.php の BirdRecord が行う（先に BirdDB.views で聞いておく）
      */
-    calculateLocusConfidences(bird) {
+    _calculateLocusConfidences(bird) {
         const result = {}, rows = BirdDB.knownView(bird).certificate;
         for (const locus of GenoData.loci()) {
             const [alleles, standing] = rows[locus];
             result[locus] = {
                 alleles,
-                academic: this.toAcademicFormat(locus, alleles),
+                academic: this._toAcademicFormat(alleles),
                 standing,
-                display: uiText('cert_' + standing)   // 段階の名前は genetics.php の CONFIDENCE。割合ではないので、数字は出さない
+                display: uiText('cert_' + standing)   // 段階の名前と見せ方は genetics.php の CONFIDENCE。割合ではないので、数字は出さない
             };
         }
         return result;
@@ -69,7 +73,7 @@ const PedigreeGenerator = {
         const loci = GenoData.loci();
 
         // 形質別確度を計算
-        const locusConfidences = this.calculateLocusConfidences(bird);
+        const locusConfidences = this._calculateLocusConfidences(bird);
 
         return `<!DOCTYPE html>
 <html lang="${lang}">
@@ -77,38 +81,38 @@ const PedigreeGenerator = {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${uiText('cert_title')} - ${escapeHtml(bird.name)}</title>
-    <style>${this.getStyles()}</style>
+    <style>${this._getStyles()}</style>
 </head>
 <body>
     <div class="certificate">
         <header class="cert-header">
-            <div class="logo">🦜</div>
+            <div class="logo">${APP_ICON}</div>
             <h1>${uiText('cert_title')}</h1>
-            <div class="subtitle">Agapornis ${APP_NAME} v${APP_VERSION}</div>
+            <div class="subtitle">${this._MADE_BY}</div>
         </header>
 
         <section class="bird-info">
             <h3>${uiText('cert_basic_info')}</h3>
             <div class="info-grid">
                 <div class="info-item">
-                    <span class="info-label">${uiText('cert_name')}</span>
+                    <span class="info-label">${uiText('name')}</span>
                     <span class="info-value">${escapeHtml(bird.name)}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${uiText('cert_code')}</span>
+                    <span class="info-label">${uiText('code')}</span>
                     <span class="info-value">${escapeHtml(bird.code || NONE.empty)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('sex')}</span>
-                    <span class="info-value">${bird.sex === 'male' ? uiText('cert_male') : bird.sex === 'female' ? uiText('cert_female') : uiText('unknown')}</span>
+                    <span class="info-value">${GenoData.isSexed(bird.sex) ? `${GenoData.sexMark(bird.sex)} ${uiText(bird.sex)}` : uiText('unknown')}</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">${uiText('cert_birth_date')}</span>
+                    <span class="info-label">${uiText('birth_date')}</span>
                     <span class="info-value">${escapeHtml(bird.birthDate || NONE.empty)}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('cert_phenotype')}</span>
-                    <span class="info-value">${escapeHtml(this.colourOf(bird, lang) || NONE.unknown)}</span>
+                    <span class="info-value">${escapeHtml(getPhenotypeDisplay(bird))}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('lineage')}</span>
@@ -130,22 +134,20 @@ const PedigreeGenerator = {
                 <tbody>
                     ${loci.map(locus => {
                         const lc = locusConfidences[locus];
-                        return `<tr class="${lc.standing}">
+                        return `<tr class="certainty-${PEDIGREE_DATA.certainty[lc.standing]}">
                             <td>${locusLabel(locus, lang)}</td>
                             <td class="mono">${escapeHtml(lc.academic)}</td>
-                            <td class="confidence ${lc.standing}">${lc.display}</td>
+                            <td class="confidence">${lc.display}</td>
                         </tr>`;
                     }).join('')}
                 </tbody>
             </table>
-            <p class="symbol-key">${escapeHtml(this.symbolKey(loci.map(l => locusConfidences[l].academic), lang))}</p>
+            <p class="symbol-key">${escapeHtml(this._symbolKey(loci.map(l => locusConfidences[l].academic), lang))}</p>
         </section>
 
         <section class="pedigree-section">
-            <h3>${uiText('cert_pedigree_chart')} (${columns.length}${uiText('cert_generation_unit')})</h3>
-            <div class="pedigree-tree">
-                ${this.renderPedigreeTree(columns, lang)}
-            </div>
+            <h3>${withNote(uiText('cert_pedigree_chart'), uiText('n_generations', { n: columns.length }))}</h3>
+            ${this._renderPedigreeTree(columns)}
         </section>
 
         <section class="notes-section">
@@ -155,8 +157,8 @@ const PedigreeGenerator = {
 
         <footer class="cert-footer">
             <div class="footer-grid">
-                <div>${uiText('cert_issue_date')}: ${issueDate}</div>
-                <div>${uiText('cert_generator')}: Agapornis ${APP_NAME} v${APP_VERSION}</div>
+                <div>${labelled(uiText('cert_issue_date'), issueDate)}</div>
+                <div>${labelled(uiText('cert_generator'), this._MADE_BY)}</div>
             </div>
             <div class="disclaimer">${uiText('cert_disclaimer')}</div>
         </footer>
@@ -165,33 +167,27 @@ const PedigreeGenerator = {
 </html>`;
     },
 
-    /** 羽色の名前。色のキーがあれば、いまの言語の名前。無ければ遺伝子型から作った名前か、記録に書かれた独自の名前 */
-    colourOf(bird, lang) {
-        return (bird.observed?.baseColor ? keyToLabel(bird.observed.baseColor) : BirdDB.phenotypeLabel(bird)) || '';
-    },
-
-    /** 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる。呼び名（GENERATION_NAMES）のある世代まで */
+    /** 世代ごとの列。1列目が本鳥で、次の列は前の列の父・母を順に並べる */
     _columns(tree, generations) {
-        const columns = [[tree]];
-        while (columns.length < Math.min(generations, GENERATION_NAMES.length)) columns.push(columns[columns.length - 1].flatMap(n => [n?.sire, n?.dam]));
+        const columns = [[{ node: tree }]];
+        while (columns.length < generations) columns.push(columns[columns.length - 1].flatMap(({ node }) => GenoData.parents().map(side => ({ side, node: node?.[side] }))));
         return columns;
     },
 
     /** 血統図 */
-    renderPedigreeTree(columns, lang) {
-        if (!columns[0][0]) return `<div class="no-data">${uiText('cert_no_ancestors')}</div>`;
+    _renderPedigreeTree(columns) {
+
 
         // 性別は枠の色だけでなく ♂♀ でも出す（白黒の印刷では色が同じ灰色になる）。祖先の性別は、父・母の位置で決まる
-        const renderNode = (node, at, generation) => {
-            const sex = generation ? GenoData.sexes()[at % 2] : (node?.bird || node)?.sex, mark = GenoData.isSexed(sex) ? GenoData.sexMark(sex) + ' ' : '';
-            if (!node || node.blank) return `<div class="pedigree-node empty">${mark}-</div>`;
+        const renderNode = ({ node, side }) => {
+            const sex = side ? GenoData.sexAt(side) : (node?.bird || node)?.sex, mark = GenoData.isSexed(sex) ? GenoData.sexMark(sex) + ' ' : '';
+            if (!node || node.blank) return `<div class="pedigree-node empty">${mark}${NONE.empty}</div>`;
             const data = node.bird || node;
             const name = data.name || uiText('unknown');
             const code = data.code || '';
-            const pheno = this.colourOf(data, lang) || (data.unregistered ? uiText('cert_removed') : uiText('cert_no_colour'));   // 空白のままにしない
-            const sexClass = GenoData.isSexed(data.sex) ? data.sex : '';   // 記録の文字を、そのまま HTML に入れない
+            const pheno = BirdDB.phenotypeLabel(data) || (data.unregistered ? uiText('cert_removed') : uiText('cert_no_colour'));   // 空白のままにしない
             
-            return `<div class="pedigree-node ${sexClass}">
+            return `<div class="pedigree-node ${GenoData.isSexed(sex) ? sex : ''}">
                 <div class="node-name">${mark}${escapeHtml(name)}</div>
                 <div class="node-code">${escapeHtml(code)}</div>
                 <div class="node-pheno">${escapeHtml(pheno)}</div>
@@ -201,7 +197,7 @@ const PedigreeGenerator = {
         return `<div class="pedigree-tree">${columns.map((nodes, i) => `
             <div class="gen-col gen-${i}">
                 <div class="gen-label">${uiText(GENERATION_NAMES[i])}</div>
-                <div class="gen-nodes">${nodes.map((n, at) => renderNode(n, at, i)).join('')}</div>
+                <div class="gen-nodes">${nodes.map(renderNode).join('')}</div>
             </div>`).join('')}
         </div>`;
     },
@@ -210,7 +206,7 @@ const PedigreeGenerator = {
     // ラベル・スタイル
     // ========================================
 
-    getStyles() {
+    _getStyles() {
         return `
 :root { --blue: #f0f4f8; --blue2: #1a202c; --white: #ffffff; --blue3: #2c5282; --black-10: rgba(0, 0, 0, 0.1); --blue4: #e2e8f0; --blue5: #4a5568; --blue6: #f7fafc; --green: #f0fff4; --yellow: #fffff0; --red: #fff5f5; --green2: #276749; --orange: #975a16; --red2: #c53030; --blue7: #cbd5e0; --blue8: #3182ce; --blue9: #ebf8ff; --pink: #d53f8c; --red3: #fff5f7; --black: #000000; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -230,13 +226,13 @@ section h3 { font-size: 14px; color: var(--blue3); border-bottom: 1px solid var(
 .genotype-table th, .genotype-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--blue4); }
 .genotype-table th { background: var(--blue6); font-weight: 600; color: var(--blue5); }
 .genotype-table .mono { font-family: 'Monaco', 'Consolas', monospace; font-size: 12px; }
-.genotype-table tr.confirmed { background: var(--green); }
-.genotype-table tr.estimated { background: var(--yellow); }
-.genotype-table tr.unknown { background: var(--red); }
+.genotype-table .certainty-strong { background: var(--green); }
+.genotype-table .certainty-partial { background: var(--yellow); }
+.genotype-table .certainty-none { background: var(--red); }
 .symbol-key { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--blue5); }
 .confidence { color: var(--orange); }
-.confidence.sure { color: var(--green2); font-weight: 600; }
-.confidence.unknown { color: var(--red2); }
+.certainty-strong .confidence { color: var(--green2); font-weight: 600; }
+.certainty-none .confidence { color: var(--red2); }
 .pedigree-tree { display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; }
 .gen-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 100px; }
 .gen-label { font-size: 10px; color: var(--blue5); text-align: center; margin-bottom: 4px; font-weight: 600; }
@@ -253,7 +249,6 @@ section h3 { font-size: 14px; color: var(--blue3); border-bottom: 1px solid var(
 .cert-footer { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--blue4); text-align: center; }
 .footer-grid { display: flex; justify-content: space-between; font-size: 12px; color: var(--blue5); margin-bottom: 8px; }
 .disclaimer { font-size: 10px; color: var(--blue5); font-style: italic; }
-.no-data { text-align: center; color: var(--blue5); padding: 20px; }
 @media screen and (max-width: 340px) {
   body .cert-header h1 { font-size: 14px; overflow-wrap: anywhere; }   /* 長い題（ドイツ語）も1語のまま入る大きさ */
   .genotype-table td, .genotype-table th { overflow-wrap: anywhere; }
@@ -263,7 +258,6 @@ section h3 { font-size: 14px; color: var(--blue3); border-bottom: 1px solid var(
   .certificate { padding: 14px 10px; border-width: 2px; }
   .cert-header h1 { font-size: 18px; }
   .info-grid { grid-template-columns: repeat(2, 1fr); }
-  .info-value { overflow-wrap: anywhere; }
   .genotype-table { font-size: 12px; }
   .genotype-table th, .genotype-table td { padding: 6px; }
   .genotype-table th:first-child, .genotype-table td:first-child { word-break: keep-all; }

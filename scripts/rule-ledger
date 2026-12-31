@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 規則の台帳: 規則を書いた文書（CLAUDE.md・Skill の本文・docs/ssot.md）の節を1つ残らず台帳 .claude/rule-ledger.tsv に載せ、
+# 規則の台帳: 規則を書いた文書（下の files の行）の節を1つ残らず台帳 .claude/rule-ledger.tsv に載せ、
 # 節ごとに「守り方」を宣言させる。どの文が規則かは機械で判定できないので、判定できる単位（節）で結ぶ。
 #   守り方は3種類だけ:  check:<検査>[,<検査>…]  … その節の規則を確かめる検査（scripts/ の名前か、規則表の規則の id。実在を照合する）
 #                       judgment:<理由>          … 機械では確かめない（レビューと人の判断が受け持つ）。件数と節の名前を毎回表示する
@@ -16,8 +16,9 @@ import glob, hashlib, os, re, subprocess, sys
 root = sys.argv[1]; os.chdir(root)
 accept = '--accept' in sys.argv[2:]
 table = '.claude/rule-ledger.tsv'
-files = ['CLAUDE.md'] + sorted(glob.glob('.claude/skills/*/SKILL.md')) + ['docs/ssot.md']
-RULE_WORDS = re.compile(r'せよ|するな|してはならない|使うな|書くな|置け|従え|足せ|必ず|\b(must|never|always|do not|keep)\b', re.I)
+files = ['CLAUDE.md'] + sorted(glob.glob('.claude/skills/*/SKILL.md')) + ['docs/core-contract.md', 'docs/llm-software-design-constitution.md', 'docs/ssot.md']
+# 命令の形で終わる文（語を並べると、新しい動詞を知らないまま通す）と、決まりの言い方
+RULE_WORDS = re.compile(r'(?:[えけせてねべれげぜ]|(?<!た)め|よ|[うくすつぬむるぐぶ]な)(?<!だけ)(?<!これ)(?<!それ)(?<!どれ)(?=。|（|\n|$)|してはならない|必ず|だけに|だけである|てよい|てもよい|\b(must|never|always|do not|keep)\b', re.I)
 
 def sections(path):
     """[(見出し, 本文)]。見出しは ## の行。最初の ## より前は (冒頭)"""
@@ -39,7 +40,7 @@ for f in files:
 if not real:
     print('NG   rule-ledger: 節を1つも読めない（照合が空振りしている）'); sys.exit(1)
 
-rules = {l.split('\t')[0] for l in open('.claude/rule-lint.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')}
+rules = set(subprocess.run(['bash', 'scripts/rule-lint', '--ids'], capture_output=True, text=True).stdout.split())
 ng, rows, lines = [], {}, []
 if os.path.isfile(table): lines = open(table, encoding='utf-8').read().split('\n')
 for i, line in enumerate(lines, 1):

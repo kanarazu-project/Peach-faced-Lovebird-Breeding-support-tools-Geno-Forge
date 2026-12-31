@@ -1,12 +1,23 @@
 <?php
 /**
  * アプリの名前と版（正本）。画面の題名・血統書・アプリ内 README は、ここから引く。README.md の題名との一致は scripts/doc-check が確かめる。
- * 保存先の名前（birds.js・app.js・family.js の genoforge_…）は、公開後に変えると、保存済みの記録が読めなくなる。公開先の URL（/gene-forge/）はサーバーの場所
- * 登録データの版（birds.js の BirdDB.VERSION）は別: 記録の形を変えたときだけ上げる（上げると、保存済みの記録の移行が走る）
+ * 保存先の名前（genodata.js の SAVED）は、公開後に変えると、保存済みの記録が読めなくなる。公開先の URL（/gene-forge/）はサーバーの場所
  */
 const APP_NAME = 'Geno-Forge';
 const APP_VERSION = '8.0';
-/** 1回の計算の上限（秒。PHP の標準と同じ）。サーバーは serverSetup がここで打ち切り、画面（genodata.js の askServer）は、その答えが届くまで待つ */
+/** 動く PHP のいちばん古い版（README.md との一致は scripts/doc-check） */
+const PHP_MIN = '7.4';
+/** 置いてあるリポジトリ。画面のリンクと、アプリ内 README の導入の手順が引く（README.md との一致は scripts/doc-check） */
+const REPO_URL = 'https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge';
+/** 使ってよい条件。アプリ内 README が引く（README.md・各ファイルの頭との一致は scripts/doc-check） */
+const LICENSE = 'CC BY-NC-SA 4.0';
+const LICENSE_NAME = 'Creative Commons Attribution-NonCommercial-ShareAlike 4.0';
+/** 手元で動かすときの番地（README の命令と、開く案内） */
+const LOCAL_HOST = 'localhost:8000';
+/** 題名とタブの印（絵文字1つ） */
+const APP_ICON = '🦜';
+function iconTag(): string { return '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>' . APP_ICON . '</text></svg>">'; }
+/** 1回の計算の上限（秒。PHP の標準と同じ）。サーバーは serverSetup がここで打ち切り、画面は、その答えが届くまで待つ */
 const CALC_SECONDS = 30;
 
 /**
@@ -20,8 +31,20 @@ function serverSetup(): void {
     if (function_exists('header_remove')) header_remove('X-Powered-By');
 }
 
-/** 計算と記録の読み書きをする部品の中身の印。更新の前に開いた画面が、新しい部品と食い違ったまま動き続けないように見比べる（genodata.js の askServer と infer.php、birds.js の lockReason） */
+/** 計算と記録の読み書きをする部品の中身の印。更新の前に開いた画面が、新しい部品と食い違ったまま動き続けないように見比べる */
 function appBuild(): string {
-    $files = array_merge(glob(__DIR__ . '/*.js') ?: [], [__DIR__ . '/genetics.php', __DIR__ . '/infer.php', __DIR__ . '/index.php']);
+    // 自分だけで完結したページは数えない（更新しても、開いてある画面とは食い違わない）
+    $files = array_merge(glob(__DIR__ . '/*.js') ?: [], array_filter(glob(__DIR__ . '/*.php') ?: [], fn($f) => !in_array(basename($f), ['readme.php', 'readme_lang.php', 'debug_test.php'], true)));
     return substr(md5(implode('', array_map('md5_file', $files))), 0, 12);
+}
+/** 更新の前に開いた画面からの依頼か。そうなら、答えずに読み込み直しを頼む（古い画面が新しい答えを読み違えない・画面と CSV で違う版の計算を出さない）。番号は 409、理由の符号は page_outdated */
+function pageOutdated(): bool {
+    $page = $_SERVER['HTTP_X_APP_BUILD'] ?? '';
+    if ($page === '' || $page === appBuild()) return false;
+    http_response_code(409);
+    return true;
+}
+/** 時間かメモリの上限で打ち切られ、まだ何も答えていないか（register_shutdown_function の中で聞く） */
+function cutByLimit(): bool {
+    return preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') && !headers_sent();
 }

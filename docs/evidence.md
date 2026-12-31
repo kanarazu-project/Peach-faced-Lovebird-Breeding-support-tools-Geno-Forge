@@ -28,8 +28,8 @@
 | 遺伝子型（ino 座位） | 見た目の形 | バイオレットの見分け（AGASSCOM の記述） | 水準 | このシミュレータの扱い |
 |---|---|---|---|---|
 | `inoino` / `inoW`（INO） | ino | 見えない（"non-visual violets"） | C | 遺伝子型は保持。色の署名・色名では別の色（「バイオレットルチノー」）のまま。逆推定では、INO の個体からバイオレットの有無を結論しない |
-| `pldpld` / `pldW`（パリッド） | pallid | 見える（"violet ramped dull yellow bird"） | C | 遺伝子型は保持。パーブルー系では名前に出る。逆推定はパーブルー系だけ結論を出す |
-| `pldino`（パリッドイノ、オスだけ） | 中間の色 Pallidino。パリッドよりはっきり淡く、風切はずっと淡い（Lovebirds Compendium pp.397–399、水準 B）。AGASSCOM の同じ頁の Example 13 は `ZiaZi` を "100% pallid (par-ino)" と書いていて合わないが、利用者の判断で Compendium に従う（2026-12-05） | バイオレットとの組の記述なし | B / D | 独自の見た目（`ALLELE_DOMINANCE` を空にした）。定義色は無く、名前は Pallidino、国際名は pallidino |
+| `pldpld` / `pldW`（パリッド） | pallid | 見える（"violet ramped dull yellow bird"） | C | 遺伝子型は保持。パーブルー系では名前に出る。逆推定が結論を出す範囲は、核契約 C7（`docs/core-contract.md`） |
+| `pldino`（パリッドイノ、オスだけ） | 中間の色 Pallidino。パリッドよりはっきり淡く、風切はずっと淡い（Lovebirds Compendium pp.397–399、水準 B）。AGASSCOM の同じ頁の Example 13 は `ZiaZi` を "100% pallid (par-ino)" と書いていて合わないが、利用者の判断で Compendium に従う（2026-12-05） | バイオレットとの組の記述なし | B / D | 独自の見た目（`ALLELE_DOMINANCE` を空にした）。定義色は無く、名前は Pallidino |
 
 - 採否: **「INO がバイオレットを隠す」を、色の署名（`AgapornisLoci::hiddenByIno()`）には入れない。** 理由: 水準 C で、原データも原典も未確認。入れると「バイオレットルチノー」と「ルチノー」が同じ色キーになり、後で覆ったときに記録の色キーが変わる。
   いまの実装は AGASSCOM の記述と矛盾しない: 遺伝子型は消えず（交配計算は全座位を運ぶ）、INO の個体の逆推定はバイオレットについて何も結論しない（`GenotypeEstimator::estimate`・`FamilyEstimatorV3::observation`）。
@@ -57,8 +57,8 @@
   - p.267: "What is possible are crossing-overs (cinnamon-ino, opaline-ino, opaline-pallid, opaline-cinnamon, cinnamon-pallid). These are clearly recognizable and should not pose a problem."
   - p.267（羽の構造の変異: dark factor・violet・slaty・crested）: "These can be combined. Combinations of these mutations with eumelanin or psittacine mutations are also possible."
 - 証拠水準: **B**（以前は D）。ただし書かれているのは「ユーメラニン変異どうしの組み合わせは、ほとんど見分けられない」という**一般の記述**で、INO + ダイリュートなど個別の組の見た目（ルチノーと同じに見えるのか）は書かれていない。
-- 採否: **同じ色にまとめない。逆推定で結論を出さない。現行のまま。** 理由: 「見分けられない」は「どの変異が入っているか分からない」という意味で、「ルチノーと同じ色」とは書いていない。現行の逆推定（INO の個体では ino・parblue 以外を結論しない）は、この記述と矛盾しない。
-- 実装（2026-12-04、利用者の承認を得て変更）: ユーメラニン変異の座位を `AgapornisLoci::EUMELANIN_LOCI` に置き、2つ以上を表現する色（例外: シナモンと ino 座位の組）では、逆推定がそれらの座位を確定しない（`eumelaninCombination`。GenotypeEstimator は確信度 0 と注意書き、FamilyEstimatorV3 は観察に使わない、交配計算は前提 `eumelanin_combination` を表示）。色の定義 314 色のうち 36 色が該当する。色名・色キー・遺伝子型は変えていない。debug_test.php Test 22-33。
+- 採否（隠れる座位については 2d 節で置き換えた。2026-12-07）: **同じ色にまとめない。逆推定で結論を出さない。** 理由: 「見分けられない」は「どの変異が入っているか分からない」という意味で、「ルチノーと同じ色」とは書いていない。現行の逆推定（INO の個体では ino・parblue 以外を結論しない）は、この記述と矛盾しない。
+- 実装（2026-12-04、利用者の承認を得て変更）: ユーメラニン変異の座位を `AgapornisLoci::EUMELANIN_LOCI` に置き、2つ以上を表現する色（例外: シナモンと ino 座位の組）では、逆推定がそれらの座位を確定しない（`eumelaninCombination`。GenotypeEstimator は確度 unknown と注意書き、FamilyEstimatorV3 は観察に使わない、交配計算は前提 `eumelanin_combination` を表示）。色の定義 314 色のうち 36 色が該当する。色名・色キー・遺伝子型は変えていない。debug_test.php Test 22-33。
 - 限界: 出典の記述は組み合わせ一般についてで、ドミナントパイド × シナモンなど個別の組が実際に見分けられないかを確かめた観察ではない。
 
 ## 2b. INO × ダーク因子
@@ -89,11 +89,11 @@
     バイオレットを持つ個体は「ただのグリーン」には見えない（推論。出典が「ただのグリーンは vv」と直接書いているわけではない）。
     以前は読まなかったため、親には「バイオレット1因子はダークグリーンに見える」を使い、子には「グリーンの子がバイオレット1因子でもよい」を使う食い違いがあり、
     ダークグリーンに見える父 × グリーンの母にグリーンの子が 8 羽いると、父を dd・Vv 99.6%（確定）としていた。
-    ダークグリーンに見える色は2通りのまま。オリーブ（ダーク2因子）・濃さ欄でダークを申告したグリーン・INO は、紛れる相手が出典に無いので結論しない（**未確認**）。
+    ダークグリーンに見える色は2通りのまま（ダーク1因子と申告してあれば、紛れる相手のダークは dd なので1通りに決まる）。オリーブ（ダーク2因子）・色名のダークと違う濃さを申告したグリーン系・INO は、紛れる相手が出典に無いので結論しない（**未確認**）。
     debug_test.php Test 22-11b、scripts/ref-check の PLAIN_GREEN_VIOLET。
   - **現行と合わない点（実装は変えていない。判断待ち）**:
     1. （解決、2026-12-04）見た目が「ダークグリーン」の個体は、逆推定で `Dd` か `dd` のどちらかとして扱う（`darkGenotypesOfPhenotype`。濃さ欄で明示したときは確定）。以前は `Dd` と確定で読んでいた。debug_test.php Test 22-32。
-    2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（`INTL_NAME_PARTS`。国際名を作る処理は、画面のどこにも出ないので 2026-12-29 に消した）。以前は1因子を "violet" と書いていた。
+    2. （解決、2026-12-04）国際名: 1因子を "SF violet"、2因子を "DF violet" と書く（国際名を作る処理は、画面のどこにも出ないので 2026-12-29 に消した）。以前は1因子を "violet" と書いていた。
     3. 色の定義の「バイオレットアクア」（`Vv`・`dd`）は、出典の呼び方では "SF violet aqua"。出典が "violet factored aqua" と呼ぶのはダーク1因子を持つ個体。
     4. （解決、2026-12-07）交配計算で「ダークグリーン」に見える個体を `Dd`・`vv` の1通りとして計算していた（取り決め）。いまは「`Dd`・`vv`」と
        「`dd`・`Vv`」（`AgapornisLoci::violetLookalike`）の2通りを同じ重みで平均し、前提 `dark_or_violet` を出す。同じ重みは取り決め
@@ -107,7 +107,7 @@
        エッジドのグリーン系バイオレットは区分表に無いので null。2因子はブルー系と同じく ALBS 区分が未確認（null）。
        バイオレットの名前を選ぶのは利用者の申告として扱い、平均しない。
     6. （解決、2026-12-07、利用者の指示）p.555 "DF violet green looks like a D green with one violet factor": 色名「バイオレットダークグリーン」（`Dd`・`Vv`）を、
-       `dd`・`VV` と同じ重みで平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確信度 50）にした。
+       `dd`・`VV` と同じ重みで平均する（`AgapornisLoci::VIOLET_LOOKALIKES`）。見た目からの推定もダーク・バイオレットを2通り（確度 narrowed）にした。
        debug_test.php Test 22-32・22-39、scripts/ref-check 14 節（REF_LOOKALIKES）。
 
 ## 2d. SL ino の個体で、ほかの変異が見た目に出るか（2026-12-07、頁の画像で確認）
@@ -138,7 +138,7 @@
 - 実装（2026-12-07、利用者の指示で変更）: `AgapornisLoci::hiddenByIno()` を上の表の「出ない」7座位にした（推論の5つも利用者の判断で入れた）。
   見た目の読み（`AgapornisLoci::observedLocus`。見た目からの推定と家系推定が使う）は、INO の個体でこの7座位だけを読まない。独立検算 `REF_HIDDEN_BY_INO` も同じ。
 - 変更前の突き合わせ（記録）:
-  1. 見た目からの推定（`GenotypeEstimator::estimate`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確信度 0）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
+  1. 見た目からの推定（`GenotypeEstimator::estimate`）は、INO の個体で ino・parblue・dark 以外の、出ていない座位をすべて「決められない（確度 unknown）」にしている。出典では、オパーリン・シナモン・ペールヘッド・オレンジフェイスは INO でも見える。独立検算 15 節の「本番が慎重すぎる」数（オパーリン 25・シナモン 24・ペールヘッド 48）はこれにあたる。
   2. ドミナントパイドは INO では見えない（p.620）。推定の「決められない」は出典と合う。独立検算（`REF_HIDDEN_BY_INO = ['dark']`）はこれを入れておらず、15 節の「本番が慎重すぎる」ドミナントパイド 48 件は、独立検算の側の誤り。
      交配結果の色のまとめ方（本番は当時 `['dark']` だけ、独立検算の 3・10 節）も、INO の個体のドミナントパイドを別の見た目として数えている。
   3. 色の定義で INO と組む変異は、シナモン・オパーリン・オレンジフェイス（各4色）だけ。どれも出典が「見える」とする変異で、合っている。ペールヘッドの INO（p.391 の SF / DF pale headed SL ino green）は色の定義に無い。
@@ -206,14 +206,14 @@ Lovebirds Compendium の PDF（769 頁、画像のみ）は利用者から提供
 
 - 判断: **出典に従う。** 3つの文献値（3%・30%・33%）をそのまま使い、配偶子の型はその3つから決める（二重組換え 0%）。独立モデル（cin–op 31.2%）は採らない。
 - 理由: 出典の2座位の表（opaline–cinnamon 16.75% / 8.25%、p.441。opaline–SL ino 17.5% / 7.5%、pp.229–230・429–430。cinnamon–SL ino 0.75%、p.444）をすべて再現するのはこの型だけ。
-- 残る不確かさ: 二重組換え 0% は直接の実測ではない。3座位すべてヘテロのオスが入る計算では、前提 `z_double_crossover` を表示する。
+- 残る不確かさ: 二重組換え 0% は直接の実測ではない。3座位すべてヘテロのオスが入る計算では、前提 `double_crossover` を表示する。
 
 ## 7. 不完全浸透（non-penetrance）: 優性の変異が見た目に出ない個体
 
 - 出典: Van den Abeele, D. (2026). *Principles of Avian Genetics for Aviculture*（無料の eBook、https://genetics.ogvzw.org/ebookaviangenetics ）、"Non-penetrance" の節（ビューアの 55 頁目）。2026-12-06 に OCR で読んだ（頁の画像では未照合）。Compendium（2016）の OCR には penetrance の語が見当たらない。
 - 原文: "an individual may carry a dominant gene for a certain feather pattern, yet some birds with that gene do not develop the pattern. In those cases, the gene is considered 'non-penetrant.'" / "I had a case where two green birds were paired and several of the offspring were dominant pied. … Test mating revealed that the male was SF dominant pied, but the mutation was not visually expressed."
 - 証拠水準: **C**（専門家の記述。著者自身の 1 例で、頻度・個体数・種は書かれていない）。
-- 実装との関係: Geno-Forge は、優性・不完全優性の変異（ドミナントパイド・ダーク・バイオレット・ペールヘッド）が色に出ていない個体を「持っていない」と確定する（`GenotypeEstimator` の確信度 100、`FamilyEstimatorV3` の観察、交配計算の `no_hidden_splits` の前提）。不完全浸透の個体では、この前提が破れる。
+- 実装との関係: Geno-Forge は、優性・不完全優性の変異（ドミナントパイド・ダーク・バイオレット・ペールヘッド）が色に出ていない個体を「持っていない」と確定する（段階は `AgapornisLoci::CONFIDENCE`、例外は `mayNotShow`。`FamilyEstimatorV3` の観察、交配計算の `no_hidden_splits` の前提）。不完全浸透の個体では、この前提が破れる。
 - 採否: **確信度・事後確率は現行のまま。家系図が矛盾したときの注記にだけ使う（2026-12-06、利用者の指示）。** `AgapornisLoci::NON_PENETRANCE_REPORTED = ['pied_dom']`。 理由: 頻度の資料が無く、数字を入れると根拠のない確率を作ることになる。1 例はドミナントパイドで、ほかの優性の変異に当てはまるかは書かれていない。
 - 実務上の現れ方: 両親がどちらもドミナントパイドに見えないのにドミナントパイドの子が出ると、家系推定はその座位を「矛盾」と報告する。記録の誤りのほかに、不完全浸透の親がありうる。
 - 確定に要るもの: 不完全浸透の頻度の観察（何羽中何羽）、または著者への照会。

@@ -25,6 +25,6 @@ Report only evidence-backed findings. When evidence is insufficient, mark the it
 
 ## Project checks (Geno-Forge)
 - Every genetic fact or rule touched by the diff lives in `genetics.php` (see `docs/ssot.md`).
-- JS reads injected constants (`LOCI_MASTER`, `COLOR_MASTER`, `RECOMBINATION_RATES`, `PEDIGREE_DATA`, …) and holds no copy of a genetic rule.
-- A behaviour change has a regression test in `debug_test.php` that fails on the previous code.
-- User-visible changes update README.md, genetics_summary.txt and the in-app README (11 languages).
+- JS reads the injected constants (`pageConstants()` in `page_data.php`; the list is in `docs/ssot.md`) and holds no copy of a genetic rule.
+- A behaviour change has a regression test (placed as step 5 of the genetics-change Skill says) that fails on the previous code.
+- User-visible changes update README.md, genetics_summary.txt and the in-app README (every language).

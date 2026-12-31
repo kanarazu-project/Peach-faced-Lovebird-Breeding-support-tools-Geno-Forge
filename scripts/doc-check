@@ -1,34 +1,6 @@
 #!/usr/bin/env bash
 # README の数字がコードと一致しているかを検査する。1件でも食い違えば NG・終了コード 1。
-#   1. ファイル一覧の行数（| file | 行数 |）が wc -l と一致する
-#   2. 色の数（「Supports 14 loci with N」「Phenotype Definitions | N (K with an ALBS show class, A AOC)」
-#      「COLOURS (N colours)」）が COLOURS と albsClass() に一致する。座位の数も LOCI に一致する
-#   3. 「Total Tests | T (PHP p + JS j)」の p が debug_test.php の PHP テスト数、T が p + j に一致する
-#   5. アプリ内 README の辞書（readme_lang.php）は、英語版が正本。全言語が英語版と同じ項目を持ち（欠け・余りなし）、
-#      値が空でなく、HTML タグの並びが英語版と同じ。readme.php が rt() で引く項目と英語版の項目が一致する
-#   6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）も英語版が正本。源ごと・統合後のどちらでも全言語が英語版と
-#      同じ項目を持ち、値が空でなく、差し込み記号 {…} と HTML タグが英語版と同じ。コードが引く項目と、計算が返す符号の項目が
-#      英語版にある。言語の切り替えは辞書の全言語を扱う
-#   7. 説明文の数字（組換え率・上限・件数）は手書きせず、genetics.php の GeneticsCalculator::textFacts から差し込む。使われていない項目を辞書に残さない
-#   8. 商用利用の扱いが「要相談」で統一されている（「禁止」と書いたファイルが無い）
-#   9. リポジトリの名前: README.md・readme.php・readme_lang.php・index.php の github.com/kanarazu-project/〈名前〉と、クローンの直後の
-#      cd 〈名前〉が、git の origin のリポジトリ名と同じ。YOUR_USERNAME のような書き換え前提の名前を書かない（origin が無い写しでは省く）
-#  10. アプリ内 README（readme.php）のファイル一覧: 手で書いた行数（「N lines」）が無く、一覧のファイルが追跡中の最上位の
-#      *.php / *.js / *.css とちょうど同じ（行数は readme.php が表示のたびに数える）
-#  11. 仕様の記述: AOC の色数（README と genetics_summary.txt のすべての箇所）、「dark–parblue linkage (N%)」の組換え率、
-#      「`pldino` is named X」の名前（resolveColor）、INO が隠す座位の数（「seven」と hiddenByIno）が本番と同じ
-#  12. ファイル一覧の見出し「File List (N files, M lines)」が表の行数と行数の和、genetics_summary.txt の遺伝様式の分類（AR・AD・AID）が LOCI の type、
-#      INO の色の数・ペールヘッドの色の数・ミューテーションテストの誤りの数が本番と同じ
-#  13. 検証入口の一覧: CLAUDE.md の「検証入口は `bash scripts/agent-check`（…）」の括弧内の検査名と、README の「It runs …」の段落の
-#      `scripts/〈名前〉` が、scripts/agent-check が呼ぶ検査（引数つき）とちょうど同じ
-#  14. 訂正の記録（docs/harness-corrections.md）の各行が 5 列・日付の形・昇格先が空でない
-#  15. 生成物 docs/compendium-errata.en.md が、scripts/errata-en でソースから作り直した結果と一致する
-#  16. docs/ssot.md に書いた mutation-test の誤りの数が、本番と同じ（README の数は 2 で確かめる）
-#  17. アプリの名前と版: version.php の APP_NAME・APP_VERSION と README.md の題名が同じ。画面・血統書・アプリ内 README に名前と版の数字を直に書かず、style.css の番号を固定しない
-#  18. 公開の手順（README「Publishing on a web server」）: 置くファイルの一覧が、追跡中の最上位の *.php / *.js / *.css（試験を除く）と同じ。
-#      開発用のフォルダを、Apache と Nginx の例の両方が遮る。「up to 30 seconds」が infer.php の上限と、書いたクラスの数が genetics.php と同じ
-#  19. 危険を伝える言葉（risk_*・lineage_exceeded_detail）の全言語の訳は、読んで確かめた版の指紋（.claude/warning-words.tsv）と同じ。訳を直したら、読み直して指紋を直す
-#   4. 「Codebase Size | ~N lines」が、追跡中の *.php / *.js / *.css の総行数を千の位で丸めた値に一致する
+# 何を照合するかは、下の番号つきの注釈に書く（ここに一覧の写しを置かない）
 # --fix: 機械的に決まる数字（ファイル一覧の行数・見出しのファイル数と行数の和・Codebase Size・Total Tests の PHP テスト数）を
 #        README.md に書き直してから検査する（自己修復。文章で書いた数字・辞書・仕様の記述は直さない＝人が直す）。pre-commit が使う
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
@@ -46,10 +18,15 @@ count_php_tests() {
   [ -n "$kept" ] && { echo "$n" > "$kept.$$" && mv "$kept.$$" "$kept"; }
   echo "$n"
 }
+# README の計画の世代数の表: 例の色（AgapornisLoci::GENERATION_EXAMPLES）の計画から作る。--fix が書き、検査が照合する
+generations="$(php -r '$_GET = ["lang" => "en"]; require "page_data.php"; foreach (PageData::generationExamples() as $n => $keys) echo "| ", implode(", ", array_map(fn($k) => AgapornisLoci::displayName(AgapornisLoci::colours()[$k], "en"), $keys)), " | $n |\n";')" && [ -n "$generations" ] || { echo "NG   doc-check: README の計画の世代数の表を作れない（PageData::generationExamples）。直し方: この行が呼ぶ名前を、いまの名前に直す"; exit 1; }
+# README の機能の一覧: 画面の一覧（PageData::TABS）と英語の辞書から作る。--fix が書き、検査が照合する
+features="$(php -r '$_GET = ["lang" => "en"]; require "page_data.php"; foreach (array_keys(PageData::TABS) as $tab) foreach (["tab_$tab", "tab_{$tab}_func"] as $i => $key) echo $i ? "** — " : "- **", ($text = t($key)) === $key ? exit(1) : $text, $i ? "\n" : "";')" || { echo "NG   doc-check: README の機能の一覧に使う辞書の項目（tab_〈タブ〉・tab_〈タブ〉_func）が無い。lang.php に足す"; exit 1; }
 php_tests="$(count_php_tests)"
 if [ "${1:-}" = "--fix" ]; then
-  PHP_TESTS="$php_tests" python3 -I - <<'PY' || exit 1
-import os, re, subprocess
+  PHP_TESTS="$php_tests" FEATURES="$features" GENERATIONS="$generations" python3 -I - <<'PY' || exit 1
+import json, os, re, subprocess, sys
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
 s = open('README.md', encoding='utf-8').read(); orig = s
 count = lambda f: sum(1 for _ in open(f, encoding='utf-8'))
 fmt = lambda n: f'{n:,}'
@@ -58,7 +35,7 @@ rows = [f for f in rows if os.path.isfile(f)]
 for f in rows:
     s = re.sub(r'^(\| ' + re.escape(f) + r' \| )[\d,]+( \|)', lambda m: m.group(1) + fmt(count(f)) + m.group(2), s, flags=re.M)
 s = re.sub(r'File List \(\d+ files, [\d,]+ lines\)', f'File List ({len(rows)} files, {fmt(sum(count(f) for f in rows))} lines)', s)
-total = sum(count(f) for f in subprocess.run(['git', 'ls-files', '*.php', '*.js', '*.css'], capture_output=True, text=True).stdout.split())
+total = shared.code_lines()
 s = re.sub(r'Codebase Size \| ~[\d,]+ lines', f'Codebase Size | ~{fmt(int(total / 1000 + 0.5) * 1000)} lines', s)
 p = int(os.environ['PHP_TESTS'])
 # テストの数は、増えたときだけ自動で書き直す。減ったときは書き直さない（テストが消えたことを自己修復が隠さない。
@@ -68,16 +45,61 @@ if old and p < int(old.group(1)):
     print(f'NG   doc-check --fix: PHP テストが {old.group(1)} 件から {p} 件に減っている。自動では書き直さない')
 else:
     s = re.sub(r'Total Tests \| \d+ \(PHP \d+ \+ JS (\d+)\)', lambda m: f'Total Tests | {p + int(m.group(1))} (PHP {p} + JS {m.group(1)})', s)
+purpose = json.loads(subprocess.check_output(['php', '-r', 'require "page_data.php"; echo json_encode(fileList());']))
+for f in re.findall(r'(?m)^\| ([a-z_]+\.(?:php|js|css)) \|', s):
+    if f not in purpose: print(f'NG   doc-check --fix: README の一覧にある {f} の説明が page_data.php の fileList に無い'); sys.exit(1)
+s = re.sub(r'^(\| ([a-z_]+\.(?:php|js|css)) \| [\d,]+ \| ).*? \|$', lambda m: m.group(1) + purpose[m.group(2)] + ' |', s, flags=re.M)
+s = re.sub(r'(?s)(## ✨ Features\n\n).*?(\n\n---)', lambda m: m[1] + os.environ['FEATURES'] + m[2], s, count=1)
+s = re.sub(r'(\| Target \| minGenerations \|\n\|---\|---\|\n)(?:\|.*\n)*', lambda m: m[1] + os.environ['GENERATIONS'] + '\n', s, count=1)
 if s != orig:
     open('README.md', 'w', encoding='utf-8').write(s)
     print('FIX  doc-check: README の機械的な数字（行数・ファイル数・コード規模・テスト数）を書き直した')
 PY
 fi
-top_files=$(git ls-files '*.php' '*.js' '*.css' | grep -v / | tr '\n' ' ')
+top_files=$(bash scripts/tree-files | grep -E '^[^/]+\.(php|js|css)$' | tr '\n' ' ')
 repo_name=$(basename "$(git remote get-url origin 2>/dev/null)" .git)
-total_lines=$(git ls-files '*.php' '*.js' '*.css' | xargs wc -l | tail -1 | awk '{print $1}')
+total_lines=$(python3 scripts/shared.py lines)
 errata_check="$(python3 scripts/errata-en --check 2>&1)"
-exec env PHP_TESTS="$php_tests" ERRATA_CHECK="$errata_check" TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
+# 文の中の場所（{名前}）と、呼ぶ側が渡す値の名前の照合。1行目は照合した呼び出しの数、2行目は食い違い
+text_params="$(python3 -I - <<'PY'
+import re,subprocess,json,glob,sys
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
+raw=json.loads(subprocess.check_output(['php','-r','$_GET=["lang"=>"en"]; require "version.php"; require "genetics.php"; require "lang.php"; $o=[]; foreach($dictionaries as $x) $o+=$x["en"]; echo json_encode($o);']))
+def block(s,i):
+    dep=0; q=None
+    for j in range(i,len(s)):
+        c=s[j]
+        if q:
+            if c=='\\': continue
+            if c==q and s[j-1]!='\\': q=None
+            continue
+        if c in '\'"`': q=c
+        elif c in '([{': dep+=1
+        elif c in ')]}':
+            dep-=1
+            if dep==0: return s[i:j+1]
+    return ''
+out=[]; n=0
+for f in sorted(glob.glob('*.js'))+shared.product():
+    s=open(f).read()
+    for m in re.finditer(r"uiText\('(\w+)', (?=\{)",s):
+        b=block(s,m.end()); keys=re.findall(r"(?:^\{|,)\s*(\w+)(?=\s*[:,}])",re.sub(r"\([^()]*\)","",re.sub(r"\([^()]*\)","",b))); n+=1
+        for k in keys:
+            if '{'+k+'}' not in raw.get(m.group(1),''): out.append((f,m.group(1),k))
+        for k in set(re.findall(r"\{([a-z]\w*)\}",raw.get(m.group(1),'')))-set(keys): out.append((f,m.group(1),'足りない '+k))
+    for m in re.finditer(r"strtr\(t(?:_pf)?\('(\w+)'\), (?=\[)",s):
+        keys=re.findall(r"'\{(\w+)\}' =>",block(s,m.end())); n+=1
+        for k in keys:
+            if '{'+k+'}' not in raw.get(m.group(1),''): out.append((f,m.group(1),k))
+        for k in set(re.findall(r"\{([a-z]\w*)\}",raw.get(m.group(1),'')))-set(keys): out.append((f,m.group(1),'足りない '+k))
+    for m in re.finditer(r"(?:uiText\('(\w+)'\)|T\.(\w+))((?:\.replace\('\{\w+\}', [^\n]*)+)",s):
+        key=m.group(1) or m.group(2); k0=re.findall(r"^\.replace\('\{(\w+)\}'",m.group(3)); n+=1
+        for k in k0:
+            if '{'+k+'}' not in raw.get(key,''): out.append((f,key,k))
+print(n if n >= 50 else 0); print('; '.join(f'{f} {k}: {{{x}}}' if not x.startswith('足りない') else f'{f} {k}: {x}' for f, k, x in out))
+PY
+)"
+exec env FEATURES="$features" GENERATIONS="$generations" PRODUCT="$(python3 scripts/shared.py product)" PHP_TESTS="$php_tests" ERRATA_CHECK="$errata_check" TEXT_PARAMS="$text_params" TOTAL_LINES="$total_lines" REPO_NAME="$repo_name" TOP_FILES="$top_files" php -r '
 ob_start(); include "debug_test.php"; ob_end_clean();
 $totalTests = (int)getenv("PHP_TESTS");
 $readme = file_get_contents("README.md");
@@ -85,6 +107,11 @@ $readme = file_get_contents("README.md");
 set_error_handler(function ($no, $msg, $file, $line) { echo "NG   doc-check: 検査の中で PHP の警告: {$msg}（{$line} 行目）\n"; exit(1); });
 $ng = []; $n = 0;
 $check = function ($ok, $msg) use (&$ng, &$n) { $n++; if (!$ok) $ng[] = $msg; };
+// 文書の文に書いた値を、実物と比べる。文が見つからないのも不合格（言い回しを変えると、確かめないまま合格していた）
+$say = function (string $what, string $re, string $text, array $real) use ($check) {
+    $found = preg_match_all($re, $text, $x, PREG_SET_ORDER); $check($found > 0, "{$what}の文が見つからない（文を変えたら、この照合の見分け方も直す）");
+    foreach ($x as $m) $check(array_map("strval", array_slice($m, 1)) === array_map("strval", $real), "{$what} " . implode("/", array_slice($m, 1)) . "（実際は " . implode("/", $real) . "）");
+};
 $num = fn($s) => (int)str_replace(",", "", $s);
 // 1. 行数
 preg_match_all("/^\| ([a-z_]+\.(?:php|js|css)) \| ([\d,]+) \|/m", $readme, $m, PREG_SET_ORDER);
@@ -96,13 +123,19 @@ foreach ($m as [$all, $file, $lines]) {
 }
 // 2. 色・座位の数
 $colors = count(AgapornisLoci::colours()); $loci = count(AgapornisLoci::LOCI);
-$classed = count(array_filter(array_keys(AgapornisLoci::colours()), fn($k) => AgapornisLoci::albsClass($k) !== null));
+$classed = count(array_filter(array_keys(AgapornisLoci::colours()), fn($k) => AgapornisLoci::colours()[$k]["albs"] !== null));
 $check((bool)preg_match("/Supports (\d+) loci with (\d+) defined phenotypes/", $readme, $a) && (int)$a[1] === $loci && (int)$a[2] === $colors,
     "README 冒頭の座位・色の数（README: " . ($a[1] ?? "?") . " / " . ($a[2] ?? "?") . "、実際: $loci / {$colors}）");
 $check((bool)preg_match("/Phenotype Definitions \| (\d+) \((\d+) with an ALBS show class, (\d+) AOC\)/", $readme, $b)
     && (int)$b[1] === $colors && (int)$b[2] === $classed && (int)$b[3] === $colors - $classed,
     "README の Phenotype Definitions（実際: {$colors}、ALBS 区分 {$classed}、AOC " . ($colors - $classed) . "）");
-$check((bool)preg_match("/COLOURS \((\d+) colours\)/", $readme, $c) && (int)$c[1] === $colors, "README の SSOT 図の色の数（実際: {$colors}）");
+$check((bool)preg_match("/colours\(\) \((\d+) colours\)/", $readme, $c) && (int)$c[1] === $colors, "README の SSOT 図の色の数（実際: {$colors}）");
+// 2a. README のファイル一覧の説明は、page_data.php の fileList と同じ（正本はそちら。--fix が書き直す）
+preg_match_all("/^\\| ([a-z_]+\\.(?:php|js|css)) \\| [\\d,]+ \\| (.*?) \\|$/m", $readme, $rows);
+$shown = array_combine($rows[1], $rows[2]); $kept = fileList(); ksort($shown); ksort($kept);
+$check($shown === $kept && count($kept) > 10, "README のファイル一覧の説明が page_data.php の fileList と違う: " . implode(",", array_keys(array_diff_assoc($kept, $shown))) . "（bash scripts/doc-check --fix で書き直す）");
+$check(getenv("FEATURES") !== "" && strpos($readme, "## ✨ Features\n\n" . getenv("FEATURES") . "\n\n---") !== false, "README の機能の一覧が、画面の一覧（PageData::TABS と tab_…・tab_…_func の英語）と違う（bash scripts/doc-check --fix で書き直す）");
+$check(getenv("GENERATIONS") !== "" && strpos($readme, "| Target | minGenerations |\n|---|---|\n" . getenv("GENERATIONS") . "\n\n") !== false, "README の計画の世代数の表が、計画（PathFinder::findPath）と違う（bash scripts/doc-check --fix で書き直す）");
 // 3. テスト数
 $check((bool)preg_match("/Total Tests \| (\d+) \(PHP (\d+) \+ JS (\d+)\)/", $readme, $t) && (int)$t[2] === $totalTests && (int)$t[1] === (int)$t[2] + (int)$t[3],
     "README の Total Tests（README: " . ($t[0] ?? "?") . "、PHP テストの実数: {$totalTests}）");
@@ -114,35 +147,48 @@ $check((bool)preg_match("/Codebase Size \| ~([\d,]+) lines/", $readme, $s) && $n
 require_once "readme_lang.php";
 $en = README_LANG["en"]; $short = fn($a) => implode(",", array_slice(array_values($a), 0, 5)) . (count($a) > 5 ? " ほか" . (count($a) - 5) . " 件" : "");
 $tags = function ($v) { preg_match_all("/<[^>]+>/", $v, $m); sort($m[0]); return $m[0]; };
+$marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9:-]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
 foreach (README_LANG as $lang => $dict) {
     $miss = array_diff(array_keys($en), array_keys($dict)); $extra = array_diff(array_keys($dict), array_keys($en));
     $check(!$miss, "readme_lang.php の $lang に英語版の項目が無い: " . $short($miss));
     $check(!$extra, "readme_lang.php の $lang に英語版に無い項目がある: " . $short($extra));
     $empty = array_keys(array_filter($dict, fn($v) => trim((string)$v) === ""));
     $check(!$empty, "readme_lang.php の $lang に空の値がある: " . $short($empty));
-    $bad = array_keys(array_filter($dict, fn($v, $k) => isset($en[$k]) && $tags($v) !== $tags($en[$k]), ARRAY_FILTER_USE_BOTH));
-    $check(!$bad, "readme_lang.php の $lang の HTML タグが英語版と違う: " . $short($bad));
+    $bad = array_keys(array_filter($dict, fn($v, $k) => isset($en[$k]) && $marks($v) !== $marks($en[$k]), ARRAY_FILTER_USE_BOTH));
+    $check(!$bad, "readme_lang.php の $lang の HTML タグか、差し込みの印が英語版と違う: " . $short($bad));
 }
-preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique(array_merge($u[1], array_map(fn($step) => "logic_conf_$step", array_keys(AgapornisLoci::CONFIDENCE))));   // 確度の段階は、正本の表を回して引く
+// README の言語の一覧・公開先・最短世代数の表は、正本と同じ
+$readme = (string)file_get_contents("README.md");
+$check(str_contains($readme, "| Supported Languages | " . count(README_LANG) . " (" . implode("/", array_keys(README_LANG)) . ") |"), "README.md の Supported Languages が README_LANG と違う（直し方: " . count(README_LANG) . " (" . implode("/", array_keys(README_LANG)) . ") にする）");
+$check(str_contains($readme, LOCAL_HOST), "README.md の起動の番地が version.php の LOCAL_HOST と違う（直し方: " . LOCAL_HOST . " にする）");
+$check(str_contains($readme, "**Live Demo:** " . trim((string)file_get_contents("LIVE_DEMO.txt"))), "README.md の Live Demo が LIVE_DEMO.txt と違う（直し方: LIVE_DEMO.txt の URL を書く）");
+$shown = html_entity_decode((string)shell_exec("php -r " . escapeshellarg("\$_GET[\"lang\"] = \"en\"; include \"readme.php\";")), ENT_QUOTES);
+preg_match_all("/^\\| [^|]*\\| (\\d) \\|$/m", explode("### Generations of the plan", $readme)[1] ?? "", $gens); preg_match_all("/<td>([^<]*)<\\/td><td>(\\d)<\\/td>/", explode($translations["en"]["pf_estimated_gen"] . "</h3>", $shown)[1] ?? "", $page);
+$listed = array_filter(array_keys($en), fn($k) => preg_match("/^(feat_\\w+)_\\d+$/", $k, $x) && (isset(PageData::TABS[substr($x[1], 5)]) || str_contains((string)file_get_contents("readme.php"), "rtList(\x27" . $x[1] . "\x27)")));   // 一覧は、番号の順に全部を回して引く（rtList）
+foreach (array_keys(PageData::TABS) as $tab) $check(strpos($shown, $translations["en"]["tab_$tab"]) !== false, "アプリ内 README の機能の一覧に、画面 $tab が無い");
+$said = []; foreach ($gens[0] as $i => $row) foreach (preg_split("/, (?![^(]*\\))/", explode(" | ", trim($row, "| "))[0]) as $name) $said[trim($name)] = $gens[1][$i];
+$real = []; foreach ($page[1] as $i => $names) foreach (explode(" / ", $names) as $name) $real[$name] = $page[2][$i];
+ksort($said); ksort($real); $check($real !== [] && $said == $real, "README.md の Minimum generations の表が、計画の答えと違う: README " . json_encode($said) . " / 計画 " . json_encode($real));
+preg_match_all("/\\brt\\(\\x27([a-z0-9_]+)\\x27\\)/", file_get_contents("readme.php"), $u); $used = array_unique(array_merge($u[1], $listed, array_map(fn($step) => "logic_conf_$step", array_keys(AgapornisLoci::CONFIDENCE))));   // 確度の段階は、正本の表を回して引く
 $check(count($used) > 0 && !array_diff($used, array_keys($en)), "readme.php が引く項目が英語版に無い: " . $short(array_diff($used, array_keys($en))));
 $check(!array_diff(array_keys($en), $used), "英語版の項目を readme.php が引いていない: " . $short(array_diff(array_keys($en), $used)));
 // 描いた README に、差し込みの印が残らない。確度の段階は、正本の全部が出る
 foreach (array_keys(README_LANG) as $l) {
     $page = (string)shell_exec("php -r " . escapeshellarg("\$_GET[\"lang\"] = \"$l\"; include \"readme.php\";") . " 2>/dev/null");
-    $check(strlen($page) > 5000 && !preg_match("/\{[A-Za-z_]+\}/", $page, $left), "アプリ内 README（{$l}）に差し込みの印が残っている: " . ($left[0] ?? "ページが作れない"));
-    $check(!array_filter(AgapornisLoci::CONFIDENCE, fn($n) => strpos($page, "<strong>$n</strong>") === false), "アプリ内 README（{$l}）に、確度の段階の一部が無い");
+    $check(strlen($page) > 5000 && !preg_match("/\{[A-Za-z_]+(?::[\w-]*)?\}/", preg_replace("/<style.*?<\/style>/s", "", $page), $left), "アプリ内 README（{$l}）に差し込みの印が残っている: " . ($left[0] ?? "ページが作れない"));
+    $check(!array_filter(array_keys(AgapornisLoci::CONFIDENCE), fn($step) => strpos($page, "<strong>" . $translations[$l]["cert_$step"] . "</strong>") === false), "アプリ内 README（{$l}）に、確度の段階の一部が無い");
 }
-// 6. 画面の辞書（lang.php・lang_pathfinder.php・lang_guardian.php）: 英語版が正本
+// 6. 画面の辞書（lang.php の一覧）: 英語版が正本
 require_once "lang.php";
-$marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9:]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
 // 同じ項目を2つの辞書に書かない（後から足す辞書が黙って勝ち、直した文が画面に出なくなる）
 $owners = [];
-foreach (["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations] as $name => $set) {
+$check(!($d = array_diff(glob("lang*.php"), array_keys($dictionaries))) && !array_diff(array_keys($dictionaries), glob("lang*.php")), "lang.php の辞書の一覧（\$dictionaries）と、辞書のファイルが違う: " . implode(", ", $d));
+foreach ($dictionaries as $name => $set) {
     foreach (array_keys($set["en"]) as $k) $owners[$k][] = $name;
 }
 $twice = array_keys(array_filter($owners, fn($o) => count($o) > 1));
 $check(!$twice, "画面の辞書: 同じ項目が2つの辞書にある: " . implode(", ", $twice));
-$dicts = ["統合後" => $translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations];
+$dicts = ["統合後" => $translations] + $dictionaries;
 foreach ($dicts as $name => $set) {
     $check(array_keys($set) === array_keys(README_LANG), "画面の辞書（{$name}）の言語の並びがアプリ内 README と違う: " . implode(",", array_keys($set)));
     foreach ($set as $lang => $dict) {
@@ -156,39 +202,37 @@ foreach ($dicts as $name => $set) {
     }
 }
 // コードが引く項目は英語版にある（辞書に無いと、埋め込みの英語か項目名がそのまま表示される）
-$code = ""; foreach (array_merge(glob("*.php"), glob("*.js")) as $f) if (!preg_match("/^(lang|readme_lang|debug_test)/", $f)) $code .= file_get_contents($f);
+$sources = array_values(array_filter([...explode(" ", (string)getenv("PRODUCT")), ...glob("*.js")])); $code = implode("", array_map("file_get_contents", $sources));
 $calls = [];
 foreach (["/\\bT(?:_DICT)?\\.([a-zA-Z0-9_]+)/", "/\\bT(?:_DICT)?\\[\\s*[\\x27\\x22]([a-zA-Z0-9_]+)[\\x27\\x22]\\s*\\]/", "/\\b(?:t|t_pf|tg|_t|uiText|_msg)\\(\\s*[\\x27\\x22]([a-zA-Z0-9_]*[a-zA-Z0-9])[\\x27\\x22]/"] as $re) { preg_match_all($re, $code, $u2); $calls = array_merge($calls, $u2[1]); }
 $calls = array_unique($calls);
 $check(count($calls) > 100 && !array_diff($calls, array_keys($translations["en"])), "コードが引く項目が画面の辞書の英語版に無い: " . $short(array_diff($calls, array_keys($translations["en"]))));
-preg_match_all("/\\x27code\\x27 => \\x27([a-z_]+)\\x27|\\\$err\\(\\x27([a-z_]+)\\x27/", file_get_contents("genetics.php"), $cm);
-$codes = array_unique(array_filter(array_merge($cm[1], $cm[2])));
+preg_match_all("/(?:\\x27code\\x27 => |\\\$err\\()([^,\\]\\n]+)/", file_get_contents("genetics.php"), $cm);   // 三項で選ぶ符号も、書いてある全部を拾う（比べる相手の語は除く）
+preg_match_all("/(?<![=!]== )\\x27([a-z]+_[a-z_]+)\\x27/", implode("\n", $cm[1]), $cm); $codes = array_unique($cm[1]);
 $noKey = array_filter($codes, fn($c) => !isset($translations["en"]["calc_" . $c]));
 preg_match_all("/\\x27((?:pf|tb)_[a-z_0-9]+)\\x27/", file_get_contents("genetics.php"), $pm);   // 育成経路が返す文の名前（*_key）
 $noKey = array_merge($noKey, array_filter(array_unique($pm[1]), fn($c) => !isset($translations["en"][$c])));
 $check(count($codes) > 5 && !$noKey, "計算が返す注記・エラーの符号に対応する項目（calc_…）が英語版に無い: " . $short($noKey));
 // 言語の切り替え: 画面の言語リンクと、選んだ言語を覚える処理が、辞書の全言語を扱う
 $index = file_get_contents("index.php");
-$check(strpos($index, "foreach (array_keys(\$translations) as \$code)") !== false, "index.php の言語の切り替えリンクが、辞書の全言語から作られていない");
-$check(!preg_match("/in_array\\(\\\$_GET\\[\\x27lang\\x27\\]/", $index), "index.php が言語の一覧を自前で持っている（辞書の言語から決めること）");
+$check(strpos($index, "<?= languageLinks(") !== false && substr_count(languageLinks("ja"), "<a ") === count($translations), "index.php の言語の切り替えリンクが、辞書の全言語から作られていない");
+foreach (array_keys($translations) as $to) { $_GET["lang"] = $to; $deaf[$to] = getLang() === $to; } $_GET["lang"] = "xx"; $deaf["xx"] = getLang() !== "xx"; unset($_GET["lang"]);
+$check(!in_array(false, $deaf, true), "辞書にある言語を選んでも、その言語にならない（getLang は辞書の言語から決めること）: " . implode(",", array_keys($deaf, false, true)));
 // 7. 世代の上限: 文言の数字は genetics.php の HEALTH_RULES と同じ
 $guardian = file_get_contents("guardian.js");
 $rules = AgapornisLoci::HEALTH_RULES;
 $limit = fn(string $trait) => (string)($rules["lineages"][$trait]["limit"] ?? $rules[$trait]["limit"] ?? "") ?: null;
-$raw = ["lang.php" => $base_translations, "lang_pathfinder.php" => $pf_translations, "lang_guardian.php" => $guardian_translations, "readme_lang.php" => README_LANG];
-// 説明文の数字は、正本から差し込む（GeneticsCalculator::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明だけで、項目を名指しする
-$written = array_fill_keys(["notation_f", "bp_one_gen_possible", "pf_scenario_green_result", "pf_scenario_wildtype_summary", "pf_scenario_slr_result1", "pf_scenario_slr_result2", "pf_scenario_slr_summary",
-    "pf_scenario_dom_result1", "pf_scenario_dom_summary", "pf_scenario_simple_summary", "pf_scenario_ar_result1", "pf_scenario_ar_result2", "pf_scenario_ar_summary", "feat_db_2", "feat_db_3", "demo_desc", "demo_health_1", "demo_health_2", "demo_health_3",
-    
-    "logic_family_1", "logic_family_3", "logic_family_4", "logic_family_5", "logic_plan"], 0);
+$raw = $dictionaries + ["readme_lang.php" => README_LANG];
+// 説明文の数字は、正本から差し込む（GeneticsCalculator::textFacts の印）。数字を書いてよいのは、メンデルの比・計画の型・外部の値・見本の説明と、数えるほどでない言い方（1羽・2羽・1世代）だけで、ほかは項目を名指しする
+$written = array_fill_keys(["bp_one_gen_possible", "logic_family_1", "logic_family_5", "logic_plan"], 0);
 $digits = [];
 foreach ($raw as $name => $set) foreach (["ja", "en"] as $l) foreach ($set[$l] as $k => $v) {
-    if (!preg_match("/(?<![\\w.{#])\\d+(?:[.,]\\d+)?\\s?(?:%|cM|万|世代|座位|色|羽|generation|loci|colou?r|birds|families)/ui", $v)) continue;
+    if (!preg_match("/(?<![A-Za-z0-9_.{#])(?![12]羽|1世代)\\d+(?:[.,]\\d+)?\\s?(?:%|cM|万|世代|座位|色|羽|generation|loci|colou?r|birds|families)|(?:generation|第)\\s?\\d+/ui", $v)) continue;
     if (isset($written[$k])) $written[$k]++; else $digits[$k] = $k;
 }
 $check(!$digits, "説明文に数字が手書きされている（genetics.php の GeneticsCalculator::textFacts の印にする）: " . $short($digits));
 $check(!array_keys($written, 0, true), "数字を書いてよい項目の一覧に、数字の無い項目がある（一覧から消す）: " . $short(array_keys($written, 0, true)));
-// 座位・羽色・系統の名前、性別の記号、因子の呼び名（SF・DF）も手で書かない。{locus:座位}・{colour:羽色のキー}・{lineage:系統}・{MALE}・{SF} などで差し込む（GeneticsCalculator::fillText）。
+// 座位・羽色・系統の名前、性別の記号、因子の呼び名（SF・DF）も手で書かない。{locus:座位}・{colour:羽色のキー}・{lineage:系統}・{SF} などで差し込む。性別の記号は、画面のコードが GenoData.sexMark・AgapornisLoci::SEX_MARKS で付ける（GeneticsCalculator::fillText）。
 // 名前は日本語と英語で見分け、ほかの言語は「差し込みの印が英語版と同じ」の照合で落ちる。logic_edged_2・3 は、名前の由来と別の種の話なので、その語のまま書く
 $byHand = [];
 foreach (["ja", "en"] as $l) {
@@ -198,19 +242,24 @@ foreach (["ja", "en"] as $l) {
     foreach ($raw as $set) foreach ($set[$l] as $k => $v) if (!in_array($k, ["logic_edged_2", "logic_edged_3"], true) && preg_match($re, preg_replace("/\\{[^}]*\\}|<[^>]+>/", " ", $v), $x)) $byHand[] = "$l.$k 「{$x[0]}」";
 }
 foreach ($raw as $set) foreach ($set as $l => $dict) foreach ($dict as $k => $v) if (preg_match("/[♂♀]|(?<![\\w{])(?:SF|DF)(?![\\w}])/u", $v, $x)) $byHand[] = "$l.$k 「{$x[0]}」";
-$check(!$byHand, "文の中に、座位・羽色の名前か記号が手で書かれている（{locus:…}・{colour:…}・{MALE}・{SF} などで差し込む）: " . $short($byHand));
+$check(!$byHand, "文の中に、座位・羽色の名前か記号が手で書かれている（{locus:…}・{colour:…}・{SF} などで差し込む。性別の記号は、画面のコードが GenoData.sexMark・AgapornisLoci::SEX_MARKS で付ける）: " . $short($byHand));
 // 文の中で画面の名前（タブ・ボタン・欄の名前）を呼ぶときは {ui:項目名} で差し込む。手で書くと、ほかの言語や、名前を変えたあとに、画面に無い名前を案内する
-$uiNames = []; foreach ($translations["ja"] as $k => $v) if (!preg_match("/[。{]/u", $v) && strlen($v) >= 6) $uiNames[$v][] = $k;
+$uiNames = []; foreach ($translations as $l => $dict) foreach ($dict as $k => $v) if (!preg_match("/[。{]|[.!?]$/u", $v) && strlen($v) >= 6) $uiNames[$l][$v] ??= $k;
 $byHand = $lost = [];
-foreach ($raw as $name => $set) if ($name !== "readme_lang.php") foreach ($set as $l => $dict) foreach ($dict as $k => $v) {
+foreach ($raw as $name => $set) foreach ($set as $l => $dict) foreach ($dict as $k => $v) {
     preg_match_all("/\\{ui:([^}]*)\\}/", $v, $x); foreach ($x[1] as $ui) if (!isset($set[$l]) || strpos($translations[$l][$ui] ?? "{", "{") !== false) $lost[] = "$l.$k {ui:$ui}";
-    if ($l !== "ja") continue;
-    preg_match_all("/「([^「」]+)」/u", $v, $x); foreach ($x[1] as $said) if (isset($uiNames[$said])) $byHand[] = "$k 「{$said}」（{ui:" . $uiNames[$said][0] . "}）";
+    preg_match_all("/[「『„“”«\x22‘]\\s*([^「」『』„“”«»\x22‘’]+?)\\s*[」』“”»\x22’]/u", $v, $x); foreach ($x[1] as $said) if (isset($uiNames[$l][$said])) $byHand[] = "$l.$k 「{$said}」（{ui:" . $uiNames[$l][$said] . "}）";
 }
+foreach (README_LANG["en"] as $k => $v) foreach ($translations["en"] as $ui => $said) if ($v === $said && README_LANG["ja"][$k] === $translations["ja"][$ui]) $byHand[] = "readme_lang.php $k（消して、readme.php で t('$ui') を使う）";
 $check(!$byHand, "文の中に、画面の名前が手で書かれている（{ui:項目名} で差し込む）: " . $short($byHand));
 $check(!$lost, "{ui:…} の指す項目が、その言語の辞書に無い: " . $short($lost));
+// 英語で同じ文の項目は、どの言語でも同じ文（同じ物の名前が、画面によって違わないように）。印・大文字小文字の違いは数えない。意味の違う2つなら、英語も書き分ける
+$same = fn($v) => strtolower(trim((string)preg_replace("/[^\\p{L}\\p{M}\\p{N}{}%?¿]+/u", " ", $v))); $alike = $apart = [];
+foreach ($translations["en"] as $k => $v) $alike[$same($v)][] = $k;
+foreach ($alike as $ks) if (count($ks) > 1) foreach ($translations as $l => $dict) if (count(array_unique(array_map(fn($k) => $same($dict[$k] ?? ""), $ks))) > 1) $apart[] = "$l." . implode("・", $ks);
+$check(!$apart, "英語では同じ文なのに、訳が違う項目がある（1項目にまとめるか、訳をそろえる）: " . $short($apart));
 // 使われていない項目を辞書に残さない（コードのどこにも名前が出てこない。符号から組み立てる名前は、頭の形で見分ける）
-$bare = preg_replace("~^\\s*(//|\\*|/\\*).*$~m", "", $code);
+$bare = (string)shell_exec("python3 -I scripts/shared.py code " . implode(" ", array_map("escapeshellarg", $sources)));
 foreach ($raw as $set) foreach ($set as $dict) if (preg_match_all("/\\{ui:(\\w+)\\}/", implode(" ", $dict), $x)) $bare .= " " . implode(" ", $x[1]);
 // 規則の符号ごとの文（guardian.js の _text が〈符号〉_message などで引く）は、PairEvaluator::judge が実際に出す符号の分だけ
 preg_match_all("/\\x27rule\\x27 => [\\x27\\x22]([a-z_]+)(\\\$kin)?[\\x27\\x22]/", (string)file_get_contents("genetics.php"), $x, PREG_SET_ORDER);
@@ -222,8 +271,10 @@ preg_match_all("/\\b(?:t|t_pf|tg|_t|rt|uiText|_msg)\\(\\s*(?:\\x27([a-zA-Z_]+_)\
 $heads = array_unique(array_filter(array_merge($x[1], $x[2], $x[3])));
 $check(count($heads) > 5, "符号から組み立てる項目の頭が、コードから拾えていない: " . implode(" ", $heads));
 $said = fn(string $code) => (bool)preg_match("/[\\x27\\x22\\[]" . $code . "[\\x27\\x22\\]]|\\b" . $code . ":/", $bare);
-$made = function (string $k) use ($heads, $said): bool {
-    foreach ($heads as $h) if (strpos($k, $h) === 0 && $said(preg_replace("/_(hint|note)$/", "", substr($k, strlen($h))))) return true;
+preg_match_all("/(?:t|rt|uiText)\\(\\\$?\\w+ [.+] \\x27(_\\w+)\\x27\\)/", $bare, $x); $tails = array_unique($x[1]);   // うしろに付ける形（t(名前 . \x27_func\x27)）
+$made = function (string $k) use ($heads, $tails, $said): bool {
+    foreach ($tails as $tail) if (substr($k, -strlen($tail)) === $tail && $said(substr($k, 0, -strlen($tail)))) return true;
+    foreach ($heads as $h) if (strpos($k, $h) === 0 && $said(preg_replace("/_(hint|note|func|desc)$/", "", substr($k, strlen($h))))) return true;
     return false;
 };
 $unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match("/(?<![\\w])" . $k . "(?![\\w])/", $bare) && !preg_match($ruled, $k) && !$made($k));
@@ -233,10 +284,18 @@ foreach (["note_" => "/refused\\[\\x27(\\w+)\\x27\\]/", "plan_" => "/\\[\\x27err
     preg_match_all($re, $genetics, $x); $check((bool)$x[1], "符号を返す所が拾えない（{$h}…）: 書き方を変えたら、この照合も直す");
     foreach (array_unique($x[1]) as $c) foreach ($h === "plan_" ? ["", "_hint"] : [""] as $tail) $wants[] = $h . $c . $tail;
 }
+// 並びや場合分けで返す符号: その並びの中の言葉の全部
+foreach (["bv_" => "/\\\$no\\(\\x27\\w+\\x27, ([^;]*)\\);/", "plan_final_" => "/\\\$stop = fn[^\\n]*=> ([^\\n]*)/", "plan_kin_" => "/\\x27relatedness\\x27 => [^\\[\\n]*\\[([^\\]]*)\\]/"] as $h => $re) {
+    preg_match_all($re, $genetics, $x); preg_match_all("/\\x27(\\w+)\\x27/", implode(" ", $x[1]), $said);
+    $check(count($said[1]) > 1, "符号を返す所が拾えない（{$h}…）: 書き方を変えたら、この照合も直す");
+    foreach (array_unique($said[1]) as $c) $wants[] = $h . $c;
+}
 preg_match_all("/noteOf\\((?:[^()]|\\([^()]*\\))*?, \\x27(\\w+)\\x27/", $code, $x); foreach (array_unique($x[1]) as $c) $wants[] = "note_" . $c;
 foreach ($translations as $l => $dict) { $none = array_filter($wants, fn($k) => ($dict[$k] ?? "") === ""); $check(!$none, "判定の返す符号の文が辞書（{$l}）に無い: " . $short($none)); }
 $check(!$unused, "画面の辞書に、使われていない項目がある: " . $short($unused));
-foreach (preg_grep("/^(lineage|many|general|double|f)_/", array_unique($codes)) as $c) foreach (["message", "detail", "action"] as $part) $check(isset($translations["en"]["{$c}_$part"]), "健康の規則の符号 $c の文 {$c}_$part が辞書に無い（画面に項目名が出る）");
+preg_match_all("/\\\$items\\[\\] = [^\\n]*/", $genetics, $x); preg_match_all("/\\x27rule\\x27 => [\\x27\\x22]([a-z_]+)/", implode("\n", $x[0]), $x);
+$judged = array_filter(array_unique($codes), fn($c) => (bool)array_filter($x[1], fn($head) => strpos($c, $head) === 0)); $check(count($judged) > 5, "評価の符号が拾えない: " . implode(" ", $judged));
+foreach ($judged as $c) foreach (["message", "detail", "action"] as $part) $check(isset($translations["en"]["{$c}_$part"]), "健康の規則の符号 $c の文 {$c}_$part が辞書に無い（画面に項目名が出る）");
 // 2因子どうしは、世代の数で許さない（出典は交配そのものを避けるよう勧める。以前は典拠の無い「3世代まで」を出していた）
 foreach (["message", "detail", "action"] as $part) {
     $key = "double_factor_" . AgapornisLoci::HEALTH_RULES["doubleFactor"]["locus"] . "_$part";
@@ -244,7 +303,7 @@ foreach (["message", "detail", "action"] as $part) {
     $check(!$off, "文言 $key に数字（世代の上限）があるか、文言が無い: " . $short($off));
 }
 $check(!preg_match("/^- Dark DF.*\\d+ generations/m", file_get_contents("README.md")), "ダーク2因子の世代の上限が README に戻っている");
-// 同じ配列に同じ項目を2回書かない（PHP は後ろだけを使い、先の文を黙って捨てる。続けがけの世代数の説明が、計算と逆の文に11言語で入れ替わっていた）
+// 同じ配列に同じ項目を2回書かない（PHP は後ろだけを使い、先の文を黙って捨てる。続けがけの世代数の説明が、計算と逆の文に全言語で入れ替わっていた）
 $twice = (function (): array {   // 検査のほかの所の名前とぶつからないよう、関数の中で数える
     $twice = [];
     foreach (glob("*.php") as $f) {
@@ -269,14 +328,18 @@ $files = array_merge(glob("*.php"), glob("*.js"), glob("*.css"), ["README.md"]);
 $strict = array_values(array_filter($files, fn($f) => preg_match("/strictly prohibited|厳禁|Commercial use prohibited/i", file_get_contents($f))));
 $check(!$strict, "商用利用を「禁止」と書いているファイルがある（「要相談」で統一）: " . implode(",", $strict));
 // 17. アプリの名前と版: version.php が正本。README.md の題名が同じで、画面に出る文に版の数字を直に書かない（コメントの行は除く）
+$bareLines = fn($f) => explode("\n", (string)shell_exec("python3 scripts/shared.py code " . escapeshellarg($f)));   // 注釈を外した行
 $check((bool)preg_match("/^# .*" . preg_quote(APP_NAME . " v" . APP_VERSION, "/") . "$/mu", $readme), "README.md の題名の名前か版が version.php の " . APP_NAME . " v" . APP_VERSION . " と違う");
-foreach (["index.php", "pedigree.js", "readme.php", "readme_lang.php"] as $f) {
-    $lit = preg_grep("/(?:APP_NAME\\}?|Forge) v\\d/", preg_grep("#^\\s*(\\*|//|/\\*)#", file($f), PREG_GREP_INVERT));
+foreach (array_diff(array_merge(glob("*.php"), glob("*.js")), ["version.php"]) as $f) {
+    $lit = preg_grep("/(?:APP_NAME\\}?|Forge) v\\d/", $bareLines($f));
     $check(!$lit, "{$f} に版の数字を直に書いている（APP_VERSION から引く）: " . trim((string)reset($lit)));
 }
+$check(strpos($readme, REPO_URL) !== false, "README.md に、version.php の REPO_URL（" . REPO_URL . "）が無い");
+$check(strpos($readme, "Requires PHP " . PHP_MIN . " ") !== false, "README.md の必要な PHP の版が、version.php の PHP_MIN（" . PHP_MIN . "）と違う");
+foreach ($translations as $l => $dict) foreach (array_keys(PageData::TABS) as $tab) $check(isset($dict[$name = "tab_$tab"]) && !array_filter(PageData::TABS, fn($i) => mb_strpos($dict[$name], $i) !== false), "辞書（{$l}）の $name に、機能の印を手で書いている。直し方: 消す（印は PageData::TABS から付く）");
 // 名前も version.php が正本。コードに直に書かない（コメントの行・リポジトリの名前・公開先の URL は除く）。README.md に前の名前を残さない
 foreach (array_diff(array_merge(glob("*.php"), glob("*.js")), ["version.php"]) as $f) {
-    $lit = preg_grep("#(?<!tools-)(?<!project/)(?<!com/)gen[eo]-forge#i", preg_grep("#^\\s*(\\*|//|/\\*)#", file($f), PREG_GREP_INVERT));
+    $lit = preg_grep("#(?<!tools-)(?<!project/)(?<!com/)gen[eo]-forge#i", $bareLines($f));
     $check(!$lit, "{$f} にアプリの名前を直に書いている（APP_NAME から引く）: " . trim((string)reset($lit)));
 }
 $check(!preg_match("#(?<!com/)gene-forge#i", $readme), "README.md に前の名前（Gene-Forge）が残っている");
@@ -293,22 +356,17 @@ if ($repo !== "") {
     }
 }
 // 11. 仕様の記述（本番の値と照合）
-$aoc = count(array_filter(array_keys(AgapornisLoci::colours()), fn($k) => AgapornisLoci::albsClass((string)$k) === null));
+$aoc = count(array_filter(array_keys(AgapornisLoci::colours()), fn($k) => AgapornisLoci::colours()[$k]["albs"] === null));
 $summary = file_get_contents("genetics_summary.txt");
 preg_match_all("/(?:other|The other) (\\d+) colours are AOC|(\\d+) AOC\\)/", $readme, $am);
 preg_match_all("/（(\\d+)色）は AOC|（AOC）(\\d+)）/u", $summary, $sm);
 $aocNums = array_filter(array_merge($am[1], $am[2], $sm[1], $sm[2]), fn($x) => $x !== "");
 $check(count($aocNums) >= 4, "AOC の色数の記述が見つからない（" . count($aocNums) . " 箇所）");
 foreach ($aocNums as $x) $check((int)$x === $aoc, "AOC の色数 {$x}（実際は {$aoc}）");
-preg_match_all("/dark–parblue linkage \\((\\d+)%\\)/u", $readme, $lm);
-$rate = round(AgapornisLoci::RECOMBINATION_RATES["dark-parblue"] * 100);
-foreach ($lm[1] as $x) $check((int)$x === (int)$rate, "README の dark–parblue linkage ({$x}%)（実際は {$rate}%）");
-if (preg_match("/`pldino` is named ([A-Za-z]+)/", $readme, $pm)) {
-    $pn = AgapornisLoci::resolveColor(["ino" => "pldino"])["en"];
-    $check(strpos($pn, $pm[1]) === 0 && preg_match("/^" . $pm[1] . "\\b/", $pn), "README の「pldino is named {$pm[1]}」（実際は {$pn}）");
-}
+$say("README の dark–parblue linkage の %", "/dark–parblue linkage \\((\\d+) ?%\\)/u", $readme, [AgapornisLoci::rate("dark", "parblue") * 100]);
+$say("README の pldino の名前", "/`pldino` is named ([A-Za-z]+)/", $readme, [explode(" ", AgapornisLoci::resolveColor(["ino" => "pldino"])["en"])[0]]);
 // 組換え率の表（README・genetics_summary.txt）と、代表例の確率は、計算と同じ
-$rateOf = fn($pair) => round(AgapornisLoci::RECOMBINATION_RATES[$pair] * 100, 1);
+$rateOf = fn($pair) => round(AgapornisLoci::rate(...explode("-", $pair)) * 100, 1);
 foreach (["cin-ino" => "cinnamon-ino", "ino-op" => "ino-opaline", "cin-op" => "cinnamon-opaline", "dark-parblue" => "dark-parblue"] as $row => $pair) {
     $check(preg_match("/^\\| " . $row . " \\| ([\\d.]+)% \\|/m", $readme, $x) === 1 && (float)$x[1] === $rateOf($pair), "README の組換え率 {$row} " . ($x[1] ?? "なし") . "%（実際は " . $rateOf($pair) . "%）");
 }
@@ -323,7 +381,7 @@ foreach (["cis" => "/split male in Cis: ([\\d.]+)% of daughters/", "trans" => "/
     $want = $lacewing($phase);
     $check(preg_match($re, $readme, $x) === 1 && $x[1] === $want, "README の代表例（シナモンイノの娘、{$phase}）" . ($x[1] ?? "なし") . "%（実際は {$want}%）");
 }
-$hidden = AgapornisLoci::genotypeData()["colorKey"]["hiddenByIno"];
+$hidden = AgapornisLoci::lociInoCanHide();
 $words = ["seven" => 7, "six" => 6, "eight" => 8, "five" => 5];
 preg_match_all("/(seven|six|eight|five) (?:hidden loci|loci INO hides)/", $readme, $hm);
 $check(count($hm[1]) > 0, "README に INO が隠す座位の数の記述が無い");
@@ -338,24 +396,23 @@ foreach (["常染色体劣性 (AR)" => ["AR", false, 1], "常染色体優性 (AD
     "伴性劣性 (SL)" => ["AR", true, 1], "伴性劣性・変異アレル2つ (SL)" => ["AR", true, 2]] as $head => $kind) {
     if (!preg_match("/^" . preg_quote($head, "/") . "\n\s*→ (.+)/mu", $summary, $tm)) { $check(false, "genetics_summary.txt に「{$head}」の分類が無い"); continue; }
     $listed = array_map("trim", explode(",", preg_replace("/\s*\(.*?\)/", "", $tm[1]))); sort($listed);
-    $actual = array_keys(array_filter(AgapornisLoci::LOCI, fn($c) => [$c["type"], $c["sex_linked"], count($c["alleles"]) - 1] === $kind)); sort($actual);
+    $actual = array_keys(array_filter(AgapornisLoci::LOCI, fn($c, $l) => [$c["type"], AgapornisLoci::isSexLinked($l), count($c["alleles"]) - 1] === $kind, ARRAY_FILTER_USE_BOTH)); sort($actual);
     $check($listed === $actual, "genetics_summary.txt の「{$head}」の座位 " . implode(",", $listed) . "（実際は " . implode(",", $actual) . "）");
 }
 preg_match_all("/^\| \**([a-z_]+)\** \| (A[A-Z]+|SL) \|/m", $readme, $tm);
-$types = array_map(fn($c) => $c["sex_linked"] ? "SL" : $c["type"], AgapornisLoci::LOCI);
+$types = AgapornisLoci::LOCI; foreach ($types as $l => $c) $types[$l] = AgapornisLoci::isSexLinked($l) ? "SL" : $c["type"];
 $check(array_combine($tm[1], $tm[2]) === $types, "README の座位の表の型が、LOCI と違う");
+preg_match_all("/^\\| \\**([a-z_]+)\\** \\| (?:A[A-Z]+|SL) \\| ([^|]+) \\|/m", $readme, $tm);
+$check(array_combine($tm[1], $tm[2]) === array_map(fn($c) => $c["name"]["en"], AgapornisLoci::LOCI), "README の座位の表の名前が、画面の名前（LOCI の name）と違う");
 $defs = AgapornisLoci::colours();
 $inoN = count(array_filter($defs, fn($d) => ($d["genotype"]["ino"] ?? "") === "inoino"));
 $phAll = array_filter($defs, fn($d) => ($d["genotype"]["pale_headed"] ?? "++") !== "++");
 $phSf = count(array_filter($phAll, fn($d) => $d["genotype"]["pale_headed"] === "+ph"));
-if (preg_match("/The (\\d+) INO colours/", $readme, $x)) $check((int)$x[1] === $inoN, "README の INO の色の数 {$x[1]}（実際は {$inoN}）"); else $check(false, "README に INO の色の数が無い");
-if (preg_match("/INO 系(\\d+)色/u", $summary, $x)) $check((int)$x[1] === $inoN, "genetics_summary.txt の INO の色の数 {$x[1]}（実際は {$inoN}）");
-if (preg_match("/Of the (\\d+) defined pale headed colours, (\\d+) are the two-factor form.*? and (\\d+) are single-factor/s", $readme, $x)) {
-    $check([(int)$x[1], (int)$x[2], (int)$x[3]] === [count($phAll), count($phAll) - $phSf, $phSf], "README のペールヘッドの色の数 {$x[1]}/{$x[2]}/{$x[3]}（実際は " . count($phAll) . "/" . (count($phAll) - $phSf) . "/{$phSf}）");
-} else $check(false, "README にペールヘッドの色の数が無い");
-$mt = file_get_contents("scripts/mutation-test");
-$mutants = preg_match("/MUTANTS = \\[(.*?)\\n\\]/s", $mt, $mm) ? preg_match_all("/^    \\(\x27/m", $mm[1]) : 0;
-if (preg_match("/It puts (\\d+) deliberate errors/", $readme, $x)) $check((int)$x[1] === $mutants && $mutants > 0, "README のミューテーションテストの誤りの数 {$x[1]}（実際は {$mutants}）");
+$say("README の INO の色の数", "/The (\\d+) INO colours/", $readme, [$inoN]);
+$say("genetics_summary.txt の INO の色の数", "/INO 系(\\d+)色/u", $summary, [$inoN]);
+$say("README のペールヘッドの色の数", "/Of the (\\d+) defined pale headed colours, (\\d+) are the two-factor form.*? and (\\d+) are single-factor/s", $readme, [count($phAll), count($phAll) - $phSf, $phSf]);
+$mutants = count(array_filter(explode("\n", (string)shell_exec("bash scripts/mutation-test --names"))));
+$say("README のミューテーションテストの誤りの数", "/It puts (\\d+) deliberate errors/", $readme, [$mutants]);
 // 10. アプリ内 README のファイル一覧
 $rp = file_get_contents("readme.php");
 // アプリ内 README の表と説明: 遺伝子型の表は選択肢の全部を載せ、INO が隠す座位は正本の名前を全部書く（表示した結果で確かめる）
@@ -364,15 +421,13 @@ foreach (["ja", "en"] as $l) {
     $lost = [];
     foreach (array_keys(AgapornisLoci::LOCI) as $locus) { $sexes = AgapornisLoci::canonicalGenotypes($locus); foreach (array_unique(array_merge($sexes["male"], $sexes["female"])) as $g) if (!str_contains($page, "<code>$g</code>")) $lost[] = "$locus $g"; }
     $check(!$lost, "readme.php（{$l}）の遺伝子型の表に無い: " . implode(", ", $lost));
-    $names = array_map(fn($x) => AgapornisLoci::LOCI[$x]["name"][$l], AgapornisLoci::genotypeData()["colorKey"]["hiddenByIno"]);
+    $names = array_map(fn($x) => AgapornisLoci::LOCI[$x]["name"][$l], AgapornisLoci::lociInoCanHide());
     $check(str_contains($page, implode(", ", $names)), "readme.php（{$l}）に、INO が隠す座位の一覧が無い");
 }
 $check(!preg_match("/\\d[\\d,]* lines\\)/", $rp), "readme.php に手で書いた行数（N lines）がある（行数は表示のたびに数える）");
-preg_match("/\\\$readmeFiles = \\[(.*?)\\];/s", $rp, $fm);
-preg_match_all("/\x27([a-z_]+\\.(?:php|js|css))\x27 =>/", $fm[1] ?? "", $lm);
-$listed = $lm[1]; sort($listed);
+$listed = array_keys(fileList()); sort($listed);
 $tracked = array_values(array_filter(explode(" ", (string)getenv("TOP_FILES")))); sort($tracked);
-if ($tracked) $check($listed === $tracked, "readme.php のファイル一覧と追跡中のファイルが違う: 一覧に無い " . implode(",", array_diff($tracked, $listed)) . " / 実在しない " . implode(",", array_diff($listed, $tracked)));
+if ($tracked) $check($listed === $tracked, "page_data.php の fileList と追跡中のファイルが違う: 一覧に無い " . implode(",", array_diff($tracked, $listed)) . " / 実在しない " . implode(",", array_diff($listed, $tracked)));
 // 13. 検証入口の一覧
 preg_match_all("/^(?:bash|run) scripts\/([a-z][a-z0-9-]*(?: --[a-z-]+)*)/m", file_get_contents("scripts/agent-check"), $am);
 $runs = array_values(array_unique($am[1])); sort($runs);
@@ -404,22 +459,27 @@ if (preg_match("/`bash scripts\/agent-check`\. It runs (.*?)\. The browser test 
 } else $check(false, "README に agent-check の説明（It runs …）が無い");
 // 15. 生成物とソース: docs/compendium-errata.en.md は scripts/errata-en が appendix-eye.json から作る。作り直した結果と一致する
 $check(strncmp((string)getenv("ERRATA_CHECK"), "OK", 2) === 0, "docs/compendium-errata.en.md が作り直した結果と違う（python3 scripts/errata-en で作り直せ）: " . getenv("ERRATA_CHECK"));
+[$calls, $apart] = explode("\n", (string)getenv("TEXT_PARAMS") . "\n");
+$check((int)$calls > 0 && trim($apart) === "", "文の中の場所と、渡す値の名前が違う（{$calls} か所を照合）: {$apart}。辞書の文の {名前} と、呼ぶ側の鍵を同じにする");
+// 正本の地図（docs/ssot.md の図）に、genetics.php のクラスが全部ある。README が名指す注入の表の欄は、実物にある
+preg_match_all("/^(?:final )?class (\\w+)/m", (string)file_get_contents("genetics.php"), $classes); preg_match("/```\ngenetics.php（正本）.*?```/s", (string)file_get_contents("docs/ssot.md"), $map);
+$check(count($classes[1]) > 5 && !($away = array_filter($classes[1], fn($c) => !preg_match("/\\b$c\\b/", $map[0] ?? ""))), "docs/ssot.md の図に無いクラス: " . implode(", ", $away ?? []) . "（図に1行足す）");
+$given = PageData::constants("ja"); preg_match_all("/`([A-Z_]+_(?:DATA|MASTER))\\.(\\w+)/", $readme, $named, PREG_SET_ORDER);
+$check(!($gone = array_filter($named, fn($m) => !isset($given[$m[1]][$m[2]]))), "README が、画面へ渡していない欄を名指す: " . implode(", ", array_column($gone, 0)) . "（いまの正本の関数を名指す）");
 $check(preg_match("/誤りを(\\d+)種入れ/", (string)file_get_contents("docs/ssot.md"), $ms) && (int)$ms[1] === $mutants && $mutants > 0, "docs/ssot.md のミューテーションテストの誤りの数 " . ($ms[1] ?? "なし") . "（実際は {$mutants}）");
 // 20. docs/ssot.md の「画面へ渡す表」「GENOTYPE_DATA の欄」の一覧と、正本の節に挙げた関数が、実物と同じ
-$ssot = (string)file_get_contents("docs/ssot.md"); $given = PageData::constants(false);
+$ssot = (string)file_get_contents("docs/ssot.md"); $given = pageConstants();
 foreach (["| JS 定数 | 正本 |" => array_keys($given), "| 欄 | 中身 |" => array_keys($given["GENOTYPE_DATA"])] as $head => $real) {
     preg_match("/" . preg_quote($head, "/") . "\n\|[-|]+\|\n((?:\|.*\n)+)/", $ssot, $x); preg_match_all("/^\| ([^|]+) \|/m", $x[1] ?? "", $rows);
     $said = array_merge([], ...array_map(fn($r) => explode(" / ", $r), $rows[1] ?? [])); sort($said); sort($real);
-    $check($said === $real, "docs/ssot.md の表「{$head}」が PageData と違う: 書かれていない " . implode(",", array_diff($real, $said)) . " / 渡していない " . implode(",", array_diff($said, $real)));
+    $check($said === $real, "docs/ssot.md の表「{$head}」が pageConstants・PageData と違う: 書かれていない " . implode(",", array_diff($real, $said)) . " / 渡していない " . implode(",", array_diff($said, $real)));
 }
 preg_match("/```\ngenetics\.php（正本）\n(.*?)```/s", $ssot, $x); preg_match_all("/([a-zA-Z]+)\(\)/", $x[1] ?? "", $said); preg_match_all("/public (?:static )?function ([a-zA-Z]+)\(/", (string)file_get_contents("genetics.php"), $real);
 $check(count($said[1]) > 8 && !($gone = array_diff($said[1], $real[1])), "docs/ssot.md の正本の節に、genetics.php の公開の口に無い関数: " . implode(",", $gone ?? []));
-// 21. 文書と手順書が名指しする GenoData の引き方は、実物にある
-preg_match("/const GenoData = \\{(.*?)\n\\};/s", (string)file_get_contents("genodata.js"), $x); preg_match_all("/^    ([a-zA-Z]+)\\(/m", $x[1] ?? "", $real);
-foreach (array_merge(["README.md"], glob("docs/*.md"), glob(".claude/skills/*/SKILL.md")) as $f) if ($f !== "docs/harness-corrections.md") {
-    preg_match_all("/GenoData\\.([a-zA-Z]+)/", (string)file_get_contents($f), $said);
-    $check(!($gone = array_diff($said[1], $real[1])), "$f が、genodata.js に無い引き方を名指ししている: " . implode(",", $gone));
-}
+// 21. 計算の前提の符号の一覧（README）が、画面の文のある符号と同じ。文書の「§番号」は、その文書の見出しにある
+preg_match("/\\*\\*Assumptions are reported, not hidden\\..*?\n\n(?=[^-\n])/s", $readme, $x); preg_match_all("/^- `(\w+)`:/m", $x[0] ?? "", $said); preg_match_all("/\\[\"code\" => ([^,\\]]+)/", strtr(implode("\n", preg_grep("/\\\$assumptions\\[\\] = /", explode("\n", (string)file_get_contents("genetics.php")))), chr(39), chr(34)), $x); preg_match_all("/\"(\w+)\"/", implode(" ", $x[1]), $real); $real = array_unique($real[1]);
+$check(count($real) > 8 && !array_diff($real, $said[1]) && !array_diff($said[1], $real), "README の計算の前提（assumptions）の一覧が実物と違う: 無い " . implode(",", array_diff($real, $said[1])) . " / 余り " . implode(",", array_diff($said[1], $real)));
+foreach (["docs/llm-software-design-constitution.md"] as $doc) foreach (explode("\n", (string)file_get_contents($doc)) as $i => $row) if (strpos($row, ".md") === false && preg_match_all("/§(\d+)/", $row, $x)) foreach ($x[1] as $no) $check(preg_match("/^#+ " . $no . "[. ]/m", (string)file_get_contents($doc)) === 1 || strpos($row, "出典") !== false, "$doc " . ($i + 1) . " 行目: §$no という節が、この文書に無い（ほかの文書の節なら、その文書の名前も書く）");
 // 18. 公開の手順
 $top = array_diff(array_filter(preg_split("/\\s+/", (string)getenv("TOP_FILES"))), ["debug_test.php"]); sort($top);
 $upload = preg_match("/^Upload only these files;.*?\\n\\n(.+?)\\n/ms", $readme, $x) && preg_match_all("/`([^`]+)`/", $x[1], $ux) ? $ux[1] : []; sort($upload);
@@ -430,7 +490,6 @@ foreach (["Apache" => "/RedirectMatch 404 \"([^\"]+)\"/", "Nginx" => "/location 
     $open = array_filter($dirs, fn($d) => $rule === "" || !preg_match("#" . $rule . "#", "/" . $d . "/x"));
     $check(!$open, "README の {$server} の例が、開発用のフォルダを遮らない: " . implode(" ", $open));
 }
-$check(preg_match("/up to (\\d+) seconds of calculation/", $readme, $x) && preg_match("/const CALC_SECONDS = (\\d+);/", file_get_contents("version.php"), $y) && $x[1] === $y[1], "README の計算時間の上限が infer.php と違う");
 $check(preg_match("/遺伝のクラスをすべて（(\\d+) 個）/u", (string)file_get_contents("docs/ssot.md"), $x) && (int)$x[1] === preg_match_all("/^(?:final )?class \\w+/m", file_get_contents("genetics.php")), "docs/ssot.md のクラスの数が genetics.php と違う");
 // 19. 危険を伝える言葉: 訳を「安全」に替えても、ほかの検査は気付かない
 $words = [];
@@ -457,6 +516,7 @@ foreach ($hc as $i => $line) {
     $check(trim($cells[4] ?? "") !== "", "docs/harness-corrections.md {$no} 行目: 昇格先が空");
 }
 $check($hcRows > 0, "docs/harness-corrections.md に記録の行が無い");
+$x = []; exec("scripts/pins doc-check.total " . ($n + 1), $x, $code); $check($code === 0, $x[0] ?? "scripts/pins が動かない");
 if ($ng) { foreach ($ng as $msg) echo "NG   doc-check: $msg\n"; echo "NG   doc-check: " . count($ng) . " 件不一致 / $n 件\n"; exit(1); }
 echo "OK   doc-check: README の数字・辞書・世代の上限・ライセンスの文言 $n 件すべて一致\n";
 ' 

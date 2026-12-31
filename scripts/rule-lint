@@ -3,27 +3,24 @@
 # 手順の本文を文脈へ入れても、全ファイルの全箇所で守られた保証にはならない。その保証をここで作る。
 # 使い方: scripts/rule-lint            （規則表の glob に一致する全ファイル）
 #         scripts/rule-lint <file>...  （渡したファイルだけ。pre-commit や編集後 hook 用）
-# 規則表の列: id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]<TAB>直し方（arg2 は call-has だけ。直し方の無い規則は、それだけで NG。違反の文に、そのまま出す）
+#         scripts/rule-lint --ids      （規則の id の一覧。contract-check・rule-ledger が使う）
+# 規則表の列: id<TAB>kind<TAB>範囲（glob。2つ以上は空白で並べる。除くファイルは「 !名前」を後ろに。辞書の全部は {dictionaries}）<TAB>arg1[<TAB>arg2]<TAB>直し方（arg2 は call-has だけ。直し方の無い規則は、それだけで NG。違反の文に、そのまま出す）
 #   call-has  arg1( … ) の呼び出し1つずつに、文字列 arg2 が含まれること（括弧対応・文字列リテラル尊重）
 #   forbid    正規表現 arg1 に一致する箇所が無いこと（一致1つずつを報告）
 #   require   正規表現 arg1 に一致する箇所が、ファイルに1つ以上あること
+#   only      空の行と注釈のほかの全部の行が、正規表現 arg1 にちょうど一致すること（知らない行を断る。行の後ろの「   # 注釈」は外して見る）
 # 意図した例外は、該当行かその直前の1行に「lint-allow:<id>」と理由を書く（効くのはその1箇所だけ）。
 # 判定は「ファイルのどこかに有れば合格」にしない。出現1つずつを見る。違反はすべて NG（警告止まりを作らない）。
 # 全体の検査で当たるファイルが無い規則も NG（確かめられなかった規則を通さない）。例外の印で通した箇所の数を出す。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
-import sys, os, re, glob
-root = sys.argv[1]
-only = {os.path.normpath(os.path.relpath(os.path.abspath(a), root)) for a in sys.argv[2:]}
-# 指定したファイルが無ければ不合格（名前の打ち間違いで「ファイル 0 本、違反なし」になるのを防ぐ）
-missing = sorted(a for a in only if not os.path.isfile(os.path.join(root, a)))
-if missing:
-    for a in missing: print(f'NG   rule-lint: 指定したファイルが無い: {a}')
-    sys.exit(1)
-os.chdir(root)
+import sys, os, re, glob, fnmatch
+root = sys.argv[1]; ids = sys.argv[2:] == ['--ids']   # 規則の id だけを出す（id の読み方は、この検査だけが持つ）
+os.chdir(root); sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
+from shared import pin_message
+only = set() if ids else shared.only('rule-lint', os.environ.get('PWD', root), sys.argv[2:])
 table = '.claude/rule-lint.tsv'
-if not os.path.isfile(table):
-    print('OK   rule-lint: 規則表なし（.claude/rule-lint.tsv）'); sys.exit(0)
+if not os.path.isfile(table): print('NG   rule-lint: 規則表 .claude/rule-lint.tsv が無い'); sys.exit(1)
 
 def calls(s, name):
     out = []
@@ -51,6 +48,7 @@ def allowed(lines, ln, rid):
     if hit: nallow += 1
     return hit
 
+if ids: print('\n'.join(l.split('\t')[0] for l in open(table, encoding='utf-8') if l.strip() and not l.startswith('#'))); sys.exit(0)
 ng = []; nrule = 0; seen = set(); nallow = 0
 for i, raw in enumerate(open(table, encoding='utf-8'), 1):
     row = raw.rstrip('\n')
@@ -59,8 +57,8 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
     if len(f) != (6 if f[1:2] == ['call-has'] else 5) or len(f[-1].strip()) < 10:
         ng.append(f'NG   規則表 {i} 行目: [{f[0]}] 列の数が違うか、直し方が無い（id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]<TAB>直し方）。直し方: 最後の列に、違反を見た人がそのまま直せる文（何を消し、何を呼ぶか）を書く'); continue
     rid, kind, pat, a1, fix = f[0], f[1], f[2], f[3], '。直し方: ' + f[-1]; a2 = f[4] if len(f) > 5 else ''
-    if kind not in ('call-has', 'forbid', 'require'):
-        ng.append(f'NG   規則表 {i} 行目: kind が call-has / forbid / require のどれでもない（{kind}）'); continue
+    if kind not in ('call-has', 'forbid', 'require', 'only'):
+        ng.append(f'NG   規則表 {i} 行目: kind が call-has / forbid / require / only のどれでもない（{kind}）'); continue
     if kind == 'call-has' and not a2:
         ng.append(f'NG   規則表 {i} 行目: call-has には arg2（含まれるべき文字列）が要る'); continue
     rx = None
@@ -69,7 +67,11 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
         except re.error as e:
             ng.append(f'NG   規則表 {i} 行目: 無効な正規表現 /{a1}/（{e}）'); continue
     nrule += 1
-    files = sorted(os.path.normpath(p) for p in glob.glob(pat, recursive=True) if os.path.isfile(p))
+    parts = [q for d in pat.split(' ') for q in (sorted(shared.dictionaries()) if d == '{dictionaries}' else [d])]; take = [d for d in parts if d[:1] != '!']; drop = [d for d in parts if d[:1] == '!']
+    if '[' in pat or not take or any(not os.path.isfile(d[1:]) for d in drop):
+        ng.append(f'NG   規則表 {i} 行目: [{rid}] 範囲の書き方が違う（{pat}）。直し方: 見る範囲を空白で並べ、除くファイルは「scripts/* !scripts/pins」のように、名前で書く（頭の文字で除くと、関係の無いファイルまで外れる）'); continue
+    found = [[os.path.normpath(p) for p in glob.glob(t) if os.path.isfile(p)] for t in take]
+    files = sorted({p for f in found for p in f if '!' + p not in drop}) if all(found) else []
     # 全体の検査で、規則が当たるファイルが1本も無ければ不合格（確かめられなかった規則を「違反なし」にしない。
     # ファイルの名前が変わると require の規則が黙って通っていた）。変更ファイルだけの検査（pre-commit）では、当たらないのが普通なので見ない
     if not only and not files:
@@ -87,35 +89,30 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
                 ln = s.count('\n', 0, m.start()) + 1
                 if not allowed(lines, ln, rid):
                     ng.append(f'NG   {p}:{ln}: [{rid}] 禁止パターン /{a1}/ に一致{fix}')
+        elif kind == 'only':
+            for ln, line in enumerate(lines, 1):
+                line = re.sub(r'\s+#\s.*$', '', line).rstrip()
+                if line and not line.lstrip().startswith('#') and not rx.fullmatch(line) and not allowed(lines, ln, rid): ng.append(f'NG   {p}:{ln}: [{rid}] 知らない行「{line.strip()[:80]}」{fix}')
         else:
             if not rx.search(s):
                 ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い{fix}')
 
-# 件数の固定（.claude/pins.tsv。メソッド v1.7 §5-4）: 検査の件数・例外の件数は、縮んでも増えても検査は合格のまま通る。
-# 固定の値と照合し、変えるときは同じ変更で固定の値も変えさせる（値の変更が差分に必ず現れる）
-def pinned(key):
-    rows = {}
-    for line in open(os.path.join(root, '.claude/pins.tsv'), encoding='utf-8'):
-        c = line.rstrip('\n').split('\t')
-        if len(c) >= 2 and not line.startswith('#'): rows[c[0]] = c[1]
-    return rows.get(key)
-def pin_message(key, actual):
-    want = pinned(key)
-    if want == str(actual): return None
-    return f'件数の固定 {key}: 固定 {want if want is not None else "（表に無い）"}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す。意図していなければ、検査の対象か例外が黙って変わっている）'
+# 文書だけの変更で省く検査（.claude/doc-free.tsv）は、表に書いた文書のほかに、文書も規則の表も読まない
+docs, free = shared.scope_table(); named = re.compile(r'[\w./*-]*[\w*-]\.(?:md|tsv)\b')
+is_doc = lambda name: any(fnmatch.fnmatch(name, p) or os.path.basename(name) == os.path.basename(p) for p in docs) or name.endswith('.md')
+if len(docs) < 5 or len(free) < 5 or any(len(f) != 3 or f[2] not in ('skip', 'run') for f in free): ng.append('NG   .claude/doc-free.tsv: [scope-table] 列の数か行の数が違う。直し方: docs の行に文書と規則のファイル、ほかの行に、検査・読む文書・skip か run を書く')
+for name, may, _ in [*free, ('画面とサーバー', '-', '')]:
+    for p in shared.runs(name) if _ else sorted(glob.glob('*.js') + shared.product()):
+        if only and p not in only: continue
+        for ln, line in enumerate((open(p, encoding='utf-8').read() if p.startswith('scripts/') else shared.bare(p)).split('\n'), 1):   # 製品は、注釈を空けた中身を見る
+            if shared.is_comment(line): continue
+            for doc in named.findall(line) + [x + '/' for x in re.findall(r'''(?<!= )['"/](docs|\.claude)(?=/?['"*])''', line)]:
+                if (is_doc(doc) or doc.endswith('/')) and doc not in may.split(): ng.append(f'NG   {p}:{ln}: [scope-reads] {name} が {doc} を読む。直し方: 読むのをやめる。どうしても読むなら、.claude/doc-free.tsv の {name} の「読んでよい文書」に足す（文書が変わったときに省かれなくなる）')
+
 if not only:
     for key, actual in [('rule-lint.rules', nrule), ('rule-lint.lint-allow', nallow)]:
         msg = pin_message(key, actual)
         if msg: ng.append('NG   rule-lint: ' + msg)
-# 直し方が名指す関数は、いまのコードに有ること（消えた関数へ案内しない）。入口の表（ssot-doors）の直し方も、ここで見る
-if not only:
-    code = '\n'.join(open(p, encoding='utf-8').read() for p in glob.glob('*.js') + ['genetics.php', 'index.php'])
-    for t in (table, '.claude/ssot-doors.tsv'):
-        for i, l in enumerate(open(t, encoding='utf-8'), 1):
-            if l.startswith('#') or '\t' not in l: continue
-            for name in re.findall(r'\b[A-Za-z]\w*(?:(?:::|\.)\w+)*', re.sub(r'[\w./$-]*\.(?:php|js|css|tsv|md|sh|yml|json)\b|\.githooks/\S+|\$\w+', '', (l.rstrip('\n').split('\t')[5 if l.startswith('door\t') else -1]))):
-                last = re.split(r'::|\.', name)[-1]
-                if ('.' in name or '::' in name or re.search(r'[a-z][A-Z]', name)) and not re.search(r'\b' + last + r'\b', code) and last not in ('hooksPath',): ng.append(f'NG   {t}:{i}: 直し方が名指す {name} は、もう無い。直し方: いまある関数の名前に直す')
 if ng:
     print('\n'.join(ng)); sys.exit(1)
 print(f'OK   rule-lint: 規則 {nrule} 本 × ファイル {len(seen)} 本、違反なし（例外の印 lint-allow で通した箇所 {nallow} 件）')

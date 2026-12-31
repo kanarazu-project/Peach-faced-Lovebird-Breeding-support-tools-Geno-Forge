@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# CI の機械に Playwright と Chromium を入れ、続く手順から使えるようにする（verify.yml と fresh-seeds.yml が呼ぶ。版を書くのはここだけ。版はローカル環境とそろえる）。
+# Chromium が使う OS の部品はランナーの像に入っているので --with-deps は付けない（付けると apt で追加の書体を取りに行き、ミラーしだいで遅い）。
+# 足りなければ browser-test が起動の失敗で NG を出す。
+set -euo pipefail
+[ -n "${RUNNER_TEMP:-}" ] && [ -n "${GITHUB_ENV:-}" ] || { echo "NG   ci-browser: CI の中だけで使う。直し方: 手元では、入っている Playwright をそのまま使う"; exit 1; }
+npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+"$RUNNER_TEMP/pw/node_modules/.bin/playwright" install chromium
+echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"

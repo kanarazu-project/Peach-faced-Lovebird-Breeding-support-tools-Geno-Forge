@@ -1,59 +1,69 @@
 <?php
-require_once 'version.php';
+require_once 'page_data.php';
+require_once 'readme_lang.php';
 serverSetup();
 header('Content-Type: text/html; charset=utf-8');
-require_once 'readme_lang.php';
-require_once 'genetics.php';   // 子の数の上限（AgapornisLoci::MAX_OFFSPRING）を正本から引く
-$lang = getReadmeLang();
+$lang = getLang();
 // 文章だけの画面: 書式と印の絵のほかは何も読まない（index.php と同じ守り）
 header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
+
+/** README の文（正本の事実を差し込んだもの）。画面の言語に無い項目は英語 */
+function rtDict(): array {
+    static $dict = null;
+    return $dict ??= PageData::fill(README_LANG[getLang()] + README_LANG['en'], getLang(), count(README_LANG), t('thousands'), getLangDict());
+}
+function rt(string $key): string { return rtDict()[$key] ?? $key; }
+/** 番号の付いた項目（〈鍵〉_1・〈鍵〉_2 …）の全部を、番号の順に */
+function rtList(string $key): array {
+    $out = [];
+    for ($n = 1; isset(rtDict()["{$key}_$n"]); $n++) $out[] = rt("{$key}_$n");
+    return $out;
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars($lang) ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦜</text></svg>">
+<?= iconTag() ?>
 <title>README - <?= rt('title') ?></title>
 <style>
-:root{--blue: #0a0e14; --blue2: #c8d0dc; --cyan: #4ecdc4; --blue3: #2a3545; --cyan2: #00e5ff; --cyan3: #88c8c8; --blue4: #1a2535; --gray: #e8e8e8; --white-2: rgba(255, 255, 255, 0.02); --gray2: #666666; --gray3: #888888; --cyan4: #00ffc8; --black: #000000;}
-body{background:var(--blue);color:var(--blue2);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
-h1{color:var(--cyan);border-bottom:1px solid var(--blue3);padding-bottom:.5rem}
-h2{color:var(--cyan2);margin-top:2.5rem;border-left:3px solid var(--cyan2);padding-left:.75rem}
-h3{color:var(--cyan3);margin-top:1.5rem}
-a{color:var(--cyan2);text-decoration:none}
+<?php preg_match('/:root ?\{[^}]*\}/', (string)file_get_contents(__DIR__ . '/style.css'), $m); echo $m[0] ?? ''; /* 色の正本は style.css */ ?>
+body{background:var(--bg-void);color:var(--text-secondary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
+h1{color:var(--accent-turquoise);border-bottom:1px solid var(--border-color);padding-bottom:.5rem}
+h2{color:var(--cyan-glow);margin-top:2.5rem;border-left:3px solid var(--cyan-glow);padding-left:.75rem}
+h3{color:var(--blue4);margin-top:1.5rem}
+a{color:var(--cyan-glow);text-decoration:none}
 a:hover{text-decoration:underline}
-code{background:var(--blue4);padding:.15rem .4rem;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:.9em;color:var(--gray)}
-pre{background:var(--blue4);padding:1rem;border-radius:6px;overflow-x:auto;border-left:3px solid var(--cyan)}
+code{background:var(--blue11);padding:.15rem .4rem;border-radius:var(--radius-xs);font-family:var(--font-mono);font-size:.9em;color:var(--gray5)}
+pre{background:var(--blue11);padding:1rem;border-radius:var(--radius-sm);overflow-x:auto;border-left:3px solid var(--accent-turquoise)}
 pre code{padding:0;background:none}
 table{width:100%;border-collapse:collapse;margin:1rem 0}
-th,td{border:1px solid var(--blue3);padding:.5rem .75rem;text-align:left}
-th{background:var(--blue4);color:var(--cyan)}
+th,td{border:1px solid var(--border-color);padding:.5rem .75rem;text-align:left}
+th{background:var(--blue11);color:var(--accent-turquoise)}
 table code{padding:0;background:none}
 @media(max-width:600px){body{padding:1rem}th,td{padding:.4rem;font-size:.85rem;overflow-wrap:anywhere}}
-tr:nth-child(even){background:var(--white-2)}
+tr:nth-child(even){background:var(--bg-glass-light)}
 ul,ol{padding-left:1.5rem}
 li{margin:.4rem 0}
-hr{border:none;border-top:1px solid var(--blue3);margin:2rem 0}
-.footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--blue3);color:var(--gray2);font-size:.85rem;text-align:center}
+hr{border:none;border-top:1px solid var(--border-color);margin:2rem 0}
+.footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--border-color);color:var(--gray2);font-size:.85rem;text-align:center}
 .lang-switch{display:flex;gap:.5rem;margin-bottom:1.5rem;flex-wrap:wrap}
-.lang-switch a{padding:.4rem .8rem;border-radius:6px;background:var(--blue4);color:var(--gray3);font-size:.8rem}
-.lang-switch a:hover{background:var(--blue3);color:var(--cyan);text-decoration:none}
-.lang-switch a.active{background:linear-gradient(135deg,var(--cyan2),var(--cyan4));color:var(--black)}
+.lang-switch a{padding:.4rem .8rem;border-radius:var(--radius-sm);background:var(--blue11);color:var(--gray4);font-size:.8rem}
+.lang-switch a:hover{background:var(--border-color);color:var(--accent-turquoise);text-decoration:none}
+.lang-switch a[aria-current]{background:var(--gradient-neon);color:var(--black)}
 </style>
 </head>
 <body>
 
 <div class="lang-switch">
-<?php foreach (array_keys(README_LANG) as $code): ?>
-<a href="?lang=<?= $code ?>" class="<?= $lang === $code ? 'active' : '' ?>"><?= $code === 'ja' ? '日本語' : strtoupper($code) ?></a>
-<?php endforeach; ?>
+<?= languageLinks($lang) ?>
 </div>
 
-<p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← 🦜 <?= APP_NAME ?></a></p>
+<p><a href="index.php?lang=<?= htmlspecialchars($lang) ?>">← <?= APP_ICON ?> <?= APP_NAME ?></a></p>
 
-<h1>🦜 <?= rt('title') ?></h1>
+<h1><?= APP_ICON ?> <?= rt('title') ?></h1>
 <p><strong><?= rt('subtitle') ?></strong></p>
 <p><?= rt('description') ?></p>
 
@@ -61,74 +71,30 @@ hr{border:none;border-top:1px solid var(--blue3);margin:2rem 0}
 
 <h2>✨ <?= rt('features') ?></h2>
 
-<h3>🗂️ <?= rt('feat_db') ?></h3>
+<?php foreach (array_keys(PageData::TABS) as $tab): ?>
+<h3><?= PageData::icon($tab) ?> <?= htmlspecialchars(tabName($tab)) ?></h3>
 <ul>
-<li><strong><?= rt('feat_db_1') ?></strong></li>
-<li><strong><?= rt('feat_db_2') ?></strong></li>
-<li><strong><?= rt('feat_db_3') ?></strong></li>
-<li><strong><?= rt('feat_db_4') ?></strong></li>
-<li><strong><?= rt('feat_db_5') ?></strong></li>
+<?php foreach (rtList("feat_$tab") ?: [htmlspecialchars(t("tab_{$tab}_desc"))] as $text): ?>
+<li><strong><?= $text ?></strong></li>
+<?php endforeach; ?>
 </ul>
 
-<h3>🛡️ <?= rt('feat_health') ?></h3>
-<ul>
-<li><strong><?= rt('feat_health_1') ?></strong></li>
-<li><strong><?= rt('feat_health_2') ?></strong></li>
-<li><strong><?= rt('feat_health_3') ?></strong></li>
-</ul>
-
-<h3>🎯 <?= rt('feat_planner') ?></h3>
-<ul>
-<li><strong><?= rt('feat_planner_1') ?></strong></li>
-<li><strong><?= rt('feat_planner_2') ?></strong></li>
-</ul>
-
-<h3>🧭 <?= rt('feat_path') ?></h3>
-<ul>
-<li><strong><?= rt('feat_path_1') ?></strong></li>
-<li><strong><?= rt('feat_path_2') ?></strong></li>
-</ul>
-
-<h3>🧬 <?= rt('feat_calc') ?></h3>
-<ul>
-<li><strong><?= rt('feat_calc_1') ?></strong></li>
-<li><strong><?= rt('feat_calc_2') ?></strong></li>
-<li><strong><?= rt('feat_calc_3') ?></strong></li>
-</ul>
-
+<?php endforeach; ?>
 <h3>🔗 <?= rt('feat_linkage') ?></h3>
 <ul>
-<li><strong><?= rt('feat_linkage_1') ?></strong></li>
-<li><strong><?= rt('feat_linkage_2') ?></strong></li>
-<li><strong><?= rt('feat_linkage_3') ?></strong></li>
-<li><strong><?= rt('feat_linkage_4') ?></strong></li>
-<li><strong><?= rt('feat_linkage_5') ?></strong></li>
-</ul>
-
-<h3>🔬 <?= rt('feat_estimate') ?></h3>
-<ul>
-<li><strong><?= rt('feat_estimate_1') ?></strong></li>
-<li><strong><?= rt('feat_estimate_2') ?></strong></li>
-<li><strong><?= rt('feat_estimate_3') ?></strong></li>
-</ul>
-
-<h3>👨‍👩‍👧‍👦 <?= rt('feat_family') ?></h3>
-<ul>
-<li><strong><?= rt('feat_family_1') ?></strong></li>
-<li><strong><?= rt('feat_family_2') ?></strong></li>
-<li><strong><?= rt('feat_family_3') ?></strong></li>
-<li><strong><?= rt('feat_family_4') ?></strong></li>
-<li><strong><?= rt('feat_family_5') ?></strong></li>
+<?php foreach (rtList('feat_linkage') as $text): ?>
+<li><strong><?= $text ?></strong></li>
+<?php endforeach; ?>
 </ul>
 
 <h3>🌍 <?= rt('feat_lang') ?></h3>
-<p><?= rt('feat_lang_list') ?></p>
+<p><?= htmlspecialchars(implode(AgapornisLoci::JOINS['any'], languageNames())) ?></p>
 
 <hr>
 
 <h2>🆕 <?= rt('new_features') ?></h2>
 
-<h3>🔄 <?= rt('feat_auto_populate') ?></h3>
+<h3>🔄 <?= htmlspecialchars(t('auto_populate')) ?></h3>
 <ul>
 <li><strong><?= rt('feat_auto_populate_1') ?></strong></li>
 <li><strong><?= rt('feat_auto_populate_2') ?></strong></li>
@@ -152,30 +118,11 @@ hr{border:none;border-top:1px solid var(--blue3);margin:2rem 0}
 <h2>📁 <?= rt('files') ?></h2>
 <?php
 // ファイル一覧。行数は表示のたびに実際のファイルから数える（手で書いた行数は古くなるので書かない。doc-check 10）
-$readmeFiles = [
-    'index.php' => 'Main UI + JS constant injection',
-    'genetics.php' => 'Genetics Engine - SSOT',
-    'infer.php' => 'Family Inference API',
-    'version.php' => 'App version (single source)',
-    'lang.php' => 'Multilingual Dictionary (core)',
-    'lang_guardian.php' => 'Health Evaluation Dictionary',
-    'lang_pathfinder.php' => 'PathFinder Dictionary',
-    'readme.php' => 'README Display Handler',
-    'readme_lang.php' => 'README Multilingual Content',
-    'debug_test.php' => 'Debug test suite',
-    'style.css' => 'Stylesheet',
-    'genodata.js' => 'Genetic fact lookups (reads injected GENOTYPE_DATA)',
-    'birds.js' => 'Bird DB + demo birds',
-    'family.js' => 'Family Tree UI + Auto-populate',
-    'guardian.js' => 'Health Evaluation',
-    'pedigree.js' => 'Pedigree Generation',
-    'planner.js' => 'Path Planner',
-    'app.js' => 'App Init',
-];
+$readmeFiles = fileList();
 $readmeTree = [];
 $readmeLast = array_key_last($readmeFiles);
 foreach ($readmeFiles as $f => $what) {
-    $lines = is_file(__DIR__ . '/' . $f) ? number_format(count(file(__DIR__ . '/' . $f)), 0, '.', AgapornisLoci::thousands($lang)) : '?';
+    $lines = is_file(__DIR__ . '/' . $f) ? number_format(count(file(__DIR__ . '/' . $f)), 0, '.', t('thousands')) : '?';
     $readmeTree[] = ($f === $readmeLast ? '└── ' : '├── ') . str_pad($f, 21) . '# ' . $what . ' (' . $lines . ' lines)';
 }
 ?>
@@ -193,10 +140,10 @@ foreach ($readmeFiles as $f => $what) {
 </ul>
 
 <h3><?= rt('installation') ?></h3>
-<pre><code>git clone https://github.com/kanarazu-project/Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge.git
+<pre><code>git clone <?= REPO_URL ?>.git
 cd Peach-faced-Lovebird-Breeding-support-tools-Geno-Forge
-php -S localhost:8000</code></pre>
-<p><?= rt('open_browser') ?></p>
+php -S <?= LOCAL_HOST ?></code></pre>
+<p><?= str_replace('{local}', LOCAL_HOST, rt('open_browser')) ?></p>
 
 <hr>
 
@@ -204,23 +151,23 @@ php -S localhost:8000</code></pre>
 <table>
 <tr><th><?= rt('col_category') ?></th><th><?= rt('col_count') ?></th><th><?= rt('col_example') ?></th></tr>
 <?php // 分類・色数・例は、色の定義（genetics.php）から数える
-$few = 3; foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => AgapornisLoci::nameIn($d, $lang), array_values($defs)), 0, $few); ?>
-<tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang === 'ja')) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(', ', $example)) . (count($defs) > $few ? ', …' : '') ?></td></tr>
+$few = 3; foreach (AgapornisLoci::groupedByCategory() as $cat => $defs): $example = array_slice(array_map(fn($d) => AgapornisLoci::displayName($d, $lang), array_values($defs)), 0, $few); ?>
+<tr><td><?= htmlspecialchars(AgapornisLoci::categoryLabel($cat, $lang)) ?></td><td><?= count($defs) ?></td><td><?= htmlspecialchars(implode(AgapornisLoci::JOINS['list'], $example)) . (count($defs) > $few ? ', …' : '') ?></td></tr>
 <?php endforeach; ?>
 </table>
 
 <hr>
 
-<h2>🔬 <?= rt('genotypes') ?></h2>
+<h2>🧬 <?= rt('genotypes') ?></h2>
 
 <h3><?= rt('autosomal') ?></h3>
 <table>
-<tr><th><?= rt('col_locus') ?></th><th><?= rt('col_wildtype') ?></th><th><?= rt('col_mutant') ?></th></tr>
+<tr><th><?= htmlspecialchars(t('cert_locus')) ?></th><th><?= htmlspecialchars(t('pf_wildtype')) ?></th><th><?= rt('col_mutant') ?></th></tr>
 <?php // 座位の名前・遺伝子型は、登録画面の選択肢（genetics.php）から並べる
-$codes = fn(array $list) => implode(', ', array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
+$codes = fn(array $list) => implode(AgapornisLoci::JOINS['list'], array_map(fn($g) => '<code>' . htmlspecialchars($g) . '</code>', $list));
 $row = function (string $l, string $sex) use ($codes) { $wild = AgapornisLoci::wildGenotype($l, $sex); return [$codes([$wild]), $codes(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]))]; };
 $locusName = fn(string $l) => AgapornisLoci::nameIn(AgapornisLoci::LOCI[$l]['name'], $lang);
-$hiddenNames = implode(', ', array_map($locusName, AgapornisLoci::genotypeData()['colorKey']['hiddenByIno']));   // INO が隠す座位の名前
+$hiddenNames = implode(AgapornisLoci::JOINS['list'], array_map($locusName, AgapornisLoci::lociInoCanHide()));   // INO が隠す座位の名前
 $sexLinked = AgapornisLoci::sexLinkedLoci();
 foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', $row($l, 'male')) ?></td></tr>
@@ -229,7 +176,7 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 
 <h3><?= rt('sex_linked') ?></h3>
 <table>
-<tr><th><?= rt('col_locus') ?></th><th><?= rt('col_male_wt') ?></th><th><?= rt('col_male_mut') ?></th><th><?= rt('col_female_wt') ?></th><th><?= rt('col_female_mut') ?></th></tr>
+<tr><th><?= htmlspecialchars(t('cert_locus')) ?></th><th><?= rt('col_male_wt') ?></th><th><?= rt('col_male_mut') ?></th><th><?= rt('col_female_wt') ?></th><th><?= rt('col_female_mut') ?></th></tr>
 <?php foreach ($sexLinked as $l): ?>
 <tr><td><?= htmlspecialchars($locusName($l)) ?></td><td><?= implode('</td><td>', array_merge($row($l, 'male'), $row($l, 'female'))) ?></td></tr>
 <?php endforeach; ?>
@@ -257,19 +204,19 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <h3><?= rt('logic_display_h') ?></h3>
 <p><?= rt('logic_display') ?></p>
 
-<h3><?= rt('logic_mingen_h') ?></h3>
+<h3><?= htmlspecialchars(t('pf_estimated_gen')) ?></h3>
 <p><?= rt('logic_mingen') ?></p>
 <table>
-<tr><th><?= rt('col_example') ?></th><th><?= rt('logic_mingen_h') ?></th></tr>
-<tr><td>Green</td><td>0</td></tr>
-<tr><td>Dominant Pied Green / Olive</td><td>1</td></tr>
-<tr><td>Lutino / Dilute Green / Pure White</td><td>2</td></tr>
+<tr><th><?= rt('col_example') ?></th><th><?= htmlspecialchars(t('pf_estimated_gen')) ?></th></tr>
+<?php foreach (PageData::generationExamples() as $n => $keys): ?>
+<tr><td><?= htmlspecialchars(implode(AgapornisLoci::JOINS['any'], array_map(fn($k) => AgapornisLoci::displayName(AgapornisLoci::colours()[$k], $lang), $keys))) ?></td><td><?= $n ?></td></tr>
+<?php endforeach; ?>
 </table>
 
 <h3><?= rt('logic_conf_h') ?></h3>
 <table>
-<?php $mayNotShow = implode(', ', array_map($locusName, AgapornisLoci::NON_PENETRANCE_REPORTED)); foreach (AgapornisLoci::CONFIDENCE as $step => $number): ?>
-<tr><td><strong><?= $number ?></strong></td><td><?= str_replace('{may_not_show}', $mayNotShow, rt('logic_conf_' . $step)) ?></td></tr>
+<?php $mayNotShow = implode(AgapornisLoci::JOINS['list'], array_map($locusName, AgapornisLoci::NON_PENETRANCE_REPORTED)); foreach (array_keys(AgapornisLoci::CONFIDENCE) as $step): ?>
+<tr><td><strong><?= htmlspecialchars(t('cert_' . $step)) ?></strong></td><td><?= str_replace('{may_not_show}', $mayNotShow, rt('logic_conf_' . $step)) ?></td></tr>
 <?php endforeach; ?>
 </table>
 
@@ -313,14 +260,12 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 
 <hr>
 
-<h2>⚠️ <?= rt('inbreeding_threshold') ?></h2>
+<h2><?= PageData::MARKS['caution'] ?> <?= rt('inbreeding_threshold') ?></h2>
 
 <h3><?= rt('inbreeding_threshold_patterns') ?></h3>
 <ul>
-<li><?= rt('inbreeding_threshold_pattern_1') ?></li>
-<li><?= rt('inbreeding_threshold_pattern_2') ?></li>
-<li><?= rt('inbreeding_threshold_pattern_3') ?></li>
-</ul>
+<?php foreach (PairEvaluator::kinBarred() as $kin => $f): ?><li><?= t('kin_' . $kin) ?> (F=<?= AgapornisLoci::withSign(AgapornisLoci::percentF($f)) ?>)</li>
+<?php endforeach; ?></ul>
 
 <h3><?= rt('inbreeding_threshold_risk') ?></h3>
 <p><?= rt('inbreeding_threshold_risk_desc') ?></p>
@@ -337,11 +282,12 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 <hr>
 
 <h2>📜 <?= rt('license') ?></h2>
-<p><strong><?= rt('license_desc') ?></strong></p>
+<p><strong><?= LICENSE ?> (<?= LICENSE_NAME ?>)</strong></p>
 <ul>
 <li><?= rt('license_1') ?></li>
 <li><?= rt('license_2') ?></li>
 <li><?= rt('license_3') ?></li>
+<li><?= rt('license_4') ?></li>
 </ul>
 
 <hr>
@@ -371,9 +317,8 @@ foreach (array_diff(array_keys(AgapornisLoci::LOCI), $sexLinked) as $l): ?>
 </ul>
 
 <div class="footer">
-<p><?= rt('footer_license') ?></p>
 <p><?= rt('footer_quote') ?></p>
-<p><em><?= rt('footer_project') ?></em></p>
+<p><em><?= htmlspecialchars(t('fc_title')) ?></em></p>
 </div>
 
 </body>

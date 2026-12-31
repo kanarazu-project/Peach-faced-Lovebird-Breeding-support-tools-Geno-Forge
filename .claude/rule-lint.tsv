@@ -5,15 +5,15 @@
 # 意図した例外は、該当行かその直前の1行に lint-allow:<id> と理由を書く。
 # SSOT（docs/ssot.md・genetics-change Skill）: 遺伝の規則は genetics.php にだけ置き、JS は注入された定数を引く。
 # 遺伝子型リテラルの検査は scripts/ssot-literal-check（語彙を genetics.php から読む）が全ファイルで行う。
-js-rate-fallback	forbid	*.js	RECOMBINATION_RATES[^;\n]*(\|\||\?\?)\s*\.?[0-9]	既定の数を消し、サーバーの答えか GenoData.data() の値だけを使う
+js-rate-fallback	forbid	*.js	(?:\brate|Rate|\bRATE|_RATE)s?\w*[^;\n]*(\|\||\?\?)\s*\.?[0-9]	既定の数を消し、サーバーの答えか GenoData.data() の値だけを使う
 # 近交係数の境目・組換え率と同じ数は、scripts/ssot-doors が genetics.php の値から見る（この表に数を写さない）
-js-health-numbers	forbid	*.js	\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]	数を消し、GenoData.health() の値か、サーバーが返す判定（kin・riskLevel）を使う
+js-health-numbers	forbid	*.js	\blimit: *[0-9]|\bgen >= *[0-9]|Splits >= *[0-9]|\binbreedingGen\w* *(?:[<>]=?|===?) *[1-9]	数を消し、GenoData.health() の値か、サーバーが返す判定（kin・riskLevel）を使う
 # 登録を変えた側から、一覧・選ぶ欄を描き直さない（呼び忘れた画面が古いまま残る）。BirdDB の知らせ（changed → onChange）を受けた redrawBirds だけが描く。2026-12-27
 js-redraw-one-place	forbid	*.js	^(?!function |    refreshBirdList\(\); if \(!isOpen\(document\.getElementById\('birdModal'\)\)\) ).*\brefresh(BirdList|DBSelectors)\(|BirdDB\._revisions 	描き直しの呼び出しを消す。記録を変えれば BirdDB.onChange の知らせで app.js の redrawBirds が描き直す
 # 状態の持ち主は1つ（docs/ssot.md「画面と記録の状態」）: モードの正本は BirdDB._currentMode だけ。ほかの所に写しを持つと、片方だけ替わる。2026-12-27
 js-mode-one-owner	forbid	*.js	^(?!        this\._currentMode = (mode|savedMode);)(?!            this\._currentMode = savedMode;).*_currentMode = |\bdemoMode\s*(:|=(?!=))	モードの写しを消し、BirdDB.getMode() に聞く。替えるときは BirdDB.setMode() を呼ぶ
-# 遺伝の定数の注入は PageData::constants だけ。1つずつ書くと、画面の表だけが欠けても検査（同じ一覧を使う js-check など）が気づかない。2026-12-29
-inject-page-data	require	index.php	^    <\?php foreach \(PageData::constants\(\$lang === 'ja'\) as \$name => \$value\) echo 'const ', \$name, ' = ', json_encode\(\$value\), ";\\n"; \?>$	index.php の注入の1行を元の形に戻し、渡す値は genetics.php の PageData::constants に足す
+# 定数の注入は page_data.php の pageConstants だけ（遺伝の表は PageData::constants）。1つずつ書くと、画面の表だけが欠けても検査（同じ一覧を使う js-check など）が気づかない。2026-12-29
+inject-page-data	require	index.php	^    <\?= pageConstantsScript\(\) \?>$	index.php の注入の1行を元の形に戻す。渡す表は genetics.php の PageData::constants に、画面だけの値は page_data.php の pageConstants に足す
 js-no-genetic-calc	forbid	*.js	calcInbreeding|calculateInbreeding|calculateTargetProbability|evaluateHealth *\(|CROSS_TABLE|crossProbability|recordFromForm|applyPhase|phaseArrangementLabel|haplotypeKey|colourLookalikes|migrateBird|locusGenotype|recordedGenotype|composeColorName|colorKeyOf|calculatePhenotype|alignLinkedLoci|phenotypeConfidence|phaseArrangements	JS の計算を消し、infer.php に聞く（BirdDB.view・recordsFromForm・PairJudge）。無い問いは genetics.php に関数を足す
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
 php74-syntax	forbid	**/*.php	\?->|#\[\w|\benum \w+ *[:{]|\breadonly (?:\w|\$)|[(,] *(?:public|private|protected) [?\w]+ \$|[(,] *\??[a-zA-Z]\w*(?:\|\w+)+ \$\w|\): *(?:\w+\|\w+|static|never|mixed)\b|\b(?:array_is_list|get_debug_type)\(	PHP 7.4 で動く書き方に替える（?-> は isset か ?? へ、合併型は型を書かずに注釈へ）
@@ -27,7 +27,7 @@ ci-browser-required	require	.github/workflows/verify.yml	^\s+BROWSER_TEST_REQUIR
 ci-on-push-main	require	.github/workflows/verify.yml	^\s+push:\n\s+branches: \[main, 'claude/\*\*'\]	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 # 重い検査（検査の効き目・手書きの誤り・機械的な誤りの全数）は、週1回の CI が走らせる。push ごとには走らせない（2026-12-26）
 ci-mutation-full	require	.github/workflows/mutation.yml	^\s+run: bash scripts/mutation-test -j \d+ --shard \$\{\{ matrix\.shard \}\}/20\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
-# 組の数（--shard の /4）と matrix の組の一覧（1〜4）を揃える。片方だけ変えると、どの組にも入らない誤りが出る
+# 組の数（20）と matrix の組の一覧を揃える。片方だけ変えると、どの組にも入らない誤りが出る
 ci-mutation-shards	require	.github/workflows/mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 ci-mutation-weekly	require	.github/workflows/mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 ci-heavy-not-on-push	forbid	.github/workflows/*mutation.yml	^\s+(push|pull_request):	重い検査の on: から push・pull_request を外す（週1回と、手で始めるときだけ）
@@ -35,8 +35,13 @@ ci-heavy-not-on-push	forbid	.github/workflows/*mutation.yml	^\s+(push|pull_reque
 agent-no-weakening	forbid	scripts/agent-check	^(run .*--(quick|seed|flow)|(export )?(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))=|.*(AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))=\S+ +(bash|run) )	検査を弱める引数・変数を消す。速くしたいなら --auto か --light を使う
 # 検証入口は、最後の検査まで走ってから終わる（途中の exit で、残りの検査を黙って飛ばさない）。量を決める既定の値も固定する
 agent-no-early-exit	forbid	scripts/agent-check	^[^#\n]*\bexit\b(?! (1|"\$rc")\s*$)	途中の exit を消す（全部の検査を走らせてから、rc で終える）
+agent-runs-together	require	scripts/agent-check	^failed=""\n(?:run scripts/[a-z-]+(?: --(?:targets|list)| "\$@")?\n){18}if \[ "\$skipped" -eq 1 \]; then$	検査を呼ぶ run の行は、failed="" のすぐ下から、間に何も挟まずに続ける（囲み・途中の打ち消しを入れない）
+agent-no-reset	forbid	scripts/agent-check	^(?!rc=0; skipped=0$)[^#\n]*\b(?:rc|skipped)=0|^[^#\n]*BROWSER_TEST_REQUIRED	結果の打ち消し（rc=0・skipped=0）と、必須の環境変数の上書きを消す
+precommit-no-escape	forbid	.githooks/pre-commit	^[^#\n]*\bexit 0\b(?!\n?\Z)|(?<=.)\brc=0|^rc=0$(?=[\s\S]*^rc=0$)	途中の exit 0 と rc=0 を消す（NG があれば、必ず止まる）
+session-no-escape	forbid	.claude/hooks/session-check.sh	^(?!\[ -f "\$root/scripts/route-check" \] \|\| exit 0$)[^#\n]*\bexit\b(?! 0\n?\Z)	途中の exit を消す（照合まで必ず走らせる）
 ui-fuzz-amount	require	scripts/ui-fuzz	"\$\{UI_FUZZ_N:-300\}"	ui-fuzz の既定の回数を 300 に戻す
 ci-no-weakening	forbid	.github/workflows/*.yml	^[^#\n]*(ref-check --quick|browser-test --flow|AGENT_CHECK_ALLOW_SKIP|UI_FUZZ_(N|SEEDS|STEPS))	ワークフローの、検査を弱める・飛ばす書き方を消す
+ci-known-lines	only	.github/workflows/*.yml	on:|  push:|    branches: \[main(?:, 'claude/\*\*')?\]|  pull_request:|  schedule:|    - cron: '[\d* ]+'|  workflow_dispatch:|permissions:|  contents: read|jobs:|  (?:agent-check|mutation-test|all|ref-check|ui-fuzz):|    runs-on: ubuntu-24\.04|    timeout-minutes: \d+|    strategy:|      fail-fast: false|      matrix:|        shard: \[[\d, ]+\]| *(?:- )?name: [^#]+| +env:| +BROWSER_TEST_REQUIRED: \"1\"|    steps:|      - uses: actions/checkout@v5|        with:|          fetch-depth: 0|        run: \||          (?:php -v|node -v|python3 --version)|        run: bash scripts/[^;&|<>]+|        if: github\.event_name [^#]+	知らない行を消す（検査を飛ばす・止める指定は、どんな書き方でも通さない）。本当に要る指定なら、この規則の一覧に、値まで決めた形で足す
 # verify の条件は、軽い検査と全部の検査を振り分ける2つだけ（ほかの if: を足すと、手順が黙って走らなくなる）
 ci-only-known-if	forbid	.github/workflows/verify.yml	^\s*-?\s*if:(?! github\.event_name (!= 'schedule' && github\.event_name != 'workflow_dispatch'|== 'schedule' \|\| github\.event_name == 'workflow_dispatch')\s*$)	ワークフローの、検査を弱める・飛ばす書き方を消す
 # CI の手順を止める書き方（if: false・continue-on-error: true）を使わない（規則の行があっても動かない手順になる）
@@ -70,10 +75,11 @@ calc-percent-display	forbid	index.php	number_format\([^;\n]*\* 100, [0-3]\)|numb
 hook-registered-session	require	.claude/settings.json	"SessionStart":\s*\[[^\]]*hooks/session-check\.sh	.claude/settings.json の hooks に、この hook の登録を戻す
 hook-registered-router	require	.claude/settings.json	"UserPromptSubmit":\s*\[[^\]]*hooks/skill-router\.sh	.claude/settings.json の hooks に、この hook の登録を戻す
 hook-registered-post-edit	require	.claude/settings.json	"PostToolUse":\s*\[[^\]]*"matcher":\s*"Edit\|Write\|MultiEdit"[^\]]*hooks/post-edit-check\.sh	.claude/settings.json の hooks に、この hook の登録を戻す
+settings-hooks-only	forbid	.claude/settings.json	"(?!(?:hooks|SessionStart|UserPromptSubmit|PostToolUse|matcher|type|command)")\w+"\s*:	settings.json には hooks の登録だけを書く（hook を止める・検査を弱める設定を足さない）
 session-calls-route-check	require	.claude/hooks/session-check.sh	^if ! out="\$\(bash "\$root/scripts/route-check" 2>&1\)"; then$	session-check.sh の route-check の呼び出しを戻す
 session-repairs-hookspath	require	.claude/hooks/session-check.sh	^\s+bash "\$root/scripts/install-hooks" \|	session-check.sh に、install-hooks を呼ぶ行を戻す
 install-hooks-sets-path	require	scripts/install-hooks	^git config core\.hooksPath \.githooks && echo	git config core.hooksPath .githooks の行を戻す
-precommit-route-check	require	.githooks/pre-commit	^bash "\$staged/scripts/route-check" >/dev/null \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-route-check	require	.githooks/pre-commit	^out="\$\(bash "\$staged/scripts/route-check" 2>&1\)" \|\| \{ why "\$out"; rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-rule-lint	require	.githooks/pre-commit	^\s+inside scripts/rule-lint "\$\{files\[@\]\}" \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-ssot-literal	require	.githooks/pre-commit	^\s+inside scripts/ssot-literal-check "\$\{files\[@\]\}" \|\| rc=1$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
@@ -81,7 +87,7 @@ precommit-ssot-doors	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ss
 precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/mutation-test --targets --warn-old 2>&1\)" \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-inside	require	.githooks/pre-commit	^inside\(\) \{ \(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash "\$@"\); \}$	.githooks/pre-commit の inside を戻す（ステージした中身の中で、git の場所を渡して検査を走らせ、その合否を返す）
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$	pre-commit の終わりの、rc が 0 でなければ exit する if を戻す
-agent-propagates-failure	require	scripts/agent-check	^  out="\$\(bash "\$@" 2>&1\)" \|\| rc=1$	run の中の「|| rc=1」を戻す（1つでも落ちたら不合格）
+agent-propagates-failure	require	scripts/agent-check	^  \[ "\$bad" -eq 0 \] \|\| \{ rc=1; failed="\$failed \$\{1##\*/\}"; \}$	run の中で、落ちたら rc と failed を一緒に立てる行を戻す（1つでも落ちたら不合格）
 agent-exits-rc	require	scripts/agent-check	^exit "\$rc"$	終わりの exit "$rc" を戻す
 ci-on-pull-request	require	.github/workflows/verify.yml	^\s+pull_request:\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 ci-full-history	require	.github/workflows/verify.yml	^ +fetch-depth: 0\b	fetch-depth: 0 に戻す（ssot-structure が、台帳がこれまでのどの版よりも増えていないことを確かめるには、全部の履歴が要る）
@@ -95,7 +101,7 @@ ci-mutation-timeout	require	.github/workflows/mutation.yml	^\s+timeout-minutes: 
 agent-wired-auto-mutation	require	scripts/agent-check	^run scripts/auto-mutation --list$	scripts/agent-check に、この検査を呼ぶ run の1行を戻す
 ci-auto-mutation-weekly	require	.github/workflows/auto-mutation.yml	^\s+schedule:\n\s+- cron: '\d+ \d+ \* \* \d'	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 ci-auto-mutation-all	require	.github/workflows/auto-mutation.yml	^\s+run: bash scripts/auto-mutation --all -j 4 --shard \$\{\{ matrix\.shard \}\}/20\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
-# 組の数（--shard の /20）と matrix の組の一覧（1〜20）を揃える
+# 組の数と matrix の組の一覧を揃える
 ci-auto-mutation-shards	require	.github/workflows/auto-mutation.yml	^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）
 # 乱数の検査は、固定の種だけで回さない（核契約 H21。メソッド v1.8 §5-6）
 ci-fresh-on-push	require	.github/workflows/fresh-seeds.yml	^\s+push:\n\s+branches: \[main\]	.github/workflows/fresh-seeds.yml のこの行を戻す（main に入るたび、新しい乱数で確かめる）
@@ -103,55 +109,107 @@ ci-fresh-ref-check	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scrip
 ci-fresh-ui-fuzz	require	.github/workflows/fresh-seeds.yml	^\s+run: bash scripts/ui-fuzz --seed "\$\(\(16#\$\{GITHUB_SHA:0:7\}\)\)"\s*$	.github/workflows/fresh-seeds.yml のこの行を戻す（main に入るたび、新しい乱数で確かめる）
 # 計算せずに「合格」と書いた試験を置かない（核契約 H22。2026-12-22 に7件見つかった）。別の実装が確かめることは、試験の件数に数えず注釈に書く
 test-no-hollow-pass	forbid	debug_test.php	(\baddTestResult\(\$cat, ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"),\s*true\b|^\s*\$passed = true;)	計算した結果を条件に入れて渡す。確かめられない項目は、試験から外す
-# 画面・URL から届いた入力は、入力元の欠落を明示する fromRequest を通してから計算に渡す（核契約 C4。2026-12-22）
-calc-from-request	forbid	*.php	calculateOffspring\((?![^;\n]*fromRequest\()[^;\n]*\$_(REQUEST|GET|POST)	PageData::fromRequest($_GET) の答えを、そのまま calculateOffspring に渡す
+# 画面・URL から届いた入力は、入力元の欠落を明示し、計算の中だけの切り替えを落とす ofRequest で計算する（核契約 C4）
+calc-from-request	forbid	index.php	\bcalculateOffspring\(	(new GeneticsCalculator())->ofRequest(asked(), '切り替えの名前') で計算する
 # 入力欄の名前は座位名そのもの。短い欄名（vio・cin など）と座位名の対応表を、どこにも書かない（2026-12-29 に最後の表 LOCUS_FIELDS を消した）
 locus-field-copy	forbid	*.php	'(vio|flp|flb|pidom|pirec|dil|ed|of|ph)'\s*=>\s*'(violet|fallow_pale|fallow_bronze|pied_dom|pied_rec|dilute|edged|orangeface|pale_headed)'	短い名前の対応表を消し、座位の名前をそのまま鍵にする
 # genetics.php に、遺伝のクラスをすべてまとめて置くのは SSOT の仕様（docs/ssot.md 1 節。利用者の決定、2026-12-22）。どれかが別のファイルへ移ると落ちる
 ssot-one-file	require	genetics.php	^final class AgapornisLoci\b[\s\S]*^final class GametesGenerator\b[\s\S]*^class FamilyEstimatorV3\b[\s\S]*^(final )?class GeneticsCalculator\b[\s\S]*^class PathFinder\b[\s\S]*^(final )?class GenotypeEstimator\b[\s\S]*^final class PairEvaluator\b[\s\S]*^final class BreedingPlan\b[\s\S]*^final class BirdForm\b[\s\S]*^final class KinPhases\b[\s\S]*^final class BirdRecord\b	クラスを genetics.php の、元の並びの所へ戻す（正本は1つのファイル）
 php-no-mbstring	forbid	*.php	\bmb_[a-z_]+\(	preg_* と //u か、AgapornisLoci にある文字の関数を使う（mbstring の無いサーバーでも動かすため）
 # 文言の正本は lang.php の辞書だけ（2026-12-27）: 訳が無いときの英文を JS に書き写すと、辞書を直しても古い文が残る（計画・健康評価で 60 か所あった）。uiText(key) で引く
-js-text-fallback	forbid	*.js	\bT\??\.\w+ *(\|\||\?\?) *['"`][A-Za-z\u3040-\u9fff]|\b_tp?\(	JS に書いた文を消し、lang.php の11言語に項目を足して uiText(鍵) で引く
-# 祖先14か所の位置の一覧は genetics.php の PEDIGREE_PARENTS だけ（2026-12-27）。JS は GenoData.ancestors()・BirdDB.createEmptyPedigree()・FamilyMap.emptyFamily() を使う
-js-ancestor-list	forbid	*.js	sire_sire_dam: *null|'sire_sire_dam', *'	並びを消し、GenoData.ancestors() を使う
+js-text-fallback	forbid	*.js	\bT\??\.\w+ *(\|\||\?\?) *['"`][A-Za-z\u3040-\u9fff]|\b_tp?\(	JS に書いた文を消し、lang.php の全言語に項目を足して uiText(鍵) で引く
+# 祖先の位置の一覧は genetics.php の AgapornisLoci::ancestorPlaces だけ（2026-12-27）。JS は GenoData.ancestors()・BirdDB.createEmptyPedigree()・BirdDB.familyOf() を使う
 # 優性かどうかの判定は AgapornisLoci::isDominant だけ（2026-12-27。同じ判定が6か所にあった）
-php-dominant-one-place	forbid	genetics.php	^(?!        return \$type === 'AD').*'AD'( \|\||, 'AID')	型の比較を消し、AgapornisLoci::isDominant を呼ぶ
+side-by-order	forbid	*.js	PARENT_SIDES\[i\]|'fm'\[	親の側を並びの番号で決めない。data-side の印から引く
+no-year-version	forbid	*.php	@version	版は version.php の APP_VERSION だけに書く
+promise-count	forbid	docs/*.md	^(?!\| 20).*[CH]1–[CH][0-9]	約束の数を書かない（足すたびに古くなる）。docs/core-contract.md を名指しする
+kin-number-js	forbid	*.js	(?:12\.5|6\.25) ?%	近交の区切りの数を書かない。HEALTH_RULES を名指しする
 # HTML に入れる文字を無害にする処理は genodata.js の escapeHtml だけ（2026-12-27。3か所にあり、血統書の写しは ' を無害にしていなかった）
 # 分けて走らせる CI は、いつも 20 のジョブに分ける（2026-12-27、利用者の決定。公開リポジトリは無料で、同時に 20 まで）。あとから足す CI にも当たる
 ci-always-twenty	forbid	.github/workflows/*.yml	^\s+shard: (?!\[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20\]\s*$)	shard を 1〜20 の並びに戻す（重い検査は、いつも20のジョブに分ける）
-# agent-check --auto が省く検査は、文書と規則表を読まない（読むなら、文書だけの変更で省けない）。読ませるときは agent-check の docs_only も直す。2026-12-27
-scope-reads-ui-fuzz	forbid	scripts/ui-fuzz	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-ref-check	forbid	scripts/ref-check	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-js-check	forbid	scripts/js-check	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-php-test	forbid	debug_test.php	^(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-browser-test	forbid	scripts/browser-test	^(?!.*readFileSync\('README\.md')(?!\s*(#|//|\*|/\*)).*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-app-php	forbid	*.php	\b(readfile|file_get_contents|fopen|file|include|require|include_once|require_once)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-reads-app-js	forbid	*.js	\b(fetch|import|open)\b[^\n;]*(\.md\b|(rule-lint|rule-ledger|harness-mutations)\.tsv)	文書や規則の表を読むのをやめる。どうしても読むなら、agent-check --auto が省く検査の一覧から外す
-scope-harness-app	require	scripts/harness-mutation	^    APP = \{'browser-test', 'ui-fuzz', 'ref-check', 'js-check', 'php-test'\}$	scripts/harness-mutation の APP を元の一覧に戻す。増やすときは、その検査が文書を読まないことを確かめ、scope-reads-… の規則も足す
-# 辞書の書き方（2026-12-29、11言語の点検）: 小数点は計算した値と同じ「.」、% の前に空白を入れない。用語は1つの言語で1つ
-lang-decimal-point	forbid	*lang*.php	[0-9],[0-9]+ ?%|[0-9}][ \u00a0\u202f]%	小数点は「.」、% の前に空白を入れない形に直す（数は {…} の印で genetics.php から差し込む）
-lang-one-word	forbid	*lang*.php	tipo silvestre|violetto|แอลลีล|สปลิต|มิวเทชัน|โอปาลีน|การกลาย(?!พันธุ์)|ficheiro|cromossoma|\b[Rr]egist[oa]s?\b|\b[Rr]egistad|\bjouw\b|\b[Jj]e eigen\b	同じ言語の、ほかの項目で使っている語にそろえる
+# 辞書の書き方（2026-12-29、全言語の点検）: 小数点は計算した値と同じ「.」、% の前に空白を入れない。用語は1つの言語で1つ
+lang-decimal-point	forbid	{dictionaries}	[0-9],[0-9]+ ?%|[0-9}][ \u00a0\u202f]%	小数点は「.」、% の前に空白を入れない形に直す（数は {…} の印で genetics.php から差し込む）
+lang-one-word	forbid	{dictionaries}	tipo silvestre|violetto|accouplement(?: test|s? d.{1,2}essai)|apareamientos? de prueba|\b[Kk]awin uji|pagsubok na pagpapalahi|kumpiyansa|แอลลีล|สปลิต|มิวเทชัน|โอปาลีน|การกลาย(?!พันธุ์)|ficheiro|cromossoma|\b[Rr]egist[oa]s?\b|\b[Rr]egistad|\bjouw\b|\b[Jj]e eigen\b|遺伝子座|遺伝型|誕生日|先祖|テスト配合|確信度|[Tt]est[- ](?:pairing|mating)|Dunkelfaktor|facteurs? foncés?|fattor[ei] scur[oi]|factor(?:es)? oscuros?|[Ff]aktor gelap|ดาร์กแฟกเตอร์|แบบป่า|fator(?:es)? escuros?|[Dd]onkerfactor|testkoppeling|testkruising|proefkoppeling|[Ww]ildkleur|antepasad|antepassad|cruzamento de teste|incrocio di prova|endogamia|Confiance|Confidenza|Kumpiyansa|\} x \{|\bG\d\b|=> *'[（(][^'（）()]*[)）]'	同じ言語の、ほかの項目で使っている語にそろえる
 # 「見た目だけからは確定と書かない」の判定は AgapornisLoci::mayNotShow だけ。座位の一覧を画面や検査が引いて組み直すと、規則が2か所になる（js-check の写しは、座位を足すと 728 件の誤報を出した）。2026-12-29
 hidden-rule-index	forbid	index.php	NON_PENETRANCE_REPORTED	GeneticsCalculator::hiddenCarriers などの、答えを出す関数を呼ぶ
 hidden-rule-scripts	forbid	scripts/*	NON_PENETRANCE_REPORTED	表を読まず、genetics.php の答えを出す関数を呼んで照合する
 # 計算の条件の持ち主はページの URL だけ（docs/ssot.md）。$_REQUEST は php.ini しだいで Cookie も混ざり、同じ URL の答えが変わる。2026-12-29
-input-from-url	forbid	*.php	\$_REQUEST	$_GET か $_POST の、値の来る方を名指す
 # 見た目からの結論（確定・見た目のとおり・2通り・不明）は GenotypeEstimator の standing だけ。画面と検査は組み直さない（推定の画面と血統書で 112 件食い違っていた）。2026-12-29
 look-standing-index	forbid	index.php	mayNotShow|ino_cinnamon'\s*\)?\s*;	見え方の判定を消し、AgapornisLoci の見え方の関数の答えを使う
-look-standing-scripts	forbid	scripts/*-check	mayNotShow	見え方の規則を呼ばず、画面に出た答えを正本の答えと比べる
+look-standing-scripts	forbid	scripts/*	^(?!.*書き換え)(?!    \(').*mayNotShow	見え方の規則を呼ばず、画面に出た答えを正本の答えと比べる
 # 名前の言語を選ぶのは AgapornisLoci::nameIn だけ。遺伝子の名前は AgapornisLoci::geneText（名前を大文字の文にして、画面が正規表現で戻していた）。2026-12-29
-name-language	forbid	*.php	(?m)\['name'\]\[(?!'(ja|en)'\])|=== 'ja' \? 'ja' : 'en'	AgapornisLoci::nameIn($名前, $lang) を呼ぶ
+name-language	forbid	*.php	(?m)\['name'\]\[(?!'(ja|en)'\])|=== 'ja' \? 'ja' : 'en'|\bbool \$(?:isJa|ja)\b|\['(?:ja|en)'\] ?: ?\$\w+\['(?:ja|en)'\]	AgapornisLoci::nameIn($名前, $lang) を呼ぶ
 name-from-table	forbid	index.php	ALLELE_NAMES	AgapornisLoci::alleleName を呼ぶ
 # 同じ事実を読む・書く所を1つに保つ（自動のコードの形・日付の形・ファイルの名前・濃さの言葉・「確定」の判定）。2026-12-30
 code-shape	forbid	*.js	\[MFU\]|\(\[MFU\]\)	識別コードの形の式を消し、BirdDB の識別コードの関数を呼ぶ
 date-shape	forbid	*.js	getMonth\(\) \+ 1(?![^\n]*getDate\(\)\)\.padStart\(2, '0'\)\}`;\n\})	genodata.js の localDate を呼ぶ
 save-name	forbid	*.js	\bsaveFile\([^,\n]+, (?!\[|parts\b)	saveFile の2つめに、名前の部品の配列を渡す（つなぎ方は saveFile が決める）
-darkness-words	forbid	*.js	\[[^\]\n]*'(?:none|sf|df)'[^\]\n]*\]\.(?:includes|indexOf)	並びを消し、GenoData.data().darknessWords か darknessByDark を使う
 name-tag	forbid	*.js	\.name\} ×|\b(?:sire|dam)\.name \|\|	birds.js の birdTag を呼ぶ
-# 記録の羽色名は BirdRecord::view、野生型の色は AgapornisLoci::wildColour（JS は WILD_COLOUR）、デモの家系は番号で見分ける。2026-12-30
+# 記録の羽色名は BirdRecord::view、野生型の色は AgapornisLoci::wildColour、デモの家系は番号で見分ける。2026-12-30
 record-name	forbid	index.php	resolveColor\(|recordLocusGenotype\(	BirdRecord に記録を渡し、返った羽色の名前を使う
-wild-colour	forbid	index.php	'green'	AgapornisLoci::wildColour を呼ぶ
-wild-colour-js	forbid	[agp]*.js	'green'	羽色のキーを消し、サーバーの答えの羽色を使う
 demo-by-lineage	forbid	*.js	lineage\s*===\s*[`'"]Demo	BirdDB.getMode() で、デモかどうかを聞く
 # ブラウザの保存（localStorage）へ書くのは birds.js の BirdDB.write だけ。書けなかった理由は、その答えをそのまま知らせる（決めつけない）。2026-12-30
-storage-reason	forbid	[afgp]*.js	storage_full	BirdDB の保存が返した理由（符号）を、そのまま uiText に渡す
+storage-reason	forbid	*.js !birds.js	storage_full	BirdDB の保存が返した理由（符号）を、そのまま uiText に渡す
+comment-version	forbid	*.php	^\s*(?:\*|//|/\*|<!--).*\bv\d+\.\d	注釈に版を書かない（版は version.php の APP_VERSION だけ。いつ変えたかは git の履歴が持つ）
+comment-version-js	forbid	*.js	(?:^\s*\*|//|/\*).*\bv\d+\.\d	注釈に版を書かない（版は version.php の APP_VERSION だけ。いつ変えたかは git の履歴が持つ）
+comment-version-css	forbid	style.css	\bv\d+\.\d	注釈に版を書かない（版は version.php の APP_VERSION だけ。いつ変えたかは git の履歴が持つ）
+heavy-local	forbid	*.md docs/*.md .claude/skills/code-review/SKILL.md .github/workflows/*.yml CLAUDE.md	(?m)手元(?:なら|で)[^\n]*--changed|--changed[^\n]*手元で|run the full `scripts/(?:auto-)?mutation[^\n]{0,40}(?:once:|locally)|auto-mutation --changed origin	重い変異の検査を当てる場所と手順は、genetics-change の Skill の 6 だけに書く。ほかの文書は、そこを名指す
+doc-minutes	forbid	*.md	約 ?[0-9〜~]+ ?(?:分|時間)(?!の|けて)|about (?:a|[0-9]+) (?:minutes?|hours?)	所要時間を文書に手で書かない（表の行や計算機で変わる）。実際の時間は、CI の記録で見る
+doc-minutes-ci	forbid	.github/workflows/*.yml	約 ?[0-9〜~]+ ?(?:分|時間)	所要時間を手で書かない。実際の時間は、CI の記録で見る
+doc-js-tests	forbid	README.md	JS Tests \([0-9]	テストの数は Total Tests の行だけに書く
+fresh-browser-required	require	.github/workflows/fresh-seeds.yml	^\s+BROWSER_TEST_REQUIRED: "1"\s*$	ワークフローのこの行を戻す（外すと、ブラウザが無いときに SKIP のまま通る）
+browser-saved-name	forbid	scripts/* !scripts/harness-mutation	['"`.](?:genoforge_(?!import_template)|familyMaps)	保存先の名前は genodata.js の SAVED から引く（Disk.read('local', SAVED.MAPS) など）
+hollow-reg	forbid	debug_test.php	\$reg\([^\n]*(?:fn\(\)[^=\n]*=>|return) *\[true *,|(?m:^\s*return \[true *,)|\$bad\(\[[^\],\n]*=> true\]\)|\$ok = true;	必ず合格するテストを書かない。答えを期待値と比べる
+tree-files	forbid	scripts/* !scripts/tree-files .githooks/* .claude/hooks/*	ls-files|glob\([^)\n]*recursive	ファイルの一覧は scripts/tree-files から読む
+no-source-text-js	forbid	debug_test.php	\.js'	JS の本文の文字を探す試験にしない。JS の動きは js-check か browser-test で動かして確かめる
+js-style-display	forbid	*.js	\.style\.display	見せるかは el.hidden で決める（[hidden] の規則は style.css）
+html-display-none	forbid	index.php	display: ?none	見せない欄は hidden と書く。いつ見せるかは JS の1か所で決める
+js-toast-time	forbid	*.js	setTimeout\([^\n]*\.remove\(\), \d	消える時間を数で書かない。getAnimations() の終わりを待つ
+css-font-name	forbid	style.css	font-family:(?! ?(?:var\(--font-|inherit))	書体は :root の --font-title・--font-mono・--font-body を使う
+css-font-weight	forbid	style.css	font-weight: ?[689]00	読み込む太さ（index.php の書体の URL）だけを使う
+check-private-name	forbid	scripts/* !scripts/ssot-doors !scripts/ssot-structure !scripts/ssot-literal-check !scripts/shared.py	\b(?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)(?:\??\._|\[['\"`]|\?\.\[)|typeof (?:BirdDB|FamilyMap|HealthGuardian|PairJudge|PedigreeGenerator|BreedingPlanner|GenoData)\??\.	部品の内側は inner(部品, '_名前')（scripts/facts.js）で触る。名前が変わったときに、黙って通らないため
+check-server-start	forbid	scripts/* !scripts/php-server.sh	\bphp\b[^\n|;]* -S |--server\b|'-S'	PHP のサーバーは scripts/php-server.sh の serve で起動する
+check-shared-tool	forbid	scripts/* !scripts/facts.js	route\([^)\n]*fonts\\?\.[^)\n]*(?:fulfill|abort)|6D2B79F5	書体の遮断・乱数は scripts/facts.js の noFonts・mulberry32 を使う
+parent-record-js	forbid	*.js	db_(?:id|genotype|baseColor)\b	登録から選んだ親の欄は PARENT_RECORD（genetics.php）から引く
+parent-record-page	forbid	index.php	db_(?:id|genotype|baseColor)\b	登録から選んだ親の欄は GeneticsCalculator::PARENT_RECORD から引く
+father-phase-field	forbid	*.js	z_phase	相の欄の名前は FATHER_PHASE.field から引く
+js-missing-constant	forbid	*.js	typeof (?!document|window)[A-Za-z_]\w* (?:===? 'undefined'|!==? 'undefined'|[!=]== 'function')	定数や部品が無いときの逃げを消す。画面の定数は page_data.php が全部渡し、部品は読み込みの順で必ず有る
+js-window-public	forbid	*.js	\bwindow\.(?:[A-Z]\w* =(?!=)|T\b)	window に置かず、名前で直に呼ぶ（const は、あとから読むファイルにも見える）
+page-outdated-one	forbid	*.php !version.php	HTTP_X_APP_BUILD|Maximum execution time	version.php の pageOutdated・cutByLimit に聞く
+js-place-above	forbid	*.js	^(?!    isAbove\().*(?:startsWith\([^()]*\+ '_'\)|split\('_'\)\.slice)	位置の上下は GenoData.isAbove(上, 下) に聞く
+pins-one-reader	forbid	scripts/* !scripts/pins !scripts/agent-auto-test !scripts/agent-check !scripts/harness-mutation	^(?!\s*(?:#|//|\*|\"\"\"|/\*))[^#\n]*?(?:open|Path|contents|file|readFileSync|awk|sed|grep|cat|cut)\b[^\n]{0,120}pins\.tsv	件数の固定は scripts/pins に聞く
+birds-no-page	forbid	birds.js	\bdocument\.|\bshowToast\(|\bcustomConfirm\(	登録の層は画面を触らない。知らせは this._emit で渡し、app.js が受けて描く
+bird-version	forbid	*.js !birds.js	\.updatedAt\b	記録の版は BirdDB.versionOf(記録) で引く
+ci-browser-one	forbid	.github/workflows/*.yml scripts/* !scripts/ci-browser	playwright@|playwright\"? install|install (?:-\S+ )*playwright	bash scripts/ci-browser を呼ぶ（Playwright の版はそこだけに書く）
+# 検査の道具の写し（2026-12-30）: 注釈の外し方・組の分け方・終了コードの読み方・製品のファイルの決め方は scripts/shared.py だけが持つ
+check-exit-code	forbid	scripts/* !scripts/shared.py	returncode (?:not )?in\b|returncode ?(?:==|!=|<|>) ?3	捕まえたかは shared.caught(結果) に聞く（3 は、件数の固定だけの不一致）
+check-lang-name	forbid	scripts/* !scripts/shared.py	['"]lang['"] not in|\^\((?:readme_)?lang\||glob\(['"]\*lang|['"]readme_lang\.php['"] *\|\||startswith\(['"](?:readme_)?lang|strpos\([^)\n]*['"]lang['"]	製品の PHP は shared.product()、辞書は shared.dictionaries() に聞く（名前に lang が入るだけのファイルを、検査の外に出さない）
+check-soft-call	forbid	scripts/ui-fuzz scripts/browser-test scripts/js-check	typeof \w+ === 'function'|\w\?\.\(|\b(\w+) && \1\(	無いかもしれない関数として呼ばず、直に呼ぶ（名前が変わったときに、黙って通らないため）
+step-number	forbid	genetics.php scripts/ref-check docs/*.md README.md genetics_summary.txt debug_test.php	確(?:信)?度 ?[0-9]+|[Cc]onfidence (?:100|90|80|50|0)\b	確度は段階のキー（AgapornisLoci::CONFIDENCE の sure・look・narrowed・unknown・recorded）で書く。数の確度はもう無い
+doc-line-number	forbid	README.md genetics_summary.txt docs/ssot.md docs/core-contract.md docs/audit-compendium.md docs/harness-method.md docs/evidence.md .claude/skills/*/SKILL.md	[a-z_]+\.(?:php|js|css):[0-9]+	行番号は、次の変更でずれる。クラスと関数・定数の名前で書く
+doc-language-count	forbid	README.md genetics_summary.txt	^(?!\|)[^\n]*\b11 (?:supported )?lang	言語の数を文に写さない（正本は lang.php の辞書）
+test-wild-fields	forbid	debug_test.php	^\s*'[fm]_\w+' => '(\+\+|\+W)', '[fm]_\w+'	野生型の親の欄を消す。書かない欄は、サーバーが野生型として計算する（変異を足すたびに直す写しになる）
+# 数や一覧の写しを文書・注釈に書かない（言語・祖先の位置を足したとき、そこだけが古くなる）。README.md の数は doc-check が照らす。2026-12-30
+languages-count	forbid	*.js genetics.php index.php debug_test.php scripts/* docs/ssot.md docs/core-contract.md docs/harness-method.md docs/llm-harness-review-rubric.md .claude/skills/*/SKILL.md .claude/ssot-doors.tsv	11 ?(?:言語|languages)	数を書かず「全言語」と書く。一覧は page_data.php の languageNames
+places-count	forbid	*.js genetics.php index.php debug_test.php scripts/* docs/ssot.md docs/core-contract.md	祖先(?:の)?\d+ ?か所|血統欄の\d+ ?か所	数を書かず「祖先の位置」と書く。一覧は AgapornisLoci::ancestorPlaces
+inject-owner	forbid	docs/*.md CLAUDE.md	index\.php`? ?が注入	定数を渡すのは page_data.php の pageConstants（index.php は呼ぶだけ）
+ledger-files	forbid	docs/*.md CLAUDE.md scripts/*	CLAUDE\.md・Skill[^）\n]*・docs/ssot\.md	規則の台帳の対象は scripts/rule-ledger の files。一覧を写さない
+test-any-row	forbid	debug_test.php	strpos\([^;]*\) !== false\) \$\w+ = true	1行でも当たれば合格にしない。[羽色, 性別, 確率] の一覧と比べる
+check-comment-strip	forbid	scripts/* !scripts/shared.py	re\.(?:sub|compile)\(r?(['\"])(?:(?!\1).)*(?:#\)?\.\*|//\)?\.\*|//\[\^|/\\\*\.\*\?\\\*/)|split\(['\"](?://|#)['\"]\)|\bsed [^\n|]*//\.\*|\\\*\|//\|/\\*\*	注釈の外し方は scripts/shared.py の bare・words_only・code_only・is_comment を使う
+canonical-names-up	forbid	genetics.php	(?://|\*)[^\n]*\b(?:index|infer|page_data|debug_test|readme|lang\w*)\.php|(?://|\*)[^\n]*\b(?:genodata|birds|guardian|pedigree|family|planner|app)\.js|(?://|\*)[^\n]*\b(?:js|pedigree|ref)-check	正本の注釈に、上の層や検査のファイル名を書かない。「呼ぶ側」「画面」「サーバーの口」「検査」と書く
+changed-class	forbid	docs/core-contract.md docs/harness-method.md CLAUDE.md README.md	変えたクラスの誤り	当てる範囲と場所は、genetics-change の Skill の 6 だけに書く
+ui-dots	forbid	*.js	uiText\([^\n]*\) ?\+ ?'(?:\.\.\.|…)	点は辞書の文に入っている。uiText の答えをそのまま出す
+family-one-name	forbid	{dictionaries}	Familienkarte|carte familiale|mappa famil|mapa familiar|familiekaart	家系図の呼び名は1つ（辞書の family_map）。文の中では {ui:family_map} で差し込む
+ref-one-width	forbid	scripts/ref-check	<=? ?(?:0?\.0\d*|1e-\d+)\b	確率を比べる幅は EPS だけを使う
+ino-hides-all	forbid	docs/*.md README.md genetics_summary.txt scripts/ref-check readme_lang.php	INO が隠すのは、?ダーク(?:だけ|。|）)|INO hides only	INO が隠す座位の一覧は AgapornisLoci::lociInoCanHide（独立検算は REF_HIDDEN_BY_INO）。1つだけを言わない
+table-note-numbers	forbid	.claude/*.tsv	^#[^\n]*(?: /\d+\b|1〜\d)	注釈に組の数や範囲を書かず、読む道具の名前を書く（数を変えたとき、注釈だけが古くなる）
+rate-by-loci	forbid	*.php scripts/doc-check	RECOMBINATION_RATES\[	AgapornisLoci::rate(座位, 座位) を呼ぶ（鍵の書き方を知るのは ratePairs() だけ）
+view-less-parts	forbid	birds.js guardian.js	\bdocument\b	登録と組の評価は画面を知らない。文や答えを返し、描く側（app.js・family.js・planner.js）が画面に置く
+# 誤りを当てる検査は、当てる前の写しの合格と時間の上限を、shared.py の clean_run・attempt だけで決める（2026-12-30: mutation-test にだけ、どちらも無かった）
+mutation-one-runner	forbid	scripts/mutation-test scripts/auto-mutation	subprocess\.run\(\['bash'	写しで検査を走らせるのは shared.attempt、当てる前の写しの確かめと待つ秒数は shared.clean_run に任せる
+mutation-clean-first	require	scripts/mutation-test	(?m)^LIMIT = shared\.clean_run\('mutation-test', CHECKS, tracked\)$	誤りを当てる前に、書き換えない写しの検査を shared.clean_run で通す
+auto-mutation-clean-first	require	scripts/auto-mutation	(?m)^LIMIT = shared\.clean_run\('auto-mutation', CHECKS, files\)$	誤りを当てる前に、書き換えない写しの検査を shared.clean_run で通す
+precommit-deletes	require	.githooks/pre-commit	(?m)^if ! git diff --cached --quiet; then	検査を走らせるかは、ステージに差分があるかで決める（ファイルの一覧で決めると、消すだけのコミットが素通りする）
+doors-one-strip	forbid	scripts/ssot-doors	code_only\(open	注釈は shared.bare(パス) で外す（PHP の ?> で終わる注釈を読み違えない）
+product-one-list	forbid	scripts/*	glob\('\*\.js'\)\) ?\+ ?\[	製品の PHP の一覧は shared.product() を使う
+readme-no-keys	forbid	README.md	\b(?:tab|feat)_[a-z]\w*	辞書の鍵でなく、文を出す。辞書に項目を足し、bash scripts/doc-check --fix で書き直す

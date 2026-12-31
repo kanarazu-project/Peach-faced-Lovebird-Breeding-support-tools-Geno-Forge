@@ -6,7 +6,7 @@
 #       その依頼で、手順の本文がそのまま文脈へ入るか。Skill の description が挙げる仕事も、同じ Skill に一致するか
 #   (4) 経路表の各行が、タブ区切り・妥当な拡張正規表現・実在する Skill のパスか
 #   (5) 中身のない依頼文に一致する正規表現が無いか（常時発火の検出）
-#   (6) 実在する docs/*.md が、どれも CLAUDE.md から名指しされているか
+#   (6) 実在する文書（docs・サブエージェント・Skill に添えた .md）が、どれも CLAUDE.md から名指しされているか
 #   (7) 文書（CLAUDE.md・README.md・docs・Skill）が名指しするリポジトリ内のパスが、どれも実在するか
 # 検査の起点は「宣言された行」ではなく「実在するファイル」に置く。宣言から始めると、どこにも登録していない Skill が見えない。
 # scripts/agent-check と、セッション開始時の hook（session-check.sh）から呼ばれる。
@@ -80,14 +80,13 @@ while IFS= read -r row || [ -n "$row" ]; do
   done
 done < "$routes"
 
-# (6) docs の名指し: 実在する docs/*.md はどれも CLAUDE.md から名指しされている（名指しされていない doc は読まれない）。
+# (6) 文書の名指し: 実在する docs・サブエージェント・Skill に添えた .md はどれも CLAUDE.md から名指しされている（名指しされていない doc は読まれない）。
 #     起点は宣言ではなく実在するファイル
 ndocs=0
-for d in docs/*.md; do
-  [ -f "$d" ] || continue
+while IFS= read -r d; do
   ndocs=$((ndocs+1))
   grep -qF -- "$d" CLAUDE.md || ng "未名指しの doc: $d が CLAUDE.md に無い。「〈条件〉では、先に $d を読み、従え。」の1行を足せ"
-done
+done < <(find docs .claude/agents .claude/skills -name '*.md' ! -name SKILL.md 2>/dev/null | sort)
 
 # (7) 文書が名指しするパスの実在: CLAUDE.md・README.md・docs/*.md・Skill の本文に書いたリポジトリ内のパス
 #     （scripts/・docs/・.claude/・.github/・.githooks/ で始まるもの）は、どれも実在する。名前を変えた・消したファイルを指したままの文書は、

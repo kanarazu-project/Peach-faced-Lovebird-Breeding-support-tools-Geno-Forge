@@ -5,7 +5,7 @@
 #   state  … 画面側の、書き換わる状態（ファイル直下の let・var と、中身を足していく const の入れ物、オブジェクトに持つ空の入れ物、this や要素にあとから付ける値）
 #   store  … ブラウザの保存（localStorage・sessionStorage）に触れる場所。出入口は genodata.js の Disk だけ
 #   screen … 画面の欄・文字・開閉を、値の出どころとして読む場所
-#   style  … 見た目の二重定義。style.css の、同じ条件・同じ選択子の2か所め、同じ性質の2度め、条件なしの規則より前にある条件つきの規則（負ける）、どこにも出てこない名前、index.php の <style>
+#   style  … 見た目の二重定義。style.css の、同じ条件・同じ選択子の2か所め、同じ性質の2度め、最初の @media より後ろにある条件なしの規則（条件つきの規則に勝ってしまう）、規則だけ・使う所だけの名前、index.php の <style>
 # 依存の向きと、書き込み・判定の入口は scripts/ssot-doors が見る。
 # fact・clone・style は 0 個でなければ NG（残す理由は無い）。state・store・screen は、そこにしか無い事実（利用者の入力・開閉・待っている問い合わせ）だけを、
 # 理由つきで台帳 .claude/ssot-structure.tsv に1つずつ載せる。ほかから計算できるものは、理由があっても載せない。台帳は減らす方向にしか動かせない:
@@ -17,8 +17,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 command -v php >/dev/null 2>&1 || { echo "NG   ssot-structure: php が無い"; exit 1; }
 facts="$(mktemp)"; trap 'rm -f "$facts"' EXIT
 php -r '
-require "genetics.php"; $words = [];
-foreach (AgapornisLoci::LOCI as $l => $c) { $words[$l] = 1; foreach ($c["alleles"] as $a => $_) if (preg_match("/^[A-Za-z]\w*$/", (string)$a)) $words[$a] = 1; }
+require "genetics.php"; require "scripts/words.php"; $words = array_fill_keys(namedWords(), 1);
 foreach (AgapornisLoci::genotypeData()["loci"] as $c) foreach ($c["genotypes"] as $g => $_) $words[$g] = 1;
 foreach (AgapornisLoci::genotypeData()["byColor"] as $k => $_) $words[$k] = 1;
 // 検査が空振りしていないことを、わざと植えた2つで毎回確かめる（事実の口が 0 になっても、数えられない検査と見分ける）
@@ -32,22 +31,23 @@ foreach ($t as $i => $x) {
     if ($id === T_CONSTANT_ENCAPSED_STRING && isset($words[$v = substr($x[1], 1, -1)])) $out[] = "$class::$fn $v";
     if ($id === T_DNUMBER && !in_array((float)$x[1], [0.0, 0.5, 1.0], true)) $out[] = "$class::$fn $x[1]";
 }
-echo json_encode($out);' > "$facts" || { echo "NG   ssot-structure: genetics.php を読めない"; exit 1; }
+echo json_encode(["facts" => $out, "built" => ["sex-" => AgapornisLoci::SEXES, "risk-" => AgapornisLoci::SEVERITIES, "certainty-" => array_values(AgapornisLoci::CONFIDENCE), "notice-" => PageData::NOTICES, "toast-" => array_keys(PageData::TOASTS)]]);' > "$facts" || { echo "NG   ssot-structure: genetics.php を読めない"; exit 1; }
 exec python3 -I - "$facts" "$@" <<'PY'
-import collections, glob, hashlib, json, re, subprocess, sys
+import collections, glob, hashlib, json, os, re, subprocess, sys
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
 TABLE = '.claude/ssot-structure.tsv'; SIZE = 45; shrink = '--shrink' in sys.argv[2:]; first = '--first' in sys.argv[2:]
-found = collections.Counter(('fact', x) for x in json.load(open(sys.argv[1]))); where = {}
+facts = json.load(open(sys.argv[1])); found = collections.Counter(('fact', x) for x in facts['facts']); where = {}
 planted = {k: found.pop(k) for k in [k for k in found if k[1].startswith('Probe::')]}
 if planted != {('fact', 'Probe:: dark'): 1, ('fact', 'Probe::planted dark'): 1, ('fact', 'Probe::planted 0.25'): 1}: print(f'NG   ssot-structure: 植えた事実を数えられない（検査が空振りしている）: {planted}'); sys.exit(1)
-JS = sorted(glob.glob('*.js')); CODE = ['genetics.php', 'index.php', 'infer.php', 'readme.php'] + JS
-TOKEN = re.compile(r"/\*.*?\*/|//[^\n]*|\n|[^\S\n]+|`[^`$\\\n]*`|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|\$?[A-Za-z_]\w*|\d[\w.]*|[^\s\w]", re.S)
+JS = sorted(glob.glob('*.js')); CODE = shared.product() + JS   # 試験は期待値を、辞書は文を持つ（辞書は doc-check が見る）
+TOKEN = re.compile(r"\n|[^\S\n]+|`[^`$\\\n]*`|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|\$?[A-Za-z_]\w*|\d[\w.]*|[^\s\w]", re.S)
 WORDS = set('const let var function return if else for while of in new async await class try catch finally throw typeof null true false undefined this static break continue switch case default delete void document window console'.split())
 def tokens(path):
-    text = re.sub(r'ssot-data:begin.*?ssot-data:end', lambda m: '*/' + '\n' * m.group().count('\n') + '/*', open(path, encoding='utf-8').read(), flags=re.S)
+    text = shared.without_records(open(path, encoding='utf-8').read()); text = shared.bare(path, text)
     out, line = [], 1
     for m in TOKEN.finditer(text):
         t = m.group()
-        if not (t.isspace() or t.startswith(('/*', '//'))):
+        if not t.isspace():
             if t[0] in '\'"' or t[0] == '`' and len(t) > 1: t = "'" + t[1:-1] + "'"
             local = t[0] == '$' and len(t) > 1 and t != '$this' or path.endswith('.js') and re.match(r'[a-z]\w*$', t) and t not in WORDS and not (out and out[-1][0] in ('.', '?.')) and text[m.end():m.end() + 1] not in ('(', ':')
             out.append(('$v' if local else t, line))
@@ -64,16 +64,16 @@ for (p, i), k in inside.items():   # 続きの一致は1つに数える: 並び�
     where[key] = ' = '.join(f'{q}:{all_tokens[q][j][1]}' for q, j in at[k][:4])
 DOM = set('value checked innerHTML outerHTML textContent hidden disabled className id type href src title tabIndex onclick onload onchange oninput onsubmit download name required readOnly htmlFor selectedIndex srcdoc max min placeholder rel scrollTop open width height lang content'.split())
 for p in JS + ['index.php']:
-    text = open(p, encoding='utf-8').read(); inside_js = p in JS
-    if not inside_js: text = re.sub(r'(?s)(\A|</script>).*?(<script>|\Z)', lambda m: '\n' * m.group().count('\n'), text)   # ページに書いた JS だけ
-    states = {}
+    inside_js = p in JS; text = open(p, encoding='utf-8').read() if inside_js else shared.page_js(p)
+    plain = shared.words_only(text).split('\n'); text = shared.words_only(text, True); states = {}
     for n, line in enumerate(text.split('\n'), 1):
-        code = re.sub(r'(^|\s)//.*', '', line)
-        if re.match(r'\s*\*|\s*/\*', code): continue
+        code = line
         hits, level = [], '' if inside_js else ' {4}'
-        m = re.match(level + r'(?:let|var) (.*)', code)
-        if m: hits += re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))
-        m = re.match(level + r'const (\w+) = (?!.*=>)\S', code)   # あとで中身を変える入れ物
+        flat = code if re.match(level + r'\S', code) else ''   # 関数の外の let・var（1行に文を並べた2つめも）。( ) { } の中は数えない
+        deep = 0; kept = ''
+        for c, w in zip(flat, plain[n - 1]): deep += (w in '([{') - (w in ')]}'); kept += c if deep <= 0 or w in '([{' else ' '
+        for m in re.finditer(r'(?:^|; ?)' + r' *(?:let|var) ([^;]*;?)', kept): hits += re.findall(r'(?:^|, )([A-Za-z_$][\w$]*)(?= ?[=,;])', m.group(1))
+        m = re.match(level + r'const (\w+) = (?!(?:async )?(?:\([^=]*\)|\w+) =>)\S', code)   # あとで中身を変える入れ物
         # 大文字で始まる物の欄（FamilyMap.data = …）は、下の this の行が欄ごとに数える
         member = '' if m and m.group(1)[0].isupper() else r'\.\w+|'
         if m and member and re.search(r'(?<![\w$.])' + m.group(1) + r'(?:\.\w+|\[[^\]]*\])+(?:\+\+|--| (?:=|\?\?=|\|\|=|\+=|-=) )', text): hits.append(m.group(1))
@@ -82,44 +82,70 @@ for p in JS + ['index.php']:
         if m: hits.append(m.group(1))
         hits += [v for o, v in re.findall(r'(?<![\w$.])(this|[A-Z]\w+)\.(\w+)(?:\.\w+|\[[^\]]*\])*(?: (?:=|\?\?=|\|\|=|\+=|-=) |\+\+|--)', code)]
         hits += [v for v in re.findall(r'(?<![\w$])(?!this\b)[\w$]+\.(_\w+) (?:=|\?\?=|\|\|=|\+=) ', code)]
+        m = re.match(r'const (\w+) = (?:\{\}|\[\]|new (?:Map|Set|WeakMap)\(\));', code)   # 直下の空の入れ物は、あとで何かを覚える
+        if m: hits.append(m.group(1))
+        hits += [f'{o}.{v}' for o, v in re.findall(r'(?<![\w$.])(' + '|'.join(re.findall(r'(?m)^(?:async )?function (\w+)', text) or ['0']) + r')\.(\w+) (?:=|\?\?=|\|\|=) ', code)]
         m = re.match(r'\s+(?:static )?(#\w+)(?: ?=|;)', code)   # class の中だけの欄
         if m: hits.append(m.group(1))
         # 画面の要素に、要素の持たない欄を足して覚えさせる
-        hits += [f'{o}.{v}' for o, v in re.findall(r'(?<![\w$.])(form|el|modal|box|card|btn|button|select|toast|panel|container|frame)\.([a-z]\w*) (?:=|\?\?=|\|\|=|\+=) ', code) if v not in DOM]
+        hits += [f'{o}.{v}' for o, v in re.findall(r'(?<![\w$.])(form|el|modal|box|card|btn|button|select|toast|panel|container|frame|\w+(?:El|Box|Btn|Card))\.([a-z]\w*) (?:=|\?\?=|\|\|=|\+=) ', code) if v not in DOM]
         for v in hits: states.setdefault(v, n)
         for w in re.findall(r'\b(?:local|session)Storage\b', code): h = ('store', f'{p} {w}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
-        for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset\.\w+|textContent|innerText|innerHTML|hidden|children\.length)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
+        for e in re.findall(r"""([\w$.?)\]'"]{1,40}\.(?:value|checked|selectedIndex|selectedOptions|dataset(?:\.\w+|(?=;))|textContent|innerText|innerHTML|hidden|children\.length|open(?!\()|disabled|(?<!this\.)(?<!FamilyMap\.)readOnly)|classList\.contains\([^)]*\)|\.getAttribute\([^)]*\)|['"][^'"]*\.active\b[^'"]*['"])(?!\s*(?:=(?!=)|\+=|\w))""", code): h = ('screen', f'{p} {e}'); found[h] += 1; where.setdefault(h, f'{p}:{n}')
     for v, n in states.items(): found[('state', f'{p} {v}')] = 1; where[('state', f'{p} {v}')] = f'{p}:{n}'
 # 見た目: 1つの選択子は、同じ条件の中では1か所にだけ書く
-css = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group().count('\n'), open('style.css', encoding='utf-8').read(), flags=re.S); rules = []; stack = ['']; start = 0
+css = shared.bare('style.css'); rules = []; stack = ['']; start = 0
 for m in re.finditer(r'[{}]', css):
     head = ' '.join(css[start:m.start()].split()); start = m.end()
     if m.group() == '{': stack.append(head)
     else:
         top = stack.pop()
         if top and not top.startswith('@') and not (stack[-1] or '').startswith('@keyframes'): rules.append((stack[-1], top, head, css.count('\n', 0, m.start()) + 1))
-seen = set(); last = max([n for c, _, _, n in rules if not c], default=0)
+seen = set(); first_media = min([n for c, _, _, n in rules if c], default=10 ** 9)
 def style(what, n): h = ('style', what); found[h] += 1; where.setdefault(h, f'style.css:{n}')
 for cond, head, body, n in rules:
     # :is(…)・:where(…) は中身に開き、クラスか id の前の要素名は落とす（書き方を替えて同じ要素を上書きしても、同じ選択子と数える）
-    names = [re.sub(r'(?<![\w.#-])[a-z]\w*(?=[.#])', '', re.sub(r'\s*([>+~])\s*', r'\1', re.sub(r':(?:is|where)\(([^(),]*)\)', r'\1', x.strip()))) for x in re.split(r',(?![^(]*\))', head)]; block = (cond, tuple(sorted(names)))
+    names = [re.sub(r'(?<![\w.#-])[a-z]\w*(?=[.#])', '', re.sub(r'\s*([>+~])\s*', r'\1', re.sub(r':(?:is|where)\(([^(),]*)\)', r'\1', re.sub(r'^(?:(?:html|body) )+(?=.)|(?<=\.)([\w-]+)\[type=[^\]]*\]', r'\1', x.strip())))) for x in re.split(r',(?![^(]*\))', head)]; block = (cond, tuple(sorted(names)))
     if block in seen: style(f'{cond} {head} の2か所め'.strip(), n)
     seen.add(block)
-    if cond and n < last: style(f'{cond} {head} が、条件なしの規則より前にある', n)
+    if not cond and n > first_media: style(f'条件なしの規則 {head} が、最初の @media（style.css:{first_media}）より後ろにある', n)   # 画面の幅などの条件つきの規則に勝ってしまう。足した側だけを言う
     for prop in dict.fromkeys(d.split(':')[0].strip() for d in re.split(r';(?![^(]*\))', body) if ':' in d):
         for x in names:
             if (cond, x, prop) in seen: style(f'{cond} {x} の {prop} の2度め'.strip(), n)
             seen.add((cond, x, prop))
-used = '\n'.join(open(f, encoding='utf-8').read() for f in JS + glob.glob('*.php'))
-BUILT = ('sex-', 'urgency-', 'pf-avail-', 'gen-')   # 組み立てて作る名前の頭（実物の頭と、組み立てる所が両方あることを下で確かめる）
+motions = re.findall(r'@keyframes ([\w-]+)', css)
+for x in set(motions):
+    if motions.count(x) > 1: style(f'@keyframes {x} の2度め', 0)
+for x in set(motions):
+    if len(re.findall(r'(?<![\w-])' + re.escape(x) + r'(?![\w-])', css)) < 2: style(f'@keyframes {x} を使う規則が無い', 0)
+used = '\n'.join(open(f, encoding='utf-8').read() for f in JS + glob.glob('*.php') if f not in ('pedigree.js', 'debug_test.php', 'readme.php'))   # 血統書・検査・README の画面は、別の書式を持つ
+# クラスとして書いた所だけを数える（辞書の項目名や記録の欄の名前が同じでも、使っていることにしない）: class="…"・className・classList の後ろ、cls: の値と、ハイフンのある名前だけの文字列
+shown = '\n'.join(used[m.end():m.end() + 260].split('\n')[0] for m in re.finditer(r"[cC]lass(?:Name|List)?\b\s*(?:\+?=|\.(?:add|toggle|remove)\()|\bcls\b\s*[:=]|[cC]lass'?\s*(?:=>|:)", used)) + '\n' + '\n'.join(re.findall(r"'[a-z]\w*(?:-\w+)+'", used))
+BUILT = facts['built']   # 組み立てて作る名前の頭 → 正本の値。できあがる名前だけを、使われていると数える
 for b in BUILT:
-    if not re.search(re.escape(b) + r"(?:\$\{|<\?=|' ?\.)", used): print(f'NG   ssot-structure: 名前の頭 {b} を組み立てる所が無い（BUILT から外す）'); sys.exit(1)
+    if not re.search(re.escape(b) + r"(?:\$\{|<\?=|' ?\.|\{)", used): print(f'NG   ssot-structure: 名前の頭 {b} を組み立てる所が無い（BUILT から外す）'); sys.exit(1)
 for c in sorted({c for _, h, _, _ in rules for c in re.findall(r'\.([A-Za-z_][\w-]*)', h)}):
-    if not c.startswith(BUILT) and not re.search(r'(?<![\w-])' + re.escape(c) + r'(?![\w-])', used): style(f'.{c} はどこにも出てこない', next(n for _, h, _, n in rules if '.' + c in h))
+    if not any(c == b + v for b, vs in BUILT.items() for v in vs) and not re.search(r'(?<![\w-])' + re.escape(c) + r'(?![\w-])', shown): style(f'.{c} をクラスとして使う所が無い', next(n for _, h, _, n in rules if '.' + c in h))
+css_names = {c for h in [*(h for _, h, _, _ in rules), open('pedigree.js', encoding='utf-8').read()] for c in re.findall(r'\.([A-Za-z_][\w-]*)', h)}   # 血統書は、別の書式を pedigree.js に持つ
+for b, vs in BUILT.items():
+    for v in vs:
+        if b + v not in css_names: style(f'組み立てる名前 {b}{v} の規則が、style.css に無い', 0)
+hooks = used + '\n'.join(shared.tools().values())
+for m in re.finditer(r'''class=\\?"([^"$<>{}\\]*)"''', used):
+    for c in m[1].split():
+        if c not in css_names and not re.search(r'\.' + re.escape(c) + r'(?![\w-])', hooks): style(f'クラス {c} の規則が style.css に無く、引く所も無い', 0)
+# 要素に直に見た目を書かない（1つの見た目を替えるとき、片方だけが古いまま残る。印刷・狭い画面の規則も効かない）
+for m in re.finditer(r'\bstyle=\\?["\'][^"\']*', used): style(f'{m[0][:60]} を直書き（役の名前のクラスを付け、style.css に1回だけ書く）', 0)
+# :root の変数と同じ値を、変数を引かずに書かない（組み立てた値だけ。色そのものは ssot-doors が見る）
+flat = lambda x: re.sub(r'\s+', '', x); root = {flat(v): k for _, h, b, _ in rules if h == ':root' for k, v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+)', b) if 'gradient(' in v}
+for name, text in [('style.css', ''.join(h + b for _, h, b, _ in rules if h != ':root'))] + [(f, open(f, encoding='utf-8').read()) for f in ('readme.php', 'index.php')]:
+    for v, k in root.items():
+        if v in flat(text): style(f'{k} と同じ値を {name} に直書き（var({k}) と書く）', 0)
+if not root: print('NG   ssot-structure: :root の値が読めない'); sys.exit(1)
 if '<style' in open('index.php', encoding='utf-8').read(): style('index.php の <style>', 0)
 if len(rules) < 300: print(f'NG   ssot-structure: style.css の規則を {len(rules)} 個しか読めない'); sys.exit(1)
 FIX = {'style': '直し方: 値は、その選択子の1か所だけを書き替える。幅などで変えるものは style.css の終わりの条件の中へ。使わない規則は消す', 'fact': '直し方: 値は AgapornisLoci の定数に置き、ここでは座位・アレルの表をたどるか、定数を名前で引く', 'clone': '直し方: 同じ処理を関数1つにして、両方から呼ぶ',
-       'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: genodata.js の Disk を通す（保存する物の名前は SAVED に足す）',
+       'state': '直し方: 正本（BirdDB・FamilyMap.data・PHP の答え）から毎回計算する。控えが要るなら、すでに有る持ち主に置く', 'store': '直し方: 記録の持ち主（BirdDB・FamilyMap・readForms など）の関数を通す。名前は genodata.js の SAVED から引く',
        'screen': '直し方: 画面へ出す前の値（記録・答え）を使う。入力欄は、送るときに1か所で読む'}
 why = {}   # いまの台帳の、残す理由
 def read(text, keep=False):
@@ -145,13 +171,9 @@ def sums(t):
     for (kind, _), n in t.items(): c[kind] += n
     return c
 # これまでの台帳のどの版よりも、種類ごとの数を増やせない（1つ減らして1つ足した入れ替えは、差分に出る）
-if git('rev-parse', '--is-shallow-repository').stdout.strip() == 'true' and git('rev-parse', '-q', '--verify', 'HEAD~1').returncode:
-    print('NG   ssot-structure: 1つ前のコミットも取り出していないので、台帳が増えていないことを確かめられない（CI では fetch-depth: 0 で取り出せ）'); sys.exit(1)
 low = {}; shallow = '。浅い写しなので、比べた台帳は手元にある版だけ（全部の版とは CI が比べる。手元で比べるなら git fetch --unshallow）' if git('rev-parse', '--is-shallow-repository').stdout.strip() == 'true' else ''
-for h in git('log', '--format=%H', '--', TABLE).stdout.split():
-    past = git('show', f'{h}:{TABLE}')
-    if past.returncode == 0:
-        c = sums(read(past.stdout)); low = {k: min(low.get(k, c[k]), c[k]) for k in ('fact', 'clone', 'state', 'store', 'screen', 'style')}
+for text in shared.past(TABLE, 'ssot-structure'):
+        c = sums(read(text)); low = {k: min(low.get(k, c[k]), c[k]) for k in ('fact', 'clone', 'state', 'store', 'screen', 'style')}
 if shrink:
     now = sums(found); up = [k for k in now if k in low and now[k] > low[k]]
     if not up: rows = dict(found); write(rows)
@@ -162,11 +184,12 @@ for k, n in sorted(found.items()):
 for k, n in sorted(rows.items()):
     if n > found.get(k, 0): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} は {n} 個だが、実物は {found.get(k, 0)} 個（減らしたら bash scripts/ssot-structure --shrink）')
 for k in sorted(rows):
+    if rows[k] < 1: ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} の数が {rows[k]}。直し方: 無い口の行を消す（先に足しておくことはできない）')
     if k[0] in ('fact', 'clone', 'style'): ng.append(f'NG   ssot-structure: [{k[0]}] {k[1]} は、残す理由があっても載せられない。{FIX[k[0]]}')
     elif not why.get(k): ng.append(f'NG   ssot-structure: 台帳の [{k[0]}] {k[1]} に、残す理由が無い（{where.get(k, "")}）。{FIX[k[0]]}。どの事実の、ただ1つの置き場所かを書けるものだけ、4列目に書いて残す')
 for kind, n in sums(rows).items():
     if kind in low and n > low[kind]: ng.append(f'NG   ssot-structure: 台帳の [{kind}] が {low[kind]} 個から {n} 個へ増えている。例外を足して通すことはできない')
 total = sums(rows)
 if ng: print('\n'.join(ng[:40])); print(f'NG   ssot-structure: {len(ng)} 件'); sys.exit(1)
-print('OK   ssot-structure: 事実・同じ並び・見た目の二重定義は 0。理由つきで残した、そこにしか無い事実は ' + '・'.join(f'{k} {total[k]}' for k in ('state', 'store', 'screen')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）')
+print('OK   ssot-structure: 事実・同じ並び・見た目の二重定義は 0。理由つきで残した、そこにしか無い事実は ' + '・'.join(f'{k} {total[k]}' for k in ('state', 'store', 'screen')) + f'（計 {sum(total.values())} 個。減らす方向にしか動かせない）' + shallow)
 PY

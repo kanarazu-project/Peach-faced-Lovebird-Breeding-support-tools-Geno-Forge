@@ -12,7 +12,7 @@
 #          scripts/auto-mutation --all [--shard i/n]          全部（数時間。CI が週1回、分割して走らせる）
 #          scripts/auto-mutation --list                       誤りの総数と、台帳の id が実在するかだけを見る（数秒。検証入口が呼ぶ）
 #          scripts/auto-mutation --only <id>[,<id>...]        名指しした誤りだけを当てる（台帳の当て直しに使う）
-#          scripts/auto-mutation --changed <版>               その版から中身の変わったクラスの誤りを、全部当てる（main へ入れる前に手元で。例: origin/main）
+#          scripts/auto-mutation --changed <版>               その版から中身の変わったクラスの誤りを、全部当てる（当てる場所は genetics-change の Skill の 6。例: origin/main）
 #                                                             変えた行・関数だけでは足りない（2026-12-25: 変えていない関数の誤りがすり抜けて、本物のバグが分かった）
 #          --show を足すと、当てずに、選んだ誤りの数と id だけを出す（所要時間の見積もり。1個あたり数秒〜数十秒）
 #          [-j 並列数] [--stage php] （php-test までで止める。すり抜けの候補を速く数えるとき） [--out 結果.json]
@@ -20,6 +20,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import concurrent.futures, hashlib, json, os, random, re, shutil, subprocess, sys, tempfile, time
 root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
 KNOWN = ('--sample', '--seed', '--all', '--shard', '--only', '--changed', '--show', '--list', '-j', '--stage', '--out')
 stray = [a for a in args if a.startswith('-') and a not in KNOWN]
 if stray: print(f'NG   auto-mutation: 知らない指定 {" ".join(stray)}（何も当てていない）。使えるのは {" ".join(KNOWN)}'); sys.exit(2)
@@ -67,13 +68,9 @@ for mid in ledger:
     if mid not in known: ng.append(f'NG   {table}: 台帳の誤り {mid} が、いまの genetics.php から作れない（その行が変わった。台帳から消すか、新しい id で分類し直す）')
 if '--list' in args:
     # 件数の固定（.claude/pins.tsv）: 誤りの総数と、台帳の分類ごとの件数。穴（gap）が黙って増えない・誤りの型を黙って減らせない
-    pins = {}
-    for line in open('.claude/pins.tsv', encoding='utf-8'):
-        c = line.rstrip('\n').split('\t')
-        if len(c) >= 2 and not line.startswith('#'): pins[c[0]] = c[1]
     for key, actual in [('auto-mutation.candidates', len(cands))] + [(f'auto-mutation.{k}', sum(v.startswith(k + ':') for v in ledger.values())) for k in ('equivalent', 'unused', 'gap')]:
-        if pins.get(key) != str(actual):
-            ng.append(f'NG   auto-mutation: 件数の固定 {key}: 固定 {pins.get(key, "（表に無い）")}、実際 {actual}（意図した変更なら、同じ変更で .claude/pins.tsv を直す）')
+        msg = shared.pin_message(key, actual)
+        if msg: ng.append('NG   auto-mutation: ' + msg)
     if ng: print('\n'.join(ng)); sys.exit(1)
     print(f'OK   auto-mutation --list: 機械的に作れる誤り {len(cands)} 個（同じ行が重なって外したもの {len(dup)} 個）。台帳 {len(ledger)} 個はすべて実在する'
           f'（同じ意味 {sum(v.startswith("equivalent:") for v in ledger.values())}・使っていない {sum(v.startswith("unused:") for v in ledger.values())}・穴 {sum(v.startswith("gap:") for v in ledger.values())}）')
@@ -99,37 +96,30 @@ elif '--changed' in args:
     pick = [c for c in cands if c['where'].split('::')[0] in moved]
     print(f'     変わったクラス: {", ".join(moved) or "なし"}。当てる誤り {len(pick)} 個')
 elif '--all' not in args:
-    n = int(opt('--sample', '40')); rng = random.Random(int(opt('--seed', '1')))
+    n = int(opt('--sample', '40'))
+    if n < 1: print('NG   auto-mutation: --sample は 1 以上の整数で指定する'); sys.exit(1)
+    rng = random.Random(int(opt('--seed', '1')))
     pick = rng.sample(cands, min(n, len(cands)))
 if opt('--shard'):
-    i, n = (int(x) for x in opt('--shard').split('/'))
-    pick = [c for k, c in enumerate(pick) if k % n == i - 1]
+    pick, _ = shared.shard('auto-mutation', opt('--shard'), pick)
 if '--show' in args: print(f'     選んだ誤り {len(pick)} 個（当てていない）: ' + ','.join(c['id'] for c in pick)); sys.exit(0)
 stage = opt('--stage', 'full')
-files = [f for f in subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True).stdout.split('\n') if f and os.path.isfile(f)]
-REAL = lambda out: [l for l in out.split('\n') if l.startswith('NG') and '件数の固定' not in l and not re.search(r'件不一致 / |件の照合', l)]
-LIMIT = None   # 1つの検査を待つ秒数。書き換えない写しにかかった時間の 10 倍（決まった秒数にすると、遅い機械では正しい版まで打ち切り、「検出」と数えてしまう。2026-12-29）
-def run(c):   # c が None なら、何も書き換えない写し（下の門）
-    i = c['line'] if c else 0; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:] if c else lines[0]
+files = shared.tree()
+CHECKS = ['php-test'] if stage == 'php' else ['php-test', 'ref-check --quick', 'js-check', 'pedigree-check']
+LIMIT = shared.clean_run('auto-mutation', CHECKS, files)
+def run(c):
+    i = c['line']; new = lines[i][:c['a']] + c['rep'] + lines[i][c['b']:]
     tmp = tempfile.mkdtemp(prefix='amut-')
     try:
-        for f in files:
-            os.makedirs(os.path.join(tmp, os.path.dirname(f)), exist_ok=True); shutil.copy2(f, os.path.join(tmp, f))
+        shared.copy_tree(tmp, files)
         open(os.path.join(tmp, 'genetics.php'), 'w', encoding='utf-8').write('\n'.join(lines[:i] + [new] + lines[i + 1:]))
         res = 'survived'
         if subprocess.run(['php', '-l', 'genetics.php'], cwd=tmp, capture_output=True).returncode != 0: res = 'killed:syntax'
         else:
-            for chk in (['php-test'] if stage == 'php' else ['php-test', 'ref-check --quick', 'js-check', 'pedigree-check']):
-                try:
-                    r = subprocess.run(['bash', 'scripts/' + chk.split()[0]] + chk.split()[1:], cwd=tmp, capture_output=True, text=True, timeout=LIMIT)
-                    if REAL(r.stdout) or (r.returncode != 0 and '件数の固定' not in r.stdout): res = 'killed:' + chk.split()[0]; break
-                except subprocess.TimeoutExpired: res = 'killed:timeout'; break
-        if not c: return res
+            for chk in CHECKS:
+                if shared.attempt(chk, tmp, LIMIT)[0]: res = 'killed:' + chk.split()[0]; break
         return dict(id=c['id'], where=c['where'], line=i + 1, old=lines[i].strip(), new=new.strip(), res=res)
     finally: shutil.rmtree(tmp, ignore_errors=True)
-# 誤りを入れる前から検査が落ちていると、どの誤りも「検出」に数えてしまう。先に、書き換えない写しが通ることを確かめる
-began = time.monotonic(); base = run(None); LIMIT = max(600, 10 * (time.monotonic() - began))
-if base != 'survived': print(f'NG   auto-mutation: 誤りを入れる前から検査が落ちている（{base}）。直してから当てる'); sys.exit(1)
 out = []
 with concurrent.futures.ThreadPoolExecutor(int(opt('-j', str(os.cpu_count() or 2)))) as ex:
     for r in ex.map(run, pick):

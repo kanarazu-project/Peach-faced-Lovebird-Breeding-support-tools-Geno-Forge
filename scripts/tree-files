@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# 作業木のファイルの一覧（追跡しているものと、まだ追跡していないもの。無視したもの・消したものは除く）。写しを作る検査は、どれもこの一覧を使う。
+# 追跡しているものだけを写すと、足したばかりのファイルが写しに無く、壊していない写しでも落ちる（2026-12-19）
+cd "$(dirname "$0")/.." || exit 1
+git -c core.quotePath=false ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done; true

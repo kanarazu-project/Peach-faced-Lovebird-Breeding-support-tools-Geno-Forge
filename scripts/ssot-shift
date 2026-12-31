@@ -2,22 +2,21 @@
 # 正本の値をわざと別の値へずらし、ついてこない所（値の写し）を見つける。写しの書き方（0.03・3 / 100・1 - 0.97）によらない。
 #   1. 作業木の写しで、genetics.php の組換え率4つと、独立検算（ref-check）が自前で持つ率を、同じ別の値にする。
 #      写しが無ければ全部の照合が合う。合わなくてよいのは、本の計算例（本の数字は動かない）と件数の固定だけで、それ以外の食い違いは NG
-#   2. 11言語の画面の文に、ずらす前の率（%）が残っていないこと
+#   2. 全言語の画面の文に、ずらす前の率（%）が残っていないこと
 #   3. 写しの正本の表に、連鎖の組を1つ・アレルを2つ足すだけで、交配・計画・注入・表記がついてくること（座位や組を名指しする計算が無い）
+#   5. 親の2つの側（父・母）の表の並びを逆にしても、交配・組の評価・計画・家族推定・画面の表の答えが同じこと（「何番目が父か」で決めている所が無い）
 # 見えないもの: 計算でも文でも通らない所、組換え率のほかの事実。それは ssot-structure（定数の外の事実の数）が受け持つ。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 for c in php python3; do command -v $c >/dev/null 2>&1 || { echo "NG   ssot-shift: $c が無い"; exit 1; }; done
 exec python3 -I - "$root" <<'PY'
-import os, re, shutil, subprocess, sys, tempfile
-root = sys.argv[1]
+import os, re, subprocess, sys, tempfile
+root = sys.argv[1]; os.chdir(root)
+sys.dont_write_bytecode = True; sys.path.insert(0, 'scripts'); import shared
 SHIFT = {'cinnamon-ino': ('0.03', '0.07'), 'ino-opaline': ('0.30', '0.26'), 'cinnamon-opaline': ('0.33', '0.31'), 'dark-parblue': ('0.14', '0.21')}
 BOOK = ('3点交雑: 対ごとの組換え率が出典の値', '出典の計算例: ', '件数の固定: ')   # ずらせば合わなくなって正しいもの。1つ残らず合わなくなることも確かめる（ずらせていない空振りを防ぐ）
 def fail(why): print('NG   ssot-shift: ' + why); sys.exit(1)
 with tempfile.TemporaryDirectory() as tmp:
-    files = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=root, capture_output=True, text=True).stdout.split('\n')
-    for f in files:
-        if f and os.path.isfile(os.path.join(root, f)) and not f.startswith('docs/'):
-            os.makedirs(os.path.dirname(os.path.join(tmp, f)) or tmp, exist_ok=True); shutil.copy2(os.path.join(root, f), os.path.join(tmp, f))
+    shared.copy_tree(tmp, [f for f in shared.tree() if not f.startswith('docs/')])
     def put(path, pairs):
         p = os.path.join(tmp, path); text = open(p, encoding='utf-8').read()
         for a, b in pairs:
@@ -27,9 +26,13 @@ with tempfile.TemporaryDirectory() as tmp:
     put('genetics.php', [(f"'{k}' => {a},", f"'{k}' => {b},") for k, (a, b) in SHIFT.items()])
     put('scripts/ref-check', [('[0.03, 0.30])', '[0.07, 0.26])'), ('[0.14])', '[0.21])'), ("{'Z_linked': 0.33}", "{'Z_linked': 0.31}")])
     probe = r'''error_reporting(E_ERROR); require "genetics.php"; require "lang.php"; require "readme_lang.php"; $n = 0;
-        foreach ([$translations, README_LANG] as $set) foreach ($set as $lang => $words) { $facts = GeneticsCalculator::textFacts($lang);
-            foreach ($words as $k => $v) if (is_string($v)) { $n++; if (preg_match("/(?<![\d.])(?:3|30|33|14|1\.5|0?\.03|0?\.30?|0?\.33|0?\.14)\s*%|(?<![\d.])0\.(?:03|30|33|14)(?!\d)/u", strtr($v, $facts), $m)) echo "$lang $k $m[0]\n"; } }
+        foreach ([$translations, README_LANG] as $set) foreach ($set as $lang => $words) { $facts = GeneticsCalculator::textFacts($lang, $translations[$lang]['thousands']);
+            foreach ($words as $k => $v) if (is_string($v)) { $n++; if (preg_match("/(?<![\d.])(?:OLD_PERCENTS)\s*%|(?<![\d.])(?:OLD_SHARES)(?!\d)/u", strtr($v, $facts), $m)) echo "$lang $k $m[0]\n"; } }
         echo "n=$n\n";'''
+    # ずらす前の率（SHIFT）と、いちばん近い2座位の、組換え型1種類あたりの割合（率の半分）を、% と 0〜1 の書き方で探す
+    was = [float(a) for a, _ in SHIFT.values()]; forms = lambda x: {f'{x:g}', f'{x:.2f}', f'{x:g}'.lstrip('0')}
+    percents = {f'{100 * x:g}' for x in was} | {f'{50 * min(was):g}'} | set().union(*map(forms, was))
+    probe = probe.replace('OLD_PERCENTS', '|'.join(sorted(map(re.escape, percents), key=len, reverse=True))).replace('OLD_SHARES', '|'.join(sorted({re.escape(f'{x:.2f}') for x in was})))
     text = subprocess.run(['php', '-r', probe], cwd=tmp, capture_output=True, text=True)
     m = re.search(r'n=(\d+)\n$', text.stdout)
     if not m or int(m.group(1)) < 5000: fail('画面の文を読めていない: ' + (text.stdout + text.stderr)[-300:])
@@ -44,16 +47,39 @@ with tempfile.TemporaryDirectory() as tmp:
     if not all(any(n.startswith(b) for n in names) for b in BOOK): fail('本の計算例が、率をずらしても合ったまま。ずらせていない')
     # 3. 足すだけでついてくるか。答えは手計算（オスの配偶子 dil·Ed 0.4・+·+ 0.4・dil·+ 0.1・+·Ed 0.1、メスは dil·Ed と +·Ed が半分ずつ）
     put('genetics.php', [("'phase' => 'a1_phase'],\n", "'phase' => 'a1_phase'],\n        'autosomal_2' => ['loci' => ['dilute', 'edged'], 'fields' => ['chr1', 'chr2'], 'flag' => 'phase_known_autosomal_2', 'phase' => 'a2_phase'],\n"),
-        ("'dark-parblue' => 0.21,", "'dark-parblue' => 0.21, 'dilute-edged' => 0.2,"), ("'alleles'=>['+'=>0,'aq'=>2,'tq'=>1]", "'alleles'=>['+'=>0,'aq'=>2,'tq'=>1,'bl'=>3]"), ("'alleles'=>['+'=>0,'Ed'=>1]", "'alleles'=>['+'=>0,'Ed'=>1,'edm'=>2]")])
+        ("'dark-parblue' => 0.21,", "'dark-parblue' => 0.21, 'dilute-edged' => 0.2,"), ("'alleles'=>['+'=>0,'aq'=>2,'tq'=>1]", "'alleles'=>['+'=>0,'aq'=>2,'tq'=>1,'bl'=>3]"), ("'alleles'=>['+'=>0,'Ed'=>1]", "'alleles'=>['+'=>0,'Ed'=>1,'edm'=>2]"),
+        ('ANCESTOR_DEPTH = 3;', 'ANCESTOR_DEPTH = 4;')])   # 4代目の祖先（高祖父母）
     added = r'''error_reporting(E_ALL); ini_set("display_errors", "stdout"); require "genetics.php"; $c = new GeneticsCalculator();
         $looks = function (array $in) use ($c) { $out = []; foreach ($c->calculateOffspring($in)["phenotype"] as $x) $out[$x["name"]["en"]] = round(($out[$x["name"]["en"]] ?? 0) + $x["probability"], 6); ksort($out); return $out; };
         $bird = fn($id, $sex) => ["id" => $id, "sex" => $sex, "inbreedingGen" => 0, "pedigree" => [], "genotype" => ["dilute" => "dildil"], "observed" => ["baseColor" => "dilute_green"]];
         $moved = []; foreach (AgapornisLoci::LOCI as $l => $_) foreach (AgapornisLoci::canonicalGenotypes($l) as $all) foreach ($all as $g) if (AgapornisLoci::canonicalGenotype($l, $g) !== $g) $moved[] = $g;
-        PageData::constants(true); AgapornisLoci::notation();
+        PageData::constants("ja"); AgapornisLoci::notation();
         echo json_encode([$looks(["f_dilute" => "dildil", "m_dilute" => "dildil"]), $looks(["f_dilute" => "+dil", "m_dilute" => "+dil", "f_edged" => "Ed+", "m_edged" => "EdEd", "f_a2_phase" => "cis"]),
-            (new BreedingPlan([$bird("a", "male"), $bird("b", "female")], "dilute_green"))->make()["pairs"][0]["percent"] ?? null, $moved]);'''
+            (new BreedingPlan([$bird("a", "male"), $bird("b", "female")], "dilute_green"))->make()["pairs"][0]["percent"] ?? null, $moved, count(PageData::ancestorNames()) - count(AgapornisLoci::ancestorPlaces())]);'''
     got = subprocess.run(['php', '-r', added], cwd=tmp, capture_output=True, text=True).stdout
-    want = '[{"Dilute Green":1},{"Dilute Edged Green":0.2,"Dilute Green":0.05,"Edged Green (ALBS: Edged Dilute Green)":0.3,"Green":0.45},"100.0",[]]'
+    want = '[{"Dilute Green":1},{"Dilute Edged Green":0.2,"Dilute Green":0.05,"Edged Green (ALBS: Edged Dilute Green)":0.3,"Green":0.45},"100.0",[],0]'
     if got != want: fail('正本の表に連鎖の組とアレルを足しても、計算がついてこない: ' + got[:400])
+    # 4. 名前を3つ目の言語でも持たせ、目の色を部品に足すだけで、羽色の名前・眼の色がついてくる
+    put('genetics.php', [("NAME_LANGUAGES = ['ja', 'en']", "NAME_LANGUAGES = ['ja', 'en', 'de']"), ("'aq' => ['ja' => 'アクア', 'en' => 'Aqua']", "'aq' => ['ja' => 'アクア', 'en' => 'Aqua', 'de' => 'Meerblau']"), ("'dilute' => ['name'=>['ja'=>'ダイリュート','en'=>'Dilute']", "'dilute' => ['name'=>['ja'=>'ダイリュート','en'=>'Dilute','de'=>'Verduennt']")])
+    named = r'''error_reporting(E_ALL); ini_set("display_errors", "stdout"); require "genetics.php"; $c = AgapornisLoci::colours()["dilute_aqua"]; echo AgapornisLoci::nameIn($c, "de"), "|", AgapornisLoci::nameIn(AgapornisLoci::colours()["aqua"], "de"), "|", AgapornisLoci::nameIn($c, "en");'''
+    got = subprocess.run(['php', '-r', named], cwd=tmp, capture_output=True, text=True).stdout
+    if got != 'Verduennt Meerblau|Meerblau|Dilute Aqua': fail('座位・アレルに3つ目の言語の名前を足しても、羽色の名前がついてこない: ' + got[:300])
+    # 5. 親の2つの側の並びを逆にしても、答えは同じ（一覧の並びだけは見ない）
+    sides = r'''error_reporting(E_ALL); ini_set("display_errors", "stdout"); require "genetics.php"; $c = new GeneticsCalculator();
+        $sort = function ($x) use (&$sort) { if (!is_array($x)) return $x; $list = array_keys($x) === array_keys(array_keys($x)); $x = array_map($sort, $x); if ($list) usort($x, fn($a, $b) => strcmp(json_encode($a), json_encode($b))); else ksort($x); return $x; };
+        $bird = fn($id, $sex, $g, $look = "green", $up = []) => ["id" => $id, "sex" => $sex, "genotype" => $g, "observed" => ["baseColor" => $look], "pedigree" => $up, "inbreedingGen" => 0]; $up = ["sire" => "gf", "dam" => "gm"];
+        $birds = [$bird("gf", "male", ["ino" => "+ino"]), $bird("gm", "female", ["ino" => "+W"]), $bird("a", "male", ["ino" => "+ino", "cinnamon" => "+cin"], "green", $up), $bird("b", "female", ["ino" => "inoW"], "lutino", $up)];
+        $at = fn($sex, $look) => ["sex" => $sex, "phenotype" => ["baseColor" => $look]];
+        echo json_encode($sort([$c->calculateOffspring(["f_ino" => "+ino", "m_ino" => "+W", "f_cinnamon" => "+cin", "m_cinnamon" => "cinW", "f_z_phase" => "cis", "f_dark" => "Dd", "m_parblue" => "aqaq"]),
+            (new PairEvaluator($birds))->evaluate($birds[2], $birds[3], false), (new BreedingPlan($birds, "lutino"))->make(),
+            array_map(fn($p) => (new PairEvaluator([]))->evaluate($bird("x", "male", [], $p[0]), $bird("y", "female", [], $p[1]), true), $looks = [["green", "lutino"], ["lutino", "green"], ["aqua", "opaline_green"], ["cinnamon_green", "aqua"]]),
+            array_map(fn($p) => (new BreedingPlan([$bird("x", "male", [], $p[0]), $bird("y", "female", [], $p[1]), $bird("z", "female", [])], "lutino"))->make(), $looks),
+            (new FamilyEstimatorV3())->estimate(["sire" => $at("male", "green"), "dam" => $at("female", "lutino"), "sire_dam" => $at("female", "lutino"), "offspring_0" => $at("female", "lutino")], "sire"),
+            PageData::ancestorNames(), PageData::fatherPhase(), AgapornisLoci::placeSex(), AgapornisLoci::SEX_MARKS, AgapornisLoci::PARENT_SIDES]));'''
+    ask = lambda: subprocess.run(['php', '-r', sides], cwd=tmp, capture_output=True, text=True).stdout
+    before = ask(); rows = re.search(r"        (\['place' => 'sire'[^\n]*\]),\n        (\['place' => 'dam'[^\n]*\]),\n", open(os.path.join(tmp, 'genetics.php'), encoding='utf-8').read())
+    if not rows or not before.startswith('[') or len(before) < 5000: fail('親の2つの側の表（PARENT_ROLES）か、その答えを読めない: ' + before[-300:])
+    put('genetics.php', [(rows.group(0), f'        {rows.group(2)},\n        {rows.group(1)},\n')]); after = ask()
+    if after != before: fail('親の2つの側の並びを逆にすると、答えが変わる（「何番目が父か」で決めている所がある）。直し方: 側の名前（sire・dam）か性別で引く: ' + (after[-300:] if not after.startswith('[') else '答えが違う'))
 print(f'OK   ssot-shift: 連鎖の組とアレルを表に足すだけで計算がついてくる。組換え率4つを別の値にずらすと、独立検算 {total.group(1)} 件と画面の文 {m.group(1)} 個が全部ついてくる（率の写しは無い）')
 PY

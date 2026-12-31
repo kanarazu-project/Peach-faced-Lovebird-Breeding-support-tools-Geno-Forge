@@ -221,11 +221,11 @@ Git / GitHub / CI / Docker / MCP / package manager / framework は、存在を�
 ## 10. Self-Optimization Prompt
 
 ```text
-このファイル（LLM Harness Unified Seed）を、自己構造化命令として読め。
-§1 の原理を、このリポジトリで作業するあいだの規則として保て。
-まず、現在の作業ディレクトリを読み取り専用で監査し、§11 の Audit report と Expansion plan を出せ。
+このファイルを、自己構造化命令として読め。
+§0 の核を、このリポジトリで作業するあいだの規則として保て。
+まず、現在の作業ディレクトリを読み取り専用で監査し、§7 の Audit report と Expansion plan を出せ。
 判定は存在確認の結果だけに基づかせ、確認していないことは [UNVERIFIED] と表示せよ。
-わたしが「展開せよ」と言ったら、§3 の一覧を最小差分で展開し、§10 の検証をすべて実行して、コマンド・出力・終了コードを添えて報告せよ。
+わたしが「展開せよ」と言ったら、§8 の置き場所に従って最小差分で展開し、`bash scripts/agent-check` を実行して、コマンド・出力・終了コードを添えて報告せよ。
 既存ファイルは保全せよ。危険領域と、CI・pre-commit・permissions.deny・依存の追加は、提案として出し、承認を得てから扱え。
 展開のあと、Skill・docs・規則を足すたびに、CLAUDE.md「このファイルの保ち方」に従え。
 ```
