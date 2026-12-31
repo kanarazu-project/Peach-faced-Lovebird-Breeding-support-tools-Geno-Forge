@@ -8,7 +8,8 @@
 #   3a. ssot-structure … 写しを作れる口が増えていない（全ファイル）
 #   3b. ssot-doors … 書き込み・判定の入口（.claude/ssot-doors.tsv）を通らないコードと、許していない向きの依存が無い（全ファイル）
 #   4. mutation-test --targets … 遺伝の計算の誤りに、当てた記録が無い（記録が古いだけなら警告。当て直しは push したあとの20台で、CI は当て直すまで不合格）
-#   5. doc-check --fix … 1–4 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
+#   5. before-after … genetics.php を変えたコミットで、変える前と後に同じ入力を解かせ、止まる・遅くなる直しを止める（答えの変わった欄は警告で出す）
+#   6. doc-check --fix … 1–5 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
 cd "$root" || exit 1
@@ -35,6 +36,10 @@ if ! git diff --cached --quiet; then   # ファイルを消すだけのコミッ
   out="$(inside scripts/ssot-doors 2>&1)" || { why "$out"; rc=1; }
   out="$(inside scripts/mutation-test --targets --warn-old 2>&1)" || { printf '%s\n' "$out" | grep -v '^OK'; rc=1; }
   printf '%s\n' "$out" | grep '^WARN'
+  if git rev-parse -q --verify 'HEAD^{commit}' >/dev/null && ! git diff --cached --quiet -- genetics.php; then   # 最初のコミットには、比べる前の版が無い
+    out="$(inside scripts/before-after 2>&1)" || { why "$out"; rc=1; }
+    printf '%s\n' "$out" | grep -E '^(WARN|OK|   )'
+  fi
 fi
 if [ "$rc" -ne 0 ]; then
   echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"

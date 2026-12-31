@@ -50,6 +50,7 @@ See docs/llm-software-design-constitution.md.
 - JS では、page_data.php の pageConstants が注入する定数（一覧は docs/ssot.md）から遺伝の事実を引け。遺伝子型の中身は genodata.js の GenoData で座位名・アレル名を指定して引け。他の PHP では AgapornisLoci を呼べ。
 - JS に遺伝の結果が要るときは、infer.php（genetics.php の Api）に答えさせよ。表示に使う事実だけを genetics.php の PageData::constants に足せ（index.php と検査は、この一覧をそのまま使う）。
 - 書き込み・判定・依存の入口は .claude/ssot-doors.tsv の一覧だけにせよ。入口を通らないコードは scripts/ssot-doors が不合格にし、直し方を表示する。表の行や数を増やすのは、その事実がほかに無いと確かめたときだけにせよ。不合格の文には、必ず直し方を書け。
+- 直しは、直す前と直した後の両方で確かめ、別の誤りを作っていないと示してから完了とせよ（手順は fix の Skill）。genetics.php の変更は、`scripts/before-after` が前後の版に同じ入力を解かせ、止まる・遅くなる直しを pre-commit で不合格にする。答えが変わった欄は、意図した変化かを1つずつ報告に書け。
 - 個体の記録（デモ・サンプル）は ssot-data:begin 〜 ssot-data:end で囲み、正本の表記で書け。
 - 検証入口は `bash scripts/agent-check`（Skill の登録の照合（route-check）・規則表（rule-lint）・PHP テスト（php-test）・血統書の一致検査（pedigree-check）・独立検算（ref-check）・SSOT リテラル検査（ssot-literal-check）・写しを作れる口の検査（ssot-structure）・入口の検査（ssot-doors）・正本の値をずらす検査（ssot-shift）・JS の一致検査（js-check）・README の数字の検査（doc-check）・核契約の照合（contract-check）・規則の台帳（rule-ledger）・ハーネスの検査の効き目（harness-mutation）・ブラウザ検査（browser-test）・画面の操作の乱数検査（ui-fuzz）・判定の要所の変異検査（mutation-test --targets）・機械的に作った誤りの台帳の照合（auto-mutation --list））。完了の報告には、その出力と終了コードを添えよ。CI（.github/workflows/verify.yml）は push ごとに `--light`（harness-mutation だけを外す）、週1回は全部を走らせるので、main へ入れる前に、手元で必ず `bash scripts/agent-check --auto` を走らせよ。前に全部合格した版からの差分が文書と規則だけなら、それを読まない検査を機械が省き、ほかは全部を走らせる。何を省くかを自分で決めるな。誤りを何百個も当てる重い検査（auto-mutation・mutation の全量）は、手元やサブエージェントで回さず、いつも作業ブランチの CI で 20 のジョブに分けて並行に走らせよ。genetics.php を変えたら、main へ入れる前に auto-mutation を必ずこの形で走らせよ（開始のボタンは利用者に頼む。手順は genetics-change の Skill）。クローンしたら `bash scripts/install-hooks` で pre-commit を有効にせよ。
 
@@ -68,6 +69,7 @@ See docs/llm-software-design-constitution.md.
 
 ## 手順（Skill）
 - 設計監査（設計監査・現状把握・影響調査・design audit）では、先に .claude/skills/design-audit/SKILL.md を読み、その手順に従え。
+- 直し（直し・直す・修正・バグ・不具合・瑕疵・bug）では、先に .claude/skills/fix/SKILL.md を読み、その手順に従え。
 - 安全なリファクタ（リファクタ・リファクタリング・refactor）では、先に .claude/skills/safe-refactor/SKILL.md を読み、その手順に従え。
 - コードレビュー（レビュー・差分・プルリク・review）では、先に .claude/skills/code-review/SKILL.md を読み、その手順に従え。
 - 遺伝のデータ・判定の変更（遺伝・座位・アレル・遺伝子型・組換え・SSOT）では、先に .claude/skills/genetics-change/SKILL.md を読み、その手順に従え。

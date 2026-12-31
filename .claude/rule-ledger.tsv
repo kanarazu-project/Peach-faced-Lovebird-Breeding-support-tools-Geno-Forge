@@ -1,13 +1,13 @@
 # 規則の台帳。scripts/rule-ledger が読む。列と守り方は scripts/rule-ledger の頭
 # 節を足した・本文を変えたら、足した文の守り方を決めてから bash scripts/rule-ledger --accept で指紋を書き直す。
 CLAUDE.md	(冒頭)	judgment:設計と作業の進め方の心得。守られたかはレビュー（docs/llm-harness-review-rubric.md）が見る	ee5e59656b31
-CLAUDE.md	このプロジェクトの核（Geno-Forge・SSOT）	check:ssot-literal-check,ssot-doors,js-check,pedigree-check,rule-lint,doc-check	9629913b6713
+CLAUDE.md	このプロジェクトの核（Geno-Forge・SSOT）	check:ssot-literal-check,ssot-doors,js-check,pedigree-check,rule-lint,doc-check,before-after	65863e54d8ae
 CLAUDE.md	文書（docs）	check:route-check	05c816acb8ae
-CLAUDE.md	手順（Skill）	check:route-check	dcb0133be5cd
+CLAUDE.md	手順（Skill）	check:route-check	cd521f218994
 CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger	5ba71bb3439c
 .claude/skills/code-review/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/code-review/SKILL.md	Mode	judgment:作業の手順。守られたかはレビューと報告で見る	54e88f10d176
-.claude/skills/code-review/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	2820dcf5ab1d
+.claude/skills/code-review/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	dfc484e8c0c5
 .claude/skills/code-review/SKILL.md	Genetics lenses (for genetics.php and anything that shows genetic results)	judgment:作業の手順。守られたかはレビューと報告で見る	ceb6cee81008
 .claude/skills/code-review/SKILL.md	App-wide lenses (for a defect check of the whole app)	judgment:作業の手順。守られたかはレビューと報告で見る	740ccde55324
 .claude/skills/code-review/SKILL.md	Findings are claims until verified	judgment:作業の手順。守られたかはレビューと報告で見る	45f9b51d826c
@@ -17,11 +17,16 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/design-audit/SKILL.md	Mode	judgment:作業の手順。守られたかはレビューと報告で見る	54e88f10d176
 .claude/skills/design-audit/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	0bb94c3df90a
 .claude/skills/design-audit/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	bcaad4dddaec
+.claude/skills/fix/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
+.claude/skills/fix/SKILL.md	Purpose	judgment:なぜこの手順があるか。守られたかはレビューと報告で見る	4de68ca13b6f
+.claude/skills/fix/SKILL.md	Before the edit	judgment:作業の手順。守られたかはレビューと報告で見る	b7b509a6c816
+.claude/skills/fix/SKILL.md	After the edit	check:before-after	4d251fab6e63
+.claude/skills/fix/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	1c5954290d15
 .claude/skills/genetics-change/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/genetics-change/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	090114c06f60
 .claude/skills/genetics-change/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	15106b3fe81e
-.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	18e76baa93d6
-.claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	73ef1d28200a
+.claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	2a97d12eede5
+.claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	20c059b8749c
 .claude/skills/reflection/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/reflection/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	5daea1624697
 .claude/skills/reflection/SKILL.md	When	judgment:作業の手順。守られたかはレビューと報告で見る	64985a7b84e6
@@ -29,9 +34,9 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/reflection/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	482ca862dcaf
 .claude/skills/safe-refactor/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	-
 .claude/skills/safe-refactor/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	aa1fbb622c2c
-.claude/skills/safe-refactor/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	2f4869c986cb
+.claude/skills/safe-refactor/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	d01cc4b17544
 .claude/skills/safe-refactor/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	0a07294df397
-docs/core-contract.md	(冒頭)	check:contract-check	68d517024d05
+docs/core-contract.md	(冒頭)	check:contract-check	fffa00650462
 docs/core-contract.md	名指しから外している検査	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	75bab9eea5d5
 docs/core-contract.md	保証する範囲・しない範囲	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	088010105c09
 docs/llm-software-design-constitution.md	(冒頭)	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	23f0f3c33988
@@ -52,5 +57,5 @@ docs/llm-software-design-constitution.md	10. Self-Optimization Prompt	judgment:�
 docs/ssot.md	(冒頭)	check:ssot-doors,ssot-literal-check,rule-lint	b0dd449f1153
 docs/ssot.md	1. 正本と注入の経路	check:ssot-doors,ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test,ui-fuzz	65f1cdd9ab7a
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	c3e10e0717cb
-docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	dcd31371006b
+docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	8a20307f4a83
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	-

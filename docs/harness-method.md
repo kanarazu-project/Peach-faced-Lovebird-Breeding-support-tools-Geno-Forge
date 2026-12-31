@@ -285,7 +285,7 @@
 | 役割 | 実体 |
 |---|---|
 | 索引 | `CLAUDE.md`（核＋名指しの1行のみ） |
-| 手順本文 | `.claude/skills/*/SKILL.md`（design-audit・safe-refactor・code-review・genetics-change・reflection） |
+| 手順本文 | `.claude/skills/*/SKILL.md`（design-audit・safe-refactor・code-review・fix・genetics-change・reflection） |
 | Skill の経路と照合 | `.claude/skill-routes.tsv`・`.claude/hooks/skill-router.sh`・`scripts/route-check` |
 | 核契約 | `docs/core-contract.md`（計算の約束 C… とハーネスの約束 H…）＋ `scripts/contract-check` |
 | 正本 | `genetics.php`（JS は `pageConstants`（`page_data.php`）が注入した表から引く） |

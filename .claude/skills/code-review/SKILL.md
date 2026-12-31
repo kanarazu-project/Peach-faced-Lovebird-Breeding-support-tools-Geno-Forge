@@ -14,6 +14,7 @@ Operate read-only. Leave all files unchanged.
 3. Separate confirmed findings from hypotheses.
 4. Report style-only issues only when they hide a correctness or maintainability problem.
 5. Require evidence for each finding.
+6. For a fix, look for the defect it makes: check it against `.claude/skills/fix/SKILL.md`, and for `genetics.php` read every field `bash scripts/before-after <base>` lists as changed.
 
 ## Genetics lenses (for genetics.php and anything that shows genetic results)
 Read the code under review through each lens separately; for a large file, split it into ranges and give each range all the lenses (the 2026-12-09 full review of genetics.php found 10 result-changing defects that all existing checks had passed).

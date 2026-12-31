@@ -18,6 +18,7 @@ Keep `genetics.php` the single source of truth (SSOT) for every genetic fact and
 3. When JS needs the result of a rule, let `infer.php` answer it. Never hand JS the material a rule works on (inheritance type, dominance, which loci hide which): the page would decide on its own. When it needs a fact for display, add the field to `PageData` in `genetics.php` (`PageData::constants()`; `PageData::genotypes()` for a `GENOTYPE_DATA` field) and to the table in `docs/ssot.md`; `scripts/js-check` fails on a field that no JS reads. `page_data.php` puts that list and the page's own values (dictionary, version, CSV words) together, and `index.php`, `debug_test.php`, `scripts/js-check` and `scripts/pedigree-check` all use it; do not write a separate injection line.
 4. In JS, read the injected constant through `genodata.js` (`GenoData.colour`, `GenoData.ancestors`, `GenoData.health`), or ask the server. A check that builds birds uses `scripts/facts.js`. Keep JS to rendering, input handling and table lookups; write no genotype strings in JS or in PHP files other than `genetics.php`. In other PHP files, call `AgapornisLoci` (e.g. `wildGenotype()`, `canonicalGenotype()`, `genotypeOptions()`).
 4a. Bird records (demo or sample data) go inside `ssot-data:begin` / `ssot-data:end` blocks and use canonical genotypes and defined colour keys.
+4b. Follow `.claude/skills/fix/SKILL.md` before and after the edit, also when the change is not a fix.
 5. Add a regression test that fails on the code before your change, and confirm that it fails there. Put PHP behaviour in `debug_test.php`; put JS behaviour and JS/PHP agreement in `scripts/js-check` (node) or `scripts/browser-test` (real browser). All three run in `scripts/agent-check`.
 6. If the change is visible to users, update `README.md`, `genetics_summary.txt` and the in-app README (`readme.php` + `readme_lang.php`, every language) in the same change.
 6a. Whenever `genetics.php` changed, run the full generated-mutant set on the working branch in CI before the change goes to main: 20 jobs in parallel, free for this public repository. Always do it there, not here and not in subagents (they share this machine's CPUs).
@@ -36,4 +37,5 @@ Keep `genetics.php` the single source of truth (SSOT) for every genetic fact and
 - JS consumers checked
 - Regression test (name, and its failing output before the change)
 - `scripts/agent-check` output and exit code
+- `scripts/before-after`: its last line, and why each listed field changed
 - Docs updated

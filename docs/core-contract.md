@@ -71,6 +71,7 @@ Geno-Forge の「計算が正しい」とは、次の約束がすべて成り立
 | H21 | 乱数の検査（ref-check・ui-fuzz）を、固定の種の合格だけで「無い」と言わない。検証入口は既定の種で件数まで固定し、CI の `fresh-seeds.yml` は、コミットから作った新しい種でも回す。落ちた種は、出力の1行で手元に再現できる。種を渡しても場面が変わらなければ不合格になる。画面の操作の並びが単調でも不合格になる。 | `script: ref-check` `script: ui-fuzz` `rule-lint: ci-fresh-on-push` `rule-lint: ci-fresh-ref-check` `rule-lint: ci-fresh-ui-fuzz` `mut: hm-fresh-no-push` `mut: hm-fresh-fixed-seed` `mut: hm-fresh-ui-fixed-seed` `mut: hm-agent-seed` `mut: hm-ref-seed-ignored` `mut: hm-ui-seed-ignored` `mut: hm-ui-fuzz-order` `mut: hm-kin-idle` `mut: hm-rec-idle` |
 | H22 | PHP の試験は、計算の結果を見て合否を決める。合格と書いてあるだけの試験（結果を見ない・例外でも合格）は不合格になる。 | `rule-lint: test-no-hollow-pass` `mut: hm-hollow-test` `mut: hm-hollow-passed` `mut: hm-hollow-named` `mut: hm-hollow-var` `mut: hm-hollow-list` |
 | H23 | `agent-check --auto` が検査を省くのは、道具が「全部合格」と記録した版からの差分が文書と規則だけで、省く検査がそれを読まないときに限る。記録が無い・知らないファイルが変わったときは全部を走らせる。 | `script: rule-lint` `mut: hm-scope-unknown` `mut: hm-scope-pins` `mut: hm-scope-rename` `mut: hm-scope-readme` `mut: hm-scope-more` `mut: hm-scope-record-failed` `mut: hm-scope-record-dirty` `mut: hm-scope-record-light` `mut: hm-scope-default` `mut: hm-scope-new-row` `mut: hm-scope-app` `mut: hm-scope-reads` `mut: hm-scope-glob` |
+| H24 | `genetics.php` の直しは、直す前と後の版に同じ入力を解かせて比べる。直した版が止まる・前より遅くなるコミットは pre-commit が止め、答えの変わった欄は1つ残らず出す。問いが断られてばかりで何も確かめていなければ不合格にする。 | `script: before-after` `rule-lint: precommit-before-after` `mut: hm-ba-stop` `mut: hm-ba-slow` `mut: hm-ba-changed` `mut: hm-ba-refused` `mut: hm-ba-unwired` |
 
 ## 名指しから外している検査
 

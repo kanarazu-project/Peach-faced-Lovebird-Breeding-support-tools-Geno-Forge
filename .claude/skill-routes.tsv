@@ -6,3 +6,4 @@
 レビュー|差分|プルリク|\bpull.?request|\breview	.claude/skills/code-review/SKILL.md
 遺伝|座位|アレル|組換え|組み換え|連鎖|表現型|隠蔽|確信度|羽色|優性|劣性|家系の?推定|\bgenetics?\b|\bcolou?r definitions?|\brecombination|\binheritance\b|\bfamily inference|\bphenotypes?\b|\bssot\b|\bgenotypes?\b|\balleles?\b|\blocus\b|\bloci\b	.claude/skills/genetics-change/SKILL.md
 振り返り|省察|自省|反省|自浄|\bretro(spective)?\b|\breflect(ion)?\b	.claude/skills/reflection/SKILL.md
+(^|、|。|も|は|に|部|て|つ|件|点|所|ら)直(し|す|せ)|修正|バグ|不具合|瑕疵|\bbugs?\b|\bdefects?\b	.claude/skills/fix/SKILL.md
