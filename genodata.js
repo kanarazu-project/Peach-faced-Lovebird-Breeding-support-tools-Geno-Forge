@@ -367,8 +367,7 @@ function closeModal(modal) {
     setOpen(modal, false);
     const { el, key } = modal._opener || {};
     modal._opener = null;
-    // 閉じたあとに一覧や家系図が描き直されることもあるので、描き終わってから戻す
-    if (el) { restoreFocus(el, key); setTimeout(() => { if (document.activeElement === document.body) restoreFocus(el, key); }, 0); }
+    if (el) restoreFocus(el, key);   // このあと一覧や家系図が描き直されても、描き直す側（keepFocus）が戻す
 }
 
 /** 保存の答えを待つ間、欄を止める（待つ間に書き足した分は、保存されずに消えていた）。返す関数で元に戻す */

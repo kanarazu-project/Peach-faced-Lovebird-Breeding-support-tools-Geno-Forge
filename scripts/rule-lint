@@ -68,8 +68,8 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
             ng.append(f'NG   規則表 {i} 行目: 無効な正規表現 /{a1}/（{e}）'); continue
     nrule += 1
     parts = [q for d in pat.split(' ') for q in (sorted(shared.dictionaries()) if d == '{dictionaries}' else [d])]; take = [d for d in parts if d[:1] != '!']; drop = [d for d in parts if d[:1] == '!']
-    if '[' in pat or not take or any(not os.path.isfile(d[1:]) for d in drop):
-        ng.append(f'NG   規則表 {i} 行目: [{rid}] 範囲の書き方が違う（{pat}）。直し方: 見る範囲を空白で並べ、除くファイルは「scripts/* !scripts/pins」のように、名前で書く（頭の文字で除くと、関係の無いファイルまで外れる）'); continue
+    if '[' in pat or '**' in pat or not take or any(not os.path.isfile(d[1:]) for d in drop):
+        ng.append(f'NG   規則表 {i} 行目: [{rid}] 範囲の書き方が違う（{pat}）。直し方: 見る範囲を空白で並べ、除くファイルは「scripts/* !scripts/pins」のように、名前で書く（頭の文字で除くと、関係の無いファイルまで外れる）。** は使わず、*.php scripts/*.php のようにフォルダごとに並べる（** は、いちばん上のファイルを黙って外す）'); continue
     found = [[os.path.normpath(p) for p in glob.glob(t) if os.path.isfile(p)] for t in take]
     files = sorted({p for f in found for p in f if '!' + p not in drop}) if all(found) else []
     # 全体の検査で、規則が当たるファイルが1本も無ければ不合格（確かめられなかった規則を「違反なし」にしない。

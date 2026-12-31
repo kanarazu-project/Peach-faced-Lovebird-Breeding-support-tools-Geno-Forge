@@ -287,7 +287,7 @@ preg_match_all("/\\{ui:(\\w+)\\}/", implode(" ", $translations["en"]), $x); $lis
 $unused = array_filter(array_keys($translations["en"]), fn($k) => !preg_match((strpos($k, "_") || in_array($k, $listed, true) ? "/(?<![\\w])$k(?![\\w])/" : "/\\b(?:t|rt|uiText|tg|_t)\\([^;]{0,80}(?<!=== )[\\x27\\x22]{$k}[\\x27\\x22]/"), $bare) && !preg_match($ruled, $k) && !$made($k));
 // 逆向き: 判定が返す符号には、画面が引く文がどの言語にもある（無いと、項目の名前か空の文が出る）
 $genetics = file_get_contents("genetics.php"); $wants = [];
-foreach (["note_" => "/refused\\[\\x27(\\w+)\\x27\\]/", "plan_" => "/\\[\\x27error\\x27 => \\x27([a-z]\\w*)\\x27\\] \\+ \\\$out/", "" => "/\\x27error\\x27 => \\x27(reg_\\w+)\\x27/", "health_" => "/return \\[\\x27rule\\x27 => \\x27(\\w+)\\x27, \\x27severity\\x27/"] as $h => $re) {
+foreach (["note_" => "/(?|refused\\[\\x27(\\w+)\\x27\\]|\\[\\x27(\\w+)\\x27 => self::brief\\()/", "plan_" => "/\\[\\x27error\\x27 => \\x27([a-z]\\w*)\\x27\\] \\+ \\\$out/", "" => "/\\x27error\\x27 => \\x27(reg_\\w+)\\x27/", "health_" => "/return \\[\\x27rule\\x27 => \\x27(\\w+)\\x27, \\x27severity\\x27/"] as $h => $re) {
     preg_match_all($re, $genetics, $x); $check((bool)$x[1], "符号を返す所が拾えない（{$h}…）: 書き方を変えたら、この照合も直す");
     foreach (array_unique($x[1]) as $c) foreach ($h === "plan_" ? ["", "_hint"] : [""] as $tail) $wants[] = $h . $c . $tail;
 }

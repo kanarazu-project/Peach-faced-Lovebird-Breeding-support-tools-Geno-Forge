@@ -1316,12 +1316,12 @@ const BirdDB = {
 
     /**
      * 保存する形にそろえる: 血統欄の形で書かれた個体（見本・取り込んだファイル）を1羽ずつの記録にし、もう誰の祖先でもない kin を外す。
-     * 羽色から作れる名前も持たない。返すのは _write の答え。消した個体の記録とまとめたら、tell(個体, 入れたもの, 使わなかったもの) を呼ぶ（counted は、世代数の書いてある個体の番号）
+     * 返すのは _write の答え。消した個体の記録とまとめたら、tell(個体, 入れたもの, 使わなかったもの) を呼ぶ（counted は、世代数の書いてある個体の番号）
      */
     _tidy(data, tell = () => {}, counted = new Set()) {
         data.kin = (Array.isArray(data.kin) ? data.kin : []).filter(k => this._isKin(k));
         const ix = this._index(data), sides = GenoData.parents();
-        data.birds.forEach(b => { this._ownName(b); sides.forEach(side => { b[side] = b[side] || null; }); });
+        data.birds.forEach(b => sides.forEach(side => { b[side] = b[side] || null; }));
         const loose = data.birds.filter(b => b.pedigree || sides.some(side => b[side] && (typeof b[side] !== 'string' || !ix.get(b[side]))));
         const said = this._write(ix, loose.map(bird => ({ bird, line: this._takeLine(bird), own: true })));
         // 登録の番号が、手で書いた、性別の違う祖先の文字と同じ: 別の鳥なので、祖先のほうの番号を替える

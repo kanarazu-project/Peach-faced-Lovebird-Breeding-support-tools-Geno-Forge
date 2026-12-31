@@ -16,8 +16,8 @@ js-mode-one-owner	forbid	*.js	^(?!        this\._currentMode = (mode|savedMode);
 inject-page-data	require	index.php	^    <\?= pageConstantsScript\(\) \?>$	index.php の注入の1行を元の形に戻す。渡す表は genetics.php の PageData::constants に、画面だけの値は page_data.php の pageConstants に足す
 js-no-genetic-calc	forbid	*.js	calcInbreeding|calculateInbreeding|calculateTargetProbability|evaluateHealth *\(|CROSS_TABLE|crossProbability|recordFromForm|applyPhase|phaseArrangementLabel|haplotypeKey|colourLookalikes|migrateBird|locusGenotype|recordedGenotype|composeColorName|colorKeyOf|calculatePhenotype|alignLinkedLoci|phenotypeConfidence|phaseArrangements	JS の計算を消し、infer.php に聞く（BirdDB.view・recordsFromForm・PairJudge）。無い問いは genetics.php に関数を足す
 # README の要件は PHP 7.4 以上。PHP 8.0 からの match 式を使わない（genetics.php が 7.4 で読み込めなくなる）。
-php74-syntax	forbid	**/*.php	\?->|#\[\w|\benum \w+ *[:{]|\breadonly (?:\w|\$)|[(,] *(?:public|private|protected) [?\w]+ \$|[(,] *\??[a-zA-Z]\w*(?:\|\w+)+ \$\w|\): *(?:\w+\|\w+|static|never|mixed)\b|\b(?:array_is_list|get_debug_type)\(	PHP 7.4 で動く書き方に替える（?-> は isset か ?? へ、合併型は型を書かずに注釈へ）
-php74-no-match	forbid	**/*.php	\bmatch\s*\([^;{]*\)\s*\{	match 式を、配列の表引きか if に替える（PHP 7.4 で動かすため）
+php74-syntax	forbid	*.php scripts/*.php	\?->|#\[\w|\benum \w+ *[:{]|\breadonly (?:\w|\$)|[(,] *(?:public|private|protected) [?\w]+ \$|[(,] *\??[a-zA-Z]\w*(?:\|\w+)+ \$\w|\): *(?:\w+\|\w+|static|never|mixed)\b|\b(?:array_is_list|get_debug_type)\(	PHP 7.4 で動く書き方に替える（?-> は isset か ?? へ、合併型は型を書かずに注釈へ）
+php74-no-match	forbid	*.php scripts/*.php	\bmatch\s*\([^;{]*\)\s*\{	match 式を、配列の表引きか if に替える（PHP 7.4 で動かすため）
 # CI の方針（.github/workflows/verify.yml）: 全体の検査は agent-check の1本から始め、CI ではブラウザ検査の SKIP を許さない
 # （BROWSER_TEST_REQUIRED を外すと、Playwright が無いときに browser-test・ui-fuzz が SKIP のまま通ってしまう）
 ci-runs-agent-check	require	.github/workflows/verify.yml	^\s+if: github\.event_name != 'schedule' && github\.event_name != 'workflow_dispatch'\n\s+run: bash scripts/agent-check --light\s*$	ワークフローのこの行を、規則表の形に戻す（分け方・時間・始まる条件を変えるなら、規則表も同じ変更で直す）

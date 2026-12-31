@@ -6754,6 +6754,45 @@ if ($runTests) {
             'every colour that can start from itself has a partner in the list, with the same eyes' => $own > 0 && !$missing,
         ]);
     });
+    $reg('Paths no other check walked: records of one bird, values that do not fit, and family loops solved two steps deep', function () use ($bad) {
+        $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI; $rest = fn(array $g) => $g + [$U => array_values(array_diff($loci, array_keys($g)))];
+        $z = fn(string $c, string $i) => ['cinnamon' => $c, 'ino' => $i, 'opaline' => '+'];
+        // 先の記録がシナモンを知っている: あとの記録の並べ方ごと写すと、シナモンの値が替わる
+        $merged = GeneticsCalculator::mergeRecords(['sex' => 'male', 'genotype' => $rest(['cinnamon' => '+cin'])], ['sex' => 'male', 'genotype' => ['Z_linked' => ['Z1' => $z('+', 'ino'), 'Z2' => $z('+', '+')], 'z_phase' => true] + $rest(['cinnamon' => '++', 'ino' => 'ino+', 'opaline' => '++'])])['genotype'];
+        $arranged = inner(new GeneticsCalculator(), 'arrangedKnown')([$U => ['ino', 'cinnamon']], 'Z_linked', [$z('cin', '+'), $z('+', '+')]);
+        $cautions = inner(new PathFinder(), 'addFinalCautions')(['lineage_advice_key' => 'k', 'phases' => [['pairings' => [[]]]]], ['dark' => 'DD', 'parblue' => 'tqaq'])['phases'][0]['pairings'][0]['cautions'];
+        $own = fn(string $sex, string $value) => inner(innerValue(new PairEvaluator([]), 'line'), 'own')(['sex' => $sex, 'genotype' => $rest(['ino' => $value]), 'observed' => []], 'ino');
+        $read = fn(array $genotype) => inner(new BreedingPlan([], 'lutino'), 'bird')(['id' => 'a', 'sex' => 'male', 'genotype' => $genotype, 'observed' => []], 'male')['assumed'];
+        $haps = fn($store) => inner(new BirdRecord(['sex' => 'male', 'genotype' => ['Z_linked' => $store]]), 'haplotypes')('Z_linked');
+        // 父 tqtq × 母 +aq → 息子 +tq・娘 tqaq → その子 +aq → 母へ戻した子 +aq: そろうので、父の tqtq は残る
+        $one = fn(string $id, string $sex, array $kin = [], array $g = []) => ['id' => $id, 'sex' => $sex, 'observed' => ['baseColor' => ''], 'genotype' => $rest($g), 'pedigree' => $kin];
+        $ring = [$sire = $one('f', 'male'), $one('m', 'female'), $one('s', 'male', ['sire' => 'f', 'dam' => 'm']), $one('d', 'female', ['sire' => 'f', 'dam' => 'm']), $one('y', 'male', ['sire' => 's', 'dam' => 'd']), $one('back', 'female', ['sire' => 'y', 'dam' => 'm'], ['parblue' => '+aq']), $one('x', 'male', ['sire' => 'f', 'dam' => 'd'])];
+        $can = innerValue(new PairEvaluator($ring), 'line')->can($sire, 'parblue');
+        // 輪が150組並んでも、確かめ終えた値を解き直さないので、試す回数の上限に届かず、どの輪も x の tqaq を除ける
+        $many = []; for ($i = 0; $i < 150; $i++) foreach ([['f', 'male'], ['m', 'female', [], '++'], ['d', 'female', ['f', 'm'], '++'], ['s1', 'male', ['f', 'd']], ['s2', 'female', ['f', 'd']], ['x', 'male', ['s1', 's2']]] as $row) {
+            [$id, $sex] = $row; $up = $row[2] ?? []; $many[] = $one($id . $i, $sex, $up ? ['sire' => $up[0] . $i, 'dam' => $up[1] . $i] : [], isset($row[3]) ? ['parblue' => $row[3]] : []);
+        }
+        $lastOfMany = innerValue(new PairEvaluator($many), 'line')->can(end($many), 'parblue');
+        // 登録から選んだ父に、画面で選んだ相
+        $crossed = fn(array $phase) => (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'fromdb', 'f_db_id' => 'a', 'f_db_baseColor' => 'green', 'm_mode' => 'genotype', 'f_db_genotype' => json_encode(['cinnamon' => '+cin', 'ino' => '+ino', $U => []] + array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'male'), array_combine($loci, $loci)))] + $phase);
+        $phased = array_map(fn($p) => $crossed($p === '' ? [] : ['f_z_phase' => $p]), ['cis', 'trans', '']);
+        $summary = fn(array $open) => inner(new FamilyEstimatorV3(), 'confidenceSummary')(array_map(fn($l) => ['locusKey' => $l, 'topPercent' => in_array($l, $open, true) ? 50.0 : 100.0, 'candidates' => in_array($l, $open, true) ? [1, 2] : [1]], $loci), null, null);
+        return $bad([
+            'two records of one bird: a locus the first record knows is not replaced' => array_map(fn($l) => GeneticsCalculator::recordLocusGenotype($merged, $l, 'male'), ['cinnamon', 'ino']) === ['+cin', '+ino'],
+            'an arrangement tells only its heterozygous loci' => in_array('ino', $arranged[$U], true) && !in_array('cinnamon', $arranged[$U], true) && $arranged['cinnamon'] === '+cin',
+            'the look of a bird without a colour name is still read (darkness alone)' => count(GenotypeEstimator::reading(['darkness' => 'sf'], 'male')) === count($loci),
+            'the ancestors named in the texts end where the program follows them' => PageData::fill(['x' => '{ANCESTORS}|{ANCESTOR_TOP}'], 'en', 11, ',', ['grandparents' => 'GP', 'great_grandparents' => 'GGP', 'cert_great_great_grandparents' => 'GGGP'])['x'] === 'GP / GGP|GGP',
+            'a locus without two mutations does not stop the caution for the next locus' => array_column($cautions, 'key') === ['pf_caution_two_alleles', 'pf_caution_siblings'],
+            'a value the sex cannot have is not read as it is written' => $own('female', 'inoino') === ['inoW'] && !in_array('+W', $own('male', '+W'), true) && !in_array('+ino', $own('female', '+ino'), true),
+            'a pair of parents with weight 0 is dropped' => count(inner(new FamilyEstimatorV3(), 'broodWeights')('dark', [['DD', 'dd', 0.0], ['Dd', 'dd', 1.0]], [])) === 1,
+            'the plan calls a value it cannot read an assumption' => in_array('parblue', $read(['parblue' => 'zz', $U => []]), true),
+            'an arrangement without its first chromosome is not read' => [$haps(['junk' => 1]), $haps(['Z2' => ['ino' => 'ino']])] === [null, null],
+            '150 loops in one family are all solved: ' . implode(',', $lastOfMany) => $lastOfMany === ['++', '+aq', '+tq', 'aqaq', 'tqtq'],
+            'the phase chosen for a father picked from the birds is used' => in_array('phase_unknown', array_column($phased[2]['assumptions'] ?? [], 'code'), true) && !($phased[0]['assumptions'] ?? []) && !($phased[1]['assumptions'] ?? []) && $phased[0]['genotype'] != $phased[1]['genotype'],
+            'two open loci in one linkage group make the product an approximation, one does not' => array_map(fn($open) => $summary($open)['allLociExact'], [['ino', 'opaline'], ['ino', 'dark']]) === [false, true],
+            'a value that fits the whole loop stays: ' . implode(',', $can) => in_array('tqtq', $can, true),
+        ]);
+    });
     $reg('Family map: a colour of two eumelanin mutations is refused when neither can show', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI;
         $rest = fn(array $mix) => [$U => array_values(array_diff($loci, $mix))];
@@ -6765,11 +6804,22 @@ if ($runTests) {
         };
         $parents = fn(array $mix) => ['sire' => $wild($mix, 'male'), 'dam' => $wild($mix, 'female')];
         $far = fn(array $mix) => $parents($mix) + ['sire_sire' => ['genotype' => ['pied_dom' => 'PiPi', 'ino' => 'inoino'] + $rest($mix)], 'sire_dam' => ['genotype' => ['pied_dom' => 'PiPi', 'ino' => 'inoW'] + $rest($mix)]];
+        // 父は ++ の子がいるので、変異を1つしか持てない。その父から出たきょうだいどうしの子に、2種類の変異はそろわない（仮に決める個体が2羽以上要る、血統の輪）
+        $one = fn(string $id, string $sex, array $g = [], array $kin = []) => ['id' => $id, 'sex' => $sex, 'observed' => ['baseColor' => ''], 'genotype' => $g + [$U => array_values(array_diff($loci, array_keys($g)))], 'pedigree' => $kin];
+        $ring = [$one('f', 'male'), $one('m', 'female', ['parblue' => '++']), $one('d', 'female', ['parblue' => '++'], ['sire' => 'f', 'dam' => 'm']), $one('s1', 'male', [], ['sire' => 'f', 'dam' => 'd']), $one('s2', 'female', [], ['sire' => 'f', 'dam' => 'd']), $last = $one('x', 'male', [], ['sire' => 's1', 'dam' => 's2'])];
+        $young = innerValue(new PairEvaluator($ring), 'line')->can($last, 'parblue');
+        // 母は登録に無く、父の父だけに記録がある
+        $deep = innerValue(new PairEvaluator([$one('c', 'male', [], ['sire' => 'p', 'dam' => 'nobody']), $one('p', 'male', [], ['sire' => 'g']), $one('g', 'male', ['ino' => 'inoino'])]), 'line');
+        $series = fn(array $can) => PairEvaluator::traitsOf([AgapornisLoci::SERIES_LOCUS => $can] + array_map(fn($g) => [$g], array_combine($loci, array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'male'), $loci))), [], 0, 'as_before')['series'];
         $free = fn(string $sex, array $g = []) => ['sex' => $sex, 'genotype' => $g + [$U => array_values(array_diff($loci, array_keys($g)))]];
         $even = (new FamilyEstimatorV3())->estimate(['sire' => $free('male'), 'dam' => $free('female'), 'sire_sire' => $free('male', ['parblue' => '+tq']), 'sire_dam' => $free('female'), 'offspring' => [$free('female', ['parblue' => '+aq'])]], 'sire')['loci'];
         $even = array_column(array_values(array_filter($even, fn($l) => $l['locusKey'] === 'parblue'))[0]['candidates'], 'percent', 'genotype');
         $up = inner(new FamilyEstimatorV3(), 'parentsOf');
         return $bad([
+            'two mutations of one bird never meet in the young of its young: ' . implode(',', $young) => $young === ['++', '+aq', '+tq', 'aqaq', 'tqtq'],
+            'a parent that is not registered does not stop the reading of the other line' => $deep->tells('c') === true,
+            'the series is the one the bird must have, and the one told before when it may have two' => [$series(['tqtq', 'tqtq']), $series(['tqtq', 'aqaq'])] === ['tqtq', 'as_before'],
+            'a value that is no text is not compared with the colour' => AgapornisLoci::colourFits('male', ['ino' => ['inoino']], 'green') === true && AgapornisLoci::colourFits('male', ['ino' => 'inoino'], 'green') === false,
             'candidates with the same share stand in the order of the locus table, not in the order of rounding errors' => array_keys($even) === ['++', '+aq', '+tq', 'tqaq'] && $even['++'] === $even['+tq'],
             'the family map ends at the great-grandparents: they have no place for parents' => $up('sire_sire_sire') === null && $up('sire_sire') === ['sire' => 'sire_sire_sire', 'dam' => 'sire_sire_dam'],
             'a chick of unknown sex, with parents that carry neither' => $unshown('pied_dom_cinnamon_green', 'unknown', $parents),

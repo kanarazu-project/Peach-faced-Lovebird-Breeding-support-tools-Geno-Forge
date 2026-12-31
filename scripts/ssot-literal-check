@@ -62,12 +62,14 @@ for path in files:
     lines = raw.split('\n'); code = shared.bare(path, raw).split('\n')
     fences, flat = shared.records(raw, path), set(); nfence += len(fences)
     for ln, (src, line) in enumerate(zip(lines, code), 1):
-        if any(ln in f for f in fences): continue
+        fence = any(ln in f for f in fences)
         inblock = any(a < ln < z for a, z in fences)
         allow = any('lint-allow:ssot-literal' in l for l in lines[max(0, ln - 2):ln])
-        if inblock:
+        if inblock or fence:
             said = HUE.search(src[len(line.rstrip()):]) if '//' in src or '*' in src else None   # 注釈（色と遺伝子型は、すぐ下の記録にある）
             if said: ng.append(f"NG   {path}:{ln}: [ssot-data] 記録の囲みの注釈に、羽色か変異の名前（{said[0]}）を書いている。直し方: 注釈から消す（記録の observed・genotype が正本で、注釈は直し忘れる）")
+        if fence: continue
+        if inblock:
             if re.search(r"\b(?:sire|dam)_(?:sire|dam)\w*: *['\"]", line): ng.append(f"NG   {path}:{ln}: [ssot-data] 祖父母より上の番号を、個体の記録に書いている。直し方: 消す（その個体の父と母だけを書く。上は、父母の記録から引かれる）")
             if re.search(r"(?://|\*).*\d+ *(?:羽|カップル)", src): ng.append(f"NG   {path}:{ln}: [ssot-data] 記録の囲みの注釈に、羽数を書いている。直し方: 消す（数は記録の並びが正本）")
             if re.search(r"DEMO_FAMILIES|\}, *\d+\);", line): ng.append(f"NG   {path}:{ln}: [ssot-data] 世代か家系を、個体ごとに書いている。直し方: 消す（世代は父の記録、家系は番号の頭から決まる）")

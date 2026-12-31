@@ -84,3 +84,9 @@ fa9b00134f	equivalent:近交係数の差がちょうど ROUNDING(1e-9) のとき
 ed3db6f29b	equivalent:もう確かめた値を、もう一度確かめるだけ。遅くなるが答えは同じ	FamilyLines::solveLoops: isset($seen[$k][$value]) || !in_array( → &&
 828036be6f	equivalent:いちばん重い行がちょうど下限のときに 1 へ直すかが変わるだけ。比だけが意味を持つ	FamilyEstimatorV3::rescaled: $top > AgapornisLoci::WEIGHT_FLOOR → >=
 c9b3a75895	equivalent:ここへ来る色は、どれも相手の色が一覧にあり、目の色も同じ（php-test「Paths no other check walked: breeding plan and pair rules」が全部の色で確かめる）	PathFinder::ownStarter: $partner !== null && → ||
+85e61bbaf7	equivalent:「届いた」とみなす幅の、ちょうど端だけが変わる。幅は浮動小数の誤差のためのもので、端の値に意味は無い	FamilyEstimatorV3::reaches: $percent >= → >
+75356927f0	equivalent:「同じ割合」とみなす幅の、ちょうど端だけが変わる。幅は浮動小数の誤差のためのもので、端の値に意味は無い	FamilyEstimatorV3::inferLocus: abs(…) > self::SHARE_TIE → >=
+5e66cc19dd	equivalent:輪に居ない3羽も残して解くだけ。遅くなるが、そろう答えがあるかは同じ	FamilyLines::solveLoops: count(…) > 1 → >=
+44e97cfa98	equivalent:羽色の一覧で、連鎖する組にヘテロを置くのはダークとパーブルーだけで、組は2座位。並べ方は2通りで同じ重み。1/3 では合計が1にならず、書いてないものとして読まれ、やはり同じ重みになる	GeneticsCalculator::placeHetInStore: $w / 2 → $w / 3
+cf8afa4085	equivalent:輪に居ない3羽も残して解くだけ。遅くなるが、そろう答えがあるかは同じ	FamilyLines::solveLoops: $n !== count($loops) → ===
+d2cd3bf2eb	equivalent:いまの表では、紛れる2座位の片方だけが連鎖する組に居るので、どちらでも1つしか残らない。2つを同じ組に入れた表は ssot-shift が見る	AgapornisLoci::checkGroups: $g !== null → ===

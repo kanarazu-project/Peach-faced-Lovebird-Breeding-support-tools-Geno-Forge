@@ -255,6 +255,7 @@ for (const [pb, color] of D.inoTypes) {
   check(consts.HEALTH_CODES.length > 5 && consts.HEALTH_CODES.every(c => seen.has(c)), `健康の文: 照合した符号が足りない（${consts.HEALTH_CODES.filter(c => !seen.has(c))}）`);
 }
 check(vm.runInContext(`escapeHtml('<a b="c">&\\'') + '|' + escapeHtml(0) + '|' + escapeHtml(null) + escapeHtml(undefined)`, ctx) === '&lt;a b=&quot;c&quot;&gt;&amp;&#39;|0|', 'escapeHtml が、HTML で意味を持つ文字を無害にしない');
+if (ng.length && /escapeHtml/.test(ng.at(-1))) throw new Error(ng.at(-1));   // この先の検査は、画面の部品を文字から読む。無害になっていないと、終わらない
 for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {
   const bird = (c, sex) => ({ sex, genotype: Facts.colorGenotype(c, sex) });
   const got = two(bird(mc, 'male'), bird(fc, 'female'), target).mean;

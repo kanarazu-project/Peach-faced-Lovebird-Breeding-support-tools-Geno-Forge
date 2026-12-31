@@ -5,6 +5,7 @@
 #   2. 全言語の画面の文に、ずらす前の率（%）が残っていないこと
 #   3. 写しの正本の表に、連鎖の組を1つ・アレルを2つ足すだけで、交配・計画・注入・表記がついてくること（座位や組を名指しする計算が無い）
 #   5. 親の2つの側（父・母）の表の並びを逆にしても、交配・組の評価・計画・家族推定・画面の表の答えが同じこと（「何番目が父か」で決めている所が無い）
+#   6. 計算の前提に合わない表（紛れる2座位が同じ組・伴性の組が2つ）では、計算を始めずに断ること
 # 見えないもの: 計算でも文でも通らない所、組換え率のほかの事実。それは ssot-structure（定数の外の事実の数）が受け持つ。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
 for c in php python3; do command -v $c >/dev/null 2>&1 || { echo "NG   ssot-shift: $c が無い"; exit 1; }; done
@@ -81,5 +82,12 @@ with tempfile.TemporaryDirectory() as tmp:
     if not rows or not before.startswith('[') or len(before) < 5000: fail('親の2つの側の表（PARENT_ROLES）か、その答えを読めない: ' + before[-300:])
     put('genetics.php', [(rows.group(0), f'        {rows.group(2)},\n        {rows.group(1)},\n')]); after = ask()
     if after != before: fail('親の2つの側の並びを逆にすると、答えが変わる（「何番目が父か」で決めている所がある）。直し方: 側の名前（sire・dam）か性別で引く: ' + (after[-300:] if not after.startswith('[') else '答えが違う'))
+    # 6. 計算の前提に合わない表では、どの計算も始めない（誤った確率を黙って出さない）
+    path = os.path.join(tmp, 'genetics.php'); kept = open(path, encoding='utf-8').read()
+    for what, pair, says in (('紛れる2座位を同じ組に入れた', ("'loci' => ['dark', 'parblue']", "'loci' => ['dark', 'parblue', 'violet']"), 'unlinked loci'),
+                             ('伴性の組を2つにした', ("'autosomal_2' => [", "'autosomal_2' => ['sex_linked' => true, "), 'exactly one sex-linked group')):
+        put('genetics.php', [pair]); said = subprocess.run(['php', '-r', 'require "genetics.php"; try { AgapornisLoci::genotypeData(); echo "started"; } catch (LogicException $e) { echo $e->getMessage(); }'], cwd=tmp, capture_output=True, text=True).stdout
+        open(path, 'w', encoding='utf-8').write(kept)
+        if says not in said: fail(f'{what}表で、計算を始めてしまう: ' + said[:200] + '。直し方: AgapornisLoci::checkGroups で断る')
 print(f'OK   ssot-shift: 連鎖の組とアレルを表に足すだけで計算がついてくる。組換え率4つを別の値にずらすと、独立検算 {total.group(1)} 件と画面の文 {m.group(1)} 個が全部ついてくる（率の写しは無い）')
 PY
