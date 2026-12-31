@@ -6777,6 +6777,9 @@ if ($runTests) {
         $crossed = fn(array $phase) => (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'fromdb', 'f_db_id' => 'a', 'f_db_baseColor' => 'green', 'm_mode' => 'genotype', 'f_db_genotype' => json_encode(['cinnamon' => '+cin', 'ino' => '+ino', $U => []] + array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'male'), array_combine($loci, $loci)))] + $phase);
         $phased = array_map(fn($p) => $crossed($p === '' ? [] : ['f_z_phase' => $p]), ['cis', 'trans', '']);
         $summary = fn(array $open) => inner(new FamilyEstimatorV3(), 'confidenceSummary')(array_map(fn($l) => ['locusKey' => $l, 'topPercent' => in_array($l, $open, true) ? 50.0 : 100.0, 'candidates' => in_array($l, $open, true) ? [1, 2] : [1]], $loci), null, null);
+        $looks = inner(new GeneticsCalculator(), 'looksOf')('dilute', ['++' => [0.5, 0.5], 'dildil' => [0.0, 0.5]]);
+        $pair = fn(string $g, float $chick) => ['base' => 1.0, 'chicks' => [0 => ['male' => $chick, 'female' => $chick]], 'target' => [$g => 1.0], 'own' => []];
+        $table = inner(new FamilyEstimatorV3(), 'jointSum')(['dark' => [$pair('dd', 0.25), $pair('DD', 0.0)]], [0], false);
         return $bad([
             'two records of one bird: a locus the first record knows is not replaced' => array_map(fn($l) => GeneticsCalculator::recordLocusGenotype($merged, $l, 'male'), ['cinnamon', 'ino']) === ['+cin', '+ino'],
             'an arrangement tells only its heterozygous loci' => in_array('ino', $arranged[$U], true) && !in_array('cinnamon', $arranged[$U], true) && $arranged['cinnamon'] === '+cin',
@@ -6790,6 +6793,12 @@ if ($runTests) {
             '150 loops in one family are all solved: ' . implode(',', $lastOfMany) => $lastOfMany === ['++', '+aq', '+tq', 'aqaq', 'tqtq'],
             'the phase chosen for a father picked from the birds is used' => in_array('phase_unknown', array_column($phased[2]['assumptions'] ?? [], 'code'), true) && !($phased[0]['assumptions'] ?? []) && !($phased[1]['assumptions'] ?? []) && $phased[0]['genotype'] != $phased[1]['genotype'],
             'two open loci in one linkage group make the product an approximation, one does not' => array_map(fn($open) => $summary($open)['allLociExact'], [['ino', 'opaline'], ['ino', 'dark']]) === [false, true],
+            'two records of one bird: the colour written first is kept' => GeneticsCalculator::mergeRecords(['observed' => ['baseColor' => 'green']], ['observed' => ['baseColor' => 'aqua']])['observed'] === ['baseColor' => 'green'],
+            'an unknown word for the darkness is refused, not a crash' => (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'phenotype', 'f_baseColor' => 'lutino', 'f_darkness' => 'zz', 'm_mode' => 'genotype'])['errors'] === [['code' => 'darkness_unknown', 'value' => 'zz', 'parent' => 'f']],
+            'a text names the world word and its symbol in their own places' => GeneticsCalculator::fillText('{world:edged}|{symbol:edged}', 'en', ',') === 'marbled|mb',
+            'a genotype that does not occur in one sex adds nothing to that sex' => array_keys($looks[1]['splits'] ?? []) === [1] && array_keys($looks[1]['values'] ?? []) === [1],
+            'the frequencies of rare mutants add up to 1' => !array_filter($loci, fn($l) => abs(array_sum(AgapornisLoci::rareAlleleFrequencies($l)) - 1) > 1e-12),
+            'parents the chicks rule out leave no row in the table' => $table[1] === ['dark' => ['dd' => 0.25]],
             'a value that fits the whole loop stays: ' . implode(',', $can) => in_array('tqtq', $can, true),
         ]);
     });
