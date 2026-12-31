@@ -24,7 +24,7 @@ log="$(mktemp)"; work="$(mktemp -d)"
 trap 'kill "$page_pid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
 rc=0
 cat > "$work/srv.py" <<'PY'
-import json, random, subprocess, sys, time, urllib.request, urllib.parse, socket, os, collections
+import copy, json, random, subprocess, sys, time, urllib.request, urllib.parse, socket, os, collections
 root = os.environ['ROOT']
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 300
 seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -130,15 +130,19 @@ def fill(spec, obj, at):
     if not isinstance(spec, dict) or not isinstance(obj, dict): return
     for name, kind in spec.items():
         key = name.rstrip('[]!'); p = at + '.' + key
-        if key not in obj and (p not in told or rng.random() < 0.3): obj[key] = rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind])
+        if key not in obj and (p not in told or rng.random() < 0.3): obj[key] = copy.deepcopy(rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind]))
         if key in obj: told.add(p)
         for row in obj[key] if isinstance(obj.get(key), list) else [obj.get(key)]: fill(kind, row, p)
 def paths(spec, at): return {p for name, kind in spec.items() for p in [at + '.' + name.rstrip('[]!')] for p in [p, *(paths(kind, p) if isinstance(kind, dict) else [])]}
-asks = [ask_case() for _ in range(N)]
-for a in asks: fill(V['asks'][a['action']], a, '.' + a['action'])
-unasked = sorted(paths(V['asks'], '') - told - {'.' + a['action'] for a in asks})
-if unasked and N >= 300: print('NG   ui-fuzz: 1度も送っていない種類か欄がある: ' + ' '.join(unasked) + '（ask_case に足す）'); sys.exit(1)
-for i in range(2 * N):
+def ask(): a = copy.deepcopy(ask_case()); fill(V['asks'][a['action']], a, '.' + a['action']); return a   # 欄を足すのは写しへ
+state = rng.getstate(); stock = json.dumps([GARB, JUNK, VALUES, V])
+for _ in range(200): fill({'t': {'u': {'v': 'flag'}}}, {}, '.self')
+if json.dumps([GARB, JUNK, VALUES, V]) != stock: print('NG   ui-fuzz: 問いに欄を足すと、手持ちの値（JUNK・VALUES）まで変わる。次の問いが壊れ、自分を含む表もできる。直し方: 選んだ値は copy.deepcopy して入れる'); sys.exit(1)
+rng.setstate(state); asks = [ask() for _ in range(N)]
+unasked = lambda: sorted(paths(V['asks'], '') - told - {'.' + a['action'] for a in asks})
+while N >= 300 and unasked() and len(asks) < 5 * N: asks.append(ask())   # 種によっては、300 件では引かない種類が残る。全部を送るまで足す
+if N >= 300 and unasked(): print('NG   ui-fuzz: 1度も送っていない種類か欄がある: ' + ' '.join(unasked()) + '（ask_case に足す）'); sys.exit(1)
+for i in range(N + len(asks)):
     p = case() if i < N else asks[i - N]; q = enc(p) if i < N else json.dumps(p, ensure_ascii=False)
     try:
         with urllib.request.urlopen(f'{base}/index.php?{q}' if i < N else urllib.request.Request(f'{base}/infer.php', q.encode(), {'Content-Type': 'application/json'}), timeout=90) as r: st, body = r.status, r.read().decode('utf-8', 'replace')
@@ -163,7 +167,7 @@ for i in range(2 * N):
         key = (p['action'], st, tuple(probs), msg)
         bad.setdefault(key, q[:300])
 for k, q in bad.items(): print(f'NG   ui-fuzz: サーバー {k[0]} → {k[1]} {" ".join(k[2])} {k[3]}\n       再現: {q[:240]}')
-print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件 + infer.php {N} 件（種 {seed}）、問題 {len(bad)} 種類')
+print(('NG' if bad else 'OK') + f'   ui-fuzz: サーバーへの入力 {N} 件 + infer.php {len(asks)} 件（種 {seed}）、問題 {len(bad)} 種類')
 sys.exit(1 if bad else 0)
 PY
 BASE="http://127.0.0.1:$page_port" SERVER_LOG="$log" ROOT="$root" python3 -I "$work/srv.py" "${UI_FUZZ_N:-300}" "$srvseed" || rc=1

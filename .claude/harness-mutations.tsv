@@ -726,3 +726,4 @@ hm-print-stuck	C16	bash scripts/browser-test --flow '印刷に残る字と、同
 hm-map-same-side	C23	bash scripts/browser-test --flow '図の同じ1羽・自動配置・使わない欄'	family.js	.sort((p, q) => !!map[q].editedHere?.length - !!map[p].editedHere?.length)		どちらの側で直したかで
 hm-shift-joint-groups	C13	bash scripts/ssot-shift	genetics.php	self::LOOKALIKE_LOCI), fn($g) => $g !== null);	self::LOOKALIKE_LOCI), fn($g) => $g === null);	紛れる2座位を同じ組に入れた表で、計算を始めてしまう
 hm-shift-two-sexed	C13	bash scripts/ssot-shift	genetics.php	[self::class, 'isSexLinkedGroup'])) !== 1) throw	[self::class, 'isSexLinkedGroup'])) < 1) throw	伴性の組を2つにした表で、計算を始めてしまう
+hm-ui-fuzz-shared-junk	H14	bash scripts/ui-fuzz	scripts/ui-fuzz	copy.deepcopy(rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind]))	rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind])	手持ちの値（JUNK・VALUES）まで変わる
