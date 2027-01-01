@@ -85,7 +85,7 @@ precommit-ssot-literal	require	.githooks/pre-commit	^\s+inside scripts/ssot-lite
 precommit-ssot-structure	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ssot-structure 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-ssot-doors	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/ssot-doors 2>&1\)" \|\| \{.*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-mutation-record	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/mutation-test --targets --warn-old 2>&1\)" \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
-precommit-before-after	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/before-after 2>&1\)" \|\| \{ .*rc=1; \}$	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
+precommit-before-after	require	.githooks/pre-commit	^\s+out="\$\(inside scripts/change-scope 2>&1\)" \|\| \{ .*rc=1; \}	.githooks/pre-commit に、この検査を呼ぶ行を戻す（落ちたら rc=1）
 precommit-inside	require	.githooks/pre-commit	^inside\(\) \{ \(cd "\$staged" && GIT_DIR="\$gitdir" GIT_WORK_TREE="\$staged" bash "\$@"\); \}$	.githooks/pre-commit の inside を戻す（ステージした中身の中で、git の場所を渡して検査を走らせ、その合否を返す）
 precommit-exits-rc	require	.githooks/pre-commit	^if \[ "\$rc" -ne 0 \]; then\n.*\n\s+exit "\$rc"$	pre-commit の終わりの、rc が 0 でなければ exit する if を戻す
 agent-propagates-failure	require	scripts/agent-check	^  \[ "\$bad" -eq 0 \] \|\| \{ rc=1; failed="\$failed \$\{1##\*/\}"; \}$	run の中で、落ちたら rc と failed を一緒に立てる行を戻す（1つでも落ちたら不合格）

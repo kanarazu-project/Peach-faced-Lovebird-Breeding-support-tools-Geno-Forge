@@ -2,7 +2,8 @@
 # 直しの前と後の比べ（前後検査）: 同じ乱数の入力を、直す前の genetics.php と直した genetics.php に解かせ、直しが別の誤りを作っていないかを見る。
 #   新しく止まる（例外・警告・終わらない）・遅くなる … 不合格（終了コード 1）。直す前から止まる問いは WARN（前からの誤り。この直しのせいで止めない）
 #   答えが変わる … WARN で、変わった欄ごとの件数と例を出す（--show で、その問いの入力と前後の答えを全部出す）。意図した変化かは人が読む（意図の外なら、その直しが作った誤り）
-# 使い方: bash scripts/before-after [直す前の版（既定 HEAD）] [--seed <数>] [--show <問いの番号>]
+# 使い方: bash scripts/before-after [直す前の版（既定 HEAD）] [--seed <数>] [--show <問いの番号>] [--moved <ファイル>]
+#   --moved: 変わった欄の一覧を、1行1欄の JSON で書く（scripts/change-scope が、変わってよい欄の宣言と突き合わせる）
 #   入力は、直した版の座位・色の表から作り、両方の版に同じものを渡す。種は直す前の版の番号から決めるので、同じ直しには同じ入力、次の直しには別の入力になる。
 #   遅くなるのが正しい答えのために避けられないときだけ、BEFORE_AFTER_SLOWER="理由" で通せる（理由は出力に残る）。新しく止まるほうを通す口は無い。
 #   pre-commit が、genetics.php をステージしたコミットで走らせる（HEAD とステージした中身を比べる）。
@@ -10,17 +11,21 @@
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import collections, json, math, os, select, subprocess, sys, tempfile, threading, time
-root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]; seed = shown = None
+root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]; seed = shown = moved_to = None
 def stop(message): print(f'NG   before-after: {message}'); sys.exit(1)
 if '--seed' in args:
     i = args.index('--seed')
     if not args[i + 1:] or not args[i + 1].isdigit(): stop('--seed には数を付ける')
     seed = int(args[i + 1]); del args[i:i + 2]
+if '--moved' in args:
+    i = args.index('--moved')
+    if not args[i + 1:]: stop('--moved にはファイルを付ける')
+    moved_to = os.path.abspath(args[i + 1]); del args[i:i + 2]
 if '--show' in args:
     i = args.index('--show')
     if not args[i + 1:] or not args[i + 1].isdigit(): stop('--show には問いの番号を付ける')
     shown = int(args[i + 1]); del args[i:i + 2]
-if len(args) > 1 or args and args[0].startswith('-'): stop(f'知らない指定 {" ".join(args)}。使い方: bash scripts/before-after [直す前の版] [--seed <数>] [--show <問いの番号>]')
+if len(args) > 1 or args and args[0].startswith('-'): stop(f'知らない指定 {" ".join(args)}。使い方: bash scripts/before-after [直す前の版] [--seed <数>] [--show <問いの番号>] [--moved <ファイル>]')
 base = args[0] if args else 'HEAD'
 git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True)
 sha = git('rev-parse', '--verify', '-q', base + '^{commit}').stdout.strip()
@@ -200,6 +205,7 @@ for kind, (a, b) in {**spent, '全体': [sum(x) for x in zip(*spent.values())], 
     said = f'[{kind}] 遅くなった（{a:.1f} 秒 → {b:.1f} 秒。上限は {SLOWER} 倍）'
     if why: warn.append(f'WARN before-after: {said}。承知で通す理由: {why}')
     else: ng.append(f'NG   before-after: {said}。直し方: 直しが足した計算のうち、同じものを何度も求めている所・要らない座位や組まで回る所を省く。正しい答えに要る計算で、それ以上省けないと確かめたときだけ、理由を BEFORE_AFTER_SLOWER に書いて通す')
+listed = []   # 変わった欄の一覧（--moved）
 for kind, rows in moved.items():
     fields = collections.defaultdict(dict)   # 欄 → 変わった問い → 前後の値
     for i in rows:
@@ -207,6 +213,9 @@ for kind, rows in moved.items():
     warn.append(f'WARN before-after: [{kind}] {len(rows)} 件の答えが変わった。変わった欄ごとに、この直しで意図した変化かを確かめ、報告に書く。意図の外なら、直しが作った誤り')
     for at, seen in sorted(fields.items(), key=lambda f: -len(f[1])):
         i, change = next(iter(seen.items())); warn.append(f'       {at}: {len(seen)} 件。例（問い {i}）{change}')
+        listed.append({'tool': 'calc', 'kind': kind, 'field': at, 'n': len(seen), 'example': f'問い {i}: {change}'})
+if moved_to is not None:
+    with open(moved_to, 'w', encoding='utf-8') as f: f.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in listed)
 if shown is not None: warn.append(f'       問い {shown}: {asks[shown]}\n       前: {json.dumps(before[shown], ensure_ascii=False)}\n       後: {json.dumps(after[shown], ensure_ascii=False)}' if shown < len(asks) else f'WARN before-after: 問い {shown} は無い')
 print('\n'.join(ng + warn + [f'{"NG  " if ng else "OK  "} before-after: {sha[:7]} と比べて {len(asks)} 件（種 {seed}）: 止まる {sum(not t for r in stops.values() for _, t in r)}・答えが変わる {sum(map(len, moved.values()))}・時間 {sum(x for x, _ in spent.values()):.0f} 秒 → {sum(x for _, x in spent.values()):.0f} 秒']))
 sys.exit(1 if ng else 0)

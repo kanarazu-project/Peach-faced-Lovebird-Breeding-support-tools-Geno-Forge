@@ -2,9 +2,11 @@
 # 画面の直しの前と後の比べ: 2つの版に、同じ乱数・同じ日時で同じ操作（steps）をさせ、手ごとに、見える文・欄の値・保存した中身・送った問い・知らせ・ページのエラーを比べる。
 #   直した版だけに出るページのエラー … 不合格（終了コード 1）
 #   違い … WARN で欄ごとに例を出す。意図した変化かは人が読む（意図の外なら、その直しが作った誤り）
-# 使い方: bash scripts/page-before-after [直す前の版（既定 HEAD）]   直した版は、作業中の中身（git が知っているファイル）
+# 使い方: bash scripts/page-before-after [--moved <ファイル>] [直す前の版（既定 HEAD）]   直した版は、作業中の中身（git が知っているファイル）
+#   --moved: 変わった欄の一覧を、1行1欄の JSON で書く（scripts/change-scope が、変わってよい欄の宣言と突き合わせる）
 #   見えるのは決めた手の範囲だけ。ほかは js-check・browser-test・ui-fuzz が見る。genetics.php の答えは before-after が比べる。
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+moved=""; if [ "${1:-}" = --moved ]; then [ -n "${2:-}" ] || { echo "NG   page-before-after: --moved にはファイルを付ける"; exit 1; }; moved="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2; fi
 base="${1:-HEAD}"; sha="$(git rev-parse --verify -q "$base^{commit}")" || { echo "NG   page-before-after: 直す前の版 $base が無い"; exit 1; }
 . "$root/scripts/php-server.sh"; work="$(mktemp -d)"; was_pid=""; now_pid=""; trap 'kill $was_pid $now_pid 2>/dev/null; rm -rf "${work:?}"' EXIT; mkdir "$work/was" "$work/now"
 git archive "$sha" | tar xf - -C "$work/was" && bash scripts/tree-files | tar cf - -T - | tar xf - -C "$work/now" || { echo "NG   page-before-after: 版を写せない"; exit 1; }
@@ -71,6 +73,7 @@ const leaves = (a, b, at = '') => { if (JSON.stringify(a) === JSON.stringify(b))
   // 保存の記録・送った問い・エラーの違いを先に出す。切らずに全部出す
   const rank = k => ['.store', '.sent', '.errs'].findIndex(h => k.startsWith(h)) + 1 || 9;
   [...seen].sort((x, y) => rank(x[0]) - rank(y[0]) || y[1][0] - x[1][0]).forEach(([k, [n, at, v, w]]) => console.log(`WARN page-before-after: ${k}: ${n} 手で違う。最初は「${at}」 ${short(v)} → ${short(w)}`));
+  if (process.argv[4]) require('fs').writeFileSync(process.argv[4], [...seen].map(([k, [n, at, v, w]]) => JSON.stringify({ tool: 'page', kind: '-', field: k, n, example: `「${at}」 ${short(v)} → ${short(w)}` }) + '\n').join(''));
   // 手ごとに起きるはずのこと（steps の3つめ）: 保存が変わる・羽色の記録が増える（読み込み）か変わる（編集）・問いを送る・血統書が開く・割合の表か全件の CSV が出る。準備（消す・切り替える）は別の手にする: 同じ手にすると、準備の変化を、手が起きたと数える。直す前の版で起きなければ、その手は何も見ていない
   const looks = i => JSON.stringify(a[i].store).match(/"observed":\{[^{}]*\}/g) || [];   // 保存した記録の羽色
   const has = { grew: i => looks(i).length > looks(i - 1).length, edited: i => looks(i).join() !== looks(i - 1).join(), table: i => Object.values(a[i].text).flat().filter(t => /%/.test(t)).length > 3, whole: i => (a[i].whole || []).length > 5, store: i => JSON.stringify(a[i].store) !== JSON.stringify(a[i - 1].store), sent: i => a[i].sent.length > 0, ped: i => a[i].ped.length > 0 }, empty = steps.flatMap(([n, , want], i) => (want && a[i] && !has[want](i) ? [n] : []));
@@ -83,4 +86,4 @@ const leaves = (a, b, at = '') => { if (JSON.stringify(a) === JSON.stringify(b))
 })();
 JS
 serve was "$work/was" "$work/php.log" || { echo "NG   page-before-after: サーバーが起動しない"; exit 1; }; serve now "$work/now" "$work/php.log" || { echo "NG   page-before-after: サーバーが起動しない"; exit 1; }
-node "$work/run.js" "$was_port" "$now_port"
+node "$work/run.js" "$was_port" "$now_port" "$moved"

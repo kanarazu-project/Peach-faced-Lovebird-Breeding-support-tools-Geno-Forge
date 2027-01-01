@@ -17,7 +17,7 @@ description: Use for a small behavior-preserving refactor, after the SSOT, tests
 2. Identify the smallest refactor boundary.
 3. Make one conceptual change at a time.
 4. Preserve public contracts.
-5. Run available tests/lint/typecheck. For `genetics.php`, `bash scripts/before-after` must list no changed answer: a refactor that changes one is not a refactor.
+5. Run available tests/lint/typecheck. Write `.claude/change-scope.tsv` with `base` and `why` and no field: `bash scripts/change-scope` (the pre-commit runs it) then fails when any answer or any text, field or saved value of the screen changes. A refactor that changes one is not a refactor.
 6. Report changed files and verification evidence.
 
 ## Output

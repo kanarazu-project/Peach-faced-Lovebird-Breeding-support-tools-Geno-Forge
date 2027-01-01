@@ -37,5 +37,5 @@ Keep `genetics.php` the single source of truth (SSOT) for every genetic fact and
 - JS consumers checked
 - Regression test (name, and its failing output before the change)
 - `scripts/agent-check` output and exit code
-- `scripts/before-after`: its last line, and why each listed field changed
+- `scripts/change-scope`: its last line, and the declaration (`.claude/change-scope.tsv`: each changed field with its reason)
 - Docs updated

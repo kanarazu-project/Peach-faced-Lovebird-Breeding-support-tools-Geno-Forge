@@ -1,0 +1,3 @@
+# 変わってよい答えの宣言（1つの変更 = 1つの原因。コミットのたびに書き直す）。形と決まりは scripts/change-scope の頭。
+base	e8bdefac6071ad690c627b8cfe5c442d4003c624
+why	変わってよい答えの門（scripts/change-scope）を足す。製品のファイルは変えない

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# 変わってよい答えの門: 製品のファイル（最上位の *.php・*.js・style.css。debug_test.php は除く）を変えるコミットで、
+# 直す前（HEAD）と後の版の答えと画面を比べ（scripts/before-after・scripts/page-before-after）、変わった欄を、先に書いた宣言と突き合わせる。
+#   宣言に無い欄が変わった … 不合格（狙いの外の変化は、その変更が作った誤り）
+#   宣言した欄が変わらない … 不合格（確かめていない宣言を残さない）
+#   宣言が無い・古い・広すぎる … 不合格
+# 宣言は .claude/change-scope.tsv（1つの変更 = 1つの原因。コミットのたびに書き直す）:
+#   base<TAB>直す前の版（git rev-parse HEAD の全部）
+#   why<TAB>この変更の原因と狙い（1文）
+#   calc<TAB>問いの種類<TAB>欄<TAB>理由     … before-after が「[種類] 欄」と出す欄（答えを変えない変更なら、1行も書かない）
+#   page<TAB>-<TAB>欄<TAB>理由              … page-before-after が出す欄
+#   欄は、出力のとおりに書く。終わりの * だけが「ここから先は全部」。* の前には、名前を2つ以上書く（answer.pairs* は可、answer* は不可）。
+# 使い方: bash scripts/change-scope   （pre-commit が、ステージした中身で走らせる。手元では、コミットの前に同じものを走らせる）
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 -I - "$root" "$@" <<'PY'
+import json, os, re, subprocess, sys, tempfile
+root = sys.argv[1]; os.chdir(root); TABLE = '.claude/change-scope.tsv'; ng = []
+def bad(text, fix): ng.append(f'NG   change-scope: {text}。直し方: {fix}')
+def end():
+    print('\n'.join(ng)); sys.exit(1)
+git = lambda *a: subprocess.run(['git', *a], capture_output=True)
+if sys.argv[2:]: bad(f'知らない指定 {" ".join(sys.argv[2:])}', '指定なしで走らせる（比べる相手はいつも HEAD。ほかの版と比べるなら、before-after・page-before-after を直に使う）'); end()
+sha = git('rev-parse', '--verify', '-q', 'HEAD^{commit}').stdout.decode().strip()
+if not sha: print('OK   change-scope: 比べる前の版が無い（最初のコミット）'); sys.exit(0)
+product = lambda f: '/' not in f and f != 'debug_test.php' and (f.endswith(('.php', '.js')) or f == 'style.css')
+now = [f for f in subprocess.run(['bash', 'scripts/tree-files'], capture_output=True, text=True).stdout.split('\n') if f and product(f)]
+was = [f for f in git('-c', 'core.quotePath=false', 'ls-tree', '--name-only', sha).stdout.decode().split('\n') if f and product(f)]
+changed = sorted(f for f in set(now) | set(was) if f not in now or f not in was or git('show', f'{sha}:{f}').stdout != open(f, 'rb').read())
+if not changed: print('OK   change-scope: 製品のファイルは変わっていない（比べるものが無い）'); sys.exit(0)
+
+# 宣言を読む
+rows, base, why = [], None, None
+if not os.path.isfile(TABLE): bad(f'{TABLE} が無い', 'scripts/change-scope の頭に書いた形で、base・why と、変わってよい欄を書く')
+else:
+    for n, line in enumerate(open(TABLE, encoding='utf-8').read().split('\n'), 1):
+        if not line.strip() or line.startswith('#'): continue
+        c = line.split('\t')
+        if c[0] == 'base' and len(c) == 2 and base is None: base = c[1].strip()
+        elif c[0] == 'why' and len(c) == 2 and why is None: why = c[1].strip()
+        elif c[0] in ('calc', 'page') and len(c) == 4 and all(x.strip() for x in c) and (c[0] == 'calc') == (c[1] != '-'):
+            stem = c[2][:-1] if c[2].endswith('*') else c[2]
+            if '*' in stem or c[2].endswith('*') and len([s for s in re.split(r'[.\[\]]+', stem) if s]) < 2:
+                bad(f'{TABLE}:{n} の欄「{c[2]}」が広すぎる', '* は終わりに1つだけ。その前に、欄の名前を2つ以上書く（answer.pairs* のように）')
+            rows.append([n, c[0], c[1], c[2], 0])
+        else: bad(f'{TABLE}:{n} を読めない: {line[:80]}', 'base<TAB>版 / why<TAB>1文 / calc<TAB>種類<TAB>欄<TAB>理由 / page<TAB>-<TAB>欄<TAB>理由 のどれかにする（base と why は1行ずつ）')
+    if base != sha: bad(f'宣言が古い（base は {str(base)[:12]}、いまの HEAD は {sha[:12]}）', f'この変更で変わってよい欄を書き直し、base を {sha} にする。前の変更の宣言を使い回さない')
+    if not why: bad('why（この変更の原因と狙い）が無い', 'why<TAB>1文 を書く。原因が2つあるなら、コミットを2つに分ける')
+if ng: end()
+
+# 比べる（時間を比べる before-after と並べて走らせない）
+moved, failed = [], []
+with tempfile.TemporaryDirectory() as d:
+    runs = [['page', ['bash', 'scripts/page-before-after', '--moved', f'{d}/page']]] + ([['calc', ['bash', 'scripts/before-after', '--moved', f'{d}/calc']]] if 'genetics.php' in changed else [])
+    for tool, cmd in runs:
+        out = subprocess.run(cmd, capture_output=True, text=True)
+        print('\n'.join(l for l in (out.stdout + out.stderr).split('\n') if l.startswith(('NG', 'WARN', 'OK', '   '))))
+        if out.returncode or not os.path.isfile(f'{d}/{tool}'): failed.append(cmd[1]); continue
+        moved += [json.loads(l) for l in open(f'{d}/{tool}', encoding='utf-8') if l.strip()]
+if failed: bad(f'{"・".join(failed)} が不合格か、最後まで走らなかった', '上の NG を直す。変わった欄を比べられないままでは、通さない'); end()
+for m in moved:
+    hit = [r for r in rows if r[1] == m['tool'] and r[2] == m['kind'] and (m['field'].startswith(r[3][:-1]) if r[3].endswith('*') else m['field'] == r[3])]
+    for r in hit: r[4] += 1
+    if not hit:
+        line = f'{m["tool"]}\t{m["kind"]}\t{m["field"]}\t理由'.replace('\t', '<TAB>')
+        bad(f'宣言に無い欄が変わった: [{m["tool"]} {m["kind"]}] {m["field"]}（{m["n"]} 件。{m["example"][:200]}）',
+            f'狙いの外なら、この変更が作った誤りなので、変更を見直す。狙いどおりなら、なぜ変わるかを確かめてから {TABLE} に「{line}」を足す')
+for n, tool, kind, field, used in rows:
+    if not used: bad(f'{TABLE}:{n} の欄 [{tool} {kind}] {field} は、変わらなかった', 'その行を消す。変わるはずだったなら、直しが効いているかを回帰試験で確かめる')
+if ng: end()
+print(f'OK   change-scope: {len(changed)} 個の製品のファイルの変更で、変わった欄 {len(moved)} 個は、宣言 {len(rows)} 行のとおり')
+PY

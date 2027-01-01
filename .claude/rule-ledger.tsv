@@ -19,14 +19,14 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/design-audit/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	bcaad4dddaec
 .claude/skills/fix/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	f9c3e257d25b
 .claude/skills/fix/SKILL.md	Purpose	judgment:なぜこの手順があるか。守られたかはレビューと報告で見る	4de68ca13b6f
-.claude/skills/fix/SKILL.md	Before the edit	judgment:作業の手順。守られたかはレビューと報告で見る	b7b509a6c816
-.claude/skills/fix/SKILL.md	After the edit	check:before-after	949cb9f5e54e
-.claude/skills/fix/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	1c5954290d15
+.claude/skills/fix/SKILL.md	Before the edit	check:change-scope	cbdd8c90048a
+.claude/skills/fix/SKILL.md	After the edit	check:change-scope,before-after,page-before-after	cff51b639758
+.claude/skills/fix/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	88b369acdfbd
 .claude/skills/genetics-change/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	58b8073c3e4d
 .claude/skills/genetics-change/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	090114c06f60
 .claude/skills/genetics-change/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	15106b3fe81e
 .claude/skills/genetics-change/SKILL.md	Steps	check:ssot-literal-check,rule-lint,js-check,doc-check	2a97d12eede5
-.claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	20c059b8749c
+.claude/skills/genetics-change/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	40aff07068e8
 .claude/skills/reflection/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	8b6f0b55f1b6
 .claude/skills/reflection/SKILL.md	Purpose	judgment:作業の手順。守られたかはレビューと報告で見る	5daea1624697
 .claude/skills/reflection/SKILL.md	When	judgment:作業の手順。守られたかはレビューと報告で見る	64985a7b84e6
@@ -34,9 +34,9 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/reflection/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	482ca862dcaf
 .claude/skills/safe-refactor/SKILL.md	(冒頭)	norule:Skill の名前と説明（発動は経路表が受け持つ）で、規則ではない	bb614a91b8cc
 .claude/skills/safe-refactor/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	aa1fbb622c2c
-.claude/skills/safe-refactor/SKILL.md	Steps	judgment:作業の手順。守られたかはレビューと報告で見る	d01cc4b17544
+.claude/skills/safe-refactor/SKILL.md	Steps	check:change-scope	5c52725e042d
 .claude/skills/safe-refactor/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	0a07294df397
-docs/core-contract.md	(冒頭)	check:contract-check	f7d7f6f87418
+docs/core-contract.md	(冒頭)	check:contract-check	060801f020cb
 docs/core-contract.md	名指しから外している検査	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	75bab9eea5d5
 docs/core-contract.md	保証する範囲・しない範囲	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	c7102d4a9877
 docs/llm-software-design-constitution.md	(冒頭)	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	23f0f3c33988
@@ -57,5 +57,5 @@ docs/llm-software-design-constitution.md	10. Self-Optimization Prompt	judgment:�
 docs/ssot.md	(冒頭)	check:ssot-doors,ssot-literal-check,rule-lint	b0dd449f1153
 docs/ssot.md	1. 正本と注入の経路	check:ssot-doors,ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test,ui-fuzz	8ddd9455e205
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	c3e10e0717cb
-docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	6acac9227070
+docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	605f57d6ff3e
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	2f43020186d1
