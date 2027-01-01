@@ -160,15 +160,32 @@ $en = README_LANG["en"]; $short = fn($a) => implode(",", array_slice(array_value
 $tags = function ($v) { preg_match_all("/<[^>]+>/", $v, $m); sort($m[0]); return $m[0]; };
 $marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9:-]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
 // 差し込む名前（羽色・遺伝子は英語の字）と、前後の文のつなぎ目。言語ごとに、読めない形と直し方
-const NAMED = "\{(?:colour|shown|genes?|gene[12]|(?:colour|shown|locus):[\w-]+)\}";
+const NAMED = "\{(?:colou?r|color_[ab]|shown|locus|loci|genes?|gene[12]|(?:colour|shown|locus):[\w-]+)\}";
 const JOINTS = [
     "th" => ["/[\x{0E01}-\x{0E4E}]" . NAMED . "|" . NAMED . "[\x{0E01}-\x{0E4E}]|คือ เป็น/u", "差し込む英語名の前後に空白を入れる。「คือ」と「เป็น」は片方にする"],
     "tl" => ["/" . NAMED . "\p{L}/u", "「ng」を名前に直に付けず、「{…} na …」と書く"],
-    "fr" => ["/\b(?:de|que) \{(?:colour|genes?|gene[12]|(?:colour|locus):(?:aqua|ino|o|edged)[\w-]*)\}/u", "母音で始まる名前が入ると d’ になるので、「du gène {…}」「de la couleur {…}」「issu du croisement {…}」のように、前置詞を名前に直に付けない"],
+    "fr" => ["/\b(?:de|que) \{(?:colou?r|color_[ab]|shown|genes?|gene[12]|(?:colour|locus):(?:aqua|ino|o|edged)[\w-]*)\}/iu", "母音で始まる名前が入ると d’ になるので、「du gène {…}」「de la couleur {…}」「issu du croisement {…}」のように、前置詞を名前に直に付けない（遺伝子が2つ以上入る文は「jeunes porteurs : {…}」）"],
+    "es" => ["/ y \{(?:gene2|locus:ino)\}/u", "INO が入ると「e INO」になるので、「{…} + {…}」と書く"],
+    "it" => ["/\b[Ll]o " . NAMED . "/u", "差し込む英語名の前は「il」と書く"],
+];
+// 英語で、数の直後に複数の名詞が来てよい文（入る数は、いつも2以上）。ほかは「Items imported: {n}」のように、数を後ろに置く（1 のとき「1 items」になる）
+const ALWAYS_MANY = ["plan_more", "n_generations", "pf_eval_improved", "calc_phase_pair", "calc_phase_estimated"];
+// 1つの言語の中で、同じ物を2つの語で呼ばない・相手の呼び方を混ぜない。言語 → 使わない語と、使う語
+const ONE_WORD = [
+    "de" => ["/Genort/u", "座位は Locus / Loci"],
+    "fr" => ["/\b(?:des|les|certains|ces|ses|deux|moins de|beaucoup de) locus\b/iu", "座位の複数は loci"],
+    "th" => ["/ชนิดป่า|บางตำแหน่ง/u", "野生型は ไวลด์ไทป์、座位は โลคัส"],
+    "pt" => ["/planei|percentag|intermédi[ao]|\bcrias?\b/iu", "ブラジルの語形（planeje・porcentagem・intermediária）。ひなは filhote"],
+    "nl" => ["/\b(?:je|jij|jouw|koppels?)\b|\bfok|\b(\p{L}+) \g1\b/iu", "相手は u / uw と呼び、同じ語を続けない。組は paar、繁殖は kweek"],
+    "it" => ["/[aei]te(?:li|lo|la|le)\b|\b(?:avete|rifate|vostr[aeio])\b/iu", "相手は tu と呼ぶ（verificali）"],
+    "es" => ["/\b(?:[Rr]egistra|[Cc]omprueba|[Gg]uarda|[Vv]uelve|[Ee]lige|[Ee]lígela|[Ii]nténtalo|imprímelo) (?:las?|los?|como|a|de|que)\b|\b(?:tu|tus)\b/u", "相手は usted と呼ぶ（Registre・Compruebe・Vuelva）"],
 ];
 $joined = function (string $where, string $lang, array $dict) use ($check, $short) {
-    [$bad, $how] = JOINTS[$lang] ?? [null, null]; if ($bad === null) return;
-    $hit = array_keys(array_filter($dict, fn($v) => preg_match($bad, (string)$v)));
+    $find = fn($table) => isset($table[$lang]) ? array_keys(array_filter($dict, fn($v) => preg_match($table[$lang][0], preg_replace("/<[^>]+>|«\\s?|\\s?»|[“”„\"]/u", "", (string)$v)))) : [];
+    $odd = $find(ONE_WORD); $check(!$odd, "{$where} の $lang に、この辞書で使わない語がある: " . $short($odd) . "（直し方: " . (ONE_WORD[$lang][1] ?? "") . "）");
+    $one = $lang === "en" ? array_diff(array_keys(array_filter($dict, fn($v) => preg_match("/\{[nmf]\} [a-z]+s\b/", (string)$v))), ALWAYS_MANY) : [];
+    $check(!$one, "{$where} の $lang で、数が1のとき複数形のままになる: " . $short($one) . "（直し方: 数を後ろに置く。ほかの言語も同じ形にする）");
+    $hit = $find(JOINTS); $how = JOINTS[$lang][1] ?? "";
     $check(!$hit, "{$where} の $lang で、差し込む名前と前後の文がつながらない: " . $short($hit) . "（直し方: {$how}）");
 };
 foreach (README_LANG as $lang => $dict) {

@@ -32,14 +32,14 @@ function withNote(string $text, string $note): string { return strtr(t('with_not
 function ancestorLabels(): array {
     return array_map(function (array $n): array { $short = implode(' ', array_map('t', $n['names'])); return ['short' => $short, 'full' => $n['line'] === null ? $short : withNote($short, t($n['line']))]; }, PageData::ancestorNames());
 }
-/** 画面の呼び名（この言語）と、画面の頭の見出し（印・呼び名・説明の行）。JS は genodata.js の tabName */
+/** 画面の呼び名（この言語）と、画面の頭の見出し（印・呼び名・説明の行）。画面も同じ表（TABS）から作る */
 function tabName(string $tab): string { return t('tab_' . $tab); }
 function tabHead(string $tab, string ...$lines): string {
     return '<div class="card-header"><div class="card-icon" aria-hidden="true">' . PageData::icon($tab) . '</div><div><h2 class="card-title">' . htmlspecialchars(tabName($tab)) . '</h2>'
         . implode('', array_map(fn($x) => '<p class="card-subtitle">' . $x . '</p>', $lines)) . '</div></div>';
 }
 
-/** 組の規則の注意の箱（重さ・見出し・説明）。印と色は重さで決まる。画面の側の HealthGuardian.box も、同じひな形（BOXES）から作る */
+/** 組の規則の注意の箱（重さ・見出し・説明）。印と色は重さで決まる。画面の側の箱も、同じひな形（BOXES）から作る */
 function riskBox(string $level, string $title, string $text = ''): string {
     return filledBox('risk', ['level' => $level, 'icon' => PageData::MARKS[$level], 'title' => htmlspecialchars($title), 'body' => $text !== '' ? '<p class="risk-text">' . htmlspecialchars($text) . '</p>' : '']);
 }
@@ -96,7 +96,7 @@ function healthRule(array $about): ?array {
     $rules = AgapornisLoci::HEALTH_RULES;
     if (isset($about['lineage'])) return [$rules['lineages'][$about['lineage']]['over'], lineageName($about['lineage']), lineageRuleText($about['lineage'])];
     if (!isset($about['locus'])) return null;
-    $said = fn(string $part): string => t('double_factor_' . $about['locus'] . $part);   // 画面の側の PairJudge と同じ辞書の項目
+    $said = fn(string $part): string => t('double_factor_' . $about['locus'] . $part);   // 画面の側と同じ辞書の項目
     return [$rules['doubleFactor']['at'], $said('_message'), $said('_detail') . ' — ' . $said('_action')];
 }
 function lineageRuleText(string $key): string { return strtr(t('lineage_rule'), ['{lineage}' => lineageName($key), '{limit}' => (string)AgapornisLoci::HEALTH_RULES['lineages'][$key]['limit']]); }

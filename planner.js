@@ -37,7 +37,7 @@ const BreedingPlanner = {
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, kinNotes: PairJudge.kinshipNotes(answer, ids => namesOf(ids.map(n => byNumber.get(n)))),
             away, unsexed, detour: answer.onlyRelated ? 'plan_only_related' : answer.onlyBarred ? 'bp_only_blocked' : null, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
-            analysis: { missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
+            analysis: { missing: answer.missing, byNewBird: !!answer.mate, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
             plan.generations.push({ final: true, goal, pairings, notices: [] });
@@ -50,12 +50,11 @@ const BreedingPlanner = {
             goals.filter(g => g.needsNewBlood).forEach(g => notices.push({ recommendation: MARKS.caution + ' ' + g.description + ' — ' + uiText('bp_need_new_bird') }));
             goals.filter(g => g.needsRecord).forEach(g => notices.push({ recommendation: MARKS.unsure + ' ' + g.description }));
             const unsettled = () => ({ final: true, goal, pairings: [], notices: [] });   // 迎える個体か、確かめる座位が決まるまで、最後の組は言えない
-            const mid = 1;   // いまの組の世代の番号（育成経路と同じに、最初の交配から数える）
             // いまの組から目標は出るが間に1世代をはさむときは、足りない遺伝子が無い。出した組に残すものを、目標にする
             const aims = goals.length ? goals.map(g => g.description) : [...new Set(answer.pairs.map((p, i) => (p.carries.length ? uiText('bp_raise_carriers', { gene: this._geneOf(p.carries) }) : uiText('plan_any_chick', { n: i + 1 }))))];
             if (answer.mate) {
                 // 迎える1羽を手持ちに掛ければ、次の世代で目標が出る
-                plan.generations.push({ ...unsettled(), notices, note: uiText('plan_mate_note', { bird: sexTag(byNumber.get(answer.mate)) }) });
+                plan.generations.push({ ...unsettled(), notices, note: uiText('plan_mate_note', { bird: sexTag(byNumber.get(answer.mate)), sex: GenoData.sexMark(GenoData.sexes().find(sex => sex !== byNumber.get(answer.mate).sex)) }) });
                 plan.mixed = mixedLabel(answer.mixed);
                 return plan;
             }
@@ -82,7 +81,7 @@ const BreedingPlanner = {
                 final: true, goal: answer.finalStop === 'later' ? eachOf(goals.map(g => g.description)) : goal, later: answer.finalStop === 'later',
                 notices: [],
                 pairings: [{ male: planned('male'), female: planned('female'), inbreedingCoef: answer.finalF, kin: last?.kin, isEstimatedIC: true, kinUnsure: answer.kinUnsure, canBreed: allowed && answer.finalStop !== 'related',
-                    recommendation: !allowed ? this._banned() : stop ? (answer.finalStop === 'related' ? HealthGuardian.barredStyle().icon + ' ' : MARKS.info + ' ') + stop : eachOf(kept.map(gene => uiText('bp_select_offspring', { gene, gen: mid }))),
+                    recommendation: !allowed ? this._banned() : stop ? (answer.finalStop === 'related' ? HealthGuardian.barredStyle().icon + ' ' : MARKS.info + ' ') + stop : eachOf(kept.map(gene => uiText('bp_select_offspring', { gene, gen: 1 }))),
                     items: last ? last.items : [], notes: answer.finalF === null ? [] : [...(last ? [...unsureOf(answer.finalHealth), ...answer.finalHealth.carriers.map(k => MARKS.caution + ' ' + uiText('plan_final_carrier', { gene: PairJudge.lineageName(k), risk: PairJudge.overLabel(k) }))] : []), ...(answer.siblingF === null ? [] : [MARKS.info + ' ' + uiText(answer.siblingF.length > 1 ? 'bp_final_f_of' : 'bp_final_f_siblings', { f: this._siblingF(answer.siblingF) })])] }]
             });
         }
@@ -273,7 +272,7 @@ async function drawPlan(mine) {
                     ? uiText('bp_gene_unknown')
                     : m.status === 'absent'
                     ? uiText('bp_gene_absent')
-                    : m.maybe ? uiText('plan_maybe_held') : uiText('bp_in_stock_needs_gen');
+                    : m.maybe ? uiText('plan_maybe_held') : uiText(analysis.byNewBird ? 'plan_new_bird_has_too' : 'bp_in_stock_needs_gen');
                 html += `<li><strong>${labelled(BreedingPlanner._geneLabel(m))}</strong> ${statusText}</li>`;
             });
             html += `</ul>`;

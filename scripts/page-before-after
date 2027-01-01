@@ -21,7 +21,8 @@ const SNAP = () => {
   document.querySelectorAll('input,select,textarea').forEach((e, i) => { if (!vis(e) || e.type === 'hidden' && !e.name) return; form[nm(e.id) || e.name + '/' + (e.value && ['radio', 'checkbox'].includes(e.type) ? e.value : '') || i] = [e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value, e.disabled, e.readOnly || false, e.options ? [...e.options].map(o => o.text).join('|') : 0]; });
   const store = {}; for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) { let v = s.getItem(k).replaceAll(localStorage.getItem(SAVED.BUILD) || ' ', '（版の番号）'); try { v = JSON.parse(v); } catch {} store[k] = v; }
   const frame = document.querySelector('.modal.active iframe'), ped = frame?.contentDocument?.body?.innerText.split('\n').map(s => s.trim()).filter(Boolean) || [];
-  const toast = window.said.splice(0); return { text: lines, toast, form, store, ped, act: [...document.querySelectorAll('[data-act],button,a[href]')].filter(vis).map(e => (e.dataset.act || e.getAttribute('onclick') || e.type || '') + ':' + (e.disabled ? 'x' : '')).sort() };
+  const toast = window.said.splice(0), names = [...document.querySelectorAll('[aria-label],[title],[placeholder]')].filter(vis).map(e => ['aria-label', 'title', 'placeholder'].map(k => e.getAttribute(k) || '').join('|')).sort(), whole = window.whole || null; window.whole = null;
+  return { text: lines, names, whole, toast, form, store, ped, act: [...document.querySelectorAll('[data-act],button,a[href]')].filter(vis).map(e => (e.dataset.act || e.getAttribute('onclick') || e.type || '') + ':' + (e.disabled ? 'x' : '')).sort() };
 };
 const steps = [
   ['デモ', async p => { await p.evaluate(() => BirdDB.setMode('demo')); }],
@@ -31,16 +32,24 @@ const steps = [
     ['色を変える ' + i, async p => { await p.selectOption('#birdColor', { index: 5 + i }); }],
     ['性別を変える ' + i, async p => { await p.evaluate(() => { const s = document.getElementById('birdSex'); s.value = s.value === 'male' ? 'female' : 'male'; s.dispatchEvent(new Event('change', { bubbles: true })); }); }],
     ['保存 ' + i, async p => { await p.evaluate(async i => { window.customConfirm = async () => true; closeBirdForm(); await openBirdForm(BirdDB.getAllBirds()[i].id); document.getElementById('birdNotes').value = 'メモ ' + i; document.getElementById('birdLineage').value = '系統 ' + i; await saveBird({ preventDefault() {} }); closeBirdForm(); }, i); }, 'store'],
+    ['羽色と座位と親を直して保存 ' + i, async p => { await p.evaluate(async i => { window.customConfirm = async () => true; const bird = BirdDB.getAllBirds()[i]; await openBirdForm(bird.id);
+      document.querySelectorAll('#birdForm select[data-locus]').forEach(s => { s.value = ''; });
+      document.getElementById('birdColor').value = bird.observed.baseColor === 'aqua' ? 'green' : 'aqua'; document.getElementById('birdColor').dispatchEvent(new Event('change', { bubbles: true }));
+      const sire = document.getElementById('birdSire'); document.querySelector('#birdForm input[type=date]').value = ''; sire.selectedIndex = sire.options.length - 1; sire.dispatchEvent(new Event('change', { bubbles: true })); await saveBird({ preventDefault() {} }); closeBirdForm(); }, i); }, 'edited'],
     ['血統書 ' + i, async p => { await p.evaluate(async i => showPedigree(BirdDB.getAllBirds()[i].id), i); }, 'ped'],
     ['血統書を閉じる ' + i, async p => { await p.evaluate(() => closePedigreeModal()); }]]),
   ...[['male', 1, 'female', 3], ['male', 4, 'female', 0]].map(([, a, , b]) => [`健康 ${a}×${b}`, async p => { await p.evaluate(async ([a, b]) => { showTab('health'); const s = document.getElementById('healthSire'), d = document.getElementById('healthDam'); s.selectedIndex = Math.min(a + 1, s.options.length - 1); d.selectedIndex = Math.min(b + 1, d.options.length - 1); await checkPairingHealth(); }, [a, b]); }]),
   ...['lutino', 'opaline_green', 'creamino'].map(t => ['計画 ' + t, async p => { await p.evaluate(async t => { showTab('planner'); document.getElementById('plannerTarget').value = t; await runPlanner(); }, t); }]),
+  ['配合の計算', async p => { await p.evaluate(() => { showTab('feasibility'); for (const [s, c] of [['f', 'aqua'], ['m', 'opaline_green']]) { document.querySelector(`input[name=${s}_mode][value=phenotype]`).click(); document.querySelector(`select[name=${s}_baseColor]`).value = c; } }); await Promise.all([p.waitForURL(/action=calculate/), p.click('#feasibilityForm button[type=submit]')]); await p.waitForFunction(() => document.readyState === 'complete'); }, 'table'],
+  ['全件の CSV', async p => { await p.evaluate(async () => { const real = window.saveFile; window.saveFile = blob => (window.whole = blob, true); await downloadFullCSV(document.querySelector('[onclick^="downloadFullCSV"]')); window.saveFile = real; window.whole = (await window.whole.text()).split(/\r?\n/); }); }, 'whole'],
   ['削除', async p => { await p.evaluate(async () => { showTab('birddb'); window.customConfirm = async () => true; await deleteBird(BirdDB.getAllBirds()[2].id); }); }],
   ['新しく登録', async p => { await p.evaluate(async () => { showTab('birddb'); window.customConfirm = async () => true; await openBirdForm(); document.getElementById('birdName').value = '新しい子'; document.getElementById('birdSex').value = 'female'; document.getElementById('birdColor').value = 'aqua'; document.getElementById('birdNotes').value = '新しいメモ'; await saveBird({ preventDefault() {} }); closeBirdForm(); }); }, 'store'],
   ['家系図の推定', async p => { await p.evaluate(async () => { showTab('family'); FamilyMap.loadDemoFamily('C'); FamilyMap.setAsTarget('sire'); await FamilyMap.runInference(); }); }, 'sent'],
   // 書き出したものを、空の登録へ読む（同じ登録へ読むと、足す個体も替わる個体も無く、何も見ていない）
-  ['書き出し→読み込み', async p => { await p.evaluate(async () => { const j = BirdDB.exportJSON(); let file; window.saveFile = blob => (file = blob, true); exportBirdsCSV(); window.csv = await file.text(); BirdDB.setMode('user'); await BirdDB.importJSON(j); }); }, 'store'],
-  ['CSV の書き出し→読み込み', async p => { await p.evaluate(async () => { window.customConfirm = async () => true; for (const b of BirdDB.getAllBirds()) BirdDB.deleteBird(b.id); await BirdDB.importCSV(window.csv); }); }, 'store'],
+  ['書き出し', async p => { await p.evaluate(async () => { window.json = BirdDB.exportJSON(); let file; window.saveFile = blob => (file = blob, true); exportBirdsCSV(); window.csv = await file.text(); BirdDB.setMode('user'); }); }],
+  ['JSON の読み込み', async p => { await p.evaluate(async () => { await BirdDB.importJSON(window.json); }); }, 'grew'],
+  ['全部消す', async p => { await p.evaluate(() => { for (const b of BirdDB.getAllBirds()) BirdDB.deleteBird(b.id); }); }, 'store'],
+  ['CSV の読み込み', async p => { await p.evaluate(async () => { window.customConfirm = async () => true; await BirdDB.importCSV(window.csv); }); }, 'grew'],
   ...['en', 'th'].map(l => ['言語 ' + l, async p => { await Promise.all([p.waitForURL(u => u.searchParams.get('lang') === l), p.evaluate(l => document.querySelector(`.lang-switch a[href*="lang=${l}"]`).click(), l)]); await p.waitForFunction(() => window.BirdDB || typeof BirdDB !== 'undefined'); await p.waitForTimeout(500); }]),
 ];
 async function run(n, browser, lang) {
@@ -62,8 +71,9 @@ const leaves = (a, b, at = '') => { if (JSON.stringify(a) === JSON.stringify(b))
   // 保存の記録・送った問い・エラーの違いを先に出す。切らずに全部出す
   const rank = k => ['.store', '.sent', '.errs'].findIndex(h => k.startsWith(h)) + 1 || 9;
   [...seen].sort((x, y) => rank(x[0]) - rank(y[0]) || y[1][0] - x[1][0]).forEach(([k, [n, at, v, w]]) => console.log(`WARN page-before-after: ${k}: ${n} 手で違う。最初は「${at}」 ${short(v)} → ${short(w)}`));
-  // 手ごとに起きるはずのこと（steps の3つめ）: 保存が変わる・問いを送る・血統書が開く。直す前の版で起きなければ、その手は何も見ていない
-  const has = { store: i => JSON.stringify(a[i].store) !== JSON.stringify(a[i - 1].store), sent: i => a[i].sent.length > 0, ped: i => a[i].ped.length > 0 }, empty = steps.flatMap(([n, , want], i) => (want && a[i] && !has[want](i) ? [n] : []));
+  // 手ごとに起きるはずのこと（steps の3つめ）: 保存が変わる・羽色の記録が増える（読み込み）か変わる（編集）・問いを送る・血統書が開く・割合の表か全件の CSV が出る。準備（消す・切り替える）は別の手にする: 同じ手にすると、準備の変化を、手が起きたと数える。直す前の版で起きなければ、その手は何も見ていない
+  const looks = i => JSON.stringify(a[i].store).match(/"observed":\{[^{}]*\}/g) || [];   // 保存した記録の羽色
+  const has = { grew: i => looks(i).length > looks(i - 1).length, edited: i => looks(i).join() !== looks(i - 1).join(), table: i => Object.values(a[i].text).flat().filter(t => /%/.test(t)).length > 3, whole: i => (a[i].whole || []).length > 5, store: i => JSON.stringify(a[i].store) !== JSON.stringify(a[i - 1].store), sent: i => a[i].sent.length > 0, ped: i => a[i].ped.length > 0 }, empty = steps.flatMap(([n, , want], i) => (want && a[i] && !has[want](i) ? [n] : []));
   if (empty.length) console.log(`NG   page-before-after: 何も起きない手: ${empty.join('・')}。直し方: 手（steps）を、保存・問い・血統書が本当に起きる形に直す`);
   const words = a.reduce((n, x) => n + Object.values(x.text).flat().length, 0), asks = a.reduce((n, x) => n + x.sent.length, 0), blind = a.length !== steps.length || words < 1000 || asks < 20;
   if (blind) console.log(`NG   page-before-after: 画面をほとんど見ていない（文 ${words}・問い ${asks}）。直し方: 手（steps）を、いまの画面の部品の名前に合わせる`);

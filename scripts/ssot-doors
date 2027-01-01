@@ -254,6 +254,17 @@ for p, s in src.items():
     for m in re.finditer(r'[=(,] ?(' + things + r')(?= ?[;,)\n])|(?<![\w$.])(' + things + r')\[(?![0-9])', w):
         o = m[1] or m[2]
         if owner[o] != p and o not in own: bad(f'{p}:{line(w, m.start())}', f'{o} を、別の名前か変数の番号で使っている（{m[0].strip()}）', f'{o}.名前 と書いて呼ぶ（誰が何を使うかを、検査が読めるように）')
+# 下の段の注釈と名前に、上の段のファイル・関数・物の名前を書かない（上を変えると、下の説明が黙って古くなる）。index.php と style.css は、どの JS よりも下
+MADE = {x for x, p in owner.items() if p in JS and len(x) > 4 and re.search(r'(?m)^(?:async )?(?:function\*? |class )' + x + r'\b|^const ' + x + r' = \{$', src[p])}
+for p in steps + ['page_data.php', 'index.php', 'style.css']:
+    text = raw.get(p) or open(p, encoding='utf-8').read(); above = set(steps[steps.index(p) + 1:] if p in steps else steps)
+    for c in re.finditer(r'/\*[\s\S]*?\*/|(?<![:\'"])//[^\n]*|<!--[\s\S]*?-->', text):
+        for m in re.finditer(r'\w+(?:\.js\b)?', c[0]):
+            if m[0] in above or (owner.get(m[0]) in above and m[0] in MADE and not re.search(r'(?m)^ *function ' + m[0] + r'\(', text)):
+                bad(f'{p}:{line(text, c.start() + m.start())}', f'注釈が、上の段の {m[0]} を名指している', '役目の言葉で書く（「画面」「呼ぶ側」「答えを待つ間の覆い」など）')
+    for m in re.finditer(r'(?m)^    (?:async )?(\w+)(?:\(|: )', text if p in steps else ''):
+        for x in MADE:
+            if owner[x] in above and x[0].isupper() and re.search(x + '(?![a-z])', m[1]): bad(f'{p}:{line(text, m.start())}', f'{m[1]} の名前に、上の段の {x} が入っている', '返すもの・役目で名付ける')
 for p, (may, _) in allow.items():
     if p not in src: bad(TABLE, f'module {p} というファイルが無い', '消したか名前を変えたなら、表の行も直す')
     for q in may:
@@ -515,7 +526,7 @@ def twice(s):
             m = key.match(t, i)
             # 分け書きの式（if (…) { … }）と、文の札（名前:）は、鍵ではない
             if m and not re.match(r'(?:if|for|while|switch|catch|function|return|case|default)$', m[2]) and not (m[3] == ':' and last in '};'):
-                name = (re.search(r'get|set|static', m[1]) or [''])[0] + ' ' + (m[2][1:-1] if m[2][0] in '\'"' else m[2])
+                name = ' '.join(re.findall(r'get|set|static', m[1])) + ' ' + (m[2][1:-1] if m[2][0] in '\'"' else m[2])
                 if name in open_[-1]: out.append((i, name.strip()))
                 open_[-1].add(name)
         if c in '{([': open_.append(set())
@@ -532,15 +543,22 @@ UNREAD = r'''
 $set = function (array $t, int $k): bool {   // この変数へ入れているだけか（$x = … と、[…, $x, …] = …）
   if (($t[$k + 1] ?? '') === '=') return true;
   if (!in_array($t[$k + 1] ?? '', [',', ']'], true)) return false;
+  for ($deep = 1, $at = $k; $deep && isset($t[--$at]);) $deep += ($t[$at] === ']' || $t[$at] === ')') - ($t[$at] === '[' || $t[$at] === '(');
+  if (is_array($t[$at - 1] ?? 0) ? in_array($t[$at - 1][0], [T_VARIABLE, T_STRING], true) : ($t[$at - 1] ?? '') === ']') return false;   // 表の鍵（$x[$k] = …）は、読んでいる
   for ($deep = 1; $deep && isset($t[++$k]);) $deep += ($t[$k] === '[' || $t[$k] === '(') - ($t[$k] === ']' || $t[$k] === ')');
   return ($t[$k] ?? '') === ']' && ($t[$k + 1] ?? '') === '='; };
+$only = function (array $t, int $k) use ($set): bool {   // 入れるだけか: 上の形に、$x[…] = … と、1つの文としての $x .= …・$x++ を足したもの。参照（= &…）は、別の所へ書いている
+  $word = fn($i) => is_array($t[$i] ?? '') ? $t[$i][1] : ($t[$i] ?? ''); $end = $k + 1;
+  while ($word($end) === '[') { for ($deep = 1; $deep && isset($t[++$end]);) $deep += ($word($end) === '[') - ($word($end) === ']'); $end++; }
+  if ($word($end) === '=') return $word($end + 1) !== '&' && ($end === $k + 1 || in_array($word($k - 1), [';', '{', '}', ')'], true));
+  return $set($t, $k) || (in_array($word($k - 1), [';', '{', '}', ')'], true) && preg_match('/^(?:\+\+|--|[-+*\/.|&^%]=|\?\?=|\*\*=)$/', $word($end)) && $word($end + 1) !== '&'); };
 foreach (array_slice($argv, 1) as $f) { $t = array_values(array_filter(token_get_all(file_get_contents($f)), fn($x) => !is_array($x) || !in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
   foreach ($t as $i => $x) { if (!is_array($x) || $x[0] !== T_FUNCTION || !is_array($t[$i + 1] ?? 0) || $t[$i + 1][0] !== T_STRING) continue;
-    $deep = 0; $in = false; $met = [];
+    $deep = 0; $in = $loose = false; $met = [];
     for ($k = $i + 2; $k < count($t); $k++) { $s = is_array($t[$k]) ? $t[$k][1] : $t[$k];
-      if ($s === '{' || $s === '${') { $deep++; $in = true; } elseif ($s === '}' && --$deep === 0) break; elseif ($s === ';' && !$in) break;
-      if (is_array($t[$k]) && $t[$k][0] === T_VARIABLE) $met[$s][] = [$t[$k][2], $in && $set($t, $k)]; }
-    foreach ($met as $name => $at) if (count($at) === 1 && $at[0][1] && $name[1] !== '_') echo "$f\t{$at[0][0]}\t{$t[$i + 1][1]}\t$name\n"; } }
+      if ($s === '{' || $s === '${') { $deep++; $in = true; } elseif ($t[$k] === '}' && --$deep === 0) break; elseif ($s === ';' && !$in) break;
+      if (is_array($t[$k]) && $t[$k][0] === T_VARIABLE) $met[$s][] = [$t[$k][2], $in && $only($t, $k)]; elseif (in_array(strtolower($s), ['compact', 'static', '$', '${', 'global', 'extract'], true)) { if ($s !== 'static' || is_array($t[$k + 1] ?? '') && $t[$k + 1][0] === T_VARIABLE) $loose = true; } }
+    if (!$loose) foreach ($met as $name => $at) if (!in_array(false, array_column($at, 1), true) && $name[1] !== '_') echo "$f\t{$at[0][0]}\t{$t[$i + 1][1]}\t$name\n"; } }
 '''
 for row in subprocess.run(['php', '-r', UNREAD, *(p for p in glob.glob('*.php') if p != 'debug_test.php')], capture_output=True, text=True, check=True).stdout.splitlines():
     f, n, where, name = row.split('\t'); bad(f'{f}:{n}', f'{where} の {name} は、書くだけで、だれも読まない', '消す。使うはずだったのなら、使っている所の写しのほうを消して、この変数を読む')
@@ -549,9 +567,18 @@ for row in subprocess.run(['php', '-r', UNREAD, *(p for p in glob.glob('*.php') 
 tops = {}
 for p in JS:
     text = open(p, encoding='utf-8').read()
-    for m in re.finditer(r'(?m)^(?:(?:async )?function\*? *|const |let |class )(\w+)', words_only(text, keep=True)):
-        if m[1] in tops: bad(f'{p}:{line(text, m.start())}', f'{m[1]} は {tops[m[1]]} にもう書いてある（後ろが、前を黙って消す）', '働きが違うなら、名前を分ける。同じなら、片方を消す')
-        tops[m[1]] = f'{p}:{line(text, m.start())}'
+    plain, names = words_only(text), []
+    for m in re.finditer(r'(?m)^(?:(?:async )?function\*? *|(const |let |var )|class )(\w+)', words_only(text, keep=True)):
+        names.append((m.start(), m[2])); deep = 0
+        for c in re.finditer(r'[\[({]|[\])}]|;|,\s*(\w+)\s*(?==[^=>]|,|;)', plain[m.end():]) if m[1] else ():   # let a = 1, b = 2; の2つめから
+            if c[0][0] in '[({': deep += 1
+            elif c[0][0] in '])}': deep -= 1
+            elif deep == 0 and c[0] == ';': break
+            elif deep == 0 and c[1]: names.append((m.end() + c.start(), c[1]))
+    names += [(m.start(), m[1]) for m in re.finditer(r'(?m)^(\w+) = (?:async )?(?:function\b|\([^()]*\) =>|\w+ =>)', plain)]   # 関数の入れ直し
+    for at, name in names:
+        if name in tops: bad(f'{p}:{line(text, at)}', f'{name} は {tops[name]} にもう書いてある（後ろが、前を黙って消す）', '働きが違うなら、名前を分ける。同じなら、片方を消す')
+        tops[name] = f'{p}:{line(text, at)}'
 if len(tops) < 200: bad('ssot-doors', f'JS の一番外の名前を {len(tops)} 個しか読めない', '一番外の宣言は、行頭から「function 名前」「const 名前」と書く')
 
 # ── 部品の公開の名前 ── 外（ほかのファイル・画面のボタン・検査）が使わない名前に _ を付けておくと、直すときに影響の及ぶ範囲が、そのファイルの中だけだと分かる

@@ -634,8 +634,9 @@ async function saveBird(event) {
     const renamed = !editing || name !== stored?.name || birdData.code !== stored?.code || sex !== stored?.sex, links = [];
     const back = editing && renamed ? await whichGone({ ...birdData, pedigree, id: editing }) : null;
     if (back) links.push({ id: back.id });
-    const written = renamed ? BirdDB.handwrittenAncestor({ ...birdData, pedigree, id: editing }) : null;
-    if (written && await customConfirm(uiText('link_ancestor', { text: written.text, n: written.birds.length, names: namesOf(written.birds) }))) links.push(written);
+    for (const written of renamed ? BirdDB.handwrittenAncestors({ ...birdData, pedigree, id: editing }) : []) {   // コードの違う同じ名前が2羽以上なら、1羽ずつ聞く。つなぐのは1羽
+        if (await customConfirm(uiText('link_ancestor', { text: written.text, n: written.birds.length, names: namesOf(written.birds) }))) { links.push(written); break; }
+    }
     if (links.length) birdData.links = links;
     // 聞いている間にも、別の窓は動く: 親が消えた・この個体が直された・控えから戻されたなら、保存の直前にもう一度聞く（以前は、別の窓の直しを黙って上書きした）
     for (let again = true; again && screen === birdForm;) {
@@ -797,7 +798,7 @@ function pedigreeGone() {
 /** 開いている血統書を、読みをそろえてから make に渡す（印刷・HTML） */
 async function withPedigree(make) {
     const open = openPedigree;
-    if (!pedigreeGone() && open && await pedigreeRead(open.bird) && openPedigree === open && !pedigreeGone()) make(open.bird, pedigreeGenerations());
+    if (!pedigreeGone() && open && await pedigreeRead(open.bird) && openPedigree?.bird === open.bird && !pedigreeGone()) make(open.bird, pedigreeGenerations());
 }
 function printPedigree() { return withPedigree((bird, generations) => PedigreeGenerator.print(bird, generations, document.querySelector('#pedigreePreview iframe'))); }
 function downloadPedigreeHTML() { return withPedigree((bird, generations) => PedigreeGenerator.downloadHTML(bird, generations)); }
@@ -878,9 +879,11 @@ async function importBirdDB(input) {
  */
 async function reviewImported(ids, before, notes) {
     const birds = BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean)), pairs = [], said = [], partner = new Map();   // partner: 個体の番号 → つなぐ相手の呼び名（聞く文に出す）
+    const many = (text, names) => notes.push(uiText('import_ancestor_many', { text, names }));   // 当てはまる相手が2羽以上: どれかを黙って選ばない
     BirdDB.withSnapshot(() => birds.forEach(b => {
-        const all = BirdDB.goneBirds(b), gone = all.length === 1 && all[0], text = BirdDB.handwrittenAncestor(b);
-        if (all.length > 1) notes.push(uiText('import_ancestor_many', { text: b.name, names: listed(all.map(x => x.name)) }));   // 消した同じ名前の鳥が2羽以上: どれかを黙って選ばない
+        const all = BirdDB.goneBirds(b), gone = all.length === 1 && all[0], hands = BirdDB.handwrittenAncestors(b), text = hands.length === 1 && hands[0];
+        if (hands.length > 1) many(birdTag(b), listed(hands.map(x => x.text)));
+        if (all.length > 1) many(b.name, listed(all.map(x => x.name)));
         if (gone) { pairs.push([b.id, { id: gone.id }]); partner.set(b.id, gone.name); said.push(b); }
         if (text) { pairs.push([b.id, text]); if (!gone) { partner.set(b.id, text.text); said.push(b); } }
     }));
@@ -888,7 +891,7 @@ async function reviewImported(ids, before, notes) {
     const claims = new Map();
     pairs.forEach(([id, link]) => (link.ids || [link.id]).forEach(k => claims.set(k, new Set([...(claims.get(k) || []), id]))));
     const doubtful = [...claims].filter(([, who]) => who.size > 1), clear = pairs.filter(([, link]) => (link.ids || [link.id]).every(k => claims.get(k).size === 1));
-    doubtful.forEach(([k, who]) => notes.push(uiText('import_ancestor_many', { text: birdTag(BirdDB.keptRef(k) || { name: k }), names: namesOf([...who].map(id => BirdDB.getBird(id))) })));
+    doubtful.forEach(([k, who]) => many(birdTag(BirdDB.keptRef(k) || { name: k }), namesOf([...who].map(id => BirdDB.getBird(id)))));
     pairs.splice(0, pairs.length, ...clear);
     said.splice(0, said.length, ...said.filter(b => clear.some(([id]) => id === b.id)));
     if (pairs.length && await askInRegister(uiText('import_link', { n: said.length, names: listed(said.map(b => `${birdTag(b)} = ${partner.get(b.id)}`)) }))) BirdDB.linkAncestors(pairs);
@@ -896,8 +899,10 @@ async function reviewImported(ids, before, notes) {
     const added = new Set(ids), fits = new Map();   // 手で書いた祖先の番号 → 当てはまる登録の個体
     BirdDB.withSnapshot(() => {
         [...BirdDB.getAllBirds(), ...BirdDB.onceBirds()].filter(r => !added.has(r.id)).forEach(r => {
-            const found = BirdDB.handwrittenAncestor(r), mine = found && found.birds.filter(b => added.has(b.id) || (BirdDB.keptRef(b.id) && !BirdDB.getBird(b.id) && !before.has(b.id)));   // ファイルの、登録していない祖先も
-            if (mine?.length) found.ids.forEach(id => fits.set(id, [...(fits.get(id) || []), { bird: r, text: BirdDB.keptRef(id).name || id, link: { ids: [id] } }]));
+            const isNew = found => found.birds.some(b => added.has(b.id) || (BirdDB.keptRef(b.id) && !BirdDB.getBird(b.id) && !before.has(b.id)));   // ファイルの、登録していない祖先も
+            const mine = BirdDB.handwrittenAncestors(r).filter(isNew);
+            if (mine.length > 1) many(birdTag(r), listed(mine.map(x => x.text)));
+            else mine.forEach(found => found.ids.forEach(id => fits.set(id, [...(fits.get(id) || []), { bird: r, text: BirdDB.keptRef(id).name || id, link: { ids: [id] } }])));
         });
     });
     const up = [...fits.values()].filter(list => list.length === 1).map(([x]) => x);
@@ -1231,6 +1236,11 @@ function takeAskedPhase() {
 }
 /** 遺伝子型を直接入力した父の記録 */
 const typedFather = () => ({ sex: FATHER_PHASE.sex, genotype: GenoData.sampleGenotype(Object.fromEntries(fatherLoci())) });
+/** 親子の記録から求めた並べ方（BirdDB.phases の wait）が届いたら、父の相の欄と、出ている結果の「古い」の印を見直す。届かなければ、つながるまで自分で繰り返す */
+function whenPhased(wait) {
+    const look = () => { retryLater('phases'); updatePhaseUI(); calcResult?.check(); };
+    wait.then(look, e => { console.warn('[App] phases not read:', e.message); retryLater('phases', e, look); });
+}
 function updatePhaseUI() {
     const phaseUI = document.getElementById('fatherPhaseUI');
     if (!phaseUI) return;
@@ -1240,7 +1250,7 @@ function updatePhaseUI() {
         // 記録から並べ方が1つに決まった父は、選ぶ欄を出さない（親子の記録から求めた並べ方が届いてから見る）
         const { genotype, phases, wait } = BirdDB.phases(bird);
         if (genotype) open = phases[FATHER_PHASE.group] === false;
-        else wait.then(updatePhaseUI, () => {});   // つながらなければ、計算を押したときに知らせる
+        else whenPhased(wait);
     } else if (calcMode(FATHER_PHASE.side) === PARENT_MODES.typed) {
         open = !!BirdDB.view(typedFather(), updatePhaseUI)?.phaseOpen.includes(FATHER_PHASE.group);
     }
@@ -1290,14 +1300,14 @@ function parentMoved(side) {
     if (!bird) return bird === undefined && askedRegister !== BirdDB.getMode();   // もう一方の登録の親で計算した結果は、いまの登録の結果ではない
     if (!GenoData.fitsSide(bird, side)) return true;   // 性別を直した: もう、この側の親には選べない
     const sent = sentOf(bird);
-    if (sent[PARENT_RECORD.genotype] === null) BirdDB.phases(bird).wait.then(() => calcResult?.check(), e => console.warn('[App] phases not checked:', e.message));
+    if (sent[PARENT_RECORD.genotype] === null) whenPhased(BirdDB.phases(bird).wait);
     return Object.entries(sent).some(([k, v]) => v !== null && v !== (PAGE_QUERY.get(parentField(side, k)) || ''));
 }
 
 /** 出ている配合結果の父母の、並べ方の組の重みが、いまの記録と違うか */
 function pairMoved() {
     const both = recordPair(PARENT_SIDES.map(resultParent)), now = pairOf(both);
-    if (now === null) BirdDB.phases(...both).wait.then(() => calcResult?.check(), e => console.warn('[App] phases not checked:', e.message));
+    if (now === null) whenPhased(BirdDB.phases(...both).wait);
     return !!both && now !== null && now !== (PAGE_QUERY.get(PAIR_PHASE) || '');
 }
 
@@ -1312,7 +1322,7 @@ function matchColour(select) {
 // どの画面の羽色の欄でも同じ。入力の控えを取る側（form の change）より先に、濃さ欄を戻す
 document.addEventListener('change', e => { if (e.target.matches?.(`select[name$="${parentField('', INPUT_LOOK.colour)}"]`)) matchColour(e.target); }, true);
 
-/** どれかを計算するとページが読み直される。ほかの画面の入力は控えから戻し、計算した画面は URL の値のまま（結果と食い違わせない） */
+/** どれかを計算するとページが読み直される。ほかの画面の入力は控えから戻し、計算した画面は URL の値のまま（結果と食い違わせない）。言語を替えただけなら、計算した画面の直しかけも戻す（結果には「古い」の印が付く） */
 function setupCalcForms() {
     const ran = PAGE_QUERY.get('action'), drafts = readSession(SAVED.FORMS);
     document.querySelectorAll('form input[name="action"]').forEach(action => {
@@ -1323,8 +1333,8 @@ function setupCalcForms() {
         const keep = () => writeSession(SAVED.FORMS, { ...readSession(SAVED.FORMS), [key]: entries(),
             ...(key === 'calculate' ? { fatherPhases, picks } : {}) });   // 登録から選んだ親は、登録ごとに残す
         window.addEventListener('pageshow', e => { if (e.persisted) keep(); });   // 「戻る」でそのまま戻った画面: 控えも、見えている入力に合わせる
-        if (ran !== key && Array.isArray(drafts[key])) {
-            drafts[key].forEach(([name, value]) => {
+        const restore = () => {
+            (Array.isArray(drafts[key]) ? drafts[key] : []).forEach(([name, value]) => {
                 if (sideOfId(name)) return;   // 登録から選んだ親は picks が持ち、選択肢を作るとき（fillBirdSelect）に出る
                 form.querySelectorAll(`[name="${name}"]`).forEach(el => {
                     if (el.type === 'hidden') return;
@@ -1333,10 +1343,19 @@ function setupCalcForms() {
                 });
             });
             if (key === 'calculate') { PARENT_SIDES.forEach(toggleInputMode); updatePhaseUI(); }
-        }
+        };
+        if (ran !== key) restore();
         if (ran === key && key === 'calculate') takeAskedPhase();
         const result = ran === key ? form.parentElement.querySelector('[id$="-result"]') : null;
         const asked = () => JSON.stringify([entries(shown), key === 'calculate' && fatherPhase()]), calculated = asked();
+        if (result && readSession(SAVED.LANG).values) {   // 言語を替えて来た: 結果の条件を覚えたあとで、直しかけに戻す
+            if (key === 'calculate') {
+                Object.assign(fatherPhases, drafts.fatherPhases);
+                Object.entries(picks).forEach(([mode, chosen]) => Object.assign(chosen, drafts.picks?.[mode]));
+                redrawBirds();
+            }
+            restore();
+        }
         if (ran === key) keep();   // 出ている結果の条件を、入力の控えにもする（「戻る」で開いた前の結果から別の計算をすると、後の結果の入力に替わった）
         if (result) calcResult = { check: () => {
             PARENT_SIDES.forEach(side => { const el = document.querySelector(`#resultParents [data-side="${side}"]`), bird = resultParent(side); if (el) el.textContent = bird ? birdTag(bird) + ' ' : ''; });   // 登録から選んだ親は、登録の名前も出す
@@ -1350,6 +1369,7 @@ function setupCalcForms() {
         };
         form.addEventListener('change', () => { newest('submit'); changed(); });
         form.addEventListener('submit', changed);
+        if (result) calcResult.check();
         form.addEventListener('submit', e => {
             // つながっていないように見えるとき（自分の機械で動かしていれば、回線が無くてもつながる）は、届くかを確かめてから送る。届かなければ送らない（ブラウザのエラーの画面に替わり、画面が消える）
             if (navigator.onLine === false && !form._reached) {
@@ -1387,7 +1407,7 @@ async function showCalcKinship([sire, dam] = PARENT_SIDES.map(resultParent)) {
     retryLater('kinship', failed, () => showCalcKinship());
     const was = document.getElementById('calcKinship'), box = document.createElement('div');
     box.id = 'calcKinship';
-    if (!pair) return sayOnce(was || box, () => { was?.remove(); box.innerHTML = failureBox(failed, 'pair_unchecked'); place.after(box); });   // 黙っていると、注意の無い組に見える
+    if (!pair) { if (!was) place.after(box); return sayOnce(was || box, failureBox(failed, 'pair_unchecked')); }   // 黙っていると、注意の無い組に見える
     was?.remove();
     const notes = PairJudge.notes(pair, sire, dam).filter(n => n.id !== 'Clashing');   // 羽色と遺伝子型の食い違いは、結果の前提がもう言っている（片方の親だけ登録から選んだときも言う）
     if (!pair.health.items.length && !notes.length) return;
@@ -1415,7 +1435,7 @@ function carryOverLanguage() {
     const { mapPlan, mapAt, infer } = carry, forget = () => { try { Disk.drop('session', SAVED.LANG); } catch (e) { console.warn('[App] carry not dropped:', e.message); } };
     if (mapPlan) {
         writeSession(SAVED.LANG, { mapPlan, mapAt, infer });
-        ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, e => { if (!e.target.closest?.('.lang-switch')) forget(); }, { capture: true }));
+        ['pointerdown', 'input', 'click'].forEach(type => document.addEventListener(type, e => { if (!e.target.closest?.('.lang-switch')) forget(); }, { capture: true }));
     }
     const planned = Promise.resolve(carry.plan && runPlanner(carry.plan));
     if (mapPlan) planned.then(shown => planMap(mapPlan, shown)).then(plan => { const wanted = !!readSession(SAVED.LANG).mapPlan; if (!plan.map) return; forget(); if (wanted) { FamilyMap.showPlan(plan, mapAt); if (infer) FamilyMap.runInference(false); } }).catch(e => console.warn('[App] plan map not restored:', e.message));

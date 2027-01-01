@@ -7,7 +7,6 @@ header('Content-Type: text/html; charset=utf-8');   // サーバーの標準の�
 // 'unsafe-inline' が要り、紛れ込んだ script は動く。ほかのサイトのページへ移る形で記録を持ち出すことも、この決まりでは止まらない
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
-error_reporting(E_ALL);
 
 /**
  * @license CC BY-NC-SA 4.0
@@ -28,11 +27,6 @@ error_reporting(E_ALL);
 /** 座位の、画面の言語での名前 */
 function locusName(string $locus): string {
     return AgapornisLoci::nameIn(AgapornisLoci::LOCI[$locus]['name'], getLang());
-}
-
-/** 変異が重なった座位の並び */
-function locusNames(array $loci): string {
-    return AgapornisLoci::lociText($loci, getLang(), 'mixed');
 }
 
 /** 連鎖する座位の組の名前 */
@@ -95,7 +89,7 @@ function offspringNotes(array $row, string $lang): array {
         $list = implode(AgapornisLoci::JOINS['list'], array_map(fn($c) => AgapornisLoci::nameIn(AgapornisLoci::alleleName($c[0], $c[1]), $lang) . ($c[2] ? ' ' . implode('/', $c[2]) : ''), $carried));
         $out[] = ['calc-hidden', strtr(t('calc_hidden_' . $who), ['{list}' => $list])];
     }
-    if (isset($row['mixed'])) $out[] = ['calc-mixed', strtr(t('calc_mixed'), ['{loci}' => locusNames($row['mixed'])])];
+    if (isset($row['mixed'])) $out[] = ['calc-mixed', strtr(t('calc_mixed'), ['{loci}' => lociName($row['mixed'], 'mixed')])];
     if (isset($row['twin'])) $out[] = ['calc-twin', strtr(t('calc_twin'), ['{colour}' => AgapornisLoci::nameIn($row['twin'], $lang)])];
     return $out;
 }
@@ -150,7 +144,7 @@ function colourOptions(string $selected = ''): string {
     return $html;
 }
 
-/** 窓の見出しと × 。Esc と「戻る」は、この × を押す（genodata.js の pressClose） */
+/** 窓の見出しと × 。Esc と「戻る」は、この × を押す */
 function modalHead(string $title, string $close, string $id = ''): string {
     return '<div class="modal-header"><h3' . ($id !== '' ? ' id="' . $id . '"' : '') . '>' . htmlspecialchars($title) . '</h3>'
         . '<button type="button" class="modal-close" onclick="' . $close . '" aria-label="' . htmlspecialchars(t('close')) . '">' . PageData::MARKS['remove'] . '</button></div>';
@@ -170,7 +164,7 @@ function calcNotice(string $id, string $mark, string $title, ?array $lines = nul
 
 /** 計算を断った理由。配合・育成計画・推定のどの画面も、これで出す（理由が無ければ空） */
 function calcErrors(?array $result, string $lang, string $who = ''): string {
-    // 途中で失敗した（入力のせいではない）ときは、画面の failureBox と同じ箱
+    // 途中で失敗した（入力のせいではない）ときは、画面が聞けなかったときと同じ箱（BOXES の failure）
     if (in_array('failed', array_column($result['errors'] ?? [], 'code'), true)) return failureBox('calc_failed', 'id="calc-errors"');
     return calcNotice('calc-errors', 'refused', t('calc_err_title'), array_map(fn($e) => calcMessage($e, $lang, $who), $result['errors'] ?? []));
 }
@@ -251,15 +245,15 @@ if ($action === 'calculate_csv') {
     // 0.01% 未満は有効数字で書く（小数4桁では、ありうる羽色が 0.0000 になる）
     $percent = fn(float $p) => $p > 0 && $p < 0.01 ? sprintf('%.4g', $p) : number_format($p, 4);
     foreach ($offspring as $o) {
-        $prob = ($o['probability'] ?? 0) * 100; $at = GeneticsCalculator::keyOfRow($o);
+        $prob = $o['probability'] * 100; $at = GeneticsCalculator::keyOfRow($o);
         $csvRow([
             t($o['sex']),
             ...array_values($o['name']),
             // 分母は画面と同じ2つ: 子全体と、同じ性別の子
             $percent($prob),
             $percent(GeneticsCalculator::withinSex($prob)),
-            $o['eyeColor'] ?? '',
-            $o['colorKey'] ?? '',
+            $o['eyeColor'],
+            $o['colorKey'],
             implode(AgapornisLoci::JOINS['any'], array_column(offspringNotes($noted[$at] ?? $o, $lang), 1)) . (isset($noted[$at]) ? '' : ' ' . t('csv_note_left_out'))   // 画面と同じ、見た目に出ない変異と、見分けのつかない色
         ]);
     }
@@ -289,6 +283,21 @@ if ($action === 'calculate_csv') {
     <script>
     /** プログラムの読み込みに失敗した: 押しても何も起きない画面にせず、読み直しを勧める */
     function scriptMissing() { document.getElementById('scriptMissing').hidden = false; }
+    /** 画面は、プログラムがそろう前から見える（遅い回線では何秒も）。その間に押したボタンは、最後の1つを覚えておき、そろってから押す */
+    {
+        let asked = null;
+        const hold = e => {
+            const at = e.target.closest?.('button, [onclick]');
+            if (!at || at.closest('#scriptMissing')) return;
+            e.preventDefault(); e.stopImmediatePropagation();
+            asked = at; document.documentElement.classList.add('starting');
+        };
+        document.addEventListener('click', hold, true);
+        document.addEventListener('DOMContentLoaded', () => setTimeout(() => {   // ほかの準備（DOMContentLoaded）が全部済んでから
+            document.removeEventListener('click', hold, true); document.documentElement.classList.remove('starting');
+            if (asked?.isConnected) asked.click();
+        }));
+    }
     </script>
     <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
     <script>
@@ -468,7 +477,7 @@ if ($action === 'calculate_csv') {
                             </details>
                             <h4 class="section-title"><?= t('genotype_info') ?></h4>
                             <div class="form-grid genotype-grid" id="genotypeFields"></div>
-                            <!-- 相（連鎖する組でヘテロが2座位以上のときだけ app.js の refreshPhaseFields が欄を出す） -->
+                            <!-- 相（連鎖する組でヘテロが2座位以上のときだけ、画面が欄を出す） -->
                             <div id="phaseFields" class="form-grid"></div>
                             <div class="form-group">
                                 <label class="form-label"><?= t('notes') ?></label>
@@ -545,9 +554,8 @@ if ($action === 'calculate_csv') {
                 <?php if ($action === 'pathfind' && empty($result['errors'])): ?>
                 <?php
                 // 目標色名を取得
-                $targetKey = $result['targetKey'] ?? '';
-                $targetColorDef = AgapornisLoci::colours()[$targetKey] ?? null;
-                $targetName = $targetColorDef ? AgapornisLoci::displayName($targetColorDef, $lang) : $targetKey;
+                $targetKey = $result['targetKey'];
+                $targetName = AgapornisLoci::displayName(AgapornisLoci::colours()[$targetKey], $lang);
 
                 // 文に差し込む値。種類は送る側が付ける: 羽色（colour）・重さ（level）・遺伝子（座位とアレルか遺伝子型）・その並び。ほかは、そのまま文にする
                 $said = function ($v) use (&$said, $lang) {
@@ -573,7 +581,7 @@ if ($action === 'calculate_csv') {
                     <?php endif; ?>
 
                     <?php if ($mixed = $result['mixed']): ?>
-                    <?= calcNotice('pf-mixed', 'caution', strtr(t('calc_mixed'), ['{loci}' => locusNames($mixed)])) ?>
+                    <?= calcNotice('pf-mixed', 'caution', strtr(t('calc_mixed'), ['{loci}' => lociName($mixed, 'mixed')])) ?>
                     <?php endif; ?>
                     <?php // 交配シナリオ表示 ?>
                     <?php if(!empty($result['scenario'])): ?>
@@ -721,7 +729,7 @@ if ($action === 'calculate_csv') {
                 ?>
                 <form method="GET" action="#feasibility-result" class="card" id="feasibilityForm" autocomplete="off" onsubmit="return prepareFeasibility(this);"><input type="hidden" name="action" value="calculate"><input type="hidden" name="lang" value="<?= $lang ?>">
                     <?= tabHead('feasibility') ?>
-                    <!-- 親を選んだ登録（自分の登録か、デモか）。送る直前に prepareFeasibility が入れる -->
+                    <!-- 親を選んだ登録（自分の登録か、デモか）。送る直前に、画面が入れる -->
                     <input type="hidden" name="<?= GeneticsCalculator::PARENT_REGISTER ?>">
                     <!-- 登録から選んだ父母の、並べ方の組の重み。これも送る直前に入れる -->
                     <input type="hidden" name="<?= GeneticsCalculator::PAIR_PHASE ?>">
@@ -738,7 +746,7 @@ if ($action === 'calculate_csv') {
                                     <option value=""><?= t('select_placeholder') ?></option>
                                 </select>
                             </div>
-                            <!-- 選んだ個体の記録。送る直前に app.js の prepareFeasibility が入れる -->
+                            <!-- 選んだ個体の記録。送る直前に、画面が入れる -->
                             <?php foreach (['look', 'genotype'] as $what): ?><input type="hidden" name="<?= GeneticsCalculator::fieldOf($p, $recordFields[$what]) ?>"><?php endforeach; ?>
                         </div>
                         <!-- Phenotype inputs (共通) -->
@@ -776,9 +784,9 @@ if ($action === 'calculate_csv') {
                 
                 
                 <div id="feasibility-result">
-                <?php if ($action === 'calculate' && $result): ?>
+                <?php if ($action === 'calculate'): ?>
                 <?php
-                // v7: phenotype（表現型別集約）を優先、なければ results（遺伝子型別）
+                // v7: phenotype（表現型別の集約）を出す
                 $offspring = $result['phenotype'] ?? [];
                 $calcErrors = $result['errors'] ?? [];
                 $calcNotes = array_merge($result['notices'] ?? [], $result['assumptions'] ?? []);
@@ -817,8 +825,8 @@ if ($action === 'calculate_csv') {
                         // 見た目に出ない変異を持つ子（同じ「グリーン」でも、次の世代が変わる）
                         foreach (offspringNotes($o, $lang) as [$noteClass, $note]): ?><div class="<?= $noteClass ?> caution"><?= htmlspecialchars($note) ?></div><?php endforeach;
                         // 子を個体として登録する（下書きは genetics.php の offspringRecordTemplate。羽色の定義が無い組で不明の座位があると登録できない）
-                        $rec = $o['record'] ?? null;
-                        $colourKey = $rec['colour'] ?? $o['colorKey'] ?? '';
+                        $rec = $o['record'];
+                        $colourKey = $rec['colour'] ?? $o['colorKey'];
                         if (!isset(AgapornisLoci::colours()[$colourKey])) $colourKey = '';
                         // 羽色の一覧に無い組み合わせは、「不明」の座位が見た目に出ていないかを、登録画面が聞く
                         if ($rec !== null && ($colourKey !== '' || empty($rec['unknown']) || empty($rec['shown']) && !empty((new BirdForm(['sex' => $o['sex'], 'known' => $rec['genotype'], 'unknown' => $rec['unknown']]))->record()['combination']))):
@@ -867,7 +875,7 @@ if ($action === 'calculate_csv') {
                         <p class="result-parents"><?= (AgapornisLoci::SEX_MARKS[$estSex] ?? PageData::MARKS['unsure']) . ' ' . htmlspecialchars(AgapornisLoci::displayName(AgapornisLoci::colours()[$estBaseColor], $lang)) ?></p>
                         <?php foreach (AgapornisLoci::phenotypeConflicts(['baseColor' => $estBaseColor, 'darkness' => $estDarkness]) as $c) echo calcNotice('', 'caution', calcMessage($c, $lang)); ?>
                         <?php if (!empty($result['mixed'])): ?>
-                        <?= calcNotice('est-eumelanin', 'caution', strtr(t('est_eumelanin_combination'), ['{loci}' => locusNames($result['mixed'])])) ?>
+                        <?= calcNotice('est-eumelanin', 'caution', strtr(t('est_eumelanin_combination'), ['{loci}' => lociName($result['mixed'], 'mixed')])) ?>
                         <?php endif; ?>
                         <?php foreach($result['loci'] as $l): ?>
 <?php
@@ -913,7 +921,7 @@ if ($action === 'calculate_csv') {
                 <?php endif; ?>
                 </div>
             </section>
-            <!-- 家系図の入力（開くのは family.js の openInputModal） -->
+            <!-- 家系図の入力 -->
             <div id="familyImportModal" class="modal"><div class="modal-content">
                 <?= modalHead('📥 ' . t('import_title'), 'FamilyMap.closeImportModal()') ?>
                 <p><?= t('import_desc') ?></p>
@@ -937,7 +945,7 @@ if ($action === 'calculate_csv') {
                     </form>
                 </div>
             </div>
-            <!-- 登録と家系図の遺伝子型の欄のひな形（性別ごと。genodata.js の genotypeFields が写す） -->
+            <!-- 登録と家系図の遺伝子型の欄のひな形（性別ごと。画面が写す） -->
             <?php foreach ([...AgapornisLoci::SEXES, AgapornisLoci::UNSAID] as $sex): ?><template id="genotypeFields-<?= $sex ?>"><?= genotypeFields($sex) ?></template><?php endforeach; ?>
 
         </main>

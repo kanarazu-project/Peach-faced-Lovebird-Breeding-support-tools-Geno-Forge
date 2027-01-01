@@ -91,7 +91,7 @@ const PedigreeGenerator = {
             <div class="subtitle">${this._MADE_BY}</div>
         </header>
 
-        <section class="bird-info">
+        <section>
             <h3>${uiText('cert_basic_info')}</h3>
             <div class="info-grid">
                 <div class="info-item">
@@ -112,7 +112,7 @@ const PedigreeGenerator = {
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('cert_phenotype')}</span>
-                    <span class="info-value">${escapeHtml(getPhenotypeDisplay(bird))}</span>
+                    <span class="info-value">${escapeHtml(this._colourText(bird))}</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">${uiText('lineage')}</span>
@@ -121,7 +121,7 @@ const PedigreeGenerator = {
             </div>
         </section>
 
-        <section class="genotype-section">
+        <section>
             <h3>${uiText('cert_genotype_detail')}</h3>
             <table class="genotype-table">
                 <thead>
@@ -174,6 +174,8 @@ const PedigreeGenerator = {
         return columns;
     },
 
+    /** 血統書に書く羽色。分からなければ、その理由を言葉で書く（本鳥の欄も、祖先の図も） */
+    _colourText(bird) { return BirdDB.phenotypeLabel(bird) || uiText(bird.unregistered ? 'cert_removed' : 'cert_no_colour'); },
     /** 血統図 */
     _renderPedigreeTree(columns) {
 
@@ -185,7 +187,7 @@ const PedigreeGenerator = {
             const data = node.bird || node;
             const name = data.name || uiText('unknown');
             const code = data.code || '';
-            const pheno = BirdDB.phenotypeLabel(data) || (data.unregistered ? uiText('cert_removed') : uiText('cert_no_colour'));   // 空白のままにしない
+            const pheno = this._colourText(data);
             
             return `<div class="pedigree-node ${GenoData.isSexed(sex) ? sex : ''}">
                 <div class="node-name">${mark}${escapeHtml(name)}</div>

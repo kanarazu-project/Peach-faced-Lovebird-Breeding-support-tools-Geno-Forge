@@ -10,6 +10,9 @@
  * 制度外文明・かならづプロジェクト
  */
 
+/* 部品がそろう前に押した（index.php が覚えておく）間の印 */
+.starting { cursor: progress; }
+
 /* ========================================
    DESIGN TOKENS
    ======================================== */
@@ -304,8 +307,6 @@ body {
     margin: 0 auto;
     padding: var(--space-lg);
 }
-
-/* 言語切替バー - 左上固定 */
 
 .lang-switch a:hover:not([aria-current]) {
     color: var(--text-bright);
@@ -773,7 +774,7 @@ textarea {
     border-bottom: none;
 }
 
-/* 組の注意の重さ: 色を決めるのは、このクラスだけ（印は genetics.php の PageData::MARKS）。箱は guardian.js の HealthGuardian.box と page_data.php の riskBox */
+/* 組の注意の重さ: 色を決めるのは、このクラスだけ（印は genetics.php の PageData::MARKS）。箱のひな形は正本の BOXES */
 .risk-critical { --risk: var(--risk-critical); --risk-bg: var(--risk-bg-critical); --risk-text: var(--risk-text-critical); }
 .risk-high { --risk: var(--risk-high); --risk-bg: var(--risk-bg-high); --risk-text: var(--risk-text-high); }
 .risk-moderate { --risk: var(--risk-moderate); --risk-bg: var(--risk-bg-moderate); --risk-text: var(--risk-text-moderate); }
@@ -792,14 +793,10 @@ textarea {
 .generation-note { color: var(--blue3); font-style: italic; }
 .plan-open { margin-top: 15px; text-align: center; }
 .risk-title { color: var(--risk, var(--blue3)); font-weight: bold; }
-/* 近交係数が拠っている仮定の断り（guardian.js の PairJudge.notesHtml） */
+/* 近交係数が拠っている仮定の断り */
 .kin-note { margin: .5rem 0; color: var(--risk-text-high); font-size: .9rem; }
 .risk-text { color: var(--risk-text); font-size: .9rem; }
 .risk-list, .risk-box ul { margin: .5rem 0; padding-left: 1.5rem; }
-
-/* ========================================
-   OFFSPRING GRID
-   ======================================== */
 
 /* ========================================
    EMPTY STATE
@@ -920,10 +917,6 @@ footer {
     from { opacity: 0; transform: translateY(-10px); }
     to { opacity: 1; transform: translateY(0); }
 }
-
-/* ========================================
-   UTILITIES
-   ======================================== */
 
 /* ========================================
    BIRD CARD (Family Map)
@@ -1275,7 +1268,6 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .fmap-chart .card-actions, .bird-list .sex-badge { flex: none; margin-left: auto; }
 .result-parents { margin: 0 0 .75rem; font-weight: 700; overflow-wrap: anywhere; }
 #toasts .toast { white-space: pre-line; }
-/* 文字を大きくした狭い画面: 帯が画面の半分を覆うので固定をやめ、長いボタンは折り返す（em は、文字の大きさに合わせて変わる） */
 .family-mode-toggle .fmap-btn {
     transition: all 0.3s var(--ease-out);
     width: auto;
@@ -1293,7 +1285,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .confidence-summary { margin: .75rem 0; padding: .75rem; background: var(--bg-elevated); border-radius: var(--radius-sm); }
 .confidence-summary small { display: block; margin-top: .35rem; color: var(--text-secondary); }
 .locus-results { list-style: none; margin: .75rem 0; padding: 0; }
-.locus-results li { padding: .45rem .75rem; margin-bottom: .25rem; border-left: 3px solid var(--accent-turquoise, var(--teal-glow)); background: var(--bg-elevated); border-radius: var(--radius-xs); overflow-wrap: anywhere; }
+.locus-results li { padding: .45rem .75rem; margin-bottom: .25rem; border-left: 3px solid var(--accent-turquoise); background: var(--bg-elevated); border-radius: var(--radius-xs); overflow-wrap: anywhere; }
 .fam-phase, .fam-record { margin: .75rem 0; }
 .fam-excuse, .fam-pied-hidden { display: block; color: var(--text-secondary); font-size: .85rem; }
 
@@ -1302,10 +1294,9 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .advice p { margin: 0; }
 .caution { margin-top: .35rem; color: var(--orange3); font-size: .85em; overflow-wrap: anywhere; }
 .child-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
-/* 答えを待つ間、画面を覆って触れないようにする（genodata.js の whileAsking） */
+/* 答えを待つ間、画面を覆って触れないようにする */
 #askingCover { position: fixed; inset: 0; z-index: 10002; cursor: wait; display: flex; align-items: center; justify-content: center; }
 #askingCover.shown { gap: 1rem; background: var(--black-45); color: var(--text-bright); font-size: 1.05rem; }
-/* 推論の結果: 試し交配の助言 */
 
 /* ── 画面の部品（以前は index.php の中にあった） ── */
 /* ロービジ対策：明るい文字色 */
@@ -1526,7 +1517,7 @@ input[readonly] { opacity: .6; }
    ======================================== */
 @media (max-width: 768px) {
     :root {
-        --narrow: 1;   /* 境目の幅はここだけ。JS は isNarrow() で聞く */
+        --narrow: 1;   /* 境目の幅はここだけ。画面の処理は --narrow を読む */
         font-size: 93.75%;   /* 既定の設定なら 15px */
     }
 
@@ -1602,6 +1593,7 @@ input[readonly] { opacity: .6; }
     .fmap-toolbar .fmap-btn { padding: .5rem .6rem; font-size: .85rem; gap: .3rem; }
 }
 
+/* 文字を大きくした狭い画面: 帯が画面の半分を覆うので、固定をやめる（em は、文字の大きさに合わせて変わる） */
 @media (max-width: 18em) { .inference-panel { position: static; } }
 @media (max-width: 480px) {
     .global-mode-switch { flex-wrap: wrap; gap: .5rem; padding: .75rem; }

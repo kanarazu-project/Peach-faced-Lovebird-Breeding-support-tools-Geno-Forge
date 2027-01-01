@@ -55,7 +55,7 @@ $used = []; $mark = function ($value, string $at) use (&$mark, &$used) {   // �
     $used[$at] = true; if (is_array($value)) foreach ($value as $k => $v) $mark($v, is_int($k) ? $at : "$at.$k");
 };
 for ($t = 0; $t < 1000; $t++) {
-    $birds = []; $n = mt_rand(0, 39) ? mt_rand(2, 8) : mt_rand(9, 40);
+    $birds = []; $n = $t % 250 === 249 ? 150 : (mt_rand(0, 39) ? mt_rand(2, 8) : mt_rand(9, 40));   // 大きな群れだけで止まる・時間やメモリが足りなくなる直しも見る
     for ($i = 0; $i < $n; $i++) {
         $parents = [];
         foreach (['sire', 'dam'] as $side) if (mt_rand(0, 2)) $parents[$side] = $i && mt_rand(0, 1) ? 'b' . mt_rand(0, $i - 1) : 'x' . mt_rand(0, 3);
@@ -68,7 +68,7 @@ for ($t = 0; $t < 1000; $t++) {
     if (!mt_rand(0, 3)) foreach ($map as $k => $at) if ($at['sex'] === $map[$k % 2]['sex']) $map[$k] = $map[$k % 2] + []; // 同じ1羽が2か所
     foreach ($map as $k => $at) $map[$k]['individual'] = mt_rand(0, 4) ? "m$k" : 'm' . ($k % 2 ? 1 : 0);
     // 配合: 遺伝子型・羽色・登録の3つの入力方法
-    $cross = ['offspring_records' => (bool)mt_rand(0, 1)];
+    $cross = [];
     foreach (['f' => $bird('male'), 'm' => $bird('female')] as $p => $x) {
         $values = array_filter($x['genotype'], 'is_string'); $mode = $any(array_values(GeneticsCalculator::PARENT_MODES)); $cross["{$p}_mode"] = $mode;
         if ($mode === GeneticsCalculator::PARENT_MODES['typed']) $cross += array_combine(array_map(fn($l) => "{$p}_$l", array_keys($values)), $values);
@@ -83,11 +83,11 @@ for ($t = 0; $t < 1000; $t++) {
         ['action' => 'phases', 'id' => $birds[$one]['id'], 'birds' => $birds] + (mt_rand(0, 1) ? ['mate' => $birds[$two]['id']] : []),
         ['action' => 'form', 'items' => [['sex' => $c['sex'], 'known' => $typed, 'unknown' => $c['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI], 'unseen' => !mt_rand(0, 3), 'colour' => $c['observed']['baseColor'], 'darkness' => $any(['', 'none', 'sf', 'df']), 'eyeColor' => $any(['', 'black', 'red']),
             'choices' => $labels, 'stored' => $c['genotype'], 'id' => 'b0', 'birds' => $birds]]],
-        ['action' => 'records', 'items' => [['do' => $any(['view', 'import', 'colour']), 'bird' => $c + ['phenotype' => $any($colours)]]]],
+        ['action' => 'records', 'items' => array_map(fn($x) => ['do' => $any(['view', 'import', 'colour']), 'bird' => $x + ['phenotype' => $any($colours)]], $t % 100 ? [$c] : array_merge(...array_fill(0, 20, [$a, $b, $c, ...array_map(fn($x) => array_diff_key($x, ['id' => 1, 'pedigree' => 1, 'inbreedingGen' => 1, 'blank' => 1]), $birds)])))],   // 画面は、登録の全部の個体を1度に聞く
         ['action' => 'genotype', 'bird' => $c, 'values' => array_slice($bird($c['sex'])['genotype'], 0, 5), 'changed' => (array)array_rand($typed, 2), 'sex' => $c['sex'], 'colour' => mt_rand(0, 1) ? $any($colours) : ''],
         ['action' => 'checkConsistency', 'trios' => [['sire' => $a, 'dam' => $b, 'child' => $c]], 'broods' => [['sire' => $a, 'dam' => $b, 'children' => [$c, $bird('male')]]]],
         ['action' => 'infer', 'target' => $any($map)['position'], 'birds' => $map],
-        ['action' => 'offspring', 'input' => $cross],
+        ['action' => 'offspring', 'input' => $cross, 'inner' => $any([[], ['offspring_records'], ['phenotype_only', 'one_by_one']])],   // 画面の結果と、全件CSVの道
         ['action' => 'path', 'colour' => $any($colours)],
         ['action' => 'look', 'sex' => $any(['male', 'female']), 'colour' => $any($colours), 'darkness' => $any(['none', 'sf', 'df'])],
     ], 0, $t % 5 ? 3 : null) as $ask) { $mark(array_diff_key($ask, ['action' => 1]), $ask['action']); echo json_encode($ask), "\n"; }
@@ -105,7 +105,7 @@ register_shutdown_function(function () use (&$answered) { if (!$answered) echo j
 require $argv[1]; $clock = function () { $u = getrusage(); return $u['ru_utime.tv_sec'] + $u['ru_utime.tv_usec'] / 1e6; };
 $solve = function (array $ask) {
     switch ($ask['action']) {
-        case 'offspring': return (new GeneticsCalculator())->calculateOffspring($ask['input']);
+        case 'offspring': $said = (new GeneticsCalculator())->ofRequest($ask['input'], ...$ask['inner']); return ['phenotype' => is_array($said['phenotype'] ?? []) ? $said['phenotype'] ?? [] : iterator_to_array($said['phenotype'], false)] + $said;
         case 'path': return (new PathFinder())->findPath($ask['colour']);
         case 'look': return (new GenotypeEstimator())->estimate($ask['sex'], $ask['colour'], $ask['darkness']);
     }
@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory() as d:
         """mine の問いを順に解き、rows に答えを入れる。止まった問いは stopped と書き、次の問いから立ち上げ直す"""
         todo, endless = list(mine), 0
         while todo and endless < ENDLESS:
-            p = subprocess.Popen(['php', '-d', 'memory_limit=512M', ask, version, str(times)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            p = subprocess.Popen(['php', '-d', 'memory_limit=128M', ask, version, str(times)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             def feed(lines=[asks[i] for i in todo]):
                 try: p.stdin.write(''.join(l + '\n' for l in lines).encode()); p.stdin.close()
                 except (BrokenPipeError, OSError): pass   # 途中で止まった版は、残りを受け取らない

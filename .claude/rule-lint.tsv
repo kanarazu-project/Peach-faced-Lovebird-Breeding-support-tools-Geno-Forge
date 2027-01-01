@@ -214,4 +214,4 @@ precommit-deletes	require	.githooks/pre-commit	(?m)^if ! git diff --cached --qui
 doors-one-strip	forbid	scripts/ssot-doors	code_only\(open	注釈は shared.bare(パス) で外す（PHP の ?> で終わる注釈を読み違えない）
 product-one-list	forbid	scripts/*	glob\('\*\.js'\)\) ?\+ ?\[	製品の PHP の一覧は shared.product() を使う
 readme-no-keys	forbid	README.md	\b(?:tab|feat)_[a-z]\w*	辞書の鍵でなく、文を出す。辞書に項目を足し、bash scripts/doc-check --fix で書き直す
-root-font-size	forbid	style.css readme.php	(?:^|[}\s,])(?:html|:root|body) ?\{[^}]*font-size: ?[\d.]+px	根の文字の大きさは % で書く（px だと、ブラウザの「文字の大きさ」の設定が効かない）
+root-font-size	forbid	style.css readme.php	(?:^|[}\s,])(?:html|:root|body)(?:\[[^\]]*\])?(?:\s*,[^{}]*)?\s*\{[^}]*(?:font:|font-size:(?! ?[\d.]+%))	根の文字の大きさは font-size: 100% のように % で書く（px・pt・font: の略記だと、ブラウザの「文字の大きさ」の設定が効かない）

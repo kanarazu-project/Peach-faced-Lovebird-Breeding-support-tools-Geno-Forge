@@ -20,7 +20,7 @@ genetics.php（正本）
   GametesGenerator     配偶子と組換え、子の鍵の形
   GeneticsCalculator   計算の画面で相を選べる組（cisTransOpen()）・子の確率・座位ごとの交配表（crossTable()）・連鎖する組の交配表（linkedCrossTable()）。繁殖計画が引く
   FamilyEstimatorV3    家系推定
-  FamilyLines          記録から、誰の親が誰かを決める（近交係数も相の推定も、ここで同じ親をたどる。座位の値の候補も、親子の記録からここで絞る。血統の輪で試す回数には上限があり、超えたら3羽ずつの絞り込みの答えのまま返す。ありうる値は落とさない）
+  FamilyLines          記録から、誰の親が誰かを決める（近交係数も相の推定も、ここで同じ親をたどる。座位の値の候補も、親子の記録からここで絞る。血統の輪は、つながった家族ごとに別々に解く。試す回数には上限があり、超えたら3羽ずつの絞り込みの答えのまま返す。ありうる値は落とさない）
   KinPhases            親子の記録から相を求める（使うたび。記録には書かない）
   GenotypeEstimator    表現型からの推定・確信度・pedigreeData()
   PathFinder           目標までの経路・その手順の世代数・系統の助言（LINEAGE_ADVICE。計画の答えの advice も）

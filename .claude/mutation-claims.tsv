@@ -157,7 +157,7 @@ C24	php-test: Certificate: a wild type that may stay hidden is not called confir
 C6	php-test: Linkage phase: chicks of one mate share that mate's arrangement (worked out by hand)	相の推定で、同じ相手との子を、子ごとに別の相手として読む
 C9	php-test: Family inference: chicks of unknown sex are counted exactly (worked out by hand)	性別不明の子を数えるとき、父母の遺伝子型の組を決めない（きょうだいが同じ父母から出ることを忘れる）
 C19	php-test: Test breeding: a cock that may carry INO is told to count sons only	試し交配で、INO を持つかもしれないオスに、娘も数えさせる
-C9	php-test: One bird in two positions: a blank position takes the record of the other one	同じ1羽の2つの位置で、空欄の側を「記録がある」と数える
+C9	php-test: One bird in two positions: a blank position takes the record of the other one	同じ1羽の2つの位置の記録を合わせず、手前の位置の記録だけを使う
 C4	php-test: Records: names that are not in the source of truth are refused, never read as wild type	取り込みで、正本に無い座位名を黙って捨てる
 C4	php-test: Records: names that are not in the source of truth are refused, never read as wild type	交配計算で、記録の中の正本に無い座位名を黙って捨てる
 C17	php-test: Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption	繁殖計画の確率の幅に、確率 0 の並べ方も入れる

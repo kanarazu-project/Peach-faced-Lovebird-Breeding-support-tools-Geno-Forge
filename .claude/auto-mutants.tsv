@@ -15,7 +15,6 @@ f9573eed0d	equivalent:合計が 0 になるのは一覧が空のときだけで�
 9f4a7c012f	unused:PHP 8 では組み込みの関数があり、このポリフィルは定義されない（検査は PHP 8 で走る）	?::str_ends_with: return $needle === '' || substr($haystack, -strlen($needle)) === $needle; → return $needle === '' || substr($haystack, -strlen($needle)) !== $needle;
 62e11132ce	equivalent:どのアレルの組も byAlleles にあるので、?? の右側（表記を組み立てる側）は使われない。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	AgapornisLoci::lociTable: $canonical = $byAlleles[$sortKey($al)] ?? implode('', $al) . (count($al) === 1 ? 'W' : ''); → $canonical = $byAlleles[$sortKey($al)] ?? implode('', $al) . (count($al) !== 1 ? 'W' : '');
 52ed33afc3	unused:ALLELE_DOMINANCE は空（優位なアレルを持つ座位が無い）。このループの中身は実行されない。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	AgapornisLoci::lociTable: if (in_array($dom, $look, true)) $look = array_map(fn($a) => $a === $rec ? $dom : $a, $look); → if (in_array($dom, $look, true)) $look = array_map(fn($a) => $a !== $rec ? $dom : $a, $look);
-500d53511e	equivalent:いまの色の表では結果が同じ: 座位の表に無い遺伝子型を持つ色の定義が無い／パーブルーの欄が無い定義（324 番目以降）は、INO・基本色の定義（20 番目まで）より後ろにある。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	PathFinder::targets: if ($i === null) continue; → if ($i === null) break;
 d1fa60fff4	equivalent:いまの色の表では結果が同じ: 座位の表に無い遺伝子型を持つ色の定義が無い／パーブルーの欄が無い定義（324 番目以降）は、INO・基本色の定義（20 番目まで）より後ろにある。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	AgapornisLoci::genotypeData: if ($pb === null) continue; → if ($pb === null) break;
 772af0b1b8	equivalent:発現している遺伝子型だけがここへ来る（前の行で発現していないものを落とす）ので phenoForm は必ずある。見た目のアレルと遺伝子型のアレルで判定が変わるのは優位なアレルがある座位だけで、いまは無い（Pi は any で数える）。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	AgapornisLoci::genotypeData: $look = $i['phenoForm'] !== null ? ($loci[$l]['genotypes'][$i['phenoForm']]['alleles'] ?? $i['alleles']) : $i[ → $look = $i['phenoForm'] === null ? ($loci[$l]['genotypes'][$i['phenoForm']]['alleles'] ?? $i['alleles']) : $i[
 2de87c2b04	equivalent:mode が any の部品はドミナントパイド（Pi）だけ。見た目のアレルが空でないのは発現しているときで、発現している遺伝子型は必ず Pi を持つ（数は 1 以上）。この前提は php-test「Premises of the generated-mutant ledger」が確かめる	AgapornisLoci::genotypeData: return $mode === 'any' ? $hits > 0 : $hits === count($look); → return $mode === 'any' ? $hits >= 0 : $hits === count($look);
@@ -61,9 +60,9 @@ c3c025d630	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)�
 0e688a12ae	equivalent:どの組の重みも符号が変わり、和で割ると元の値に戻る	GeneticsCalculator::violetStates: + → -
 5ad97c3e00	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
 02fe2357f9	equivalent:息子と娘のビットを入れ替えるだけ。reaches の答えは、0 かどうかと、父側・母側の組（& 3）でしか読まない	BreedingPlan::reachAt: ($sex === 'female') → ($sex !== 'female')
-4a062adfc4	equivalent:重さの同じ個体のうち、どれから決めるかが変わるだけ。そろう答えがあるかは順番によらない	FamilyLines::solveLoops: $rank / count(…) > $best → >=
+a22003d22d	equivalent:重さの同じ個体のうち、どれから決めるかが変わるだけ。そろう答えがあるかは順番によらない	FamilyLines::solvePart: $rank / count(…) > $best → >=
 711f864fd6	equivalent:輪に居ない3羽も残して解くだけ。遅くなるが、そろう答えがあるかは同じ	FamilyLines::solveLoops: $times[$k] > 1 → >=
-1779d2b6b8	equivalent:試す回数の上限が1回ずれるだけ。上限は時間を切るための数で、着いたら広いほうの答えを返すのは同じ	FamilyLines::solveLoops: $this->work > $limit → >=
+ecaeaeb9df	equivalent:試す回数の上限が1回ずれるだけ。上限は時間を切るための数で、着いたら広いほうの答えを返すのは同じ	FamilyLines::solvePart: $this->work > $limit → >=
 828036be6f	equivalent:いちばん重い行がちょうど下限のときに 1 へ直すかが変わるだけ。比だけが意味を持つ	FamilyEstimatorV3::rescaled: $top > AgapornisLoci::WEIGHT_FLOOR → >=
 c9b3a75895	equivalent:ここへ来る色は、どれも相手の色が一覧にあり、目の色も同じ（php-test「Paths no other check walked: breeding plan and pair rules」が全部の色で確かめる）	PathFinder::ownStarter: $partner !== null && → ||
 85e61bbaf7	equivalent:「届いた」とみなす幅の、ちょうど端だけが変わる。幅は浮動小数の誤差のためのもので、端の値に意味は無い	FamilyEstimatorV3::reaches: $percent >= → >

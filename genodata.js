@@ -230,8 +230,12 @@ function askFailure(e) {
 /** サーバーが記録を断った理由の文（登録・家系図の入力）。羽色と合わない座位が分かれば、その名前を添える */
 const recordRefusal = ({ error, clashing = [] }) => (clashing.length ? withNote(uiText(error), listed(clashing.map(l => locusLabel(l)))) : uiText(error));
 
-/** 聞けなかったことを、まだ言っていない箱 el にだけ書く（draw）。もう言ってあれば、やり直すたびに読み上げない */
-function sayOnce(el, draw) { if (el && !el.querySelector('[data-failure]')) draw(el); }
+/** 聞けなかったことを、箱 el に書く。同じ文をもう言ってあれば、やり直すたびに読み上げない。理由が替わったら（つながったが断られた）、書き替える */
+function sayOnce(el, html) {
+    if (!el) return;
+    const next = el.cloneNode(false); next.innerHTML = html;
+    if (!el.isEqualNode(next)) el.innerHTML = html;
+}
 
 /** サーバーに聞けなかったことを、画面の中に出す箱。どの画面も、これで出す。key は、{reason} に理由が入る文の鍵 */
 function failureBox(e, key = '') {
@@ -279,7 +283,7 @@ function holdUntilLeft() {
     whileAsking(left, cancel);   // Esc の無い端末のために、ボタンも出す
 }
 
-// ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
+// ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（上の段に置くと、下の段が上の段を呼ぶ輪になる）
 
 /** 計算のあとに入力を変えた: 前の入力の結果だと示す */
 function markStale(result, stale) {
@@ -457,7 +461,8 @@ const sexTag = b => `${GenoData.sexMark(b.sex)} ${birdTag(b)}`.trim();
 async function readFileText(file, nameIn) {
     let bytes;
     try { bytes = await file.arrayBuffer(); } catch (e) { showToast(uiText('file_unreadable'), 'error'); return null; }
-    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    const [a, b] = new Uint8Array(bytes), wide = a === 0xFF && b === 0xFE ? 'utf-16le' : a === 0xFE && b === 0xFF ? 'utf-16be' : 'utf-8';   // Excel などの「Unicode テキスト」は、頭の2バイトで名乗る
+    try { return new TextDecoder(wide, { fatal: true }).decode(bytes); }
     catch (e) {
         const encoding = uiText('csv_encoding'), text = new TextDecoder(encoding).decode(bytes);
         return await customConfirm(uiText('import_encoding', { encoding, name: nameIn(text) || NONE.empty })) ? text : null;

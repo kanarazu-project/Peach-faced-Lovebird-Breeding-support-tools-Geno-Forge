@@ -587,7 +587,7 @@ $guardian_translations = [
 // ポルトガル語 (Portuguese)
 // ============================================================
 'pt' => [
-    'bv_danger' => 'Parentesco próximo demais (tanto quanto {kin:critical}). As crias podem ser mais fracas',
+    'bv_danger' => 'Parentesco próximo demais (tanto quanto {kin:critical}). Os filhotes podem ser mais fracos',
     'bv_warning' => 'Parentesco próximo (como {kin}). Os planos de criação não usam estes pares',
     'bv_sex_male' => 'Por favor especifique um macho como pai.',
     'bv_sex_female' => 'Por favor especifique uma fêmea como mãe.',
@@ -656,7 +656,7 @@ $guardian_translations = [
 // ============================================================
 'nl' => [
     'bv_danger' => 'Te nauw verwant (zo nauw als {kin:critical}). De jongen kunnen zwakker zijn',
-    'bv_warning' => 'Nauw verwant (zo nauw als {kin}). Kweekplannen gebruiken zulke koppels niet',
+    'bv_warning' => 'Nauw verwant (zo nauw als {kin}). Kweekplannen gebruiken zulke paren niet',
     'bv_sex_male' => 'Geef een man op als vader',
     'bv_sex_female' => 'Geef een pop op als moeder',
     'bv_same_bird' => 'Dezelfde vogel',
@@ -692,8 +692,8 @@ $guardian_translations = [
     'lineage_exceeded_message' => '{type} × zelfde kenmerk, generatie {gen} - over de grens',
     'lineage_limit_message' => '{type} × zelfde kenmerk, generatie {gen} - Dit is de grens; nog een generatie betekent “{risk}”',
     'lineage_limit_detail' => 'Telt ook zonder verwantschap',
-    'lineage_exceeded_action' => 'Gebruik dit koppel niet. Koppel aan een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
-    'lineage_limit_action' => 'Koppel de volgende generatie aan een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
+    'lineage_exceeded_action' => 'Gebruik dit paar niet. Paar met een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
+    'lineage_limit_action' => 'Paar de volgende generatie met een vogel zonder {lineage} (ook een niet-verwante {lineage} zet de reeks voort)',
                                                 'double_factor_dark_detail' => 'Bevederingskwaliteit en formaat gaan achteruit (het gaat niet om letaliteit of zwakke jongen)',
     'double_factor_dark_action' => 'Kweek {DF} uit twee {SF}-vogels; paar een {DF}-vogel met een vogel zonder {locus:dark}',
     'lineage_rule' => '{lineage} × {lineage}: hoogstens {limit} generaties achter elkaar, ook zonder verwantschap (voorzorgsgrens)',
