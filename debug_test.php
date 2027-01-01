@@ -7222,6 +7222,17 @@ if ($runTests) {
             'certificate of a bird of unknown sex: INO that shows is narrowed, a locus nothing speaks of is unknown' => [$said('lutino')['ino'], $said('green')['ino'], $said('green')['dark']] === ['narrowed', 'unknown', 'sure'],
             'the bird on the form takes its own place among the records, and only that place' => [$form[0]['sex'], $form[1]['sex'], $form[0]['observed']['baseColor']] === ['male', 'female', 'aqua'],
             'family map: two birds at one position are refused, chicks too' => [$infer(['sire', 'sire']), $infer(['sire', 'offspring_0', 'offspring_0'])] === ['two birds at one position', 'two birds at one position'],
+            // 番号が同じで中身の違う記録: 計画・組の評価・相の推定は、後ろの1羽だけで答えずに断る（以前は、計画が落ちるか同じ組を2度出した）。中身も同じ記録は、1羽として読む
+            'a list with two different records under one id is refused, the same record twice is one bird' => (function () {
+                $full = function (string $sex, array $g) { foreach (array_keys(AgapornisLoci::LOCI) as $l) $g += [$l => AgapornisLoci::wildGenotype($l, $sex)]; return $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]; };
+                $b = fn(string $id, string $sex, array $g) => ['id' => $id, 'sex' => $sex, 'inbreedingGen' => 0, 'pedigree' => ['sire' => "p$id", 'dam' => "q$id"], 'observed' => ['baseColor' => ''], 'genotype' => $full($sex, $g)];
+                [$m, $other, $f] = [$b('m', 'male', ['parblue' => 'aqaq']), $b('m', 'male', []), $b('f', 'female', ['parblue' => 'aqaq'])];
+                $said = function (array $in) { try { return Api::answer($in); } catch (InvalidArgumentException $e) { return $e->getMessage(); } };
+                $twice = $said(['action' => 'plan', 'birds' => [$m, $m, $f], 'targetKey' => 'aqua']);
+                return [$said(['action' => 'plan', 'birds' => [$m, $other, $f], 'targetKey' => 'aqua']), $said(['action' => 'plan', 'birds' => [$other, $m, $f], 'targetKey' => 'aqua']),
+                    $said(['action' => 'pair', 'sire' => $m, 'dam' => $f, 'birds' => [$m, $other, $f], 'plan' => true]), $said(['action' => 'phases', 'birds' => [$m, $other, $f], 'id' => 'm'])] === array_fill(0, 4, 'two birds with one id')
+                    && is_array($twice) && count($twice['pairs']) === 1;
+            })(),
             'family map: a mate alone says nothing about the bird, a chick or an ancestor does' => [$infer(['sire', 'dam']), $infer(['sire', 'offspring_0']), $infer(['sire', 'sire_sire'])] === ['need_two', 'answered', 'answered'],
             'offspring list: a locus that shows does not end the list of splits' => count($sons) === 1 && $sons[0]['splits'] === ['ino'],
             'the rules for colour names list each genotype in its canonical notation only' => !$odd,

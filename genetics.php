@@ -9588,7 +9588,7 @@ final class Api
 
     private static function phases(array $in): array
     {
-        $kin = new KinPhases($in['birds']); $id = $in['id'] ?? null;
+        $kin = new KinPhases(self::flock($in['birds'])); $id = $in['id'] ?? null;
         return ['genotype' => BirdRecord::asObject($kin->genotype($id)), 'phases' => (object)$kin->open($id), 'pair' => (object)$kin->pair($id, $in['mate'] ?? null, array_keys(AgapornisLoci::LINKAGE_GROUPS))];
     }
 
@@ -9618,12 +9618,29 @@ final class Api
 
     private static function pair(array $in): array
     {
-        return (new PairEvaluator($in['birds'] ?? []))->evaluate($in['sire'], $in['dam'], $in['plan']);
+        return (new PairEvaluator(self::flock($in['birds'] ?? [])))->evaluate($in['sire'], $in['dam'], $in['plan']);
+    }
+
+    /**
+     * 個体の一覧を、番号ごとに1羽にしたもの。番号が同じで中身の違う記録は断る: 後ろの1羽だけで黙って答えない（家系図の「1つの位置に2羽」と同じ）。
+     * 以前は、計画が落ちるか同じ組を2度出し、組の評価と相の推定は後ろの1羽だけで答えた
+     */
+    private static function flock(array $birds): array
+    {
+        $seen = []; $out = [];
+        foreach ($birds as $b) {
+            $id = is_array($b) ? GeneticsCalculator::birdId($b['id'] ?? null) : null;
+            if ($id === null) { $out[] = $b; continue; }
+            $at = array_search($id, array_column($seen, 0), true);   // 番号は文字列のまま比べる（配列の鍵にすると、数字だけの番号が整数になる）
+            if ($at === false) { $seen[] = [$id, $b]; $out[] = $b; continue; }
+            if ($seen[$at][1] != $b) throw new InvalidArgumentException('two birds with one id');
+        }
+        return $out;
     }
 
     private static function plan(array $in): array
     {
-        return self::pick((new BreedingPlan($in['birds'], $in['targetKey']))->make(), self::PLAN);
+        return self::pick((new BreedingPlan(self::flock($in['birds']), $in['targetKey']))->make(), self::PLAN);
     }
 
     private static function infer(array $in): array
