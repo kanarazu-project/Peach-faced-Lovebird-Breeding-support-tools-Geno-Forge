@@ -10,6 +10,8 @@
 #   4. mutation-test --targets … 遺伝の計算の誤りに、当てた記録が無い（記録が古いだけなら警告。当て直しは push したあとの20台で、CI は当て直すまで不合格）
 #   5. change-scope … 製品のファイル（*.php・*.js・style.css）を変えたコミットで、変える前と後の版の答え（before-after）と画面（page-before-after）を比べ、
 #      止まる・遅くなる変更と、宣言（.claude/change-scope.tsv）に無い欄が変わる変更を止める
+#   5a. js-check … genetics.php・*.js・scripts/js-check を変えたコミットで、画面の JS と PHP の答えの一致を確かめる
+#      （2027-01-01: 計画の選び方を変えた直しが js-check を 1 件落としたまま push された。軽い検査を手で走らせる約束だけでは、読み落とした）
 #   6. doc-check --fix … 1–5 が通り、コードを変えたコミットでは、README の機械的な数字を直して README.md を一緒にステージする（自己修復）
 # 有効化はクローンごとに1回: bash scripts/install-hooks
 root="$(git rev-parse --show-toplevel)" || exit 1
@@ -39,6 +41,9 @@ if ! git diff --cached --quiet; then   # ファイルを消すだけのコミッ
   printf '%s\n' "$out" | grep '^WARN'
   out="$(inside scripts/change-scope 2>&1)" || { why "$out"; rc=1; }   # 製品のファイルが変わっていなければ、すぐ終わる
   printf '%s\n' "$out" | grep -E '^(WARN|OK|   )'
+  if [ "$rc" -eq 0 ] && git -c core.quotePath=false diff --cached --name-only | grep -qE '(^genetics\.php$|\.js$|^scripts/js-check$)'; then
+    out="$(inside scripts/js-check 2>&1)" || { why "$out"; rc=1; }
+  fi
 fi
 if [ "$rc" -ne 0 ]; then
   echo "pre-commit: NG を直してからコミットせよ（全体の検査: bash scripts/agent-check）"
