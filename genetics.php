@@ -3516,13 +3516,16 @@ class GeneticsCalculator
         return is_string($colour) && !AgapornisLoci::colourFits($sex, self::recordedLoci((array)($bird['genotype'] ?? []), $sex), $colour);
     }
 
-    /** 羽色 $colour と合わない座位（どれを直せばよいか）: 1つだけでも合わないもの。無ければ、外すと合うもの（ダークとバイオレットの組など）。記録が羽色と合っていれば [] */
+    /** 羽色 $colour と合わない座位（どれを直せばよいか。全部を「不明」に戻せば、羽色と合う）: 1つだけでも合わないものと、残りのうち2つの組で合わないもの（ダークとバイオレットなど）。それでも合わなければ、外すと合うものも。記録が羽色と合っていれば [] */
     public static function clashingLoci(string $sex, array $genotype, string $colour): array
     {
         $told = self::recordedLoci($genotype, $sex); $fits = fn(array $values): bool => AgapornisLoci::colourFits($sex, $values, $colour);
         if ($fits($told)) return [];
-        $alone = array_filter(array_keys($told), fn($l) => !$fits([$l => $told[$l]]));
-        return array_values($alone ?: array_filter(array_keys($told), fn($l) => $fits(array_diff_key($told, [$l => 0]))));
+        $alone = array_filter(array_keys($told), fn($l) => !$fits([$l => $told[$l]])); $rest = array_diff_key($told, array_flip($alone));
+        if ($fits($rest)) return array_values($alone);   // 組の総当たりは、1つで合わない座位を除いても合わないときだけ
+        $named = array_merge($alone, array_filter(array_keys($rest), fn($l) => (bool)array_filter(array_keys($rest), fn($m) => $m !== $l && !$fits([$l => $rest[$l], $m => $rest[$m]]))));
+        $rest = array_diff_key($told, array_flip($named));
+        return array_values(array_merge($named, $fits($rest) ? [] : array_filter(array_keys($rest), fn($l) => $fits(array_diff_key($rest, [$l => 0])))));
     }
 
     /**

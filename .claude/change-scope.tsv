@@ -1,3 +1,4 @@
 # 変わってよい答えの宣言（1つの変更 = 1つの原因。コミットのたびに書き直す）。形と決まりは scripts/change-scope の頭。
-base	e8bdefac6071ad690c627b8cfe5c442d4003c624
-why	変わってよい答えの門（scripts/change-scope）を足す。製品のファイルは変えない
+base	acb4734559c5128110e7106ffda9d473cad9e945
+why	登録画面の「合わない座位」が、1つで合わない座位と組でだけ合わない座位の両方があるとき、組のほうを言い漏らす（直すと次を言う）
+calc	form	answer.items[].clashing	組でだけ合わない座位（ダークとバイオレット）も、1度で名指す

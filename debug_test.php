@@ -7544,7 +7544,19 @@ if ($runTests) {
         $told = (new GeneticsCalculator())->calculateOffspring(['f_mode' => 'fromdb', 'm_mode' => 'phenotype', 'f_db_baseColor' => 'green', 'f_db_genotype' => json_encode($sire), 'm_baseColor' => 'green', 'm_darkness' => 'none'])['assumptions'] ?? [];
         $share = array_column(array_filter($told, fn($a) => $a['code'] === 'phase_estimated'), 'value');
         $form = fn(array $known, string $colour) => Api::answer(['action' => 'form', 'items' => [['sex' => 'male', 'known' => $known, 'unknown' => array_values(array_diff(array_keys(AgapornisLoci::LOCI), array_keys($known))), 'colour' => $colour, 'darkness' => '', 'eyeColor' => '']]])['items'][0]['clashing'] ?? null;
+        // 名指しした座位を全部「不明」に戻せば、必ず羽色と合う（1つで合わない座位と、組でだけ合わない座位が混ざっても、1度で全部を言う。以前は、1つで合わない座位だけを言い、直すと次の組を言った）
+        mt_srand(20270101); $colours = array_keys(AgapornisLoci::colours()); $left = []; $clashed = $mixed = 0;
+        for ($t = 0; $t < 400; $t++) {
+            $sex = AgapornisLoci::SEXES[$t % 2]; $colour = (string)$colours[mt_rand(0, count($colours) - 1)]; $g = (array)(AgapornisLoci::genotypeData()['byColor'][$colour][$sex] ?? []);
+            foreach (array_keys(AgapornisLoci::LOCI) as $l) { $c = AgapornisLoci::canonicalGenotypes($l)[$sex]; if (mt_rand(0, 5) === 0) $g[$l] = (string)$c[mt_rand(0, count($c) - 1)]; elseif (!isset($g[$l])) $g[$l] = (string)AgapornisLoci::wildGenotype($l, $sex); if (mt_rand(0, 7) === 0) unset($g[$l]); }
+            $named = GeneticsCalculator::clashingLoci($sex, $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => array_values(array_diff(array_keys(AgapornisLoci::LOCI), array_keys($g)))], $colour);
+            $fits = AgapornisLoci::colourFits($sex, array_diff_key($g, array_flip($named)), $colour); $clashed += (int)(bool)$named; $mixed += (int)(count($named) > 2);
+            if (!$fits || ($named === []) !== AgapornisLoci::colourFits($sex, $g, $colour)) $left[] = "$colour " . json_encode($g) . ' → ' . implode(',', $named);
+        }
+        $both = $form(['pied_rec' => 'pipi', 'dark' => 'dd', 'violet' => 'vv'], 'darkgreen'); sort($both);
         return $bad([
+            "名指しの座位を不明に戻しても、まだ合わない（400 件のうち合わない {$clashed}・3座位以上 {$mixed}）: " . implode(' / ', array_slice($left, 0, 2)) => !$left && $clashed >= 100 && $mixed >= 10,
+            '1つで合わない座位と、組でだけ合わない座位を、1度で言う: ' . json_encode($both) => $both === ['dark', 'pied_rec', 'violet'],
             '決まっていない並べ方を 100.0% と言う: ' . json_encode($share) => $share === ['>99.9'],
             '2つの座位の組でだけ合わない羽色で、直す座位の名前が無い: ' . json_encode($form(['dark' => 'Dd', 'violet' => 'Vv'], 'darkgreen')) => $form(['dark' => 'Dd', 'violet' => 'Vv'], 'darkgreen') === ['dark', 'violet'],
             '1つの座位で合わない: ' . json_encode($form(['parblue' => '++'], 'aqua')) => $form(['parblue' => '++'], 'aqua') === ['parblue'],
