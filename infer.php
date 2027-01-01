@@ -11,8 +11,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');   // 答えの中の入力を、HTML として読ませない
 // 時間かメモリの上限で打ち切られたら、その理由を答える（黙って終わると、画面は「つながらない」と区別できない）
 register_shutdown_function(function () {
-    if (!cutByLimit()) return;
-    echo json_encode(['success' => false, 'error' => 'calc_too_long']);   // 番号は PHP が 500 にする
+    if (($why = cutByLimit()) === '') return;
+    echo json_encode(['success' => false, 'error' => $why]);   // 番号は PHP が 500 にする
 });
 
 // このアプリの画面からだけ使う。ほかのサイトを許す見出し（CORS）は出さない。

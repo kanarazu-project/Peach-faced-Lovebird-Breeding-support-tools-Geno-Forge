@@ -79,7 +79,7 @@ The browser keeps the records per address (scheme, host and port). `http://` and
 
 **After an update:** a page that was opened before the update no longer matches the new files. It then stops calculating and saving, and asks the user to reload (`page_outdated`: `infer.php` and the CSV export answer 409, and `birds.js` refuses to write). Upload all files together.
 
-**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to `CALC_SECONDS` (`version.php`) of calculation. If the time or memory limit stops it, the answer is 500 with `calc_too_long`, and the page says that the calculation did not finish in time (not that the server is unreachable). While a breeding plan takes long, an hourglass dialog shows the elapsed seconds and a cancel button; cancelling drops the answer, but the server still works until it finishes or reaches the limit. Nginx example:
+**Who can use the calculation (`infer.php`):** only pages of the same site. It sends no CORS permission, and it answers 415, before any calculation, to a request whose `Content-Type` is not `application/json`, so a page on another site can neither read an answer nor start a calculation. This is a rule that browsers enforce: a program outside a browser can still call the address, so limit the load on the web server. One request can use up to `CALC_SECONDS` (`version.php`) of calculation. If the time or memory limit stops it, the answer is 500 with `calc_too_long` or `calc_too_big`, and the page says which limit stopped the calculation (not that the server is unreachable). While a breeding plan takes long, an hourglass dialog shows the elapsed seconds and a cancel button; cancelling drops the answer, but the server still works until it finishes or reaches the limit. Nginx example:
 
 ```nginx
 # in http { }
@@ -171,29 +171,29 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 31,453 lines)
+### File List (19 files, 31,900 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 9,317 | Genetics calculation engine (SSOT) |
+| genetics.php | 9,571 | Genetics calculation engine (SSOT) |
 | style.css | 1,643 | All styles |
-| debug_test.php | 7,756 | Test suite |
-| index.php | 963 | Main UI + JS constant injection |
-| birds.js | 2,758 | Bird register, import / export, demo birds |
+| debug_test.php | 7,875 | Test suite |
+| index.php | 965 | Main UI + JS constant injection |
+| birds.js | 2,776 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |
 | page_data.php | 183 | Constants handed to the page scripts (facts, dictionary, version) |
-| planner.js | 349 | Breeding plan: asks the server and words the answer |
+| planner.js | 358 | Breeding plan: asks the server and words the answer |
 | readme_lang.php | 1,768 | README i18n (11 languages) |
-| family.js | 1,499 | Family tree |
+| family.js | 1,524 | Family tree |
 | lang_guardian.php | 790 | Health check i18n (11 languages) |
-| app.js | 1,511 | Main application logic |
+| app.js | 1,510 | Main application logic |
 | pedigree.js | 311 | Pedigree chart rendering |
 | guardian.js | 120 | Asks the server about a pair and words the answer |
 | readme.php | 326 | README page |
 | infer.php | 41 | Answers the page over HTTP (hands each question to Api in genetics.php) |
-| version.php | 55 | App name and version (single source), server setup |
+| version.php | 57 | App name and version (single source), server setup |
 | lang.php | 68 | Base i18n (11 languages) |
-| genodata.js | 704 | Look-ups in the tables injected from genetics.php, dictionary, dialogs, storage |
+| genodata.js | 723 | Look-ups in the tables injected from genetics.php, dictionary, dialogs, storage |
 
 ### Key Classes
 
@@ -350,7 +350,7 @@ A hen's homozygous notation (`++`, `inoino`) is the "appearance" notation used b
 
 **The colour table is exact for very large crosses too** (`phenotypeTable()`, since 22 December 2026). It does not add up listed genotypes. Within each independent unit (the Z group, the dark–parblue group, every other locus) genotypes that look the same are merged first, and the merged classes are multiplied; loci hidden by INO are merged as well. Up to `COLOUR_LIMIT` colours × sex the page shows all of them; above that it shows the colours at or above `LIST_THRESHOLD`, each with its exact probability, and states the share left out (`omitted.phenotypeProbability`). Before, colours were added up from the genotypes that survived the cut: at 10 loci 77–97% of the chicks were missing, and from about 12 loci the table was empty.
 
-**Full CSV export** (`phenotype_only`) uses the same table and contains every colour up to `COLOUR_LIMIT_ALL` colours × sex (62,208 for 14 loci with pallid, about 80 MB and 2 seconds); beyond that, the last line of the file gives the share left out. Before, it listed every genotype first and ran out of PHP's default 128 MB from 11 loci on. Probabilities below `LIST_THRESHOLD` are written with four significant digits instead of 0.0000. The file has two percentage columns with the denominator in the heading: the share of all chicks (both sexes add up to 100%) and the share within that sex. The headings, `Male` / `Female` and the two name columns (Japanese and English) are the same in every screen language, so that a script can read the file; only the notes follow the screen language.
+**Full CSV export** (`phenotype_only`) uses the same table and contains every colour up to `COLOUR_LIMIT_ALL` rows (colour × sex); beyond that, the last line of the file gives the share left out. Before, it listed every genotype first and ran out of PHP's default 128 MB from 11 loci on. Probabilities below `LIST_THRESHOLD` are written with four significant digits instead of 0.0000. The file has two percentage columns with the denominator in the heading: the share of all chicks (both sexes add up to 100%) and the share within that sex. The colour key, the eye colour key and the two name columns (Japanese and English) are the same in every screen language, so that a script can read the file; the headings, the sex and the notes follow the screen language. The rows are made one at a time while they are written, so the largest crosses fit in PHP's default 128 MB.
 
 Offspring phenotypes are grouped by colour key, or by name when the combination has no key. Percentages are written by `GeneticsCalculator::displayPercent()`, the only place that rounds them (the browser receives the finished text): a probability above 0 that would round to 0.0 is shown as `<0.1%`, and one below 100 that would round to 100.0 as `>99.9%`, so rounding never says "impossible" or "certain" (before 20 December 2026 a 0.0488% chick was shown as 0.0%). Single-factor and double-factor violet are separate rows (`Violet Aqua`, `DF Violet Aqua`).
 
@@ -489,11 +489,11 @@ When the phase is not recorded, and the records of the parents and offspring do 
 
 **Key to the symbols (27 December 2026).** The results of the offspring calculator, the estimator and the family inference carry a fold-out "How to read the symbols" (`tqaq`, `dd`, `+W`, …). Its symbols, names and examples come from `AgapornisLoci::notation()`, which builds them from the locus table. The printed pedigree explains its own academic notation (`b^tq/b^aq`, `Z^ino/W`) under the genotype table and names the mutant symbols that appear on that sheet (`pedigreeData()['symbols']`). The health check explains F below the figure.
 
-**Estimating the phase from relatives (December 2026).** When a linkage group of a bird has two or more heterozygous loci, `GeneticsCalculator::phasePosterior()` gives the probability of each arrangement from the records of its relatives. The parents give the prior: the sire's gametes (his own phase, or the average of his arrangements, with the recombination rates) and the dam's gametes (on Z, her single Z chromosome). Offspring recorded with the same mate share that mate's arrangement: the mate is one bird. Each offspring gives a likelihood: a daughter receives her sire's Z as it is; a son, or any chick for the autosomal group, must be made from one gamete of the bird and one of its mate. An unknown locus counts as any of the genotypes that look like the recorded colour. A dark green bird may carry one dark factor or one violet factor; when the record states one of the two loci, the other one is fixed too, and the phase is worked out with it. There is one calculation for every family: the parents, the siblings, the offspring, their mates and the relatives up to three links away are counted together, every combination of their arrangements, one bird summed out at a time (`GeneticsCalculator::jointTable`). An unknown linked locus is counted for every bird, the bird itself included. (Before 31 December 2026 the mate was counted as independent of the bird, and the unknown loci of the bird itself were left out: 38.4% came out as 58.3%, 75.7% as 67.0%.) If a family is too large to count, the farthest relatives are left out. An arrangement is called certain only when every other one is impossible. Two parents of unknown phase with a shared chick are weighted as a pair, see `phase_pair` above. Examples: a cinnamon-ino cock × green hen gives a split son in cis with probability 1; a cinnamon cock × lutino hen, trans with probability 1; a cock with two cinnamon-ino daughters and one green daughter is cis with 0.485³ / (0.485³ + 0.015³).
+**Estimating the phase from relatives (December 2026).** When a linkage group of a bird has two or more heterozygous loci, `GeneticsCalculator::phasePosterior()` gives the probability of each arrangement from the records of its relatives. The parents give the prior: the sire's gametes (his own phase, or the average of his arrangements, with the recombination rates) and the dam's gametes (on Z, her single Z chromosome). Offspring recorded with the same mate share that mate's arrangement: the mate is one bird. Each offspring gives a likelihood: a daughter receives her sire's Z as it is; a son, or any chick for the autosomal group, must be made from one gamete of the bird and one of its mate. An unknown locus counts as any of the genotypes that look like the recorded colour. A dark green bird may carry one dark factor or one violet factor; when the record states one of the two loci, the other one is fixed too, and the phase is worked out with it. There is one calculation for every family: the parents, the siblings, the offspring, their mates and the relatives up to three links beyond them are counted together, every combination of their arrangements, one bird summed out at a time (`GeneticsCalculator::jointTable`). An unknown linked locus is counted for every bird, the bird itself included. (Before 31 December 2026 the mate was counted as independent of the bird, and the unknown loci of the bird itself were left out: 38.4% came out as 58.3%, 75.7% as 67.0%.) If a family is too large to count, the farthest relatives are left out. An arrangement is called certain only when every other one is impossible. Two parents of unknown phase with a shared chick are weighted as a pair, see `phase_pair` above. Examples: a cinnamon-ino cock × green hen gives a split son in cis with probability 1; a cinnamon cock × lutino hen, trans with probability 1; a cock with two cinnamon-ino daughters and one green daughter is cis with 0.485³ / (0.485³ + 0.015³).
 
 The registration form shows the estimate under the phase field and selects the arrangement when it is certain. If the field is left "Unknown", nothing is saved: whenever a phase is needed, `KinPhases` works out the probabilities again from the records of the parents and offspring, and the offspring calculator (assumption `phase_estimated`) and the breeding planner average the arrangements with them instead of with equal weights. Family inference reports the target's phase in the same way (`FamilyEstimatorV3::inferLinkagePhase`). Before, family inference guessed cis / trans from colour-name strings such as "lacewing" (not a colour key any more) and offspring ratios against fixed thresholds, and the result was not shown.
 
-**What the multi-generation plan states (December 2026).** Every statement of the plan comes from the cross tables and the records. "Can be produced in 1 generation" appears only when some registered male × female pair has a probability above 0 for the target colour. Otherwise the plan says "2+" generations (a lower bound, not an estimate) and lists, per locus, why the target does not appear: the needed allele is in no bird whose genotype at that locus is known (`absent`), it is in stock but no current pair can produce the wanted genotype (`needs_generation`), or it is not in any known bird and some bird has the locus recorded as unknown (`unknown`). A pairing between birds that do not exist yet shows no probability, because it depends on which offspring are kept. A probability that was computed by reading an unknown locus as wild type carries the note "genotype unknown — this probability assumes wild type".
+**What the multi-generation plan states (December 2026).** Every statement of the plan comes from the cross tables and the records. "Can be produced in 1 generation" appears only when some registered male × female pair has a probability above 0 for the target colour. Otherwise the plan says "2+" generations (a lower bound, not an estimate) — or "1+" when a gene no registered bird is known to carry is missing and one new bird that carries the target's genes, paired with a registered bird, could give the target in the next generation (the plan then names that registered bird, `mate`, and proposes no pairs in between) — and lists, per locus, why the target does not appear: the needed allele is in no bird whose genotype at that locus is known (`absent`), it is in stock but no current pair can produce the wanted genotype (`needs_generation`), or it is not in any known bird and some bird has the locus recorded as unknown (`unknown`). A pairing between birds that do not exist yet shows no probability, because it depends on which offspring are kept. A probability that was computed by reading an unknown locus as wild type carries the note "genotype unknown — this probability assumes wild type".
 
 **Imported files (December 2026).** `BirdRecord::import()` brings a record from an outside file into the registered form. It reads values written under locus keys (`opaline`, `pied_rec`, …) and under no other name: a field it does not know is not read, and the import says so. A value that is not in the genotype tables, and a haplotype with only one readable allele, becomes "unknown" instead of wild type. Nothing is added: a file with one value per locus gets no haplotypes and no phase, and loci that are not written stay unwritten. The conversion of records saved by versions before 8.0 was removed before the first public release. The registered bird's colour (`observed`) is derived from the entered genotype.
 
@@ -555,6 +555,7 @@ The 🧮 Inference Logic section explains the rules above in every language of t
 - **Values taken from the parents.** A chick registered from a breeding result keeps the list of loci whose value follows from its parents (`fromParents`). When a parent's genotype is corrected, the affected chicks are named for review; they are not changed.
 - **Handwritten ancestors.** When a bird is registered whose name or code was written by hand as an ancestor of another bird, the form asks whether it is the same bird. Without that answer the text is not linked.
 - **Deleted birds.** The pedigree, genotype and colour of a deleted bird with recorded descendants are kept for kinship and for the count of consecutive generations.
+- **Handwritten ancestors.** A name written in a parent field is a record of its own. Two handwritten ancestors are one bird only when their name, code and sex agree. When you correct such a name, or say it is a registered bird, the saved family maps follow (`reworded` in the stored data; not part of an exported file).
 
 ---
 
@@ -586,7 +587,7 @@ Comprehensive test suite covering all genetic calculations and integrations.
 
 | Metric | Value |
 |--------|-------|
-| Total Tests | 256 (PHP 242 + JS 14) |
+| Total Tests | 260 (PHP 246 + JS 14) |
 | Pass Rate | 100% |
 | Test File | `debug_test.php` |
 

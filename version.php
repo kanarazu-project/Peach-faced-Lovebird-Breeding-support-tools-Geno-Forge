@@ -49,7 +49,9 @@ function pageOutdated(): bool {
     http_response_code(409);
     return true;
 }
-/** 時間かメモリの上限で打ち切られ、まだ何も答えていないか（register_shutdown_function の中で聞く） */
-function cutByLimit(): bool {
-    return preg_match('/^(Maximum execution time|Allowed memory size)/', error_get_last()['message'] ?? '') && !headers_sent();
+/** 時間かメモリの上限で打ち切られ、まだ何も答えていないなら、その理由の符号（辞書の文の鍵）。そうでなければ ''（register_shutdown_function の中で聞く） */
+function cutByLimit(): string {
+    $said = error_get_last()['message'] ?? '';
+    foreach (['maximum execution time' => 'calc_too_long', 'allowed memory size' => 'calc_too_big'] as $head => $why) if (stripos($said, $head) === 0 && !headers_sent()) return $why;
+    return '';
 }

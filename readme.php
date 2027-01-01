@@ -33,7 +33,7 @@ function rtList(string $key): array {
 $css = (string)file_get_contents(__DIR__ . '/style.css');
 $rule = fn(string $of): string => preg_match('/^ *' . $of . ' ?\{[^}]*\}/m', $css, $m) ? trim($m[0]) . "\n" : '';
 echo $rule(':root'), $rule('\.lang-switch a\[aria-current\]'), '@media print { ', $rule('body, body \*'), "}\n"; ?>
-body{background:var(--bg-void);color:var(--text-secondary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:15px}
+body{background:var(--bg-void);color:var(--text-secondary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:2rem;max-width:900px;margin:0 auto;line-height:1.7;font-size:93.75%}
 h1{color:var(--accent-turquoise);border-bottom:1px solid var(--border-color);padding-bottom:.5rem}
 h2{color:var(--cyan-glow);margin-top:2.5rem;border-left:3px solid var(--cyan-glow);padding-left:.75rem}
 h3{color:var(--blue4);margin-top:1.5rem}

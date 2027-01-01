@@ -137,7 +137,7 @@ ctx.askServer = async body => { const q = JSON.parse(body), a = ask(q); if (q.ac
 const tellsOf = gen => gen.pairings.filter(p => p.male && p.female && !p.male.isPlanned && !p.female.isPlanned).map((p, i) => { check(p.percent === told.pairs[i].percent, `計画の組の % が、答え（${told.pairs[i].percent}）と違う: ${p.percent}`); return { ...p, probability: told.pairs[i].probability }; });
 vm.runInContext('this.$B = BirdDB; this.$J = PairJudge; this.$P = BreedingPlanner; this.$C = PedigreeGenerator; this.$L = locusLabel; this.$S = SAVED; this.$D = Disk;', ctx);
 // 登録を差し替える: 保存の形（1羽に1つの記録）にして渡すので、画面と同じ読み口を通る。返すのは、元に戻す関数
-const register = records => { const B = ctx.$B, was = B.load, data = { birds: records.map(b => ({ ...b })), kin: [] }; inner(B, '_tidy')(data); B.load = () => data; return () => { B.load = was; }; };
+const holding = data => { const B = ctx.$B; inner(B, '_tidy')(data); const was = inner(B, '_snapshot', { data, now: null, held: true }); return () => inner(B, '_snapshot', was); }, register = records => holding({ birds: records.map(b => ({ ...b })), kin: [] });
 // 2羽だけの手持ちで立てた計画の、その組の確率と幅（幅が無ければ null）
 const as = ({ sex, genotype, observed = {}, pedigree = {}, inbreedingGen = 0 }, id) => ({ id, sex, genotype, observed, pedigree, inbreedingGen });   // サーバーが受け取る欄だけ
 const two = (m, f, targetKey) => {
@@ -352,7 +352,17 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       return plan;
     }
     check(a.canProduceInOneGen === (best > 0), `${title}: 1世代で出る=${a.canProduceInOneGen}、実際のペアの最大の確率 ${best}`);
-    check(!!final && final.pairings.length > 0, `${title}: 最終世代が無い`);
+    // 手持ちに無いか分からない遺伝子が残る: 目標の色の記録そのものの1羽を迎えて掛ければ、次の世代で出る手持ちが居るか（計画の答えを使わずに数える）
+    const byMate = a.missing.some(m => m.status !== 'needs_generation') && records.filter(b => ['male', 'female'].includes(b.sex)).filter(b => {
+      const sex = b.sex === 'male' ? 'female' : 'male', mate = { id: 'mate', name: 'mate', sex, genotype: Facts.recordOf(targetKey, sex), observed: { baseColor: targetKey }, pedigree: {} }, pair = b.sex === 'male' ? [b, mate] : [mate, b];
+      return ask({ action: 'cross', birds: [...records, mate], sire: pair[0], dam: pair[1], targetKey }) > 0; }).map(b => b.id);
+    if (told.mate || (byMate && byMate.length)) {
+      tally.mate = (tally.mate || 0) + 1; const named = records.filter(r => final.note === ctx.uiText('plan_mate_note', { bird: vm.runInContext('sexTag', ctx)(r) })), guessed = named.some(r => Object.keys(target.allowed).some(l => unknownAt(viewOf(r), l)));
+      check(best === 0 && named.length > 0 && (guessed || named.some(r => byMate.includes(r.id))), `${title}: 迎える1羽を掛ける相手が「${final.note}」、実計算では ${byMate}`);
+      check(plan.generations.length === 1 && plan.totalGenerations === 1 && !final.pairings.length, `${title}: 1羽を迎えれば次の世代で出るのに、計画が ${plan.totalGenerations} 世代`);
+    } else if (a.missing.some(m => m.status !== 'needs_generation')) {   // 迎える個体か、確かめる座位が決まるまで、最後の組は言わない
+      check(best === 0 && !!final && !final.pairings.length && final.note === ctx.uiText('bp_final_breeding_note') && plan.generations.length === 2, `${title}: 足りない遺伝子が残るのに、最後の組を言う（組 ${final?.pairings.length}・「${final?.note}」）`);
+    } else check(!!final && final.pairings.length > 0, `${title}: 最終世代が無い`);
     if (best > 0) {
       check(plan.totalGenerations === 1 && a.missing.length === 0, `${title}: 1世代で出るのに 不足 ${JSON.stringify(a.missing.map(m => m.locus))}・世代数 ${plan.totalGenerations}`);
       check((final || {}).pairings.every(p => !p.male.isPlanned && !p.female.isPlanned), `${title}: 1世代で出るのに、まだ居ない個体の組がある`);
@@ -366,7 +376,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
           `${title}: ペア ${p.male.name} × ${p.female.name} の「不明」の座位 ${JSON.stringify(expect)} に対し、文言「${p.recommendation}」`);
       }
     } else {
-      check(plan.totalGenerations >= 2, `${title}: 出ないのに世代数 ${plan.totalGenerations}`);
+      check(!!told.mate || plan.totalGenerations >= 2, `${title}: 出ないのに世代数 ${plan.totalGenerations}`);
       for (const g of plan.generations) for (const p of g.pairings || []) {
         if (p.male && p.male.isPlanned) check(p.percent == null && !p.probabilityRange, `${title}: まだ居ない個体どうしの組に確率 ${p.percent} を出している`);
       }
@@ -397,6 +407,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       for (const x of plan.analysis.missing) x.status === 'absent' ? absent++ : inStock++;
     }
   }
+  check(tally.mate > 50, `planner 計画: 1羽を迎える計画を ${tally.mate} 件しか照らしていない`);
   check(stocks > 200 && oneGen > 20 && absent > 20 && inStock > 20, `planner 計画: 照合の対象が足りない（${stocks} 件、1世代 ${oneGen}、未保有 ${absent}、手持ちにある ${inStock}）`);
   // 決まった例（色の定義の遺伝子型から作る）
   const bird = (id, sex, color) => ({ id, name: id, sex, genotype: G.recordOf(color, sex), observed: { baseColor: color }, pedigree: {} });
@@ -570,7 +581,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     db = {}; mk('p', null, null); mk('q', null, null);
     Object.assign(db.p, { sex: 'male', name: 'p', observed: {}, genotype: G.recordOf('green', 'male') }); Object.assign(db.q, { sex: 'female', name: 'q', observed: {}, genotype: G.recordOf('aqua', 'female') });
     register(Object.values(db));
-    const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0].inbreedingCoef;
+    const lone = (await P.planMultiGeneration('aqua')).generations.at(-1).pairings[0].inbreedingCoef, half = (await P.planMultiGeneration('opaline_aqua')).generations.at(-1).pairings[0]?.inbreedingCoef ?? null;
     check(near(lone, 0.25) && half === null, `計画の近交係数: 組が1つの計画 ${lone}、片方を外から導入する計画 ${half}（出さない）`);
     restore();
     check(plans >= 160 && Object.keys(seen).length >= 20 && warned >= 10 && handed >= 2, `計画の近交係数: 照合の対象が足りない（組 ${plans}、手持ちへ掛ける ${handed}、値の種類 ${Object.keys(seen).length}、警告 ${warned}）`);
@@ -772,6 +783,35 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const [one, two] = [await linesOf(herd), await linesOf([...herd].reverse())];
     check(JSON.stringify(one.of.Nx) === JSON.stringify(two.of.Nx) && !!one.of.Nx.sire_sire && !!one.of.Nx.sire, `取り込みの並び（${what}）で血統が変わる: ${JSON.stringify([one.of.Nx, two.of.Nx])}`);
   }
+  // 名前が同じでコードの違う手書きの父は、別の鳥。同じファイルを2度読んでも、何も変わらない（2026-12-31 の16巡目の点検・担当5）
+  { const B = opened(), file = JSON.stringify({ birds: [b('a1', 'male', {}, { sire: { name: 'P', code: 'R1' }, pedigree: undefined }), b('a2', 'female', {}, { sire: { name: 'P', code: 'R2' }, pedigree: undefined }), b('a3', 'female', {}, { sire: { name: 'P', code: 'R1' }, pedigree: undefined })] });
+    await B.importJSON(file); const up = id => B.getBird(id).sire, now = JSON.stringify(B.getAllBirds()), again = await B.importJSON(file);
+    check(up('a1')?.code === 'R1' && up('a2')?.code === 'R2' && up('a1').id !== up('a2').id && up('a1').id === up('a3').id, `コードの違う同じ名前の父を、1羽にする: ${JSON.stringify(['a1', 'a2', 'a3'].map(up))}`);
+    check(again.count === 0 && again.changed === 0 && JSON.stringify(B.getAllBirds()) === now, `同じファイルを2度読むと変わる: ${JSON.stringify([again.count, again.changed, again.changedNames])}`); }
+  // 父の欄と血統欄が食い違うファイル: 血統欄を使い、使わなかったほうを言う
+  { const B = opened(), told = await B.importJSON(JSON.stringify({ birds: [b('fa', 'male', {}), b('fb', 'male', {}), b('kid', 'male', { sire: 'fb' }, { sire: 'fa' })] }));
+    check(B.getBird('kid').pedigree.sire === 'fb' && told.notes.some(n => n.text.includes('sire')), `食い違う父の欄を、黙って捨てる: ${JSON.stringify([B.getBird('kid').pedigree, told.notes])}`); }
+  for (const [key, more] of [['lastNumber', { settings: { lastNumber: { GF27: '12番' } } }], ['mode', { mode: 'Demo' }], ['written', { kin: [{ id: 'P', name: 'P', sex: 'male', written: 'true' }] }]]) {
+    const { notes } = await opened().importJSON(JSON.stringify({ birds: [b('z', 'male', { sire: 'P' })], ...more })); check(notes.some(n => n.text.includes(key)), `読めない ${key} を、黙って捨てる: ${JSON.stringify(notes)}`);
+  }
+  // 見える字の無い名前（ゼロ幅の文字だけ）は、名前が無いのと同じに断る
+  for (const [how, go] of [['CSV', B => B.importCSV('name,sex,colour\n\u200b,male,green\nReal,male,green')], ['JSON', B => B.importJSON(JSON.stringify({ birds: [b('n1', 'male', {}, { name: '\u200b' }), b('n2', 'male', {})] }))]]) {
+    const B = opened(); await go(B); check(B.getAllBirds().length === 1, `${how}: 見える字の無い名前の個体を登録する: ${JSON.stringify(B.getAllBirds().map(x => x.name))}`);
+  }
+  // デモの子の、連鎖する座位の並び: 1本は父、もう1本は母から来られる（オスの Z と常染色体は組換えが起きるので座位ごとに、メスの Z は1本を丸ごと）
+  { const at = new Map(DEMO.map(x => [x.id, x])); let met = 0;
+    for (const kid of DEMO) for (const group of ['Z_linked', 'autosomal_1']) {
+      const of = x => Object.values(x?.genotype?.[group] || {}).filter(Boolean), line = kid.pedigree || {}, [dad, mum, own] = [of(at.get(line.sire || kid.sire)), of(at.get(line.dam || kid.dam)), of(kid)]; if (!dad.length || !mum.length || !own.length) continue; met++;
+      const mixed = (one, up) => Object.keys(one).every(l => up.some(h => h[l] === one[l])), whole = (one, up) => up.some(h => Object.keys(one).every(l => h[l] === one[l])), ofMum = group === 'Z_linked' ? whole : mixed, [x, y] = own; check(y ? (mixed(x, dad) && ofMum(y, mum)) || (mixed(y, dad) && ofMum(x, mum)) : mixed(x, dad), `デモの ${kid.name} の ${group} の並びが、父母から来ない: ${JSON.stringify([own, dad, mum])}`);
+    }
+    check(met > 10, `デモの並びを ${met} 組しか照らしていない`); }
+  // 壊れた保存: 1か所の型が違っても、ほかの記録は読める（以前は、一覧が丸ごと消えて見えた）。保存が変わらない間は、1度だけ読む
+  { const page = openPage(), B = page.$B; await B.importJSON(JSON.stringify({ birds: [b('q1', 'male', {}), b('q2', 'female', { sire: 'q1' })] })); const key = B.STORAGE_KEY, kept = page.localStorage.getItem(key);
+    vm.runInContext('this.$reads = 0; { const real = JSON.parse; JSON.parse = (...a) => { $reads++; return real(...a); }; }', page); for (let i = 0; i < 300; i++) { B.getBird('q1'); B.getAllBirds(); } check(page.$reads <= 3, `保存が変わらないのに、登録を読む間に JSON を ${page.$reads} 回読み直す`);
+    for (const spoil of [d => { d.reworded = 5; }, d => { d.joined = 'x'; }, d => { d.settings = [1]; }, d => { d.kin = 7; }, d => { d.birds[1].pedigree = 'x'; }, d => { d.birds[1].pedigree = { sire: { a: 1 } }; }, d => { d.birds[1].sire = 5; }]) {
+      const d = JSON.parse(kept); spoil(d); page.localStorage.setItem(key, JSON.stringify(d)); let n; try { n = B.getAllBirds().length; } catch (e) { n = e.message; } check(n === 2, `壊れた保存（${spoil}）で、一覧が ${n} 羽になる`);
+    }
+    { const d = JSON.parse(kept); d.birds[1].genotype = 3; page.localStorage.setItem(key, JSON.stringify(d)); check(B.getAllBirds().length === 1, `壊れた1羽のほかも、一覧から消える（${B.getAllBirds().length} 羽）`); } }
   // 食い違う親は、途中まで入れたものを残さない: 使わなかった親に、名前の分からなかった祖先の、その先の祖先が付かない
   { const papa = b('papa', 'male', { dam_sire_dam: 'hana' }), mimi = b('mimi', 'female', {}), rara = b('rara', 'female', {}), two = [b('ko', 'male', { sire: 'papa', sire_dam: 'mimi' }), b('mago', 'male', { sire_sire: 'papa', sire_sire_dam: 'rara' })], herd = [papa, mimi, rara, ...two];
     const asked = async parts => { const B = opened(); for (const birds of parts) await B.importJSON(JSON.stringify({ birds })); return B; };
@@ -959,6 +999,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     for (const [what, read] of [
       ['閉じていない引用符', B => B.importCSV(head + 'A,male,green,"メモ\nB,female,green,\nC,male,green,\n')],
       ['同じ欄に当たる2つめの列', B => B.importCSV('name,sex,colour,color\nA,male,green,aqua\n')],
+      ['見出しの空の列', B => B.importCSV('name,sex,colour,\nA,male,green,大事なメモ\n')],
       ['見出しより右の欄', B => B.importCSV(head + 'A,male,green,,余り\n')],
       ['並べ方の重みが表でない', B => B.importJSON(g({ parblue: '+aq', dark: 'Dd', phase_weights: 'zz' }))],
       ['「不明」の一覧が一覧でない', B => B.importJSON(g({ parblue: '+aq', dark: 'Dd', [D.recordUnknownLoci]: 'dark' }))],
@@ -986,6 +1027,13 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const slot = { name: 'Pa', code: '', sex: 'male' }, at = knows => B.recordAt({ ...slot, knows }, 'sire')?.name;
     check(at(0) === 'Papa' && at(B.knows()) === undefined && B.idNow('Pa') === 'Pa' && was, `手で書いた祖先の名前を直すと、前に書いた欄は付いていき、あとから同じ文字で書いた別の鳥は、書いたまま: ${[at(0), at(B.knows()), B.idNow('Pa')]}`);
   }
+  // 登録の中だけの件数と並び（knows・reworded）は、控えのファイルに出ない。デモを最初に戻しても、あとの名前の直しに、家系図の欄が付いていく
+  {
+    const page = openPage(), B = page.$B; await B.setMode('demo'); const kid = (name, sire) => B.addBird({ name, sex: 'male', genotype: {}, observed: { baseColor: 'green' }, pedigree: { sire } }), fix = (bird, sire) => B.updateBird(bird.id, { pedigree: { sire }, shown: B.getBird(bird.id).pedigree });
+    fix(kid('子1', 'ゼン'), 'ゼンゼン'); const slot = { name: 'コウ', code: '', sex: 'male', knows: B.knows() }; await B.resetDemoData(); fix(kid('子2', 'コウ'), 'コウタ');
+    check(slot.knows === 1 && B.recordAt(slot, 'sire')?.name === 'コウタ', `デモを最初に戻すと、家系図の欄が名前の直しに付いていかない: ${[slot.knows, B.knows(), B.recordAt(slot, 'sire')?.name]}`);
+    check(!/"(?:knows|reworded)"/.test(B.exportJSON()), '控えのファイルに、登録の中だけの件数か並びが出る');
+  }
   // 書いた文字は番号ではない: 「Taro」を登録の個体につないだ・直したあとで、同じ文字で書いた別の鳥（性別が違うことも）は、控えで戻しても、手で書いたまま
   for (const sex of ['male', 'female']) for (const how of ['つなぐ', '直す']) {
     const page = openPage(), B = page.$B, side = GD.sideOf(sex), add = (name, s, more = {}) => B.addBird({ name, sex: s, genotype: {}, observed: { baseColor: 'green' }, ...more });
@@ -1003,6 +1051,14 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   // 番号の無い個体の同じファイルを2回読んでも、増えない（控えも表も）
   for (const [door, read] of [['控え', B => B.importJSON(JSON.stringify({ birds: [{ name: 'Q', sex: 'male', birthDate: '2024-01-01', observed: { baseColor: 'aqua' } }, { name: 'C', sex: 'female', observed: { baseColor: 'aqua' } }] }))], ['表', B => B.importCSV('name,sex,birthDate,colour\nQ,male,2024-01-01,aqua\nC,female,,aqua')]]) {
     const B = opened(), first = await read(B), again = await read(B); check(first.count === 2 && again.count === 0 && again.existing === 2 && B.getAllBirds().length === 2, `番号の無い同じ${door}を2回読む: ${[first.count, again.count, again.existing]}`);
+  }
+  // 読んだあとで、手書きの父の名前を直した・登録の個体につないでから改名した: 同じファイルを読み直しても、2羽にならない
+  for (const how of ['直す', 'つないで改名']) {
+    const B = opened(), file = JSON.stringify({ birds: [{ name: 'K', sex: 'male', sire: 'Taro', dam: 'Hana', observed: { baseColor: 'green' } }] }); await B.importJSON(file); const kid = B.getAllBirds()[0];
+    if (how === '直す') B.updateBird(kid.id, { pedigree: { ...kid.pedigree, sire: 'Jiro' }, shown: kid.pedigree });
+    else B.updateBird(B.addBird({ name: 'Taro', sex: 'male', genotype: {}, observed: { baseColor: 'green' }, links: [B.handwrittenAncestor({ sex: 'male', name: 'Taro', code: '' })] }).id, { name: 'Goro' });
+    const up = B.known(B.getBird(kid.id).pedigree.sire)?.name, again = await B.importJSON(file), all = B.getAllBirds().filter(x => x.name === 'K').length;
+    check(up === (how === '直す' ? 'Jiro' : 'Goro') && again.count === 0 && all === 1, `父を${how}たあとで、同じファイルを読み直す: ${JSON.stringify([up, again.count, all])}`);
   }
   // 番号の無い個体の見分け方: 番号のある個体が使う相手には当てない・父母が違えば別の鳥・並び順によらない・親に選んだ「不明」の個体も同じ1羽
   {
@@ -1077,16 +1133,15 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
 }
 // 登録に居ない祖先と「同じ鳥か」: 登録から消した個体でも、手で書いた祖先でも、同じ条件で答える（先に生まれた子が居る・自分の祖先になる相手は入れない）
 {
-  const B = ctx.$B, was = B.load, wild = { ...Facts.recordOf('green', 'male') };
+  const B = ctx.$B, wild = { ...Facts.recordOf('green', 'male') };
   const line = (id, more) => ({ id, name: id, sex: 'male', code: '', genotype: { ...wild }, observed: { baseColor: 'green' }, sire: null, dam: null, ...more });
   for (const written of [false, true]) {
     const data = { birds: [line('kid', { sire: 'k1', birthDate: '2020-01-01' })], kin: [{ id: 'k1', name: 'パパ', code: 'P1', sex: 'male', sire: null, dam: null, ...(written ? { written: true } : { genotype: {}, observed: {} }) }] };
-    inner(B, '_tidy')(data); B.load = () => data;
+    const restore = holding(data);
     const ask = more => { const said = (written ? B.handwrittenAncestor : B.goneBirds).call(B, { name: 'パパ', code: 'P1', sex: 'male', ...more }); return written ? !!said : said.length > 0; };
     const got = [ask({}), ask({ birthDate: '2019-05-05' }), ask({ birthDate: '2023-05-05' }), ask({ pedigree: { sire: 'k1' } }), ask({ pedigree: { sire: 'kid' } })];
-    check(got.join() === 'true,true,false,false,false', `同じ鳥か（${written ? '手で書いた祖先' : '登録から消した個体'}）: 生年月日なし・子より前・子より後・自分の父・父の父 → ${got}`);
+    check(got.join() === 'true,true,false,false,false', `同じ鳥か（${written ? '手で書いた祖先' : '登録から消した個体'}）: 生年月日なし・子より前・子より後・自分の父・父の父 → ${got}`); restore();
   }
-  B.load = was;
 }
 // 別の個体に替わった親の先だけを外す。不明だった親が分かっただけなら、その先の祖先は残す
 {

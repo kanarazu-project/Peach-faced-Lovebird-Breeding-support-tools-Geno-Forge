@@ -188,8 +188,9 @@ printf '%s\n' '<?php final class Api { public static function answer($in) { $x =
 serve endless "$endless" "$work/endless.log" -d max_execution_time=1 -d memory_limit=32M
 trap 'kill "$page_pid" "$broken_pid" "$endless_pid" 2>/dev/null; rm -rf "$log" "$work"' EXIT
 for kind in time memory; do
+  why=$([ $kind = time ] && echo calc_too_long || echo calc_too_big)
   answer="$(curl -s -w ' %{http_code}' -H 'Content-Type: application/json' -d "{\"action\":\"plan\",\"targetKey\":\"$kind\"}" "http://127.0.0.1:$endless_port/infer.php")"
-  if [ "$answer" = '{"success":false,"error":"calc_too_long"} 500' ]; then echo "OK   ui-fuzz: 計算が上限（$kind）で打ち切られたら、その理由を答える"
+  if [ "$answer" = "{\"success\":false,\"error\":\"$why\"} 500" ]; then echo "OK   ui-fuzz: 計算が上限（$kind）で打ち切られたら、その理由を答える"
   else echo "NG   ui-fuzz: 計算が上限（$kind）で打ち切られた理由を答えない（答え: $answer）"; rc=1; fi
 done
 if node -e "require('playwright')" >/dev/null 2>&1; then
@@ -324,7 +325,8 @@ const base = process.env.BASE, seeds = (process.env.SEEDS || '1').split(',').map
               showTab('feasibility'); const chosen = { f: pick(m), m: pick(f) }, form = document.getElementById('feasibilityForm');
               for (const [side, b] of Object.entries(chosen)) { form.querySelector(`[name=${side}_mode][value=fromdb]`).click(); const s = document.getElementById(side + '_db_select'); s.value = b.id; s.dispatchEvent(new Event('change', { bubbles: true })); }
               await Promise.all(Object.values(chosen).map(b => BirdDB.phases(b).wait)); let sent = false;
-              form.requestSubmit = () => {}; for (let i = 0; i < 200 && !(sent = prepareFeasibility(form)); i++) await new Promise(r => setTimeout(r, 10)); delete form.requestSubmit;
+              for (let i = 0; i < 5 && !sent; i++) { const again = new Promise(r => { form.requestSubmit = r; }); if (!(sent = prepareFeasibility(form))) await Promise.race([again, new Promise(r => setTimeout(r, 40000))]); }   // 答えが届くと、画面が送り直す。その合図を待つ（時間で待つと、混んだ計算機で足りない）
+              delete form.requestSubmit;
               if (!sent) return { act, bad: '登録から選んだ父母を、計算に送れない' };
               for (const [side, b] of Object.entries(chosen)) { const g = JSON.parse(form.elements[side + '_' + PARENT_RECORD.genotype].value); if (!Object.keys(LOCI_MASTER).every(l => l in g || GenoData.unknownLoci(g).includes(l)) || form.elements[side + '_' + PARENT_RECORD.look].value !== BirdDB.lookOf(b).baseColor) return { act, bad: '送る欄が、選んだ記録と違う: ' + side }; }
             }

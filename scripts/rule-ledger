@@ -28,7 +28,7 @@ def sections(path):
             out.append((head, body)); head, body = line[3:].strip(), []
         else: body.append(line.rstrip())
     out.append((head, body))
-    return [(h, '\n'.join(b).strip()) for h, b in out if '\n'.join(b).strip()]
+    return [(h, '\n'.join(b).strip()) for h, b in out if h != '(冒頭)' or '\n'.join(b).strip()]   # 見出しだけの節も、見出しが規則を書ける
 fingerprint = lambda text: hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
 
 real = {}
@@ -36,6 +36,7 @@ for f in files:
     if not os.path.isfile(f):
         print(f'NG   rule-ledger: 対象の文書 {f} が無い'); sys.exit(1)
     for h, text in sections(f):
+        if (f, h) in real: print(f'NG   rule-ledger: {f} に、同じ見出しの節「{h}」が2つある（片方しか照合できない）。直し方: 見出しを別の名前にするか、1つの節にまとめる'); sys.exit(1)
         real[(f, h)] = text
 if not real:
     print('NG   rule-ledger: 節を1つも読めない（照合が空振りしている）'); sys.exit(1)

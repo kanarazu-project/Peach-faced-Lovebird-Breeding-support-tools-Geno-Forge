@@ -41,10 +41,11 @@ function lociName(array $loci, string $join = 'linked'): string { return Agaporn
 $lang = getLang();
 // 時間かメモリの上限で計算が打ち切られたら、白い画面で終わらせず、理由と戻り道を出す（計算は、画面を書き始める前に行う）
 register_shutdown_function(function () use ($lang) {
-    if (!cutByLimit()) return;
-    header('Content-Type: text/html; charset=utf-8'); header('X-Refused: calc_too_long');   // 画面の fetch は、理由の符号だけを読む
+    if (($why = cutByLimit()) === '') return;
+    while (ob_get_level() > 0) ob_end_clean();   // 書きかけの CSV
+    header('Content-Type: text/html; charset=utf-8'); header("X-Refused: $why");   // 画面の fetch は、理由の符号だけを読む
     if (function_exists('header_remove')) header_remove('Content-Disposition');
-    echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>' . PageData::MARKS['caution'] . ' ' . htmlspecialchars(t('calc_too_long')) . '</p><p><a href="index.php?lang=' . $lang . '">← ' . APP_ICON . ' ' . APP_NAME . '</a></p>';
+    echo '<!DOCTYPE html><html lang="' . $lang . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>' . PageData::MARKS['caution'] . ' ' . htmlspecialchars(t($why)) . '</p><p><a href="index.php?lang=' . $lang . '">← ' . APP_ICON . ' ' . APP_NAME . '</a></p>';
 });
 // セキュリティ: langパラメータをホワイトリストで検証
 if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() が辞書の言語だけに絞った値
@@ -215,7 +216,7 @@ try {
         // 全件CSV出力（フィルタリングなし）。注記（見た目に出ない変異・見分けのつかない色）は、画面と同じ計算の行から採る
         $noted = [];
         foreach ((new GeneticsCalculator())->ofRequest(asked(), 'offspring_records')['phenotype'] ?? [] as $o) $noted[GeneticsCalculator::keyOfRow($o)] = $o;
-        $result = (new GeneticsCalculator())->ofRequest(asked(), 'phenotype_only');
+        $result = (new GeneticsCalculator())->ofRequest(asked(), 'phenotype_only', 'one_by_one');
     } elseif ($action === 'pathfind') {
         $result = (new PathFinder())->findPath(entered('pathfind', 'target', ''));
     } elseif ($action === 'estimate') {
@@ -237,7 +238,7 @@ if ($action === 'calculate_csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="breeding_results_full.csv"');
 
-    $output = fopen('php://output', 'w');
+    $output = fopen('php://temp', 'w+');   // 全部書けてから送る（途中で打ち切られたとき、欠けたファイルを渡さない）。大きくなれば、メモリでなくディスクに溜まる
     $csvRow = fn(array $cells) => fputcsv($output, $cells, ',', '"', '');   // 逃がし文字は使わない（引用符は二重にするだけ。省くと PHP 8.4 が注意を出す）
     // BOM for Excel
     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
@@ -268,7 +269,8 @@ if ($action === 'calculate_csv') {
     if (!empty($result['omitted'])) {
         $csvRow(['', t('csv_left_out'), '', $percent($result['omitted']['phenotypeProbability'] * 100), '', '', '', '']);
     }
-    fclose($output);
+    rewind($output);
+    fpassthru($output);
     exit;
 }
 ?>

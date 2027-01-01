@@ -233,7 +233,7 @@
 [hidden] { display: none !important; }
 
 html {
-    font-size: 16px;
+    font-size: 100%;   /* ブラウザの「文字の大きさ」の設定に従う */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -856,7 +856,7 @@ textarea {
    ======================================== */
 #toasts {
     position: fixed;
-    bottom: calc(var(--panel-height, 0px) + .5rem);   /* 家系図の画面の下に出ている帯（高さは family.js が測る）を隠さない */
+    bottom: calc(var(--panel-height, 0px) + .5rem);   /* 家系図の画面の下に出ている帯（高さは --panel-height に入る）を隠さない */
     pointer-events: none;
     right: var(--space-xl);
     z-index: 10001;   /* 確認の窓より手前 */
@@ -941,7 +941,7 @@ footer {
     transition: all 0.2s ease;
 }
 
-.bird-card:not(.readonly):hover { background: var(--bg-elevated); border-color: var(--accent-cyan); transform: translateY(-3px); box-shadow: 0 8px 24px var(--border-subtle); }
+.bird-card:where(:not(.readonly)):hover { background: var(--bg-elevated); border-color: var(--accent-cyan); transform: translateY(-3px); box-shadow: 0 8px 24px var(--border-subtle); }
 
 .bird-card.filled {
     border-style: solid;
@@ -1154,7 +1154,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
     flex-direction: column;
 }
 
-.child-card:not(.readonly):hover {
+.child-card:where(:not(.readonly)):hover {
     border-color: var(--accent-cyan);
     transform: scale(1.05);
 }
@@ -1304,7 +1304,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
 .child-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
 /* 答えを待つ間、画面を覆って触れないようにする（genodata.js の whileAsking） */
 #askingCover { position: fixed; inset: 0; z-index: 10002; cursor: wait; display: flex; align-items: center; justify-content: center; }
-#askingCover.shown { background: var(--black-45); color: var(--text-bright); font-size: 1.05rem; }
+#askingCover.shown { gap: 1rem; background: var(--black-45); color: var(--text-bright); font-size: 1.05rem; }
 /* 推論の結果: 試し交配の助言 */
 
 /* ── 画面の部品（以前は index.php の中にあった） ── */
@@ -1527,7 +1527,7 @@ input[readonly] { opacity: .6; }
 @media (max-width: 768px) {
     :root {
         --narrow: 1;   /* 境目の幅はここだけ。JS は isNarrow() で聞く */
-        font-size: 15px;
+        font-size: 93.75%;   /* 既定の設定なら 15px */
     }
 
     #app-container {
@@ -1613,7 +1613,7 @@ input[readonly] { opacity: .6; }
 }
 /* 指で押す端末: 隣り合う小さいボタンを広げる */
 @media (pointer: coarse) {
-    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }   /* 16px 未満だと、iPhone は触れたときに画面を拡大する */
+    input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: max(16px, 1rem) !important; }   /* 16px 未満だと、iPhone は触れたときに画面を拡大する */
     .act-btn { width: var(--tap); height: var(--tap); font-size: 1rem; }
     .card-actions { gap: 8px; }
     :root { --tap: 40px; }

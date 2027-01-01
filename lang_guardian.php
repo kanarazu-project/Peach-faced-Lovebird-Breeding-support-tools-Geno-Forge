@@ -339,13 +339,13 @@ $guardian_translations = [
     'double_factor_dark_message' => 'Evitare {locus:dark} {DF} × {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_parent_child'=>'genitore × figlio', 'kin_full_siblings'=>'fratelli pieni', 'kin_half_siblings'=>'fratellastri (un genitore in comune)', 'kin_grandparent'=>'nonno/nonna × nipote', 'kin_uncle'=>'zio/zia × nipote', 'kin_cousins'=>'primi cugini', 
-            'f_critical_message' => 'Coefficiente consanguineità F={f}% - {ui:risk_critical}',
+            'f_critical_message' => 'Coefficiente di consanguineità F={f}% - {ui:risk_critical}',
     'f_critical_detail' => 'Come {kin:critical}',
     'f_critical_action' => 'Per favore introduci uccelli da linea completamente diversa',
-    'f_high_message' => 'Coefficiente consanguineità F={f}% - {ui:risk_high}',
+    'f_high_message' => 'Coefficiente di consanguineità F={f}% - {ui:risk_high}',
     'f_high_detail' => 'Come {kin:high}',
     'f_high_action' => 'Fortemente raccomandato introdurre linea diversa',
-    'f_moderate_message' => 'Coefficiente consanguineità F={f}%',
+    'f_moderate_message' => 'Coefficiente di consanguineità F={f}%',
     'f_moderate_detail' => 'Come {kin:moderate}',
     'f_moderate_action' => 'Richiesta gestione continua della linea',
 
@@ -410,13 +410,13 @@ $guardian_translations = [
     'double_factor_dark_message' => 'Evitar {locus:dark} {DF} × {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_parent_child'=>'padre/madre × hijo/hija', 'kin_full_siblings'=>'hermanos completos', 'kin_half_siblings'=>'medios hermanos (comparten un progenitor)', 'kin_grandparent'=>'abuelo/abuela × nieto/nieta', 'kin_uncle'=>'tío/tía × sobrino/sobrina', 'kin_cousins'=>'primos hermanos', 
-            'f_critical_message' => 'Coeficiente consanguinidad F={f}% - {ui:risk_critical}',
+            'f_critical_message' => 'Coeficiente de consanguinidad F={f}% - {ui:risk_critical}',
     'f_critical_detail' => 'Tan cercano como {kin:critical}',
     'f_critical_action' => 'Por favor introduzca aves de línea completamente diferente',
-    'f_high_message' => 'Coeficiente consanguinidad F={f}% - {ui:risk_high}',
+    'f_high_message' => 'Coeficiente de consanguinidad F={f}% - {ui:risk_high}',
     'f_high_detail' => 'Tan cercano como {kin:high}',
     'f_high_action' => 'Fuertemente recomendado introducir línea diferente',
-    'f_moderate_message' => 'Coeficiente consanguinidad F={f}%',
+    'f_moderate_message' => 'Coeficiente de consanguinidad F={f}%',
     'f_moderate_detail' => 'Tan cercano como {kin:moderate}',
     'f_moderate_action' => 'Requiere gestión continua de línea',
 
@@ -544,7 +544,7 @@ $guardian_translations = [
                     
     // --- ダークDF蓄積チェック ---
         'double_factor_dark_detail' => 'คุณภาพขนและขนาดตัวจะลดลง (ไม่ใช่รายงานเรื่องการตายหรือลูกอ่อนแอ)',
-    'double_factor_dark_action' => 'หากต้องการ {DF} ให้จับคู่นก {SF} สองตัว และจับคู่นก {DF} กับนกที่ไม่มี{locus:dark}',
+    'double_factor_dark_action' => 'หากต้องการ {DF} ให้จับคู่นก {SF} สองตัว และจับคู่นก {DF} กับนกที่ไม่มี {locus:dark}',
 
     // --- 近交係数チェック ---
     'lineage_rule' => '{lineage} × {lineage}: ไม่เกิน {limit} รุ่นติดต่อกัน แม้ไม่ได้เป็นญาติกัน (ขีดจำกัดเพื่อความระมัดระวัง)',
@@ -552,13 +552,13 @@ $guardian_translations = [
     'double_factor_dark_message' => 'หลีกเลี่ยง {locus:dark} {DF} × {DF}',
     // 近交係数の区切り（HEALTH_RULES の inbreeding）にあたる続柄。ほかの文は {ui:kin_…} で引く
     'kin_parent_child'=>'พ่อแม่ × ลูก', 'kin_full_siblings'=>'พี่น้องร่วมพ่อแม่', 'kin_half_siblings'=>'พี่น้องต่างพ่อหรือต่างแม่ (มีพ่อหรือแม่ร่วมกันหนึ่งตัว)', 'kin_grandparent'=>'ปู่ย่าตายาย × หลาน', 'kin_uncle'=>'ลุงป้าน้าอา × หลาน', 'kin_cousins'=>'ลูกพี่ลูกน้อง', 
-            'f_critical_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - {ui:risk_critical}',
+            'f_critical_message' => 'ค่าสัมประสิทธิ์เลือดชิด F={f}% - {ui:risk_critical}',
     'f_critical_detail' => 'ใกล้เท่า{kin:critical}',
     'f_critical_action' => 'กรุณานำเข้านกจากสายเลือดที่ไม่เกี่ยวข้องโดยสิ้นเชิง',
-    'f_high_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}% - {ui:risk_high}',
+    'f_high_message' => 'ค่าสัมประสิทธิ์เลือดชิด F={f}% - {ui:risk_high}',
     'f_high_detail' => 'ใกล้เท่า{kin:high}',
     'f_high_action' => 'แนะนำอย่างยิ่งให้นำเข้าสายเลือดอื่น',
-    'f_moderate_message' => 'ค่าสัมประสิทธิ์ผสมเลือดชิด F={f}%',
+    'f_moderate_message' => 'ค่าสัมประสิทธิ์เลือดชิด F={f}%',
     'f_moderate_detail' => 'ใกล้เท่า{kin:moderate}',
     'f_moderate_action' => 'ต้องการการจัดการสายเลือดอย่างต่อเนื่อง',
 

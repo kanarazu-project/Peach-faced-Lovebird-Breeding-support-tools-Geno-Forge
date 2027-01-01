@@ -28,7 +28,7 @@ while IFS="$tab" read -r regex path; do
   case "$path" in *..*) continue;; .claude/skills/*/SKILL.md) ;; *) continue;; esac
   [ -f "$root/$path" ] || continue
   case " $seen " in *" $path "*) continue;; esac
-  if printf '%s' "$prompt" | grep -Eiq -e "$regex" 2>/dev/null; then
+  if printf '%s' "$prompt" | LC_ALL=C.UTF-8 grep -Eiq -e "$regex" 2>/dev/null; then
     seen="$seen $path"
     echo "この依頼には、次の手順が当てはまる（出どころ: $path）。この手順に従え。"
     echo "-----"

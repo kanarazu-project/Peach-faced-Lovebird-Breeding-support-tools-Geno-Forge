@@ -515,7 +515,7 @@ def twice(s):
             m = key.match(t, i)
             # 分け書きの式（if (…) { … }）と、文の札（名前:）は、鍵ではない
             if m and not re.match(r'(?:if|for|while|switch|catch|function|return|case|default)$', m[2]) and not (m[3] == ':' and last in '};'):
-                name = (re.search(r'get|set', m[1]) or [''])[0] + ' ' + (m[2][1:-1] if m[2][0] in '\'"' else m[2])
+                name = (re.search(r'get|set|static', m[1]) or [''])[0] + ' ' + (m[2][1:-1] if m[2][0] in '\'"' else m[2])
                 if name in open_[-1]: out.append((i, name.strip()))
                 open_[-1].add(name)
         if c in '{([': open_.append(set())
@@ -526,6 +526,33 @@ def twice(s):
 for p in [*JS, 'scripts/facts.js']:
     text = open(p, encoding='utf-8').read()
     for i, name in twice(text): bad(f'{p}:{line(text, i)}', f'1つの物の中に {name} が2度書いてある（後ろが、前を黙って消す）', '働きが違うなら、名前を分ける。同じなら、片方を消す')
+
+# 書くだけで、だれも読まない局所変数（正本の表や番号を読む行なら、ここでも規則を使っていると読み違える）。foreach の鍵・引数・スーパーグローバルは除く
+UNREAD = r'''
+$set = function (array $t, int $k): bool {   // この変数へ入れているだけか（$x = … と、[…, $x, …] = …）
+  if (($t[$k + 1] ?? '') === '=') return true;
+  if (!in_array($t[$k + 1] ?? '', [',', ']'], true)) return false;
+  for ($deep = 1; $deep && isset($t[++$k]);) $deep += ($t[$k] === '[' || $t[$k] === '(') - ($t[$k] === ']' || $t[$k] === ')');
+  return ($t[$k] ?? '') === ']' && ($t[$k + 1] ?? '') === '='; };
+foreach (array_slice($argv, 1) as $f) { $t = array_values(array_filter(token_get_all(file_get_contents($f)), fn($x) => !is_array($x) || !in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+  foreach ($t as $i => $x) { if (!is_array($x) || $x[0] !== T_FUNCTION || !is_array($t[$i + 1] ?? 0) || $t[$i + 1][0] !== T_STRING) continue;
+    $deep = 0; $in = false; $met = [];
+    for ($k = $i + 2; $k < count($t); $k++) { $s = is_array($t[$k]) ? $t[$k][1] : $t[$k];
+      if ($s === '{' || $s === '${') { $deep++; $in = true; } elseif ($s === '}' && --$deep === 0) break; elseif ($s === ';' && !$in) break;
+      if (is_array($t[$k]) && $t[$k][0] === T_VARIABLE) $met[$s][] = [$t[$k][2], $in && $set($t, $k)]; }
+    foreach ($met as $name => $at) if (count($at) === 1 && $at[0][1] && $name[1] !== '_') echo "$f\t{$at[0][0]}\t{$t[$i + 1][1]}\t$name\n"; } }
+'''
+for row in subprocess.run(['php', '-r', UNREAD, *(p for p in glob.glob('*.php') if p != 'debug_test.php')], capture_output=True, text=True, check=True).stdout.splitlines():
+    f, n, where, name = row.split('\t'); bad(f'{f}:{n}', f'{where} の {name} は、書くだけで、だれも読まない', '消す。使うはずだったのなら、使っている所の写しのほうを消して、この変数を読む')
+
+# 一番外の名前も同じ（画面の JS は、どのファイルも1つの場所に読み込む）
+tops = {}
+for p in JS:
+    text = open(p, encoding='utf-8').read()
+    for m in re.finditer(r'(?m)^(?:(?:async )?function\*? *|const |let |class )(\w+)', words_only(text, keep=True)):
+        if m[1] in tops: bad(f'{p}:{line(text, m.start())}', f'{m[1]} は {tops[m[1]]} にもう書いてある（後ろが、前を黙って消す）', '働きが違うなら、名前を分ける。同じなら、片方を消す')
+        tops[m[1]] = f'{p}:{line(text, m.start())}'
+if len(tops) < 200: bad('ssot-doors', f'JS の一番外の名前を {len(tops)} 個しか読めない', '一番外の宣言は、行頭から「function 名前」「const 名前」と書く')
 
 # ── 部品の公開の名前 ── 外（ほかのファイル・画面のボタン・検査）が使わない名前に _ を付けておくと、直すときに影響の及ぶ範囲が、そのファイルの中だけだと分かる
 pages = {**{p: open(p, encoding='utf-8').read() for p in [*JS, 'index.php', 'genetics.php']}}

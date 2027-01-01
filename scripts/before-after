@@ -6,7 +6,7 @@
 #   入力は、直した版の座位・色の表から作り、両方の版に同じものを渡す。種は直す前の版の番号から決めるので、同じ直しには同じ入力、次の直しには別の入力になる。
 #   遅くなるのが正しい答えのために避けられないときだけ、BEFORE_AFTER_SLOWER="理由" で通せる（理由は出力に残る）。新しく止まるほうを通す口は無い。
 #   pre-commit が、genetics.php をステージしたコミットで走らせる（HEAD とステージした中身を比べる）。
-# 見る範囲は genetics.php の答え（Api の全部の問い・配合の計算の3つの入力方法・育成の道筋・見た目からの推定）だけ。問いの種類と任意の欄は Api::ASKS と照らし、1度も使わない物があれば不合格にする。画面の直しは、js-check・browser-test・ui-fuzz を直す前と後に走らせる。
+# 見る範囲は genetics.php の答え（Api の全部の問い・配合の計算の3つの入力方法・育成の道筋・見た目からの推定）だけ。問いの種類と任意の欄は Api::ASKS と照らし、1度も使わない物があれば不合格にする。画面の直しの確かめ方は .claude/skills/fix/SKILL.md の 7。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import collections, json, math, os, select, subprocess, sys, tempfile, threading, time
@@ -29,7 +29,7 @@ if not sha or old.returncode: stop(f'直す前の版 {base} の genetics.php を
 if old.stdout == open('genetics.php', encoding='utf-8').read():
     print(f'OK   before-after: genetics.php は {sha[:7]} と同じ（比べるものが無い）'); sys.exit(0)
 if seed is None: seed = int(sha[:7], 16)
-SHARDS, SLOWER, FLOOR = 2, 1.3, 1.0   # 遅いとする倍率と、比べるのに足りる秒数（それより短い種類は、足りるまで同じ問いを繰り返して測る）
+SHARDS, SLOWER, FLOOR, FELT = 2, 1.3, 1.0, .001   # FELT: 1問にこの秒数もかからない種類は、何倍になっても使う人には分からないので、比べない（大きな計算の中で何度も呼ぶ分は、その計算の種類の時間に出る）。ほかは、遅いとする倍率と、比べるのに足りる秒数（それより短い種類は、足りるまで同じ問いを繰り返して測る）
 ONE = 3                               # 1つの問いだけが遅くなったとする倍率（FLOOR 秒を超えた問いだけ。合計に埋もれる分を見る）
 LIMIT, ENDLESS = 60, 2                # 1つの問いを待つ秒数（製品の上限は30秒）と、終わらない問いがこの数になったら残りを解かない
 
@@ -101,7 +101,7 @@ foreach (Api::ASKS as $action => $spec) { if (empty($used[$action])) fwrite(STDE
 ASK = r'''<?php   // 1つの版に、受け取った問いを順に解かせる。答え・断り・停止と、かかった時間を1行ずつ書く（$argv[2] は、同じ問いを繰り返す回数）
 ini_set('display_errors', '0'); $answered = true;
 set_error_handler(function ($no, $why, $file, $line) { throw new ErrorException("$why (line $line)"); });
-register_shutdown_function(function () use (&$answered) { if (!$answered) echo json_encode(['stopped' => error_get_last()['message'] ?? 'exit', 'time' => 0]), "\n"; });   // メモリ切れなど、例外にならない停止
+register_shutdown_function(function () use (&$answered) { if (!$answered) echo json_encode(['stopped' => error_get_last()['message'] ?? 'exit', 'time' => 0, 'ended' => true]), "\n"; });   // メモリ切れなど、例外にならない停止
 require $argv[1]; $clock = function () { $u = getrusage(); return $u['ru_utime.tv_sec'] + $u['ru_utime.tv_usec'] / 1e6; };
 $solve = function (array $ask) {
     switch ($ask['action']) {
@@ -156,6 +156,7 @@ with tempfile.TemporaryDirectory() as d:
                     late = p.poll() is None and time.monotonic() >= until; endless += late
                     rows[todo.pop(0)] = {'stopped': f'{LIMIT} 秒たっても終わらない' if late else '答えを書かずに終わった', 'time': 0}; break
                 rest = after_line; rows[todo.pop(0)] = row = json.loads(line)
+                if row.pop('ended', False): break   # この子は終わる。次の問いは、立ち上げ直した子に聞く
                 if times == 1 and p.poll() is not None and b'\n' not in rest: break
             p.kill(); p.wait(); p.stdout.close()
     def both(mine, times=1):
@@ -170,7 +171,7 @@ with tempfile.TemporaryDirectory() as d:
     again = {}
     for kind in dict.fromkeys(kinds):
         mine = [i for i, k in enumerate(kinds) if k == kind and before[i] and after[i] and 'answer' in before[i] and 'answer' in after[i]]; short = sum(before[i]['time'] for i in mine)
-        if mine and short < FLOOR and sum(after[i]['time'] for i in mine) > short * SLOWER ** .5:
+        if mine and short < FLOOR and (late := sum(after[i]['time'] for i in mine)) > short * SLOWER ** .5 and late > len(mine) * FELT:
             again[kind] = [sum(r[i]['time'] for i in mine if r[i]) for r in both(mine, math.ceil(1.5 * FLOOR / max(short, .01)))]
 ng, warn, spent, why = [], [], collections.defaultdict(lambda: [0, 0]), os.environ.get('BEFORE_AFTER_SLOWER', '').strip(); stops, moved, one = (collections.defaultdict(list) for _ in range(3))
 unsolved, fresh = 0, collections.Counter()

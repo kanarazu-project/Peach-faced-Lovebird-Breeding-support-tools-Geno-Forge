@@ -143,6 +143,8 @@ const GenoData = {
     isAbove(upper, place) { return upper.startsWith(place + '_'); },
     /** 親や祖先の欄（位置の名前）に入る個体の性別。子の位置は決まらないので undefined */
     sexAt(place) { return this.data().placeSex[this.placeStep(place)[1]]; },
+    /** その親・祖先の欄に選べる個体か（性別の分かっている個体だけ） */
+    fitsSide(bird, place) { return bird.sex === this.sexAt(place); },
     /** その性別の個体が入る親の欄（sire・dam）。性別が分からなければ undefined */
     sideOf(sex) { return this.parents().find(side => this.sexAt(side) === sex); },
 
@@ -219,11 +221,17 @@ async function askServer(body, whole = () => true) {
     });
 }
 
-/** 問い合わせの失敗を画面の言葉にする。理由の符号と同じ名前の文（calc_too_long・server_silent・page_outdated）があれば、それ。無ければ、つながらない・送った内容を断られた・途中で失敗した、の3つ */
+/** 問い合わせの失敗を画面の言葉にする。理由の符号と同じ名前の文（calc_too_long・calc_too_big・server_silent・page_outdated）があれば、それ。無ければ、つながらない・送った内容を断られた・途中で失敗した、の3つ */
 function askFailure(e) {
     const why = String(e?.message || '');
     return (/^[a-z]+(_[a-z]+)+$/.test(why) && T[why]) || uiText(e?.unreachable ? 'server_unreachable' : e?.refused ? 'server_refused' : 'calc_failed');
 }
+
+/** サーバーが記録を断った理由の文（登録・家系図の入力）。羽色と合わない座位が分かれば、その名前を添える */
+const recordRefusal = ({ error, clashing = [] }) => (clashing.length ? withNote(uiText(error), listed(clashing.map(l => locusLabel(l)))) : uiText(error));
+
+/** 聞けなかったことを、まだ言っていない箱 el にだけ書く（draw）。もう言ってあれば、やり直すたびに読み上げない */
+function sayOnce(el, draw) { if (el && !el.querySelector('[data-failure]')) draw(el); }
 
 /** サーバーに聞けなかったことを、画面の中に出す箱。どの画面も、これで出す。key は、{reason} に理由が入る文の鍵 */
 function failureBox(e, key = '') {
@@ -240,31 +248,35 @@ function waitingBox(text) { return `<div class="empty-state" role="status"><p>�
 
 /**
  * 答えを待つ間、画面を触れないようにする（待つ間に消した・替えた個体へ、あとから書き込まない）。すぐ終わらなければ、待っていることを出す。
- * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（lockInputs）
+ * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（lockInputs）。cancel: やめる処理（あれば、やめるボタンも出す）
  */
 let waitingJobs = 0;
 /** 待っていることを出すまでの時間・2度押しの2回目とみなす時間（ミリ秒） */
 const SLOW_MS = 300, DOUBLE_PRESS_MS = 600;
 const holdKeys = e => { if (!e.ctrlKey && !e.metaKey && !/^F\d/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } };
-async function whileAsking(job) {
+async function whileAsking(job, cancel = null) {
     if (!document.body) return job;
     if (!waitingJobs++) {
         const cover = Object.assign(document.createElement('div'), { id: 'askingCover' });
         cover.setAttribute('role', 'status');
         document.body.appendChild(cover);
-        setTimeout(() => { cover.textContent = '⏳ ' + uiText('asking_server'); cover.className = 'shown'; }, SLOW_MS);
+        setTimeout(() => { cover.textContent = '⏳ ' + uiText('asking_server'); cover.className = 'shown'; if (cancel) cover.appendChild(Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-small btn-outline', textContent: uiText('cancel'), onclick: cancel })); }, SLOW_MS);
         document.addEventListener('keydown', holdKeys, true);
     }
     try { return await job; }
     finally { if (!--waitingJobs) { document.getElementById('askingCover')?.remove(); document.removeEventListener('keydown', holdKeys, true); } }
 }
 
-/** ページが替わるのを待つ間（計算を送った・言語を替えた）も触れないようにする: このあとに書いた入力は、確認も無しに消える。Esc でやめる。ブラウザの「このページを離れますか」で残ったときと、「戻る」で復元されたときは解く */
+/**
+ * ページが替わるのを待つ間（計算を送った・言語を替えた）も触れないようにする: このあとに書いた入力は、確認も無しに消える。Esc か「キャンセル」でやめる。
+ * 移動が取りやめになったとき（「このページに残る」・ブラウザの「中止」。navigateerror）、「戻る」で画面だけが動いたとき（popstate）、復元されたとき（pageshow）は解く
+ */
 function holdUntilLeft() {
-    whileAsking(new Promise(done => {
-        const events = { keydown: e => { if (e.key === 'Escape') { stop(); done(); } }, beforeunload: e => { if (e.defaultPrevented) setTimeout(done); }, pageshow: () => done() };
-        Object.entries(events).forEach(([type, fn]) => window.addEventListener(type, fn, { capture: type === 'keydown', once: type !== 'keydown' }));
-    }));
+    const over = new AbortController(), { signal } = over, left = new Promise(go => signal.addEventListener('abort', go)), done = () => over.abort(), cancel = () => { stop(); done(); };
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') cancel(); }, { capture: true, signal });
+    ['popstate', 'pageshow'].forEach(type => window.addEventListener(type, done, { signal }));
+    window.navigation?.addEventListener('navigateerror', done, { signal });
+    whileAsking(left, cancel);   // Esc の無い端末のために、ボタンも出す
 }
 
 // ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
@@ -382,18 +394,19 @@ function closeModal(modal) {
     if (el) restoreFocus(el, key);   // このあと一覧や家系図が描き直されても、描き直す側（keepFocus）が戻す
 }
 
-/** 保存の答えを待つ間、欄を止める（待つ間に書き足した分は、保存されずに消えていた）。返す関数で元に戻す */
-function lockInputs(form) {
-    const focused = document.activeElement, fields = [...form.querySelectorAll(':is(input, select, textarea):enabled')];
-    fields.forEach(el => { el.disabled = true; });
-    return () => { fields.forEach(el => { el.disabled = false; }); if (form.contains(focused) && document.activeElement === document.body) focused.focus({ preventScroll: true }); };
+/** 答えを待つ間、欄（form。無ければ null）と押したボタンを止める（待つ間に書き足した分は、保存されずに消えていた）。待つ間に作り直された欄（相）も止める。返す関数で、焦点も含めて元に戻す */
+function lockInputs(form, button) {
+    const focused = document.activeElement, mine = focused === button || !!form?.contains(focused), fields = [];
+    const lock = list => list.forEach(el => { el.disabled = true; fields.push(el); }), lockForm = () => lock([...form.querySelectorAll(':is(input, select, textarea):enabled')]), redrawn = new MutationObserver(lockForm);
+    if (form) { lockForm(); redrawn.observe(form, { childList: true, subtree: true }); }
+    if (button) lock([button]);
+    return () => { redrawn.disconnect(); fields.forEach(el => { el.disabled = false; }); if (mine && document.activeElement === document.body) focused.focus({ preventScroll: true }); };
 }
 
-/** 入力の画面（screen。閉じる側が release を呼ぶ）の欄とボタンを止めて、答え（job）を待つ。済んだら解く（待つ間に閉じたら、閉じた側が解いている） */
+/** 入力の画面（screen。閉じる側が release を呼ぶ。画面でなければ {}）の欄とボタンを止めて、答え（job）を待つ。済んだら解く（待つ間に閉じたら、閉じた側が解いている） */
 async function holdForm(screen, form, button, job) {
-    const unlock = lockInputs(form);
-    if (button) button.disabled = true;
-    screen.release = () => { screen.release = null; if (button) button.disabled = false; unlock(); };
+    const unlock = lockInputs(form, button);
+    screen.release = () => { screen.release = null; unlock(); };
     try { return await job(); } finally { screen.release?.(); }
 }
 
@@ -401,6 +414,9 @@ async function holdForm(screen, form, button, job) {
 async function confirmAnswered() {
     while (document.querySelector('.custom-confirm-overlay')) await new Promise(go => setTimeout(go, 50));
 }
+
+/** 答え（job）を待つ。待つ間に「破棄しますか」と聞いていたら、それに答えるまで待つ（このあとに出す別の確認へ、差し替わらないように。呼ぶ側は、このあとに閉じたかを見る） */
+async function answered(job) { try { return await job; } finally { await confirmAnswered(); } }
 
 /** 入力の途中で閉じるときだけ、破棄してよいか聞く（入力したかは、開いてからの入力の有無で見る） */
 function trackInput(modal) {
@@ -478,6 +494,8 @@ function tabName({ id, icon }) { return `${icon} ${escapeHtml(uiText('tab_' + id
 function plainText(value) {
     return String(value ?? '').normalize('NFKC').replace(/[\u00ad\u200b-\u200f\u2060\ufe00-\ufe0f\ufeff]/g, '').replace(/\s+/g, ' ').trim();
 }
+/** 欄に書いた文字。前後の空白を除き、見える字が1つも無ければ（ゼロ幅の文字だけなど）空とする */
+const writtenText = value => (plainText(value) ? String(value).trim() : '');
 /** 文字を比べるための形（大小文字の違いも無くす）。保存してある文字は書き換えない */
 const nameKey = value => plainText(value).toLowerCase();
 
@@ -539,14 +557,15 @@ function customConfirm(message) {
 /**
  * 長い計算を待つ間、砂時計の窓を出す（すぐ終わる計算では出さない）。経過した秒を見せ、キャンセル・Esc・「戻る」でやめられる。
  * 結果は job の答え。やめたら CalcStopped。サーバーの計算は止まらないが、答えは使わない
+ * shown: その計算の画面が開いているか。窓を出す瞬間に聞き、ほかの画面を見ている間は割り込まない
  */
 class CalcStopped extends Error {}
-async function withHourglass(job) {
+async function withHourglass(job, shown) {
     const since = performance.now(), seconds = new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'unit', unit: 'second', unitDisplay: 'long' });
     let close = null, clock = 0, wait = 0;
     const cancel = new Promise((_, stop) => {
         wait = setTimeout(() => {
-            if (document.querySelector('.custom-confirm-overlay')) return;
+            if (!shown() || document.querySelector('.custom-confirm-overlay')) return;
             openDialog(uiText('calculating'), 'calc-dialog', `<div class="calc-glass" aria-hidden="true">⏳</div><div class="calc-time" aria-hidden="true"></div><div class="calc-hint">${uiText('calc_wait')}</div>`, '', 'cancelled', (overlay, finish) => {
                 close = () => finish('done');
                 const show = () => { overlay.querySelector('.calc-time').textContent = seconds.format(Math.floor((performance.now() - since) / 1000)); };
@@ -625,7 +644,7 @@ function localClock(d) { return `${String(d.getHours()).padStart(2, '0')}:${Stri
 function localTime(d) { return `${localDate(d)} ${localClock(d)}`; }
 function fileStamp() { const now = new Date(); return `${localDate(now)}_${localClock(now).replace(':', '')}`; }
 
-/** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある。'submit' は、画面を移ってもやめる（showTab が新しくする） */
+/** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある。'submit' は、画面を移ってもやめる（画面を移ると、新しくなる） */
 const newestAsked = {};
 function newest(kind) {
     const mine = newestAsked[kind] = {};
@@ -641,7 +660,7 @@ const SAVED = {
     MAPS: 'familyMaps',                 // 名前を付けて保存した家系図
     WORK: 'genoforge_family_work',      // 作業中の家系図
     WINDOW: 'genoforge_window',         // この窓の印（ページを離れるときに次のページへ渡す）
-    FORMS: 'genoforge_calc_forms',      // 計算の入力の控え { calculate: [[名前, 値], …], pathfind: …, estimate: …, picks: 登録の個体を選ぶ欄, fatherPhases: 父ごとに選んだ相 }
+    FORMS: 'genoforge_calc_forms',      // 計算の入力の控え { calculate: [[名前, 値], …], pathfind: …, estimate: …, picks: 登録から選んだ個体, fatherPhases: 父ごとに選んだ相 }
     LANG: 'genoforge_lang_carry',       // 言語の切り替えで引き継ぐ選択
 };
 

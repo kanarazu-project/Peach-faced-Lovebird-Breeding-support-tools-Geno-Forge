@@ -28,7 +28,7 @@ class	PageData	AgapornisLoci,GeneticsCalculator,GenotypeEstimator,PairEvaluator,
 door	server	js	genodata.js=1	\bfetch\(	サーバーへの問いは genodata.js の askServer を通す（画面の版・待つ時間・読めない答え・中断の扱いがそこにある）
 door	server-app	js	app.js=2,genodata.js=2	\bfetchApp\(	計算の答えは PairJudge・BreedingPlanner など、いまある問いの関数から受ける。新しい問いは genodata.js の askServer を通す
 door	server-by-picture	js	guardian.js=1	new Image\(|\.src = |PairJudge\.request\(|\baction: (?!')	サーバーへは askServer（組なら PairJudge.ask）で聞き、計算の名前は字のまま書く	new Image() ¦ img.src = x ¦ PairJudge.request(a, b)
-door	screen-read	js	app.js=19,genodata.js=4,planner.js=1	\bfieldValue\(|(?<!function )\bnew FormData\(|\.options\.(?:length|some|filter|find)\b|(?:!|if \(|&& |\|\| |\? )(?:\w+\.)*querySelector(?:All)?\([^()]*\)(?:\.length)?(?=\)|;| [&|?])	画面の部品の有無・選択肢の数・欄の値を、状態の出どころにしない。画面へ出す前の値（記録・答え・部品の持つ欄）を使う。入力欄は、送るときに1か所で読む	if (!document.querySelector('.x')) go(); ¦ const n = el.options.length; ¦ const v = new FormData(form).get('x'); ¦ const v = fieldValue('x');
+door	screen-read	js	app.js=18,genodata.js=5,planner.js=1	\bfieldValue\(|(?<!function )\bnew FormData\(|\.options\.(?:length|some|filter|find)\b|(?:!|if \(|&& |\|\| |\? )(?:\w+\.)*querySelector(?:All)?\([^()]*\)(?:\.length)?(?=\)|;| [&|?])	画面の部品の有無・選択肢の数・欄の値を、状態の出どころにしない。画面へ出す前の値（記録・答え・部品の持つ欄）を使う。入力欄は、送るときに1か所で読む	if (!document.querySelector('.x')) go(); ¦ const n = el.options.length; ¦ const v = new FormData(form).get('x'); ¦ const v = fieldValue('x');
 door	const-fill	js	-	Object\.assign\([A-Z][A-Z_]+\b|(?:\w[eE]l|El|Box|Btn|Card)\.(?!on|value|hidden|title|disabled|checked|textContent|innerHTML|className|open|dataset|scroll|style|tabIndex|id\b|selected|type|placeholder|returnValue|download|href|inert|htmlFor|aria|readOnly|files)[a-z]\w* = 	状態を、定数や画面の要素に覚えさせない。登録や答えから使うたびに計算する。利用者の入力なら、いまある持ち主（birdForm など）に置く	Object.assign(LAST_LIST, x) ¦ listEl.birds = birds
 door	disk-local	js	birds.js=5	Disk\.write\('local'	登録・家系図の記録は、持ち主の公開の関数（BirdDB.addBird・updateBird、FamilyMap の保存）を呼んで書く（書けなかった理由が返り、ほかの窓へ知らせが届く）
 door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓ごとの作業は、いまある書き手（家系図の作業・画面の戻り先・モード）に載せる。保存欄は増やせない
@@ -136,7 +136,7 @@ door	none-mark	js	-	(?:\|\||\?|:) ?'(?:\?|-|—|–)'|\}[-—–]<|(?:const|let)
 door	split-default	core	-	splitGenotype\([^;\n]*\) \?\? 	読めない遺伝子型を空と見なさない。正しいと分かっている値は AgapornisLoci::allelesOf、外から来た値は null を断りにする	AgapornisLoci::splitGenotype($l, $g) ?? []
 # 記録の読み方・合わせ方を、2つ目に作らせない
 door	merge-record	js	-	\{ \.\.\.kept, \.\.\.bird\b	控えと記録を混ぜない。1羽の記録は、登録にあれば登録のもの、無ければ控えのもの（BirdDB.recordOf）	const b = { ...kept, ...bird };
-door	says-genotype	js	-	Object\.keys\([^)]*genotype[^)]*\)\.length	遺伝子型が書いてあるかは BirdDB.view(個体).told を見る（birds.js の中なら _knownLoci）	Object.keys(b.genotype).length
+door	says-genotype	js	-	Object\.keys\([^)]*genotype[^)]*\)\.length	遺伝子型が書いてあるかは BirdDB.view(個体).told を見る（birds.js の中なら knownLoci）	Object.keys(b.genotype).length
 door	says-genotype-php	core	-	empty\([^)]*\['genotype'\]\)	遺伝子型が書いてあるかは GeneticsCalculator::says に聞く	if (empty($b['genotype']))
 door	look-source	js	-	\bsource\b[^;\n]{0,20}'genotype'|\.source\b	羽色が遺伝子型から導いたものかは、読み（BirdDB.view の derived）に聞く。正規表現の .source なら、式をその場に書く	x.source ¦ source: 'genotype'
 door	look-write	js	birds.js=1	\.baseColor = 	記録の羽色を画面で書き換えない。サーバー（BirdRecord）が返した observed をそのまま保存する

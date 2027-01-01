@@ -59,7 +59,7 @@ c309ef76f7	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)�
 c3c025d630	equivalent:境目の値（割合がちょうど 1 − ROUNDING(1e-9)）でだけ違う。割合は交配の確率の比なので、この幅の値は出ない	BreedingPlan::middle: $chances[$i] < 1 - ROUNDING → <=
 0e34c01c1b	equivalent:動いた幅がちょうど 10 ポイントのときだけ違う。組換え率と頻度から計算した小数で、ちょうどにはならない	GeneticsCalculator::phasePosterior: > → >=
 0e688a12ae	equivalent:どの組の重みも符号が変わり、和で割ると元の値に戻る	GeneticsCalculator::violetStates: + → -
-8f0f269ea8	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
+5ad97c3e00	equivalent:手持ちの個体が入るのは2番目の組だけ（呼ぶのは middlePairs の1か所）なので、そこで止めても、残りの組は無い	BreedingPlan::finalHealth: continue; → break;
 02fe2357f9	equivalent:息子と娘のビットを入れ替えるだけ。reaches の答えは、0 かどうかと、父側・母側の組（& 3）でしか読まない	BreedingPlan::reachAt: ($sex === 'female') → ($sex !== 'female')
 4a062adfc4	equivalent:重さの同じ個体のうち、どれから決めるかが変わるだけ。そろう答えがあるかは順番によらない	FamilyLines::solveLoops: $rank / count(…) > $best → >=
 711f864fd6	equivalent:輪に居ない3羽も残して解くだけ。遅くなるが、そろう答えがあるかは同じ	FamilyLines::solveLoops: $times[$k] > 1 → >=

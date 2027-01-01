@@ -159,7 +159,20 @@ require_once "readme_lang.php"; require_once "scripts/words.php";
 $en = README_LANG["en"]; $short = fn($a) => implode(",", array_slice(array_values($a), 0, 5)) . (count($a) > 5 ? " ほか" . (count($a) - 5) . " 件" : "");
 $tags = function ($v) { preg_match_all("/<[^>]+>/", $v, $m); sort($m[0]); return $m[0]; };
 $marks = function ($v) { preg_match_all("/\{[a-zA-Z_0-9:-]+\}|<[^>]+>/", (string)$v, $m); sort($m[0]); return $m[0]; };
+// 差し込む名前（羽色・遺伝子は英語の字）と、前後の文のつなぎ目。言語ごとに、読めない形と直し方
+const NAMED = "\{(?:colour|shown|genes?|gene[12]|(?:colour|shown|locus):[\w-]+)\}";
+const JOINTS = [
+    "th" => ["/[\x{0E01}-\x{0E4E}]" . NAMED . "|" . NAMED . "[\x{0E01}-\x{0E4E}]|คือ เป็น/u", "差し込む英語名の前後に空白を入れる。「คือ」と「เป็น」は片方にする"],
+    "tl" => ["/" . NAMED . "\p{L}/u", "「ng」を名前に直に付けず、「{…} na …」と書く"],
+    "fr" => ["/\b(?:de|que) \{(?:colour|genes?|gene[12]|(?:colour|locus):(?:aqua|ino|o|edged)[\w-]*)\}/u", "母音で始まる名前が入ると d’ になるので、「du gène {…}」「de la couleur {…}」「issu du croisement {…}」のように、前置詞を名前に直に付けない"],
+];
+$joined = function (string $where, string $lang, array $dict) use ($check, $short) {
+    [$bad, $how] = JOINTS[$lang] ?? [null, null]; if ($bad === null) return;
+    $hit = array_keys(array_filter($dict, fn($v) => preg_match($bad, (string)$v)));
+    $check(!$hit, "{$where} の $lang で、差し込む名前と前後の文がつながらない: " . $short($hit) . "（直し方: {$how}）");
+};
 foreach (README_LANG as $lang => $dict) {
+    $joined("readme_lang.php", $lang, $dict);
     $miss = array_diff(array_keys($en), array_keys($dict)); $extra = array_diff(array_keys($dict), array_keys($en));
     $check(!$miss, "readme_lang.php の $lang に英語版の項目が無い: " . $short($miss));
     $check(!$extra, "readme_lang.php の $lang に英語版に無い項目がある: " . $short($extra));
@@ -203,6 +216,7 @@ $dicts = ["統合後" => $translations] + $dictionaries;
 foreach ($dicts as $name => $set) {
     $check(array_keys($set) === array_keys(README_LANG), "画面の辞書（{$name}）の言語の並びがアプリ内 README と違う: " . implode(",", array_keys($set)));
     foreach ($set as $lang => $dict) {
+        $joined("画面の辞書（{$name}）", $lang, $dict);
         $miss = array_diff(array_keys($set["en"]), array_keys($dict)); $extra = array_diff(array_keys($dict), array_keys($set["en"]));
         $check(!$miss, "画面の辞書（{$name}）の $lang に英語版の項目が無い: " . $short($miss));
         $check(!$extra, "画面の辞書（{$name}）の $lang に英語版に無い項目がある: " . $short($extra));

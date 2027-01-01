@@ -4031,7 +4031,7 @@ if ($runTests) {
         $stop = fn(array $a, array $b, bool $plan) => $e->evaluate($a, $b, $plan)['validation']['stop']; $each = [$bird('a', 'male', 'green', $of(null, 'b')), $bird('b', 'female', 'green', $of('a', null))];
         $m = $bird('a', 'male'); $w = $bird('b', 'female'); $half = [$bird('a', 'male', 'green', $of('x', 'y')), $bird('b', 'female', 'green', $of('x', 'z'))];
         return $bad([
-            '他人' => $v($m, $w) === 'ok:', '父が雌' => $v($w, $w) === 'fact:sex_male', '母が雄' => $v($m, $bird('b', 'male')) === 'fact:sex_female',
+            '他人' => $v($m, $w) === 'ok:', '父が雌' => $v($bird('c', 'female'), $w) === 'fact:sex_male', '両側に同じ1羽' => $v($w, $w) === 'fact:same_bird', '母が雄' => $v($m, $bird('b', 'male')) === 'fact:sex_female',
             '同じ個体' => $v($m, $bird('a', 'female')) === 'fact:same_bird', '番号の無い2羽' => $v(['sex' => 'male'], ['sex' => 'female']) === 'ok:',
             '互いが祖先' => $v($bird('a', 'male', 'green', $of(null, 'b')), $bird('b', 'female', 'green', $of('a', null))) === 'fact:pedigree_conflict',
             '互いが祖先の組も、計画では止め、記録では確かめる' => $stop(...[...$each, true]) === 'refuse' && $stop(...[...$each, false]) === 'confirm',
@@ -4172,7 +4172,7 @@ if ($runTests) {
             '最後の近交係数: ' . json_encode([$lastF([...$cocks, ...$hens]), $lastF([...array_reverse($cocks), ...$hens])]) => $lastF([...$cocks, ...$hens]) === $lastF([...array_reverse($cocks), ...$hens]),
             '健康の規則で使えない: ' . json_encode([$around['oneGeneration'] ?? null, $around['onlyBarred'] ?? null, $around['finalF'] ?? null]) => ($around['onlyBarred'] ?? null) === true && $around['onlyRelated'] === false && $around['finalHealth']['canBreed'] && $around['finalStop'] === null,
             'ほかに道が無ければ、いまの組を見せる' => ($stuck['onlyBarred'] ?? null) === false && $stuck['oneGeneration'] === true && count($stuck['pairs']) === 1,
-            '導入が要る計画' => count($buy['pairs']) > 1 && [$buy['finalParents'], $buy['finalF'], $buy['finalHealth'], $buy['siblingF'], $buy['relatedness']] === [null, null, null, null, null],
+            '導入が要る計画' => $buy['mate'] !== null && $buy['pairs'] === [] && [$buy['finalParents'], $buy['finalF'], $buy['finalHealth'], $buy['siblingF'], $buy['relatedness']] === [null, null, null, null, null],
             '続けがけと、関係の無い祖先の羽色' => $items([$k, $s, $d, $hen], $k, $hen) === $items([$k, $s, $d, $hen, $b('g', 'male')], $k, $hen),
             '手で入れた世代数の引き継ぎ' => [$gen($gens, 'r'), $gen([$gens[0], $out, $b('z', 'male', [], ['sire' => 'p', 'dam' => 'o'])], 'z')] === [4, 0] && in_array('general_limit', $items($gens, $kid, $out), true),
         ]);
@@ -4871,7 +4871,7 @@ if ($runTests) {
         foreach (['LOCI', 'COLOUR_SERIES', 'COLOUR_DARKNESS', 'COLOR_NAME_PARTS', 'HEALTH_RULES'] as $table) $walk((new ReflectionClassConstant('AgapornisLoci', $table))->getValue());
         $codes = array_filter(array_keys($languages), fn($k) => preg_match('/^[a-z]{2}$/', (string)$k));
         return $bad([
-            '子1500羽でも、相は成り立つ ' . json_encode(array_column($sire['arrangements'], 'percent', 'label')) => $sire['consistent'] && $sire['arrangements'][0]['probability'] > 0.999 && $sire['fixed'] === 0,
+            '子1500羽でも、相は成り立つ ' . json_encode(array_column($sire['arrangements'], 'percent', 'label')) => $sire['consistent'] && $sire['arrangements'][0]['percent'] === '>99.9' && !isset($sire['fixed']),
             '子1500羽の推定が 60MB で足りる: ' . round($used / 1e6) . 'MB' => $used < 60e6,
             '兄弟姉妹700羽でも、相は成り立つ ' . json_encode(array_column($kid['arrangements'], 'percent', 'label')) => $kid['consistent'] && abs($kid['arrangements'][0]['probability'] - 0.43 ** 2 / (0.43 ** 2 + 0.07 ** 2)) < 1e-6,   // 組換え率 14%: 並べ方の変わらない配偶子どうしか、組換えどうしか
             '名前の表にある言語は、宣言した言語（NAME_LANGUAGES）だけ ' . json_encode(array_values($codes)) => !array_diff($codes, AgapornisLoci::NAME_LANGUAGES) && count($codes) >= 2,
@@ -4965,7 +4965,7 @@ if ($runTests) {
         $get = 'innerValue';
         $targets = ['green', 'pied_dom_green', 'df_violet_seagreen', 'seagreen', 'df_violet_green', 'violet_aqua', 'dilute_aqua', 'lutino', 'opaline_lutino', 'creamino', 'df_violet_aqua', 'pallid_green', 'cinnamon_ino_green', 'fallow_bronze_green'];
         mt_srand(20261229); $ng = []; $n = $n2 = 0; $ends = ['later' => 0, 'related' => 0, 'ok' => 0]; $healthy = [0, 0]; $bares = 0;
-        for ($t = 0; $t < 480; $t++) {
+        for ($t = 0; $t < 600; $t++) {
             $target = $targets[$t % count($targets)]; $birds = [];
             $use = array_values(array_filter($all, fn($l) => (string)($byColor[$target]['male'][$l] ?? $wild($l, 'male')) !== $wild($l, 'male'))); if (mt_rand(0, 1)) $use[] = $all[mt_rand(0, count($all) - 1)];
             for ($i = 0, $top = mt_rand(1, 6); $i <= $top; $i++) { $sex = $i % 2 ? 'female' : 'male'; $g = [];
@@ -4985,12 +4985,15 @@ if ($runTests) {
             // 要る変異を受け持たない組（ダークを落とすだけなど）は、それが無いと終われないときだけ、計画に出る
             $lone = fn(string $m, string $f) => !array_filter($goals, fn($g) => array_filter(array_merge(...$young($g['locus'], $birds[$m], $birds[$f])), fn($x) => array_intersect($x, $g['alleles'])));
             $bareToo = (bool)array_filter($p['pairs'], fn($r) => $lone($r['male'], $r['female'])); $bares += (int)$bareToo;
-            $e = new PairEvaluator(array_values($birds)); $rows = []; $fit = 0;   // $fit: 外した組も数えた数
+            $solo = fn(array $b): array => array_combine(array_keys($wants), array_map(fn($l) => $b['sex'] === 'male' ? [[$key($bare($l, $b['genotype'][$l]))], []] : [[], [$key($bare($l, $b['genotype'][$l]))]], array_keys($wants)));   // 手持ちの個体は、その遺伝子型だけが生まれる「組」として数える
+            $e = new PairEvaluator(array_values($birds)); $rows = $odd = []; $fit = 0;   // $fit: 外した組も数えた数
             foreach ($birds as $m) foreach ($birds as $f) if ($m['sex'] === 'male' && $f['sex'] === 'female') {
                 $k = array_combine(array_keys($wants), array_map(fn($l) => $young($l, $m, $f), array_keys($wants)));
                 if (!$bareToo && $lone($m['id'], $f['id'])) continue;
-                $fit++; $h = $e->evaluate($m, $f, true); if ($h['health']['canBreed'] && !$h['validation']['stop']) { $rows[$m['id'] . $f['id']] = $k; $pairOf[$m['id'] . $f['id']] = [$m['id'], $f['id']]; }
+                if ($lone($m['id'], $f['id'])) $odd[] = $k; else $fit++;
+                $h = $e->evaluate($m, $f, true); if ($h['health']['canBreed'] && !$h['validation']['stop']) { $rows[$m['id'] . $f['id']] = $k; $pairOf[$m['id'] . $f['id']] = [$m['id'], $f['id']]; }
             }
+            foreach ($odd as $k) if (array_filter(array_merge($rows, array_map($solo, array_values($birds))), fn($x) => $either($k, $x))) $fit++;   // 受け持たない組は、目標につながるものだけを数える
             $good = array_filter($rows, fn($a) => (bool)array_filter($rows, fn($b) => $either($a, $b))); $name = fn(array $r) => $r['male'] . $r['female'];
             $id = $name($p['pairs'][0]); $first = $rows[$id]; $second = isset($p['pairs'][1]) ? $rows[$name($p['pairs'][1])] : $first;
             if ($p['candidates'] !== $fit) $fail('候補の数');
@@ -5004,8 +5007,6 @@ if ($runTests) {
                     foreach ($c[$l] ?? [] as $a) if (!$has($a)) $fail('出ないアレルを残す');
                     if (empty($c[$l])) foreach (array_unique(array_intersect(...array_merge([$ws[0]], $ws))) as $a) if ($has($a) > 0 && $has($a) < count($kids)) $fail('要るアレルを挙げない'); } }
             if (empty($p['finalParents'])) continue;
-            // 手持ちの個体は、その遺伝子型だけが生まれる「組」として数える
-            $solo = fn(array $b): array => array_combine(array_keys($wants), array_map(fn($l) => $b['sex'] === 'male' ? [[$key($bare($l, $b['genotype'][$l]))], []] : [[], [$key($bare($l, $b['genotype'][$l]))]], array_keys($wants)));
             ['male' => $so, 'female' => $da] = $p['finalParents']; $at = [1 => $first, 2 => $second]; $held = $so['bird'] ?? $da['bird'] ?? null;
             if ($held !== null) { $n2++; $at['hand'] = $solo($birds[$held]); foreach ([&$so, &$da] as &$x) if (isset($x['bird'])) $x['pair'] = 'hand'; unset($x); if (in_array($held, [$p['pairs'][0]['male'], $p['pairs'][0]['female']], true)) $fail('親へ掛け戻す'); }
             elseif ($p['finalStop'] !== null && array_filter($rows, fn($k, $i) => array_filter($birds, fn($b) => !in_array($b['id'], $pairOf[$i], true) && $either($k, $solo($b)) && !array_filter($birds, fn($c) => $c['inbreedingGen'] > 0)), ARRAY_FILTER_USE_BOTH)) $fail('手持ちへ掛ける道を見落とす');
@@ -6467,9 +6468,9 @@ if ($runTests) {
             try { foreach (['p', 'a', 'b'] as $id) (new KinPhases($flock))->posterior($id); (new PairEvaluator($flock))->evaluate($flock[1], $flock[2], true); (new BreedingPlan($flock, 'opaline_df_violet_turquoise'))->make(); }
             catch (Throwable $e) { $said ??= "$sex: " . $e->getMessage(); }
         }
-        $times = inner(GeneticsCalculator::class, 'times'); $none = ['vars' => [], 'rows' => ['' => 1.0]]; $two = ['vars' => ['x'], 'rows' => ['0' => 1.0, '1' => 0.5]];
+        $times = inner(GeneticsCalculator::class, 'times'); $none = ['vars' => [], 'rows' => ['' => 1.0]]; $two = ['vars' => ['x'], 'rows' => ['aa' => 1.0, 'ab' => 0.5]];
         return $bad(["止まらない: $said" => $said === null,
-            '列の無い表を掛けても、残りの表の列は変わらない' => $times($times($none, $two), $two) == ['vars' => ['x'], 'rows' => ['0' => 1.0, '1' => 0.25]]]);
+            '列の無い表を掛けても、残りの表の列は変わらない' => $times($times($none, $two), $two) == ['vars' => ['x'], 'rows' => ['aa' => 1.0, 'ab' => 0.25]]]);
     });
     $reg('Linkage phase: in a family with a loop (inbreeding), or with a parent or mate of unknown loci, the estimate equals counting everyone together', function () use ($bad) {
         $loci = array_keys(AgapornisLoci::LOCI); $U = AgapornisLoci::RECORD_UNKNOWN_LOCI; $swap = AgapornisLoci::rate('dark', 'parblue');
@@ -7037,7 +7038,7 @@ if ($runTests) {
         foreach ($colours as $c) foreach (AgapornisLoci::SEXES as $s) {
             $g = (new BirdRecord(['sex' => $s, 'genotype' => AgapornisLoci::colours()[$c]['genotype']])); $g = inner($g, 'loci')();
             foreach ($g as $l => $v) {
-                $same = [AgapornisLoci::genotypesAlike($l, $g, $s, '', fn() => true), AgapornisLoci::genotypesOfLook($l, ['baseColor' => $c], $s) ?? AgapornisLoci::canonicalGenotypes($l)[$s]];
+                $same = [AgapornisLoci::genotypesAlike($l, $g, $s, null, fn() => true), AgapornisLoci::genotypesOfLook($l, ['baseColor' => $c], $s) ?? AgapornisLoci::canonicalGenotypes($l)[$s]];
                 sort($same[0]); sort($same[1]); if ($same[0] !== $same[1]) $apart[$c] = $l;
             }
         }
@@ -7343,6 +7344,124 @@ if ($runTests) {
             'pair fields are named' => array_values(array_diff(array_keys($pair), $table['pairs[]'])) === ['probability', 'risk'], 'pair names are answered' => !array_diff($table['pairs[]'], array_keys($pair))]);
     });
 
+    // 16巡目の点検（担当6）: 親の仮定を1つに固定して、書かれたことより多くを言わない
+    $reg('What a cross and a typed record say does not go beyond the parents and the record as written', function () use ($bad) {
+        $rows = fn(array $f, array $m) => (new GeneticsCalculator)->ofRequest(['f_mode' => 'phenotype', 'f_baseColor' => $f[0], 'f_darkness' => $f[1] ?? '', 'm_mode' => 'phenotype', 'm_baseColor' => $m[0], 'm_darkness' => $m[1] ?? ''], 'offspring_records')['phenotype'];
+        $phase = function (array $rows, string $key): array { $out = []; foreach ($rows as $r) if ($r['colorKey'] === $key) $out[] = isset($r['record']['haplotypes']['autosomal_1']) ? 1 : 0; return array_values(array_unique($out)); };
+        $open = function (array $rows, string $key): array { $out = []; foreach ($rows as $r) if ($r['colorKey'] === $key) $out[] = count(array_intersect(AgapornisLoci::LOOKALIKE_LOCI, $r['record']['unknown'])); return array_values(array_unique($out)); };
+        $typed = ['dark' => 'Dd'] + AgapornisLoci::overlay('male', []); $ask = fn(array $bird, array $values, array $changed) => json_decode(json_encode(Api::answer(['action' => 'genotype', 'bird' => $bird, 'values' => $values, 'changed' => $changed, 'sex' => 'male'])), true);
+        $edited = $ask(['sex' => 'male', 'genotype' => [], 'observed' => []], $typed, array_keys($typed));
+        $form = json_decode(json_encode(Api::answer(['action' => 'form', 'items' => [['sex' => 'male', 'known' => $typed, 'unknown' => [], 'colour' => '']]])['items'][0]), true);
+        $read = json_decode(json_encode(Api::answer(['action' => 'records', 'items' => [['do' => 'import', 'bird' => ['sex' => 'male', 'genotype' => $typed + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []], 'observed' => ['baseColor' => '']]]]])['items'][0]), true)['record'];
+        $typo = $ask(['sex' => 'male', 'genotype' => $form['genotype'], 'observed' => $form['observed']], ['pied_rec' => 'pipi', 'fallow_pale' => 'flpflp'] + $typed, ['pied_rec', 'fallow_pale']);
+        $back = $ask(['sex' => 'male', 'genotype' => $typo['genotype'], 'observed' => $typo['observed']], $typed, ['pied_rec', 'fallow_pale']);
+        return $bad([
+            '隠れたダークの並びしだいで決まる相は書かない' => $phase($rows(['creamino'], ['turquoise_dark']), 'seagreen_dark') === [0] && $phase($rows(['seagreen_dark'], ['creamino']), 'seagreen_dark') === [0],
+            'どの仮定でも同じ相は書く' => $phase($rows(['creamino'], ['turquoise_olive']), 'seagreen_dark') === [1],
+            'ダークかバイオレットか分からない親の子を、どちらかに決めない: ' . json_encode($open($rows(['green', 'sf'], ['aqua']), 'darkgreen')) => $open($rows(['green', 'sf'], ['aqua']), 'darkgreen') === [2],
+            '2因子と書かれた親の子は決まる' => $open($rows(['green', 'df'], ['aqua']), 'darkgreen') === [0],
+            '全部の座位を書いて羽色を書かない記録は、窓・読み込み・編集で同じ羽色になる: ' . json_encode([$edited['observed'], $form['observed'], $read['observed']]) => $edited['observed'] == $form['observed'] && $read['observed'] == $form['observed'] && ($form['observed']['baseColor'] ?? '') !== '',
+            '一覧に無い組を入れて元に戻すと、羽色も戻る: ' . json_encode($back['observed']) => $back['observed'] == $form['observed'],
+        ]);
+    });
+    // 16巡目の点検（担当7）: いちばん大きい CSV と、「ほかもありうる」答えの割合
+    $reg('The largest CSV fits in the memory a page has, and an open answer never says 0.0 or 100.0', function () use ($bad) {
+        $f = ['parblue' => '+aq', 'dark' => 'Dd', 'violet' => 'Vv', 'fallow_pale' => '+flp', 'fallow_bronze' => '+flb', 'pied_dom' => 'Pi+', 'pied_rec' => '+pi', 'dilute' => '+dil', 'edged' => '+Ed', 'orangeface' => '+of', 'pale_headed' => '+ph'];
+        $sire = $f + ['ino' => '+pld', 'opaline' => '+op', 'cinnamon' => '+cin']; $dam = ['parblue' => '+tq'] + $f + ['ino' => '+W', 'opaline' => 'opW', 'cinnamon' => 'cinW'];
+        $ask = function (array $a, array $b, string ...$how): array { $q = ['f_mode' => 'genotype', 'm_mode' => 'genotype']; foreach ($a as $l => $g) $q["f_$l"] = $g; foreach ($b as $l => $g) $q["m_$l"] = $g; return (new GeneticsCalculator())->ofRequest($q, ...$how); };
+        $all = $ask($sire, $dam, 'phenotype_only', 'one_by_one'); $before = memory_get_usage(); $n = 0; foreach ($all['phenotype'] as $row) if (++$n === 500) break;
+        $held = memory_get_usage(); unset($all); $held = ($held - memory_get_usage()) / 1048576;
+        $small = [array_slice($sire, 0, 4) + ['ino' => '+ino', 'cinnamon' => '+cin'], array_slice($dam, 0, 4) + ['ino' => '+W', 'cinnamon' => '+W']];
+        $screen = fn(array $rows) => array_map(fn($r) => [$r['sex'], $r['colorKey'], $r['name'], $r['eyeColor'], round($r['probability'], 12)], $rows); $sorted = function (array $rows) { sort($rows); return $rows; };
+        $csv = $ask(...[...$small, 'phenotype_only'])['phenotype']; $one = iterator_to_array($ask(...[...$small, 'phenotype_only', 'one_by_one'])['phenotype'], false); $table = $ask(...[...$small, 'offspring_records'])['phenotype'];
+        // シナモンとイノを1つずつ持つ父と、シナモンイノの娘 $k 羽: 反対の並べ方は (0.015/0.485)^$k で、0 にはならない
+        $wild = fn(string $sex, array $g) => $g + AgapornisLoci::overlay($sex, []); $said = [];
+        foreach ([1, 7, 8, 12, 20] as $k) {
+            $birds = [['id' => 'x', 'sex' => 'male', 'genotype' => $wild('male', ['cinnamon' => '+cin', 'ino' => '+ino']), 'observed' => ['baseColor' => 'green'], 'pedigree' => []]];
+            for ($i = 0; $i < $k; $i++) $birds[] = ['id' => "d$i", 'sex' => 'female', 'genotype' => $wild('female', ['cinnamon' => 'cinW', 'ino' => 'inoW']), 'observed' => ['baseColor' => ''], 'pedigree' => ['sire' => 'x']];
+            $a = (new GeneticsCalculator())->phasePosterior($birds[0], (new KinPhases($birds))->family('x'))['Z_linked'];
+            foreach ($a['arrangements'] as $x) if (!isset($a['fixed']) && in_array($x['percent'], ['0.0', '100.0'], true)) $said[] = "$k: {$x['percent']}";
+        }
+        return $bad([
+            '行をためない: ' . round($held) . 'MB' => $n === 500 && $held < 40,
+            '1つずつ作っても、まとめて作っても、画面の表とも同じ' => $csv === $one && count($csv) > 20 && $sorted($screen($csv)) === $sorted($screen($table)),
+            '決まっていない並べ方を 0.0・100.0 と言わない: ' . implode(' / ', $said) => !$said,
+        ]);
+    });
+    // 16巡目の点検（担当1・15）: 相の推定の手間・何も言わない子・型の違う欄
+    $reg('A silent chick tells the phases nothing, many siblings do not stop the plan, and a field of a wrong type is refused', function () use ($bad) {
+        $bird = fn(string $id, string $sex, array $g, string $colour = '', ?string $sire = null, ?string $dam = null) => ['id' => $id, 'sex' => $sex, 'genotype' => $g, 'observed' => ['baseColor' => $colour], 'pedigree' => array_filter(['sire' => $sire, 'dam' => $dam])];
+        $shares = fn(array $flock, string $id, string $group) => array_column((new KinPhases($flock))->posterior($id)[$group]['arrangements'], 'probability', 'label');
+        $near = function (array $a, array $b): bool { ksort($a); ksort($b); return array_keys($a) === array_keys($b) && max(array_map(fn($x, $y) => abs($x - $y), $a, $b)) < 1e-12; };
+        $clock = function () { $u = getrusage(); return $u['ru_utime.tv_sec'] + $u['ru_utime.tv_usec'] / 1e6; };
+        // 羽色も遺伝子型も書いていない子は、何羽足しても答えを変えない
+        $core = [$bird('V', 'male', [], 'darkgreen', 'S', 'D'), $bird('T0', 'female', ['dark' => 'Dd', 'parblue' => '+aq'], '', 'S', 'D')];
+        $silent = function (int $n, string $colour) use ($bird, $core) { for ($i = 0; $i < $n; $i++) $core[] = $bird("e$i", $i % 2 ? 'female' : 'male', [], $colour, 'S', 'D'); return $core; };
+        $base = $shares($core, 'T0', 'autosomal_1'); $moved = []; $from = $clock();
+        foreach ([1, 10, 90] as $n) if (!$near($base, $shares($silent($n, ''), 'T0', 'autosomal_1'))) $moved[] = (string)$n;
+        $quiet = $clock() - $from;
+        // きょうだい29羽の計画（以前は、並べ方の組を全部数えて、時間の上限で止まった）
+        $flock = $silent(20, 'lutino'); for ($i = 1; $i < 8; $i++) $flock[] = $bird("T$i", $i % 2 ? 'male' : 'female', ['dark' => 'Dd', 'parblue' => '+aq'], '', 'S', 'D');
+        foreach (['X' => 'female', 'Y' => 'male'] as $id => $sex) $flock[] = $bird($id, $sex, ['dark' => 'dd', 'parblue' => 'aqaq']);
+        $from = $clock(); $plan = Api::answer(['action' => 'plan', 'birds' => $flock, 'targetKey' => 'aqua_dark']); $planned = $clock() - $from;
+        // 娘が何羽いても、反対の並べ方は 0 にならない（以前は、かけ算が 0 に落ちて「確定」になった）
+        $sure = [];
+        foreach ([8, 250, 2000] as $n) {
+            $of = [$bird('F', 'male', ['cinnamon' => '+cin', 'ino' => '+ino'])];
+            for ($i = 0; $i < $n; $i++) $of[] = $bird("d$i", 'female', $i % 2 ? ['cinnamon' => '+W', 'ino' => '+W'] : ['cinnamon' => 'cinW', 'ino' => 'inoW'], '', 'F', 'M');
+            $a = (new KinPhases($of))->posterior('F')['Z_linked']; $said = array_column($a['arrangements'], 'percent'); sort($said);
+            if (isset($a['fixed']) || !$a['consistent'] || $said !== ['<0.1', '>99.9']) $sure[] = "$n: " . json_encode([$a['fixed'] ?? null, $said]);
+        }
+        // 受け口の表にある欄の1つずつに、どの型の値を送っても、断るか答えるか（直していないエラーにしない）
+        $plain = ['text' => '', 'flag' => false, 'table' => [], 'list' => [], 'look' => [], 'any' => null]; $wrong = ['x', 7, 1.5, true, [], ['x'], [[1]], ['k' => 'x'], ['k' => ['x']]];
+        $fill = function (array $spec) use (&$fill, $plain) { $out = []; foreach ($spec as $name => $type) { $value = is_array($type) ? $fill($type) : $plain[$type]; $out[rtrim($name, '[]!')] = strpos($name, '[]') ? [$value] : $value; } return $out; };
+        $tried = 0; $broke = [];
+        $each = function (array $spec, array $whole, callable $put) use (&$each, &$tried, &$broke, $wrong) {
+            foreach ($spec as $name => $type) {
+                $key = rtrim($name, '[]!'); $many = (bool)strpos($name, '[]');
+                foreach ($wrong as $v) foreach ($many ? [$v, [$v]] : [$v] as $w) {
+                    $tried++; $ask = $put(array_merge($whole, [$key => $w]));
+                    try { Api::answer($ask); } catch (InvalidArgumentException $e) { continue; } catch (Throwable $e) { $broke["{$ask['action']}.$key"] = json_encode($w) . ' ' . $e->getMessage(); }
+                }
+                if (is_array($type)) $each($type, $many ? $whole[$key][0] : $whole[$key], fn(array $in) => $put(array_merge($whole, [$key => $many ? [$in] : $in])));
+            }
+        };
+        // 「見た目に出ていない」の読めない値（一覧でない）は、確かめたと読まない（以前は、読むだけの view が名前を出し、取り込むと消えた）
+        $hazy = ['parblue' => 'aqaq', 'dark' => 'Dd', 'violet' => '', AgapornisLoci::RECORD_UNKNOWN_LOCI => ['violet']] + AgapornisLoci::overlay('male', []);
+        $called = fn($unseen) => Api::answer(['action' => 'records', 'items' => [['do' => 'view', 'bird' => ['sex' => 'male', 'genotype' => [AgapornisLoci::RECORD_UNSEEN_LOCI => $unseen] + $hazy, 'observed' => ['baseColor' => '']]]]])['items'][0]['view']['name'];
+        foreach (Api::ASKS as $action => $spec) $each($spec, $fill($spec), fn(array $in) => ['action' => $action] + $in);
+        return $bad([
+            '何も言わない子は、答えを変えない: ' . implode(' ', $moved) => !$moved,
+            '何も言わない子90羽でも、すぐ答える: ' . round($quiet, 1) . '秒' => $quiet < 5,
+            'きょうだい29羽の計画: ' . round($planned, 1) . '秒' => $planned < 8 && array_key_exists('pairs', $plan),
+            '娘が何羽でも「確定」「0.0」「100.0」と言わない: ' . implode(' / ', $sure) => !$sure,
+            '見た目に出ていないと確かめた記録だけ、羽色の名前を言う' => $called('violet') === null && $called(['violet']) !== null,
+            "型の違う欄（$tried 通り）: " . json_encode($broke, JSON_UNESCAPED_UNICODE) => !$broke && $tried > 800,
+        ]);
+    });
+    // 16巡目の点検（担当2）: 迎える1羽・見分けられない子・不明の座位・組の数
+    $reg('A breeding plan says how soon a bought bird helps, which chicks look alike, and what the unknown loci may bring', function () use ($bad) {
+        $b = function (string $id, string $sex, array $g = [], array $unknown = [], int $gen = 0): array {
+            $all = $g + AgapornisLoci::overlay($sex, []); $key = AgapornisLoci::resolveColor($all)['key'];
+            return ['id' => $id, 'sex' => $sex, 'genotype' => array_diff_key($all, array_flip($unknown)) + [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown], 'observed' => ['baseColor' => $key], 'pedigree' => []] + ($gen ? ['inbreedingGen' => $gen] : []);
+        };
+        $plan = fn(array $birds, string $to) => (new BreedingPlan($birds, $to))->make();
+        $alike = fn(array $p) => array_merge(...array_values(array_map(fn($x) => array_map(fn($c) => $c['locus'] . (int)!empty($c['lookalike']), $x['carries']), $p['finalParents'] ?? [])));
+        $green = [$b('m', 'male'), $b('f', 'female')]; $buy = $plan($green, 'lutino'); $then = $plan([...$green, $b('n', 'male', ['ino' => 'inoino'])], 'lutino');
+        $far = $plan([$b('m', 'male', ['dark' => 'DD']), $b('f', 'female', ['dark' => 'DD'])], 'dilute_green');
+        $sea = $plan([$b('m', 'male'), $b('f1', 'female', ['parblue' => 'tqaq']), $b('f2', 'female', ['parblue' => '+tq'])], 'seagreen');
+        $violet = $plan([$b('m1', 'male'), $b('f1', 'female', ['dark' => 'Dd', 'violet' => 'Vv']), $b('m2', 'male'), $b('f2', 'female', ['violet' => 'Vv'])], 'df_violet_green');
+        $ff = ['fallow_pale', 'fallow_bronze']; $hidden = $plan([$b('m1', 'male', ['dilute' => 'dildil'], [], 1), $b('f1', 'female', ['parblue' => 'aqaq'], $ff, 1), $b('m2', 'male', ['parblue' => 'aqaq'], [], 1), $b('f2', 'female', ['dilute' => 'dildil'], $ff, 1)], 'dilute_aqua');
+        $olive = ['dark' => 'DD']; $aqua = ['parblue' => 'aqaq']; $six = $plan([$b('m1', 'male', $olive), $b('f1', 'female', $olive), $b('m2', 'male', $aqua), $b('f2', 'female', $aqua), $b('m3', 'male', $olive), $b('f3', 'female', $olive)], 'green');
+        return $bad([
+            '迎えた1羽ですぐ出る目標は、1世代から: ' . json_encode([$buy['generations'], $buy['mate'], count($buy['pairs'])]) => [$buy['generations'], $buy['atLeast'], $buy['mate'], $buy['pairs'], $then['oneGeneration']] === [1, true, 'f', [], true],
+            '手持ちの相手が居なければ、2世代から: ' . json_encode([$far['generations'], $far['mate']]) => [$far['generations'], $far['atLeast'], $far['mate']] === [2, true, null],
+            '残すアレルを絞ったあとで、見た目が同じかを見る: ' . json_encode($alike($sea)) => in_array('parblue1', $alike($sea), true),
+            'グリーン系のバイオレットは、ダークと見分けられない: ' . json_encode($alike($violet)) => in_array('violet1', $alike($violet), true),
+            '不明のファローしだいの禁止を、最後の組でも言う' => array_column($hidden['finalHealth']['ifUnknown'], 'rule') === ['lineage_exceeded'],
+            '目標につながらない組は数えない: ' . $six['candidates'] => $six['candidates'] === 5,
+        ]);
+    });
     $reg('GenotypeEstimator: confidence reflects what phenotype can determine', function () use ($locusOf) {
         $est = new GenotypeEstimator();
         $greenMale = $est->estimate('male', 'green', 'none')['loci'];

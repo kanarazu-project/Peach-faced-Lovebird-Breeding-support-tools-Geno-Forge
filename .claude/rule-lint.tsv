@@ -176,7 +176,7 @@ parent-record-page	forbid	index.php	db_(?:id|genotype|baseColor)\b	登録から�
 father-phase-field	forbid	*.js	z_phase	相の欄の名前は FATHER_PHASE.field から引く
 js-missing-constant	forbid	*.js	typeof (?!document|window)[A-Za-z_]\w* (?:===? 'undefined'|!==? 'undefined'|[!=]== 'function')	定数や部品が無いときの逃げを消す。画面の定数は page_data.php が全部渡し、部品は読み込みの順で必ず有る
 js-window-public	forbid	*.js	\bwindow\.(?:[A-Z]\w* =(?!=)|T\b)	window に置かず、名前で直に呼ぶ（const は、あとから読むファイルにも見える）
-page-outdated-one	forbid	*.php !version.php	HTTP_X_APP_BUILD|Maximum execution time	version.php の pageOutdated・cutByLimit に聞く
+page-outdated-one	forbid	*.php !version.php	HTTP_X_APP_BUILD|[Mm]aximum execution time	version.php の pageOutdated・cutByLimit に聞く
 js-place-above	forbid	*.js	^(?!    isAbove\().*(?:startsWith\([^()]*\+ '_'\)|split\('_'\)\.slice)	位置の上下は GenoData.isAbove(上, 下) に聞く
 pins-one-reader	forbid	scripts/* !scripts/pins !scripts/agent-auto-test !scripts/agent-check !scripts/harness-mutation	^(?!\s*(?:#|//|\*|\"\"\"|/\*))[^#\n]*?(?:open|Path|contents|file|readFileSync|awk|sed|grep|cat|cut)\b[^\n]{0,120}pins\.tsv	件数の固定は scripts/pins に聞く
 birds-no-page	forbid	birds.js	\bdocument\.|\bshowToast\(|\bcustomConfirm\(	登録の層は画面を触らない。知らせは this._emit で渡し、app.js が受けて描く
@@ -214,3 +214,4 @@ precommit-deletes	require	.githooks/pre-commit	(?m)^if ! git diff --cached --qui
 doors-one-strip	forbid	scripts/ssot-doors	code_only\(open	注釈は shared.bare(パス) で外す（PHP の ?> で終わる注釈を読み違えない）
 product-one-list	forbid	scripts/*	glob\('\*\.js'\)\) ?\+ ?\[	製品の PHP の一覧は shared.product() を使う
 readme-no-keys	forbid	README.md	\b(?:tab|feat)_[a-z]\w*	辞書の鍵でなく、文を出す。辞書に項目を足し、bash scripts/doc-check --fix で書き直す
+root-font-size	forbid	style.css readme.php	(?:^|[}\s,])(?:html|:root|body) ?\{[^}]*font-size: ?[\d.]+px	根の文字の大きさは % で書く（px だと、ブラウザの「文字の大きさ」の設定が効かない）
