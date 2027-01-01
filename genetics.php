@@ -8534,7 +8534,9 @@ final class BreedingPlan
                     // 1組目そのものは飛ばす。もう見つけた組より後になると分かっている組は、血縁を調べない
                     if ($ids($r) === $ids($first) || (isset($best[$i]) && ([$far, 0, 0, 0.0] > $best[$i]['rank'] || ([$far, 0, 0, 0.0] == $best[$i]['rank'] && $order($r, $best[$i]['second']) >= 0)))) continue;
                     $f = $this->pairs->offspringInbreeding($ids($first), $ids($r));
-                    if (isset($best[$i]) && [$far, 0, max($nearest($f), $first['risk'], $r['risk']), $f] > $best[$i]['rank']) continue;
+                    // 注意と血縁の下限が、もう見つけた組と同じで、並びが後ろの組も、調べない（どの組にも注意の付く群れで、全部の組の健康を調べて、80 羽で 20 秒かかった）
+                    $low = [$far, 0, max($nearest($f), $first['risk'], $r['risk']), $f];
+                    if (isset($best[$i]) && ($low > $best[$i]['rank'] || ($low == $best[$i]['rank'] && $order($r, $best[$i]['second']) >= 0))) continue;
                     $health = $final($first, $r, $f); $rank = [$far, $health['canBreed'] ? 0 : 1, $heavy($health, $first, $r), $f];
                     if (!isset($best[$i]) || $rank < $best[$i]['rank'] || ($rank == $best[$i]['rank'] && $order($r, $best[$i]['second']) < 0)) $best[$i] = ['rank' => $rank, 'first' => $first, 'second' => $r];
                     if ($best[$i]['rank'] == [0, 0, 0, 0.0]) $done = $i + 1;

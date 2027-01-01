@@ -7242,6 +7242,19 @@ if ($runTests) {
                 $own = Api::answer(['action' => 'pair', 'sire' => $named, 'dam' => $d, 'birds' => [$named, $d], 'plan' => true]);
                 return [$e['f'], $e['validation']['stop']] === [0.0, null] && [$own['f'], $own['validation']['rule']] === [0.25, 'danger'];
             })(),
+            // どの組にも健康の注意が付く大きな群れ（手で入れた続けがけの世代数のある 120 羽・1世代では出ない目標）の2世代の計画は、12 秒かからない
+            // （以前は、もう見つけた組と同じ良さで並びが後ろの組も、全部の健康を調べた: 80 羽で 20 秒、160 羽で時間の上限を超えた）
+            'a two-generation plan for a large flock where every pair carries a note stays fast' => (function () {
+                $flock = [];
+                for ($i = 0; $i < 120; $i++) {
+                    $sex = AgapornisLoci::SEXES[$i % 2 ? 1 : 0]; $g = ($i >> 1) % 2 ? ['parblue' => '+aq'] : ['dilute' => '+dil'];
+                    $g['dark'] = ['dd', 'Dd', 'DD'][$i % 3]; $g['violet'] = ['vv', 'Vv'][($i >> 2) % 2];
+                    foreach (array_keys(AgapornisLoci::LOCI) as $l) $g += [$l => AgapornisLoci::wildGenotype($l, $sex)];
+                    $flock[] = ['id' => "b$i", 'sex' => $sex, 'inbreedingGen' => 3, 'pedigree' => ['sire' => "p$i", 'dam' => "q$i"], 'observed' => ['baseColor' => ''], 'genotype' => $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]];
+                }
+                $began = microtime(true); $plan = Api::answer(['action' => 'plan', 'birds' => $flock, 'targetKey' => 'dilute_aqua']);
+                return $plan['generations'] === 2 && count($plan['pairs']) > 0 && microtime(true) - $began < 12;
+            })(),
             'family map: a mate alone says nothing about the bird, a chick or an ancestor does' => [$infer(['sire', 'dam']), $infer(['sire', 'offspring_0']), $infer(['sire', 'sire_sire'])] === ['need_two', 'answered', 'answered'],
             'offspring list: a locus that shows does not end the list of splits' => count($sons) === 1 && $sons[0]['splits'] === ['ino'],
             'the rules for colour names list each genotype in its canonical notation only' => !$odd,
