@@ -4066,7 +4066,9 @@ if ($runTests) {
             'F の区切り' => array_map(fn($f) => $h('green', 'green', 0, $f), [0.0624, 0.0625, 0.125, 0.25]) === ['safe||', 'moderate||f_moderate/moderate', 'high||f_high/high', 'NO critical|f_critical/critical|'],
             '規則の重さは、どれも一覧（SEVERITIES）にある' => !array_diff(array_merge(array_keys(AgapornisLoci::HEALTH_RULES['inbreeding']), array_column(AgapornisLoci::HEALTH_RULES['lineages'], 'at'),
                 array_column(AgapornisLoci::HEALTH_RULES['lineages'], 'over'), [AgapornisLoci::HEALTH_RULES['general']['at']]), AgapornisLoci::SEVERITIES),
-            '4世代目' => $h('green', 'green', 3) === 'moderate||general_limit/moderate' && $h('green', 'green', 2) === 'safe||',
+            '4世代目（両親とも世代数を持つ組だけ。片親だけなら続いていない: 子の記録の数え方 nextGen と同じ）' => $h('green', 'green', 3) === 'safe||' && $h('green', 'green', 2) === 'safe||'
+                && array_map(fn($g) => array_column($health($bird('a', 'male', 'green', ['inbreedingGen' => $g[0]]), $bird('b', 'female', 'green', ['inbreedingGen' => $g[1]]), 0.0)['items'], 'gen', 'rule'), [[3, 3], [3, 1], [1, 3], [2, 2], [3, 0], [0, 3]])
+                    === [['general_limit' => 4], ['general_limit' => 4], ['general_limit' => 4], [], [], []],
             'スプリット3つどうし' => [$many['riskLevel'], $many['items'][0]['rule'] ?? '', $many['items'][0]['male'] ?? 0, $many['items'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
             '羽色だけのパリッドどうし' => ($health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['items'][0]['lineage'] ?? '') === 'pallid',
             '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),
@@ -4171,7 +4173,8 @@ if ($runTests) {
             'ほかに道が無ければ、いまの組を見せる' => ($stuck['onlyBarred'] ?? null) === false && $stuck['oneGeneration'] === true && count($stuck['pairs']) === 1,
             '導入が要る計画' => $buy['mate'] !== null && $buy['pairs'] === [] && [$buy['finalParents'], $buy['finalF'], $buy['finalHealth'], $buy['siblingF'], $buy['relatedness']] === [null, null, null, null, null],
             '続けがけと、関係の無い祖先の羽色' => $items([$k, $s, $d, $hen], $k, $hen) === $items([$k, $s, $d, $hen, $b('g', 'male')], $k, $hen),
-            '手で入れた世代数の引き継ぎ' => [$gen($gens, 'r'), $gen([$gens[0], $out, $b('z', 'male', [], ['sire' => 'p', 'dam' => 'o'])], 'z')] === [4, 0] && in_array('general_limit', $items($gens, $kid, $out), true),
+            '手で入れた世代数の引き継ぎ' => [$gen($gens, 'r'), $gen([$gens[0], $out, $b('z', 'male', [], ['sire' => 'p', 'dam' => 'o'])], 'z')] === [4, 0] && !in_array('general_limit', $items($gens, $kid, $out), true)   // 相手に数が無ければ、続いていない（組の評価も nextGen で数える）
+                && in_array('general_limit', $items([...$gens, $more = $b('h', 'female', [], [], 1)], $kid, $more), true),
         ]);
     });
     $reg('性別は座位をまたいで1つ: 性別の書いていない子が居る家族でも、計画・相の推定の読みは、家族の推定と同じ', function () use ($bad) {

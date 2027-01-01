@@ -171,13 +171,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 32,312 lines)
+### File List (19 files, 32,315 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
 | genetics.php | 9,748 | Genetics calculation engine (SSOT) |
 | style.css | 1,635 | All styles |
-| debug_test.php | 8,017 | Test suite |
+| debug_test.php | 8,020 | Test suite |
 | index.php | 973 | Main UI + JS constant injection |
 | birds.js | 2,819 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |
@@ -574,7 +574,7 @@ A pair where one bird is an ancestor of the other (father × daughter, grandfath
 The breeding planner uses the same function for a generation that does not exist yet: the F of the final pairing is computed for one chick of each of the two planned pairs (or two chicks of the same pair, i.e. full siblings, when there is only one), or for one chick and the registered bird it is kept for. When a mate has to be bought in, F is shown as “—”, not as 0%.
 
 **Same-trait consecutive breeding limits (risky even with unrelated bloodlines):**
-- INO, pallid and fallow series: only up to the number of generations in a row in `HEALTH_RULES['lineages']`, related or not (a precautionary limit of this project; no source that measures the harm has been confirmed). The count comes from the records: a parent without a record of its own is counted as carrying the trait only when the record of the chick proves it, and writing down the parent's name alone changes nothing. The number typed in by hand is carried on to a chick (plus one) only when both parents have one. When neither parent has a record, the bird counts as the start of its line (0)
+- INO, pallid and fallow series: only up to the number of generations in a row in `HEALTH_RULES['lineages']`, related or not (a precautionary limit of this project; no source that measures the harm has been confirmed). The count comes from the records: a parent without a record of its own is counted as carrying the trait only when the record of the chick proves it, and writing down the parent's name alone changes nothing. The number typed in by hand is carried on to a chick (plus one) only when both parents have one. The check of a pair counts the same way (`PairEvaluator::nextGen()`): the limit of `HEALTH_RULES['general']` is reached only when both birds of the pair have a number. (Before 1 January 2027 the check of a pair counted one more than the higher of the two numbers, so a bird with the number 3 paired with an unrelated bird got the fourth-generation warning, while their chick was recorded with 0.) When neither parent has a record, the bird counts as the start of its line (0)
 - Dark DF × DF: avoid the pairing itself; there is no generation count (feather quality and size suffer, *Lovebirds Compendium* p.277). To produce DF birds, pair two single-factor birds; pair a DF bird with one without a dark factor.
 
 ※ Inbreeding (blood relation) and same-trait consecutive breeding are separate concepts. Both are warned independently.

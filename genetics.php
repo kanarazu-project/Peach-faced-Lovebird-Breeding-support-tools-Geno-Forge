@@ -7321,7 +7321,7 @@ final class PairEvaluator
     public static function judge(array $s, array $d, float $f): array
     {
         $rules = AgapornisLoci::HEALTH_RULES;
-        $gen = 1 + max($s['gen'], $d['gen']);
+        $gen = self::nextGen($s['gen'], $d['gen']);   // 子の記録（handGen）と同じ数え方: 両親とも数を持つ（続いている）ときだけ、次の世代
         $items = [];
         $runs = self::childRuns($s, $d, array_fill_keys(array_keys($rules['lineages']), true));   // 系統を持つ子が生まれたときの世代数
         foreach ($rules['lineages'] as $key => $rule) {
