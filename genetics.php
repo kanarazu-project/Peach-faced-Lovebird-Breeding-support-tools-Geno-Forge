@@ -7953,17 +7953,23 @@ final class BreedingPlan
         if (!array_diff(array_column($missing, 'status'), ['needs_generation'])) return null;
         $best = null; $rules = AgapornisLoci::HEALTH_RULES['lineages'];
         foreach (array_merge($this->males, $this->females) as $b) {
-            $sex = $b['record']['sex']; $bits = 3; $sure = true; $read = 3; $must = array_fill_keys(array_keys($rules), false);   // $must: 目標の出る相手が、必ず持つ系統か
+            $sex = $b['record']['sex']; $bits = 3; $sure = true; $read = 3; $hitsAt = [];   // $hitsAt: 座位ごと・子の性別ごとの、目標の出る相手の遺伝子型
             foreach ($this->want as $locus => $vals) {
-                $at = $seen = 0; $hits = []; $all = AgapornisLoci::canonicalGenotypes($locus);
+                $at = $seen = 0; $all = AgapornisLoci::canonicalGenotypes($locus);
                 foreach (in_array($locus, $b['assumed'], true) ? $all[$sex] : array_column(array_column($b['readings'], 1), $locus) as $g) foreach ($all[AgapornisLoci::otherSex($sex)] as $h) {
                     [$m, $f] = $sex === 'male' ? [$g, $h] : [$h, $g];
-                    foreach (array_values($this->locusChance($locus, $m, $f, 'want', fn($x) => in_array($x, $vals, true))) as $i => $p) if ($p > 0) { $at |= 1 << $i; $hits[] = (string)$h; if (in_array($g, array_column(array_column($b['readings'], 1), $locus), true)) $seen |= 1 << $i; }
+                    foreach (array_values($this->locusChance($locus, $m, $f, 'want', fn($x) => in_array($x, $vals, true))) as $i => $p) if ($p > 0) { $at |= 1 << $i; $hitsAt[$locus][$i][] = (string)$h; if (in_array($g, array_column(array_column($b['readings'], 1), $locus), true)) $seen |= 1 << $i; }
                 }
                 if (!($bits &= $at)) continue 2;
                 $read &= $seen;
                 if (in_array($locus, $b['assumed'], true)) $sure = false;
-                foreach ($rules as $key => $rule) if (isset($rule['genes'][$locus]) && !array_filter($hits, fn($h) => !array_intersect(AgapornisLoci::allelesOf($locus, $h), $rule['genes'][$locus]))) $must[$key] = true;
+            }
+            // 目標の出る相手が、必ず持つ系統: 目標の出る性別の子（$bits に残ったもの）の分だけを見る
+            // （以前は、目標の出ない性別の子の分も混ぜた: INO を持つ雌とでしか目標が出ない雄を、INO の続けがけの上限に居るのに、導入の相手に名指した）
+            $must = array_fill_keys(array_keys($rules), false);
+            foreach ($rules as $key => $rule) foreach ($rule['genes'] as $locus => $alleles) {
+                $hits = array_merge(...array_values(array_filter($hitsAt[$locus] ?? [], fn($i) => $bits & (1 << $i), ARRAY_FILTER_USE_KEY)) ?: [[]]);
+                if ($hits && !array_filter($hits, fn($h) => !array_intersect(AgapornisLoci::allelesOf($locus, $h), $alleles))) $must[$key] = true;
             }
             $new = ['lineages' => $must, 'doubleFactor' => false, 'gen' => 0, 'runs' => array_fill_keys(array_keys($rules), 0), 'splits' => 0] + $b['traits'];
             $health = PairEvaluator::judge($sex === 'male' ? $b['traits'] : $new, $sex === 'male' ? $new : $b['traits'], 0.0);

@@ -7489,6 +7489,9 @@ if ($runTests) {
         $pale = ['fallow_pale' => 'flpflp']; $dil = ['dilute' => 'dildil'];
         $near = $plan([$b('a', 'male', $pale, [], 2), $b('z', 'female', $pale)], 'fallow_pale_darkgreen'); $none = $plan([$b('a', 'male', $pale, [], 2), $b('z', 'female')], 'fallow_pale_darkgreen');
         $sure = $plan([$b('a', 'male', [], ['dilute']), $b('z', 'female', $dil)], 'dilute_darkgreen');
+        // 雄 a（inoino cincin）と目標（ペールヘッド1因子のルチノー）が出るのは、INO を持つ雌との息子だけ（娘はシナモンを持つ）: a が INO の続けがけの上限に居れば、その組は禁止。
+        // 野生型の雌 z なら、INO とペールヘッドを持つ雄を迎えて、娘に目標が出る
+        $sons = fn(int $gen) => $plan([$b('a', 'male', ['ino' => 'inoino', 'cinnamon' => 'cincin'], [], $gen), $b('z', 'female')], 'sf_paleheaded_lutino')['mate'];
         $veil = $plan([$b('a', 'male', ['ino' => 'inoino', 'dark' => 'Dd']), $b('z', 'female', ['parblue' => 'aqaq']), $b('c', 'male', ['parblue' => 'aqaq'])], 'aqua_dark');
         $olive = ['dark' => 'DD', 'parblue' => '+aq']; $four = $plan([$b('m1', 'male', $olive), $b('m2', 'male', $olive), $b('f1', 'female', $olive), $b('f2', 'female')], 'aqua');
         $sisters = ['sire' => 'R', 'dam' => 'Q']; $aged = [$b('R', 'male') + ['away' => true], $b('Q', 'female') + ['away' => true]]; $tq = [$b('m0', 'male', ['parblue' => 'tqtq']), $b('m1', 'male', ['dark' => 'DD', 'parblue' => '+tq']), $b('f2', 'female', [], [], 0, $sisters), $b('f3', 'female', [], [], 0, $sisters)];
@@ -7512,6 +7515,7 @@ if ($runTests) {
             '関係の無い組を足しても、割合の高い組が先頭: ' . json_encode($ids($big)) => ($ids($big)[0] ?? '') === 'm22×f22',
             '掛けると禁止になる個体を、迎える1羽の相手にしない: ' . json_encode([$near['mate'], $none['mate'], $none['generations']]) => [$near['mate'], $none['mate'], $none['generations']] === ['z', null, 2],
             '遺伝子の分かっている個体を、先に名指す' => $sure['mate'] === 'z',
+            '目標の出る性別の子の相手が必ず持つ系統で、上限を超える個体は、導入の相手に名指さない ' . json_encode([$sons(2), $sons(0)]) => [$sons(2), $sons(0)] === ['z', 'a'],
             'INO の色の子では、ダークが見えないと言う: ' . json_encode($veil['finalParents']) => array_column(array_merge(...array_values(array_map(fn($x) => $x['carries'], $veil['finalParents'] ?? []))), 'lookalike', 'locus') === ['dark' => true],
             '次の世代で目標の出ない組を数えない: ' . $four['candidates'] => $four['candidates'] === 2,
             '手持ちに掛けて血縁が無くなる計画を選ぶ: ' . json_encode([$kin['finalF'], $ids($kin)]) => $kin['finalF'] === 0.0 && $kin['generations'] === 2,

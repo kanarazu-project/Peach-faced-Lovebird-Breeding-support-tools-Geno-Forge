@@ -1,9 +1,8 @@
-base	e353e25d50ce5a8987c60dc819bc8bae6b8293ad
-why	「不明」の座位に隠れた変異がありうる個体どうしの組（居る個体の組と、計画の最後の組の子どうし）に、隠れた変異の多い個体どうし（many_splits）の「不明しだいの注意」を出さず、安全と言い切った（系統とダーク2因子は出していた）。家族の記録と両立する遺伝子型に隠れた変異がある「不明」の座位も、数に入れる
-calc	pair	answer.ifUnknown*	不明しだいの many_splits が加わる（変わった 411 件は、全件これだけ）
-calc	pair	answer.unsure*	安全と言い切らず、確かめていないこと（unknown_loci）を言う（21 件）
-calc	plan	answer.pairs*	組ごとの ifUnknown に many_splits が加わる（134 件。組・順・割合は変わらない）
-calc	plan	answer.finalHealth*	最後の組の ifUnknown に加わる（116 件）
-page	-	.text.fmapIfUnknown	家系図の組に、不明しだいの注意（隠れた変異の数）が出る
-page	-	.text.fmapHealth	安全と言い切らず、「不明」の座位があるため確かめきれていないと言う
-page	-	.text.plannerResult	計画の組に、不明しだいの注意（隠れた変異の数）が加わる
+base	532d12902dd56783d5ca3cb01af9153d8ded52bc
+why	導入の相手を選ぶとき、目標の出る相手が必ず持つ系統（INO など）を、目標の出ない性別の子の分まで混ぜて数え、「必ず持つ」を見落とした。続けがけの上限を超える組にしかならない個体を、導入の相手に名指した。目標の出る性別の子の分だけで数える
+calc	plan	answer.mate	上限を超える組にしかならない個体を名指さない
+calc	plan	answer.candidates	名指す個体が無くなった問いは、手持ちの組の計画に替わる（1 件。名指していた雄は、目標の出る雌（パリッド）との組が、続けがけの上限で禁止）
+calc	plan	answer.pairs*	同じ（手持ちの組を出す）
+calc	plan	answer.generations	同じ（1 → 2）
+calc	plan	answer.advice	同じ（系統の上限の助言が付く）
+calc	plan	answer.clashing*	同じ（出す組の個体の、記録の食い違い）
