@@ -6975,7 +6975,31 @@ final class PairEvaluator
     public function inbreedingOf(string $sire, string $dam): float
     {
         // 共通の祖先の無い2羽は、途中の値（祖先どうしの全部の組。どれも 0）を控えずに答える: 控えると、祖先を全部書いた個体が200羽でメモリが足りなくなる
-        return array_intersect_key($this->upward($sire), $this->upward($dam)) ? $this->kinship($this->rows, $this->depths, $this->kins, $sire, $dam) : 0.0;
+        if (!array_intersect_key($this->upward($sire), $this->upward($dam))) return 0.0;
+        // 祖先に輪のある2羽は、途中の値を使い回さない: 輪を打ち切った仮の値が控えに残り、先にどの組を聞いたかで答えが変わった（その組は validate が断る）
+        if ($this->looped($this->rows, $sire) || $this->looped($this->rows, $dam)) { $depth = []; $kin = []; return $this->kinship($this->rows, $depth, $kin, $sire, $dam); }
+        return $this->kinship($this->rows, $this->depths, $this->kins, $sire, $dam);
+    }
+
+    /** @var array<string, bool> 一覧の表の上での looped の控え */
+    private array $loops = [];
+
+    /** 表の上で、$id かその祖先に、自分が自分の祖先になっている個体（血統の輪）が居るか。あり得ない記録なので、近交係数は決まらない */
+    private function looped(array $table, string $id): bool
+    {
+        $own = $table === $this->rows;
+        if ($own && isset($this->loops[$id])) return $this->loops[$id];
+        $state = [];   // 1: たどっている途中、2: 輪は無い
+        $visit = function (string $k) use (&$visit, &$state, $table): bool {
+            if (isset($state[$k])) return $state[$k] === 1;
+            $state[$k] = 1;
+            foreach ($table[$k] ?? [] as $p) if ($p !== null && $visit(FamilyLines::key($p))) return true;
+            $state[$k] = 2;
+            return false;
+        };
+        $found = $visit(FamilyLines::key($id));
+        if ($own) $this->loops[$id] = $found;
+        return $found;
     }
 
     /** 説明に出す血縁の例: 名前 → [個体 → [父, 母]]。組は a と b。近交係数と重さは、登録の個体と同じ計算で出す */
@@ -7088,9 +7112,10 @@ final class PairEvaluator
         if ($s !== null && $s === $d) return $no('fact', 'same_bird');
         if (($sire['sex'] ?? null) !== 'male') return $no('fact', 'sex_male');
         if (($dam['sex'] ?? null) !== 'female') return $no('fact', 'sex_female');
-        // 矛盾は、互いが互いの祖先になっているときだけ。一方だけが他方の祖先（父 × 娘・祖父 × 孫）は、近交係数で判定する
-        $table = $s === null || $d === null ? null : $this->twoBirds($sire, $dam)[0];
-        if ($table !== null && self::leadsTo($table, $d, $s) && self::leadsTo($table, $s, $d)) return $no('fact', 'pedigree_conflict');
+        // 矛盾は、血統の記録が輪になっているとき: 互いが互いの祖先の2羽と、祖先のどこかに輪のある個体（以前は、互いの祖先のときだけ断り、ほかの輪は、聞く順で変わる近交係数で判定した）。
+        // 一方だけが他方の祖先（父 × 娘・祖父 × 孫）は、近交係数で判定する
+        [$table, $one, $other] = $this->twoBirds($sire, $dam);
+        if ($this->looped($table, $one) || $this->looped($table, $other)) return $no('fact', 'pedigree_conflict');
         // 親子・全兄弟は、近交係数が必ず critical 以上になる
         $f ??= $this->inbreeding($sire, $dam);
         if (self::kinLevel($f) === AgapornisLoci::barred()) return $no('absolute', 'danger');

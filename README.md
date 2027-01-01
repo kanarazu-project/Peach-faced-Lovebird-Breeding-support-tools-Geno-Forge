@@ -171,13 +171,13 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 32,392 lines)
+### File List (19 files, 32,427 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
-| genetics.php | 9,778 | Genetics calculation engine (SSOT) |
+| genetics.php | 9,803 | Genetics calculation engine (SSOT) |
 | style.css | 1,635 | All styles |
-| debug_test.php | 8,067 | Test suite |
+| debug_test.php | 8,077 | Test suite |
 | index.php | 973 | Main UI + JS constant injection |
 | birds.js | 2,819 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |
@@ -569,7 +569,7 @@ The 🧮 Inference Logic section explains the rules above in every language of t
 
 The steps are `AgapornisLoci::HEALTH_RULES['inbreeding']`. At the top step the pair is prohibited everywhere; one step below it is a high risk (warning in the health check, left out of breeding plans); the lowest step is a caution.
 
-A pair where one bird is an ancestor of the other (father × daughter, grandfather × granddaughter) is judged by these steps. Only birds recorded as ancestors of each other are reported as a pedigree error.
+A pair where one bird is an ancestor of the other (father × daughter, grandfather × granddaughter) is judged by these steps. Only a record that cannot be true is reported as a pedigree error: two birds recorded as ancestors of each other, or a bird with a loop somewhere among its ancestors (a bird that is its own ancestor). Such a pair is refused in a plan. (Before 1 January 2027 only the first case was refused; with a loop elsewhere, the F of a pair depended on which pair had been asked first: the plan said 0% where the pair check said 12.5%.)
 
 The breeding planner uses the same function for a generation that does not exist yet: the F of the final pairing is computed for one chick of each of the two planned pairs (or two chicks of the same pair, i.e. full siblings, when there is only one), or for one chick and the registered bird it is kept for. When a mate has to be bought in, F is shown as “—”, not as 0%.
 

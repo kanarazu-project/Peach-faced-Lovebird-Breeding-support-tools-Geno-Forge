@@ -4869,6 +4869,16 @@ if ($runTests) {
                 && array_map(fn($x) => $rich['pairs'][$x['pair'] - 1]['male'], $rich['finalParents']) == array_diff(array_map(fn($x) => $rich['pairs'][$x['pair'] - 1]['male'], $rich['finalParents']), ['M1']),
             '間の世代の計画は、並びの低い手持ちのあとに居る、割合の高い手持ちを相手に選ぶ' => $after['finalParents']['female']['bird'] === 'f4',
             '血統が循環する矛盾した記録でも止まる' => $loop->inbreedingOf('b', 'c') > 0,
+            // f1 の母は f2、f2 の母は f1（輪）。m1 は f1 の父。m1 × f2 の近交係数を、最初に聞いても、m1 × f1 のあとで聞いても同じ。その組は、組の評価も計画も断る
+            '祖先に輪のある組の近交係数は、聞く順によらない。その組は、矛盾した記録として断る' => (function () use ($bird) {
+                $b = fn(string $id, string $sex, ?string $s, ?string $d) => $bird($id, $sex, 'green', ['pedigree' => ['sire' => $s, 'dam' => $d]]);
+                $birds = [$b('m1', 'male', null, null), $b('m2', 'male', null, 'f2'), $b('f1', 'female', 'm1', 'f2'), $b('f2', 'female', null, 'f1')];
+                $first = (new PairEvaluator($birds))->inbreedingOf('m1', 'f2'); $later = new PairEvaluator($birds); $later->inbreedingOf('m1', 'f1');
+                $said = (new PairEvaluator($birds))->validate($birds[0], $birds[3], true);
+                $plan = (new BreedingPlan($birds, 'green'))->make();
+                return $first === $later->inbreedingOf('m1', 'f2') && [$said['stop'], $said['rule']] === ['refuse', 'pedigree_conflict']
+                    && !array_filter($plan['pairs'], fn($r) => in_array($r['female'], ['f1', 'f2'], true) || $r['male'] === 'm2');
+            })(),
             "血縁係数 {$kin} 組が、1組ずつの計算と同じ（違い {$ng['kin']}）" => $ng['kin'] === 0 && $kin === 60 * 132,
             "1世代で出る計画 {$top} 件の順（違い {$ng['top']}）" => $ng['top'] === 0 && $top >= 30,
             "間の世代の計画 {$middle} 件が、全部の道のうち並びの先頭（違い {$ng['middle']} " . implode(' ', array_slice($why, 0, 3)) . "、並びの3組目より先を使う {$seen}、手持ちへ掛ける {$hand}）" => $ng['middle'] === 0 && $middle >= 30 && $hand >= 3,
@@ -4940,10 +4950,10 @@ if ($runTests) {
             $kid = $bird('kid', $side, $wild($side, ['parblue' => '+aq', 'pied_rec' => '+pi']), 'green', ['sire' => $back['pairs'][0]['male'], 'dam' => $back['pairs'][0]['female']]);
             $backF = Api::answer(['action' => 'pair', 'sire' => $side === 'male' ? $kid : $mate, 'dam' => $side === 'male' ? $mate : $kid, 'birds' => array_merge($flock, [$kid]), 'plan' => true])['f'];
         }
-        // 計画に出る組は、組の評価が断らない組だけ（互いに相手の祖先と書いてある組は、何世代の計画でも出ない）
-        $ring = [$bird('M', 'male', $wild('male', ['parblue' => '+aq']), 'green', ['sire_sire_dam' => 'F']), $bird('F', 'female', $wild('female', ['pied_rec' => '+pi']), 'green', ['sire_sire_sire' => 'M']), $bird('C', 'female', $wild('female', ['parblue' => '+aq']), 'green')];
+        // 計画に出る組は、組の評価が断らない組だけ（互いに相手の祖先と書いてある2羽 M・F は、自分が自分の祖先になる: その2羽の組は、相手が誰でも、何世代の計画でも出ない）
+        $ring = [$bird('M', 'male', $wild('male', ['parblue' => '+aq']), 'green', ['sire_sire_dam' => 'F']), $bird('F', 'female', $wild('female', ['pied_rec' => '+pi']), 'green', ['sire_sire_sire' => 'M']), $bird('C', 'female', $wild('female', ['parblue' => '+aq']), 'green'), $bird('N', 'male', $wild('male', ['pied_rec' => '+pi']), 'green')];
         $ring = eachBird($ring);
-        $shown = Api::answer(['action' => 'plan', 'birds' => $away($ring, 3), 'targetKey' => 'pied_rec_aqua'])['pairs'] ?? []; $byId = array_column($ring, null, 'id');
+        $shown = Api::answer(['action' => 'plan', 'birds' => $away($ring, 4), 'targetKey' => 'pied_rec_aqua'])['pairs'] ?? []; $byId = array_column($ring, null, 'id');
         $refused = array_filter($shown, fn($p) => Api::answer(['action' => 'pair', 'sire' => $byId[$p['male']], 'dam' => $byId[$p['female']], 'birds' => $ring, 'plan' => true])['validation']['stop'] !== null);
         $ringStop = Api::answer(['action' => 'pair', 'sire' => $ring[0], 'dam' => $ring[1], 'birds' => $ring, 'plan' => true])['validation']['stop'];
         // 組の評価が言う続けがけの世代数は、その子の記録の世代数
@@ -4972,7 +4982,7 @@ if ($runTests) {
             '1羽ずつの照合で合わない座位は、家族の推定でも合わない（' . implode(',', $odd) . '）' => !array_diff(array_merge(...array_column($trios, 'loci')), $odd) && count($trios[0]['loci']) === 2,
             "推定が1つに決めた座位は、記録の補いでも同じ（紛れる座位 {$nSplit} 件、違い " . implode(',', $split) . '）' => !$split && $nSplit >= 8,
             "計画の最終世代の近さ {$back['finalF']} = 子を登録した組の近さ " . json_encode($backF) => $backF !== null && abs($backF - $back['finalF']) < 1e-9,
-            '断る組は計画に出ない（' . count($shown) . ' 組）' => $ringStop === 'refuse' && $shown && !$refused,
+            '断る組は計画に出ない（' . count($shown) . ' 組）' => $ringStop === 'refuse' && $shown && !$refused && !array_filter($shown, fn($p) => $p['male'] === 'M' || $p['female'] === 'F'),
             '続けがけの世代数は、組の評価と子の記録で同じ ' . json_encode($runs) => !array_filter($runs, fn($r) => $r[0] !== $r[1] || $r[1] !== $r[2]),
             "血統書で確かな座位は、計画でも確か（{$nSure} 件、違い " . count($unsure) . '）' => !$unsure && $nSure >= 100,
             '欠けた組の6通りが、どれも計算できる（断ったもの ' . implode(', ', $broken) . '）' => !$broken,

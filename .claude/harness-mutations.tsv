@@ -68,7 +68,7 @@ hm-inbreeding-ancestor-f	C18	bash scripts/js-check	genetics.php	$a === $b ? 0.5 
 hm-inbreeding-lookup	C18	bash scripts/php-test --first	genetics.php	        return $this->birds[self::key($id)] ?? null;	        return null;	inbreeding coefficients worked out by hand
 hm-inbreeding-own-record	C18	bash scripts/php-test --first	genetics.php	$id === null ? $bird : $this->bird($id) ?? $bird)	$id === null ? $bird : $bird)	番号だけを渡しても登録の血統を使う
 hm-js-check-context	H17	bash scripts/js-check	scripts/js-check	json_encode(pageConstants() + ["HEALTH_CODES"	json_encode(array_diff_key(pageConstants(), ["TABS" => 1]) + ["HEALTH_CODES"	NG   js-check
-hm-inbreeding-ancestor-conflict	C18	bash scripts/php-test --first	genetics.php	self::leadsTo($table, $d, $s) && self::leadsTo($table, $s, $d)	(self::leadsTo($table, $d, $s) || self::leadsTo($table, $s, $d))	which pairs are allowed: 父と娘
+hm-inbreeding-ancestor-conflict	C18	bash scripts/php-test --first	genetics.php	if ($this->looped($table, $one) || $this->looped($table, $other)) return $no('fact', 'pedigree_conflict');	if (self::leadsTo($table, $other, $one) || self::leadsTo($table, $one, $other)) return $no('fact', 'pedigree_conflict');	which pairs are allowed: 父と娘
 hm-planner-final-f	C18	bash scripts/js-check	genetics.php	$needsNew ? null : $this->pairs->offspringInbreeding($ids($r), $ids($r))	$needsNew ? null : 0.0	計画の近交係数
 hm-planner-pair-order	C18	bash scripts/js-check	genetics.php	|| $rank < $best[$i]['rank'] ||	||	計画の組の選択
 hm-planner-unknown-status	C3	bash scripts/js-check	genetics.php	(count($knownBirds) < count($birds) ? 'unknown' : 'absent')	'absent'	「absent」だが
