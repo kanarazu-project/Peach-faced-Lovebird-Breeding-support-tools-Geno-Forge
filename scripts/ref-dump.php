@@ -91,6 +91,15 @@ foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
 foreach ($req['phases'] ?? [] as $id => $c) {
     $out['phases'][$id] = (new KinPhases($c['birds']))->posterior($c['id']);
 }
+// 登録の個体からの繁殖計画: 個体の一覧と目標 → 計画の答え（そのまま）と、目標の色の定義（座位 → 表記。名前の表）と、雄 × 雌の全部の組の評価（近交係数・認めるか・注意の段）
+foreach ($req['plans'] ?? [] as $id => $c) {
+    $byId = array_column($c['birds'], null, 'id'); $eval = new PairEvaluator($c['birds']); $pairs = [];
+    foreach ($c['birds'] as $m) foreach ($c['birds'] as $f) if ($m['sex'] === 'male' && $f['sex'] === 'female') {
+        $e = $eval->evaluate($m, $f, true);
+        $pairs[$m['id'] . ' ' . $f['id']] = ['f' => $e['f'], 'canBreed' => $e['health']['canBreed'], 'risk' => $e['health']['riskLevel'], 'stop' => $e['validation']['stop']];
+    }
+    $out['plans'][$id] = ['plan' => (new BreedingPlan($c['birds'], $c['target']))->make(), 'target' => $data['byColor'][$c['target']], 'pairs' => $pairs];
+}
 if (!empty($req['paths'])) {
     // 候補の鎖の全部は、画面に出さない。検算だけが、内部の計算を直に呼ぶ
     $pf = new PathFinder(); $inner = function (string $name, ...$a) use ($pf) { $m = new ReflectionMethod($pf, $name); $m->setAccessible(true); return $m->invoke($pf, ...$a); };

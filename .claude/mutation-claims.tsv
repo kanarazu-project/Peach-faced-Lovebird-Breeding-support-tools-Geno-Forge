@@ -193,3 +193,6 @@ C6	php-test: Linkage phase: in a family with a loop	相の推定: 父と母か�
 C19	php-test: Test breeding: the chick counts hold for every arrangement	ダークグリーンの助言の羽数を、いちばん出やすい並べ方で決める
 C6	php-test: Linkage phase: two parents of unknown phase with chicks together	父と母の並べ方の組の重みを使わず、独立として掛ける
 C6	php-test: Linkage phase: unknown linked loci of the bird itself are counted	記録された相の確率を、親子から求めたもののように使う
+C17	ref-check: 16. 認められる組だけで2世代で出る道があるときだけ、最後の組を止めずに言う	計画に出さない近交係数の段を、1つ上にずらす
+C18	ref-check: 16. 計画の最後の組の近交係数が、Wright の定義どおり	まだ居ない子どうしの近交係数を、片方の親の数だけで割る
+C18	ref-check: 16. 登録の組の注意の段が、近交係数とダーク2因子どうしから決まる段と同じ	近交係数の高リスクの区切りを 20% にする

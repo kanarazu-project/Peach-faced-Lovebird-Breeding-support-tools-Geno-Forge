@@ -1627,6 +1627,217 @@ sp = {
 }
 
 sys.dont_write_bytecode = True; sys.path.insert(0, os.path.join(root, 'scripts')); from shared import pin_message
+# ================= 16. 登録の個体からの繁殖計画と、組の評価 =================
+# 本番の BreedingPlan・PairEvaluator の答えを、定義だけから数え直す。
+#   子の分布は上の offspring（減数分裂とメンデルの分離）。目標が出たかは、子の見た目（ref_appearance）が目標の色の定義の見た目と同じか。
+#   近交係数は Wright の定義（血縁係数を、親をたどる再帰で求める）。まだ居ない子は、その組を親に持つ1羽として足す。
+#   注意の段は README の Health Assessment の表から書く（本番の HEALTH_RULES は読まない）:
+#     F が 25% 以上は繁殖禁止、12.5% 以上は高リスク（計画には出さない）、6.25% 以上は注意。ダーク2因子どうしは注意。
+# 群れは、この参照計算が言い切れる範囲に限る: 全部の座位が記録済み・相も記録済み・父母の名前がある・続けがけの系統（INO・パリッド・ファロー）を持たない。
+REF_F_STEPS = [(0.25, 'critical'), (0.125, 'high'), (0.0625, 'moderate')]
+REF_LEVELS = ['safe', 'moderate', 'high', 'critical']
+def f_level(f): return next((name for step, name in REF_F_STEPS if f >= step - EPS), 'safe')
+NOTE = {l: {} for l in LOCI}
+for l, rows in V['looks'].items():
+    for al, _ in rows: NOTE[l].setdefault(tuple(sorted(al)), ''.join(al) + ('W' if len(al) == 1 else ''))
+PLAN_LOCI = {'parblue': ['+', 'aq', 'tq'], 'dark': ['d', 'D'], 'violet': ['v', 'V'], 'opaline': ['+', 'op'], 'cinnamon': ['+', 'cin'], 'pied_rec': ['+', 'pi'], 'dilute': ['+', 'dil']}
+
+PLAN_TARGETS = {'aqua': ['parblue'], 'seagreen': ['parblue'], 'turquoise': ['parblue'], 'darkgreen': ['dark'], 'olive': ['dark'], 'aqua_dark': ['parblue', 'dark'], 'violet_aqua': ['parblue', 'violet'],
+    'opaline_green': ['opaline'], 'cinnamon_green': ['cinnamon'], 'opaline_aqua': ['opaline', 'parblue'], 'cinnamon_aqua_dark': ['cinnamon', 'parblue', 'dark'], 'green': []}
+def plan_record(al, sex, swap=False):
+    """座位 → アレルの組 を、全部の座位と相が記録済みの登録の遺伝子型にする。swap: 連鎖群の1つ目の座位で、2本を入れ替える"""
+    geno = {}
+    for g, (loci, _) in REF_GROUPS.items():
+        one = g == 'Z_linked' and sex == 'female'
+        h = [tuple(al[l][k] for l in loci) for k in range(1 if one else 2)]
+        if not one and swap: h = [tuple(al[l][(k + (j == 0)) % 2] for j, l in enumerate(loci)) for k in range(2)]
+        f1, f2 = HAP_FIELDS[g]
+        geno[g] = {f1: dict(zip(loci, h[0])), f2: None if one else dict(zip(loci, h[1]))}
+        geno[PHASE_FLAG[g]] = True
+    for l in LOCI: geno[l] = NOTE[l][tuple(sorted(al[l]))]
+    geno['unknown_loci'] = []
+    return geno
+def plan_bird(i, sex, ped, geno):
+    return {'id': i, 'sex': sex, 'inbreedingGen': 0, 'pedigree': dict(zip(('sire', 'dam'), ped)), 'observed': {'baseColor': ''}, 'genotype': geno}
+def plan_fixed(target, rows):
+    """手で書いた群れ: [番号, 性別, (父, 母), {座位: アレルの組}]。書いていない座位は野生型"""
+    return {'target': target, 'birds': [plan_bird(i, sex, ped, plan_record({**wild_bird(sex), **al}, sex)) for i, sex, ped, al in rows]}
+# 乱数の群れで見つかった食い違いを、固定の場面として残す
+PLAN_FIXED = {
+    # 並びの先の組（b4×b3）を1組目にすると、最後の組の近交係数は 6.25%。b0×b3 と b2×b1 の子どうしなら 3.125%（b0 と b1 は父が同じ）
+    'thinner': plan_fixed('seagreen', [('b0', 'male', ('pa', 'qa'), {'parblue': ('+', 'tq')}), ('b1', 'female', ('pa', 'qb'), {'dark': ('D', 'd')}),
+        ('b2', 'male', ('pc', 'qc'), {'parblue': ('+', 'aq'), 'dark': ('D', 'D')}), ('b3', 'female', ('pd', 'qd'), {'dark': ('D', 'D')}), ('b4', 'male', ('pa', 'qb'), {'parblue': ('tq', 'aq')})]),
+}
+def plan_flock(rng, t, target):
+    """乱数の小さな群れ: 2〜6羽。兄弟姉妹・半きょうだいを混ぜる。目標の座位と、ほかの1座位に変異を置く"""
+    birds, n = [], rng.randint(2, 6)
+    use = PLAN_TARGETS[target] + rng.sample([l for l in sorted(PLAN_LOCI) if l not in PLAN_TARGETS[target]], 1)
+    for i in range(n):
+        sex = 'male' if i % 2 == 0 else 'female'
+        al = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
+        hets = 0
+        for l in use:
+            g = tuple(rng.choice(PLAN_LOCI[l]) if rng.random() < 0.55 else LOCI[l]['wild'] for _ in al[l])
+            if len(set(g)) > 1: hets += 1
+            if hets > 2: continue                       # 隠れた変異の多い個体どうしの注意（manySplits）に入らない
+            al[l] = g
+        geno = plan_record(al, sex, rng.random() < 0.5)
+        r = rng.random()
+        sib, half = ((0.15, 0.45), (0.25, 0.40), (0.05, 0.60))[t % 3]   # 血縁の混ぜ方を、群れごとに変える
+        if i >= 1 and r < sib: ped = dict(birds[rng.randrange(i)]['pedigree'])                       # 兄弟姉妹
+        elif i >= 1 and r < half: ped = {'sire': birds[rng.randrange(i)]['pedigree']['sire'], 'dam': f'q{t}_{i}'}   # 父が同じ
+        else: ped = {'sire': f'p{t}_{i}', 'dam': f'q{t}_{i}'}
+        birds.append(plan_bird(f'b{i}', sex, (ped['sire'], ped['dam']), geno))
+    return birds
+
+def kinship(parents):
+    """血縁係数（Wright）。parents: 個体 → (父, 母)。載っていない個体は始祖"""
+    depth, memo = {}, {}
+    def d(x):
+        if x not in depth: depth[x] = 0 if x not in parents else 1 + max(d(p) for p in parents[x])
+        return depth[x]
+    def phi(a, b):
+        if a == b: return 0.5 if a not in parents else 0.5 * (1 + phi(*parents[a]))
+        if d(a) < d(b): a, b = b, a
+        if a not in parents: return 0.0
+        k = (a, b)
+        if k not in memo: memo[k] = 0.5 * (phi(parents[a][0], b) + phi(parents[a][1], b))
+        return memo[k]
+    return phi
+
+def as_bird(key):
+    """子の分布の鍵を、次の世代の親にする"""
+    z, a = key[1], key[2]
+    b = {'Z_linked': [(1.0, z[0], z[1] if len(z) > 1 else None)], 'autosomal_1': [(1.0, a[0], a[1])]}
+    b.update(dict(zip(INDEP, key[3:])))
+    return b
+def key_alleles(key, l):
+    for gi, g in ((1, 'Z_linked'), (2, 'autosomal_1')):
+        if l in REF_GROUPS[g][0]: return [h[REF_GROUPS[g][0].index(l)] for h in key[gi]]
+    return list(key[3 + INDEP.index(l)])
+def kept(key, carries):
+    """計画が「残す」と書いた子か"""
+    for c in carries:
+        have = key_alleles(key, c['locus'])
+        if c.get('anyOf'):
+            if not set(c['alleles']) & set(have): return False
+        elif any(a not in have for a in c['alleles']): return False
+        if c.get('single') and sum(a in c['alleles'] for a in have) != 1: return False
+    return True
+
+noted = defaultdict(lambda: [0, 0])
+def note(name, ok):
+    """NG にしない照合。合わない数 / 全部 を最後に知らせる"""
+    noted[name][0] += not ok; noted[name][1] += 1
+rng = random.Random(seed + 11)
+PLAN_N = 150 if quick else 400
+req = dict(PLAN_FIXED)
+for t in range(PLAN_N):
+    tg = sorted(PLAN_TARGETS)[t % len(PLAN_TARGETS)]
+    req[f'g{t}'] = {'birds': plan_flock(rng, t, tg), 'target': tg}
+got = php({'plans': req})['plans']
+seen = defaultdict(int)
+for t, c in req.items():
+    out, birds = got[t], {b['id']: b for b in c['birds']}
+    plan, pairs = out['plan'], out['pairs']
+    ref = {i: read_bird(b['genotype'], b['sex']) for i, b in birds.items()}
+    T = {sex: ref_appearance(bird_key(read_bird(out['target'][sex], sex), sex)) for sex in ('male', 'female')}
+    hit = lambda k: ref_appearance(k) == T[k[0]]
+    memo = {}
+    def kids(m, f):
+        """親（参照計算の個体。鍵は記録の番号か、子の鍵）の子の分布"""
+        if (m, f) not in memo: memo[(m, f)] = offspring(ref[m] if m in ref else as_bird(m), ref[f] if f in ref else as_bird(f))
+        return memo[(m, f)]
+    chance = lambda m, f: sum(p for k, p in kids(m, f).items() if hit(k))
+    parents = {i: (b['pedigree']['sire'], b['pedigree']['dam']) for i, b in birds.items()}
+    males, females = [i for i in birds if birds[i]['sex'] == 'male'], [i for i in birds if birds[i]['sex'] == 'female']
+    phi = kinship(parents)
+    dd = lambda i: key_alleles(bird_key(ref[i], birds[i]['sex']), 'dark') == ['D', 'D']
+    tag = f'{t} 目標 {c["target"]}'
+    # --- 組の評価 ---
+    for m in males:
+        for f in females:
+            e = pairs[f'{m} {f}']; F = phi(m, f)
+            check('16. 登録の組の近交係数が、Wright の定義どおり', abs(e['f'] - F) < EPS, f'{tag} {m}×{f}: 本番 {e["f"]} / 参照 {F}')
+            level = max(f_level(F), 'moderate' if dd(m) and dd(f) else 'safe', key=REF_LEVELS.index)
+            check('16. 登録の組の注意の段が、近交係数とダーク2因子どうしから決まる段と同じ', e['risk'] == level and e['canBreed'] == (level != 'critical'), f'{tag} {m}×{f}: 本番 {e["risk"]} / 参照 {level}')
+    ok = lambda m, f: pairs[f'{m} {f}']['canBreed'] and pairs[f'{m} {f}']['stop'] is None
+    now = {(m, f): chance(m, f) for m in males for f in females}
+    # --- 1世代で出るか ---
+    any_now = any(p > EPS for p in now.values())
+    ok_now = any(p > EPS and ok(*k) for k, p in now.items())
+    check('16. 「1世代で出る」は、目標の出る登録の組があるときだけ。認められる組から出るなら、必ず言う', (not plan['oneGeneration'] or any_now) and (plan['oneGeneration'] or not ok_now), f'{tag}: 本番 {plan["oneGeneration"]} / 参照 出る組 {any_now}・認められる組から出る {ok_now}')
+    if plan['error']: seen['断り ' + plan['error']] += 1; continue
+    if plan['oneGeneration']:
+        seen['1世代'] += 1
+        for r in plan['pairs']:
+            check('16. 1世代の計画の組の割合が、参照計算と同じ', abs(r['probability'] - now[(r['male'], r['female'])]) < EPS, f'{tag} {r["male"]}×{r["female"]}: 本番 {r["probability"]} / 参照 {now[(r["male"], r["female"])]}')
+        good = [p for k, p in now.items() if ok(*k)]
+        if good and plan['pairs']:
+            check('16. 1世代の計画に、認められる組のうち割合の最も高いものが出る', abs(max(r['probability'] for r in plan['pairs']) - max(good)) < EPS, f'{tag}: 本番 {max(r["probability"] for r in plan["pairs"])} / 参照 {max(good)}')
+        continue
+    # --- 2世代: 子を作る組（認められるもの）と、最後の組 ---
+    first = [(m, f) for m in males for f in females if ok(m, f)]
+    sons = {p: [k for k, q in kids(*p).items() if q > EPS and k[0] == 'male'] for p in first}
+    daus = {p: [k for k, q in kids(*p).items() if q > EPS and k[0] == 'female'] for p in first}
+    def best(ms, fs):
+        """残せる息子と娘の組のうち、目標の最も出やすい組の割合"""
+        return max((chance(a, b) for a in ms for b in fs), default=0.0)
+    def mean(ms, fs):
+        """息子と娘（どちらも 遺伝子型 → 生まれる割合）を、その割合どおりに1羽ずつ選んだときの、目標の出る割合"""
+        wm, wf = sum(ms.values()), sum(fs.values())
+        return sum(p * q * chance(a, b) for a, p in ms.items() for b, q in fs.items()) / (wm * wf) if wm * wf > 0 else 0.0
+    def by_look(side, sex):
+        """最後の組の片方（組の子か、手持ちの1羽）を、見た目ごとに分ける: 見た目 → {遺伝子型 → 生まれる割合}"""
+        if not isinstance(side, tuple): return {'bird': {side: 1.0}}
+        out = defaultdict(dict)
+        for k, q in kids(*side).items():
+            if q > EPS and k[0] == sex: out[ref_appearance(k)][k] = q
+        return out
+    def by_sight(a, b):
+        """見た目で子を選ぶときの、目標の最も出やすい選び方の割合"""
+        return max((mean(ms, fs) for ms in by_look(a, 'male').values() for fs in by_look(b, 'female').values()), default=0.0)
+    routes = []   # (近交係数, 割合, 種類, 息子の出どころ, 娘の出どころ)
+    for p in first:
+        for q in first:
+            c2 = best(sons[p], daus[q])
+            if c2 > EPS: routes.append((kinship({**parents, 's': p, 'd': q})('s', 'd'), by_sight(p, q), 'chicks', p, q))
+        for b in females:
+            if b not in p:
+                c2 = best(sons[p], [b])
+                if c2 > EPS: routes.append((kinship({**parents, 's': p})('s', b), by_sight(p, b), 'hen', p, b))
+        for b in males:
+            if b not in p:
+                c2 = best([b], daus[p])
+                if c2 > EPS: routes.append((kinship({**parents, 'd': p})(b, 'd'), by_sight(b, p), 'cock', b, p))
+    fp, stop = plan['finalParents'], plan['finalStop']
+    # 認められる道: 最後の組の近交係数が、計画に出さない段（高リスク以上）に届かない
+    routes = [r for r in routes if f_level(r[0]) in ('safe', 'moderate')]
+    named = bool(fp) and stop is None
+    check('16. 認められる組だけで2世代で出る道があるときだけ、最後の組を止めずに言う', named == bool(routes), f'{tag}: 本番 finalStop={stop} finalParents={"あり" if fp else "なし"} / 参照の道 {len(routes)} {routes[:1]}')
+    if not named or not routes: seen['2世代で出ない'] += 1; continue   # 食い違ったときも、先へ進まない（上で NG にしてある）
+    seen['2世代'] += 1
+    rows = plan['pairs']
+    side = {}
+    for sex in ('male', 'female'):
+        x = fp[sex]
+        if x.get('bird'): side[sex] = ({x['bird']: 1.0}, x['bird'])
+        else:
+            r = rows[x['pair'] - 1]; p = (r['male'], r['female'])
+            side[sex] = ({k: q for k, q in kids(*p).items() if q > EPS and k[0] == sex and kept(k, x['carries'])}, p)
+    c2 = mean(side['male'][0], side['female'][0])
+    check('16. 計画の言うとおりに子を残すと、最後の組から目標が出る', c2 > EPS, f'{tag}: 残す息子 {len(side["male"][0])}・娘 {len(side["female"][0])} 通りから目標が出ない')
+    extra = {**parents, **({'s': side['male'][1]} if isinstance(side['male'][1], tuple) else {}), **({'d': side['female'][1]} if isinstance(side['female'][1], tuple) else {})}
+    F = kinship(extra)('s' if isinstance(side['male'][1], tuple) else side['male'][1], 'd' if isinstance(side['female'][1], tuple) else side['female'][1])
+    check('16. 計画の最後の組の近交係数が、Wright の定義どおり', abs(plan['finalF'] - F) < EPS, f'{tag}: 本番 {plan["finalF"]} / 参照 {F}')
+    low = min(r[0] for r in routes)
+    note('16. 計画の最後の組は、血縁の段が最も軽い道', REF_LEVELS.index(f_level(plan['finalF'])) == REF_LEVELS.index(f_level(low)))
+    note('16. 計画の最後の組は、近交係数が最も低い道', plan['finalF'] <= low + EPS)
+    top = max(routes, key=lambda r: (r[0] <= plan['finalF'] + EPS, r[1]))
+    note('16. 計画の最後の組と残す子は、近交係数がそれ以下の道を見た目で選ぶ最良より、目標が出にくくない', c2 >= top[1] - EPS)
+print('     登録からの計画の場面: ' + json.dumps(dict(seen), ensure_ascii=False))
+for name, (bad, n) in noted.items(): print(f'     （知らせ。NG にしない）{name}: 合わない {bad} / {n}')
+
 mode = 'quick' if quick else 'full'
 for key, actual in [(f'ref-check.too-careful.{mode}', ' '.join(f'{k}={v}' for k, v in sorted(too_careful.items())) or 'none'),
                     (f'ref-check.total.{mode}', sum(counts.values()) + 2)]:
