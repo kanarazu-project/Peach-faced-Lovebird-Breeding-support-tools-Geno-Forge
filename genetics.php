@@ -7208,7 +7208,24 @@ final class PairEvaluator
         $t = $this->traits($bird);
         $open = $this->openTraits($bird, false);
         $own = $open['lineages'] + $t['lineages'];
-        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'runs' => $this->runsFor($bird, $own)] + $t;   // 持つとみなした系統の、続けがけの世代数も数え直す
+        // 隠れた変異の数（manySplits）も、「不明」の座位に、家族の記録と両立する隠れた変異があれば、持つとみなして数える
+        // （1つに決まる座位は、complete と見た目の読みが、もう traits に入れている）
+        $hidden = self::mayHide(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn(string $l): array => count($can = $this->line->can($bird, $l)) > 1 ? $can : [], false);
+        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + $hidden, 'runs' => $this->runsFor($bird, $own)] + $t;   // 持つとみなした系統の、続けがけの世代数も数え直す
+    }
+
+    /**
+     * $loci のうち、ありうる遺伝子型（$canOf の答え）に、隠れた変異（スプリット）のあるものがある座位の数: 「不明」しだいで増える、隠れた変異の数。
+     * $counted: どの遺伝子型でも隠れた変異になる座位は、もう traits が数えている（まだ居ない子）ので、数えない
+     */
+    private static function mayHide(array $loci, callable $canOf, bool $counted): int
+    {
+        $info = AgapornisLoci::genotypeData()['loci'];
+        return count(array_filter($loci, function (string $l) use ($canOf, $info, $counted): bool {
+            $can = $canOf($l);
+            $hidden = array_filter($can, fn($g) => $info[$l]['genotypes'][$g]['mutant'] && !$info[$l]['genotypes'][$g]['expressed']);
+            return $hidden && !($counted && count($hidden) === count($can));
+        }));
     }
 
     /**
@@ -7219,13 +7236,14 @@ final class PairEvaluator
     {
         [$s, $d] = [$this->line->complete($sire), $this->line->complete($dam)];
         $unknown = array_values(array_unique(array_merge(GeneticsCalculator::unknownLoci(self::recorded($s)), GeneticsCalculator::unknownLoci(self::recorded($d)))));
-        $open = $this->openTraits(['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]], false, function (string $l) use ($s, $d, $sex, $left): array {
+        $canOf = function (string $l) use ($s, $d, $sex, $left): array {
             $all = [];
             foreach ($this->line->can($s, $l) as $m) foreach ($this->line->can($d, $l) as $f) $all += GeneticsCalculator::crossTable()[$l][$m][$f][$sex];
             return $left($l, array_map('strval', array_keys(array_filter($all))));
-        });
+        };
+        $open = $this->openTraits(['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]], false, $canOf);
         $own = $open['lineages'] + $t['lineages'];
-        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'runs' => self::childRuns($this->mostTraits($sire), $this->mostTraits($dam), $own)] + $t;
+        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + self::mayHide($unknown, $canOf, true), 'runs' => self::childRuns($this->mostTraits($sire), $this->mostTraits($dam), $own)] + $t;
     }
 
     /** @var array<string, array> 個体ごとの、系統の続けがけの世代数の控え */

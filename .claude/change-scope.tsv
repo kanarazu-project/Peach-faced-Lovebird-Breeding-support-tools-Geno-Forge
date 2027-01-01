@@ -1,6 +1,9 @@
-base	fd1cb8edded172993895e0cd290a8bb4849d5032
-why	2世代の計画は、注意と近交係数が同じ道のうち、目標の出る割合の高い道を、選んだ1組目（と並びが同じ組）の中でしか探さなかった。1組目の候補の全部から探す
-calc	plan	answer.pairs*	割合の高い2組に替わる
-calc	plan	answer.finalParents*	割合の高い2組に替わるので、残す子も替わる（変わった 1 件は、注意の重さ・近交係数は同じで、割合が 0.38% → 0.65%）
-calc	plan	answer.clashing*	選ぶ組が替わるので、記録の食い違いを言う個体も替わる
-calc	plan	answer.siblingF*	選ぶ2組の順が替わるので、組ごとの子どうしの近交係数の並びも替わる
+base	e353e25d50ce5a8987c60dc819bc8bae6b8293ad
+why	「不明」の座位に隠れた変異がありうる個体どうしの組（居る個体の組と、計画の最後の組の子どうし）に、隠れた変異の多い個体どうし（many_splits）の「不明しだいの注意」を出さず、安全と言い切った（系統とダーク2因子は出していた）。家族の記録と両立する遺伝子型に隠れた変異がある「不明」の座位も、数に入れる
+calc	pair	answer.ifUnknown*	不明しだいの many_splits が加わる（変わった 411 件は、全件これだけ）
+calc	pair	answer.unsure*	安全と言い切らず、確かめていないこと（unknown_loci）を言う（21 件）
+calc	plan	answer.pairs*	組ごとの ifUnknown に many_splits が加わる（134 件。組・順・割合は変わらない）
+calc	plan	answer.finalHealth*	最後の組の ifUnknown に加わる（116 件）
+page	-	.text.fmapIfUnknown	家系図の組に、不明しだいの注意（隠れた変異の数）が出る
+page	-	.text.fmapHealth	安全と言い切らず、「不明」の座位があるため確かめきれていないと言う
+page	-	.text.plannerResult	計画の組に、不明しだいの注意（隠れた変異の数）が加わる

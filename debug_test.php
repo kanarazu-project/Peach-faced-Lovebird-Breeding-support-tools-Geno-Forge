@@ -4069,6 +4069,26 @@ if ($runTests) {
             '4世代目（両親とも世代数を持つ組だけ。片親だけなら続いていない: 子の記録の数え方 nextGen と同じ）' => $h('green', 'green', 3) === 'safe||' && $h('green', 'green', 2) === 'safe||'
                 && array_map(fn($g) => array_column($health($bird('a', 'male', 'green', ['inbreedingGen' => $g[0]]), $bird('b', 'female', 'green', ['inbreedingGen' => $g[1]]), 0.0)['items'], 'gen', 'rule'), [[3, 3], [3, 1], [1, 3], [2, 2], [3, 0], [0, 3]])
                     === [['general_limit' => 4], ['general_limit' => 4], ['general_limit' => 4], [], [], []],
+            // C3: 「不明」の座位に隠れた変異があれば当てはまる注意は、分けて知らせる（以前は、系統とダーク2因子だけで、隠れた変異の数は言わずに「安全」と言い切った）
+            '隠れた変異の数が「不明」の座位しだいで上限に届く組は、安全と言い切らない' => (function () use ($bird) {
+                $full = function (string $sex, array $g) { foreach (array_keys(AgapornisLoci::LOCI) as $l) $g += [$l => AgapornisLoci::wildGenotype($l, $sex)]; return $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]; };   // 書いていない座位は「不明」と読まれるので、全部の座位を書く
+                $cock = $bird('s', 'male', 'green', ['genotype' => $full('male', ['parblue' => '+aq', 'dilute' => '+dil', 'edged' => '+ed'])]);
+                $hen = fn(array $g) => $bird('h', 'female', 'green', ['genotype' => $full('female', $g)]);
+                $ask = function (array $h) use ($cock) { $e = (new PairEvaluator([$cock, $h]))->evaluate($cock, $h, false); return [$e['health']['riskLevel'], array_column($e['ifUnknown'], 'rule'), $e['unsure'] !== null]; };   // 父母の記録が無い2羽なので、見出しは no_record（血縁が先）
+                return $ask($hen(['parblue' => '+aq', 'dilute' => '+dil', AgapornisLoci::RECORD_UNKNOWN_LOCI => ['edged', 'orangeface']])) === ['safe', ['many_splits'], true]
+                    && $ask($hen(['parblue' => '+aq', 'dilute' => '+dil'])) === ['safe', [], true]                                           // 「不明」が無ければ、言わない
+                    && $ask($hen(['parblue' => '+aq', AgapornisLoci::RECORD_UNKNOWN_LOCI => ['edged']])) === ['safe', [], true];              // 「不明」が全部隠れた変異でも、上限（3）に届かない
+            })(),
+            // まだ居ない子（2世代の計画の最後の組）も同じ: 子は +aq +dil（2つ）で、父の「不明」の2座位（エッジド・オレンジフェイス）に隠れた変異があれば 4 つ
+            '計画の最後の組の子の、隠れた変異の数も、親の「不明」の座位しだいで上限に届くなら、知らせる' => (function () use ($bird) {
+                $full = function (string $sex, array $g) { foreach (array_keys(AgapornisLoci::LOCI) as $l) $g += [$l => AgapornisLoci::wildGenotype($l, $sex)]; return $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]; };
+                $ask = function (array $open) use ($bird, $full) {
+                    $b = fn(string $id, string $sex, array $g) => $bird($id, $sex, 'green', ['genotype' => $full($sex, $g), 'pedigree' => ['sire' => "p$id", 'dam' => "q$id"]]);
+                    $p = (new BreedingPlan([$b('M1', 'male', ['parblue' => 'aqaq'] + $open), $b('M2', 'male', ['parblue' => 'aqaq'] + $open), $b('F1', 'female', ['dilute' => 'dildil']), $b('F2', 'female', ['dilute' => 'dildil'])], 'dilute_aqua'))->make();
+                    return [$p['generations'], $p['finalHealth']['riskLevel'], array_map(fn($x) => [$x['rule'], $x['male'], $x['female']], $p['finalHealth']['ifUnknown'])];
+                };
+                return $ask([AgapornisLoci::RECORD_UNKNOWN_LOCI => ['edged', 'orangeface']]) === [2, 'safe', [['many_splits', 4, 4]]] && $ask([]) === [2, 'safe', []];
+            })(),
             'スプリット3つどうし' => [$many['riskLevel'], $many['items'][0]['rule'] ?? '', $many['items'][0]['male'] ?? 0, $many['items'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
             '羽色だけのパリッドどうし' => ($health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['items'][0]['lineage'] ?? '') === 'pallid',
             '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),
@@ -5542,10 +5562,11 @@ if ($runTests) {
         $open = $kin(['dark']); $sure = $kin([]);
         return $bad([
             '「不明」しだいの注意がある組は、確かめきれていないと言う ' . json_encode([$open['unsure'], $open['health']['riskLevel'], $sure['unsure']]) => $open['ifUnknown'] && $open['health']['riskLevel'] === 'safe' && $open['unsure'] === ['rule' => 'unknown_loci', 'severity' => 'moderate'] && $sure['unsure'] === null,
-            '見た目で決まる座位には出さない' => $if('green', 'green', 0) === [],
-            'ルチノーどうしは、隠れたダーク2因子があれば当てはまる' => $if('lutino', 'lutino', 0) === ['double_factor'],
-            'メスの ino は見た目で決まる' => $if('lutino', 'green', 2) === ['lineage_exceededfallow'],
-            '系統の続けがけ' => $if('green', 'green', 2) === ['lineage_exceededfallow'],
+            // 全座位が「不明」の2羽は、隠れた変異（劣性のスプリット）を3つ以上持ちうる: many_splits は、どの組にも付く（以前は、数えずに言わなかった）
+            '見た目で決まる座位（ダーク・INO の系統）には出さない。隠れた変異の数は言う' => $if('green', 'green', 0) === ['many_splits'],
+            'ルチノーどうしは、隠れたダーク2因子があれば当てはまる' => $if('lutino', 'lutino', 0) === ['double_factor', 'many_splits'],
+            'メスの ino は見た目で決まる' => $if('lutino', 'green', 2) === ['lineage_exceededfallow', 'many_splits'],
+            '系統の続けがけ' => $if('green', 'green', 2) === ['lineage_exceededfallow', 'many_splits'],
             '見分けにくい組み合わせ（ドミナントパイドとパリッド）は、羽色の名前だけでパリッドと決めない: INO の続けがけも注意する' => in_array('lineage_exceededino', $if('green', 'pied_dom_pallid_green', 2), true),
             '不明の座位が無ければ出さない' => $if('lutino', 'lutino', 2, []) === [],
         ]);
@@ -7620,7 +7641,7 @@ if ($runTests) {
             '手持ちの相手が居なければ、2世代から: ' . json_encode([$far['generations'], $far['mate']]) => [$far['generations'], $far['atLeast'], $far['mate']] === [2, true, null],
             '残すアレルを絞ったあとで、見た目が同じかを見る: ' . json_encode($alike($sea)) => in_array('parblue1', $alike($sea), true),
             'グリーン系のバイオレットは、ダークと見分けられない: ' . json_encode($alike($violet)) => in_array('violet1', $alike($violet), true),
-            '不明のファローしだいの禁止を、最後の組でも言う' => array_column($hidden['finalHealth']['ifUnknown'], 'rule') === ['lineage_exceeded'],
+            '不明のファローしだいの禁止を、最後の組でも言う ' . json_encode(array_column($hidden['finalHealth']['ifUnknown'], 'rule')) => array_column($hidden['finalHealth']['ifUnknown'], 'rule') === ['lineage_exceeded', 'many_splits'],   // 隠れた変異の数も、「不明」しだい
             '目標につながらない組は数えない: ' . $six['candidates'] => $six['candidates'] === 5,
         ]);
     });
