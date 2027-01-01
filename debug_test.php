@@ -4105,11 +4105,12 @@ if ($runTests) {
                 && $e->evaluate($at['am1'], $at['am2'], true)['unrecorded'] === [],
             '計画も続けがけを数え、父母の記録が無い個体が居ることを言う' => $plan['unrecorded'] !== [] && $plan['pairs'] !== [] && array_filter($plan['pairs'], fn($q) => $q['health']['canBreed']) === [],
             '父母の記録がある個体だけの計画では言わない' => (new BreedingPlan([$bird('m', 'male', 'aqua', $of('s', 't')), $bird('f', 'female', 'aqua', $of('u', 'v'))], 'aqua'))->make()['unrecorded'] === [],
+            // 雄は1羽だけで、祖父母と親はもう居ない（いとこの組の子を使うしかない群れ。血縁の無い2組で終われる群れでは、計画はいとこの組を使わない）
             '2組の子どうしの近交係数は、組ごとに言う（いとこの組だけが高い）。2世代で終わる計画は「少なくとも」と言わない' => (function () use ($bird, $of) {
                 $kin = [$bird('g1', 'male'), $bird('g2', 'female'), $bird('p1', 'male', 'green', $of('g1', 'g2')), $bird('p2', 'female', 'green', $of('g1', 'g2')), $bird('q1', 'female'), $bird('q2', 'male')];
-                $flock = array_merge($kin, [$bird('m1', 'male', 'lutino', $of('p1', 'q1')), $bird('f1', 'female', 'aqua', $of('q2', 'p2')), $bird('f2', 'female', 'aqua'), $bird('m2', 'male', 'lutino')]);
+                $flock = array_merge(array_map(fn($b) => ['away' => true] + $b, $kin), [$bird('m1', 'male', 'aqua', $of('p1', 'q1')), $bird('f1', 'female', 'lutino', $of('q2', 'p2')), $bird('f2', 'female', 'lutino')]);
                 $p = (new BreedingPlan($flock, 'creamino'))->make(); $f = array_map(fn($x) => round($x['f'], 4), array_slice($p['pairs'], 0, 2));
-                return count($p['siblingF']) === 2 && $p['generations'] === 2 && $p['atLeast'] === false && array_map(fn($x) => round($x, 4), $p['siblingF']) === array_map(fn($x) => round(0.25 + $x / 2, 4), $f);
+                return count($p['siblingF'] ?? []) === 2 && max($f) > 0 && $p['generations'] === 2 && $p['atLeast'] === false && array_map(fn($x) => round($x, 4), $p['siblingF']) === array_map(fn($x) => round(0.25 + $x / 2, 4), $f);
             })(),
             '同じ組の子どうしの近交係数' => (new BreedingPlan([$bird('m1', 'male'), $bird('m2', 'male'), $bird('f1', 'female', 'aqua')], 'aqua'))->make()['siblingF'] === [0.25, 0.25],
         ]);
@@ -4763,7 +4764,7 @@ if ($runTests) {
         };
         $pick = fn(array $plan) => array_map(fn($p) => [$p['male'], $p['female'], $p['f']], $plan['pairs']);
         $round = fn(float $a, float $b) => round($a, 12) <=> round($b, 12);
-        $kin = $top = $middle = $seen = $hand = 0; $ng = ['kin' => 0, 'top' => 0, 'middle' => 0];
+        $kin = $top = $middle = $seen = $hand = 0; $ng = ['kin' => 0, 'top' => 0, 'middle' => 0]; $why = [];
         for ($t = 0; $t < 60; $t++) {
             $birds = $flock(12, ['green', 'aqua', 'lutino', 'turquoise', 'darkgreen']); $e = new PairEvaluator($birds);
             foreach ($birds as $a) foreach ($birds as $b) if ($a['id'] !== $b['id']) { $kin++; if ($e->inbreedingOf($a['id'], $b['id']) !== inner((new PairEvaluator($birds)), 'inbreeding')($a, $b)) $ng['kin']++; }
@@ -4791,36 +4792,23 @@ if ($runTests) {
             }
             usort($rows, fn($a, $b) => ($b[3] <=> $a[3]) ?: ($a[2] <=> $b[2]));
             if ($plan['oneGeneration'] || count($rows) < 2) continue;
-            // 並びの先頭が同じ組（6つまで）のうち、2組目との血縁を最も薄くできるものを1組目にする（以前は登録の順で決まり、最終の近交係数が変わった）
-            // その6つでは最後が計画で認める近交係数を越えるなら、残りの組も1組目として試し、越えないものがあればそちらにする
-            $best = null; $high = AgapornisLoci::HEALTH_RULES['inbreeding'][AgapornisLoci::HEALTH_RULES['planLimit']];
-            $heads = array_slice(array_filter($rows, fn($r) => $r[3] === $rows[0][3] && $r[2] === $rows[0][2]), 0, 6, true); $near = null;
-            foreach ([$heads, $rows] as $try => $list) {
-            if ($try && min($best[2]) < $high) break;
-            if ($try) { $near = $best; $best = null; }
-            foreach ($list as $k => $_) {
-                $rest = $rows; [$head] = array_splice($rest, $k, 1);
-                $xs = array_map(fn($r) => (new PairEvaluator($birds))->offspringInbreeding([$head[0], $head[1]], [$r[0], $r[1]]), $rest);
-                if ($best === null || min($xs) < min($best[2])) $best = [$head, $rest, $xs];
-            }
-            }
-            if ($near !== null && min($best[2]) >= $high) $best = $near;
-            [$first, $rows, $xs] = $best;
-            // 子を手持ちの別の雌雄に掛けると、アクアなら 50%、スプリットなら 25%（子どうしと同じ）で出る。血縁が子どうしより薄いか、同じで割合が高いなら、そちらのうち血縁の最も薄い・割合の最も高いもの
-            {
-                $all = array_merge([$first], $rows); usort($all, fn($a, $b) => ($b[3] <=> $a[3]) ?: ($a[2] <=> $b[2]) ?: ((int)substr($a[0], 1) <=> (int)substr($b[0], 1)) ?: ((int)substr($a[1], 1) <=> (int)substr($b[1], 1))); $e = new PairEvaluator($birds); $back = null;
-                foreach ($all as $r) foreach ($birds as $x) if ($x['genotype']['parblue'] !== '++' && !in_array($x['id'], [$r[0], $r[1]], true)) {
-                    $by = array_column($birds, null, 'id'); $k = (inner($e, 'inbreeding')($by[$r[0]], $x) + inner($e, 'inbreeding')($by[$r[1]], $x)) / 2;
-                    $rich = $x['genotype']['parblue'] === 'aqaq' ? 1 : 0; if ($k < $high && ($back === null ? $k < min($xs) - 1e-12 || ($k < min($xs) + 1e-12 && $rich) : $k < $back[1] - 1e-12 || ($k < $back[1] + 1e-12 && $rich > $back[2]))) $back = [$r, $k, $rich];
+            // 遠回り: 2組の子どうし・1組の子と手持ちの1羽の、全部の道を作り、計画の並び（計画の中の組で最も重い注意 → 最後の組の近交係数）の先頭を取る。
+            // 計画（枝刈り・上限つきの探し方）が言う道は、その先頭と同じ良さでなければならない。どの道も最後の組が計画で認める近交係数を越える群れは、ここでは比べない
+            $e = new PairEvaluator($birds); $by = array_column($birds, null, 'id'); $high = AgapornisLoci::HEALTH_RULES['inbreeding'][AgapornisLoci::HEALTH_RULES['planLimit']];
+            $level = fn(float $f) => AgapornisLoci::weightOf(PairEvaluator::kinLevel($f) ?? AgapornisLoci::SEVERITIES[0]);
+            $risk = fn(array $r) => AgapornisLoci::weightOf($e->evaluate($by[$r[0]], $by[$r[1]], true)['health']['riskLevel']);
+            $routes = [];
+            foreach ($rows as $i => $r) {
+                foreach ($rows as $j => $q) if ($i < $j) { $k = $e->offspringInbreeding([$r[0], $r[1]], [$q[0], $q[1]]); if ($k < $high) $routes[] = [max($level($k), $risk($r), $risk($q)), round($k, 12)]; }
+                foreach ($birds as $x) if ($x['genotype']['parblue'] !== '++' && !in_array($x['id'], [$r[0], $r[1]], true)) {
+                    $k = (inner($e, 'inbreeding')($by[$r[0]], $x) + inner($e, 'inbreeding')($by[$r[1]], $x)) / 2; if ($k < $high) $routes[] = [max($level($k), $risk($r)), round($k, 12)];
                 }
-                if ($back) { $hand++; $rest = array_values(array_filter($all, fn($r) => $r !== $back[0]));
-                    if ($pick($plan) !== array_map(fn($r) => array_slice($r, 0, 3), array_merge([$back[0]], array_slice($rest, 0, 2))) || abs($plan['finalF'] - $back[1]) > 1e-12) $ng['middle']++;
-                    $middle++; continue; }
             }
-            $at = array_search(min($xs), $xs, true); [$second] = array_splice($rows, $at, 1);
-            $want = array_map(fn($r) => array_slice($r, 0, 3), array_merge([$first, $second], array_slice($rows, 0, 1)));
-            $middle++; $seen += $at > 0 ? 1 : 0;
-            if ($pick($plan) !== $want || $plan['finalF'] !== min($xs)) $ng['middle']++;
+            if (!$routes) continue;
+            $used = array_filter(array_column($plan['finalParents'], 'pair'));
+            $mine = [max(AgapornisLoci::weightOf($plan['finalHealth']['riskLevel']), ...array_map(fn($n) => AgapornisLoci::weightOf($plan['pairs'][$n - 1]['health']['riskLevel']), $used)), round($plan['finalF'], 12)];
+            $middle++; $hand += count($used) === 1 ? 1 : 0; $seen += $used && max($used) > 2 ? 1 : 0;
+            if ($plan['finalStop'] !== null || $mine !== min($routes)) { $ng['middle']++; $why[] = json_encode([$t, $plan['finalStop'], $mine, min($routes)]); }
         }
         // 使い回しが働いているか: 読み方の同じ組の確率は1度だけ計算する
         $line = [];
@@ -4838,7 +4826,7 @@ if ($runTests) {
             '血統が循環する矛盾した記録でも止まる' => $loop->inbreedingOf('b', 'c') > 0,
             "血縁係数 {$kin} 組が、1組ずつの計算と同じ（違い {$ng['kin']}）" => $ng['kin'] === 0 && $kin === 60 * 132,
             "1世代で出る計画 {$top} 件の順（違い {$ng['top']}）" => $ng['top'] === 0 && $top >= 30,
-            "間の世代の計画 {$middle} 件の順（違い {$ng['middle']}、並びの先頭でない2組目 {$seen}、手持ちへ掛ける {$hand}）" => $ng['middle'] === 0 && $middle >= 30 && $seen >= 5 && $hand >= 3,
+            "間の世代の計画 {$middle} 件が、全部の道のうち並びの先頭（違い {$ng['middle']} " . implode(' ', array_slice($why, 0, 3)) . "、並びの3組目より先を使う {$seen}、手持ちへ掛ける {$hand}）" => $ng['middle'] === 0 && $middle >= 30 && $hand >= 3,
             '同じ読み方の組の確率は1度だけ計算する' => count($get($plan, 'kinds')) === 2 && count($get($plan, 'byKind')) === 1,
         ]);
     });

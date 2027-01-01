@@ -1667,13 +1667,30 @@ PLAN_FIXED = {
     # 並びの先の組（b4×b3）を1組目にすると、最後の組の近交係数は 6.25%。b0×b3 と b2×b1 の子どうしなら 3.125%（b0 と b1 は父が同じ）
     'thinner': plan_fixed('seagreen', [('b0', 'male', ('pa', 'qa'), {'parblue': ('+', 'tq')}), ('b1', 'female', ('pa', 'qb'), {'dark': ('D', 'd')}),
         ('b2', 'male', ('pc', 'qc'), {'parblue': ('+', 'aq'), 'dark': ('D', 'D')}), ('b3', 'female', ('pd', 'qd'), {'dark': ('D', 'D')}), ('b4', 'male', ('pa', 'qb'), {'parblue': ('tq', 'aq')})]),
+    # 要る変異（op）を受け持つ組だけの計画は、b4×b3 の息子を b1 に掛ける（b1 と b3 は父が同じ: 6.25%）。受け持たない組 b2×b3 の娘を使えば 3.125%
+    'helper': plan_fixed('opaline_green', [('b0', 'male', ('pa', 'qa'), {'dark': ('D', 'D'), 'opaline': ('+', 'op')}), ('b1', 'female', ('pa', 'qb'), {}), ('b2', 'male', ('pc', 'qc'), {}),
+        ('b3', 'female', ('pa', 'qd'), {'dark': ('D', 'd')}), ('b4', 'male', ('pe', 'qe'), {'dark': ('D', 'D'), 'opaline': ('+', 'op')}), ('b5', 'female', ('pa', 'qf'), {'dark': ('D', 'd')})]),
+    # 最後の組だけを見ると、注意（ダーク2因子どうし）の付く組 b4×b3 の子を使う計画が並びの先に来る。親を作る組の注意も数えれば、注意の無い b0×b5 と b2×b3 の子どうし
+    'middle': plan_fixed('cinnamon_aqua_dark', [('b0', 'male', ('pa', 'qa'), {'dark': ('D', 'd'), 'cinnamon': ('cin', 'cin')}), ('b1', 'female', ('pa', 'qb'), {'dilute': ('+', 'dil')}),
+        ('b2', 'male', ('pc', 'qc'), {'dilute': ('+', 'dil')}), ('b3', 'female', ('pa', 'qd'), {'parblue': ('+', 'aq'), 'dark': ('D', 'D'), 'dilute': ('+', 'dil')}),
+        ('b4', 'male', ('pe', 'qe'), {'parblue': ('aq', 'aq'), 'dark': ('D', 'D'), 'dilute': ('dil', 'dil')}), ('b5', 'female', ('pf', 'qf'), {'parblue': ('tq', 'aq'), 'dark': ('D', 'd')})]),
 }
 def plan_flock(rng, t, target):
-    """乱数の小さな群れ: 2〜6羽。兄弟姉妹・半きょうだいを混ぜる。目標の座位と、ほかの1座位に変異を置く"""
-    birds, n = [], rng.randint(2, 6)
+    """乱数の小さな群れ: 2〜6羽。兄弟姉妹・半きょうだいを混ぜる。目標の座位と、ほかの1座位に変異を置く。
+    4つに1つの群れは 4〜7羽で、3羽目からは半分が、登録した2羽の子（遺伝子型は、その2羽の子の分布から引く。いとこどうしなどの血縁ができる）"""
+    family = t % 4 == 3
+    birds, n = [], rng.randint(4, 7) if family else rng.randint(2, 6)
     use = PLAN_TARGETS[target] + rng.sample([l for l in sorted(PLAN_LOCI) if l not in PLAN_TARGETS[target]], 1)
     for i in range(n):
         sex = 'male' if i % 2 == 0 else 'female'
+        if family and i >= 2 and rng.random() < 0.5:
+            sire, dam = rng.choice([b for b in birds if b['sex'] == 'male']), rng.choice([b for b in birds if b['sex'] == 'female'])
+            born = [(k, q) for k, q in sorted(offspring(read_bird(sire['genotype'], 'male'), read_bird(dam['genotype'], 'female')).items()) if k[0] == sex and q > EPS]
+            key = rng.choices([k for k, _ in born], [q for _, q in born])[0]
+            geno = plan_record({l: tuple(key_alleles(key, l)) for l in LOCI}, sex)
+            for gi, g in ((1, 'Z_linked'), (2, 'autosomal_1')):   # 相は、引いた子のとおり
+                geno[g] = dict(zip(HAP_FIELDS[g], [dict(zip(REF_GROUPS[g][0], h)) for h in key[gi]] + [None] * (2 - len(key[gi]))))
+            birds.append(plan_bird(f'b{i}', sex, (sire['id'], dam['id']), geno)); continue
         al = {l: tuple(LOCI[l]['wild'] for _ in genos_of(l, sex)[0]) for l in LOCI}
         hets = 0
         for l in use:
@@ -1754,12 +1771,13 @@ for t, c in req.items():
     phi = kinship(parents)
     dd = lambda i: key_alleles(bird_key(ref[i], birds[i]['sex']), 'dark') == ['D', 'D']
     tag = f'{t} 目標 {c["target"]}'
+    pair_level = {}
     # --- 組の評価 ---
     for m in males:
         for f in females:
             e = pairs[f'{m} {f}']; F = phi(m, f)
             check('16. 登録の組の近交係数が、Wright の定義どおり', abs(e['f'] - F) < EPS, f'{tag} {m}×{f}: 本番 {e["f"]} / 参照 {F}')
-            level = max(f_level(F), 'moderate' if dd(m) and dd(f) else 'safe', key=REF_LEVELS.index)
+            level = pair_level[(m, f)] = max(f_level(F), 'moderate' if dd(m) and dd(f) else 'safe', key=REF_LEVELS.index)
             check('16. 登録の組の注意の段が、近交係数とダーク2因子どうしから決まる段と同じ', e['risk'] == level and e['canBreed'] == (level != 'critical'), f'{tag} {m}×{f}: 本番 {e["risk"]} / 参照 {level}')
     ok = lambda m, f: pairs[f'{m} {f}']['canBreed'] and pairs[f'{m} {f}']['stop'] is None
     now = {(m, f): chance(m, f) for m in males for f in females}
@@ -1797,19 +1815,21 @@ for t, c in req.items():
     def by_sight(a, b):
         """見た目で子を選ぶときの、目標の最も出やすい選び方の割合"""
         return max((mean(ms, fs) for ms in by_look(a, 'male').values() for fs in by_look(b, 'female').values()), default=0.0)
-    routes = []   # (近交係数, 割合, 種類, 息子の出どころ, 娘の出どころ)
+    routes = []   # (近交係数, 割合, 種類, 息子の出どころ, 娘の出どころ, 計画の注意の段)
+    # 計画の注意の段: 最後の組（近交係数の段）と、その親を作る登録の組のうち、いちばん重いもの
+    def whole(F, *made): return REF_LEVELS.index(max([f_level(F)] + [pair_level[p] for p in made], key=REF_LEVELS.index))
     for p in first:
         for q in first:
             c2 = best(sons[p], daus[q])
-            if c2 > EPS: routes.append((kinship({**parents, 's': p, 'd': q})('s', 'd'), by_sight(p, q), 'chicks', p, q))
+            if c2 > EPS: F = kinship({**parents, 's': p, 'd': q})('s', 'd'); routes.append((F, by_sight(p, q), 'chicks', p, q, whole(F, p, q)))
         for b in females:
             if b not in p:
                 c2 = best(sons[p], [b])
-                if c2 > EPS: routes.append((kinship({**parents, 's': p})('s', b), by_sight(p, b), 'hen', p, b))
+                if c2 > EPS: F = kinship({**parents, 's': p})('s', b); routes.append((F, by_sight(p, b), 'hen', p, b, whole(F, p)))
         for b in males:
             if b not in p:
                 c2 = best([b], daus[p])
-                if c2 > EPS: routes.append((kinship({**parents, 'd': p})(b, 'd'), by_sight(b, p), 'cock', b, p))
+                if c2 > EPS: F = kinship({**parents, 'd': p})(b, 'd'); routes.append((F, by_sight(b, p), 'cock', b, p, whole(F, p)))
     fp, stop = plan['finalParents'], plan['finalStop']
     # 認められる道: 最後の組の近交係数が、計画に出さない段（高リスク以上）に届かない
     routes = [r for r in routes if f_level(r[0]) in ('safe', 'moderate')]
@@ -1830,10 +1850,12 @@ for t, c in req.items():
     extra = {**parents, **({'s': side['male'][1]} if isinstance(side['male'][1], tuple) else {}), **({'d': side['female'][1]} if isinstance(side['female'][1], tuple) else {})}
     F = kinship(extra)('s' if isinstance(side['male'][1], tuple) else side['male'][1], 'd' if isinstance(side['female'][1], tuple) else side['female'][1])
     check('16. 計画の最後の組の近交係数が、Wright の定義どおり', abs(plan['finalF'] - F) < EPS, f'{tag}: 本番 {plan["finalF"]} / 参照 {F}')
-    low = min(r[0] for r in routes)
-    note('16. 計画の最後の組は、血縁の段が最も軽い道', REF_LEVELS.index(f_level(plan['finalF'])) == REF_LEVELS.index(f_level(low)))
-    note('16. 計画の最後の組は、近交係数が最も低い道', plan['finalF'] <= low + EPS)
-    top = max(routes, key=lambda r: (r[0] <= plan['finalF'] + EPS, r[1]))
+    mine = whole(plan['finalF'], *[x[1] for x in side.values() if isinstance(x[1], tuple)])   # 本番の計画の注意の段
+    light = min(r[5] for r in routes)
+    check('16. 計画は、最後の組とその親を作る組の注意が最も軽い道', mine == light, f'{tag}: 本番 {REF_LEVELS[mine]}（最後の組 F={plan["finalF"]}） / 参照 {REF_LEVELS[light]} {min(routes, key=lambda r: (r[5], r[0]))[2:5]}')
+    low = min((r for r in routes if r[5] <= mine), key=lambda r: r[0])
+    check('16. 計画の最後の組は、注意が同じ道のうち、近交係数が最も低い道', plan['finalF'] <= low[0] + EPS, f'{tag}: 本番 F={plan["finalF"]} / 参照の最小 F={low[0]} {low[2:5]}')
+    top = max(routes, key=lambda r: (r[5] <= mine and r[0] <= plan['finalF'] + EPS, r[1]))
     note('16. 計画の最後の組と残す子は、近交係数がそれ以下の道を見た目で選ぶ最良より、目標が出にくくない', c2 >= top[1] - EPS)
 print('     登録からの計画の場面: ' + json.dumps(dict(seen), ensure_ascii=False))
 for name, (bad, n) in noted.items(): print(f'     （知らせ。NG にしない）{name}: 合わない {bad} / {n}')

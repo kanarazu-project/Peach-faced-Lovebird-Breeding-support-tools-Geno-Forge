@@ -154,6 +154,8 @@ MUTANTS = [
     ('計画に出さない近交係数の段を、1つ上にずらす', "AgapornisLoci::weightOf($level) >= AgapornisLoci::weightOf(AgapornisLoci::HEALTH_RULES['planLimit']);", "AgapornisLoci::weightOf($level) > AgapornisLoci::weightOf(AgapornisLoci::HEALTH_RULES['planLimit']);", ['C17']),
     ('まだ居ない子どうしの近交係数を、片方の親の数だけで割る', "return $sum / (count($pair1) * count($pair2));", "return $sum / count($pair1);", ['C18']),
     ('近交係数の高リスクの区切りを 20% にする', "'inbreeding' => ['critical' => 0.25, 'high' => 0.125,", "'inbreeding' => ['critical' => 0.25, 'high' => 0.2,", ['C18']),
+    ('計画の注意の重さに、最後の組の親を作る組の注意を入れない', "max(AgapornisLoci::weightOf($health['riskLevel']), ...array_column($rows, 'risk'));", "AgapornisLoci::weightOf($health['riskLevel']);", ['C17']),
+    ('要る変異を受け持つ組だけで終われるなら、受け持たない組を入れた計画と比べない', "if (!$ends($wide = $this->middle($missing, true))) return $told($plan);", "if ($ends($plan) || !$ends($wide = $this->middle($missing, true))) return $told($plan);", ['C17']),
     ('血統書で、決められない座位に野生型を書く', "            else $rows[$l] = ['', $standing];", "            else $rows[$l] = [AgapornisLoci::wildGenotype($l, $sex), $standing];", ['C24']),
     ('決まっていない座位があるのに、平均を 100 と書く', "$mean === null ? null : GeneticsCalculator::displayPercent($mean)", "$mean === null ? null : GeneticsCalculator::displayPercent(round($mean))", ['C20']),
     ('知らない入力元（mode）を、遺伝子型の直接入力として読む', 'if (!in_array($mode, self::PARENT_MODES, true)) {', 'if (false) {', ['C4']),
