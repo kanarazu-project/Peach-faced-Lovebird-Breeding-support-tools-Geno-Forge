@@ -4835,11 +4835,18 @@ if ($runTests) {
         // 並びの先の 100 組（ダーク2因子どうし。アクアを持つ子は多いが、ダークなしの子は出ない）がどれも目標に着かなくても、着く組から計画を作る
         $dd = fn(string $id, string $sex) => $bird($id, $sex, 'green', ['genotype' => ['parblue' => '+aq', 'dark' => 'DD'] + AgapornisLoci::genotypeData()['byColor']['green'][$sex]]);
         $crowd = (new BreedingPlan(array_merge(array_map(fn($i) => $dd("m$i", 'male'), range(0, 9)), array_map(fn($i) => $dd("f$i", 'female'), range(0, 9)), [$bird('X', 'male'), $bird('Y', 'female')]), 'aqua'))->make();
+        // 目標はダイリュートアクア（aqaq・dildil・ダークなし）。M1（aqaq dildil DD）の子は D を持ち、組換え（7%）でしかダークなしの孫が出ない: M1 の組を使うと 1.3%。
+        // +aq の雄 M2・M3 と +dil の雌 F2・F3 の2組なら 1/4 × 1/4 = 6.25%。注意と近交係数はどちらも無いので、割合の高い2組を言う
+        $g = fn(string $id, string $sex, array $own) => $bird($id, $sex, 'green', ['genotype' => $own + AgapornisLoci::genotypeData()['byColor']['green'][$sex]]);
+        $rich = (new BreedingPlan([$g('M1', 'male', ['parblue' => 'aqaq', 'dilute' => 'dildil', 'dark' => 'DD']), $g('M2', 'male', ['parblue' => '+aq']), $g('M3', 'male', ['parblue' => '+aq']),
+            $g('F1', 'female', []), $g('F2', 'female', ['dilute' => '+dil']), $g('F3', 'female', ['dilute' => '+dil'])], 'dilute_aqua'))->make();
         $loop = new PairEvaluator([$bird('a', 'male', 'green', ['pedigree' => ['sire' => 'b']]), $bird('b', 'male', 'green', ['pedigree' => ['sire' => 'a']]), $bird('c', 'female', 'green', ['pedigree' => ['sire' => 'a']])]);
         return $bad([
             '確率の低い組のあとの、血縁の無い組が先頭' => $late['pairs'][0]['female'] === 'best' && count($late['pairs']) === 5,
             '並びの先の 100 組がどれも目標に着かない群れでも、着く組で2世代の計画を言う' => $crowd['generations'] === 2 && $crowd['finalStop'] === null && $crowd['finalF'] === 0.0
                 && in_array('Y', array_column($crowd['pairs'], 'female'), true) && in_array('X', array_column($crowd['pairs'], 'male'), true),
+            '注意と近交係数が同じ2組のうち、目標の出る割合の高い2組を、1組目の候補の全部から選ぶ' => $rich['finalStop'] === null && $rich['finalF'] === 0.0
+                && array_map(fn($x) => $rich['pairs'][$x['pair'] - 1]['male'], $rich['finalParents']) == array_diff(array_map(fn($x) => $rich['pairs'][$x['pair'] - 1]['male'], $rich['finalParents']), ['M1']),
             '間の世代の計画は、並びの低い手持ちのあとに居る、割合の高い手持ちを相手に選ぶ' => $after['finalParents']['female']['bird'] === 'f4',
             '血統が循環する矛盾した記録でも止まる' => $loop->inbreedingOf('b', 'c') > 0,
             "血縁係数 {$kin} 組が、1組ずつの計算と同じ（違い {$ng['kin']}）" => $ng['kin'] === 0 && $kin === 60 * 132,

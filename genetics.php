@@ -8496,7 +8496,12 @@ final class BreedingPlan
         $wider = $bestOf(array_merge($more, array_values(array_filter($ties, fn($r) => !in_array($ids($r), $tried, true)))));   // 並びの順のまま（$more に無い $ties は、その後ろ）
         // どれでも終われないなら、並びが先頭と同じ1組目の中で、いちばん良いもの
         $best = $ends($found = $top($wider)) ? $found : $top(array_filter($wider, fn($b) => $order($b['first'], $rows[0]) === 0 && (!$good || isset($good[implode(',', $typeOf($b['first'])) . ';']))));
-        if (!$needsNew && $ends($best)) $best = $richer($best, in_array($ids($best['first']), array_map($ids, $ties), true) ? $ties : [$best['first']], $each);
+        if (!$needsNew && $ends($best)) {
+            $best = $richer($best, in_array($ids($best['first']), array_map($ids, $ties), true) ? $ties : [$best['first']], $each);
+            // 並びの3番目（目標の出る割合）は、1組目の候補の全部で比べる: 注意と近交係数が同じかよい2組のうち、割合がもっと高いものがあれば、そちら
+            // （以前は、選んだ1組目と、並びが同じ組の中だけで比べた: 1.3% の2組を言い、6.25% の2組があった）
+            $best = $richer($best, array_column($wider, 'first'), $each);
+        }
         ['first' => $first, 'second' => $second, 'rank' => [, , , $f]] = $best;
         $rows = array_values(array_filter($rows, fn($r) => $ids($r) !== $ids($first) && $ids($r) !== $ids($second)));
         $halves = count(array_intersect($ids($first), $ids($second))) === 1 && abs($f - PairEvaluator::kinFacts()['half_siblings']['f']) < AgapornisLoci::ROUNDING;   // 片親が同じでも、もう片親どうしが血縁なら、もっと近い
