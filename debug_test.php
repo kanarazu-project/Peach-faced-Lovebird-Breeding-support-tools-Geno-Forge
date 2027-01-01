@@ -7233,6 +7233,15 @@ if ($runTests) {
                     $said(['action' => 'pair', 'sire' => $m, 'dam' => $f, 'birds' => [$m, $other, $f], 'plan' => true]), $said(['action' => 'phases', 'birds' => [$m, $other, $f], 'id' => 'm'])] === array_fill(0, 4, 'two birds with one id')
                     && is_array($twice) && count($twice['pairs']) === 1;
             })(),
+            // 番号の無い個体は、ほかのどの個体とも別の個体: 登録に番号「(sire)」の雄とその娘 d が居ても、番号の無い別の雄 × d は、父と娘ではない（以前は、仮の番号と同じ文字で、同じ1羽と読んだ）
+            'a bird without an id is nobody else, whatever ids the list holds' => (function () {
+                $full = function (string $sex) { $g = []; foreach (array_keys(AgapornisLoci::LOCI) as $l) $g[$l] = AgapornisLoci::wildGenotype($l, $sex); return $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]; };
+                $b = fn(?string $id, string $sex, array $up) => ($id === null ? [] : ['id' => $id]) + ['sex' => $sex, 'inbreedingGen' => 0, 'pedigree' => $up, 'observed' => ['baseColor' => 'green'], 'genotype' => $full($sex)];
+                $named = $b('(sire)', 'male', ['sire' => 'p1', 'dam' => 'q1']); $d = $b('d', 'female', ['sire' => '(sire)', 'dam' => 'q2']);
+                $e = Api::answer(['action' => 'pair', 'sire' => $b(null, 'male', ['sire' => 'p3', 'dam' => 'q3']), 'dam' => $d, 'birds' => [$named, $d], 'plan' => true]);
+                $own = Api::answer(['action' => 'pair', 'sire' => $named, 'dam' => $d, 'birds' => [$named, $d], 'plan' => true]);
+                return [$e['f'], $e['validation']['stop']] === [0.0, null] && [$own['f'], $own['validation']['rule']] === [0.25, 'danger'];
+            })(),
             'family map: a mate alone says nothing about the bird, a chick or an ancestor does' => [$infer(['sire', 'dam']), $infer(['sire', 'offspring_0']), $infer(['sire', 'sire_sire'])] === ['need_two', 'answered', 'answered'],
             'offspring list: a locus that shows does not end the list of splits' => count($sons) === 1 && $sons[0]['splits'] === ['ino'],
             'the rules for colour names list each genotype in its canonical notation only' => !$odd,

@@ -7424,10 +7424,18 @@ final class PairEvaluator
     /** 組の2羽の親子の表と、その中での番号。番号の無い個体（手で入力した個体）には仮の番号を付け、ほかのどの個体とも別の個体として扱う */
     private function twoBirds(array $a, array $b): array
     {
-        $a['id'] = GeneticsCalculator::birdId($a['id'] ?? null) ?? '(sire)';
-        $b['id'] = GeneticsCalculator::birdId($b['id'] ?? null) ?? '(dam)';
+        $rows = [FamilyLines::row(['pedigree' => $this->line->of($a)]), FamilyLines::row(['pedigree' => $this->line->of($b)])];
+        // 仮の番号は、一覧のどの番号とも、誰かの親の番号とも、重ならないもの（以前は決まった文字で、同じ文字の番号の個体が居ると、別の鳥を同じ1羽と読んだ）
+        $used = function (string $id) use ($rows): bool {
+            if (isset($this->rows[FamilyLines::key($id)])) return true;
+            foreach (array_merge($rows, $this->rows) as $up) if (in_array($id, $up, true)) return true;
+            return false;
+        };
+        $free = function (string $id) use ($used): string { while ($used($id)) $id .= "'"; return $id; };
+        $a['id'] = GeneticsCalculator::birdId($a['id'] ?? null) ?? $free('(sire)');
+        $b['id'] = GeneticsCalculator::birdId($b['id'] ?? null) ?? $free('(dam)');
         $table = $this->rows;
-        foreach ([$b, $a] as $x) $table[FamilyLines::key($x['id'])] = FamilyLines::row(['pedigree' => $this->line->of($x)]);
+        foreach ([1 => $b, 0 => $a] as $i => $x) $table[FamilyLines::key($x['id'])] = $rows[$i];
         return [$table, $a['id'], $b['id']];
     }
 
