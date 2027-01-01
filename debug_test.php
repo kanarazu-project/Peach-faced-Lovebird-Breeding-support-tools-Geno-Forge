@@ -4171,6 +4171,16 @@ if ($runTests) {
             '最後の近交係数: ' . json_encode([$lastF([...$cocks, ...$hens]), $lastF([...array_reverse($cocks), ...$hens])]) => $lastF([...$cocks, ...$hens]) === $lastF([...array_reverse($cocks), ...$hens]),
             '健康の規則で使えない: ' . json_encode([$around['oneGeneration'] ?? null, $around['onlyBarred'] ?? null, $around['finalF'] ?? null]) => ($around['onlyBarred'] ?? null) === true && $around['onlyRelated'] === false && $around['finalHealth']['canBreed'] && $around['finalStop'] === null,
             'ほかに道が無ければ、いまの組を見せる' => ($stuck['onlyBarred'] ?? null) === false && $stuck['oneGeneration'] === true && count($stuck['pairs']) === 1,
+            // 相が未記録の m・f（Dd +aq）に、2羽の子 5 羽（Dd aqaq）が登録されている: 2羽の並べ方が相関し、m×f のアクアダークは独立の平均 12.5% でなく 18.9%。
+            // 相の分かった A × B1〜B5（14.2%）が5組あっても、m×f が1番目（以前は、割合の「上限」が独立の平均まで下がり、m×f を数えずに省いた）
+            '相の未記録の2羽に共通の子が居る組も、割合が最も高ければ上位に出す' => (function () use ($b) {
+                $dh = ['dark' => 'Dd', 'parblue' => '+aq']; $line = fn(array $x, array $y) => ['autosomal_1' => ['chr1' => ['dark' => $x[0], 'parblue' => $x[1]], 'chr2' => ['dark' => $y[0], 'parblue' => $y[1]]], 'phase_known_autosomal_1' => true];
+                $birds = [$b('m', 'male', $dh), $b('f', 'female', $dh), $b('A', 'male', $dh + ['dilute' => '+dil'] + $line(['D', 'aq'], ['d', '+']))];
+                foreach (range(1, 5) as $j) $birds[] = $b("B$j", 'female', $dh + ['dilute' => '+dil'] + $line(['D', '+'], ['d', 'aq']));
+                foreach (range(1, 5) as $k) $birds[] = ['away' => true] + $b("k$k", $k % 2 ? 'male' : 'female', ['dark' => 'Dd', 'parblue' => 'aqaq'], ['sire' => 'm', 'dam' => 'f']);
+                $rows = (new BreedingPlan($birds, 'aqua_dark'))->make()['pairs'];
+                return [$rows[0]['male'], $rows[0]['female'], $rows[0]['percent'], $rows[1]['percent']] === ['m', 'f', '18.9', '14.2'];
+            })(),
             '導入が要る計画' => $buy['mate'] !== null && $buy['pairs'] === [] && [$buy['finalParents'], $buy['finalF'], $buy['finalHealth'], $buy['siblingF'], $buy['relatedness']] === [null, null, null, null, null],
             '続けがけと、関係の無い祖先の羽色' => $items([$k, $s, $d, $hen], $k, $hen) === $items([$k, $s, $d, $hen, $b('g', 'male')], $k, $hen),
             '手で入れた世代数の引き継ぎ' => [$gen($gens, 'r'), $gen([$gens[0], $out, $b('z', 'male', [], ['sire' => 'p', 'dam' => 'o'])], 'z')] === [4, 0] && !in_array('general_limit', $items($gens, $kid, $out), true)   // 相手に数が無ければ、続いていない（組の評価も nextGen で数える）

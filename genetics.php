@@ -7690,22 +7690,22 @@ final class BreedingPlan
 
     /**
      * 2羽の並べ方の組の重みが何であっても超えない、chance の平均の上限と、どの重みでも目標の子が出るか [上限, 出るか]。
-     * 1羽ずつの並べ方の確率は決まっているので、どの並べ方にも、相手のいちばんよい並べ方が付いたときが上限になる
+     * 上限は、目標の座位を持つ連鎖の組の全部で、2羽の並べ方を同時に1通りに決めたときの割合の最大（平均は、どの重みでも最大を超えない）。
+     * （以前は、連鎖の組ごとに出した値の最小を取った。並べ方が1通りしか無い組の値は独立の平均と同じなので、上限がいつも独立の平均まで下がり、
+     * 共通の子の記録で2羽の並べ方が相関する組（割合が独立の平均を超える）を、上位の組から落とした）
      */
     private function bounds(array $m, array $f): array
     {
         return $this->byKind["bounds|{$m['kind']}|{$f['kind']}"] ??= (function () use ($m, $f) {
             $most = $this->chance($m, $f, false)[2]; $sure = $this->chance($m, $f, false)[1] > 0;
             if (count($m['readings']) > 1 || count($f['readings']) > 1) return [$most, $sure];
+            $fixed = [[]];   // 連鎖の組ごとに、2羽の並べ方を1通りずつ選んだ全部の組み合わせ
             foreach ($this->linkedWant() as $group) {
-                [$ours, $theirs] = [$m['readings'][0][2][$group], $f['readings'][0][2][$group]]; $rows = $cols = [];
-                foreach ($ours as $i => [$a, $b, $p]) foreach ($theirs as $j => [$c, $d, $q]) if ($p > 0 && $q > 0) {
-                    $cell = $this->chanceOf($m, $f, [$group => [[$a, $b, $c, $d, 1.0]]])[0];
-                    $rows[$i] = max($rows[$i] ?? 0, $p * $cell); $cols[$j] = max($cols[$j] ?? 0, $q * $cell);
-                }
-                $most = min($most, array_sum($rows), array_sum($cols));
+                $next = [];
+                foreach ($fixed as $both) foreach ($m['readings'][0][2][$group] as [$a, $b]) foreach ($f['readings'][0][2][$group] as [$c, $d]) $next[] = $both + [$group => [[$a, $b, $c, $d, 1.0]]];
+                $fixed = $next;
             }
-            return [$most, $sure];
+            return [max(array_map(fn(array $both) => $this->chanceOf($m, $f, $both)[0], $fixed)), $sure];
         })();
     }
 
