@@ -98,7 +98,7 @@ C9	php-test: Full review of genetics.php: fixed defects stay fixed	見た目の�
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を親の記録と照合する
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、この個体の「不明」の座位を子の記録と照合する
 C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、性別不明の子を息子として読む
-C6	php-test: Full review of genetics.php: fixed defects stay fixed	相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う
+C6	php-test: Full review of genetics.php: fixed defects stay fixed	記録された相の確率を、親子から求めたもののように使う
 C7	php-test: Full review of genetics.php: fixed defects stay fixed	記録のダークの遺伝子型があるのに、濃さの申告の方を読む
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力のドミナントパイドを1因子として計算したことを、前提に載せない
 C10	php-test: Full review of genetics.php: fixed defects stay fixed	羽色入力で、見た目から決められないバイオレットを「無し」として計算したことを、前提に載せない
@@ -189,5 +189,7 @@ C21	php-test: Breeding plan and kinship: a bird read two ways	配偶子の組み
 C3	php-test: A locus that is not written is unknown everywhere	一覧に無い、書かれていない座位を「確かめた野生型」と読む
 C7	php-test: One rule for a colour name, a settled locus	見た目に出ない個体がありうる座位を、計画だけが確定とする
 C7	php-test: One rule for a colour name, a settled locus	推定の入口が、羽色の名前をそろえない
-C6	php-test: Linkage phase: in a family with a loop	相の推定で、血縁の輪がある家族でも、相手を対象と独立に数える
+C6	php-test: Linkage phase: in a family with a loop	相の推定: 父と母から受け取る染色体の入れ替えを数えない
 C19	php-test: Test breeding: the chick counts hold for every arrangement	ダークグリーンの助言の羽数を、いちばん出やすい並べ方で決める
+C6	php-test: Linkage phase: two parents of unknown phase with chicks together	父と母の並べ方の組の重みを使わず、独立として掛ける
+C6	php-test: Linkage phase: unknown linked loci of the bird itself are counted	記録された相の確率を、親子から求めたもののように使う

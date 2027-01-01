@@ -74,11 +74,26 @@ while IFS= read -r row || [ -n "$row" ]; do
   [ -f "$path" ] || { ng "経路表 ${ln} 行目: パスが実在しない（$path）"; continue; }
   # どの手順にも当たらないはずの依頼文（中身のない文字と、ありふれた依頼）。一致したら発火が広すぎる
   # （「preview」で code-review、「retrofit」「reflects」で reflection が入っていた。2026-12-19 のレビューで再現）
-  for canary in "あ" "x" "fix the typo in the footer" "フッターの誤字を直して" "show me a preview of the page" \
+  for canary in "あ" "x" "fix the typo in the footer" "英語に直して" "この文を敬体に直して" "show me a preview of the page" \
                 "retrofit the CSS" "it reflects old numbers" "focus the input box" "ボタンの色を変えて" "add a dark mode toggle"; do
     if printf '%s' "$canary" | grep -Eiq -e "$regex" 2>/dev/null; then ng "経路表 ${ln} 行目: どの手順にも当たらないはずの依頼文「$canary」に一致する（発火が広すぎる）。/$regex/ を絞れ"; break; fi
   done
 done < "$routes"
+
+# (5b) 手順に当たるべき依頼文（ふだんの言い方）。語の一覧（CLAUDE.md の括弧）だけを見ていて、いちばん普通の「〜を直して」が fix に当たっていなかった
+while IFS= read -r want; do
+  path="${want%%"$tab"*}"; said="${want#*"$tab"}"
+  regex="$(awk -F'\t' -v p="$path" '$2 == p { print $1; exit }' "$routes")"
+  [ -n "$regex" ] && printf '%s' "$said" | grep -Eiq -e "$regex" || ng "経路表: 依頼文「$said」が $path に当たらない（手順が文脈に入らない）。その行の正規表現を広げよ"
+done <<'WANT'
+.claude/skills/fix/SKILL.md	計算の誤りを直して
+.claude/skills/fix/SKILL.md	所見を全部なおして
+.claude/skills/fix/SKILL.md	指摘されたところを直しておいて
+.claude/skills/fix/SKILL.md	計画が落ちる。直そう
+.claude/skills/fix/SKILL.md	画面が落ちます
+.claude/skills/fix/SKILL.md	エラーが出ます
+.claude/skills/fix/SKILL.md	fix the crash in the planner
+WANT
 
 # (6) 文書の名指し: 実在する docs・サブエージェント・Skill に添えた .md はどれも CLAUDE.md から名指しされている（名指しされていない doc は読まれない）。
 #     起点は宣言ではなく実在するファイル

@@ -16,8 +16,8 @@ A fix is a change like any other: in the 14th round of checks, six of the findin
 
 ## After the edit
 5. Run the regression test on the old code (it must fail) and on the new code (it must pass).
-6. When `genetics.php` changed, run `bash scripts/before-after` (about half a minute). It gives the same random flocks to the version before and the version after. A stop or a slowdown fails. For every field listed as changed, decide whether step 2 said it would change; look at one example with `--show <number>`. A change that step 2 did not name is a defect of the fix: go back to step 2.
-7. When the screen or the saved records changed, run `bash scripts/js-check`, `bash scripts/browser-test` and `bash scripts/ui-fuzz` on a copy of the tree. `before-after` does not see them.
+6. When `genetics.php` changed, run `bash scripts/before-after` (about a minute and a half). It gives the same random flocks to the version before and the version after. A stop or a slowdown fails. For every field listed as changed, decide whether step 2 said it would change; look at one example with `--show <number>`. A change that step 2 did not name is a defect of the fix: go back to step 2.
+7. When the screen or the saved records changed, run `bash scripts/page-before-after` (about 20 seconds): the version before and the version after do the same steps, and every text, field, saved value and request that differs is listed. Read the list as in step 6. Then run `bash scripts/js-check`, `bash scripts/browser-test` and `bash scripts/ui-fuzz` on a copy of the tree. `before-after` does not see them.
 8. Before a version goes to main, run `bash scripts/before-after origin/main` too: small slowdowns add up over several commits.
 
 ## Output

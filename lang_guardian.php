@@ -8,7 +8,7 @@
  * 制度外文明・かならづプロジェクト
  *
  * Agapornis Geno-Forge
- * guardian.js専用 多言語辞書
+ * 健康・血縁・血統書の確かさの文の、多言語辞書
  * 
  * @author Shohei Taniguchi
  */

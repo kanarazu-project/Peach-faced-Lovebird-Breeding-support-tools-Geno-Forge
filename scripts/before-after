@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # 直しの前と後の比べ（前後検査）: 同じ乱数の入力を、直す前の genetics.php と直した genetics.php に解かせ、直しが別の誤りを作っていないかを見る。
-#   止まる（例外・警告）・遅くなる … 不合格（終了コード 1）
+#   新しく止まる（例外・警告・終わらない）・遅くなる … 不合格（終了コード 1）。直す前から止まる問いは WARN（前からの誤り。この直しのせいで止めない）
 #   答えが変わる … WARN で、変わった欄ごとの件数と例を出す（--show で、その問いの入力と前後の答えを全部出す）。意図した変化かは人が読む（意図の外なら、その直しが作った誤り）
 # 使い方: bash scripts/before-after [直す前の版（既定 HEAD）] [--seed <数>] [--show <問いの番号>]
 #   入力は、直した版の座位・色の表から作り、両方の版に同じものを渡す。種は直す前の版の番号から決めるので、同じ直しには同じ入力、次の直しには別の入力になる。
-#   遅くなるのが正しい答えのために避けられないときだけ、BEFORE_AFTER_SLOWER="理由" で通せる（理由は出力に残る）。止まるほうを通す口は無い。
+#   遅くなるのが正しい答えのために避けられないときだけ、BEFORE_AFTER_SLOWER="理由" で通せる（理由は出力に残る）。新しく止まるほうを通す口は無い。
 #   pre-commit が、genetics.php をステージしたコミットで走らせる（HEAD とステージした中身を比べる）。
-# 見る範囲は genetics.php の答え（Api の全部の問いと、配合の計算）だけ。画面の直しは、js-check・browser-test・ui-fuzz を直す前と後に走らせる。
+# 見る範囲は genetics.php の答え（Api の全部の問い・配合の計算の3つの入力方法・育成の道筋・見た目からの推定）だけ。問いの種類と任意の欄は Api::ASKS と照らし、1度も使わない物があれば不合格にする。画面の直しは、js-check・browser-test・ui-fuzz を直す前と後に走らせる。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
-import collections, json, os, re, subprocess, sys, tempfile
+import collections, json, math, os, select, subprocess, sys, tempfile, threading, time
 root = sys.argv[1]; os.chdir(root); args = sys.argv[2:]; seed = shown = None
 def stop(message): print(f'NG   before-after: {message}'); sys.exit(1)
 if '--seed' in args:
@@ -29,62 +29,104 @@ if not sha or old.returncode: stop(f'直す前の版 {base} の genetics.php を
 if old.stdout == open('genetics.php', encoding='utf-8').read():
     print(f'OK   before-after: genetics.php は {sha[:7]} と同じ（比べるものが無い）'); sys.exit(0)
 if seed is None: seed = int(sha[:7], 16)
-SHARDS, SLOWER, FLOOR = 2, 1.3, 1.0   # 遅いとする倍率と、比べるのに足りる秒数（それより短い問いは、揺れのほうが大きい）
+SHARDS, SLOWER, FLOOR = 2, 1.3, 1.0   # 遅いとする倍率と、比べるのに足りる秒数（それより短い種類は、足りるまで同じ問いを繰り返して測る）
+ONE = 3                               # 1つの問いだけが遅くなったとする倍率（FLOOR 秒を超えた問いだけ。合計に埋もれる分を見る）
+LIMIT, ENDLESS = 60, 2                # 1つの問いを待つ秒数（製品の上限は30秒）と、終わらない問いがこの数になったら残りを解かない
 
 MAKE = r'''<?php   // 入力を作る: 血縁・不明の座位・世代の数・1羽が父でも母でもある記録を混ぜた群れと、その問い
 require $argv[1]; mt_srand((int)$argv[2]);
 $loci = array_keys(AgapornisLoci::LOCI); $colours = array_keys(AgapornisLoci::colours()); $any = fn($list) => $list[mt_rand(0, count($list) - 1)];
-$bird = function (string $sex) use ($loci, $colours, $any) {
-    $known = $unknown = [];
-    foreach ($loci as $l) if (mt_rand(0, 2)) { $all = AgapornisLoci::canonicalGenotypes($l)[$sex === 'unknown' ? 'male' : $sex]; $known[$l] = (string)(mt_rand(0, 2) ? $all[0] : $any($all)); } else $unknown[] = $l;
-    return ['sex' => $sex, 'observed' => ['baseColor' => mt_rand(0, 1) ? $any($colours) : ''], 'genotype' => $known + [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]];
+// 値の並びから、連鎖する組の染色体2本を、でたらめな向きで作る
+$strands = function (array $cfg, array $known): array {
+    $two = [[], []];
+    foreach ($cfg['loci'] as $l) { $al = AgapornisLoci::allelesOf($l, $known[$l]); if (count($al) === 2 && mt_rand(0, 1)) $al = array_reverse($al); foreach ([0, 1] as $n) $two[$n][$l] = $al[$n] ?? null; }
+    return in_array(null, $two[1], true) ? [$two[0], null] : $two;   // メスの Z は1本
+};
+$bird = function (string $sex) use ($loci, $colours, $any, $strands) {
+    $known = $unknown = []; $side = $sex === 'unknown' ? 'male' : $sex;
+    foreach ($loci as $l) if (mt_rand(0, 2)) { $all = AgapornisLoci::canonicalGenotypes($l)[$side]; $known[$l] = (string)(mt_rand(0, 2) ? $all[0] : $any($all)); } else $unknown[] = $l;
+    // 連鎖する組: 並べ方を確かめた記録（登録の形）
+    foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) if (!mt_rand(0, 2) && !array_intersect($cfg['loci'], $unknown)) {
+        $known += [$group => array_combine($cfg['fields'], $strands($cfg, $known)), $cfg['flag'] => true];
+    }
+    return ['sex' => $sex, 'observed' => ['baseColor' => mt_rand(0, 1) ? $any($colours) : ''] + (mt_rand(0, 3) ? [] : ['darkness' => $any(['none', 'sf', 'df']), 'eyeColor' => $any(['black', 'red'])]), 'genotype' => $known + [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]];
+};
+$used = []; $mark = function ($value, string $at) use (&$mark, &$used) {   // この問いが使った欄
+    $used[$at] = true; if (is_array($value)) foreach ($value as $k => $v) $mark($v, is_int($k) ? $at : "$at.$k");
 };
 for ($t = 0; $t < 1000; $t++) {
-    $birds = []; $n = mt_rand(2, 8);
+    $birds = []; $n = mt_rand(0, 39) ? mt_rand(2, 8) : mt_rand(9, 40);
     for ($i = 0; $i < $n; $i++) {
         $parents = [];
         foreach (['sire', 'dam'] as $side) if (mt_rand(0, 2)) $parents[$side] = $i && mt_rand(0, 1) ? 'b' . mt_rand(0, $i - 1) : 'x' . mt_rand(0, 3);
         if ($parents && !mt_rand(0, 5)) $parents = ['sire' => current($parents), 'dam' => current($parents)];   // まれな形ほど、直しが見落とす。わざと多めに入れる
-        $birds[] = ['id' => "b$i", 'inbreedingGen' => mt_rand(0, 3) ? 0 : mt_rand(1, 3), 'pedigree' => $parents] + $bird($any(['male', 'female', 'male', 'female', 'unknown']));
+        $birds[] = ['id' => "b$i", 'inbreedingGen' => mt_rand(0, 3) ? 0 : mt_rand(1, 3), 'pedigree' => $parents] + (mt_rand(0, 11) ? [] : ['blank' => true]) + $bird($any(['male', 'female', 'male', 'female', 'unknown']));
     }
-    [$a, $b, $c] = [$bird('male'), $bird('female'), $bird($any(['male', 'female']))];
+    [$a, $b, $c] = [$bird('male'), $bird('female'), $bird($any(['male', 'female']))]; [$one, $two] = array_rand($birds, 2);
     $map = [['position' => 'offspring_0'] + $c, ['position' => 'offspring_1'] + $bird('female')];
-    foreach (AgapornisLoci::ancestorPlaces() as $n => $at) if ($n < 2 || $n < 6 && mt_rand(0, 1)) $map[] = ['position' => $at] + ($n < 2 ? [$a, $b][$n] : $bird(substr($at, -4) === 'sire' ? 'male' : 'female'));
-    $cross = [];
-    foreach (['f' => $bird('male'), 'm' => $bird('female')] as $p => $one) {
-        $cross["{$p}_mode"] = 'genotype';
-        foreach ($one['genotype'] as $l => $value) if (is_string($value)) $cross["{$p}_$l"] = $value;
+    foreach (AgapornisLoci::ancestorPlaces() as $k => $at) if ($k < 2 || $k < 6 && mt_rand(0, 1)) $map[] = ['position' => $at] + ($k < 2 ? [$a, $b][$k] : $bird(substr($at, -4) === 'sire' ? 'male' : 'female'));
+    if (!mt_rand(0, 3)) foreach ($map as $k => $at) if ($at['sex'] === $map[$k % 2]['sex']) $map[$k] = $map[$k % 2] + []; // 同じ1羽が2か所
+    foreach ($map as $k => $at) $map[$k]['individual'] = mt_rand(0, 4) ? "m$k" : 'm' . ($k % 2 ? 1 : 0);
+    // 配合: 遺伝子型・羽色・登録の3つの入力方法
+    $cross = ['offspring_records' => (bool)mt_rand(0, 1)];
+    foreach (['f' => $bird('male'), 'm' => $bird('female')] as $p => $x) {
+        $values = array_filter($x['genotype'], 'is_string'); $mode = $any(array_values(GeneticsCalculator::PARENT_MODES)); $cross["{$p}_mode"] = $mode;
+        if ($mode === GeneticsCalculator::PARENT_MODES['typed']) $cross += array_combine(array_map(fn($l) => "{$p}_$l", array_keys($values)), $values);
+        elseif ($mode === GeneticsCalculator::PARENT_MODES['look']) $cross += ["{$p}_baseColor" => $any($colours), "{$p}_darkness" => $any(['', 'none', 'sf', 'df'])];
+        else $cross += ["{$p}_db_genotype" => json_encode($x['genotype']), "{$p}_db_baseColor" => $x['observed']['baseColor']];
     }
+    $typed = array_filter($c['genotype'], 'is_string'); $labels = [];   // 選んだ並べ方の名前
+    foreach (AgapornisLoci::LINKAGE_GROUPS as $group => $cfg) if (count(array_intersect_key($typed, array_flip($cfg['loci']))) === count($cfg['loci'])) $labels[$group] = GeneticsCalculator::phaseLabel(array_filter($strands($cfg, $typed)));
     foreach (array_slice([
-        ['action' => 'plan', 'birds' => $birds, 'targetKey' => $any($colours)],
-        ['action' => 'pair', 'sire' => $birds[0], 'dam' => $birds[1], 'birds' => $birds, 'plan' => (bool)mt_rand(0, 1)],
-        ['action' => 'phases', 'id' => $any($birds)['id'], 'birds' => $birds],
-        ['action' => 'form', 'items' => [['sex' => $c['sex'], 'known' => array_filter($c['genotype'], 'is_string'), 'colour' => $c['observed']['baseColor'], 'id' => 'b0', 'birds' => $birds]]],
-        ['action' => 'records', 'items' => [['do' => $any(['view', 'import', 'colour']), 'bird' => $c]]],
+        ['action' => 'plan', 'birds' => array_map(fn($x) => $x + (mt_rand(0, 7) ? [] : ['away' => true]), $birds), 'targetKey' => $any($colours)],
+        ['action' => 'pair', 'sire' => $birds[$one], 'dam' => $birds[$two], 'birds' => $birds, 'plan' => (bool)mt_rand(0, 1)],
+        ['action' => 'phases', 'id' => $birds[$one]['id'], 'birds' => $birds] + (mt_rand(0, 1) ? ['mate' => $birds[$two]['id']] : []),
+        ['action' => 'form', 'items' => [['sex' => $c['sex'], 'known' => $typed, 'unknown' => $c['genotype'][AgapornisLoci::RECORD_UNKNOWN_LOCI], 'unseen' => !mt_rand(0, 3), 'colour' => $c['observed']['baseColor'], 'darkness' => $any(['', 'none', 'sf', 'df']), 'eyeColor' => $any(['', 'black', 'red']),
+            'choices' => $labels, 'stored' => $c['genotype'], 'id' => 'b0', 'birds' => $birds]]],
+        ['action' => 'records', 'items' => [['do' => $any(['view', 'import', 'colour']), 'bird' => $c + ['phenotype' => $any($colours)]]]],
+        ['action' => 'genotype', 'bird' => $c, 'values' => array_slice($bird($c['sex'])['genotype'], 0, 5), 'changed' => (array)array_rand($typed, 2), 'sex' => $c['sex'], 'colour' => mt_rand(0, 1) ? $any($colours) : ''],
         ['action' => 'checkConsistency', 'trios' => [['sire' => $a, 'dam' => $b, 'child' => $c]], 'broods' => [['sire' => $a, 'dam' => $b, 'children' => [$c, $bird('male')]]]],
         ['action' => 'infer', 'target' => $any($map)['position'], 'birds' => $map],
         ['action' => 'offspring', 'input' => $cross],
-    ], 0, $t % 5 ? 3 : null) as $ask) echo json_encode($ask), "\n";
+        ['action' => 'path', 'colour' => $any($colours)],
+        ['action' => 'look', 'sex' => $any(['male', 'female']), 'colour' => $any($colours), 'darkness' => $any(['none', 'sf', 'df'])],
+    ], 0, $t % 5 ? 3 : null) as $ask) { $mark(array_diff_key($ask, ['action' => 1]), $ask['action']); echo json_encode($ask), "\n"; }
 }
+// 受け口（Api::ASKS）の種類と欄を、1度も問わないまま「確かめた」と言わない
+$walk = function (array $spec, string $at) use (&$walk, &$used) {
+    foreach ($spec as $name => $kind) { $here = $at . '.' . rtrim(str_replace('[]', '', $name), '!'); if (empty($used[$here])) fwrite(STDERR, "$here "); if (is_array($kind)) $walk($kind, $here); }
+};
+foreach (Api::ASKS as $action => $spec) { if (empty($used[$action])) fwrite(STDERR, "$action "); $walk($spec, $action); }
 '''
-ASK = r'''<?php   // 1つの版に、受け取った問いを順に解かせる。答え・断り・停止と、かかった時間を1行ずつ書く
+ASK = r'''<?php   // 1つの版に、受け取った問いを順に解かせる。答え・断り・停止と、かかった時間を1行ずつ書く（$argv[2] は、同じ問いを繰り返す回数）
+ini_set('display_errors', '0'); $answered = true;
 set_error_handler(function ($no, $why, $file, $line) { throw new ErrorException("$why (line $line)"); });
+register_shutdown_function(function () use (&$answered) { if (!$answered) echo json_encode(['stopped' => error_get_last()['message'] ?? 'exit', 'time' => 0]), "\n"; });   // メモリ切れなど、例外にならない停止
 require $argv[1]; $clock = function () { $u = getrusage(); return $u['ru_utime.tv_sec'] + $u['ru_utime.tv_usec'] / 1e6; };
+$solve = function (array $ask) {
+    switch ($ask['action']) {
+        case 'offspring': return (new GeneticsCalculator())->calculateOffspring($ask['input']);
+        case 'path': return (new PathFinder())->findPath($ask['colour']);
+        case 'look': return (new GenotypeEstimator())->estimate($ask['sex'], $ask['colour'], $ask['darkness']);
+    }
+    return Api::answer($ask);
+};
 while (($line = fgets(STDIN)) !== false) {
-    $ask = json_decode($line, true); $from = $clock();
-    try { $out = ['answer' => $ask['action'] === 'offspring' ? (new GeneticsCalculator())->calculateOffspring($ask['input']) : Api::answer($ask)]; json_encode($out, JSON_THROW_ON_ERROR); }
+    $ask = json_decode($line, true); $from = $clock(); $answered = false;
+    try { for ($i = (int)($argv[2] ?? 1); $i > 0; $i--) $out = ['answer' => $solve($ask)]; json_encode($out, JSON_THROW_ON_ERROR); }
     catch (InvalidArgumentException $e) { $out = ['refused' => $e->getMessage()]; }
     catch (Throwable $e) { $out = ['stopped' => get_class($e) . ': ' . $e->getMessage()]; }
-    echo json_encode($out + ['time' => $clock() - $from]), "\n";
+    echo json_encode($out + ['time' => $clock() - $from]), "\n"; $answered = true;
 }
 '''
+def text(v): return json.dumps(v, ensure_ascii=False)   # 文字で比べる: Python では True == 1 なので、値のままでは真偽と数の違いが見えない
 def leaves(a, b, at=''):
     """2つの答えの違う欄（並びの番号は除く）と、その前後の値"""
     if isinstance(a, dict) and isinstance(b, dict):
-        return [x for k in list(a) + [k for k in b if k not in a] if (k not in a or k not in b or a[k] != b[k]) for x in leaves(a.get(k), b.get(k), f'{at}.{k}')]
-    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b): return [x for p, q in zip(a, b) if p != q for x in leaves(p, q, at + '[]')]
-    short = lambda v: json.dumps(v, ensure_ascii=False)[:90]
-    return [(at.lstrip('.'), f'{short(a)} → {short(b)}')]
+        if a == b and text(sorted(a.items())) == text(sorted(b.items())): return [(at.lstrip('.') + '（並び）', f'{list(a)} → {list(b)}'[:180])]
+        return [x for k in list(a) + [k for k in b if k not in a] if (k not in a or k not in b or text(a[k]) != text(b[k])) for x in leaves(a.get(k), b.get(k), f'{at}.{k}')]
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b): return [x for p, q in zip(a, b) if text(p) != text(q) for x in leaves(p, q, at + '[]')]
+    return [(at.lstrip('.'), f'{text(a)[:90]} → {text(b)[:90]}')]
 with tempfile.TemporaryDirectory() as d:
     def put(name, text):
         open(os.path.join(d, name), 'w', encoding='utf-8').write(text); return os.path.join(d, name)
@@ -92,32 +134,67 @@ with tempfile.TemporaryDirectory() as d:
     made = subprocess.run(['php', make, now, str(seed)], capture_output=True, text=True)
     asks = made.stdout.splitlines()
     if made.returncode or len(asks) < 3000: stop('入力を作れない: ' + (made.stdout + made.stderr)[-300:])
-    # 前と後を同時に走らせる（計算機の混み具合が同じになり、時間を比べられる）。群れごとに分けて並行に解く
-    def start(version, s):
-        given = put(f'in{s}', ''.join(l + '\n' for i, l in enumerate(asks) if i // 4 % SHARDS == s))
-        out = open(os.path.join(d, f'{os.path.basename(version)}.{s}'), 'w+', encoding='utf-8')
-        return subprocess.Popen(['php', '-d', 'memory_limit=512M', ask, version], stdin=open(given), stdout=out, stderr=subprocess.STDOUT), out
-    jobs = {(v, s): start(v, s) for s in range(SHARDS) for v in (was, now)}
-    def read(version):
-        rows = [None] * len(asks)
-        for s in range(SHARDS):
-            p, out = jobs[version, s]; code = p.wait(); out.seek(0); lines = out.read().splitlines(); mine = [i for i in range(len(asks)) if i // 4 % SHARDS == s]
-            if code or len(lines) != len(mine): stop(f'{"直した版" if version == now else "直す前の版"}の計算が途中で終わった: {" ".join(lines[-2:])[-300:]}')
-            for i, l in zip(mine, lines): rows[i] = json.loads(l)
-        return rows
-    before, after = read(was), read(now)
-ng, warn, spent, why = [], [], collections.defaultdict(lambda: [0, 0]), os.environ.get('BEFORE_AFTER_SLOWER', '').strip(); stops, moved = collections.defaultdict(list), collections.defaultdict(list)
-for i, (a, b) in enumerate(zip(before, after)):
-    kind = json.loads(asks[i])['action']; spent[kind][0] += a.pop('time'); spent[kind][1] += b.pop('time')
+    if made.stderr.strip(): stop(f'受け口（Api::ASKS）にあるのに、1度も問わない種類か欄: {made.stderr.strip()[:300]}。直し方: この道具の入力（MAKE）に足す')
+    kinds = [json.loads(a)['action'] for a in asks]
+    def solve(version, mine, rows, times=1):
+        """mine の問いを順に解き、rows に答えを入れる。止まった問いは stopped と書き、次の問いから立ち上げ直す"""
+        todo, endless = list(mine), 0
+        while todo and endless < ENDLESS:
+            p = subprocess.Popen(['php', '-d', 'memory_limit=512M', ask, version, str(times)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            def feed(lines=[asks[i] for i in todo]):
+                try: p.stdin.write(''.join(l + '\n' for l in lines).encode()); p.stdin.close()
+                except (BrokenPipeError, OSError): pass   # 途中で止まった版は、残りを受け取らない
+            threading.Thread(target=feed, daemon=True).start(); rest, fd = b'', p.stdout.fileno()
+            while todo:
+                until = time.monotonic() + LIMIT * times
+                while b'\n' not in rest and select.select([fd], [], [], max(0, until - time.monotonic()))[0]:
+                    more = os.read(fd, 1 << 20)
+                    if not more: break
+                    rest += more
+                line, cut, after_line = rest.partition(b'\n')
+                if not cut:
+                    late = p.poll() is None and time.monotonic() >= until; endless += late
+                    rows[todo.pop(0)] = {'stopped': f'{LIMIT} 秒たっても終わらない' if late else '答えを書かずに終わった', 'time': 0}; break
+                rest = after_line; rows[todo.pop(0)] = row = json.loads(line)
+                if times == 1 and p.poll() is not None and b'\n' not in rest: break
+            p.kill(); p.wait(); p.stdout.close()
+    def both(mine, times=1):
+        """前と後の版を同時に走らせる（計算機の混み具合が同じになり、時間を比べられる）。群れごとに分けて並行に解く"""
+        rows = {v: [None] * len(asks) for v in (was, now)}
+        jobs = [threading.Thread(target=solve, args=(v, [i for i in mine if i // 4 % SHARDS == s], rows[v], times)) for s in range(SHARDS) for v in (was, now)]
+        for j in jobs: j.start()
+        for j in jobs: j.join()
+        return rows[was], rows[now]
+    before, after = both(range(len(asks)))
+    # 合計の短い種類は、比べるのに足りる長さになるまで、同じ問いを繰り返して測り直す（以前は、何倍遅くなっても合格だった）
+    again = {}
+    for kind in dict.fromkeys(kinds):
+        mine = [i for i, k in enumerate(kinds) if k == kind and before[i] and after[i] and 'answer' in before[i] and 'answer' in after[i]]; short = sum(before[i]['time'] for i in mine)
+        if mine and short < FLOOR and sum(after[i]['time'] for i in mine) > short * SLOWER ** .5:
+            again[kind] = [sum(r[i]['time'] for i in mine if r[i]) for r in both(mine, math.ceil(1.5 * FLOOR / max(short, .01)))]
+ng, warn, spent, why = [], [], collections.defaultdict(lambda: [0, 0]), os.environ.get('BEFORE_AFTER_SLOWER', '').strip(); stops, moved, one = (collections.defaultdict(list) for _ in range(3))
+unsolved, fresh = 0, collections.Counter()
+for i, (kind, a, b) in enumerate(zip(kinds, before, after)):
+    if a is None or b is None: unsolved += 1; continue   # 終わらない問いが続き、解くのをやめた残り
+    if ' has an unknown field: ' in a.get('refused', '') and 'refused' not in b and 'stopped' not in b: fresh[a['refused']] += 1; continue   # 直した版が足した欄。比べる答えが無い
+    x, y = a.pop('time'), b.pop('time'); spent[kind][0] += x; spent[kind][1] += y
     if 'stopped' in b: stops[kind].append((i, 'stopped' in a))
-    elif a != b: moved[kind].append(i)
+    elif text(a) != text(b): moved[kind].append(i)
+    if y > FLOOR and 'stopped' not in a and y > x * ONE: one[kind].append((y / max(x, .001), i, x, y))
 for kind in spent:   # 断られた問いは、計算を何も見ていない
-    mine = [b for a, b in zip(asks, after) if json.loads(a)['action'] == kind]; no = [b['refused'] for b in mine if 'refused' in b]
+    mine = [b for k, b in zip(kinds, after) if k == kind and b]; no = [b['refused'] for b in mine if 'refused' in b]
     if len(no) * 2 > len(mine): ng.append(f'NG   before-after: [{kind}] 問いの半分以上（{len(no)} / {len(mine)} 件）が断られ、計算を確かめていない: {no[0]}。直し方: この道具の入力（MAKE）を、いまの受け口（Api::ASKS）に合わせる')
 for kind, rows in stops.items():
-    i, too = rows[0]; new = sum(not t for _, t in rows)
-    ng.append(f'NG   before-after: [{kind}] 直した版が {len(rows)} 件で止まる（うち {new} 件は、直す前は止まらなかった）: {after[i]["stopped"][:200]}。直し方: この入力を縮めて回帰試験にし、止まる原因を直す: {asks[i][:700]}')
-for kind, (a, b) in {**spent, '全体': [sum(x) for x in zip(*spent.values())]}.items():
+    new, too = [i for i, t in rows if not t], [i for i, t in rows if t]
+    if new: ng.append(f'NG   before-after: [{kind}] 直した版が {len(new)} 件で止まる（直す前は止まらなかった）: {after[new[0]]["stopped"][:200]}。直し方: この入力を縮めて回帰試験にし、止まる原因を直す: {asks[new[0]][:700]}')
+    if too: warn.append(f'WARN before-after: [{kind}] 直す前から止まる問いが {len(too)} 件ある（この直しが作った誤りではない）: {after[too[0]]["stopped"][:200]}。別の直しとして、この入力を回帰試験にする: {asks[too[0]][:700]}')
+for said, n in fresh.items(): warn.append(f'WARN before-after: 直した版が足した欄を使う {n} 件は、直す前の版が受け取らないので比べていない（{said}）。この欄の答えは、回帰試験で確かめる')
+if unsolved: ng.append(f'NG   before-after: 終わらない問いが続いたので、{unsolved} 件を解いていない。直し方: 上の止まる問いを直してから、もう一度走らせる')
+for kind, rows in one.items():
+    _, i, x, y = max(rows); said = f'[{kind}] 問い {i} だけで {x:.1f} 秒 → {y:.1f} 秒（{len(rows)} 件が {ONE} 倍を超える）'
+    if why: warn.append(f'WARN before-after: 遅くなった {said}。承知で通す理由: {why}')
+    else: ng.append(f'NG   before-after: 遅くなった {said}。直し方: --show {i} で入力を見て、同じものを何度も求めている所を省く。省けないと確かめたときだけ、理由を BEFORE_AFTER_SLOWER に書いて通す')
+for kind, (a, b) in {**spent, '全体': [sum(x) for x in zip(*spent.values())], **again}.items():
     if b <= FLOOR or b <= a * SLOWER: continue
     said = f'[{kind}] 遅くなった（{a:.1f} 秒 → {b:.1f} 秒。上限は {SLOWER} 倍）'
     if why: warn.append(f'WARN before-after: {said}。承知で通す理由: {why}')
@@ -130,6 +207,6 @@ for kind, rows in moved.items():
     for at, seen in sorted(fields.items(), key=lambda f: -len(f[1])):
         i, change = next(iter(seen.items())); warn.append(f'       {at}: {len(seen)} 件。例（問い {i}）{change}')
 if shown is not None: warn.append(f'       問い {shown}: {asks[shown]}\n       前: {json.dumps(before[shown], ensure_ascii=False)}\n       後: {json.dumps(after[shown], ensure_ascii=False)}' if shown < len(asks) else f'WARN before-after: 問い {shown} は無い')
-print('\n'.join(ng + warn + [f'{"NG  " if ng else "OK  "} before-after: {sha[:7]} と比べて {len(asks)} 件（種 {seed}）: 止まる {sum(map(len, stops.values()))}・答えが変わる {sum(map(len, moved.values()))}・時間 {sum(x for x, _ in spent.values()):.0f} 秒 → {sum(x for _, x in spent.values()):.0f} 秒']))
+print('\n'.join(ng + warn + [f'{"NG  " if ng else "OK  "} before-after: {sha[:7]} と比べて {len(asks)} 件（種 {seed}）: 止まる {sum(not t for r in stops.values() for _, t in r)}・答えが変わる {sum(map(len, moved.values()))}・時間 {sum(x for x, _ in spent.values()):.0f} 秒 → {sum(x for _, x in spent.values()):.0f} 秒']))
 sys.exit(1 if ng else 0)
 PY

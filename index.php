@@ -51,7 +51,7 @@ if (isset($_GET['lang']) && $_GET['lang'] === $lang) {   // $lang は getLang() 
     setcookie('lang', $lang, [
         'expires' => time() + 86400 * 365,
         'path' => rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\') . '/',   // 同じサーバーの別の写しや、ほかのアプリへ送らない
-        'secure' => isset($_SERVER['HTTPS']),
+        'secure' => !in_array(strtolower((string)($_SERVER['HTTPS'] ?? '')), ['', 'off'], true),
         'httponly' => true,
         'samesite' => 'Lax'
     ]);
@@ -77,11 +77,11 @@ function calcMessage(array $item, string $lang, string $who = ''): string {
     // 濃さ欄が羽色と合わない: 欄の選択肢と同じ言葉で出す
     if (($item['code'] ?? '') === 'dark_conflict') {
         $word = fn($v) => t('dark_' . $v);
-        $params = ['{colour}' => AgapornisLoci::displayName(AgapornisLoci::colours()[$item['colour']], $lang), '{value}' => $word($item['value']), '{to}' => $word($item['to'])];
-        $text = strtr(t('calc_' . $item['code']), $params);
-        return isset($item['parent']) ? labelled(t(AgapornisLoci::PARENT_SIDES[$item['parent']]), $text) : $text;
+        $params = ['{colour}' => AgapornisLoci::displayName(AgapornisLoci::colours()[$item['colour']], $lang), '{value}' => $word($item['value']), '{to}' => $word($item['to'])] + $params;
     }
-    return strtr(t('calc_' . ($item['code'] ?? '')), $params);
+    $text = t('calc_' . ($item['code'] ?? ''));
+    // 父か母についての文は、必ずどちらかを言う（文の中に印が無ければ、頭に付ける）
+    return (isset($item['parent']) && strpos($text, '{parent}') === false ? labelled(t(AgapornisLoci::PARENT_SIDES[$item['parent']]), strtr($text, $params)) : strtr($text, $params));
 }
 
 /**
@@ -100,8 +100,8 @@ function offspringNotes(array $row, string $lang): array {
 }
 
 /**
- * 欄の値。計算・見出し・入力の欄の、どれもこれを使う。$first は、まだ計算を頼まれていない欄の初めの値:
- * 計算を頼まれたのに書いていない欄は、空のまま正本へ渡し（正本が断る）、画面の欄も選んでいない姿にする
+ * 欄の値。計算・見出し・入力の欄の、どれもこれを使う。$first は、まだその計算（$action）を頼まれていない欄の初めの値:
+ * 計算を頼まれたのに書いていない欄は、空のまま正本へ渡し（正本が断る）、画面の欄も選んでいない姿にする。$action が空なら、頼まれていても $first（書かなくてもよい欄）
  */
 function entered(string $action, string $field, string $first): string {
     return asked()[$field] ?? ((asked()['action'] ?? '') === $action ? '' : $first);
@@ -281,7 +281,7 @@ if ($action === 'calculate_csv') {
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title><?= APP_ICON ?> <?= APP_NAME ?> v<?= APP_VERSION ?></title>
-    <?php /* 書体は飾り: 届かなくても画面を止めない（以前は、書体のサーバーが応えないと真っ白のまま待った） */ ?><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <?php /* 書体は飾り: 届かなくても画面を止めない（以前は、書体のサーバーが応えないと真っ白のまま待った） */ ?><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <?= iconTag() ?>
     <meta name="description" content="<?= htmlspecialchars(t('subtitle')) ?>">
     <script>
@@ -329,7 +329,7 @@ if ($action === 'calculate_csv') {
             </div>
         </div>
         <main>
-            <section id="family" class="tab-content<?= $activeTab === 'family' ? ' active' : '' ?>">
+            <section id="family" class="tab-content">
                 <div class="card"><?= tabHead('family') ?><div id="familyMapContainer"></div></div>
             </section>
 
@@ -519,7 +519,7 @@ if ($action === 'calculate_csv') {
             </section>
 
             <!-- Tab: Target Planner -->
-            <section id="planner" class="tab-content<?= $activeTab === 'planner' ? ' active' : '' ?>">
+            <section id="planner" class="tab-content">
                 <div class="card">
                     <?= tabHead('planner', htmlspecialchars(t('tab_planner_desc'))) ?>
                     <?= targetField('plannerTarget') ?>
@@ -681,11 +681,11 @@ if ($action === 'calculate_csv') {
                             <?php endforeach; ?>
 
                             <?php // フェーズ最終ノート ?>
-                            <?php if(!empty($phase['final_note_key'])): ?>
+                            <?php foreach ($phase['final_notes'] ?? [] as $note): ?>
                             <div class="advice">
-                                💡 <?= htmlspecialchars($pfText($phase['final_note_key'], $phase['final_note_params'] ?? [])) ?>
+                                💡 <?= htmlspecialchars($pfText($note['key'], $note['params'] ?? [])) ?>
                             </div>
-                            <?php endif; ?>
+                            <?php endforeach; ?>
 
                         </div>
                         <?php endforeach; ?>
@@ -721,6 +721,8 @@ if ($action === 'calculate_csv') {
                     <?= tabHead('feasibility') ?>
                     <!-- 親を選んだ登録（自分の登録か、デモか）。送る直前に prepareFeasibility が入れる -->
                     <input type="hidden" name="<?= GeneticsCalculator::PARENT_REGISTER ?>">
+                    <!-- 登録から選んだ父母の、並べ方の組の重み。これも送る直前に入れる -->
+                    <input type="hidden" name="<?= GeneticsCalculator::PAIR_PHASE ?>">
                     <?php foreach (AgapornisLoci::PARENT_SIDES as $p => $parent): $sex = AgapornisLoci::sexOfPlace($p); ['mode' => $mode, 'baseColor' => $colour, 'darkness' => $darkness] = $formParents[$p]; ?>
                     <!-- 親の欄 -->
                     <div class="parent-block" role="group" aria-labelledby="<?= $parent ?>Heading">

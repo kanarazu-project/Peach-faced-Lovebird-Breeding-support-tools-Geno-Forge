@@ -3,8 +3,8 @@
 # 節ごとに「守り方」を宣言させる。どの文が規則かは機械で判定できないので、判定できる単位（節）で結ぶ。
 #   守り方は3種類だけ:  check:<検査>[,<検査>…]  … その節の規則を確かめる検査（scripts/ の名前か、規則表の規則の id。実在を照合する）
 #                       judgment:<理由>          … 機械では確かめない（レビューと人の判断が受け持つ）。件数と節の名前を毎回表示する
-#                       norule:<理由>            … 規則を持たない説明・覚え書きの節。指紋で固定しない（列は -）代わりに、規則らしい文
-#                                                  （必ず・せよ・するな・must・never ほか）が1つも無いことを毎回確かめる。覚え書きへ規則が紛れ込む道を塞ぐ
+#                       norule:<理由>            … 規則を持たない説明・覚え書きの節。本文を変えたら、規則が紛れ込んでいないかを読み直す
+#                                                  （以前は言い回しの表で見分けていたが、「…しないこと」「…は禁止」のような言い方を、足しても足しても通していた）
 # 節の本文の指紋（sha256 の先頭 12 桁）を台帳に持ち、本文を変えたら台帳を見直すまで通さない。
 #   起点は実在する節: 台帳に無い節・節の無い台帳の行・指紋の食い違いは NG・終了コード 1。
 #   指紋は止めるための仕掛け。書き直す前に、足した文の守り方（検査を足すか、判断に任せるか）を決めよ。
@@ -54,8 +54,6 @@ for i, line in enumerate(lines, 1):
     m = re.match(r'^(check|judgment|norule):(.+)$', f[2])
     if not m or not m.group(2).strip():
         ng.append(f'NG   {table} {i} 行目: 守り方は check:<検査> か judgment:<理由> か norule:<理由> で書く（{f[2]}）'); continue
-    if (m.group(1) == 'norule') != (f[3] == '-'):
-        ng.append(f'NG   {table} {i} 行目: 指紋の列は、norule の節では -、ほかの節では本文の指紋（{f[2][:20]}… / {f[3]}）'); continue
     if m.group(1) == 'check':
         for name in m.group(2).split(','):
             name = name.strip()
@@ -67,13 +65,6 @@ for key, text in real.items():
     if key not in rows:
         ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」が台帳に無い（守り方を決めて {table} に1行足す。指紋 {fingerprint(text)}）'); continue
     i, guard, fp = rows[key]
-    if guard.startswith('norule:'):
-        # 規則なしと宣言した節: 本文は自由に書き換えてよいが、規則らしい文があれば不合格（守り方を決めて、宣言を変える）
-        for l in text.split('\n'):
-            if RULE_WORDS.search(l):
-                ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」は「規則なし」と宣言しているが、規則らしい文がある（{table} {i} 行目。'
-                          f'規則なら検査を決めて check: か judgment: に変える）: {l.strip()[:120]}')
-        continue
     if fp != fingerprint(text): changed.append((key, i))
 for key in rows:
     if key not in real: ng.append(f'NG   {table} {rows[key][0]} 行目: {key[0]} に節「{key[1]}」が無い（節を消した・名前を変えたなら台帳も直す）')
@@ -86,7 +77,7 @@ if changed and accept and not ng:
     changed = []
 for key, i in changed:
     ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」の本文が、台帳に載せたときから変わっている（{table} {i} 行目）。'
-              f'足した文の守り方を決めてから bash scripts/rule-ledger --accept')
+              f'足した文の守り方を決めてから{"（いまは「規則なし」と宣言している。規則を足したなら check: か judgment: に変える）" if rows[key][1].startswith("norule:") else ""} bash scripts/rule-ledger --accept')
     # 足された行を示す（どの文が足されたかを見落とさない）。規則らしい文には印を付ける。決めるのは人
     diff = subprocess.run(['git', 'diff', '-U0', 'HEAD', '--', key[0]], capture_output=True, text=True).stdout
     body = set(real[key].split('\n'))

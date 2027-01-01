@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 事実・判定・書き込みの入口を1つに限る検査。入口の一覧は .claude/ssot-doors.tsv だけが持ち、ここには読み方だけを書く。
-# 値の食い違いを探すのではなく、入口を通らないコードを、書いた時点で不合格にする。不合格の文は「どこの・何が・どう直すか」を必ず言う（直し方の無い行は、それだけで NG）。
+# 値の食い違いを探すのではなく、この表に書いた書き方のうち、入口を通らないものを、書いた時点で不合格にする（表に無い書き方の写しは止まらない。見つけたら行を足す）。不合格の文は「どこの・何が・どう直すか」を必ず言う（直し方の無い行は、それだけで NG）。
 #   module … JS のファイルが使ってよい相手（下の段は上の段を知らない）。文字列・テンプレートの中の呼び出しも、window.名前 も数える。表より多くても、使っていない相手が表に残っていても NG
 #   class  … genetics.php のクラスが使ってよい相手。同じく、ちょうど一致
 #   page   … PHP のファイルが使ってよいクラスとファイル（ちょうど一致）
@@ -501,6 +501,31 @@ for p in JS + [x for x in sorted(glob.glob('*.php')) if x != 'debug_test.php']:
     for m in re.finditer(r'\*/[ \t]*\n\s*/\*\*', s):
         head = re.sub(r'(?s)<\?php|declare\(.*?\);|\s', '', shared.bare(p, s[:m.start() + 2]))
         if head: bad(f'{p}:{line(s, m.start())}', '注釈の直後に、もう1つ注釈がある（説明する相手から離れた）', 'その関数の直前へ戻す。関数がもう無ければ、注釈も消す')
+
+# ── 同じ名前の2度書き ── 1つの物の中に同じ名前を2度書くと、後ろが前を黙って消す（2026-12-31: 家系図の保存の失敗を知らせる口が、あとから足した同じ名前の関数に消され、失敗が黙った）
+def twice(s):
+    """1つのオブジェクト・クラスの中で、2度書かれた名前（後ろが前を黙って消す）: [(位置, 名前)]。get と set の組は別の名前"""
+    t, w = words_only(s, keep=True), words_only(s); out, open_, last = [], [], ''
+    key = re.compile(r"((?:(?:async|static|get|set)\s+)*)\*?\s*(\w+|'[^'\n]*'|\"[^\"\n]*\")\s*(:|\((?=[^{}]*?(?:\{[^{}]*\}[^{}]*?)*\)\s*\{))")
+    i = 0
+    while i < len(w):
+        c = w[i]
+        if c.isspace(): i += 1; continue
+        if last and last in '{,};' and open_ and (re.match(r"[\w*]", c)):
+            m = key.match(t, i)
+            # 分け書きの式（if (…) { … }）と、文の札（名前:）は、鍵ではない
+            if m and not re.match(r'(?:if|for|while|switch|catch|function|return|case|default)$', m[2]) and not (m[3] == ':' and last in '};'):
+                name = (re.search(r'get|set', m[1]) or [''])[0] + ' ' + (m[2][1:-1] if m[2][0] in '\'"' else m[2])
+                if name in open_[-1]: out.append((i, name.strip()))
+                open_[-1].add(name)
+        if c in '{([': open_.append(set())
+        elif c in '})]' and open_: open_.pop()
+        if re.match(r'\w', c): j = re.compile(r'\w+').match(w, i).end(); last = 'x'; i = j; continue
+        last = c; i += 1
+    return out
+for p in [*JS, 'scripts/facts.js']:
+    text = open(p, encoding='utf-8').read()
+    for i, name in twice(text): bad(f'{p}:{line(text, i)}', f'1つの物の中に {name} が2度書いてある（後ろが、前を黙って消す）', '働きが違うなら、名前を分ける。同じなら、片方を消す')
 
 # ── 部品の公開の名前 ── 外（ほかのファイル・画面のボタン・検査）が使わない名前に _ を付けておくと、直すときに影響の及ぶ範囲が、そのファイルの中だけだと分かる
 pages = {**{p: open(p, encoding='utf-8').read() for p in [*JS, 'index.php', 'genetics.php']}}

@@ -80,7 +80,7 @@ foreach ($req['colours'] ?? [] as $id => $g) {
     foreach ($g as $l => $text) $canon[$l] = $data['loci'][$l]['genotypes'][$text]['canonical'] ?? null;
     $out['colours'][$id] = in_array(null, $canon, true) ? null : AgapornisLoci::findColorKey($canon);
 }
-// 連鎖の相の推定: 個体・父・母・子（と相手）の記録 → 組ごとの並べ方の事後確率
+// 連鎖の相の推定: 家族の個体の一覧と、求める個体の番号 → 組ごとの並べ方の事後確率
 // 見た目からの推定（GenotypeEstimator）: 座位ごとに [座位, アレル, 確度の段階, 見た目が同じ候補のアレル]。遺伝子型の文字列は本番の読み方でアレルに分ける
 $est = new GenotypeEstimator();
 foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
@@ -89,7 +89,7 @@ foreach ($req['estimates'] ?? [] as $id => [$sex, $colour, $darkness]) {
         $l['standing'], array_map(fn($g) => AgapornisLoci::splitGenotype($l['locusKey'], $g), $l['alternatives'])], $r['loci']);
 }
 foreach ($req['phases'] ?? [] as $id => $c) {
-    $out['phases'][$id] = $calc->phasePosterior($c['bird'], $c['sire'] ?? null, $c['dam'] ?? null, $c['children'] ?? []);
+    $out['phases'][$id] = (new KinPhases($c['birds']))->posterior($c['id']);
 }
 if (!empty($req['paths'])) {
     // 候補の鎖の全部は、画面に出さない。検算だけが、内部の計算を直に呼ぶ

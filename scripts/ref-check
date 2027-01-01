@@ -1152,7 +1152,7 @@ def ph_record(group, sex, h1, h2, unknown=(), phase_known=True, style='haps'):
             g[l] = (h1[i] + 'W') if h2 is None else h1[i] + h2[i]
     g[UNKNOWN_KEY] = list(unknown)
     rec = {'sex': sex, 'phenotype': {'baseColor': 'green'}, 'genotype': g}
-    return {'arr': arr, 'known': [i for i, l in enumerate(loci) if l not in unknown], 'h1': h1, 'h2': h2}, rec
+    return {'arr': arr, 'known': [i for i, l in enumerate(loci) if l not in unknown], 'h1': h1, 'h2': h2, 'settled': bool(phase_known) and style == 'haps'}, rec
 
 def ph_gam(group, arr):
     out = defaultdict(float)
@@ -1181,17 +1181,25 @@ def ph_fits(group, kid, one, i, pair):
     if i in kid['known']: return pair == (kid['h1'][i],) if one else sorted(pair) == sorted((kid['h1'][i], kid['h2'][i]))
     return LOCI[REF_GROUPS[group][0][i]]['wild'] in pair
 
+def ph_child(group, kid, one, g, m):
+    """父から g・母から m を受け取った子（娘の Z は g だけ）が、記録と合うか。相が確定と書かれた子は、並べ方も合うときだけ"""
+    n = range(len(g))
+    if not all(ph_fits(group, kid, one, i, (g[i],) if one else (g[i], m[i])) for i in n): return False
+    if one or not kid['settled']: return True
+    cut = lambda h: tuple(h[i] for i in kid['known'])
+    return sorted((cut(g), cut(m))) == sorted((cut(kid['h1']), cut(kid['h2'])))
+
 def ph_ref(group, bird, sire, dam, kids):
     """並べ方（順序なしの組）→ 事後確率。成り立たなければ None"""
     n = len(REF_GROUPS[group][0])
-    het = [i for i in range(n) if bird['h1'][i] != bird['h2'][i]]
     def passes(a, b): return {a: 1.0} if b is None else gametes(a, b, REF_GROUPS[group][1], REF_OUTER.get(group))
     def transmit(r, h, sex):
         return 1.0 if r is None else sum(w * passes(a, b).get(h, 0.0) for w, a, b in ph_birds(group, r, sex))
     score = defaultdict(float)
-    for flips in itertools.product((0, 1), repeat=len(het)):
-        hs = tuple(bird['h2'][i] if (i in het and flips[het.index(i)]) else bird['h1'][i] for i in range(n))
-        hd = tuple(bird['h1'][i] if (i in het and flips[het.index(i)]) else bird['h2'][i] for i in range(n))
+    # この個体の、父から・母からの染色体の全部。「不明」の座位は、羽色と合うアレルの組をみな数える（以前はここも、本番と同じく野生型で埋めていて、本番の誤りを見つけられなかった）
+    alleles = [LOCI[l]['alleles'] for l in REF_GROUPS[group][0]]
+    for ways in itertools.product(*[[(a, b) for a in alleles[i] for b in alleles[i] if ph_fits(group, bird, False, i, (a, b))] for i in range(n)]):
+        hs, hd = (tuple(w[side] for w in ways) for side in (0, 1))
         p = transmit(sire, hs, 'male') * transmit(dam, hd, 'female')
         gam = gametes(hs, hd, REF_GROUPS[group][1], REF_OUTER.get(group))
         # 相手は1羽: 相手ごとに、相手の並べ方を1つずつ仮定して、その相手との子みなの確率を掛け、並べ方の重みで足す
@@ -1204,11 +1212,13 @@ def ph_ref(group, bird, sire, dam, kids):
             for w, a, b in ph_birds(group, young[0][2], msex):
                 mg = passes(a, b)
                 for kid, daughter, _ in young:
-                    w *= sum(q for g, q in gam.items() if all(ph_fits(group, kid, True, i, (g[i],)) for i in range(n))) if daughter else \
-                         sum(q * r for g, q in gam.items() for m, r in mg.items() if all(ph_fits(group, kid, False, i, (g[i], m[i])) for i in range(n)))
+                    w *= sum(q for g, q in gam.items() if ph_child(group, kid, True, g, None)) if daughter else \
+                         sum(q * r for g, q in gam.items() for m, r in mg.items() if ph_child(group, kid, False, g, m))
                 whole += w
             p *= whole
-        score[frozenset((hs, hd))] += p
+        # 並べ方に分けるのは、既知の座位だけ（不明の座位は、本番の並べ方の表と同じ値で書く）
+        shown = [tuple(h[i] if i in bird['known'] else bird['h1'][i] for i in range(n)) for h in (hs, hd)]
+        score[frozenset(shown)] += p
     tot = sum(score.values())
     return None if tot <= 0 else {k: v / tot for k, v in score.items()}
 
@@ -1235,9 +1245,13 @@ for case in range(500 if not quick else 120):
     for _ in range(200):
         hs = ph_sample(ph_gam(group, sire['arr'])) if sire and rng.random() < 0.9 else ph_rand_hap(group, 'male')
         hd = (dam['h1'] if zhemi('female') else ph_sample(ph_gam(group, dam['arr']))) if dam and rng.random() < 0.9 else ph_rand_hap(group, 'female')
-        if sum(x != y for x, y in zip(hs, hd)) >= 2: break
+        het = [l for l, x, y in zip(REF_GROUPS[group][0], hs, hd) if x != y]
+        if len(het) >= 2: break
     else: continue
-    bird, bird_r = ph_record(group, bsex, hs, hd, (), rng.random() < 0.5, style())
+    hide = []   # ヘテロと分かっている座位が2つ残るときだけ、不明にする（1座位ずつ別に確かめると、2つ隠して1つしか残らない）
+    for l in ph_unknown(group, bsex):
+        if len(set(het) - {l, *hide}) >= 2: hide.append(l)
+    bird, bird_r = ph_record(group, bsex, hs, hd, hide, rng.random() < 0.5, style())
     kids, kids_r, mates = [], [], []
     for _ in range(rng.choice([0, 0, 1, 2, 3, 4, 6])):
         ksex = rng.choice(['male', 'female'])
@@ -1264,7 +1278,15 @@ for case in range(500 if not quick else 120):
         kid, kid_r = ph_record(group, ksex, k1, k2, ph_unknown(group, ksex), True, style())
         kids.append((kid, ksex, mate, key)); kids_r.append({'bird': kid_r, 'mate': mate_r, **({'mateKey': key} if key else {})})
     pid = f'ph{case}'
-    phreq[pid] = {'bird': bird_r, 'sire': sire_r, 'dam': dam_r, 'children': kids_r}
+    side = 'dam' if bird_r['sex'] == 'female' else 'sire'; other = 'sire' if side == 'dam' else 'dam'
+    def listed(i, r, **up): return {'id': i, 'sex': r['sex'], 'genotype': r['genotype'], 'observed': r['phenotype'], 'pedigree': up}
+    birds = [listed('x', bird_r, **({'sire': 's'} if sire_r else {}), **({'dam': 'd'} if dam_r else {}))] + [listed(i, r) for i, r in (('s', sire_r), ('d', dam_r)) if r]
+    birds += [listed(k, r) for k, _, r in mates]   # 相手は、番号の数だけ
+    for n, k in enumerate(kids_r):
+        mate = k.get('mateKey') or (f'n{n}' if k['mate'] else None)
+        if mate and not k.get('mateKey'): birds.append(listed(mate, k['mate']))
+        birds.append(listed(f'k{n}', k['bird'], **{side: 'x', **({other: mate} if mate else {})}))
+    phreq[pid] = {'id': 'x', 'birds': birds}
     phexp[pid] = (group, ph_ref(group, bird, sire, dam, kids))
 
 T0 = time.time()
@@ -1296,7 +1318,9 @@ for pid, (group, exp) in phexp.items():
     check('12. 相の推定: 記録どうしが成り立つか（参照・本番）', got['consistent'] == (exp is not None), f'{pid} 本番 {got["consistent"]} 参照 {exp is not None}')
     if exp is None or not got['consistent']: continue
     loci = REF_GROUPS[group][0]
-    prod = {frozenset((tuple(a['haps'][0][l] for l in loci), tuple(a['haps'][1][l] for l in loci))): a['probability'] for a in got['arrangements']}
+    # 本番は、「不明」の座位も家族の記録から決まれば並べ方に入れる。参照は、記録で既知の座位だけで分けるので、そろえて足す
+    prod = defaultdict(float); own = phreq[pid]['birds'][0]['genotype'][UNKNOWN_KEY]
+    for a in got['arrangements']: prod[frozenset(tuple(LOCI[l]['wild'] if l in own else h[l] for l in loci) for h in a['haps'])] += a['probability']
     d = max(abs(prod.get(k, 0) - exp.get(k, 0)) for k in set(prod) | set(exp))
     check('12. 相の推定: 並べ方ごとの事後確率が参照計算と一致（親の配偶子・母の Z・娘・息子と相手・不明の座位）', d < EPS, f'{pid} diff={d} req={json.dumps(phreq[pid])[:300]}')
 # ---- 配偶子の照合 ----

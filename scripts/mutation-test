@@ -24,7 +24,7 @@ MUTANTS = [
     ('出典ではダークを持つ鳥を指す名前に、「ダークなし」を添えない', "return isset(self::shownParts($genotype)[self::VIOLET_LOCUS]) && ", "return !isset(self::shownParts($genotype)['opaline']) && isset(self::shownParts($genotype)[self::VIOLET_LOCUS]) && ", ['C12']),
     ('見た目で区別できない子の、ダークとバイオレットを確かめたものとして登録する', '            if ($mine === $first) return [$other, true];', '            if (false) return [$other, true];', ['C3']),
     ('続けがけの世代数を、親に手で書いた世代数から数えない', "$d['runs'][$key] ?? 0, $s['gen'], $d['gen'])", "$d['runs'][$key] ?? 0)", ['C18']),
-    ('健康の規則で外した組の数を、繁殖計画で言わない', "['canBreed']) { $blocked++; if ($ic", "['canBreed']) { if ($ic", ['C17']),
+    ('健康の規則で外した組の数を、繁殖計画で言わない', "if ($risk === null) { $blocked++; if ($ic", "if ($risk === null) { if ($ic", ['C17']),
     ('計画の比較で、確率の低い目標の最善の経路を捨てる', "$best['final']['total'] > 0 ? $best : null", "$best['final']['total'] > 0.5 ? $best : null", ['C11']),
     ('入力欄の野生型を、血統書と違う記号で書く', "[implode('', $pair), self::notationOf($locus, $pair) . (", "[implode('', $pair), str_replace('+', 'Pi⁺', self::notationOf($locus, $pair)) . (", ['C24']),
     ('登録の画面で、性別の欄が「不明」の個体を、Z が2本ある値でもメスとして読む', "$this->sex = $sexes[0];", "$this->sex = ($in['sex'] ?? '') === 'male' ? 'male' : 'female';", ['C23']),
@@ -72,9 +72,9 @@ MUTANTS = [
     ('見た目に出ない個体がありうる座位を、計画だけが確定とする', "GenotypeEstimator::reading($look, $sex), fn($l) => $l['standing'] === 'sure')", "GenotypeEstimator::reading($look, $sex), fn($l) => $l['isConfirmed'])", ['C7']),
     ('推定の入口が、羽色の名前をそろえない', "[$baseColor, $colorDef] = AgapornisLoci::colourNamed($baseColor);", "$colorDef = AgapornisLoci::colours()[$baseColor] ?? null;", ['C7']),
     ('一覧に無い、書かれていない座位を「確かめた野生型」と読む', "if (in_array($l, $list ?? [], true) || !self::recordHasLocus($genotype, $l)) return true;", "if (in_array($l, $list ?? [], true) || $list === null && !self::recordHasLocus($genotype, $l)) return true;", ['C3']),
-    ('相の推定が、親子のつながり1つ先の記録までしか読まない', "PHASE_KIN_REACH = 2;", "PHASE_KIN_REACH = 1;", ['C6']),
+    ('相の推定が、親子のつながり1つ先の記録までしか読まない', "PHASE_KIN_REACH = 3;", "PHASE_KIN_REACH = 1;", ['C6']),
     ('記録の「不明」の一覧を無視する', "if (in_array($l, $list ?? [], true) || !self::recordHasLocus($genotype, $l)) return true;", "if (!self::recordHasLocus($genotype, $l)) return true;", ['C3']),
-    ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "($chance($fromSire, $a) * $chance($fromDam, $b) + $chance($fromSire, $b) * $chance($fromDam, $a))", "$chance($fromSire, $a) * $chance($fromDam, $b)", ['C6']),
+    ('相の推定: 父と母から受け取る染色体の入れ替えを数えない', "foreach ($girl ? [[$pair[0], null]] : [$pair, array_reverse($pair)] as [$h, $o])", "foreach ($girl ? [[$pair[0], null]] : [$pair] as [$h, $o])", ['C6']),
     ('相の推定: 相手の既知の座位を照合に使わない', "if ($can !== null && !isset($can[self::pairKey($a, $b)])) continue;", "", ['C6']),
     ('相の推定: 記録に残した並べ方の確率を交配計算で使わない', '} elseif ($weights !== null && (count(', '} elseif (false && (count(', ['C6']),
     ('記録の「不明」の座位を、羽色ではなく野生型で埋める', "                $r[$locus] = $reading[$locus];", "                $r[$locus] = AgapornisLoci::wildGenotype($locus, $sex);", ['C3']),
@@ -121,7 +121,7 @@ MUTANTS = [
     ('確率の表示で、0 より大きい確率を 0.0 に丸めて書く', "        if ($percent > AgapornisLoci::ROUNDING && $percent < $small / 2) return \"<$small\";", "", ['C20']),
     ('確率の表示で、100 に届かない確率を 100.0 に丸めて書く', "        if ($percent < 100 - AgapornisLoci::ROUNDING && $percent >= 100 - $small / 2) return '>' . (100 - $small);", "", ['C20']),
     ('家族推定で、子の数の上限を確かめない（子が数百羽あると桁落ちで「矛盾」と返す）', "        if (count($familyMap['offspring'] ?? []) > $maxOffspring) throw", "        if (false) throw", ['C9']),
-    ('相の推定で、父か母の片方だけの記録を証拠に使わない', '$family = $sireR !== null || $damR !== null;', '$family = $sireR !== null && $damR !== null;', ['C21']),
+    ('相の推定で、父か母の片方だけの記録を証拠に使わない', "                if (!array_filter($up, fn($p) => $p !== null)) continue;", "                if (in_array(null, $up, true)) continue;", ['C21']),
     ('試し交配の助言を、90% 以上の座位にも出す（候補が2つ以上あれば出す）', "        $open = fn(array $r) => !self::reaches($r['topPercent'], self::TEST_BELOW_PERCENT) && count($r['candidates']) >= 2;", "        $open = fn(array $r) => !self::reaches($r['topPercent'], self::TEST_BELOW_PERCENT) || count($r['candidates']) >= 2;", ['C21']),
     ('繁殖計画の目標の required から、パーブルー・ダーク以外の座位の変異を落とす', "                $required[$l] = array_values(", "                if ($l === 'parblue' || $l === 'dark') $required[$l] = array_values(", ['C21']),
     ('2座位の同時推定で、創始個体の事前分布を座位ごとの積にしない（割る）', "self::JOINT_LOCI[1], $sex) as $b => $pb) $out[$a . self::JOINT_SEP . $b] = $pa * $pb;", "self::JOINT_LOCI[1], $sex) as $b => $pb) $out[$a . self::JOINT_SEP . $b] = $pa / $pb;", ['C21']),
@@ -138,13 +138,13 @@ MUTANTS = [
     ('性別不明の子を数えるとき、父母の遺伝子型の組を決めない（きょうだいが同じ父母から出ることを忘れる）', "        if (($this->fixedParents[$pos] ?? $g) !== $g) return 0.0;\n", '', ['C9']),
     ('羽色の名前の dark_green（下線でつないだ書き方）を読めない', "preg_replace('/[-_ ]+/', ' ', strtolower(trim($name)))", "preg_replace('/[- ]+/', ' ', strtolower(trim($name)))", ['C16']),
     ('性別不明の個体で、確率を比べずに、最初の組を最有力にする', "        foreach ($combos as $key => $w) if ($top === null || $w / $total > $top['p'] + self::SHARE_TIE)", "        foreach ($combos as $key => $w) if ($top === null)", ['C22']),
-    ('相の推定で、ダークグリーンの子の読み方をまとめて、ダークはどれでもとする（後退した版）', "foreach ($violet === null ? [[1.0, null, $chick['can']]] : $chick['readings'] as [, , $can]) {", "foreach ([[1.0, null, $chick['can']]] as [, , $can]) {", ['C6']),
-    ('相の推定で、ダークグリーンの子を、両親のバイオレットと合わない読み方でも数える', "        return $n / 4;", "        return 1.0;", ['C6']),
-    ('相の推定で、兄弟姉妹の証拠を使わない', "            $pairs = $family ? $this->nestStates($sireR, $damR, $nest, $group, (bool)$violet) : [];", "            $pairs = $family ? $this->nestStates($sireR, $damR, [], $group, (bool)$violet) : [];", ['C6']),
-    ('記録された相の確率を、親子から求めたもののように使う', "        unset($genotype[AgapornisLoci::RECORD_PHASE_WEIGHTS]);\n", '', ['C6']),
-    ('相の推定で、同じ相手との子を、子ごとに別の相手として読む', "            $brood = isset($c['mateKey']) && is_scalar($c['mateKey']) ? 'k' . $c['mateKey'] : 'n' . $n;", "            $brood = 'n' . $n;", ['C6']),
+    ('相の推定で、ダークグリーンの子の読み方をまとめて、ダークはどれでもとする（後退した版）', "$violet = $violet || !$z && $r !== null && count($r['readings']) > 1;", "$violet = false;", ['C6']),
+    ('相の推定で、父と母から受け取るバイオレットの入れ替えを数えない', "foreach ($v === null ? [['', '']] : [$v, [$v[1], $v[0]]] as [$a, $e])", "foreach ($v === null ? [['', '']] : [$v] as [$a, $e])", ['C6']),
+    ('相の推定で、兄弟姉妹の証拠を使わない', "            $next = $far;\n        }\n        // 1羽が父でも母でもある", "            $next = [];\n        }\n        // 1羽が父でも母でもある", ['C6']),
+    ('記録された相の確率を、親子から求めたもののように使う', "array_diff_key(is_array($b['genotype'] ?? null) ? $b['genotype'] : [], [AgapornisLoci::RECORD_PHASE_WEIGHTS => 1])];", "(is_array($b['genotype'] ?? null) ? $b['genotype'] : [])];", ['C6']),
+    ('相の推定で、同じ相手との子を、子ごとに別の相手として読む', "&& !isset($nests[$p]) && $links[$p] === 1 ? null", "&& !isset($nests[$p]) ? null", ['C6']),
     ('試し交配で、INO を持つかもしれないオスに、娘も数えさせる', "[$mayHide ? 'tb_sons_only' : 'tb_mate_no_ino']", "['tb_mate_no_ino']", ['C19']),
-    ('相の推定で、血縁の輪がある家族でも、相手を対象と独立に数える', "return $loops || $wide ? fn(", "return false ? fn(", ['C6']),
+    ('父と母の並べ方の組の重みを使わず、独立として掛ける', "if (($total = array_sum($told)) > 0) foreach", "if (($total = array_sum($told)) < 0) foreach", ['C6']),
     ('同じ1羽の2つの位置で、空欄の側を「記録がある」と数える', "$this->tells($above) && !$this->tells($to)", "$this->tells($above) && empty($this->familyMap[$to])", ['C9']),
     ('取り込みで、正本に無い座位名を黙って捨てる', "            $written[] = AgapornisLoci::brief($key) . ': ' . AgapornisLoci::brief($this->genotype[$key]);\n", '', ['C4']),
     ('交配計算で、記録の中の正本に無い座位名を黙って捨てる', "            if ($strange = array_diff(array_map('strval', array_keys($record)), self::recordFields())) {", "            if ($strange = []) {", ['C4']),
@@ -161,9 +161,8 @@ MUTANTS = [
     ('羽色の表の最後の1色を落とす（大きな交配で羽色が欠ける）', "$result = ['phenotype' => $colours, 'genotype' => $genotypeResults];", "$result = ['phenotype' => array_slice($colours, 0, -1), 'genotype' => $genotypeResults];", ['C2']),
     ('羽色の表で、INO に隠れる座位の違いをまとめない（同じ羽色の確率が分かれたまま省かれる）', "                $hidden = AgapornisLoci::lociHiddenByIno($class['genotype']);", '                $hidden = [];', ['C2']),
     ('相の推定で、この個体の「不明」の座位を親の記録と照合する', "            $mine = array_values(array_filter($loci, fn($l) => $self['known'][$l]));", "            $mine = $loci;", ['C6']),
-    ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "fn($l) => $chick['can'][$l] !== null && $own[$l]));", "fn($l) => $chick['can'][$l] !== null));", ['C6']),
-    ('相の推定で、性別不明の子を息子として読む', "foreach (self::sexesOfRecord(is_array($cb['genotype'] ?? null) ? $cb['genotype'] : [], is_string($cb['sex'] ?? null) ? $cb['sex'] : '') as $cs) {", "foreach ([($cb['sex'] ?? '') === 'female' ? 'female' : 'male'] as $cs) {", ['C6']),
-    ('相の推定で、親の記録の「推定した並べ方の確率」を証拠に使う', "            unset($rec['genotype'][AgapornisLoci::RECORD_PHASE_WEIGHTS]);\n            foreach ($rec['weights']", "            foreach ($rec['weights']", ['C6']),
+    ('相の推定で、この個体の「不明」の座位を子の記録と照合する', "$mine = array_values(array_filter($loci, fn($l) => $self['known'][$l]));", "$mine = $loci;", ['C6']),
+    ('相の推定で、性別不明の子を息子として読む', "(count($as) === 1 ? $as : GeneticsCalculator::sexesToRead($rec['genotype'] ?? [], $rec['sex'] ?? ''))", "(count($as) === 1 ? $as : [($rec['sex'] ?? '') === 'female' ? 'female' : 'male'])", ['C6']),
     ('相の推定で、ダークかバイオレットの片方が記録にあっても、もう片方をどちらもありうると数える', "$known[$locus] = $agree && (in_array($locus, $settled, true) || ", "$known[$locus] = $agree && (", ['C6']),
     ('並べ方の分からない組に、ヘテロが1座位だけの組も数える', "fn($group) => count($self['options'][$group] ?? []) > 1", "fn($group) => count($self['options'][$group] ?? []) > 0", ['C6']),
     ('記録のダークの遺伝子型があるのに、濃さの申告の方を読む', "$silent ? [] : ['darkness' => 1])", '[])', ['C7']),
@@ -336,7 +335,10 @@ LIMIT = shared.clean_run('mutation-test', CHECKS, tracked)
 full_lock, full = threading.Lock(), []
 def full_limit():   # 全量の照合が要るときだけ、誤りの無い写しで先に1回通す
     with full_lock:
-        if not full: full.append(shared.clean_run('mutation-test', ['ref-check'], tracked))
+        if not full:   # 元から落ちていたら、覚えておいて、残りの誤りでは走らせ直さない
+            try: full.append(shared.clean_run('mutation-test', ['ref-check'], tracked))
+            except SystemExit as e: full.append(e)
+    if isinstance(full[0], SystemExit): raise full[0]
     return full[0]
 def run_one(mutant):
     name, old, new, tags = mutant
@@ -370,8 +372,10 @@ results = {}
 with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
     futures = [pool.submit(run_one, m) for m in MUTANTS]
     for n, fut in enumerate(concurrent.futures.as_completed(futures), 1):
-        res = fut.result()
+        try: res = fut.result()
+        except SystemExit: pool.shutdown(wait=False, cancel_futures=True); raise
         if res[1] is None:
+            pool.shutdown(wait=False, cancel_futures=True)
             print(f'NG   mutation-test: {res[2]}: {res[0]}'); sys.exit(1)
         name, by, first, missed = res
         results[name] = (by, first, missed)

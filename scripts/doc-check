@@ -127,6 +127,19 @@ $check((bool)preg_match("/Supports (\d+) loci with (\d+) defined phenotypes/", $
 $check((bool)preg_match("/Phenotype Definitions \| (\d+) \((\d+) with an ALBS show class, (\d+) AOC\)/", $readme, $b)
     && (int)$b[1] === $colors && (int)$b[2] === $classed && (int)$b[3] === $colors - $classed,
     "README の Phenotype Definitions（実際: {$colors}、ALBS 区分 {$classed}、AOC " . ($colors - $classed) . "）");
+// 2b. README の本文に書いた、正本から数えられる数（以前は、ずらしても16か所が合格していた）
+$table = AgapornisLoci::genotypeData()["loci"]; $genotypes = array_map(fn($l) => AgapornisLoci::canonicalGenotypes($l), array_combine(array_keys($table), array_keys($table)));
+$forms = array_product(array_map(fn($l) => count(array_unique(array_map(fn($g) => $table[$l]["genotypes"][$g]["phenoForm"], $genotypes[$l]["male"]))), array_keys($table)));
+$haps = array_product(array_map(fn($l) => count(AgapornisLoci::LOCI[$l]["alleles"]), array_merge(...array_column(array_filter(AgapornisLoci::LINKAGE_GROUPS, fn($g) => !empty($g["sex_linked"])), "loci"))));
+$marked = array_filter(AgapornisLoci::colours(), fn($d) => $d["noDark"]);
+$say("README の座位の数", "/\| Genetic Loci \| (\d+) \|/", $readme, [$loci]); $say("README の図の座位の数", "/LOCI \((\d+) locus definitions\)/", $readme, [$loci]);
+$say("README の座位の数（本文）", "/\b(?:all|for|these) (\d+) loci\b/", $readme, [$loci]);
+$say("README の ALBS 区分の数", "/show class \((\d+) colours\)/", $readme, [$classed]); $say("README の AOC の数", "/The other (\d+) colours are AOC/", $readme, [$colors - $classed]);
+$say("README の「ダークなし」の色の数", "/no dark factor \((\d+) colours/", $readme, [count($marked)]);
+$say("README のユーメラニンの組み合わせの色の数", "/- (\d+) of the (\d+) defined colours are such combinations/", $readme, [count(array_filter(AgapornisLoci::colours(), fn($d) => AgapornisLoci::eumelaninCombination($d["genotype"]))), $colors]);
+$say("README の Z の並びの数", "/\((\d+) cock haplotype pairs × (\d+) hen haplotypes\)/", $readme, [$haps * ($haps + 1) / 2, $haps]);
+$say("README の雄×雌の遺伝子型の組の数", "/male × female genotype pair \((\d+) pairs\)/", $readme, [array_sum(array_map(fn($g) => count($g["male"]) * count($g["female"]), $genotypes))]);
+$say("README の見た目の形の数", "/Over all ([\d,]+) phenotype forms/", $readme, [number_format($forms)]);
 $check((bool)preg_match("/colours\(\) \((\d+) colours\)/", $readme, $c) && (int)$c[1] === $colors, "README の SSOT 図の色の数（実際: {$colors}）");
 // 2a. README のファイル一覧の説明は、page_data.php の fileList と同じ（正本はそちら。--fix が書き直す）
 preg_match_all("/^\\| ([a-z_]+\\.(?:php|js|css)) \\| [\\d,]+ \\| (.*?) \\|$/m", $readme, $rows);
@@ -290,7 +303,7 @@ foreach (["note_" => "/(?|refused\\[\\x27(\\w+)\\x27\\]|\\[\\x27(\\w+)\\x27 => s
     foreach (array_unique($x[1]) as $c) foreach ($h === "plan_" ? ["", "_hint"] : [""] as $tail) $wants[] = $h . $c . $tail;
 }
 // 並びや場合分けで返す符号: その並びの中の言葉の全部
-foreach (["bv_" => "/\\\$no\\(\\x27\\w+\\x27, ([^;]*)\\);/", "plan_final_" => "/\\\$stop = fn[^\\n]*=> ([^\\n]*)/", "plan_kin_" => "/\\x27relatedness\\x27 => [^\\[\\n]*\\[([^\\]]*)\\]/"] as $h => $re) {
+foreach (["bv_" => "/\\\$no\\(\\x27\\w+\\x27, ([^;]*)\\);/", "plan_final_" => "/\\\$stop = fn[^\\n]*=> ([^\\n]*)/", "plan_kin_" => "/\\x27relatedness\\x27 => [^\\n]*\\? \\(([^)\\n]*)\\)/"] as $h => $re) {
     preg_match_all($re, $genetics, $x); preg_match_all("/\\x27(\\w+)\\x27/", implode(" ", $x[1]), $said);
     $check(count($said[1]) > 1, "符号を返す所が拾えない（{$h}…）: 書き方を変えたら、この照合も直す");
     foreach (array_unique($said[1]) as $c) $wants[] = $h . $c;

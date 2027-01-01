@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# 画面の直しの前と後の比べ: 2つの版に、同じ乱数・同じ日時で同じ操作（steps）をさせ、手ごとに、見える文・欄の値・保存した中身・送った問い・知らせ・ページのエラーを比べる。
+#   直した版だけに出るページのエラー … 不合格（終了コード 1）
+#   違い … WARN で欄ごとに例を出す。意図した変化かは人が読む（意図の外なら、その直しが作った誤り）
+# 使い方: bash scripts/page-before-after [直す前の版（既定 HEAD）]   直した版は、作業中の中身（git が知っているファイル）
+#   見えるのは決めた手の範囲だけ。ほかは js-check・browser-test・ui-fuzz が見る。genetics.php の答えは before-after が比べる。
+root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root" || exit 1
+base="${1:-HEAD}"; sha="$(git rev-parse --verify -q "$base^{commit}")" || { echo "NG   page-before-after: 直す前の版 $base が無い"; exit 1; }
+. "$root/scripts/php-server.sh"; work="$(mktemp -d)"; was_pid=""; now_pid=""; trap 'kill $was_pid $now_pid 2>/dev/null; rm -rf "${work:?}"' EXIT; mkdir "$work/was" "$work/now"
+git archive "$sha" | tar xf - -C "$work/was" && bash scripts/tree-files | tar cf - -T - | tar xf - -C "$work/now" || { echo "NG   page-before-after: 版を写せない"; exit 1; }
+cat > "$work/run.js" <<'JS'
+process.on('SIGTERM', () => process.exit(1));
+const { openBrowser } = require(process.cwd() + '/scripts/facts.js');
+const INIT = `Math.random = mulberry32(12345); { let id = 0; if (window.crypto) crypto.randomUUID = () => 'uuid-' + (++id); } window.confirm = () => true; window.said = []; addEventListener('DOMContentLoaded', () => { if (window.showToast) hearToasts('said'); });`;
+const SNAP = () => {
+  const nms = {}, nm = id => /^field_\d+$/.test(id) ? nms[id] ??= 'field' + Object.keys(nms).length : id;
+  const vis = el => el.checkVisibility ? el.checkVisibility() : true, text = {}, form = {};
+  const shut = document.querySelector('.modal.active, .custom-confirm-overlay') || document.body;
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), lines = {};
+  for (let n; (n = walk.nextNode());) { const p = n.parentElement, s = n.data.replace(/\s+/g, ' ').trim(); if (!s || !p || ['SCRIPT', 'STYLE', 'OPTION'].includes(p.tagName) || !vis(p)) continue; const k = nm(p.closest('[id]')?.id || 'body'); if (k === 'toasts') continue; (lines[k] ??= []).push(s); }
+  document.querySelectorAll('input,select,textarea').forEach((e, i) => { if (!vis(e) || e.type === 'hidden' && !e.name) return; form[nm(e.id) || e.name + '/' + (e.value && ['radio', 'checkbox'].includes(e.type) ? e.value : '') || i] = [e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value, e.disabled, e.readOnly || false, e.options ? [...e.options].map(o => o.text).join('|') : 0]; });
+  const store = {}; for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) { let v = s.getItem(k).replaceAll(localStorage.getItem(SAVED.BUILD) || ' ', '（版の番号）'); try { v = JSON.parse(v); } catch {} store[k] = v; }
+  const frame = document.querySelector('.modal.active iframe'), ped = frame?.contentDocument?.body?.innerText.split('\n').map(s => s.trim()).filter(Boolean) || [];
+  const toast = window.said.splice(0); return { text: lines, toast, form, store, ped, act: [...document.querySelectorAll('[data-act],button,a[href]')].filter(vis).map(e => (e.dataset.act || e.getAttribute('onclick') || e.type || '') + ':' + (e.disabled ? 'x' : '')).sort() };
+};
+const steps = [
+  ['デモ', async p => { await p.evaluate(() => BirdDB.setMode('demo')); }],
+  ...['birddb', 'family', 'planner', 'pathfinder', 'feasibility', 'health', 'estimator'].map(t => ['画面 ' + t, p => p.evaluate(t => showTab(t), t)]),
+  ...[0, 7].flatMap(i => [
+    ['編集を開く ' + i, async p => { await p.evaluate(async i => { showTab('birddb'); await openBirdForm(BirdDB.getAllBirds()[i].id); }, i); }],
+    ['色を変える ' + i, async p => { await p.selectOption('#birdColor', { index: 5 + i }); }],
+    ['性別を変える ' + i, async p => { await p.evaluate(() => { const s = document.getElementById('birdSex'); s.value = s.value === 'male' ? 'female' : 'male'; s.dispatchEvent(new Event('change', { bubbles: true })); }); }],
+    ['保存 ' + i, async p => { await p.evaluate(async () => { window.customConfirm = async () => true; await saveBird({ preventDefault() {} }); closeBirdForm(); }); }],
+    ['血統書 ' + i, async p => { await p.evaluate(async i => showPedigree(BirdDB.getAllBirds()[i].id), i); }],
+    ['血統書を閉じる ' + i, async p => { await p.evaluate(() => closePedigreeModal()); }]]),
+  ...[['male', 1, 'female', 3], ['male', 4, 'female', 0]].map(([, a, , b]) => [`健康 ${a}×${b}`, async p => { await p.evaluate(async ([a, b]) => { showTab('health'); const s = document.getElementById('healthSire'), d = document.getElementById('healthDam'); s.selectedIndex = Math.min(a + 1, s.options.length - 1); d.selectedIndex = Math.min(b + 1, d.options.length - 1); await checkPairingHealth(); }, [a, b]); }]),
+  ...['lutino', 'opaline_green', 'creamino'].map(t => ['計画 ' + t, async p => { await p.evaluate(async t => { showTab('planner'); document.getElementById('plannerTarget').value = t; await runPlanner(); }, t); }]),
+  ['削除', async p => { await p.evaluate(async () => { showTab('birddb'); window.customConfirm = async () => true; await deleteBird(BirdDB.getAllBirds()[2].id); }); }],
+  ['書き出し→読み込み', async p => { await p.evaluate(async () => { const j = BirdDB.exportJSON(); await BirdDB.importJSON(j); }); }],
+  ['CSV の書き出し→読み込み', async p => { await p.evaluate(async () => { let file; window.saveFile = blob => (file = blob, true); exportBirdsCSV(); await BirdDB.importCSV(await file.text()); }); }],
+  ['家系図の推定', async p => { await p.evaluate(async () => { showTab('family'); await FamilyMap.runInference(true); }); }],
+  ...['en', 'th'].map(l => ['言語 ' + l, async p => { await Promise.all([p.waitForURL(u => u.searchParams.get('lang') === l), p.evaluate(l => document.querySelector(`.lang-switch a[href*="lang=${l}"]`).click(), l)]); await p.waitForFunction(() => window.BirdDB || typeof BirdDB !== 'undefined'); await p.waitForTimeout(500); }]),
+];
+async function run(n, browser, lang) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 900 } }); await c.clock.setFixedTime(new Date('2026-06-01T09:00:00Z'));
+  const p = await c.newPage(); let sent = [], errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const busy = new Set(); p.on('request', r => busy.add(r)); ['requestfinished', 'requestfailed'].forEach(k => p.on(k, r => busy.delete(r)));
+  p.on('request', r => r.method() === 'POST' && sent.push(r.postData())); await p.goto(`http://127.0.0.1:${n}/index.php?lang=${lang}`);
+  const out = []; for (const [name, go] of steps) { sent = []; errs = []; try { await Promise.race([go(p), new Promise((_, no) => setTimeout(no, 20000, new Error('20秒返らない')))]); for (let calm = 0, k = 0; calm < 3 && k < 100; k++) { await p.waitForTimeout(50); calm = busy.size ? 0 : calm + 1; } } catch (e) { errs.push('操作できない: ' + e.message.split('\n')[0]); }
+    out.push({ name, ...(await p.evaluate(SNAP)), sent: sent.map(s => { try { return JSON.parse(s); } catch { return s; } }).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1), errs }); }
+  await c.close(); return out;
+}
+const short = v => (JSON.stringify(v) ?? 'なし').slice(0, 110);
+const leaves = (a, b, at = '') => { if (JSON.stringify(a) === JSON.stringify(b)) return []; if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length)) return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(k => leaves(a[k], b[k], at + '.' + (Array.isArray(a) ? '[]' : k))); return [[at, a, b]]; };
+(async () => {
+  const t = Date.now(), browser = await openBrowser(INIT), lang = 'ja', [a, b] = await Promise.all(process.argv.slice(2, 4).map(r => run(r, browser, lang))); await browser.close();
+  const seen = new Map(); let errs = 0;
+  a.forEach((x, i) => { for (const [at, v, w] of leaves(x, b[i])) { const k = at.replace(/uuid-\d+/g, '#'); if (!seen.has(k)) seen.set(k, [0, x.name, v, w]); seen.get(k)[0]++; } errs += b[i].errs.filter(e => !x.errs.includes(e)).length; });
+  const stuck = b.flatMap(y => y.errs.filter(e => e.startsWith('操作できない')).map(e => `「${y.name}」${e}`));
+  [...seen].sort((x, y) => y[1][0] - x[1][0]).slice(0, 40).forEach(([k, [n, at, v, w]]) => console.log(`WARN page-before-after: ${k}: ${n} 手で違う。最初は「${at}」 ${short(v)} → ${short(w)}`));
+  const words = a.reduce((n, x) => n + Object.values(x.text).flat().length, 0), asks = a.reduce((n, x) => n + x.sent.length, 0), blind = a.length !== steps.length || words < 1000 || asks < 20;
+  if (blind) console.log(`NG   page-before-after: 画面をほとんど見ていない（文 ${words}・問い ${asks}）。直し方: 手（steps）を、いまの画面の部品の名前に合わせる`);
+  if (stuck.length) console.log(`NG   page-before-after: 直した版で、手が進まない: ${stuck.slice(0, 3).join(' / ')}。直し方: 直しが操作を壊したなら直す。部品や関数の名前を替えたなら、手（steps）も同じ変更で替える`);
+  if (errs) console.log(`NG   page-before-after: 直した版だけに出るページのエラー: ${[...new Set(b.flatMap((y, i) => y.errs.filter(e => !a[i].errs.includes(e)).map(e => `「${y.name}」で ${e}`)))].slice(0, 5).join(' / ')}。直し方: その手を直した版で行い、直しが消した名前・変えた引数を使っている所を直す`);
+  console.log(`${errs || blind || stuck.length ? 'NG  ' : 'OK  '} page-before-after: 手 ${a.length}・変わった欄 ${seen.size}・新しいエラー ${errs}（${((Date.now() - t) / 1000).toFixed(0)} 秒）`); process.exit(errs || blind || stuck.length ? 1 : 0);
+})();
+JS
+serve was "$work/was" "$work/php.log" || { echo "NG   page-before-after: サーバーが起動しない"; exit 1; }; serve now "$work/now" "$work/php.log" || { echo "NG   page-before-after: サーバーが起動しない"; exit 1; }
+node "$work/run.js" "$was_port" "$now_port"

@@ -44,6 +44,7 @@ genetics.php（正本）
 | PARENT_MODE | GeneticsCalculator::PARENT_MODE（親の入力元を書く欄の名前） |
 | PARENT_RECORD | GeneticsCalculator::PARENT_RECORD（登録から選んだ親の、番号・遺伝子型・羽色の欄の名前） |
 | PARENT_REGISTER | GeneticsCalculator::PARENT_REGISTER（配合の親を選んだ登録がデモか自分のものか、の欄の名前） |
+| PAIR_PHASE | GeneticsCalculator::PAIR_PHASE（登録から選んだ父母の、並べ方の組の重みを書く欄の名前。値は phases の答えの pair をそのまま入れる） |
 | FATHER_PHASE | PageData::fatherPhase()（父の相を選ぶ欄の名前・連鎖の組・座位・選び方。LINKAGE_GROUPS と PHASES から作る） |
 | INPUT_LOOK | GeneticsCalculator::INPUT_LOOK（羽色・濃さの入力の欄の名前） |
 | TOASTS | PageData::TOASTS（消える知らせの種類 → 読み上げの役） |
@@ -77,6 +78,7 @@ genetics.php（正本）
 | recordUnknownLoci | 記録の「不明」の座位の一覧の鍵 |
 | childPlace | 家系図の子の位置の名前の頭（うしろは並びの番号）。`GenoData.childPlace`・`childIndex` が引く |
 | fDigits | 近交係数の表示の桁（AgapornisLoci::F_DIGITS）。`GenoData.percentF` が引く |
+| fSpare | 近交係数を、切り捨てる前に余分に求める桁（AgapornisLoci::F_SPARE）。`GenoData.percentF` が引く |
 | briefChars | 知らせに出す、使わなかった値の長さ（字）。birds.js の `brief` が引く |
 | placeSex | 親の位置（血統欄の鍵 sire・dam と、配合計算の欄の頭 f・m）→ 性別。`GenoData.sexAt`・`sideOf` が引く |
 | sexMarks | 性別 → 記号（♂・♀）。性別の一覧でもある。`GenoData.sexes`・`isSexed`・`sexMark`・`otherSex` が引く |
@@ -160,8 +162,8 @@ JS にも他の PHP にも書かない。結果は infer.php（Api）に答え�
 | 規則表 | `.claude/rule-lint.tsv` の js-rate-fallback / js-health-numbers / js-no-genetic-calc / inject-* | JS の率・健康の上限の直書き、サーバーへ移した計算が JS に戻ること、注入の欠落 |
 | 一致検査 | `scripts/pedigree-check` | pedigree.js の確信度・見た目から確定する遺伝子型と PHP の推定（全色 × 性別 × 座位 × 濃さ欄） |
 | 独立検算 | `scripts/ref-check`（計算は Python。genetics.php の関数を使わない。`scripts/ref-dump.php` は入力を本番へ渡して結果を返すだけ） | 配偶子・交配（乱数 400 組）・相・成り立たない入力・家系推定（総当たり。ダークとバイオレットが紛れる見た目の個体がいる家系は、2座位を1組で数え上げる。子のいない家系図で対象のいない側の記録が矛盾する例と、性別不明の個体（オス・メスの家系図を半々で混ぜ、記録のアレルの数で性別を決める）の例を含む）・繁殖計画の再現（全目標）・座位ごとの遺伝様式（出典の本文から書いた表 `REF_MODES` と、本番が遺伝子型に当てた見た目の突き合わせ）・連鎖の相の推定（乱数 500 例。親と子の記録から、順序つきの染色体の組を数え上げる）・記録の種類（手入力・「不明」の一覧つきの登録データ・一覧なしの旧い登録データ）を混ぜた家系推定・相の確率を記録した親の交配（連鎖する組の中の不明の座位をホモで埋め、記録の確率を残りの座位の並べ方へまとめ直す例を含む）・記録の「不明」の座位を羽色から読む交配（約 70 色。参照は出典の様式の表から「同じ見た目で変異アレルが最も少ない遺伝子型」を作り、本番からは色キーだけを受け取る。INO が隠す座位（REF_HIDDEN_BY_INO）と、グリーン系で紛れるダーク・バイオレットの組（REF_LOOKALIKES、pp.554–555）は出典から書いた規則で、読み方と前提の申告を照合する）・見た目からの推定（GenotypeEstimator。段階ごとの合格の条件は README の検査の説明） |
-| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があり、捕まえたあとに誤りも検査の中身（php-test は試験の本文と共通の関数、ref-check は全体）も変わっていないことを確かめる。誤りを足した・中身や印や名指しや検査を変えたら、`--pending` が足りない分だけを当てて記録を書く。多ければ作業ブランチの CI で20台を走らせ、ログを `--take` で取り込む。記録は手で書かない） | genetics.php の写しに誤りを151種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
-| 直しの前後の比べ | `scripts/before-after`（genetics.php を変えたコミットの pre-commit。手でも走らせる。手順は `.claude/skills/fix/SKILL.md`） | 直す前の版と直した版に、同じ乱数の群れの問い（計画・組の評価・相・登録・取り込み・家系の照合と推定・配合）を解かせ、止まる・遅くなるなら不合格。答えの変わった欄を件数と例で出す。入力はコミットから決めた種で毎回変わる |
+| ミューテーションテスト | `scripts/mutation-test`（agent-check には入れていない。CI（.github/workflows/mutation.yml）が週1回、全量を 20 のジョブ（--shard 1/20〜20/20）に分けて並行に走らせる。誤りごとに別の写しで並行して走らせる（-j N、既定は CPU の数）。agent-check と pre-commit は `--targets` で、書き換える箇所がちょうど1つずつあることと、どの誤りにも、当てて名指しの検査が捕まえた記録 .claude/mutation-proof.tsv があり、捕まえたあとに誤りも検査の中身（php-test は試験の本文と共通の関数、ref-check は全体）も変わっていないことを確かめる。誤りを足した・中身や印や名指しや検査を変えたら、`--pending` が足りない分だけを当てて記録を書く。多ければ作業ブランチの CI で20台を走らせ、ログを `--take` で取り込む。記録は手で書かない） | genetics.php の写しに誤りを150種入れ、ref-check と php-test が検出するか。誤りが破る核契約の約束ごとに、名指しした検査が NG を出すか。検査ごとの効き目の表 .claude/mutation-claims.tsv（約束・検査・誤りの名前）の行ごとに、その誤りでその検査が実際に NG を出すか |
+| 直しの前後の比べ | 画面は `scripts/page-before-after`（2つの版に同じ操作をさせ、見える文・欄・保存・問い・エラーを比べる。手で走らせる）、`genetics.php` は `scripts/before-after`（genetics.php を変えたコミットの pre-commit。手でも走らせる。手順は `.claude/skills/fix/SKILL.md`） | 直す前の版と直した版に、同じ乱数の群れの問い（計画・組の評価・相・登録・取り込み・家系の照合と推定・配合）を解かせ、止まる・遅くなるなら不合格。答えの変わった欄を件数と例で出す。入力はコミットから決めた種で毎回変わる |
 | 一致検査 | `scripts/js-check` | birds.js の色キー（全色 × 性別）と定義に無い組み合わせの色名（ハプロタイプにだけ書いた記録と、座位の欄に書いた記録の名前が同じか）、genodata.js の引き方、組の評価（PairEvaluator: 近交係数は教科書の値と血縁行列、可否、健康の規則）、繁殖計画（BreedingPlan の確率・組の順・足りない座位を calculateOffspring と手持ちの記録に照合し、planner.js が画面の計画にしたものを見る）。検査の間 PHP を1つ動かし、infer.php と同じ計算を1件ずつ聞く |
 | ブラウザ検査 | `scripts/browser-test`（Playwright + Chromium。無い環境では SKIP、CI は BROWSER_TEST_REQUIRED=1 で必須） | debug_test.php の JS テスト（件数は README）、debug_test.php・index.php のページのエラー、index.php での確率・色名。編集の検査: 家系図・登録画面で開いて無変更で保存しても記録が変わらないこと（全色 × 雌雄・デモ）、子の検査の性別、推定対象、血統欄の写し、配布用サンプルとデモの親子の整合。画面の操作の検査: 性別の変更・子の追加の取り消し・エラーの表示・キーボード・父母の欄の並び・狭い画面での重なり・家系図の並びと全言語の表示・入力欄の名前・別のタブとの食い違い・読めない保存データ・計算の画面の入力の保持（核契約 C25） |
 | 画面の操作の乱数検査 | `scripts/ui-fuzz`（検証入口では種を固定。CI の `fresh-seeds.yml` が、新しい種でも回す） | サーバー: 交配計算・繁殖計画・推定・家系推定・CSV に壊れた値・配列・壊れた JSON を送り、PHP のエラー・警告が出ないこと。ブラウザ: デモの記録の一貫性、登録・編集・削除・計画・健康チェック・血統書・書き出し → 読み込みを乱数で並べ、ページのエラーと記録の不変条件。2つの窓の操作を混ぜ、1手ごとに、保存データの全部の欄を別の台帳と比べる |
@@ -195,7 +197,7 @@ JS にも他の PHP にも書かない。結果は infer.php（Api）に答え�
 | ALBS の Blue (True) | ALBS には Blue (True)（*blue*）の区分があるが、パーブルー座位のアレルは + / tq / aq だけで扱えない | 座位にアレルを足すか、扱わないと明記したまま残すか |
 
 解決済み（2026-12-27）: 記号の見方（tqaq・+W などの説明） → AgapornisLoci::notation が LOCI と ALLELE_NAMES から作り、page_data.php の renderNotation が配合結果・推定・家系推定の結果に出す。血統書の学術表記の記号と名前は GenotypeEstimator::pedigreeData の symbols。
-解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（親: 父の配偶子と組換え率・母の Z、子: 娘の Z・息子や常染色体の子の対）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のままなら確率は保存しない。使うたびに KinPhases が親子の記録から求め、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
+解決済み（2026-12-07）: 相の確率的な推定 → GeneticsCalculator::phasePosterior（家族の全員の並べ方を同時に数える。計算は jointTable の1つ。父母の組の重みは KinPhases::pair）。登録画面は推定を表示し、1つに決まれば選ぶ。「不明」のままなら確率は保存しない。使うたびに KinPhases が親子の記録から求め、交配計算（前提 phase_estimated）と繁殖計画が重みとして使う。家系推定の相（FamilyEstimatorV3::inferLinkagePhase）も同じ計算に置き換えた（以前は存在しない色名 lacewing などの文字列と割合のしきい値で当てていた）。
 解決済み（2026-12-07）: 計算結果からの個体登録 → 交配計算の結果の「見た目 × 性別」の組ごとに「個体として登録」（GeneticsCalculator::offspringRecordTemplate、offspring_records を頼んだときだけ作る）。組の子すべてで同じ座位は記録し、違う座位は「不明」。連鎖する組のハプロタイプが1つに決まれば相は確定。DB から選んだ親は父・母に入る。
 解決済み（2026-12-07）: 個体の記録の「不明」 → 記録に genotype.unknown_loci（欄の名前は AgapornisLoci::RECORD_UNKNOWN_LOCI）。登録画面の欄の既定は「不明」、不明があれば羽色（見た目）を記録し、記録した座位と照合する。家系推定は一覧の座位だけを羽色の観察へ回し、交配計算は羽色どおりに埋めて前提に出す（record_unknown_loci）。一覧の座位は値を持たない（2026-12-30。以前は仮の野生型も書いていて、「値がある」と「不明」の2通りに読めた。書く口は GeneticsCalculator::listUnknown だけ）。一覧の無い記録（手で書いたファイル）は、野生型の値を確かめた値と数えない（記録から分からない）。
 解決済み（2026-11-18）: planner.js のメンデル比の係数 → CROSS_TABLE。連鎖する組 → LINKED_CROSS_TABLE（相が不明なら並べ方の平均と幅）。

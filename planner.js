@@ -25,18 +25,18 @@ const BreedingPlanner = {
         // 目標の遺伝子（導入する個体・残す子が持つもの）
         const genes = listed((answer.wanted.length ? answer.wanted : answer.missing).map(w => this._geneLabel(w))) || keyToLabel(targetKey), need = uiText('plan_need_gene', { gene: genes });
         if (answer.error) { const said = this._errorText(answer); return { ...said, suggestion: this._and(said.suggestion, need), away, unsexed }; }
-        const pair = p => {
+        const pair = (p, i) => {
             const male = byNumber.get(p.male), female = byNumber.get(p.female), h = PairJudge.healthText(p.health);
             const unsure = PairJudge.unsureText(p);   // 「不明」の座位しだいで当てはまる注意
             return { male, female, percent: p.percent, probabilityRange: p.range, inbreedingCoef: p.f, kin: h.kin, kinUnsure: p.kinUnsure, canBreed: h.canBreed,
                 items: h.items, notes: unsure ? [unsure] : [],
-                recommendation: p.carries ? eachOf([this._carryText(male, female, p), ...this._basisText(p)]) : this._recommendation(p, h.canBreed) };
+                recommendation: p.carries ? eachOf([this._carryText(male, female, p, i + 1), ...this._basisText(p)]) : this._recommendation(p, h.canBreed) };
         };
         const targetName = keyToLabel(targetKey), pairings = answer.pairs.map(pair);
         const goal = uiText('bp_goal_produce', { name: targetName });
         const plan = {
             targetKey, targetName, candidates: answer.candidates, shown: answer.pairs.length, kinNotes: PairJudge.kinshipNotes(answer, ids => namesOf(ids.map(n => byNumber.get(n)))),
-            away, unsexed, detour: answer.onlyRelated ? 'plan_only_related' : answer.onlyBarred ? 'plan_only_barred' : null, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
+            away, unsexed, detour: answer.onlyRelated ? 'plan_only_related' : answer.onlyBarred ? 'bp_only_blocked' : null, familyMapData: null, generations: [], totalGenerations: answer.generations, advice: answer.advice, atLeast: answer.atLeast,
             analysis: { missing: answer.missing, canProduceInOneGen: answer.oneGeneration, combinationOnly: answer.combinationOnly }
         };
         if (answer.oneGeneration) {
@@ -49,13 +49,15 @@ const BreedingPlanner = {
             goals.filter(g => g.needsNewBlood).forEach(g => notices.push({ recommendation: MARKS.caution + ' ' + g.description + ' — ' + uiText('bp_need_new_bird') }));
             goals.filter(g => g.needsRecord).forEach(g => notices.push({ recommendation: MARKS.unsure + ' ' + g.description }));
             const mid = plan.generations.length + 1;   // いまの組の世代の番号（育成経路と同じに、最初の交配から数える）
-            plan.generations.push({ goal: eachOf(goals.map(g => g.description)), pairings, notices });
+            // いまの組から目標は出るが間に1世代をはさむときは、足りない遺伝子が無い。出した組に残すものを、目標にする
+            const aims = goals.length ? goals.map(g => g.description) : [...new Set(answer.pairs.map((p, i) => (p.carries.length ? uiText('bp_raise_carriers', { gene: this._geneOf(p.carries) }) : uiText('plan_any_chick', { n: i + 1 }))))];
+            plan.generations.push({ goal: eachOf(aims), pairings, notices });
             const offspring = uiText('bp_offspring_with_gene', { gene: label, gen: mid });
             // 最終の組は、雄・雌それぞれ、どの組の何を持つ子かを書く（シーグリーンの tq と aq は、別々の子に残す）
             const planned = sex => {
                 const from = answer.finalParents?.[sex];
                 if (from?.bird) return byNumber.get(from.bird);   // 子を、手持ちの個体に掛ける
-                const of = from && answer.pairs[from.pair - 1], gene = from ? from.carries.map(c => this._geneLabel(c)).join(GenoData.data().joins.mixed) : label;
+                const of = from && answer.pairs[from.pair - 1], gene = from ? this._geneOf(from.carries) : label;
                 return { name: `${from ? uiText(gene ? 'bp_chick_of_pair' : 'plan_any_chick', { n: from.pair, gene }) : offspring}`, sex, isPlanned: true, from: of && { male: byNumber.get(of.male), female: byNumber.get(of.female) } };
             };
             const last = answer.finalHealth && PairJudge.healthText(answer.finalHealth);
@@ -63,7 +65,7 @@ const BreedingPlanner = {
             const stop = answer.finalStop && this._and(uiText('plan_final_' + answer.finalStop, { f: GenoData.percentF(answer.finalF), gen: answer.generations }), answer.finalStop === 'related' ? need : uiText('plan_later_note', { gene: genes }));
             const allowed = !last || last.canBreed;
             // 残す子の遺伝子は、答えの finalParents が言う（導入が要って決まらないときだけ、足りない遺伝子を言う）
-            const kept = answer.finalParents ? [...new Set(GenoData.sexes().map(sex => answer.finalParents[sex]).filter(x => x.pair && x.carries.length).map(x => x.carries.map(c => this._geneLabel(c)).join(GenoData.data().joins.mixed)))] : [label];
+            const kept = answer.finalParents ? [...new Set(GenoData.sexes().map(sex => answer.finalParents[sex]).filter(x => x.pair && x.carries.length).map(x => this._geneOf(x.carries)))] : [label];
             plan.generations.push({
                 final: true, goal: answer.finalStop === 'later' ? eachOf(goals.map(g => g.description)) : goal, later: answer.finalStop === 'later',
                 note: stop || answer.finalParents ? '' : uiText('bp_final_breeding_note', { gene: label, gen: mid }), notices: [],   // 決まっている組は、札の名前がどの組の何を持つ子かを言う
@@ -108,9 +110,12 @@ const BreedingPlanner = {
     },
 
     /** 間の世代の組に添える文（子に残せる遺伝子） */
-    _carryText(male, female, p) {
-        return `${paired([male, female].map(sexTag))} → ${p.percent === null ? '' : withSign(p.percent) + ' ' + (p.sexPercent ? `(${eachOf(GenoData.sexes().map(s => `${GenoData.sexMark(s)} ${withSign(p.sexPercent[s])}`))}) ` : '')}${p.carries.map(c => this._geneLabel(c)).join(GenoData.data().joins.mixed)}`;
+    _carryText(male, female, p, n) {
+        return `${paired([male, female].map(sexTag))} → ${p.percent === null ? '' : withSign(p.percent) + ' ' + (p.sexPercent ? `(${eachOf(GenoData.sexes().map(s => `${GenoData.sexMark(s)} ${withSign(p.sexPercent[s])}`))}) ` : '')}${p.carries.length ? this._geneOf(p.carries) : uiText('plan_any_chick', { n })}`;
     },
+
+    /** 1羽の子に残すもの（keepOf の一覧）の名前 */
+    _geneOf(carries) { return carries.map(c => this._geneLabel(c)).join(GenoData.data().joins.mixed); },
 
     /** 繁殖を勧めない重さの、印と呼び名 */
     _banned() { const s = HealthGuardian.barredStyle(); return `${s.icon} ${s.label}`; },
@@ -146,7 +151,7 @@ const BreedingPlanner = {
                     description: uiText('bp_raise_carriers', { gene: label }) };
         });
         if (gap.combinationOnly) {
-            goals.push({ label: gap.wanted.map(t => this._geneLabel(t)).join(GenoData.data().joins.mixed),
+            goals.push({ label: this._geneOf(gap.wanted),
                 needsNewBlood: false, description: uiText('bp_combination_needed') });
         }
         return goals;
@@ -261,7 +266,7 @@ async function drawPlan(mine) {
             });
             html += `</ul>`;
         }
-        if (multiGenPlan.detour) html += `<p id="planOnlyRelated">${MARKS.caution} ${escapeHtml(uiText(multiGenPlan.detour))}</p>`;
+        if (multiGenPlan.detour) html += `<p id="planOnlyRelated">${MARKS.caution} ${escapeHtml(BreedingPlanner._and(uiText(multiGenPlan.detour), uiText('plan_detour')))}</p>`;
         if (analysis.combinationOnly) {
             html += `<p><strong>🔗 ${uiText('bp_combination_needed')}</strong></p>`;
         }

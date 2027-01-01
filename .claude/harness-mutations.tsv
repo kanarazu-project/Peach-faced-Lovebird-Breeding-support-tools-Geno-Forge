@@ -95,7 +95,7 @@ hm-pin-js-section	H19	bash scripts/js-check	scripts/js-check	for (const [target,
 hm-pin-pedigree-cases	H19	bash scripts/pedigree-check	scripts/pedigree-check	foreach (["none", "sf", "df", "unknown", ""] as $dk) {	foreach (["none", "sf"] as $dk) {	件数の固定 pedigree-check\.total
 hm-pin-lint-allow	H19	bash scripts/rule-lint	app.js	function checkPairingHealth() {	var _r = RECOMBINATION_RATES.x || .3; /* lint-allow:js-rate-fallback */ function checkPairingHealth() {	件数の固定 rule-lint\.lint-allow
 hm-pin-ref-cases	H19	bash scripts/ref-check --quick	scripts/ref-check	for i in range(70 if not quick else 20):	for i in range(7 if not quick else 2):	件数の固定 ref-check\.total
-hm-ledger-norule-rule	H16	bash scripts/rule-ledger	docs/ssot.md	| 箇所 | 中身 | 見立て |	| 箇所 | 中身（必ず全量を走らせよ） | 見立て |	「規則なし」と宣言しているが、規則らしい文がある
+hm-ledger-norule-rule	H16	bash scripts/rule-ledger	docs/ssot.md	| 箇所 | 中身 | 見立て |	| 箇所 | 中身（版の番号は手で書き換えないこと） | 見立て |	いまは「規則なし」と宣言している
 hm-auto-unwired	H20	bash scripts/rule-lint	scripts/agent-check	run scripts/auto-mutation --list	# run scripts/auto-mutation --list	\[agent-wired-auto-mutation\]
 hm-auto-ci-no-schedule	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	  schedule:\n	  zz:\n	\[ci-auto-mutation-weekly\]
 hm-auto-ci-no-all	H20	bash scripts/rule-lint	.github/workflows/auto-mutation.yml	bash scripts/auto-mutation --all -j 4	bash scripts/auto-mutation --sample 1 -j 4	\[ci-auto-mutation-all\]
@@ -180,12 +180,12 @@ hm-ui-parent-sex	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (
 hm-ui-broken-store	C25	bash scripts/browser-test --flow '読めない'	birds.js	if (raw) this._keepBroken(this.STORAGE_KEY, raw);		読めない保存データを
 hm-ui-csv-date	C25	bash scripts/browser-test --flow '読めない'	birds.js	else if (b > 12) [mo, d] = [a, b];	else [mo, d] = [a, b];	生年月日の読み方
 hm-ui-import-diff	C25	bash scripts/browser-test --flow '読めない'	app.js	    for (let ask = result; ask.changed;) {	    for (let ask = {}; ask.changed;) {	Timeout
-hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	...birds], kin, joined, settings: {	], kin, joined, settings: {	デモに足した個体が消える
+hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	...birds], kin, joined, reworded, settings: {	], kin, joined, reworded, settings: {	デモに足した個体が消える
 hm-ui-work-tabs	C25	bash scripts/browser-test --flow 'デモに'	family.js	if ((mine.wrote === now && !this._onlyHere(mode)) || (mine	if ((mine	作業を消す|別の家系図に移す
 hm-ui-stale-result	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (result) calcResult.check();	if (false) calcResult.check();	前の結果だと分からない
 hm-ui-form-kept	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (ran !== key && Array.isArray(drafts[key])) {	if (false) {	入力が消える
 hm-ui-dark-conflict	C25	bash scripts/browser-test --flow '計算の画面'	genetics.php	if ($def === null || self::darknessFits($phenotype)) return [];	return [];	黙って捨てる
-hm-ui-lang-carry	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (!(e.ctrlKey || e.metaKey || e.shiftKey)) carryOnLeave();	;	言語を替えると
+hm-ui-lang-carry	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (!(e.ctrlKey || e.metaKey || e.shiftKey)) { carryOnLeave();	if (!(e.ctrlKey || e.metaKey || e.shiftKey)) {	言語を替えると
 hm-ui-css-names	C25	bash scripts/browser-test --flow 'キーボード'	style.css	    --accent-cyan: var(--cyan-glow);		定義の無い色の名前
 hm-ui-focus-lost	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	    if (el) restoreFocus(el, key);	    el;	フォーカスが落ちる
 hm-redraw-focus	C25	bash scripts/browser-test --flow 'キーボード'	genodata.js	    if (at) restoreFocus(document.querySelector(at) || document.getElementById(spare));	    at;	描き直すと、フォーカスが落ちる
@@ -193,7 +193,7 @@ hm-ui-card-buttons	C25	bash scripts/browser-test --flow 'キーボード'	style.
 hm-ui-empty-guide	C25	bash scripts/browser-test --flow '登録が無い'	birds.js	${more}${button}`);	${more}`);	登録へ進めない
 hm-ui-path-locus	C25	bash scripts/browser-test --flow '育成経路 ja'	genetics.php	                    'title_params' => ['gene' => $this->geneOf($gene)],\n                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_prev_gen_carrier',	                    'pairings' => [\n                        [\n                            'male_text_key' => 'pf_prev_gen_carrier',	gene
 hm-ui-old-lang-name	C25	bash scripts/browser-test --flow '絞り込み'	birds.js	return BirdDB.phenotypeLabel(bird) || NONE.unknown;	return bird.phenotype || NONE.unknown;	前の言語の羽色名が残る
-hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	PARENT_SIDES.some(parentMoved));	BirdDB._revisions.user > 0);	残りの子を登録できない
+hm-ui-second-chick	C25	bash scripts/browser-test --flow '登録した個体'	app.js	(PARENT_SIDES.some(parentMoved) || pairMoved()));	BirdDB._revisions.user > 0);	残りの子を登録できない
 hm-ui-no-storage	C25	bash scripts/browser-test --flow '保存できない'	birds.js	(this._canStore() ? '' : 'storage_blocked')	''	登録しても残らないことを知らせない
 hm-ui-no-storage-loop	C25	bash scripts/browser-test --flow '保存できない'	birds.js	if (this.load()) return this.addBird(bird);	return this.addBird(bird);	保存できない
 hm-ui-csv-languages	C25	bash scripts/browser-test --flow '別の言語'	page_data.php	$words['columns'] += [$dict[$key] => $field];	$dict === $GLOBALS['translations'][$GLOBALS['lang']] and $words['columns'] += [$dict[$key] => $field];	別の言語の画面で読めない
@@ -233,7 +233,7 @@ hm-ui-wait-open	C25	bash scripts/browser-test --flow '待つ間に触れない'	
 hm-ui-csv-other-mode	C25	bash scripts/browser-test --flow '待つ間に触れない'	birds.js	return key === this.STORAGE_KEY ? { answer }	return true ? { answer }	別の登録に入る
 hm-ui-edit-gone-open	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	if (!bird) { birdGone(); return; }   // 待つ間に	if (!bird) break;   // 待つ間に	消された個体の、編集画面が開く
 hm-ui-save-typing	C25	bash scripts/browser-test --flow '待つ間に触れない'	genodata.js	fields.forEach(el => { el.disabled = true; });		保存を待つ間に書き足せる
-hm-ui-save-while-asking	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	    await confirmAnswered();\n		破棄するかを聞いている間に保存する
+hm-ui-save-while-asking	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	await confirmAnswered(); return answer; }, asked	return answer; }, asked	破棄するかを聞いている間に保存する
 hm-ui-health-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	current = () => shownHealth === mine && mine.stamp ===	current = () => mine.stamp ===	先に聞いた健康評価の失敗
 hm-ui-infer-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (this._inference !== mine) return;	this._inference = mine;	先に聞いた推論の失敗
 hm-ui-chick-shifted	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	opened !== this._input || this._birdAt(position) !== bird	opened !== this._input	隣の子の位置で
@@ -299,7 +299,7 @@ hm-dict-twice	C25	bash scripts/doc-check	lang_pathfinder.php	'en' => [	'en' => [
 hm-readme-table	C25	bash scripts/doc-check	readme.php	array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild])	array_slice(array_diff(AgapornisLoci::canonicalGenotypes($l)[$sex], [$wild]), 0, 4)	遺伝子型の表に無い
 hm-read-partial	C16	bash scripts/php-test	genetics.php	            if ($half) $this->markUnknown($half);		食い違う・オスなのに1本しか無い座位も不明
 hm-phase-open	C16	bash scripts/php-test	genetics.php	'phaseOpen' => GeneticsCalculator::cisTransOpen(	'phaseOpen' => ($this->genotype['phase_known'] ?? null) !== false ? [] : GeneticsCalculator::cisTransOpen(	相の決まっていない組
-hm-phase-look	C6	bash scripts/php-test	genetics.php	$this->calc['equal']->readOwn($rec);	$this->calc['equal']->readOwn(['phenotype' => []] + $rec);	read the same open groups from the same record
+hm-phase-look	C6	bash scripts/php-test	genetics.php	null : $this->calc->readOwn($rec);	null : $this->calc->readOwn(['phenotype' => []] + $rec);	read the same open groups from the same record
 hm-look-unseen	C3	bash scripts/php-test	genetics.php	|| !self::confirmedUnseen($genotype)) return $look;	|| true) return $look;	unknown loci were confirmed as not showing
 hm-phase-field	C16	bash scripts/browser-test --flow 配合結果の相	app.js	if (genotype) open = phases[FATHER_PHASE.group] === false;	if (genotype) open = bird.genotype.phase_known === false;	配合結果の相
 hm-kinship-fresh	C25	bash scripts/browser-test --flow 配合結果の相	app.js	        showCalcKinship();   // 血縁は	        // 血縁は	祖先を直しても、結果に出ている血縁の知らせが
@@ -347,7 +347,7 @@ hm-scope-glob	H23	bash scripts/rule-lint	scripts/ref-check	PY\n	zz = glob.glob(o
 hm-ui-window-mode	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	try { Disk.write('session', this._MODE_KEY, this._currentMode); } catch (e) { /* 控えられなくても使える */ }		この窓のモードも替わる
 hm-ui-import-asked	C23	bash scripts/browser-test --flow '窓ごとの'	birds.js	differ.filter(id => id in agreed && agreed[id] === version(id))	differ.filter(id => id in agreed)	聞いたあとに直された個体か
 hm-ui-import-loop	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (bird[side] && this._leads(ix, bird[side], bird.id)) {	if (bird[side] === bird.id) {	輪になる血統か
-hm-ui-csv-repeat	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (!row.id && met(	if (false && met(	同じ CSV の2回目で
+hm-ui-csv-repeat	C23	bash scripts/browser-test --flow '取り込みの、輪'	birds.js	if (met.has(row)	if (false && met.has(row)	同じ CSV の2回目で
 hm-ui-same-bird	C9	bash scripts/browser-test --flow '家系図の同じ'	family.js	...(same.has(position) ? { individual: same.get(position) } : {})		同じ個体だと分かる番号を付けない
 hm-ui-server-failed	C25	bash scripts/browser-test --flow '家系図の同じ'	genodata.js	e?.unreachable ? 'server_unreachable' : e?.refused ? 'server_refused' : 'calc_failed'	'server_unreachable'	サーバーの失敗を「つながらない」と言う
 hm-ui-plan-more	C17	bash scripts/browser-test --flow '計画の候補'	planner.js	if (multiGenPlan.candidates > multiGenPlan.shown)	if (false)	候補の総数か
@@ -406,7 +406,7 @@ hm-charset	C25	bash scripts/browser-test --flow '悪意のある記録'	index.ph
 hm-functions-off	C25	bash scripts/browser-test --flow '悪意のある記録'	version.php	if (function_exists('ini_set')) ini_set	ini_set	途中で止まる
 hm-page-weight	C25	bash scripts/browser-test --flow '保存できない'	genetics.php	if ($all !== null) return $all;\n        $all = [];\n        foreach (self::definedColours()	$all = [];\n        foreach (self::definedColours()	画面を作る計算が重い
 hm-map-gone-kin	C18	bash scripts/browser-test --flow '家系図に置いた祖父母'	birds.js	this.getBird(now) || this.leftBirds().find(b => b.id === now) || null	this.getBird(now)	全兄妹の血縁が消える
-hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	only = attempt({ sire: entered.sire, dam: entered.dam }, {});	only = attempt({ sire: entered.sire, dam: entered.dam }, shown);	計算は古い血統を使う
+hm-same-parent-back	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	only = this._attempt(id, { sire: entered.sire, dam: entered.dam }, {}, force);	only = this._attempt(id, { sire: entered.sire, dam: entered.dam }, shown, force);	計算は古い血統を使う
 hm-same-import-blank	C23	bash scripts/browser-test --flow '同じ鳥かを決める'	birds.js	if (!said && real && (mine || seen))	if (!said && real && (mine || seen || over))	祖先の空いたファイルで置き換えると
 hm-import-reads	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; }))	birds.flatMap(b => { const now = BirdDB.getBird(b.id); return now ? triosOf(now) : []; })	読み込む羽数で増える
 hm-import-reads-first	C25	bash scripts/browser-test --flow '読み込んだ個体の確認'	app.js	BirdDB.withSnapshot(() => ids.map(id => BirdDB.getBird(id)).filter(Boolean))	ids.map(id => BirdDB.getBird(id)).filter(Boolean)	読み込む羽数で増える
@@ -440,7 +440,7 @@ hm-csv-notes	C10	bash scripts/browser-test --flow '見た目で区別できな�
 hm-low-risk	C7	bash scripts/browser-test --flow '計画の候補の数・不明'	app.js	if (!items.length && !unsure) html	if (!items.length) html	リスクが低いと言う
 hm-ino-cinnamon	C7	bash scripts/browser-test --flow '健康評価・推定・全件'	index.php	if ($l['standing'] === 'faint'):	if (false):	INO のシナモンの見分けにくさ
 hm-phase-kin-chicks	C6	bash scripts/browser-test --flow '相は、いまの'	birds.js	join(r.id, p); join(p, r.id);	join(r.id, p);	相の答えが変わらない
-hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	if (chosen.some(side => !BirdDB.phases(calcParent(side)).genotype) || (typed && !BirdDB.knownView(typed))) {	if (false) {	選んですぐ押した計算に使われない|相を聞けないのに
+hm-phase-wait	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	if (chosen.some(side => !BirdDB.phases(calcParent(side)).genotype) || pairOf(both) === null || (typed && !BirdDB.knownView(typed))) {	if (false) {	選んですぐ押した計算に使われない|相を聞けないのに
 hm-phase-ask-failed	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	form.requestSubmit(); }, e => { if (current()) showToast(askFailure(e), 'error'); });	form.requestSubmit(); }, () => {});	相を聞けないのに
 hm-phase-stale	C6	bash scripts/browser-test --flow '相は、いまの'	app.js	v !== null && v !== (PAGE_QUERY	v !== null && k !== 'db_genotype' && v !== (PAGE_QUERY	前の結果に古い印が付かない
 hm-kin-young-record	C18	bash scripts/browser-test --flow '血縁の記録の抜けと、きょうだいの矛盾'	birds.js	                if (!child) return;\n	                if (!child || (below && ix.isBird(child.id))) return;\n	孫の記録だけが知る父母
@@ -558,10 +558,10 @@ hm-structure-reason	C13	bash scripts/ssot-structure	.claude/ssot-structure.tsv	s
 hm-structure-unwired	C13	bash scripts/rule-lint	.githooks/pre-commit	inside scripts/ssot-structure 2>&1)" || {	true)" || {	\[precommit-ssot-structure\]
 hm-autofill-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	const toBirdData = (id, place) => { const bird = this.recordOf(id);	const toBirdData = (id, place) => { const bird = this.getBird(id);	自動配置で、登録から消した親
 hm-map-reopen-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	family.js	const record = BirdDB.recordOf(b.dbId);	const record = BirdDB.getBird(b.dbId);	消した親の中身が空になる
-hm-written-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	...(record.written ? {} : { dbId	...(false ? {} : { dbId	手で書いた祖先を、登録から消えた
+hm-written-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	...(record.written ? { knows	...(false ? { knows	手で書いた祖先を、登録から消えた
 hm-one-parent	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	family.js	(at(s) || at(d))	(at(s) && at(d))	片親だけで成り立たない
 hm-wait-short	C25	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	genodata.js	(CALC_SECONDS + 10) * 1000	20000	秒で諦める
-hm-demo-number	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	settings: now?.settings || {}, joined: now?.joined });	settings: {}, joined: now?.joined });	デモの個体の番号
+hm-demo-number	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	settings: now?.settings || {}, joined: now?.joined,	settings: {}, joined: now?.joined,	デモの個体の番号
 hm-structure-style	C13	bash scripts/ssot-structure	style.css	.modal:not(.active) {	.modal:not(.active) { display: none; }\n.modal:not(.active) {	\[style\] \.modal
 hm-structure-style-page	C13	bash scripts/ssot-structure	index.php	    <link rel="stylesheet" href="style.css	    <style>.x{}</style>\n    <link rel="stylesheet" href="style.css	\[style\] index\.php
 hm-structure-late-let	C13	bash scripts/ssot-structure	planner.js	const BreedingPlanner = {	const plantedA = 1; let plantedB = 2;\nconst BreedingPlanner = {	\[state\]
@@ -729,6 +729,11 @@ hm-shift-two-sexed	C13	bash scripts/ssot-shift	genetics.php	[self::class, 'isSex
 hm-ui-fuzz-shared-junk	H14	bash scripts/ui-fuzz	scripts/ui-fuzz	copy.deepcopy(rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind]))	rng.choice(VALUES['table'] if isinstance(kind, dict) else VALUES[kind])	手持ちの値（JUNK・VALUES）まで変わる
 hm-ba-stop	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/private function openOf(string $k): array { /&if (count($this->birds) > 3) throw new LogicException("zz"); /' genetics.php; bash scripts/before-after | grep -q '直した版が .* 件で止まる.*zz'	scripts/before-after	    if 'stopped' in b: stops	    if 'stopped' in b and 'stopped' in a: stops	-
 hm-ba-slow	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/private function openOf(string $k): array { /&for ($zz = 0; $zz < 3000000; $zz++) {} /' genetics.php; bash scripts/before-after | grep -q 'NG .*遅くなった'	scripts/before-after	b <= a * SLOWER	b <= a * 99	-
-hm-ba-changed	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/private function openOf(string $k): array { /&return []; /' genetics.php; bash scripts/before-after | grep -q 'WARN before-after: \[phases\] .* 件の答えが変わった'	scripts/before-after	    elif a != b: moved	    elif a is None: moved	-
+hm-ba-changed	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/private function openOf(string $k): array { /&return []; /' genetics.php; bash scripts/before-after | grep -q 'WARN before-after: \[phases\] .* 件の答えが変わった'	scripts/before-after	    elif text(a) != text(b): moved	    elif a is None: moved	-
 hm-ba-refused	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i "s/\$do, \['view', 'import', 'colour'\], true/\$do, ['zz'], true/" genetics.php; bash scripts/before-after | grep -q '\[records\] 問いの半分以上'	scripts/before-after	if len(no) * 2 > len(mine)	if len(no) > len(mine)	-
 hm-ba-unwired	H24	bash scripts/rule-lint	.githooks/pre-commit	inside scripts/before-after 2>&1)" || {	true)" || {	\[precommit-before-after\]
+hm-ba-type	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/=> $level !== AgapornisLoci::barred(),/=> (int)($level !== AgapornisLoci::barred()),/' genetics.php; bash scripts/before-after | grep -q 'WARN before-after: \[pair\] .* 件の答えが変わった'	scripts/before-after	def text(v): return json.dumps(v, ensure_ascii=False)	def text(v): return v if not isinstance(v, str) else json.dumps(v)	-
+hm-ba-kinds	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; echo '// zz' >> genetics.php; bash scripts/before-after	scripts/before-after	        ['action' => 'genotype', 'bird'	        false ? [] : ['action' => 'look', 'sex' => 'male', 'colour' => 'green', 'darkness' => 'none'], ['action' => 'zz', 'bird'	1度も問わない種類か欄: genotype
+hm-ba-old-stop	H24	sed -i 's/private function openOf(string $k): array { /&if (count($this->birds) > 3) throw new LogicException("zz"); /' genetics.php; git add -A; git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; echo '// zz' >> genetics.php; bash scripts/before-after | grep -q 'OK .*before-after'	scripts/before-after	for i, t in rows if not t], [i for	for i, t in rows], [i for	-
+hm-pba-stuck	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/^function runPlanner(/function zzPlanner(/' planner.js; bash scripts/page-before-after | grep -q 'NG .*手が進まない'	scripts/page-before-after	const stuck = b.flatMap(	const stuck = [].flatMap(	-
+hm-twice-named	C13	bash scripts/ssot-doors	family.js	_asRecorded(b, to) {	_written(b, to) {	1つの物の中に _written が2度書いてある

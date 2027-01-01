@@ -941,7 +941,7 @@ footer {
     transition: all 0.2s ease;
 }
 
-.bird-card:hover { background: var(--bg-elevated); border-color: var(--accent-cyan); transform: translateY(-3px); box-shadow: 0 8px 24px var(--border-subtle); }
+.bird-card:not(.readonly):hover { background: var(--bg-elevated); border-color: var(--accent-cyan); transform: translateY(-3px); box-shadow: 0 8px 24px var(--border-subtle); }
 
 .bird-card.filled {
     border-style: solid;
@@ -1138,12 +1138,6 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
     cursor: default;
 }
 
-.bird-card.readonly:hover,
-.child-card.readonly:hover {
-    transform: none;
-    box-shadow: none;
-}
-
 /* ========================================
    CHILD CARD
    ======================================== */
@@ -1160,7 +1154,7 @@ button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-s
     flex-direction: column;
 }
 
-.child-card:hover {
+.child-card:not(.readonly):hover {
     border-color: var(--accent-cyan);
     transform: scale(1.05);
 }

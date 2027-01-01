@@ -31,9 +31,14 @@ src = open('genetics.php', encoding='utf-8').read(); lines = src.split('\n')
 OPS = [(r' === ', ' !== '), (r' !== ', ' === '), (r' && ', ' || '), (r' \|\| ', ' && '), (r' < ', ' <= '), (r' <= ', ' < '), (r' > ', ' >= '), (r' >= ', ' > '),
        (r' \+ ', ' - '), (r' - ', ' + '), (r' \* ', ' / '), (r' / 2\b', ' / 3'), (r'\b0\.5\b', '0.25'), (r'return true;', 'return false;'), (r'return false;', 'return true;'),
        (r'\bcontinue;', 'break;'), (r'\+= ', '-= ')]
+# データの表（const の中）の行。行の形（=> [ や '鍵' =>）では見分けない: 計算の行にも同じ形があり、約100個の誤りを黙って飛ばしていた
+data, inside = set(), False
+for i, l in enumerate(lines):
+    inside = inside or bool(re.match(r'\s*(?:(?:public|private|protected) )?const \w+ =', l))
+    if inside: data.add(i); inside = not l.split(' // ')[0].rstrip().endswith(';')
 def in_code(i):
     l = lines[i].strip()
-    return bool(l) and not l.startswith(('//', '*', '/*', '#')) and '=> [' not in l and not re.match(r"^'[^']*' =>", l)
+    return bool(l) and i not in data and not l.startswith(('//', '*', '/*', '#'))
 def where(i):
     cls = fn = '?'
     for j in range(i, -1, -1):

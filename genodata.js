@@ -163,7 +163,8 @@ const GenoData = {
     /** 近交係数（0〜1）の、% での書き方。どの画面もこれを使う。値の無い組を 0% と書かない（出さないと決めるのは呼ぶ側） */
     percentF(f) {
         if (typeof f !== 'number') throw new Error('no inbreeding coefficient');
-        return (100 * f).toFixed(this.data().fDigits);
+        const { fDigits, fSpare } = this.data();
+        return (100 * f).toFixed(fDigits + fSpare).slice(0, -fSpare);   // 丸めず切り捨てる: 境目に届かない値を、境目と同じ数に書かない
     },
 };
 
@@ -256,6 +257,14 @@ async function whileAsking(job) {
     }
     try { return await job; }
     finally { if (!--waitingJobs) { document.getElementById('askingCover')?.remove(); document.removeEventListener('keydown', holdKeys, true); } }
+}
+
+/** ページが替わるのを待つ間（計算を送った・言語を替えた）も触れないようにする: このあとに書いた入力は、確認も無しに消える。Esc でやめる。ブラウザの「このページを離れますか」で残ったときと、「戻る」で復元されたときは解く */
+function holdUntilLeft() {
+    whileAsking(new Promise(done => {
+        const events = { keydown: e => { if (e.key === 'Escape') { stop(); done(); } }, beforeunload: e => { if (e.defaultPrevented) setTimeout(done); }, pageshow: () => done() };
+        Object.entries(events).forEach(([type, fn]) => window.addEventListener(type, fn, { capture: type === 'keydown', once: type !== 'keydown' }));
+    }));
 }
 
 // ── 画面の共通の道具 ── どのファイルからも使うので、いちばん下の段に置く（app.js に置くと、下の段が上の段を呼ぶ輪になる）
@@ -616,7 +625,7 @@ function localClock(d) { return `${String(d.getHours()).padStart(2, '0')}:${Stri
 function localTime(d) { return `${localDate(d)} ${localClock(d)}`; }
 function fileStamp() { const now = new Date(); return `${localDate(now)}_${localClock(now).replace(':', '')}`; }
 
-/** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある */
+/** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある。'submit' は、画面を移ってもやめる（showTab が新しくする） */
 const newestAsked = {};
 function newest(kind) {
     const mine = newestAsked[kind] = {};
