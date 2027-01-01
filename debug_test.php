@@ -7515,6 +7515,11 @@ if ($runTests) {
             '関係の無い組を足しても、割合の高い組が先頭: ' . json_encode($ids($big)) => ($ids($big)[0] ?? '') === 'm22×f22',
             '掛けると禁止になる個体を、迎える1羽の相手にしない: ' . json_encode([$near['mate'], $none['mate'], $none['generations']]) => [$near['mate'], $none['mate'], $none['generations']] === ['z', null, 2],
             '遺伝子の分かっている個体を、先に名指す' => $sure['mate'] === 'z',
+            // 雄 m（DD +op）× 雌 f1 の子を、f1 の半きょうだいの雌 f2 に掛ける計画（近交係数 6.25%）
+            '残した子を手持ちの個体に掛ける最後の組も、血縁があれば知らせる' => (function () use ($b) {
+                $p = (new BreedingPlan([$b('m', 'male', ['dark' => 'DD', 'opaline' => '+op'], [], 0, ['sire' => 'pm', 'dam' => 'qm']), $b('f1', 'female', [], [], 0, ['sire' => 'pa', 'dam' => 'qa']), $b('f2', 'female', [], [], 0, ['sire' => 'pa', 'dam' => 'qb'])], 'opaline_green'))->make();
+                return isset($p['finalParents']['female']['bird']) && $p['finalF'] > 0 && $p['relatedness'] === 'related';
+            })(),
             '目標の出る性別の子の相手が必ず持つ系統で、上限を超える個体は、導入の相手に名指さない ' . json_encode([$sons(2), $sons(0)]) => [$sons(2), $sons(0)] === ['z', 'a'],
             'INO の色の子では、ダークが見えないと言う: ' . json_encode($veil['finalParents']) => array_column(array_merge(...array_values(array_map(fn($x) => $x['carries'], $veil['finalParents'] ?? []))), 'lookalike', 'locus') === ['dark' => true],
             '次の世代で目標の出ない組を数えない: ' . $four['candidates'] => $four['candidates'] === 2,

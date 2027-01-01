@@ -1,8 +1,3 @@
-base	532d12902dd56783d5ca3cb01af9153d8ded52bc
-why	導入の相手を選ぶとき、目標の出る相手が必ず持つ系統（INO など）を、目標の出ない性別の子の分まで混ぜて数え、「必ず持つ」を見落とした。続けがけの上限を超える組にしかならない個体を、導入の相手に名指した。目標の出る性別の子の分だけで数える
-calc	plan	answer.mate	上限を超える組にしかならない個体を名指さない
-calc	plan	answer.candidates	名指す個体が無くなった問いは、手持ちの組の計画に替わる（1 件。名指していた雄は、目標の出る雌（パリッド）との組が、続けがけの上限で禁止）
-calc	plan	answer.pairs*	同じ（手持ちの組を出す）
-calc	plan	answer.generations	同じ（1 → 2）
-calc	plan	answer.advice	同じ（系統の上限の助言が付く）
-calc	plan	answer.clashing*	同じ（出す組の個体の、記録の食い違い）
+base	9dfe732a4960ee7f77b8cc731bc5d16d6d4213fa
+why	2世代の計画の最後の組が「残した子 × 手持ちの個体」のとき、2羽に血縁があっても relatedness を言わず、画面に「最終世代は血縁のある個体どうし」の知らせが出なかった（2組の子どうしの計画では出していた）
+calc	plan	answer.relatedness	子×手持ちの最後の組に血縁があれば related と言う

@@ -580,12 +580,12 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       const hand = /^n\d+$/.test(final.female.name), used = hand ? [at(mid[0])] : [at(mid[0]), at(mid[1])];
       const mine = used.every(Boolean) ? grade(final.inbreedingCoef, hand ? 0.5 : 0.25, ...used) : null, best = top[1];
       if (hand) handed++;
-      check(mine && !less(top, mine) && !less(mine, top) && (!hand || !note), `計画 ${round}: ${mid[0].male.name} × ${mid[0].female.name}${hand ? ' の子 × ' + final.female.name : '・' + mid[1].male.name + ' × ' + mid[1].female.name}、良さ ${JSON.stringify(mine)}（全部の道の先頭 ${JSON.stringify(top)}）`);
-      if (hand) continue;
+      check(mine && !less(top, mine) && !less(mine, top), `計画 ${round}: ${mid[0].male.name} × ${mid[0].female.name}${hand ? ' の子 × ' + final.female.name : '・' + mid[1].male.name + ' × ' + mid[1].female.name}、良さ ${JSON.stringify(mine)}（全部の道の先頭 ${JSON.stringify(top)}）`);
+      // 血縁の知らせは、最後の組に血縁があれば必ず出る: 2組の子どうしでも、残した子 × 手持ちの個体でも（半きょうだいと言うのは、2組の子どうしで片親が同じときだけ）
       const [first, second] = used;
-      const n2 = (first.m === second.m) + (first.f === second.f);
+      const n2 = hand ? 0 : (first.m === second.m) + (first.f === second.f);
       check(best > 0 ? !!note && note.recommendation.includes(`F=${vm.runInContext('GenoData', ctx).percentF(best)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1 && best === 1 / 8) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
-      check(mid.length === Math.min(3, open.length), `計画の組の数 ${round}: ${mid.length}`);
+      if (!hand) check(mid.length === Math.min(3, open.length), `計画の組の数 ${round}: ${mid.length}`);
       if (note) warned++;
     }
     // 組が1つだけなら、その組の子どうし（全兄弟）。片方を外から導入する計画では、相手が決まらないので近交係数を出さない
