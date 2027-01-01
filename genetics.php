@@ -7969,9 +7969,9 @@ final class BreedingPlan
 
     /** 間の世代の組を比べるとき、子どうしから目標が出るかを確かめる回数の上限（大きな群れで計算を止めないため。越えたら、残りは出ないものとして並べる） */
     private const REACH_CHECKS = 1000000;
-    /** 1番目の組の候補（並びが同じ組）を試す数 */
+    /** 間の世代の組のうち、目標に着く並びの先頭として取っておく数（出す組 MIDDLE_PAIRS と、1番目の組の候補に必ず入れる組） */
     private const FIRST_TRIES = 6;
-    /** 最後の組が近親か禁止になるときに、1番目の組の候補を試し直す数 */
+    /** 1番目の組の候補として試す、並びの先の組の数（いつも試す。大きな群れで計算を止めないための上限） */
     private const WIDE_TRIES = 100;
     /** 同じ良さの最後の組から、目標の出る割合の高いものを選ぶときに、割合を数える組の上限（大きな群れで計算を止めないため） */
     private const LAST_TRIES = 400;
@@ -8237,8 +8237,8 @@ final class BreedingPlan
     }
 
     /**
-     * 間の世代の組: 子どうしを掛ければ目標が出る組を先に、要る遺伝子を持つ子が出やすい順に選ぶ。2組目は、1組目の子と掛けて目標が出て、
-     * 最終の組が健康の規則で禁止にならず、血縁が最も薄いもの。どの2組でも次の世代では出ないとき（3世代以上かかる）は、要る遺伝子を多くそろえる組。
+     * 間の世代の組: 子どうしを掛ければ目標が出る組を先に、要る遺伝子を持つ子が出やすい順に並べる。その先の WIDE_TRIES 組を1組目として試し、
+     * 1組目と2組目は、最後の組が lastGrade() の並び（計画の中の組で最も重い注意 → 最後の組の近交係数 → 目標の出る割合）で最もよいもの。どの2組でも次の世代では出ないとき（3世代以上かかる）は、要る遺伝子を多くそろえる組。
      * 以前は、最後に目標が出るかを見ずに並べていて、バイオレットアクアどうしの組（グリーンは決して出ない）を何世代でも勧めた
      */
     private function middlePairs(array $missing): array
@@ -8465,7 +8465,7 @@ final class BreedingPlan
             return $done(['chance' => $chance, 'weight' => isset($health) ? $heavy($health, $only) : null, 'finalParents' => $parents($only, $only, 1), 'pairs' => $show($rows, [$keep($only)]), 'finalF' => $f, 'siblingF' => [$f], 'finalHealth' => $final($only, $only, $f, true), 'finalStop' => $stop($only, $only, $f)]);
         }
         // 2組目: 1組目の子と掛けて目標が出る・健康の規則で禁止にならない・血縁が最も薄い子が生まれる組。同じなら、並びの先のもの。
-        // 並びが同じ1組目の候補ごとに探し、最もよい2組にする（登録の順で1組目を決めると、最終の近交係数が変わる）
+        // 渡された1組目の候補ごとに2組目を探し、候補ごとの最もよい2組を返す（登録の順で1組目を決めると、最終の近交係数が変わる）
         $bestOf = function (array $ties) use ($each, $typeOf, $good, $order, $ids, $final, $nearest, $heavy): array {
             $tieTypes = array_map($typeOf, $ties); $best = []; $done = count($ties);   // $done: ここから後ろの候補は、もう調べない
             foreach ($each() as $r) {
@@ -8489,9 +8489,11 @@ final class BreedingPlan
         $ends = fn(array $b) => $b['rank'][0] === 0 && $b['rank'][1] === 0 && !PairEvaluator::tooClose($b['rank'][3]);
         // 1組目は、並びの先の WIDE_TRIES 組のどれでもよい: 最後の組が、認められる・健康の注意が軽い・血縁が薄い順に、いちばん良い2組にする。
         // （以前は、並びが先頭と同じ1組目だけで探し、それで終われるなら、ほかの1組目を見なかった: 血縁のもっと薄い2組があっても、濃いほうを勧めた）
+        // 目標に着く並びの先頭の組（$ties）は、必ず候補に入れる: 並びの先の組がどれも着かない群れ（ダーク2因子どうしの組が 100 あるときのダークなしの目標）でも、1組目が決まる
         $more = [];
         foreach ($each() as $r) self::keepTop($more, $r, $order, self::WIDE_TRIES);
-        $wider = $bestOf($more);
+        $tried = array_map($ids, $more);
+        $wider = $bestOf(array_merge($more, array_values(array_filter($ties, fn($r) => !in_array($ids($r), $tried, true)))));   // 並びの順のまま（$more に無い $ties は、その後ろ）
         // どれでも終われないなら、並びが先頭と同じ1組目の中で、いちばん良いもの
         $best = $ends($found = $top($wider)) ? $found : $top(array_filter($wider, fn($b) => $order($b['first'], $rows[0]) === 0 && (!$good || isset($good[implode(',', $typeOf($b['first'])) . ';']))));
         if (!$needsNew && $ends($best)) $best = $richer($best, in_array($ids($best['first']), array_map($ids, $ties), true) ? $ties : [$best['first']], $each);
@@ -9435,7 +9437,7 @@ final class Api
         'missing[]' => ['locus', 'status', 'alleles', 'maybe'],   // 足りない座位。status は absent | needs_generation | unknown
         'wanted',           // 目標に、野生型でない遺伝子型が要る座位
         'mixed',            // 目標の羽色が、見た目ではほとんど見分けられない組み合わせなら、その座位
-        'candidates',       // 目標の子（間の世代では、要る遺伝子を持つ子）が出る組の数。出した組より多ければ、省いたことを言う
+        'candidates',       // 目標の子（間の世代では、要る遺伝子を持つ子。要る変異を受け持たない組も使う計画では、認められる組の全部）が出る組の数。出した組より多ければ、省いたことを言う
         // 組（1世代で出るなら最終世代、出ないなら間の世代）。male・female は個体の番号、percent・range は確率の文字と幅、f は近交係数、health は PairEvaluator::judge、
         // ifUnknown は「不明」の座位しだいで当てはまる注意、kinUnsure は確かめていない組の印、optimal は勧める組か（最終世代だけ）、phaseOpen は確率が相の並べ方の平均か、
         // assumed・named・averaged は確率の前提（BreedingPlan::basis）、carries・sexPercent は間の世代で残す子が持つものと、性別ごとの割合
@@ -9443,7 +9445,7 @@ final class Api
         'blocked',          // 間の世代の組が1つも出せないとき、健康の規則と血縁で外した組の数
         'limited',          // 外した組のどれも、理由が続けがけの上限か
         'relatedness',      // 間の世代の2組の子どうしの血縁（related | half_siblings | null）。近さは finalF、重さは finalHealth の kin
-        'finalF',           // 最終世代の近交係数（1番目の組の子と2番目の組の子の値。組が1つなら、その子どうし）| null
+        'finalF',           // 最終世代の近交係数（1番目の組の子と2番目の組の子の値。組が1つなら、その子どうし。子を手持ちの1羽に掛ける計画なら、その子と手持ちの値）| null
         'siblingF',         // 同じ組の子どうしを掛けたときの値（組ごと）| null
         'finalHealth',      // 最終の組の健康の評価（judge の答えと、carriers・ifUnknown: BreedingPlan::finalHealth）| null
         'mate',             // 足りない遺伝子が残るとき、目標の遺伝子をそろえた1羽を迎えて掛ければ、1世代で目標の出る手持ちの個体の番号 | null

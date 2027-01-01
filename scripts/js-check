@@ -565,14 +565,24 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       const open = Array.from({ length: N / 2 }, (_, i) => Array.from({ length: N / 2 }, (_, j) => ({ m: 2 * i, f: 2 * j + 1 }))).flat().filter(x => x.f >= N - 4 && A[x.m][x.f] / 2 < high).sort((x, y) => A[x.m][x.f] - A[y.m][y.f]);
       const { pairings: mid, notices } = plan.generations[0], final = plan.generations.find(g => g.final).pairings[0], note = notices.find(x => /F=/.test(x.recommendation));
       const name = x => 'n' + x.m + ' × n' + x.f, rest = first => open.filter(x => x !== first).map(x => expected(first, x));
-      // 1組目は、近交係数が最も低い同率の組（6つまで）のうち、2組目との血縁を最も薄くできるもの（登録の順では決めない）
-      const ties = open.filter(x => A[x.m][x.f] === A[open[0].m][open[0].f]).slice(0, 6), best = Math.min(...ties.map(x => Math.min(...rest(x))));
-      const first = ties.find(x => Math.min(...rest(x)) === best), second = open.find(x => x !== first && expected(first, x) === best);
-      // その子（アクア1つ）を手持ちのもう1羽のアクアの雌に掛けると、子どうし（25%）の倍の 50% で出る。血縁が同じか薄いなら、そちらのうち血縁の最も薄いもの
-      const hands = open.flatMap(x => [N - 3, N - 1].filter(y => y !== x.f).map(y => ({ x, y, k: (A[x.m][y] + A[x.f][y]) / 4 }))).filter(h => h.k < high && h.k <= best).sort((p, q) => p.k - q.k);
-      if (hands.length) { handed++; check(name(hands[0].x) === `${mid[0].male.name} × ${mid[0].female.name}` && final.female.name === 'n' + hands[0].y && near(final.inbreedingCoef, hands[0].k) && !note, `計画 ${round}: 子を手持ちへ掛ける組 ${mid[0].male.name} × ${mid[0].female.name} の子 × ${final.female.name}、F ${final.inbreedingCoef}（期待 ${name(hands[0].x)}・n${hands[0].y}、${hands[0].k}）`); continue; }
-      check(`${mid[0].male.name} × ${mid[0].female.name}` === name(first) && `${mid[1].male.name} × ${mid[1].female.name}` === name(second) && near(final.inbreedingCoef, best),
-        `計画の組の選択 ${round}: ${mid[0].male.name} × ${mid[0].female.name}・${mid[1].male.name} × ${mid[1].female.name}、F ${final.inbreedingCoef}（期待 ${name(first)}・${name(second)}、${best}）`);
+      // 全部の道（2組の子どうし 25%・1組の子 × 手持ちのアクアの雌 50%）を作り、計画の並び（計画の中の組で最も重い注意 → 最後の組の近交係数 → 目標の出る割合）の先頭を取る。
+      // 計画が言う道の良さは、その先頭と同じでなければならない（同じ良さの道が幾つもあるので、名前でなく良さで比べる）
+      const steps = Object.values(D.health.inbreeding).sort((p, q) => p - q), level = f => steps.filter(v => f >= v).length, own = x => A[x.m][x.f] / 2;
+      const grade = (f, chance, ...made) => [Math.max(level(f), ...made.map(x => level(own(x)))), f, -chance];
+      const less = (p, q) => { for (let i = 0; i < 3; i++) if (Math.abs(p[i] - q[i]) > 1e-12) return p[i] < q[i]; return false; };
+      const routes = [];
+      open.forEach((x, i) => {
+        open.slice(i + 1).forEach(y => { const f = expected(x, y); if (f < high) routes.push(grade(f, 0.25, x, y)); });
+        [N - 3, N - 1].filter(y => y !== x.f).forEach(y => { const k = (A[x.m][y] + A[x.f][y]) / 4; if (k < high) routes.push(grade(k, 0.5, x)); });
+      });
+      if (!routes.length) continue;
+      const top = routes.reduce((p, q) => less(q, p) ? q : p), at = r => open.find(x => name(x) === `${r.male.name} × ${r.female.name}`);
+      const hand = /^n\d+$/.test(final.female.name), used = hand ? [at(mid[0])] : [at(mid[0]), at(mid[1])];
+      const mine = used.every(Boolean) ? grade(final.inbreedingCoef, hand ? 0.5 : 0.25, ...used) : null, best = top[1];
+      if (hand) handed++;
+      check(mine && !less(top, mine) && !less(mine, top) && (!hand || !note), `計画 ${round}: ${mid[0].male.name} × ${mid[0].female.name}${hand ? ' の子 × ' + final.female.name : '・' + mid[1].male.name + ' × ' + mid[1].female.name}、良さ ${JSON.stringify(mine)}（全部の道の先頭 ${JSON.stringify(top)}）`);
+      if (hand) continue;
+      const [first, second] = used;
       const n2 = (first.m === second.m) + (first.f === second.f);
       check(best > 0 ? !!note && note.recommendation.includes(`F=${vm.runInContext('GenoData', ctx).percentF(best)}%`) && /half-sibling/.test(note.recommendation) === (n2 === 1 && best === 1 / 8) : !note, `計画の近交の警告 ${round}: 近交係数 ${best} に「${note && note.recommendation}」`);
       check(mid.length === Math.min(3, open.length), `計画の組の数 ${round}: ${mid.length}`);
