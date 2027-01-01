@@ -150,10 +150,10 @@ const BirdDB = {
     _empty() { return { birds: [], kin: [], settings: {} }; },
 
     /** デモの登録を書く。settings.demo: 作った部品の印と、家系（作ったときの系統の欄）ごとの、作った個体の番号（ここに無い個体は、利用者が足したもの） */
-    _storeDemo(demo, { birds, kin, settings, joined, reworded } = this._empty()) {
+    _storeDemo(demo, { birds, kin, settings, joined, formerly } = this._empty()) {
         const families = {};
         demo.forEach(b => (families[b.lineage] ||= []).push(b.id));
-        return this._store(this.MODES.demo, { birds: [...demo.map(b => this._shape(b)), ...birds], kin, joined, reworded, settings: { ...settings, demo: { build: this.DEMO_BUILD, families } } });
+        return this._store(this.MODES.demo, { birds: [...demo.map(b => this._shape(b)), ...birds], kin, joined, formerly, settings: { ...settings, demo: { build: this.DEMO_BUILD, families } } });
     },
 
     /** デモの登録を作り直す。利用者がデモに足した個体は、部品が替わっても残す */
@@ -165,7 +165,7 @@ const BirdDB = {
         const now = read();
         if (this._demoMade(now)) return;   // 待つ間に、ほかの問い合わせか別の窓が作り終えた: 直したデモを元に戻さない
         const made = new Set([...Object.values(now?.settings?.demo?.families || {}).flat(), ...demo.map(b => b.id)]), mine = (now?.birds || []).filter(b => !made.has(b.id));   // その祖先（kin）も残す。使われないものは、保存のときに外れる
-        this._storeDemo(demo, { birds: mine, kin: now?.kin || [], settings: now?.settings || {}, joined: now?.joined, reworded: now?.reworded });
+        this._storeDemo(demo, { birds: mine, kin: now?.kin || [], settings: now?.settings || {}, joined: now?.joined, formerly: now?.formerly });
     },
 
     /** デモの家系の記録。家系ごとに、曾祖父母・祖父母・父母・子 */
@@ -986,9 +986,9 @@ const BirdDB = {
     /** 家系図に置く個体の、記録の欄（書いていない欄も、空で持つ）。羽色は、登録の記録と同じく observed（表）と phenotype（独自の名前） */
     placed: ({ name = '', code = '', sex = GenoData.unsaid(), observed, phenotype = '', genotype, inbreedingGen = 0, pedigree }) => ({ name, code, sex, observed: observed || {}, phenotype, genotype: genotype || {}, inbreedingGen, pedigree: pedigree || {} }),
 
-    /** 登録の記録 → 家系図に置く個体。登録の個体と、登録から消した個体は番号（dbId）で置く。手で書いた祖先は、名前で見分ける（番号は、書いた文字なので） */
+    /** 登録の記録 → 家系図に置く個体。登録の個体と、登録から消した個体は番号（dbId）で置く。手で書いた祖先は、手で置いた個体と同じ形で、記録の番号（id）だけを持つ（recordAt が、その番号の記録を引く） */
     mapBird(record, place) {
-        return this.seated({ id: record.id, ...(record.written ? { knows: this.knows() } : { dbId: record.id, dbUpdated: this.versionOf(record) }), ...this.placed(record) }, place);
+        return this.seated({ id: record.id, ...(record.written ? {} : { dbId: record.id, dbUpdated: this.versionOf(record) }), ...this.placed(record) }, place);
     },
     /** 家系図の位置に置いた個体。性別の分からない個体は、その位置の性別で読む（父の欄に居るならオス。_sexOf と同じ考え方） */
     seated(b, place) { const sex = place ? GenoData.sexAt(place) : ''; return sex && !GenoData.isSexed(b.sex) ? { ...b, sex } : b; },
@@ -1055,7 +1055,7 @@ const BirdDB = {
             data, get: id => byId.get(id) || null, isBird: id => birds.has(id), all: () => byId.values(),
             called, written: (sex, text) => called(sex, text)[0] || null,
             add: said => { const k = this._kinShape(said); kin.push(k); byId.set(k.id, k); if (names) learn(k); return k; },
-            rename: (k, id) => { if (byId.get(k.id) === k) byId.delete(k.id); while (byId.has(id)) id += ' ' + GenoData.sexMark(k.sex); k.id = id; byId.set(id, k); names = null; },
+            relearn: () => { names = null; },   // 記録の名前・コードを替えた
             drop: k => { const i = kin.indexOf(k); if (i >= 0) kin.splice(i, 1); if (byId.get(k.id) === k) byId.delete(k.id); names = null; },
             reset: list => { kin.splice(0, kin.length, ...list); byId.clear(); all().forEach(([id, b]) => byId.set(id, b)); names = null; }   // kin の一覧を list に戻す
         };
@@ -1102,15 +1102,14 @@ const BirdDB = {
         return { hit: hit || null, make: numbered ? { id, name, code, sex } : { id: text, name: name || (code ? '' : text), code, sex, written: true } };
     },
     /** 書かれた祖先の記録。どこにも無ければ、1羽の記録を kin に作る */
-    _who(ix, said, side, codes) {
+    _who(ix, said, side, codes, mint = () => this._kinId()) {
         const { hit, make } = this._meant(ix, said, side, codes);
-        if (!hit) {
-            while (make.written && ix.get(make.id)) make.id += ' ' + GenoData.sexMark(make.sex);   // 手で書いた祖先の番号は、書いた文字。同じ文字の別の鳥がもう居れば、印を足す
-            return ix.add(make);
-        }
-        if (hit.written && !hit.code && make.code && nameKey(hit.name) === nameKey(make.name)) { hit.code = make.code; ix.rename(hit, hit.id); }   // コードが分かった（次に違うコードの同じ名前が来たら、別の鳥）
+        if (!hit) return ix.add(make.written || ix.get(make.id) ? { ...make, id: mint() } : make);   // 手で書いた祖先の番号も、作ったときに付ける（書いた文字は、名前。番号ではない）。もうある番号の記録は、置き換えない
+        if (hit.written && !hit.code && make.code && nameKey(hit.name) === nameKey(make.name)) { hit.code = make.code; ix.relearn(); }   // コードが分かった（次に違うコードの同じ名前が来たら、別の鳥）
         return hit;
     },
+    /** 登録していない祖先の、新しい番号 */
+    _kinId() { return this._ID.kin + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); },
     /** 手で書いた祖先を、性別と名前で引くときの鍵 */
     _nameAt: (sex, name) => GenoData.sexMark(sex) + nameKey(name),
     /** 手で書いた祖先の一覧 [{ name, code, sex }] の中だけで見分ける呼び名。名前が同じでも、コードの違うものが居れば、コードを付けて分ける */
@@ -1173,23 +1172,23 @@ const BirdDB = {
      * @return {{ loops: Array, unused: Array, renamed: Array }} 輪になるので外した親 { bird, field, id }・使わなかった祖先 { bird, field, id, kept }・名前を直した祖先 { field, was, name, id, places: 同じ祖先が出ていて直していない位置 }
      */
     _write(ix, says) {
-        const was = [...ix.all()].map(b => [b, { ...b }]), kin = [...ix.data.kin], { joined, reworded } = JSON.parse(JSON.stringify(ix.data)), refused = new Map(), blanks = new Map();
+        const was = [...ix.all()].map(b => [b, { ...b }]), kin = [...ix.data.kin], { joined, formerly } = JSON.parse(JSON.stringify(ix.data)), refused = new Map(), blanks = new Map();
         for (;;) {
             const out = this._writeOnce(ix, says, refused, blanks);
             if (out) return out;
             was.forEach(([b, own]) => { Object.keys(b).forEach(k => { delete b[k]; }); Object.assign(b, own); });
-            Object.entries({ joined, reworded }).forEach(([k, v]) => { if (v) ix.data[k] = JSON.parse(JSON.stringify(v)); else delete ix.data[k]; });
+            Object.entries({ joined, formerly }).forEach(([k, v]) => { if (v) ix.data[k] = JSON.parse(JSON.stringify(v)); else delete ix.data[k]; });
             ix.reset(kin);
         }
     },
     /** _write の1回分。refused に無い食い違いが見つかったら、refused に足して null を返す。blanks: 名前の分からない祖先に付けた番号 [書いた記録, 位置] → 番号（書き直しても、同じ番号にする） */
     _writeOnce(ix, says, refused, blanks) {
-        const loops = [], unused = [], renamed = [], moved = new Map(), sawAt = says.map(() => ({})), fields = Object.keys(this.createEmptyPedigree()), at = says.map(() => ({})),
+        const loops = [], unused = [], renamed = [], sawAt = says.map(() => ({})), fields = Object.keys(this.createEmptyPedigree()), at = says.map(() => ({})),
             became = new Map(), placed = new Map([...refused].map(([key]) => [key, { next: null, mine: false, heard: [], before: null }])), keyOf = (child, side) => JSON.stringify([child.id, side]);   // 名前の分からなかった祖先の記録 → 誰か分かって、まとめた先。この回に書いた親 [子, 側] → { next（食い違うので入れないなら null）, mine, heard, before }
         let again = false;
         const refuseAt = (key, why) => { again = again || !refused.has(key); refused.set(key, why); };
         const refuse = (list, kept) => list.forEach(({ i, k, bird, next }) => { unused.push({ bird, field: k, id: next.id, kept }); at[i][k] = null; });   // 書いた祖先を使わない。その先に書いてある祖先も、この道からは入れない
-        const changed = (i, k) => { const { line, shown } = says[i], was = shown?.[k]; return !!was && idOf(line[k]) !== (moved.get(was) || was); };   // 書いた人に見えていて、直した・消した祖先
+        const changed = (i, k) => { const { line, shown } = says[i], was = shown?.[k]; return !!was && !is(line[k], was); };   // 書いた人に見えていて、直した・消した祖先
         const whose = b => { while (became.has(b)) b = became.get(b); return b; };   // 親を書く相手と、書く親。誰か分かってまとめた記録なら、その先
         // 名前の分からない祖先 from が、next だと分かった: from に書いてあった親は、この回に next へ書いた親と同じに比べる。どちらも同じ回に書いたものなら、どちらも入れない（読む順番で、答えを変えない）。
         // 登録にあった親は、そちらが正しい。c は、誰か分かった位置を書いた人
@@ -1224,18 +1223,21 @@ const BirdDB = {
         const codes = this._codesOf(says.flatMap(({ line }) => Object.entries(line).filter(([, v]) => v && typeof v === 'object' && !v.id).map(([k, v]) => ({ ...v, sex: GenoData.sexAt(k) }))));
         const parted = [];   // まとめられず、別の1羽のまま残した、名前の分からない祖先
         const idOf = v => { const text = v && typeof v === 'object' ? v.id || v.name || v.code : v; return text && (ix.get(text) || !this.isUnknownName(text)) ? text : null; };   // 「不明」は空欄と同じ（その番号の個体が居れば、番号）
-        const blankId = (i, k) => { const at = JSON.stringify([i, k]); if (!blanks.has(at)) blanks.set(at, this._ID.kin + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)); return blanks.get(at); };
+        // 書いた値 v が、記録 id のことか: その番号か、手で書いた祖先の名前（「名前 (コード)」）そのままの文字。番号は、書いた文字ではないので、出ていた値と同じかは、これで比べる
+        const moved = new Map(), read = (v, sex) => { const text = idOf(v); return (text && !ix.get(text) && moved.get(JSON.stringify([sex, text]))) || text; };   // moved: いま名前を直した祖先の、[性別, 前の名前] → 番号（同じ画面の、同じ性別のほかの欄に書いてある前の名前は、同じ1羽）
+        const is = (v, id) => { const b = id && ix.get(id), text = read(v, b?.sex); return text === (id || null) || (!!text && !!b && !!b.written && !ix.get(text) && (text === b.name || text === birdTag(b))); };
+        const blankId = (i, k, kind = '') => { const at = JSON.stringify([i, k, kind]); if (!blanks.has(at)) blanks.set(at, this._kinId()); return blanks.get(at); };   // kind: その位置に新しく書いた、名前のある祖先の番号は別に持つ
         for (const depth of new Set(fields.map(k => GenoData.placeDepth(k)))) {   // 祖先の位置は、近い世代から並んでいる（ancestorPlaces）
             const claims = new Map(), gaps = [], met = [];
             says.forEach(({ bird, line, shown, own, over, apart, force }, i) => fields.filter(k => GenoData.placeDepth(k) === depth).forEach(k => {
                 const [below, side] = GenoData.placeStep(k), child = below ? whose(at[i][below]) : bird;
                 if (!child) return;
-                const now = ix.get(child[side]), real = now && !now.blank ? now : null, read = idOf(line[k]), text = moved.get(read) || read, said = !text ? null : text === read ? line[k] : text,   // moved: いま名前を直した祖先の、前の番号 → いまの番号
-                    saw = !!shown && (!below || (sawAt[i][below] && (child.blank ? !shown[below] : (moved.get(shown[below]) || shown[below]) === child.id))),   // 画面に出ていた値は、たどった道筋の子がどれも、出ていたときと同じときだけ比べる（父を選び直したら、前の父の祖先とは比べない）
-                    was = (sawAt[i][k] = saw) ? moved.get(shown[k]) || shown[k] || null : undefined, mine = !!own && child === bird;
-                if (saw && !mine && text === was && (text || real)) { at[i][k] = !text || real?.id === was ? now : null; return; }   // 出ていただけで、直していない: 書いたことにしない（別の窓や、もう一方の位置で直した記録を、元に戻さない）
+                const now = ix.get(child[side]), real = now && !now.blank ? now : null, text = read(line[k], GenoData.sexAt(k)), said = !text ? null : text === idOf(line[k]) ? line[k] : text,
+                    saw = !!shown && (!below || (sawAt[i][below] && (child.blank ? !shown[below] : shown[below] === child.id))),   // 画面に出ていた値は、たどった道筋の子がどれも、出ていたときと同じときだけ比べる（父を選び直したら、前の父の祖先とは比べない）
+                    was = (sawAt[i][k] = saw) ? shown[k] || null : undefined, mine = !!own && child === bird;
+                if (saw && !mine && is(line[k], was) && (text || real)) { at[i][k] = !text || real?.id === was ? now : null; return; }   // 出ていただけで、直していない: 書いたことにしない（別の窓や、もう一方の位置で直した記録を、元に戻さない）
                 const seen = !!real && saw && (was === real.id || !!force) && (mine || !ix.isBird(child.id) || !!real.written);   // 見えていて、ここで直せる値
-                const other = said && ix.get(text), same = said && real && (text === real.id || ((!other || other.written) && this._calls(text, real)));
+                const other = said && ix.get(text), same = said && real && (is(said, real.id) || ((!other || other.written) && this._calls(text, real)));
                 if (other?.blank && real) { met.push([other, real, { bird, k }]); at[i][k] = real; return; }   // 書いた記録では名前が分からないが、こちらでは分かっている
                 if (!said || same) {
                     if (!said && real && (mine || seen)) { child[side] = null; at[i][k] = null; }
@@ -1244,19 +1246,16 @@ const BirdDB = {
                     return;
                 }
                 const typed = typeof said === 'string' ? said : said.id ? '' : said.name;
-                if (seen && real.written && !apart && typed && !this._find(ix, typed, side) && was === real.id && fields.every(x => shown[x] !== real.id || idOf(line[x]) === real.id || nameKey(idOf(line[x])) === nameKey(typed))) {
-                    const from = real.id, was = { ...real };
-                    renamed.push({ field: k, was: birdTag(real), name: typed, id: from, places: fields.filter(x => shown[x] === from && idOf(line[x]) === from) });
-                    ix.rename(real, typed); Object.assign(real, { name: typed, code: '' });
-                    this._reword(ix, was, real.id);
-                    for (const b of ix.all()) GenoData.parents().forEach(x => { if (b[x] === from) b[x] = real.id; });
-                    moved.set(from, real.id);
+                if (seen && real.written && !apart && typed && !this._find(ix, typed, side) && was === real.id && fields.every(x => shown[x] !== real.id || is(line[x], real.id) || nameKey(idOf(line[x])) === nameKey(typed))) {
+                    renamed.push({ field: k, was: birdTag(real), name: typed, id: real.id, places: fields.filter(x => shown[x] === real.id && is(line[x], real.id)) });
+                    this._formerly(ix, real); [real.name, birdTag(real)].forEach(t => moved.set(JSON.stringify([real.sex, t]), real.id));
+                    Object.assign(real, { name: typed, code: '' }); ix.relearn();   // 番号は同じ: 子孫とのつながりも、家系図に置いた欄も、そのまま付いてくる
                     at[i][k] = real;
                     return;
                 }
-                if (real && !mine && !seen && !(placed.has(keyOf(child, side)) && !placed.get(keyOf(child, side)).mine) && !(over && (!ix.isBird(child.id) || real.written) && this._below(ix, child.id).every(id => over.has(id)))) { if (was !== text) unused.push({ bird, field: k, id: text, kept: real.id }); return; }
+                if (real && !mine && !seen && !(placed.has(keyOf(child, side)) && !placed.get(keyOf(child, side)).mine) && !(over && (!ix.isBird(child.id) || real.written) && this._below(ix, child.id).every(id => over.has(id)))) { if (!is(line[k], was)) unused.push({ bird, field: k, id: text, kept: real.id }); return; }
                 const key = keyOf(child, side);
-                claims.set(key, [...(claims.get(key) || []), { i, k, bird, child, side, mine, next: this._who(ix, said, side, codes) }]);
+                claims.set(key, [...(claims.get(key) || []), { i, k, bird, child, side, mine, next: this._who(ix, said, side, codes, () => blankId(i, k, 'named')) }]);
             }));
             claims.forEach(list => {
                 list.forEach(c => { c.child = whose(c.child); c.next = whose(c.next); });
@@ -1276,7 +1275,7 @@ const BirdDB = {
                     list.forEach(c => fields.filter(x => GenoData.isAbove(x, c.k) && changed(c.i, x)).forEach(x => {
                         let up = now; const steps = GenoData.placeSteps(x).slice(GenoData.placeDepth(c.k)), side = steps.pop();
                         steps.forEach(step => { up = up && ix.get(up[step]); });
-                        if (up && !ix.isBird(up.id) && up[side] === (moved.get(says[c.i].shown[x]) || says[c.i].shown[x])) up[side] = null;
+                        if (up && !ix.isBird(up.id) && up[side] === says[c.i].shown[x]) up[side] = null;
                     }));
                     // もう入っている同じ1羽なら、引き継ぐものは無い（以前は自分の先に自分が居る輪と見て、消して控えで戻しただけで「輪になる」と言った）
                     if (now !== next && this._leads(ix, now.id, next.id)) { refuseAt(key, 'loop'); return; }   // 登録に、この親の先の祖先として書いてある1羽は、親にはならない
@@ -1294,7 +1293,9 @@ const BirdDB = {
         const parents = new Set([...ix.all()].flatMap(b => GenoData.parents().map(side => b[side])));
         parted.filter(({ from }) => ix.get(from.id) === from && !parents.has(from.id)).forEach(({ from, c }) => namedAbove(from).forEach(b => loops.push({ bird: c.bird, field: c.k, id: b.id })));
         const told = new Set();
-        return { loops, renamed, unused: unused.filter(x => { const key = JSON.stringify([x.bird.id, x.field, x.id]); return !told.has(key) && told.add(key); }) };
+        // 使わなかった祖先は、名前も添える（この回に作った記録の番号は、保存しなければ、どこにも残らない）
+        const nameOf = id => { const b = ix.get(id); return b && !b.blank ? birdTag(b) : null; };
+        return { loops, renamed, unused: unused.filter(x => { const key = JSON.stringify([x.bird.id, x.field, x.id]); return !told.has(key) && told.add(key); }).map(x => ({ ...x, name: nameOf(x.id) })) };
     },
 
     /** この祖先の記録を、血統に使っている登録済みの個体の番号: 子孫をたどって、最初に当たる登録の個体（自身が登録の個体なら、自身）。その先の子孫は、その個体の記録を通して読む */
@@ -1358,18 +1359,13 @@ const BirdDB = {
         const was = ix.get(from.id);
         for (const b of ix.all()) GenoData.parents().forEach(side => { if (b[side] === from.id) b[side] = into.id; });
         ix.drop(was); ix.parents = null;
-        if (was.written) this._reword(ix, was, into.id);
-        else if (!from.blank) (ix.data.joined ||= {})[from.id] = into.id;
+        if (!from.blank) (ix.data.joined ||= {})[from.id] = into.id;
+        if (was.written) this._formerly(ix, { ...was, id: into.id });
         return this._fill(ix, into, from, lost);
     },
 
-    /**
-     * 手で書いた祖先の文字が、別の文字か登録の個体になった（直した・「同じ鳥」と答えた）。書いた文字は番号ではない（同じ文字を、あとで別の鳥にも書く）ので、joined には入れず、起きた順に reworded へ積む。
-     * 家系図の欄は、書いたときの件数（knows）を持ち、そのあとの分だけに付いていく（recordAt）。以前は文字を番号のように引き、あとから書いた別の鳥まで、登録の個体に付け替えた
-     */
-    _reword(ix, { id: from, sex, name, code }, id) { (ix.data.reworded ||= []).push({ from, sex, name, code, id }); },
-    /** reworded の、いまの件数 */
-    knows() { return (this._now().data.reworded || []).length; },
+    /** 記録 id が、前に name・code と呼ばれていたこと（手で書いた祖先の名前を直した・登録の個体につないだ）を控える。番号の無いファイルを読み直したときに、前の名前で書いた親を同じ親と読む（_twins）ためだけに使う */
+    _formerly(ix, { id, name, code }) { (ix.data.formerly ||= []).push({ id, name: name || '', code: code || '' }); },
 
     /**
      * 保存する形にそろえる: 血統欄の形で書かれた個体（見本・取り込んだファイル）を1羽ずつの記録にし、もう誰の祖先でもない kin を外す。
@@ -1381,12 +1377,11 @@ const BirdDB = {
         data.birds.forEach(b => sides.forEach(side => { b[side] = b[side] || null; }));
         const loose = data.birds.filter(b => b.pedigree || sides.some(side => b[side] && (typeof b[side] !== 'string' || !ix.get(b[side]))));
         const said = this._write(ix, loose.map(bird => ({ bird, line: this._takeLine(bird), own: true })));
-        // 登録の番号が、手で書いた、性別の違う祖先の文字と同じ: 別の鳥なので、祖先のほうの番号を替える
-        data.kin.filter(k => k.written && ix.isBird(k.id) && GenoData.isSexed(ix.get(k.id).sex) && ix.get(k.id).sex !== k.sex).forEach(k => { const was = k.id, side = GenoData.sideOf(k.sex); ix.rename(k, was + ' ' + GenoData.sexMark(k.sex));
-            for (const b of ix.all()) if (b[side] === was) b[side] = k.id; });
         data.kin.filter(k => ix.isBird(k.id)).forEach(k => { const bird = ix.get(k.id), { kept, lost } = this._revive(ix, k, bird, { counted: counted.has(k.id) }); tell(bird, kept, lost); });   // 登録された: 記録は1つにする
         const used = this._above(ix, data.birds.flatMap(b => [b.sire, b.dam]));
         data.kin = data.kin.filter(k => used.has(k.id));
+        // 前の名前の控えは、その記録（まとめた先）が居るあいだだけ持つ
+        if (data.formerly) { const here = new Set([...data.birds, ...data.kin].map(b => b.id)), kept = data.formerly.filter(t => here.has(this._heir(data.joined, t.id, id => here.has(id)))); if (kept.length) data.formerly = kept; else delete data.formerly; }
         // 名前も親も分からず、1羽の親でしかない祖先は、何も言っていない: 外す（残すと、あとでファイルの記録を書くときに、輪になって書けないことがある）
         for (let idle = true; idle;) {
             const all = [...data.birds, ...data.kin], young = id => all.filter(b => sides.some(side => b[side] === id)), empty = data.kin.filter(k => k.blank && !sides.some(side => k[side]) && young(k.id).length < 2);
@@ -1466,10 +1461,11 @@ const BirdDB = {
      * @return {{ pedigree: Object, fixed: string[], loop: ?Object, unused: Array, renamed: Array, recorded: Object }} fixed: 登録済みの個体の記録にあるので、この画面では直せない位置。recorded: 選んである父母から、いまの登録でたどった血統
      */
     tryPedigree(id, entered, shown = {}, force = false) {
-        const { ix, bird, said } = this._attempt(id, entered, shown, force), pedigree = this._lineOf(bird, ix), only = this._attempt(id, { sire: entered.sire, dam: entered.dam }, {}, force);
-        const fixed = Object.keys(pedigree).filter(k => { const child = pedigree[GenoData.placeStep(k)[0]]; return child && ix.isBird(child) && pedigree[k] && !ix.get(pedigree[k]).written; });
+        // まだ保存していない祖先（この下見で作った記録）は、番号ではなく、書いた文字で返す（下見の番号は、登録に無い）
+        const here = this._now().ix, { ix, bird, said } = this._attempt(id, entered, shown, force), pedigree = Object.fromEntries(Object.entries(this._lineOf(bird, ix)).map(([k, up]) => [k, up && !here.get(up) && ix.get(up).written ? birdTag(ix.get(up)) : up])), only = this._attempt(id, { sire: entered.sire, dam: entered.dam }, {}, force);
+        const fixed = Object.keys(pedigree).filter(k => { const child = pedigree[GenoData.placeStep(k)[0]]; return child && ix.isBird(child) && pedigree[k] && ix.get(pedigree[k]) && !ix.get(pedigree[k]).written; });
         said.loops.forEach(({ field, id: up }) => { pedigree[field] = up; });   // 輪になる欄は、断る文を出すために残す
-        return { pedigree, fixed, loop: said.loops[0] || null, unused: said.unused.map(x => ({ ...x, name: birdTag(ix.get(x.id) || { name: x.id }) })), renamed: said.renamed, recorded: this._lineOf(only.bird, only.ix) };
+        return { pedigree, fixed, loop: said.loops[0] ? { ...said.loops[0], name: ix.get(said.loops[0].id) && !ix.get(said.loops[0].id).blank ? birdTag(ix.get(said.loops[0].id)) : undefined } : null, unused: said.unused.map(x => ({ ...x, name: x.name || x.id })), renamed: said.renamed, recorded: this._lineOf(only.bird, only.ix) };
     },
 
     /** 父（母）が別の個体に替わったら、前の父（母）につながる祖先を外す。不明だった父（母）が分かっただけなら、手で入力した祖先は残す */
@@ -1648,7 +1644,7 @@ const BirdDB = {
         // 親の欄・そのほかの表の、読めない値も捨てて数える（以前は、1羽の親の欄が数字になっただけで、登録の全部が読めなくなった）
         const unused = [];
         [...birds, ...kin].forEach(b => { GenoData.parents().forEach(side => { b[side] = this._readParent(b[side], side, unused); }); if (isRecord(b.pedigree)) Object.keys(b.pedigree).forEach(k => { b.pedigree[k] = this._readParent(b.pedigree[k], k, unused); }); });
-        const words = (o, keys) => isRecord(o) && keys.every(k => typeof o[k] === 'string'), fits = { reworded: v => Array.isArray(v) && v.every(t => words(t, ['id', 'from'])), joined: v => words(v, Object.keys(v || {})), settings: isRecord };
+        const words = (o, keys) => isRecord(o) && keys.every(k => typeof o[k] === 'string'), fits = { formerly: v => Array.isArray(v) && v.every(t => words(t, ['id', 'name', 'code'])), joined: v => words(v, Object.keys(v || {})), settings: isRecord };
         Object.entries(fits).forEach(([k, fit]) => { if (!(k in data) || fit(data[k])) return; unused.push(k); if (k in this._empty()) data[k] = this._empty()[k]; else delete data[k]; });
         this._tidy(Object.assign(data, { birds: birds.map(b => this._shape(b)), kin }));
         return { data, broken: broken + unused.length };
@@ -1877,14 +1873,16 @@ const BirdDB = {
 
     /** いまの番号。同じ鳥だと分かってまとめた記録の番号は、まとめた先（登録の joined）をたどる。番号は、別の窓や控えの家系図が、いつまでも持っている */
     idNow(id) { const { data, ix } = this._now(); return this._heir(data.joined, id, x => !!ix.get(x)); },
-    /** 家系図に手で置いた個体 b（位置 place）が、登録のどの記録のことか。置いたあとで、その文字を直した・つないだなら（reworded）、その先の記録。ほかは、同じ文字のいまの記録。無ければ null */
+    /** 家系図に手で置いた個体 b（位置 place）が、登録のどの記録のことか: 登録から置いた手書きの祖先なら、その番号（b.id）のいまの記録（名前を直しても、登録の個体とつないでも、付いていく）。ほかは、同じ文字のいまの記録。無ければ null */
     recordAt(b, place, codes) {
-        const { data, ix } = this._now(), sex = GenoData.sexAt(place), side = GenoData.sideOf(sex), later = (data.reworded || []).slice(b.knows ?? Infinity), told = this._callings(b);
-        const first = later.findIndex(t => t.sex === sex && told.some(v => this._calls(v, t))), id = first < 0 ? null : later.slice(first + 1).reduce((at, t) => (t.from === at ? t.id : at), later[first].id), now = id && ix.get(this.idNow(id));
+        const { ix } = this._now(), sex = GenoData.sexAt(place), side = GenoData.sideOf(sex), told = this._callings(b), own = b.id ? ix.get(this.idNow(b.id)) : null;
+        if (own && !own.blank && this._fits(own, sex)) return this.recordOf(own.id);
         const meant = said => this._meant(ix, said, side, codes).hit, apart = x => b.name && x.name && nameKey(b.name) !== nameKey(x.name) && !(b.code && nameKey(b.code) === nameKey(x.code));
-        const hit = now && this._fits(now, sex) ? now : !told.length ? null : [meant({ name: this.isUnknownName(b.name) ? '' : b.name, code: this.isUnknownName(b.code) ? '' : b.code }), !this.isUnknownName(b.code) && meant({ code: b.code })].find(x => x && !x.blank && !apart(x));
+        const hit = !told.length ? null : [meant({ name: this.isUnknownName(b.name) ? '' : b.name, code: this.isUnknownName(b.code) ? '' : b.code }), !this.isUnknownName(b.code) && meant({ code: b.code })].find(x => x && !x.blank && !apart(x));
         return hit ? this.recordOf(hit.id) : null;
     },
+    /** 家系図に手で置いた個体 b（位置 place）に、いま同じ文字で指している手書きの祖先の番号を控える（置いたとき・名前を書き直したときに1回だけ決める。あとで登録側の名前を直しても、登録の個体とつないでも、同じ記録を指す）。登録の個体（dbId）・もう番号のある個体・どの記録でもない個体は、そのまま */
+    bound(b, place) { if (b.dbId || b.id) return b; const hit = this.recordAt(b, place); return hit && !this.getBird(hit.id) ? { ...b, id: hit.id } : b; },
     /**
      * 外のファイルの番号を、いまの番号にする: 書き出したあとで、登録の個体と「同じ鳥」とまとめた番号は、その個体。まとめる前の番号の個体が、まとめた先と両方ともファイルに居れば、まとめた先のほうを残す。まとめた先が居なければ、先に書いてあるほう（外した個体を返す）。
      * 名前を直しただけの手書きの祖先と、ファイルでは名前の分からない祖先は、ファイルのまま（控えに置き換えるときは、控えの血統に戻す）
@@ -2241,8 +2239,8 @@ const BirdDB = {
 
     /** 登録の控えのファイルにあってよい欄（exportJSON が書くもの） */
     get _FILE_KEYS() { return Object.keys(this._fileOf({ ...this._empty(), joined: {} }, [{}])); },
-    /** 控えのファイルの形（reworded は、この登録の家系図のためだけのもの。家系図は、いまの記録に付いてから書き出す）: 登録と、どちらの登録か（mode）、名前を付けて保存した家系図（あれば） */
-    _fileOf({ reworded, ...data }, maps) { return { ...data, mode: this._currentMode, ...(maps.length ? { familyMaps: maps } : {}) }; },
+    /** 控えのファイルの形（formerly は、この登録の番号の、前の名前の控えなので出さない）: 登録と、どちらの登録か（mode）、名前を付けて保存した家系図（あれば） */
+    _fileOf({ formerly, ...data }, maps) { return { ...data, mode: this._currentMode, ...(maps.length ? { familyMaps: maps } : {}) }; },
     /** 登録の控え。登録を読めないときは null（空の控えを、書き出せたように見せない） */
     exportJSON() {
         const data = this.load();
@@ -2429,9 +2427,9 @@ const BirdDB = {
         const shown = { code: () => '', colour: b => b.observed?.baseColor }, face = (b, coded, sex) => JSON.stringify((coded ? [b.name, sex, b.code] : [...Object.keys(CSV_WORDS.fields).map(k => (k === 'sex' ? sex : (shown[k] || (x => x[k]))(b))), more(b)]).map(nameKey));   // 同じ文字かは、名前と同じ読み方で見る
         const faces = new Map(), out = new Map(), used = new Set(taken);
         this.getAllBirds().filter(b => !used.has(b.id)).forEach(b => [true, false].forEach(coded => new Set([this.recordedSex(b), b.sex]).forEach(sex => { const f = face(b, coded, sex); faces.set(f, [...(faces.get(f) || []), b]); })));
-        // 親の欄の名前を、あとで直した・登録の個体につないだ（reworded）なら、前の文字も同じ親の呼び名
-        const { reworded = [] } = this._now().data, past = id => { const ids = new Set([id]); return [...reworded].reverse().flatMap(t => (ids.has(t.id) ? (ids.add(t.from), [t.from, ...this._callings(t)]) : [])); };
-        const calls = b => GenoData.parents().map(side => { const up = b[side] || b.pedigree?.[side], id = up && typeof up === 'object' ? up.id : up, bird = typeof up === 'object' ? up : named(id); return [id, ...(bird ? this._callings(bird) : []), ...past(id)].filter(Boolean).map(nameKey); });
+        // 親の名前を、あとで直した・登録の個体につないだなら、前の名前も同じ親の呼び名（formerly）
+        const { formerly = [] } = this._now().data, past = id => formerly.filter(t => this.idNow(t.id) === id).flatMap(t => this._callings(t));
+        const calls = b => GenoData.parents().map(side => { const up = b[side] || b.pedigree?.[side], id = up && typeof up === 'object' ? up.id : up, bird = typeof up === 'object' ? up : named(id); return [id, ...(bird ? this._callings(bird) : []), ...(id ? past(id) : [])].filter(Boolean).map(nameKey); });
         const fits = [(x, y) => !x.length === !y.length && (!x.length || x.some(v => y.includes(v))), (x, y) => !x.length || !y.length || x.some(v => y.includes(v))];   // 父母が同じ・食い違わない
         fits.forEach(fit => mine.filter(b => !out.has(b)).forEach(b => {
             const ups = calls(b), hit = (faces.get(face(b, !!b.code, b.sex)) || []).find(x => !used.has(x.id) && calls(x).every((y, i) => fit(ups[i], y)));
@@ -2515,7 +2513,7 @@ const BirdDB = {
                 const says = data.birds.filter(b => lines.has(b.id) || added.includes(b)).map(bird => ({ bird, line: this._takeLine(swap.has(bird.id) || added.includes(bird) ? bird : { ...incoming.get(bird.id) }), own: true, over: lines.has(bird.id) && lines }));
                 const above = this._above(file, says.map(x => x.bird.id)), ix = this._index(data), alias = new Map(), kin = left.filter(k => above.has(k.id)), codes = this._codesOf(kin.filter(k => k.written));   // 足した・置き換えた個体の祖先を書く。ファイルの kin のうち、その祖先にあたるものも
                 kin.forEach(k => {
-                    const alone = { ...k, sire: null, dam: null }, had = !k.written && ix.get(k.id), mine = k.written ? this._who(ix, { name: k.name, code: k.code }, GenoData.sideOf(k.sex), codes) : had || ix.add(alone);
+                    const alone = { ...k, sire: null, dam: null }, same = k.written && ix.get(k.id)?.written && this.sameName(ix.get(k.id), k) && ix.get(k.id), had = !k.written && ix.get(k.id), mine = same || (k.written ? this._who(ix, { name: k.name, code: k.code }, GenoData.sideOf(k.sex), codes) : had || ix.add(alone));   // same: この登録が書き出した、手で書いた祖先（番号も名前も同じ。書き出したあとで名前を直した記録は、ファイルの名前の鳥ではない）
                     if (had && !ix.isBird(k.id)) { const lost = []; tell(mine, this._fill(ix, mine, alone, lost), lost); }   // もう居る祖先: 空いている欄だけを埋める（読む順番で、記録が変わらない）
                     clear(mine);
                     alias.set(k.id, mine.id);
@@ -2561,7 +2559,7 @@ const BirdDB = {
                 if (lost.length) notes.push({ ...this.noteOf(had, 'unused', lost), id: null });
             });
             const nameAt = b => (b.blank ? NONE.unknown : birdTag(b));   // 名前の分からない祖先の番号は、画面に出さない
-            const unusedNote = x => about(after, x.bird, 'ignored', [labelled(fieldName(after, x.bird, x.field), nameAt(after.get(x.id) || file.get(x.id) || { id: x.id }))]);
+            const unusedNote = x => about(after, x.bird, 'ignored', [labelled(fieldName(after, x.bird, x.field), nameAt(after.get(x.id) || file.get(x.id) || { id: x.id, name: x.name || '' }))]);
             const young = this._young(after), asked = x => [x.bird.id, ...this._below(after, x.bird.id, young)].some(id => open.includes(id));   // これから聞く個体のことは、答えが決まるまで言わない
             notes.push(...wrote.unused.filter(x => !asked(x)).map(unusedNote), ...never.filter(x => !added.some(b => b.id === x.bird.id) && !asked(x)).map(x => ({ ...unusedNote(x), id: null })));
             if (joins.length) currentData.joined = { ...Object.fromEntries(joins.filter(sound)), ...currentData.joined };   // 控えの家系図は、まとめる前の番号で書いてあることがある
@@ -2724,7 +2722,7 @@ const BirdDB = {
         if (!this.isDemo()) return false;
         let birds;
         try { birds = await whileAsking(this.demoBirds()); } catch (e) { this._emit('notice', askFailure(e), 'error'); return false; }
-        if (!this._storeDemo(birds, { ...this._empty(), reworded: this.load()?.reworded })) return false;   // 名前の直しの並びは残す: 家系図の作業は残り、その件数（knows）で付いていく
+        if (!this._storeDemo(birds)) return false;
         this._emit('leave'); this._emit('enter');
         return true;
     },

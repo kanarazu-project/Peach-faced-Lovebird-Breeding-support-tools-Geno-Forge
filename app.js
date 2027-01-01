@@ -532,7 +532,7 @@ async function saveBird(event) {
     // 親と祖先に、自分自身や自分の子孫を入れさせない
     const shown = screen.recorded, entered = formPedigree(), versionOf = id => BirdDB.versionOf(BirdDB.getBird(id)), tried = BirdDB.tryPedigree(screen.bird, entered, shown, !!screen.bird && versionOf(screen.bird) !== screen.version), { pedigree } = tried;
     // 輪になるかは、保存したらどうなるか（tryPedigree）だけで決める
-    const loopIn = ({ loop }, id) => loop && { ...BirdDB.loopError(loop.id, id), field: loop.field };
+    const loopIn = ({ loop }, id) => loop && { ...BirdDB.loopError(loop.id, id, loop.name), field: loop.field };   // 名前は、保存したつもりの記録のもの（この画面で直した名前）
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
     const stored = screen.bird && BirdDB.getBird(screen.bird), old = stored ? BirdDB.pedigreeProblems(screen.bird, stored.pedigree, stored.birthDate).map(x => x.key) : [];
     const wrong = loopIn(tried, screen.bird) || BirdDB.pedigreeProblems(screen.bird, pedigree, birthDate).find(x => !old.includes(x.key));
@@ -550,7 +550,7 @@ async function saveBird(event) {
 
     // 書いた祖先が、登録済みの子の記録にある親と違う: 記録のほうを使うので、黙って捨てずに言う
     const unused = tried.unused.filter(x => x.kept), clash = tried.unused.filter(x => !x.kept), nameOf = id => { const bird = BirdDB.known(id); return bird ? birdTag(bird) : id; };
-    if (unused.length && !await customConfirm(uiText('ancestor_recorded', { items: unused.map(x => labelled(BirdDB.positionName(x.field), `${nameOf(x.id)} → ${nameOf(x.kept)}`)).join('\n') }))) { goToPedigreeField(unused[0].field); return; }
+    if (unused.length && !await customConfirm(uiText('ancestor_recorded', { items: unused.map(x => labelled(BirdDB.positionName(x.field), `${x.name} → ${nameOf(x.kept)}`)).join('\n') }))) { goToPedigreeField(unused[0].field); return; }
     // 同じ祖先を2か所に書いて、その親が違う: どちらが正しいか分からないので、どちらも使わない
     if (clash.length && !await customConfirm(uiText('ancestor_clash', { items: clash.map(x => labelled(BirdDB.positionName(x.field), x.name)).join('\n') }))) { goToPedigreeField(clash[0].field); return; }
     // 手で書いた祖先の名前を直した。ほかの個体の祖先でもあれば、同じ1羽の名前の直しか、別の鳥かを聞く

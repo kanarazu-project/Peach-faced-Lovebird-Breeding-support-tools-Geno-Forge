@@ -180,7 +180,7 @@ hm-ui-parent-sex	C25	bash scripts/browser-test --flow '別のタブ'	app.js	if (
 hm-ui-broken-store	C25	bash scripts/browser-test --flow '読めない'	birds.js	if (raw) this._keepBroken(this.STORAGE_KEY, raw);		読めない保存データを
 hm-ui-csv-date	C25	bash scripts/browser-test --flow '読めない'	birds.js	else if (b > 12) [mo, d] = [a, b];	else [mo, d] = [a, b];	生年月日の読み方
 hm-ui-import-diff	C25	bash scripts/browser-test --flow '読めない'	app.js	    for (let ask = result; ask.changed;) {	    for (let ask = {}; ask.changed;) {	Timeout
-hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	...birds], kin, joined, reworded, settings: {	], kin, joined, reworded, settings: {	デモに足した個体が消える
+hm-ui-demo-added	C25	bash scripts/browser-test --flow 'デモに'	birds.js	...birds], kin, joined, formerly, settings: {	], kin, joined, formerly, settings: {	デモに足した個体が消える
 hm-ui-work-tabs	C25	bash scripts/browser-test --flow 'デモに'	family.js	if ((mine.wrote === now && !this._onlyHere(mode)) || (mine	if ((mine	作業を消す|別の家系図に移す
 hm-ui-stale-result	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (result) calcResult.check();\n        };	if (false) calcResult.check();\n        };	前の結果だと分からない
 hm-ui-form-kept	C25	bash scripts/browser-test --flow '計算の画面'	app.js	if (ran !== key) restore();	if (false) restore();	入力が消える
@@ -508,9 +508,8 @@ hm-write-clash	C23	bash scripts/browser-test --flow '祖先の1羽の記録を�
 hm-write-place	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	pedigree: entered, shown, apart 	pedigree, shown, apart 	同じ名前の雌の祖先に、書いていない文字が付く
 hm-write-asked	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	 && this._below(ix, child.id).every(id => over.has(id))		置き換えで、名前を見せていない個体の祖先が替わる
 hm-write-saw	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	saw = !!shown && (!below ||	saw = !!shown && (true ||	父を選び直すと、選んだ先の個体の、手で書いた祖先が消える
-hm-write-untouched	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (saw && !mine && text === was && (text || real)) {	if (false) {	2か所に見えている祖先の片方を消しても、黙って戻る
+hm-write-untouched	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (saw && !mine && is(line[k], was) && (text || real)) {	if (false) {	2か所に見えている祖先の片方を消しても、黙って戻る
 hm-kin-number	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	typeof v === 'object' ? null : String(v));\n        return (Array.isArray(kin)	typeof v !== 'string' ? null : v);\n        return (Array.isArray(kin)	番号が数の祖先の記録を、黙って捨てる
-hm-kin-sex-id	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	data.kin.filter(k => k.written && ix.isBird(k.id) &&	data.kin.filter(k => false &&	番号が同じだけの雄が、母になる
 hm-link-two	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	.every(k => claims.get(k).size === 1));	.every(() => true));	同じ名前の2羽の、先の1羽に黙ってつなぐ
 hm-join-lost	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	Object.entries({ kept, unused: lost })	Object.entries({ kept })	前の記録の父を、黙って使わない
 hm-import-lost	C23	bash scripts/js-check	birds.js	if (lost.length) notes.push(this.noteOf(b, 'unused', lost)); }; },	}; },	知らせなしに切れる
@@ -558,7 +557,7 @@ hm-structure-reason	C13	bash scripts/ssot-structure	.claude/ssot-structure.tsv	s
 hm-structure-unwired	C13	bash scripts/rule-lint	.githooks/pre-commit	inside scripts/ssot-structure 2>&1)" || {	true)" || {	\[precommit-ssot-structure\]
 hm-autofill-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	const toBirdData = (id, place) => { const bird = this.recordOf(id);	const toBirdData = (id, place) => { const bird = this.getBird(id);	自動配置で、登録から消した親
 hm-map-reopen-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	family.js	const record = BirdDB.recordOf(b.dbId);	const record = BirdDB.getBird(b.dbId);	消した親の中身が空になる
-hm-written-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	...(record.written ? { knows	...(false ? { knows	手で書いた祖先を、登録から消えた
+hm-written-gone	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	...(record.written ? {} : { dbId	...(false ? {} : { dbId	手で書いた祖先を、登録から消えた
 hm-one-parent	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	family.js	(at(s) || at(d))	(at(s) && at(d))	片親だけで成り立たない
 hm-wait-short	C25	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	genodata.js	(CALC_SECONDS + 10) * 1000	20000	秒で諦める
 hm-demo-number	C23	bash scripts/browser-test --flow '祖先の控え・片親の矛盾'	birds.js	settings: now?.settings || {}, joined: now?.joined,	settings: {}, joined: now?.joined,	デモの個体の番号
@@ -570,7 +569,7 @@ hm-own-parent	C25	bash scripts/browser-test --flow '層をまたぐ値の持ち�
 hm-own-late	C25	bash scripts/browser-test --flow '層をまたぐ値の持ち主'	app.js	return bird === undefined && askedRegister !== BirdDB.getMode();	return bird === undefined;	開いただけで
 hm-own-kin	C23	bash scripts/browser-test --flow '層をまたぐ値の持ち主'	birds.js	[...old.birds, ...old.kin.filter(k => !k.blank)]	old.birds	家系図へ渡す中身
 hm-own-heir	C23	bash scripts/browser-test --flow '層をまたぐ値の持ち主'	birds.js	(ix.data.joined ||= {})[from.id] = into.id;		家系図へ渡す中身
-hm-own-reset	C25	bash scripts/browser-test --flow '層をまたぐ値の持ち主'	birds.js	if (!this._storeDemo(birds, { ...this._empty(), reworded: this.load()?.reworded })) return false;	this._storeDemo(birds);	戻せたと答える
+hm-own-reset	C25	bash scripts/browser-test --flow '層をまたぐ値の持ち主'	birds.js	if (!this._storeDemo(birds)) return false;	this._storeDemo(birds);	戻せたと答える
 hm-rev-other-window	C23	bash scripts/browser-test --flow '画面が持つ登録の版'	birds.js	filter(m => key === null || key ===	filter(m => key ===	別の窓の変更が、変わった登録の版に出ない
 hm-heir-copy	C23	bash scripts/browser-test --flow '画面が持つ登録の版'	birds.js	if (joins.length) currentData.joined =	if (false) currentData.joined =	控えから戻すと、まとめる前の番号を忘れる
 hm-demo-again	C23	bash scripts/browser-test --flow '画面が持つ登録の版'	birds.js	if (this._demoMade(now)) return;		デモを直したあとに、作り直す

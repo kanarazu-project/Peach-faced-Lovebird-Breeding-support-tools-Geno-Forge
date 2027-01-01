@@ -479,7 +479,7 @@ const KEPT = {
   USER: /^\.(settings\.(?:lastNumber\.\w+|demo\.build|demo\.families\.[^.]+\[\])|kin\[\]\.(id|name|code|sex|sire|dam|written|blank|inbreedingGen|LOOK)|birds\[\]\.(id|name|code|sex|birthDate|sire|dam|lineage|inbreedingGen|status|fromParents\[\]|notes|updatedAt|phenotype|LOOK))$/ };
 KEPT.DEMO = KEPT.USER;
 // 家系図が中身を持つ個体（登録に無い・家系図の中だけで直した）の欄と、この窓だけの控え（sessionStorage）
-const MAP_BIRD = /^(id|dbId|dbUpdated|knows|name|code|sex|phenotype|inbreedingGen|editedHere\[\]|position|observed\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
+const MAP_BIRD = /^(id|dbId|dbUpdated|name|code|sex|phenotype|inbreedingGen|editedHere\[\]|position|observed\.(baseColor|source)|pedigree\.\w+|GENOTYPE)$/;
 const SESSION = { MODE: /^$/, WINDOW: /^$/, WORK: KEPT.WORK };
 // 遺伝子型の欄は、正本の座位・組の名前だけ（words は正本の表）
 const strange = (stores, words, rules = KEPT) => { const out = new Set(), loci = `(?:${words.loci.join('|')})`, groups = `(?:${words.groups.join('|')})`;
