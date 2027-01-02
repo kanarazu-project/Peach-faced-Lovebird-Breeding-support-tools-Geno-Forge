@@ -7699,7 +7699,12 @@ if ($runTests) {
         $ring = $plan([$b('M1', 'male', $aqua), $b('F1', 'female'), $up($b('M2', 'male', ['parblue' => '+aq']), 'X'), $up($b('X', 'male'), 'M2', ['away' => true])], 'aqua');
         $ringMate = $plan([$up($b('M2', 'male', $aqua), 'X'), $up($b('X', 'male'), 'M2', ['away' => true]), $b('F1', 'female'), $b('M3', 'male')], 'seagreen');
         $named = json_encode([array_column($ring['finalParents'] ?? [], 'bird'), $ringMate['mate'] ?? null]);
+        // R19-2-1: X の Z は（+, ino, op）と（cin, +, +）。X × 野生型の娘からオパーリングリーン（+, +, op）が出るには、2か所の組換えが同時に要る（0%）。X と H は半きょうだい（組めない）
+        $zx = ['pedigree' => ['sire' => 'pa', 'dam' => 'qa']] + $b('X', 'male', ['cinnamon' => '+cin', 'ino' => '+ino', 'opaline' => '+op']);
+        $zx['genotype']['Z_linked'] = ['Z1' => ['cinnamon' => '+', 'ino' => 'ino', 'opaline' => 'op'], 'Z2' => ['cinnamon' => 'cin', 'ino' => '+', 'opaline' => '+']]; $zx['genotype']['phase_known'] = true;
+        $twice = $plan([$zx, ['pedigree' => ['sire' => 'pa', 'dam' => 'qb']] + $b('H', 'female'), $b('Y', 'male')], 'opaline_green');
         return $bad([
+            '2か所の組換えが同時に要る子を当てにして、最後の組を止めずに言う: ' . json_encode([$twice['generations'], $twice['atLeast'], $twice['finalStop'], $twice['finalParents']]) => $twice['finalParents'] === null || $twice['finalStop'] === 'later',
             "輪のある個体を、計画が名指す: $named" => !in_array('M2', array_column($ring['finalParents'] ?? [], 'bird'), true) && ($ringMate['mate'] ?? null) !== 'M2',
             '迎えた1羽ですぐ出る目標は、1世代から: ' . json_encode([$buy['generations'], $buy['mate'], count($buy['pairs'])]) => [$buy['generations'], $buy['atLeast'], $buy['mate'], $buy['pairs'], $then['oneGeneration']] === [1, true, 'f', [], true],
             '手持ちの相手が居なければ、2世代から: ' . json_encode([$far['generations'], $far['mate']]) => [$far['generations'], $far['atLeast'], $far['mate']] === [2, true, null],
