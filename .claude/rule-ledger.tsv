@@ -55,7 +55,7 @@ docs/llm-software-design-constitution.md	8. Harness Placement Policy	judgment:�
 docs/llm-software-design-constitution.md	9. Failure Diagnosis	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	fb3d4a007a2e
 docs/llm-software-design-constitution.md	10. Self-Optimization Prompt	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	ff25f5f0552b
 docs/ssot.md	(冒頭)	check:ssot-doors,ssot-literal-check,rule-lint	b0dd449f1153
-docs/ssot.md	1. 正本と注入の経路	check:ssot-doors,ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test,ui-fuzz	81325c8fb317
+docs/ssot.md	1. 正本と注入の経路	check:ssot-doors,ssot-literal-check,rule-lint,php-test,js-check,pedigree-check,browser-test,ui-fuzz	4cc38202e71d
 docs/ssot.md	2. JS・他の PHP に置いてよいもの	check:ssot-literal-check	c3e10e0717cb
 docs/ssot.md	3. 守らせる仕組み	check:ssot-doors,doc-check,contract-check,harness-mutation,mutation-test	e172af6a0ad1
 docs/ssot.md	4. 残っている課題	norule:課題の一覧（覚え書き）で、規則ではない	2f43020186d1

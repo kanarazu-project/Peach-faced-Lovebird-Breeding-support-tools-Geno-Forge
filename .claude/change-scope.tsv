@@ -1,2 +1,2 @@
-base	8ce6cfaa0aa03f26b9e95b18af18d424263181bb
-why	改修4a: 画面ごとに手で書いていた「待つ間に古くなったか」の控え（openPedigree・shownHealth・shownPlan・_importing・_inference・_conflicts）を、1つの持ち主 Latest（genodata.js）に移す。画面の答えは変えない
+base	1890ad987de0deb15d552733176087837b0e7ae0
+why	改修4b: 入力の窓の物（登録画面の birdForm・家系図の _input）の「閉じたか」も、同じ持ち主 Latest で見る。画面の答えは変えない

@@ -266,6 +266,8 @@ const Latest = {
     now(slot) { return this._held.get(slot) || null; },
     is(slot, q) { return !!q && this._held.get(slot) === q; },
     end(slot) { this._held.delete(slot); },
+    /** 聞けなかった理由 e を知らせる。q が、もう画面 slot のいまの問いでなければ（閉じた・別の物を開いた）、知らせない */
+    failed(slot, q, e) { if (this.is(slot, q)) showToast(askFailure(e), 'error'); },
 };
 /** 待っていることを出すまでの時間・2度押しの2回目とみなす時間（ミリ秒） */
 const SLOW_MS = 300, DOUBLE_PRESS_MS = 600;

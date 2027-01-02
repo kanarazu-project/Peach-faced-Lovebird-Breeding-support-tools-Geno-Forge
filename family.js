@@ -809,15 +809,14 @@ const FamilyMap = {
      *   aside 性別を替えて選べなくなり、よけてある伴性の値／release 確かめる間に止めた欄とボタンを元に戻す（待っていなければ null）
      */
     _newInput: (position = '') => ({ position, shown: null, sex: '', aside: {}, release: null }),
-    _input: null,
 
     async openInputModal(position, isNew = false) {
-        const opened = this._input = this._newInput(position);
+        const opened = Latest.begin('familyInput', this._newInput(position));
         const bird = isNew ? null : this._birdAt(position);
         let view = bird && BirdDB.knownView(bird);
         if (bird && !view) {
-            try { [view] = await whileAsking(BirdDB.views([bird])); } catch (e) { if (opened === this._input) showToast(askFailure(e), 'error'); return; }
-            if (opened !== this._input || this._birdAt(position) !== bird) return;   // 待つ間に別の個体を開いた・この位置の個体が替わった（隣の子に書き込まない）
+            try { [view] = await whileAsking(BirdDB.views([bird])); } catch (e) { Latest.failed('familyInput', opened, e); return; }
+            if (!Latest.is('familyInput', opened) || this._birdAt(position) !== bird) return;   // 待つ間に別の個体を開いた・この位置の個体が替わった（隣の子に書き込まない）
         }
         const modal = document.getElementById('birdInputModal');
         const form = modal.querySelector('form');
@@ -849,7 +848,7 @@ const FamilyMap = {
         if (!modal) return;
         const container = modal.querySelector('#familyGenotypeFields');
         if (!container) return;
-        const input = this._input, fields = () => [...container.querySelectorAll('select')].map(el => [el.name.replace('geno_', ''), el]);
+        const input = Latest.now('familyInput'), fields = () => [...container.querySelectorAll('select')].map(el => [el.name.replace('geno_', ''), el]);
         const { bird_sex: sex } = this._formValues(modal.querySelector('form')), before = fieldValues(fields());   // 欄を作り直しても、入れた値は残す（登録画面と同じ carryBySex）
         genotypeFields(container, sex, locus => ({ name: `geno_${locus}` }));
         const lost = input.sex ? carryBySex(input.aside, input.sex, sex, before, fields()) : '';   // 開いたばかりの欄に、前の個体の値を引き継がない
@@ -861,7 +860,7 @@ const FamilyMap = {
     /** × ・キャンセル・Esc: 入力の途中なら、破棄してよいか聞いてから閉じる */
     async requestCloseInput() { if (await confirmDiscard(document.getElementById('birdInputModal'))) this.closeInputModal(); },
 
-    closeInputModal() { this._input?.release?.(); this._input = null; closeModal(document.getElementById('birdInputModal')); },
+    closeInputModal() { Latest.now('familyInput')?.release?.(); Latest.end('familyInput'); closeModal(document.getElementById('birdInputModal')); },
 
     /**
      * 入力欄から個体の記録を作る。元の記録（prev）があれば、開いたときの値から変わった欄だけを反映し、ほかは元のまま残す
@@ -869,7 +868,7 @@ const FamilyMap = {
      * 遺伝子型は、直した座位だけを genetics.php の BirdRecord が記録に反映する。つながらないときは例外
      */
     async _birdFromForm(form, prev, sex) {
-        const { shown } = this._input, now = this._formValues(form), changed = name => now[name] !== shown[name];
+        const { shown } = Latest.now('familyInput'), now = this._formValues(form), changed = name => now[name] !== shown[name];
         const bird = { ...(prev || BirdDB.placed({})) };
         if (!prev || changed('bird_sex') || GenoData.isSexed(sex)) bird.sex = sex;   // 性別不明の記録を無変更で保存したら、元の値のまま
         if (changed('bird_name')) { bird.name = writtenText(now['bird_name']); if (!bird.dbId) delete bird.id; }   // 手で置いた個体の名前を替えた: 登録から置いたときの番号（別の名前の記録）は、もう指さない
@@ -884,7 +883,7 @@ const FamilyMap = {
 
     async saveBirdInput(event) {
         event.preventDefault();
-        const button = event.target.querySelector('[type="submit"]'), input = this._input;
+        const button = event.target.querySelector('[type="submit"]'), input = Latest.now('familyInput');
         if (input.release) return;
         const field = await holdForm(input, event.target, button, () => this._saveInput(event));
         if (field) { field.scrollIntoView({ block: 'center' }); field.focus({ preventScroll: true }); }   // 断った欄へ動かす（確かめる間は欄を止めているので、解いてから）
@@ -892,7 +891,7 @@ const FamilyMap = {
 
     async _saveInput(event) {
         // 確かめる間に窓を閉じた（または別の個体を開いた）ら、保存しない。以前は、閉じて捨てたはずの子が、あとから家系図に加わった
-        const opened = this._input, closed = () => opened !== this._input || this.readOnly;   // 繁殖計画の表示に替わっていても、計画の図へは書かない
+        const opened = Latest.now('familyInput'), closed = () => !Latest.is('familyInput', opened) || this.readOnly;   // 繁殖計画の表示に替わっていても、計画の図へは書かない
         const { position } = opened;
         const form = event.target;
         const child = GenoData.childIndex(position) !== null, sex = child ? this._formValues(form).bird_sex : GenoData.sexAt(position);

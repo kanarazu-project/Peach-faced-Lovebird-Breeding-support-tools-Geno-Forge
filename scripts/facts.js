@@ -45,6 +45,8 @@ function handBox(k, v) {
   const kin = BirdDB.handNamesakes(k, b)[0], other = GenoData.ancestors().map(p => p !== k && GenoData.sexAt(p) === GenoData.sexAt(k) && FamilyMap.data[p]).find(x => x && !x.dbId && x.id && BirdDB.alike(x, b));
   return { ...b, id: v.id || kin?.id || other?.id || BirdDB.handId() };
 }
+/** 登録画面の保存を押し、確かめる間に止めた欄が戻る（保存が済んだ・断られた）まで待つ */
+async function saveForm() { document.getElementById('birdForm').requestSubmit(); await new Promise(go => setTimeout(go, 50)); while (Latest.now('birdForm').release) await new Promise(go => setTimeout(go, 50)); }
 /** 家系図1枚 map の、手で書いた欄（番号が無い）に、handBox と同じ答えで番号を付ける（近い世代から順に。同じ性別の欄の同じ名前は、同じ番号） */
 function handMap(map) {
   const out = { ...map }, seen = [];
@@ -83,7 +85,7 @@ async function openBrowser(more = '') {
   browser.newPage = async o => (await browser.newContext(o)).newPage();
   return browser;
 }
-const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.readAll = ${readAll}; window.handBox = ${handBox}; window.handMap = ${handMap}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
+const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.readAll = ${readAll}; window.handBox = ${handBox}; window.handMap = ${handMap}; window.saveForm = ${saveForm}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
 /** ブラウザの代わりの土台（node）で、家系図と画面の入口を除く画面の JS を読み込む。保存は、この土台の中だけ */
 function standIn(consts, root) {
   const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; }, vm = require('vm');

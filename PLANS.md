@@ -2121,7 +2121,7 @@ scripts/change-scope（新）・scripts/before-after・scripts/page-before-after
 | 段 | 内容 | 状態 |
 |---|---|---|
 | 4a | 持ち主を `Latest`（genodata.js）の1つに: begin・now・is・end。6 つの控えを移し、`newest` も同じ持ち主を使う。手で書く形を入口の検査（stale-flag）で止める | 済 |
-| 4b | 入力の窓の物（birdForm・_input）の「閉じたか」も `Latest` で見る（stale-flag の残り 2 個を 0 に） | 未 |
+| 4b | 入力の窓の物（birdForm・_input）の「閉じたか」も `Latest` で見る（stale-flag の残り 2 個を 0 に） | 済 |
 | 4c | 乱数の順番の検査を常設: サーバーの答えを止めたまま画面を操作し、答えを乱数の順に放して、出ている結果が「いまの入力の結果」か「古いと示してある」かだけであることを見る | 未 |
 | 4d | page-before-after に、相の推定の表示を足す。見た目を読む検査は、その見た目になるまで待つ形にそろえる（harness-corrections の 2027-01-02 の行） | 未 |
 
@@ -2129,4 +2129,8 @@ scripts/change-scope（新）・scripts/before-after・scripts/page-before-after
 - `Latest._held`（画面 → いまの問い）が、ただ1つの置き場所。状態の台帳（ssot-structure）は state 39 → 33。
 - 画面の答えは変えていない（change-scope の宣言は 0 行）。
 - 植えた誤り: hm-latest-is（`is` がいつも真）。前の 5 行（hm-ui-health-late-error・hm-ui-infer-late-error・hm-ui-wait-tab・hm-wait-input・hm-ui-health-stale）は、新しい行に合わせた。
+
+### 4b の結果
+- 登録画面の `birdForm`・家系図の `_input` を、`Latest` の `'birdForm'`・`'familyInput'` に移した。閉じたかは `Latest.is`、聞けなかった知らせは `Latest.failed`（閉じていれば知らせない）の1か所。
+- 入口の検査 stale-flag の許しは 0 個。状態の台帳は state 33 → 31。画面の答えは変えていない。
 
