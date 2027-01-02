@@ -871,7 +871,14 @@ async function importBirdDB(input) {
     const copy = BirdDB.backupOf(text, isCSV);
     if ((copy.birds || copy.maps) && copy.mode && copy.mode !== BirdDB.getMode() && !await askInRegister(uiText(BirdDB.isDemo() ? 'import_into_demo' : 'import_demo', { n: copy.birds, m: copy.maps }))) return;
     const sameCodes = () => { const met = new Map(); BirdDB.getAllBirds().forEach(b => { const k = nameKey(b.code); if (!BirdDB.isUnknownName(b.code)) met.set(k, [...(met.get(k) || []), b.code]); }); return [...met.values()].filter(l => l.length > 1).map(l => l[0]); }, codesBefore = sameCodes(), before = new Map([...BirdDB.leftBirds(), ...BirdDB.getAllBirds()].map(b => [b.id, b])), touched = [];
-    let result = isCSV ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge'));
+    // 文字だけで書いた祖先が、同じ名前: 同じ鳥かを聞いてから読む（文字からは決めない。答えるまで、何も足していない。答え names を渡せば、もう聞かれない）
+    let result, names;
+    for (;;) {
+        result = isCSV ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge', {}, names));
+        if (!result.ask) break;
+        names = {};
+        for (const k of Object.keys(result.ask)) if (result.ask[k].length) names[k] = await askInRegister(uiText('import_names_' + k, { n: result.ask[k].length, names: shortList(result.ask[k]) }));
+    }
     if (!result.success) { showToast(labelled(uiText('error'), result.error), 'error'); return; }
     // 登録済みの個体の中身がファイルと違う: ファイルの中身に替えるかを聞く（控えから戻せるように）
     const added = result.count;
@@ -881,7 +888,7 @@ async function importBirdDB(input) {
     for (let ask = result; ask.changed;) {
         if (!await askInRegister(uiText('import_changed', { n: ask.changed, names: shortList(ask.changedNames) })
             + (ask.newer ? '\n' + uiText('import_newer', { n: ask.newer }) : ''))) break;
-        const replaced = await whileAsking(BirdDB.importJSON(text, 'update', ask.versions));
+        const replaced = await whileAsking(BirdDB.importJSON(text, 'update', ask.versions, result.names));
         if (!replaced.success) { failed = labelled(uiText('error'), replaced.error); break; }   // 足した分は入っている。その知らせと一覧の更新は続ける
         left -= replaced.replaced;
         touched.push(...(replaced.touched || []));

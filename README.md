@@ -171,7 +171,7 @@ The full map, what JS may hold and the remaining issues are in [`docs/ssot.md`](
 
 The mathematical logic of `genetics.php` (genetic calculation core engine) has been verified for computational reliability through cross-referencing with *Principles of Avian Genetics for Aviculture* (full text) using Gemini 3 in a single context window for mathematical validation against genetic theory.
 
-### File List (19 files, 32,541 lines)
+### File List (19 files, 32,595 lines)
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -179,14 +179,14 @@ The mathematical logic of `genetics.php` (genetic calculation core engine) has b
 | style.css | 1,635 | All styles |
 | debug_test.php | 8,110 | Test suite |
 | index.php | 973 | Main UI + JS constant injection |
-| birds.js | 2,841 | Bird register, import / export, demo birds |
+| birds.js | 2,888 | Bird register, import / export, demo birds |
 | lang_pathfinder.php | 1,291 | Breeding path i18n (11 languages) |
 | page_data.php | 183 | Constants handed to the page scripts (facts, dictionary, version) |
 | planner.js | 357 | Breeding plan: asks the server and words the answer |
 | readme_lang.php | 1,768 | README i18n (11 languages) |
 | family.js | 1,546 | Family tree |
 | lang_guardian.php | 790 | Health check i18n (11 languages) |
-| app.js | 1,564 | Main application logic |
+| app.js | 1,571 | Main application logic |
 | pedigree.js | 313 | Pedigree chart rendering |
 | guardian.js | 120 | Asks the server about a pair and words the answer |
 | readme.php | 326 | README page |
@@ -555,7 +555,7 @@ The 🧮 Inference Logic section explains the rules above in every language of t
 - **Values taken from the parents.** A chick registered from a breeding result keeps the list of loci whose value follows from its parents (`fromParents`). When a parent's genotype is corrected, the affected chicks are named for review; they are not changed.
 - **Handwritten ancestors.** When a bird is registered whose name or code was written by hand as an ancestor of another bird, the form asks whether it is the same bird. Without that answer the text is not linked.
 - **Deleted birds.** The pedigree, genotype and colour of a deleted bird with recorded descendants are kept for kinship and for the count of consecutive generations.
-- **Names of handwritten ancestors.** A name written in an ancestor field is a record of its own, with a number given when it is written; the name is only a field of that record. In the registry form, a name that matches a handwritten ancestor already recorded, or the same name written in two fields of one form, is asked about before saving: the two are one bird only when you answer so, and without that answer the same name is a different bird. Handwritten ancestors in an imported file are told apart by their numbers. Names written as plain text in a file (CSV, or JSON without numbers), and names drawn by hand on the family map, are still matched by name and code (`BirdDB._meant`). When you correct such a name, or say it is a registered bird, the record keeps its number, so the saved family maps follow.
+- **Names of handwritten ancestors.** A name written in an ancestor field is a record of its own, with a number given when it is written; the name is only a field of that record. A name is never taken to be the same bird just because the text is the same. In the registry form, a name that matches a handwritten ancestor already recorded, or the same name written in two fields of one form, is asked about before saving. When a JSON file is imported, ancestors written as plain text (without numbers) are asked about before anything is read: whether the same text in the file is one bird, and whether a name that matches a handwritten ancestor already recorded is that bird (when two recorded ancestors share the name, it is read as a new bird). Without a “same bird” answer, each written name is a different bird. Inside one file only the same text (name and code) can be one bird. Handwritten ancestors exported by this app are told apart by their numbers. Names drawn by hand on the family map are still matched by name and code (`BirdDB.recordAt`). When you correct such a name, or say it is a registered bird, the record keeps its number, so the saved family maps follow.
 
 ---
 

@@ -38,6 +38,8 @@ function hearToasts(name) {
 function chooseFamilyFile(map) {
   const files = new DataTransfer(); files.items.add(new File([JSON.stringify(map)], 'f.json')); document.getElementById('familyImportFile').files = files.files;
 }
+/** 取り込みで、同じ名前の祖先が同じ鳥かを聞かれたら、どれにも「同じ鳥」と答える利用者（画面の importBirdDB と同じ、2度がけ）。B は、その画面の BirdDB */
+async function readAll(B, text) { const r = await B.importJSON(text); return r.ask ? B.importJSON(text, 'merge', {}, { file: true, hands: true }) : r; }
 /** 登録する個体の、祖先の欄の文字に、聞かれたこと全部に「同じ鳥」と答えたときの答え（picks）を付ける: もうある手書きの祖先と同じ名前は、その祖先。同じ個体の2か所の同じ名前は、同じ1羽 */
 function sameBirds(bird) {
   const ask = BirdDB.tryPedigree(null, bird.pedigree || {}, {}).ask, picks = {};
@@ -68,7 +70,7 @@ async function openBrowser(more = '') {
   browser.newPage = async o => (await browser.newContext(o)).newPage();
   return browser;
 }
-const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
+const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.readAll = ${readAll}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
 /** ブラウザの代わりの土台（node）で、家系図と画面の入口を除く画面の JS を読み込む。保存は、この土台の中だけ */
 function standIn(consts, root) {
   const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; }, vm = require('vm');
@@ -90,4 +92,4 @@ function badSeeds(name, results, last) {
   bad.forEach(r => console.log(`NG   ui-fuzz: ${name} ${r.seed}: ${r.errs.slice(0, 3).join(' / ')}\n       操作: ${r.log.slice(-last).join(' → ')}`));
   return bad;
 }
-module.exports = { pinMessage, inner, mulberry32, standIn, kinRow, badSeeds, openBrowser, facts: () => makeFacts(table()) };
+module.exports = { pinMessage, inner, mulberry32, standIn, kinRow, badSeeds, readAll, openBrowser, facts: () => makeFacts(table()) };
