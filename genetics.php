@@ -7241,8 +7241,8 @@ final class PairEvaluator
         $open = $this->openTraits($bird, false);
         $own = $open['lineages'] + $t['lineages'];
         // 隠れた変異の数（manySplits）も、「不明」の座位に、家族の記録と両立する隠れた変異があれば、持つとみなして数える
-        // （1つに決まる座位は、complete と見た目の読みが、もう traits に入れている）
-        $hidden = self::mayHide(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn(string $l): array => count($can = $this->line->can($bird, $l)) > 1 ? $can : []);
+        // （家族から1つに決まる座位は、complete が「不明」から外している。見た目から1つに決まる値は、隠れた変異ではない）
+        $hidden = self::mayHide(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn(string $l): array => $this->line->can($bird, $l));
         return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + $hidden, 'runs' => $this->runsFor($bird, $own)] + $t;   // 持つとみなした系統の、続けがけの世代数も数え直す
     }
 
@@ -7751,23 +7751,13 @@ final class BreedingPlan
 
     /**
      * 2羽の並べ方の組の重みが何であっても超えない、chance の平均の上限と、どの重みでも目標の子が出るか [上限, 出るか]。
-     * 上限は、目標の座位を持つ連鎖の組の全部で、2羽の並べ方を同時に1通りに決めたときの割合の最大（平均は、どの重みでも最大を超えない）。
+     * 上限は、目標の座位を持つ連鎖の組の全部で、2羽の並べ方を同時に1通りに決めたときの割合の最大（平均は、どの重みでも最大を超えない）: 1羽ずつの並べ方の全部の組の最大（chanceOf の3番目）。
      * （以前は、連鎖の組ごとに出した値の最小を取った。並べ方が1通りしか無い組の値は独立の平均と同じなので、上限がいつも独立の平均まで下がり、
      * 共通の子の記録で2羽の並べ方が相関する組（割合が独立の平均を超える）を、上位の組から落とした）
      */
     private function bounds(array $m, array $f): array
     {
-        return $this->byKind["bounds|{$m['kind']}|{$f['kind']}"] ??= (function () use ($m, $f) {
-            $most = $this->chance($m, $f, false)[2]; $sure = $this->chance($m, $f, false)[1] > 0;
-            if (count($m['readings']) > 1 || count($f['readings']) > 1) return [$most, $sure];
-            $fixed = [[]];   // 連鎖の組ごとに、2羽の並べ方を1通りずつ選んだ全部の組み合わせ
-            foreach ($this->linkedWant() as $group) {
-                $next = [];
-                foreach ($fixed as $both) foreach ($m['readings'][0][2][$group] as [$a, $b]) foreach ($f['readings'][0][2][$group] as [$c, $d]) $next[] = $both + [$group => [[$a, $b, $c, $d, 1.0]]];
-                $fixed = $next;
-            }
-            return [max(array_map(fn(array $both) => $this->chanceOf($m, $f, $both)[0], $fixed)), $sure];
-        })();
+        return $this->byKind["bounds|{$m['kind']}|{$f['kind']}"] ??= [$this->chance($m, $f, false)[2], $this->chance($m, $f, false)[1] > 0];
     }
 
     /** @return string[] 目標の座位を持つ、連鎖する組 */

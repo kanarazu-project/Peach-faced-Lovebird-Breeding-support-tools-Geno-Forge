@@ -1,3 +1,2 @@
-base	af98cb3e5ef2ee3ec64d8234d7bf7cc62925afd2
-why	計画の最後の組の子の隠れた変異の数（many_splits）が、親の「不明」の座位を2度数えていた（R19-4-1）。traits が数えたときの読みで「もう数えたか」を見る
-calc	plan	answer.finalHealth.ifUnknown*	2度数えていた座位のぶん、数が減る・上限に届かなくなった項目が消える
+base	49b8782990ef761c83a0c398dd5f03d13ce7a4dd
+why	答えを変えない計算と条件を消す（R19-10-6: bounds の総当たりは chanceOf の3番目と同じ値の数え直し。R19-10-7: mostTraits の count($can) > 1 の条件は、どの入力でも結果を変えない）。リファクタで、答えは変えない
