@@ -1107,11 +1107,20 @@ const BirdDB = {
      * hands: もうある手で書いた祖先のうち、その文字で呼べるもの（同じ性別）
      */
     _loneIn(ix, says) {
-        return says.flatMap(({ line }, i) => Object.entries(line).flatMap(([k, v]) => {
+        const all = says.flatMap(({ line }, i) => Object.entries(line).flatMap(([k, v]) => {
             const said = v ? this._said(ix, v) : null, sex = GenoData.sexAt(k), text = (said && !said.id && birdTag(said)) || '';
             return text && !this.isUnknownName(said.name || said.code) ? [{ i, k, sex, text, hands: this._namesakes(ix, sex, said) }] : [];
-        }));
+        })), groups = new Map(), at = n => n.i + ' ' + this._nameAt(n.sex, n.text);
+        // 1つの記録の血統で、同じ文字が真上・真下に並ぶ: 上の欄は、聞く相手にしない（答えが無いので、いつも新しい1羽）
+        all.forEach(n => groups.set(at(n), [...(groups.get(at(n)) || []), n]));
+        const may = new Set([...groups.values()].flatMap(g => this._askable(g, n => n.k)));
+        return all.filter(n => may.has(n));
     },
+    /**
+     * 同じ文字を書いた欄 places のうち、同じ鳥かを聞ける欄（真上・真下の欄の同じ名前の決まりは、ここだけ。登録画面も取り込みも、ここを通す）。
+     * 真上・真下に並ぶ欄（親子の位置）の鳥は、同じ鳥ではありえない。下（子に近い方）の欄だけを聞き、上の欄は、聞かずに別の鳥
+     */
+    _askable(places, fieldOf) { return places.filter(n => !places.some(m => GenoData.isAbove(fieldOf(n), fieldOf(m)))); },
     /**
      * 取り込むファイルの文字だけで書いた祖先のうち、もうある手で書いた祖先と同じ鳥かを聞けるもの [{ …_loneIn の行, at }]: その文字で呼べる祖先がちょうど1羽で、その祖先を呼べる文字も、ファイルにその1つだけ。
      * 1羽の祖先を呼べる文字が2つ以上（「P」の祖先に「P (R1)」と「P (R2)」）なら、どれがその鳥かは決まらないので、聞かない（どれも新しい鳥）
@@ -1524,9 +1533,9 @@ const BirdDB = {
     _sameNames(here, ix, bird, named, picks, may) {
         const open = named.filter(n => !(n.field in picks)), groups = new Map(), line = this._lineOf(bird, ix), was = here.get(bird.id) ? this._lineOf(here.get(bird.id), here) : {}, placesOf = id => [line, was].map(l => Object.keys(l).filter(at => l[at] === id)).find(list => list.length) || [];   // その祖先の居る位置: 書いた血統に無ければ（元の欄から消した）、保存してある血統での位置
         const hands = open.map(n => ({ field: n.field, text: n.text, kin: this._namesakes(ix, n.sex, ix.get(n.id)).filter(k => k.id !== n.id && here.get(k.id) && may(n.field, k.id)).map(k => ({ id: k.id, tag: birdTag(k), places: placesOf(k.id), birds: this._below(ix, k.id).filter(id => id !== bird.id).map(id => ix.get(id)) })) })).filter(x => x.kin.length);
-        // 同じ文字の2か所: もうある祖先とは「別の鳥」と答えた欄も入れる。真上・真下の欄（親子の位置）どうしは、同じ鳥ではありえないので、その組に入る欄は聞かない（どれも別の鳥）
+        // 同じ文字の2か所: もうある祖先とは「別の鳥」と答えた欄も入れる。真上・真下の欄（親子の位置）に並ぶときは、下の欄だけを聞く（_askable）
         named.filter(n => !(n.field in picks) || picks[n.field] === this.PICK_APART).forEach(n => { const at = this._nameAt(n.sex, n.text); groups.set(at, [...(groups.get(at) || []), n]); });
-        return { hands, twice: [...groups.values()].map(g => g.filter(n => !g.some(m => GenoData.lineal(m.field, n.field)))).filter(g => g.length > 1).map(g => ({ text: g[0].text, fields: g.map(n => n.field) })) };
+        return { hands, twice: [...groups.values()].map(g => this._askable(g, n => n.field)).filter(g => g.length > 1).map(g => ({ text: g[0].text, fields: g.map(n => n.field) })) };
     },
 
     /** 父（母）が別の個体に替わったら、前の父（母）につながる祖先を外す。不明だった父（母）が分かっただけなら、手で入力した祖先は残す */
