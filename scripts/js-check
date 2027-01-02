@@ -864,9 +864,11 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   { const papa = b('papa', 'male', { dam_sire_dam: 'hana' }), mimi = b('mimi', 'female', {}), rara = b('rara', 'female', {}), two = [b('ko', 'male', { sire: 'papa', sire_dam: 'mimi' }), b('mago', 'male', { sire_sire: 'papa', sire_sire_dam: 'rara' })], herd = [papa, mimi, rara, ...two];
     const asked = async parts => { const B = opened(); for (const birds of parts) await B.importJSON(JSON.stringify({ birds })); return B; };
     for (const parts of [[herd], [[...herd].reverse()], [[papa, mimi, rara], two], [two, [rara, mimi, papa]]]) { const B = await asked(parts), line = id => Object.entries(B.getBird(id).pedigree).filter(([, v]) => v).map(x => x.join()).join(' '); check(/^dam_sire_dam,/.test(line('papa')) && !line('mimi') && !line('rara'), `食い違う母を外したとき、祖先が別の個体に付く: papa ${line('papa')} / mimi ${line('mimi')} / rara ${line('rara')}`); } }
-  // 名前の分からない父の、その先の祖先と同じ1羽を、その父だと書いた: 登録の祖先を消さず、輪として知らせる
-  { const B = opened(), sophie = B.addBird({ name: 'Sophie', sex: 'female' }), kid = B.addBird({ name: 'Kid', sex: 'female', pedigree: { sire_dam: sophie.id, sire_sire_sire: 'Taro' } }), line = JSON.stringify(kid.pedigree);
-    check(!!B.tryPedigree(kid.id, { ...kid.pedigree, sire: 'Taro' }, kid.pedigree).loop && !!B.tryPedigree(null, { dam: kid.id, dam_sire: 'Taro' }).loop, '祖先として書いてある1羽を父に書いても、断らない');
+  // 名前の分からない父の、その先の祖先と同じ名前を、その父に書いた: 同じ鳥だと輪になるので、聞かずに、同じ名前の別の鳥。同じ鳥だという答えが届いたら、登録の祖先を消さず、輪として知らせる
+  { const B = opened(), sophie = B.addBird({ name: 'Sophie', sex: 'female' }), kid = B.addBird({ name: 'Kid', sex: 'female', pedigree: { sire_dam: sophie.id, sire_sire_sire: 'Taro' } }), line = JSON.stringify(kid.pedigree), taro = kid.pedigree.sire_sire_sire;
+    const typed = B.tryPedigree(kid.id, { ...kid.pedigree, sire: 'Taro' }, kid.pedigree);
+    check(!typed.loop && !typed.ask.hands.length && typed.pedigree.sire_sire_sire === taro && typed.pedigree.sire !== taro, `輪になる相手を、同じ鳥かと聞く・黙って同じ鳥にする: ${JSON.stringify([typed.loop, typed.ask, typed.pedigree.sire])}`);
+    check(!!B.tryPedigree(kid.id, { ...kid.pedigree, sire: 'Taro' }, kid.pedigree, false, { sire: taro }).loop && !!B.tryPedigree(null, { dam: kid.id, dam_sire: 'Taro' }, {}, false, { dam_sire: taro }).loop, '祖先として書いてある1羽を父に書いても、断らない');
     const told = await B.importJSON(JSON.stringify({ birds: [b('g', 'male', { dam: kid.id, dam_sire: 'Taro' })] })); check(JSON.stringify(B.getBird(kid.id).pedigree) === line && told.notes.some(n => n.kind === 'loop'), `登録済みの個体の祖先が、知らせなしに消える: ${JSON.stringify([line, B.getBird(kid.id).pedigree, told.notes])}`); }
   // コードの無い個体を足しただけでは、置き換えるかを聞かない。登録から消した個体を戻すと、前のコードを引き継ぐ
   { const B = opened(), herd = [b('k1', 'male', {}), b('k2', 'female', { sire: 'k1' }), b('k3', 'unknown', { dam: 'k2' })], told = await B.importJSON(JSON.stringify({ birds: herd })); check(told.count === 3 && told.changed === 0, `いま足した個体を、登録と違うと聞く: ${told.changedNames}`);
@@ -974,15 +976,15 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
   }
   // 控えでは名前の分からない祖先を、登録で誰か分かるように直した: 控えに置き換えたら、控えの血統に戻る（輪になる名前でも）
   for (const at of ['sire_dam_sire', 'sire_sire', 'dam_sire']) {
-    const B = opened(), d = B.addBird({ name: 'Dora', sex: 'female', pedigree: { [at]: 'Aa' } }); B.addBird({ name: 'Eva', sex: 'female', pedigree: { dam_dam_sire: 'Aa' } });
-    const file = B.exportJSON(), was = JSON.stringify(B.getBird(d.id).pedigree); B.updateBird(d.id, { pedigree: { sire: 'Aa' }, shown: B.getBird(d.id).pedigree });
+    const B = opened(), d = B.addBird({ name: 'Dora', sex: 'female', pedigree: { [at]: 'Aa' } }), aa = B.getBird(d.id).pedigree[at]; B.addBird({ name: 'Eva', sex: 'female', pedigree: { dam_dam_sire: 'Aa' }, picks: { dam_dam_sire: aa } });
+    const file = B.exportJSON(), was = JSON.stringify(B.getBird(d.id).pedigree); B.updateBird(d.id, { pedigree: { sire: 'Aa' }, shown: B.getBird(d.id).pedigree, picks: { sire: aa } });
     const met = await B.importJSON(file); await B.importJSON(file, 'update', met.versions); const again = await B.importJSON(file);
     check(met.changed === 1 && again.changed === 0 && JSON.stringify(B.getBird(d.id).pedigree) === was, `名前の分からない祖先を直した個体を、控えに戻す（${at}）: ${JSON.stringify([met.changed, again.changed, Object.entries(B.getBird(d.id).pedigree).filter(x => x[1])])}`);
   }
   // 登録に付け足した祖先が、控えでは空: 違うと言って聞く（黙って消さない）
   {
-    const B = opened(), d = B.addBird({ name: 'Dora', sex: 'female', pedigree: { sire_sire: 'Aa' } }), x = B.addBird({ name: 'Xena', sex: 'female', pedigree: { dam: 'Rosa', dam_dam_sire: 'Aa' } }), y = B.addBird({ name: 'Yuki', sex: 'female', pedigree: { dam: 'Rosa' } }), file = B.exportJSON();
-    B.updateBird(x.id, { pedigree: { dam: 'Rosa', dam_dam: d.id, dam_dam_sire: 'Aa' }, shown: B.getBird(x.id).pedigree });
+    const B = opened(), d = B.addBird({ name: 'Dora', sex: 'female', pedigree: { sire_sire: 'Aa' } }), aa = B.getBird(d.id).pedigree.sire_sire, x = B.addBird({ name: 'Xena', sex: 'female', pedigree: { dam: 'Rosa', dam_dam_sire: 'Aa' }, picks: { dam_dam_sire: aa } }), y = B.addBird({ name: 'Yuki', sex: 'female', pedigree: { dam: 'Rosa' }, picks: { dam: B.getBird(x.id).pedigree.dam } }), file = B.exportJSON();   // 同じ名前の祖先は、同じ鳥と答えた
+    B.updateBird(x.id, { pedigree: { dam: 'Rosa', dam_dam: d.id, dam_dam_sire: 'Aa' }, shown: B.getBird(x.id).pedigree, picks: { dam_dam_sire: aa } });
     const met = await B.importJSON(file); await B.importJSON(file, 'update', met.versions);
     check(Object.keys(met.versions).sort().join() === [d.id, x.id, y.id].sort().join() && B.known(B.getBird(d.id).pedigree.sire_sire)?.name === 'Aa' && !B.getBird(d.id).sire && !B.getBird(y.id).pedigree.dam_dam, `付け足した祖先: ${JSON.stringify([met.changedNames, B.getBird(d.id).pedigree, B.getBird(y.id).pedigree])}`);
   }
@@ -1083,6 +1085,18 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const wrote = B.getBird(hen.id).pedigree, called = k => (x => x && `${x.name} ${x.sex}`)(B.recordOf(wrote[k]));
     check(called('sire') === 'X1 male' && wrote.dam_dam_sire === wrote.sire && called('dam_dam_dam') === 'Cc female', `名前を直した祖先の前の名前を、ほかの欄に書いた: ${JSON.stringify(['sire', 'dam_dam_sire', 'dam_dam_dam'].map(called))}`);
   }
+  // 文字だけで書いた祖先は、答え（picks）が無ければ、同じ名前の祖先が居ても、新しい1羽（文字から、同じ鳥と決めない）。答えが番号なら、その記録。同じ印の欄どうしは、同じ1羽。聞く相手は、tryPedigree の ask
+  { const B = opened(), add = (name, more) => B.addBird({ name, sex: 'male', observed: { baseColor: 'green' }, genotype: {}, ...more }), hands = () => B.leftBirds().filter(k => k.written).map(k => k.name).sort().join(), at = (b, k) => B.getBird(b.id).pedigree[k];
+    const k1 = add('K1', { pedigree: { sire: 'Taro' } }), taro = at(k1, 'sire'), ask = B.tryPedigree(null, { sire: 'Taro', dam_sire: 'taro', dam: 'Taro' }, {}).ask;
+    check(JSON.stringify(ask.hands.map(h => [h.field, h.text, h.kin.map(k => [k.id, k.tag, k.birds.map(b => b.name)])])) === JSON.stringify([['sire', 'Taro', [[taro, 'Taro', ['K1']]]], ['dam_sire', 'taro', [[taro, 'Taro', ['K1']]]]]) && JSON.stringify(ask.twice) === JSON.stringify([{ text: 'Taro', fields: ['sire', 'dam_sire'] }]), `同じ名前の祖先を聞く相手: ${JSON.stringify(ask)}`);
+    const k2 = add('K2', { pedigree: { sire: 'Taro' } }), k3 = add('K3', { pedigree: { sire: 'Taro' }, picks: { sire: taro } }), k4 = add('K4', { pedigree: { sire: 'Taro' }, picks: { sire: B.PICK_APART } });
+    check(at(k2, 'sire') !== taro && at(k3, 'sire') === taro && ![taro, at(k2, 'sire')].includes(at(k4, 'sire')) && hands() === 'Taro,Taro,Taro', `答えの無い同じ名前を、同じ鳥にする・答えた相手につながない: ${hands()}`);
+    const one = B.PICK_NEW + 'sire_sire', k5 = add('K5', { pedigree: { sire_sire: 'P', dam_sire: 'P', dam_dam_sire: 'P' }, picks: { sire_sire: one, dam_sire: one } });
+    check(at(k5, 'sire_sire') === at(k5, 'dam_sire') && at(k5, 'dam_dam_sire') !== at(k5, 'sire_sire') && hands() === 'P,P,Taro,Taro,Taro', `同じ印の欄が同じ1羽にならない・印の無い欄までまとめる: ${hands()}`);
+    // 見えていて直していない欄は、聞かない・記録も変わらない。雌の欄の番号を雄の欄の答えにしても、つながない
+    const was = JSON.stringify(B.getBird(k5.id).pedigree), again = B.tryPedigree(k5.id, B.getBird(k5.id).pedigree, B.getBird(k5.id).pedigree); B.updateBird(k5.id, { notes: 'x', pedigree: { sire_sire: 'P', dam_sire: 'P', dam_dam_sire: 'P' }, shown: B.getBird(k5.id).pedigree });
+    const hen = add('K6', { pedigree: { dam: 'Hana' } }), k7 = add('K7', { pedigree: { sire: 'Hana' }, picks: { sire: at(hen, 'dam') } });
+    check(!again.ask.hands.length && !again.ask.twice.length && JSON.stringify(B.getBird(k5.id).pedigree) === was && at(k7, 'sire') !== at(hen, 'dam') && B.recordOf(at(k7, 'sire')).sex === 'male', `直していない欄を聞く・記録が変わる・性別の違う記録につなぐ: ${JSON.stringify(again.ask)}`); }
   // 書いた文字は番号ではない: 「Taro」を登録の個体につないだ・直したあとで、同じ文字で書いた別の鳥（性別が違うことも）は、控えで戻しても、手で書いたまま
   for (const sex of ['male', 'female']) for (const how of ['つなぐ', '直す']) {
     const page = openPage(), B = page.$B, side = GD.sideOf(sex), add = (name, s, more = {}) => B.addBird({ name, sex: s, genotype: {}, observed: { baseColor: 'green' }, ...more });

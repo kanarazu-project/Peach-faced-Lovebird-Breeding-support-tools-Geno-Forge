@@ -515,6 +515,36 @@ async function whichGone(bird) { for (const gone of BirdDB.goneBirds(bird)) if (
 const BIRD_INPUTS = [['name', 'birdName'], ['code', 'birdCode'], ['sex', 'birdSex'], ['birthDate', 'birdBirthDate'], ['lineage', 'birdLineage'], ['notes', 'birdNotes'],
     ['inbreedingGen', 'birdInbreedingGen', bird => bird.inbreedingGen || 0, text => BirdDB.readGenerations(text)], ['status', 'birdStatus', bird => (BirdDB.isAway(bird) ? bird.status : '')]];
 
+/**
+ * 祖先の欄に文字で書いた鳥が、どの鳥かを聞いて、答え（位置 → もうある記録の番号・同じ1羽の印・別の鳥）を返す。聞く相手は BirdDB.tryPedigree の ask。
+ * 前に答えた文字は、聞き直さない（ほかの欄を直して保存し直しても）。screen: 登録画面の状態
+ */
+async function sameBirdAnswers(screen, ask) {
+    const kept = screen.answers || (screen.answers = { hands: {}, twice: {} }), picks = {}, apart = BirdDB.PICK_APART;
+    for (const x of ask.hands) {
+        const key = JSON.stringify([x.field, x.text, x.kin.map(k => k.id)]);
+        if (!(key in kept.hands)) {
+            let pick = apart;
+            for (const k of x.kin) {
+                if (await customConfirm(uiText('ancestor_same', { role: BirdDB.positionName(x.field), text: x.text, name: k.tag, names: listed([...k.places.map(at => BirdDB.positionName(at)), namesOf(k.birds)].filter(Boolean)) }))) { pick = k.id; break; }
+                if (screen !== birdForm) return picks;
+            }
+            kept.hands[key] = pick;
+        }
+        picks[x.field] = kept.hands[key];
+    }
+    for (const g of ask.twice) {
+        const open = g.fields.filter(f => !(f in picks) || picks[f] === apart), key = JSON.stringify([g.text, open]);
+        if (open.length < 2) continue;
+        if (!(key in kept.twice)) {
+            kept.twice[key] = await customConfirm(uiText('ancestor_twice', { text: g.text, roles: listed(open.map(f => BirdDB.positionName(f))) }));
+            if (screen !== birdForm) return picks;
+        }
+        open.forEach(f => { picks[f] = kept.twice[key] ? BirdDB.PICK_NEW + open[0] : apart; });
+    }
+    return picks;
+}
+
 async function saveBird(event) {
     event.preventDefault();
     const screen = birdForm;
@@ -530,7 +560,11 @@ async function saveBird(event) {
     const [sireId, damId] = Object.values(BIRD_PARENT).map(fieldValue);
 
     // 親と祖先に、自分自身や自分の子孫を入れさせない
-    const shown = screen.recorded, entered = formPedigree(), versionOf = id => BirdDB.versionOf(BirdDB.getBird(id)), tried = BirdDB.tryPedigree(screen.bird, entered, shown, !!screen.bird && versionOf(screen.bird) !== screen.version), { pedigree } = tried;
+    const shown = screen.recorded, entered = formPedigree(), versionOf = id => BirdDB.versionOf(BirdDB.getBird(id)), stale = !!screen.bird && versionOf(screen.bird) !== screen.version, first = BirdDB.tryPedigree(screen.bird, entered, shown, stale);
+    // 祖先の欄に文字で書いた鳥が、もう書いてある祖先と同じ名前・同じ画面の2か所に同じ名前: 同じ鳥かを聞く。答えなければ、別の鳥（文字から、同じ鳥と決めない）
+    const picks = await sameBirdAnswers(screen, first.ask);
+    if (screen !== birdForm) return;
+    const tried = Object.keys(picks).length ? BirdDB.tryPedigree(screen.bird, entered, shown, stale, picks) : first, { pedigree } = tried;
     // 輪になるかは、保存したらどうなるか（tryPedigree）だけで決める
     const loopIn = ({ loop }, id) => loop && { ...BirdDB.loopError(loop.id, id, loop.name), field: loop.field };   // 名前は、保存したつもりの記録のもの（この画面で直した名前）
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）
@@ -564,7 +598,7 @@ async function saveBird(event) {
         // 親は ID と名前だけ持つ（登録に無くなったときの表示用）。記録を丸ごと写すと、世代を重ねるたびに祖先の写しが入れ子で増える
         sire: parentRef(sireId),
         dam: parentRef(damId),
-        pedigree: entered, shown, apart   // 書いたまま渡す（下見で付けた番号を渡すと、それを書いた文字と読んでしまう）
+        pedigree: entered, shown, apart, picks   // 書いたまま渡す（下見で付けた番号を渡すと、それを書いた文字と読んでしまう）
     };
 
     // 記録（座位・羽色・相）はサーバー（genetics.php の BirdForm）が作る。「不明」の座位があれば羽色が要る
@@ -656,7 +690,7 @@ async function saveBird(event) {
     if (screen !== birdForm) return;
     // 聞いている間に、別の窓で血統が変わって輪になった・この個体が消された
     birdData.force = !!editing && agreed !== screen.version;   // 開いたあとに別の窓で直された記録を、上書きしてよいと答えた
-    const late = loopIn(BirdDB.tryPedigree(editing, entered, shown, birdData.force), editing);
+    const late = loopIn(BirdDB.tryPedigree(editing, entered, shown, birdData.force, picks), editing);
     if (late) { showToast(late.error, 'error'); goToPedigreeField(late.field); return; }
     if (editing && !BirdDB.getBird(editing)) { showToast(uiText('bird_not_found'), 'error'); return; }
     const was = editing && BirdDB.getBird(editing), saved = editing ? BirdDB.updateBird(editing, birdData) : BirdDB.addBird(birdData);

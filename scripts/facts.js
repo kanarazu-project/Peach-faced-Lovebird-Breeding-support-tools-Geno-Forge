@@ -38,10 +38,17 @@ function hearToasts(name) {
 function chooseFamilyFile(map) {
   const files = new DataTransfer(); files.items.add(new File([JSON.stringify(map)], 'f.json')); document.getElementById('familyImportFile').files = files.files;
 }
-/** 記録に無い座位を、確かめた野生型として全部そろえた個体で、登録を作り直す: [名前, 性別, 変異の座位, ほかの欄] の一覧 */
+/** 登録する個体の、祖先の欄の文字に、聞かれたこと全部に「同じ鳥」と答えたときの答え（picks）を付ける: もうある手書きの祖先と同じ名前は、その祖先。同じ個体の2か所の同じ名前は、同じ1羽 */
+function sameBirds(bird) {
+  const ask = BirdDB.tryPedigree(null, bird.pedigree || {}, {}).ask, picks = {};
+  ask.hands.forEach(x => { picks[x.field] = x.kin[0].id; });
+  ask.twice.forEach(g => { const open = g.fields.filter(f => !(f in picks)); if (open.length > 1) open.forEach(f => { picks[f] = BirdDB.PICK_NEW + open[0]; }); });
+  return { ...bird, picks };
+}
+/** 記録に無い座位を、確かめた野生型として全部そろえた個体で、登録を作り直す: [名前, 性別, 変異の座位, ほかの欄] の一覧。同じ名前で書いた祖先は、同じ鳥 */
 function registerFull(list) {
   clearBirds();
-  list.forEach(([name, sex, g, more = {}]) => BirdDB.addBird({ name, sex, ...more, genotype: { ...Object.fromEntries(Object.keys(Facts.data.loci).map(l => [l, Facts.wildGenotype(l, sex)])), [Facts.data.recordUnknownLoci]: [], ...g } }));
+  list.forEach(([name, sex, g, more = {}]) => BirdDB.addBird({ name, sex, ...sameBirds(more), genotype: { ...Object.fromEntries(Object.keys(Facts.data.loci).map(l => [l, Facts.wildGenotype(l, sex)])), [Facts.data.recordUnknownLoci]: [], ...g } }));
 }
 /** 登録の個体を、家系図の位置に置いて描く: { 位置: 番号 } */
 function placeBirds(at) {
@@ -61,7 +68,7 @@ async function openBrowser(more = '') {
   browser.newPage = async o => (await browser.newContext(o)).newPage();
   return browser;
 }
-const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
+const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
 /** ブラウザの代わりの土台（node）で、家系図と画面の入口を除く画面の JS を読み込む。保存は、この土台の中だけ */
 function standIn(consts, root) {
   const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; }, vm = require('vm');
