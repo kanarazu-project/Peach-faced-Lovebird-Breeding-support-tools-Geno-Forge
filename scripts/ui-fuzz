@@ -726,6 +726,81 @@ const run = async (browser, seed) => {
   process.exit(bad.length || idle ? 1 : 0);
 })();
 JS
+  cat > "$work/names.js" <<'JS'
+// 同じ名前の祖先の総当たり: 登録画面（本物の窓）で、祖先の欄に名前を書いて保存する。もうある手書きの祖先（6 通り）× 書く位置（1〜2 か所）× 名前の形（7 通り）× 答え方（4 通り）。
+// 聞かれること・つながる相手・できる記録を、決まりの文（同じ名前は聞いて、「同じ鳥」と答えたときだけ同じ1羽。親子の位置の同じ名前は、聞かずに別の鳥。輪になる相手は聞かない）から作った期待値と比べる。
+// 保存のあと、開き直して無変更で保存しても、何も聞かれず、記録は変わらない。既定は、組み合わせ 12,600 通りから、種で決まる一部。UI_FUZZ_NAMES=all で全部
+const { openBrowser, mulberry32 } = require(process.cwd() + '/scripts/facts.js');
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), ALL = process.env.UI_FUZZ_NAMES === 'all', EACH = 48;
+const norm = t => String(t).normalize('NFKC').trim().toLowerCase(), unknown = t => ['不明', '?', ''].includes(norm(t));
+const sexAt = f => (f.split('_').pop() === 'sire' ? 'male' : 'female'), inLine = (a, b) => a.startsWith(b + '_') || b.startsWith(a + '_');
+const callings = r => [r.name, r.code, r.name && r.code ? `${r.name} (${r.code})` : ''].filter(Boolean).map(norm), alike = (text, k) => callings({ name: text.trim(), code: '' }).some(v => callings(k).includes(v));
+const SETUPS = { S0: [], S1: [['A', 'sire_sire', 'Taro']], S2: [['A', 'sire_sire', 'Taro'], ['B', 'sire_sire', 'Taro']], S3: [['A', 'sire_sire', { name: 'Taro', code: 'R1' }]], S4: [['A', 'dam_dam', 'Taro']], S5: [['A', 'sire_sire', 'Taro'], ['B', 'dam_sire', 'R1']] };
+const PLACES = ['sire_sire', 'dam_sire', 'sire_dam', 'sire_sire_sire', 'dam_sire_sire'], NAMES = ['Taro', 'ｔａｒｏ', ' Taro ', 'R1', 'Taro (R1)', '不明', 'Hana'];
+const WAYS = { yes: () => true, no: () => false, yn: i => i % 2 === 0, ny: i => i % 2 === 1 };
+const CASES = []; for (const s of Object.keys(SETUPS)) for (const w of Object.keys(WAYS)) PLACES.forEach((p, i) => { NAMES.forEach(n => CASES.push([s, w, { [p]: n }])); PLACES.slice(i + 1).forEach(q => NAMES.forEach(n => NAMES.forEach(m => CASES.push([s, w, { [p]: n, [q]: m }])))); });
+// 窓の中: 登録を空にして、もうある個体を作り、登録画面で書いて保存する。聞かれた文（鍵と中身）と、保存した記録を返す
+const inPage = async ({ setup, fields, answers }) => {
+  localStorage.clear(); BirdDB.init(); const said = new Map(), asked = []; let n = 0;
+  if (!window.realText) { window.realText = uiText; window.uiText = (k, p) => { const s = realText(k, p); window.saidNow.set(s, { k, p }); return s; }; }
+  window.saidNow = said; window.customConfirm = async m => { asked.push(said.get(m) || { k: String(m).slice(0, 40) }); return !!answers[n++]; };
+  const E = setup.map(([holder, at, who]) => { const b = BirdDB.addBird({ name: holder, sex: 'male', genotype: {}, observed: { baseColor: 'green' }, pedigree: { [at]: who } }), id = BirdDB.getBird(b.id).pedigree[at], k = BirdDB.known(id); return { id, name: k.name, code: k.code || '', sex: k.sex, holder }; });
+  const print = () => JSON.stringify({ birds: BirdDB.getAllBirds().map(b => ({ id: b.id, name: b.name, pedigree: b.pedigree })), kin: BirdDB.leftBirds().map(k => ({ id: k.id, name: k.name, code: k.code, sex: k.sex, written: !!k.written, sire: k.sire, dam: k.dam })) });
+  const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  await openBirdForm(); set('birdName', 'K'); set('birdColor', 'green'); Object.entries(fields).forEach(([k, v]) => set('pedigree_' + k, v)); await saveForm();
+  const open = document.getElementById('birdModal').classList.contains('active'), kid = BirdDB.getAllBirds().find(b => b.name === 'K');
+  if (open || !kid) { closeBirdForm(); return { E, asked, saved: false }; }
+  const ped = kid.pedigree, known = Object.fromEntries(Object.entries(ped).filter(([, id]) => id).map(([f, id]) => [f, (k => k && { name: k.name, code: k.code || '', sex: k.sex, written: !!k.written })(BirdDB.known(id))]));
+  const kin = BirdDB.leftBirds().filter(k => k.written).map(k => ({ id: k.id, name: k.name, code: k.code || '' })), was = print(), before = asked.length;
+  await openBirdForm(kid.id); await saveForm(); const still = document.getElementById('birdModal').classList.contains('active'); if (still) closeBirdForm();
+  return { E, asked: asked.slice(0, before), saved: true, ped, known, kin, again: { asks: asked.length - before, same: print() === was, still, what: asked.slice(before).map(m => [m.k, JSON.stringify(m.p || '').slice(0, 160)]), vals: still ? [...document.querySelectorAll('[id^=pedigree_]')].filter(e => e.value).map(e => [e.id, e.value]) : [] } };
+};
+const run = async (browser, seed) => {
+  const rnd = mulberry32(Math.imul(seed + 23, 2654435761) >>> 0), mine = ALL ? CASES.filter((c, i) => i % seeds.length === seeds.indexOf(seed)) : Array.from({ length: EACH }, () => CASES[Math.floor(rnd() * CASES.length)]);
+  const context = await browser.newContext(), p = await context.newPage(), errs = [], seen = { same: 0, twice: 0, line: 0, link: 0 }; p.on('pageerror', e => errs.push('ページのエラー: ' + e.message.slice(0, 200)));
+  await p.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await p.evaluate(async () => { await BirdDB.ready; });
+  const POS = await p.evaluate(() => GenoData.ancestors().filter(k => !GenoData.parents().includes(k))), roleOf = Object.fromEntries(Object.entries(await p.evaluate(l => Object.fromEntries(l.map(f => [f, BirdDB.positionName(f)])), POS)).map(([f, r]) => [r, f]));
+  for (const [sName, wName, fields] of mine) {
+    const way = WAYS[wName], r = await p.evaluate(inPage, { setup: SETUPS[sName], fields, answers: Array.from({ length: 12 }, (x, i) => way(i)) }), E = r.E, tag = `${sName}/${wName}/${JSON.stringify(fields)}`, bad = [];
+    // 期待値（決まりから）
+    const order = POS.filter(f => f in fields && !unknown(fields[f])), link = {}, want = []; let qi = 0;
+    for (const f of order) for (const k of E.filter(k => k.sex === sexAt(f) && alike(fields[f], k))) { if (order.some(g => link[g] === k.id && inLine(f, g))) continue; want.push(`same|${f}|${k.holder}`); if (way(qi++)) { link[f] = k.id; break; } }
+    const groups = new Map(), cls = {}; order.filter(f => !link[f]).forEach(f => { const key = sexAt(f) + norm(fields[f]); groups.set(key, [...(groups.get(key) || []), f]); }); order.forEach(f => { cls[f] = link[f] || 'new:' + f; });
+    for (const g of groups.values()) if (g.length > 1) { if (g.some(a => g.some(b => inLine(a, b)))) { seen.line++; continue; } want.push(`twice|${g.join('+')}`); if (way(qi++)) g.forEach(f => { cls[f] = 'new:' + g[0]; }); }
+    seen.same += want.filter(x => x.startsWith('same')).length; seen.twice += want.filter(x => x.startsWith('twice')).length; seen.link += Object.keys(link).length;
+    // 実物
+    const got = r.asked.map(m => (m.k === 'ancestor_same' ? `same|${roleOf[m.p.role]}|${(String(m.p.names).match(/(?:^|, |、)([AB])(?= \(|, |、|$)/) || [])[1]}` : m.k === 'ancestor_twice' ? `twice|${String(m.p.roles).split(/, |、/).map(x => roleOf[x]).join('+')}` : m.k));
+    if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`聞いたこと: 期待 ${JSON.stringify(want)} 実際 ${JSON.stringify(got)}`);
+    if (!r.saved) bad.push('保存できない');
+    else {
+      for (const f of POS) {
+        const id = r.ped[f] || null, k = r.known[f];
+        if (!(f in cls)) { if (id) bad.push(`書いていない位置 ${f} に ${k?.name}`); continue; }
+        if (!id) { bad.push(`${f} が空`); continue; }
+        if (link[f] ? id !== link[f] : E.some(e => e.id === id)) bad.push(`${f}: つなぐ相手が違う（期待 ${link[f] ? 'もうある祖先' : '新しい1羽'}）`);
+        if (!link[f] && ((norm(k.name) !== norm(fields[f]) && !(E.some(e => e.code && norm(`${e.name} (${e.code})`) === norm(fields[f])) && norm(`${k.name} (${k.code})`) === norm(fields[f]))) || k.sex !== sexAt(f) || !k.written)) bad.push(`${f}: 新しい記録の名前・性別が違う ${JSON.stringify([k.name, k.sex])}`);
+        for (const g of POS) if (g > f && g in cls && r.ped[g] && (cls[f] === cls[g]) !== (id === r.ped[g])) bad.push(`${f} と ${g}: ${cls[f] === cls[g] ? '同じ1羽のはずが別' : '別の鳥のはずが同じ1羽'}`);
+      }
+      const made = E.length + new Set(Object.values(cls).filter(c => c.startsWith('new:'))).size; if (r.kin.length !== made) bad.push(`手書きの祖先の数: 期待 ${made} 実際 ${r.kin.length}`);
+      for (const e of E) { const k = r.kin.find(x => x.id === e.id); if (!k || k.name !== e.name || k.code !== e.code) bad.push(`もうある祖先（${e.holder} の）の記録が変わった: ${JSON.stringify([k?.name, k?.code])}`); }
+      if (r.again.asks || r.again.still || !r.again.same) bad.push(`開き直して無変更で保存すると、聞く・記録が変わる: ${JSON.stringify(r.again)}`);
+    }
+    if (bad.length) errs.push(`${tag}: ${bad.join(' / ')}`);
+  }
+  await context.close();
+  return { checked: mine.length, seen, seed, errs };
+};
+(async () => {
+  const browser = await openBrowser(), results = await Promise.all(seeds.map(seed => run(browser, seed).catch(e => ({ checked: 0, seen: {}, seed, errs: ['止まった: ' + e.stack.slice(0, 500)] }))));
+  await browser.close(); const bad = results.filter(r => r.errs.length), sum = k => results.reduce((n, r) => n + (r.seen[k] || 0), 0), checked = results.reduce((n, r) => n + r.checked, 0);
+  bad.forEach(r => { console.log(`NG   ui-fuzz: 同じ名前の祖先（種 ${r.seed}）: 食い違い ${r.errs.length} 件`); r.errs.slice(0, 5).forEach(e => console.log('       ' + e)); });
+  // 空回りしていないこと: 「同じ鳥か」「同じ1羽か」を聞く場合・親子の位置の同じ名前・つなぐ答えが、どれも当たっている
+  const idle = !bad.length && ['same', 'twice', 'line', 'link'].filter(k => !sum(k));
+  if (idle.length) console.log(`NG   ui-fuzz: 同じ名前の祖先の検査が空回りしている（当たらなかった場合: ${idle.join('・')}）`);
+  if (!bad.length && !idle.length) console.log(`OK   ui-fuzz: 登録画面の祖先の同じ名前 ${checked} 通り（聞く ${sum('same') + sum('twice')} 回・つなぐ ${sum('link')} か所・親子の位置 ${sum('line')} 組）で、聞かれること・つながる相手・できる記録が、決まりから作った期待値と一致`);
+  process.exit(bad.length || (idle && idle.length) ? 1 : 0);
+})();
+JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
   seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
@@ -742,6 +817,7 @@ JS
     wait "$upid" || rc=1; cat "$work/ui.out"
     # 待ちの検査は、ほかの検査が済んでから（計算機が混んでいると、待っていることを出すまでの時間がずれて、同じ種でも操作の当たり方が変わる）
     BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/wait.js" || rc=1
+    BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/names.js" || rc=1
   fi
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
 else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi
