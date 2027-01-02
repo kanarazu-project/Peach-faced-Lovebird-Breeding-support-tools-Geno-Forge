@@ -1501,8 +1501,8 @@ const BirdDB = {
      * @return {{ hands: Array, twice: Array }} hands: もうある手書きの祖先と、名前かコードが同じ { field, text, kin: [{ id, tag, places: この個体の血統でその祖先の居る位置, birds: その祖先を持つ、ほかの個体 }] }。twice: 同じ保存の中で、同じ性別の欄に2か所以上書いた同じ文字 { text, fields }
      */
     _sameNames(here, ix, bird, named, picks, may) {
-        const open = named.filter(n => !(n.field in picks)), groups = new Map(), line = this._lineOf(bird, ix);
-        const hands = open.map(n => ({ field: n.field, text: n.text, kin: this._namesakes(ix, n.sex, ix.get(n.id)).filter(k => k.id !== n.id && here.get(k.id) && may(n.field, k.id)).map(k => ({ id: k.id, tag: birdTag(k), places: Object.entries(line).filter(([, id]) => id === k.id).map(([at]) => at), birds: this._below(ix, k.id).filter(id => id !== bird.id).map(id => ix.get(id)) })) })).filter(x => x.kin.length);
+        const open = named.filter(n => !(n.field in picks)), groups = new Map(), line = this._lineOf(bird, ix), was = here.get(bird.id) ? this._lineOf(here.get(bird.id), here) : {}, placesOf = id => [line, was].map(l => Object.keys(l).filter(at => l[at] === id)).find(list => list.length) || [];   // その祖先の居る位置: 書いた血統に無ければ（元の欄から消した）、保存してある血統での位置
+        const hands = open.map(n => ({ field: n.field, text: n.text, kin: this._namesakes(ix, n.sex, ix.get(n.id)).filter(k => k.id !== n.id && here.get(k.id) && may(n.field, k.id)).map(k => ({ id: k.id, tag: birdTag(k), places: placesOf(k.id), birds: this._below(ix, k.id).filter(id => id !== bird.id).map(id => ix.get(id)) })) })).filter(x => x.kin.length);
         // 同じ文字の2か所: もうある祖先とは「別の鳥」と答えた欄も入れる。真上・真下の欄（親子の位置）どうしは、同じ鳥ではありえないので、その組に入る欄は聞かない（どれも別の鳥）
         named.filter(n => !(n.field in picks) || picks[n.field] === this.PICK_APART).forEach(n => { const at = this._nameAt(n.sex, n.text); groups.set(at, [...(groups.get(at) || []), n]); });
         return { hands, twice: [...groups.values()].map(g => g.filter(n => !g.some(m => GenoData.lineal(m.field, n.field)))).filter(g => g.length > 1).map(g => ({ text: g[0].text, fields: g.map(n => n.field) })) };

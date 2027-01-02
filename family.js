@@ -461,7 +461,7 @@ const FamilyMap = {
         for (const kin of hands.filter(k => !above(k.id))) if (await customConfirm(uiText('ancestor_same', { role, text, name: kin.tag, names: namesOf(kin.birds) }))) return { ...bird, id: kin.id };
         const others = new Map();   // この図の、ほかの手で書いた欄: 番号 → 位置の一覧
         GenoData.ancestors().filter(p => p !== position && GenoData.sexAt(p) === GenoData.sexAt(position)).forEach(p => { const b = this.data[p]; if (b && !b.dbId && b.id && !above(b.id) && !hands.some(k => k.id === b.id) && BirdDB.alike(b, bird)) others.set(b.id, [...(others.get(b.id) || []), p]); });
-        for (const [id, places] of others) if (await customConfirm(uiText('ancestor_twice', { text, roles: listed([position, ...places].map(p => this._getPositionLabelDetailed(p))) }))) return { ...bird, id };
+        for (const [id, places] of others) if (await customConfirm(uiText('ancestor_twice', { text, roles: listed([position, ...places].map(p => this._getPositionLabel(p))) }))) return { ...bird, id };
         return { ...bird, id: BirdDB.handId() };
     },
 

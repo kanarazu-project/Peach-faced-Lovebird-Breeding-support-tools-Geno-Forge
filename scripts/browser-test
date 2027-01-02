@@ -429,7 +429,7 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 書き替えていなければ、聞き直さない。名前を書き替えたら、もう1度聞く。同じ1羽と答えたら、同じ番号で、血縁を数える
       const kept = await idOf('dam_sire'); must((await write('dam_sire', 'ソラ')).length === 0 && await idOf('dam_sire') === kept, '書き替えていない欄で、聞き直す・番号が変わる');
       must((await write('dam_sire', 'ウミ')).length === 0 && await idOf('dam_sire') !== kept, '名前を書き替えたのに、前の番号の鳥のまま');
-      await write('dam_sire', 'ソラ', [true]); must(await idOf('dam_sire') === await idOf('sire_sire') && await f() === 0.125, '同じ1羽と答えたのに、血縁を数えない: ' + await f());
+      const qBack = await write('dam_sire', 'ソラ', [true]); must(!/ウミ/.test(qBack[0]), '書き替えた欄を聞く文が、書き替える前の名前を言う: ' + qBack[0]); must(await idOf('dam_sire') === await idOf('sire_sire') && await f() === 0.125, '同じ1羽と答えたのに、血縁を数えない: ' + await f());
       // 全角半角・後ろの空白だけの書き替えは、同じ名前: 聞き直さず、番号も血縁もそのまま
       for (const same of ['ソラ ', 'ｿﾗ']) must((await write('dam_sire', same)).length === 0 && await idOf('dam_sire') === await idOf('sire_sire') && await f() === 0.125, `同じ名前の書き替え「${same}」で、番号が消える・血縁が切れる: ` + JSON.stringify([await idOf('dam_sire'), await f()]));
       // もう記録にある手で書いた祖先と同じ名前: その祖先と同じ鳥かを聞く（持っている個体の名前も言う）
@@ -461,6 +461,9 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       const qUp = await add('七', { sire_sire: 'ピコ', sire_sire_sire: 'ピコ' }, [true, false]), seven = await ped('七'); must(qUp.length === 2 && /一/.test(qUp[0]) && /二/.test(qUp[1]) && seven.sire_sire === (await ped('一')).sire_sire && !!seven.sire_sire_sire && ![(await ped('一')).sire_sire, (await ped('二')).sire_sire].includes(seven.sire_sire_sire), '同じ鳥と答えた祖先を、その父の欄でも聞く・保存できない: ' + JSON.stringify([qUp, seven]));
       // 直していない欄は、聞かない。保存し直しても、同じ記録のまま
       const id = await p.evaluate(() => BirdDB.getAllBirds().find(b => b.name === '五').id); await p.click(`[data-id="${id}"] [data-act=edit]`); await p.fill('#birdNotes', 'x'); must((await fillIn({}, [])).length === 0 && JSON.stringify(await ped('五')) === JSON.stringify(five), '直していない祖先の欄で、記録が変わる');
+      // この個体だけの祖先を、元の欄から消して別の欄に書いた: 聞く文は、その祖先の記録のある所（保存してある血統での位置）を言う（空の括弧を出さない）
+      await add('八', { dam_sire: 'ユキ' }); const yuki = (await ped('八')).dam_sire, id8 = await p.evaluate(() => BirdDB.getAllBirds().find(b => b.name === '八').id); await p.click(`[data-id="${id8}"] [data-act=edit]`);
+      const q8 = await fillIn({ dam_sire: '', sire_sire: 'ユキ' }, [true]), where = await p.evaluate(() => BirdDB.positionName('dam_sire')); must(q8.length === 1 && q8[0].includes(where) && !/（）|\(\)|: ）/.test(q8[0]) && (await ped('八')).sire_sire === yuki, '元の欄から消して別の欄に書いた祖先を聞く文が、記録のある所を言わない: ' + q8[0]);
       // 取り込むファイルの、文字だけで書いた祖先: 同じ名前が2か所にあれば、読む前に聞く（答えるまで、何も足さない）。同じ1羽と答えたら1羽、別の鳥と答えたら1か所ずつ別の鳥
       const rec = (id, sire) => ({ id, name: '子' + id, sex: 'male', observed: { baseColor: 'green' }, genotype: { unknown_loci: [] }, sire: { name: sire } }), sireOf = i => p.evaluate(i => BirdDB.getBird(i)?.pedigree.sire, i);
       const take = async (birds, yes) => { p.evaluate(text => { importBirdDB({ files: [new File([text], 'x.json')], value: '' }); }, JSON.stringify({ birds })); await p.waitForSelector('.custom-confirm-overlay'); const text = await p.textContent('.custom-confirm-message'), before = await p.evaluate(ids => ids.filter(i => BirdDB.getBird(i)).length, birds.map(b => b.id));
