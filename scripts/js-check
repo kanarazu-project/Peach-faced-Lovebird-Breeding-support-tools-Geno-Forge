@@ -1226,6 +1226,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const hand = (name, id = 'kin_1') => ({ id, name, sex: 'male', written: true }), sexed = await pull({ kin: [hand('S')], birds: [rec('A', 'male', { sire: 'kin_1', dam: 'kin_1' }), rec('B', 'male', { dam: 'kin_1' })] }), mum = sexed.up('A', 'dam');
     check(sexed.up('A', 'sire')?.id === 'kin_1' && mum?.name === 'S' && mum.sex === 'female' && mum.written && mum.id === sexed.up('B', 'dam')?.id, `手書きの祖先の番号を、性別の違う欄に書いたファイル: ${JSON.stringify([mum || null, sexed.up('B', 'dam')?.id])}`);
     const rows = await pull({ kin: [hand('S'), hand('T')], birds: [rec('A', 'male', { sire: 'kin_1' })] }); check(rows.up('A', 'sire')?.name === 'S' && rows.r.repeated.join() === 'T', `同じ番号の kin の行が2つ: ${JSON.stringify([rows.up('A', 'sire')?.name, rows.r.repeated])}`);
+    {
+      // 2つのファイルに分けて、どちらの順で読んでも、記録に残る名前とコードの分け方は同じ（決まり: 分け方は、書いた順・読んだ順によらない）
+      const split = [], one = async (D, birds) => { const r = await D.importJSON(JSON.stringify({ birds })); if (r.ask) await D.importJSON(JSON.stringify({ birds }), 'merge', {}, { hands: true }); };
+      for (const order of [[0, 1], [1, 0]]) {
+        const D = opened(), files = [[rec('A', 'male', { pedigree: { sire: 'S', sire_sire: 'P (R1)' } })], [rec('B', 'male', { sire: { name: 'P', code: 'R1' } })]];
+        for (const i of order) await one(D, files[i]);
+        split.push(inner(D, 'load')().kin.filter(k => k.written && k.name !== 'S').map(k => k.name + '/' + k.code).join());
+      }
+      check(split.join(' ') === 'P/R1 P/R1', `「名前 (コード)」の分け方が、読む順番で変わる: ${split.join(' ')}`);
+    }
     const spelt = []; for (const pair of [['p', 'P'], ['P (R2)', { name: 'P', code: 'R2' }]]) for (const order of [pair, [...pair].reverse()]) { const got = await pull({ birds: order.map((sire, n) => rec('N' + n, 'male', { sire })) }, { file: true }); spelt.push([0, 1].map(n => (x => [x?.id === got.up('N0', 'sire')?.id, x?.name, x?.code].join('/'))(got.up('N' + n, 'sire'))).join()); }
     check(spelt.join(' ') === 'true/P/,true/P/ true/P/,true/P/ true/P/R2,true/P/R2 true/P/R2,true/P/R2', `同じ1羽にした文字の、記録に残る書き方が、並びで変わる: ${JSON.stringify(spelt)}`);
     // 「名前 (コード)」の形で書いて、もうある祖先とは別の鳥と答えた: 新しい1羽も、名前とコードを同じ分け方で持つ（名前だけを書いたとき、2羽とも聞く相手）
@@ -1306,6 +1316,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       }
     }
     Object.entries(gotKin).forEach(([tag, got]) => weigh(tag, got));
+    {
+      // 同じ文字を2通りの書き方で書いたファイル × 前の登録（名前だけ・コードだけの同名の祖先）: 「同じ1羽」と答えたら同じ記録、「もうある祖先と同じ鳥」とも答えたら、2羽ともその祖先
+      const nb = (name, sex, more = {}) => ({ name, sex, genotype: {}, observed: { baseColor: 'green' }, ...more }), two = [];
+      for (const pre of ['Q', 'R1']) for (const hands of [false, true]) {
+        const B = opened(), old = B.getBird(B.addBird(nb('Z', 'male', { pedigree: { dam: pre } })).id).pedigree.dam, up = n => B.getAllBirds().find(x => x.name === n).pedigree.dam;
+        await imp(B, S({ birds: [nb('A1', 'male', { dam: 'Q (R1)' }), nb('A2', 'female', { dam: { name: 'Q', code: 'R1' } })] }), { file: true, hands });
+        two.push([up('A1') === up('A2'), (up('A1') === old) === hands, (up('A2') === old) === hands].join());
+      }
+      check(two.join(' ') === 'true,true,true true,true,true true,true,true true,true,true', `同じ文字「Q (R1)」の2通りの書き方が、別々の鳥になる（前の登録 Q・R1 × もうある祖先と同じ鳥か）: ${two.join(' ')}`);
+    }
     const kept = cases, keptWeighed = weighed; check(!fails.length && cases === 1024 && weighed === 5, `取り込みの総当たり（kin の行のあるファイル）: ${cases} 通り・答えの比べ ${weighed} 組のうち ${fails.length} 件 ${fails.slice(0, 3).join(' ／ ').slice(0, 1500)}`); fails.length = 0;
     {
       // 番号の無い個体（id なし）＋文字だけの親: 2度読んでも増えない・並びで変わらない。大文字小文字・全角・「P (R2)」の文字とコードの欄
