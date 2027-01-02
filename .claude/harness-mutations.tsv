@@ -475,7 +475,7 @@ hm-late-edit	C18	bash scripts/browser-test --flow '聞いている間の別の�
 hm-late-back	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (birdData.relink && BirdDB.getBird(birdData.relink)) {	if (false) {	2羽になる|NG 
 hm-lost-parent-name	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	BirdDB.known(id) || Latest.now('birdForm').names[id] || {};	BirdDB.known(id) || {};	内部の番号
 hm-idle-window	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	family.js	JSON.stringify([this._bare(this.data),	JSON.stringify([this.data,	取って代わる
-hm-spread-compare	C18	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	same = k => called(a, mine[k]) === called(b, said[k]);	same = k => true;	置き換えで
+hm-spread-compare	C18	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	same = k => called(a, mine[k]) === called(b, said[k]) && gapA(k) === gapB(k);	same = k => true;	置き換えで
 hm-link-gone	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	birds.js	if (bird) told.push(this._applyLinks(ix, [link], bird)); });	told.push(this._applyLinks(ix, [link], bird || { id })); });	消された個体の番号
 hm-check-retry	C18	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	app.js	if (!canRetry(e) || !await askInRegister(uiText('import_check_retry'))) {	{	照合だけの失敗
 hm-albs-name-csv	C16	bash scripts/browser-test --flow '聞いている間の別の窓・満杯・控えから戻す・外の記録の読み方'	genetics.php	if (AgapornisLoci::namedElsewhere($named = $named	if (false && AgapornisLoci::namedElsewhere($named = $named	名前だけの記録: 

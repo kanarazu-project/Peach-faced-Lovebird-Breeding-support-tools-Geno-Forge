@@ -857,6 +857,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
       check(lines() === before && !told.notes.length, `消して控えで戻しただけで、知らせが出る: ${JSON.stringify(texts)}`);
       B.updateBird(x, { pedigree: { ...B.getBird(x).pedigree, dam_sire: 'G2' }, shown: { ...B.getBird(x).pedigree } }); B.deleteBird(x); const fixed = B.exportJSON(), C = opened(); await C.importJSON(was); const second = await C.importJSON(fixed), says = second.notes.map(n => n.text).join(' ');
       check(!/kin_|bird_/.test(says) && (!says.includes('G2') || says.includes(C.positionName('dam_sire'))), `使わなかった祖先を、違う欄の名前か内部の番号で言う: ${says}`); check(says.includes('G2'), `使わなかった祖先を言わない: ${says}`); }
+    // R19-15-3: 名前の分からない父を2羽が共有する控え（「2羽の父は同じ1羽」= 半きょうだい）。1羽を消して読み戻すと、登録に残っていた側の父が控えと違うことを聞き、替えれば、また同じ1羽の子になる
+    // （以前は、名前の分かる祖先だけを比べて「違いなし」とし、残っていた側の父は空のまま: 近交係数が 12.5% から 0% になった）
+    { const B = opened(), sib = (id, sex) => b(id, sex, { sire: 'kin_s1' }), up = id => inner(B, 'load')().birds.find(x => x.id === id)?.sire || null, shared = () => !!up('sx') && up('sx') === up('sy');
+      await B.importJSON(JSON.stringify({ birds: [sib('sx', 'male'), sib('sy', 'female')], kin: [{ id: 'kin_s1', name: '', code: '', sex: 'male', blank: true, sire: null, dam: null }] }));
+      check(shared(), `名前の分からない父を共有するファイルを読んでも、同じ1羽の子にならない: ${up('sx')} / ${up('sy')}`);
+      const was = B.exportJSON(); B.deleteBird('sy'); const met = await B.importJSON(was);
+      check(shared() || 'sx' in (met.versions || {}), `控えが「2羽の父は同じ1羽」と書いているのに、登録に残っていた個体の父を空のままにして、聞きもしない: ${JSON.stringify([met.count, met.changed])}`);
+      if (met.changed) await B.importJSON(was, 'update', met.versions);
+      const again = await B.importJSON(was);
+      check(shared() && again.count === 0 && again.changed === 0, `控えに替えても、2羽が同じ1羽の子に戻らないか、同じ控えをもう一度読むと、まだ違うと言う: ${up('sx')} / ${up('sy')} ${JSON.stringify([again.count, again.changed])}`); }
     // コードの違う同じ名前の片方を登録してつないでも、もう片方の子の親は変わらない。コードを書かなければ、どちらの鳥かを1羽ずつ聞く（以前は2羽ともまとめた）
     { const B = opened(); await B.importJSON(JSON.stringify({ birds: [pb, pd] })); const hands = B.handwrittenAncestors({ sex: 'male', name: 'P', code: 'R3' }), ask = B.handwrittenAncestors({ sex: 'male', name: 'P', code: '' }), made = B.addBird({ name: 'P', code: 'R3', sex: 'male', genotype: {}, observed: { baseColor: 'green' }, links: hands }), up = id => B.recordOf(B.getBird(id).pedigree.sire);
       check(hands.length === 1 && up('pd')?.id === made.id && up('pb')?.code === 'R2' && ask.length === 2 && ask.every(g => /\(R[23]\)/.test(g.text)), `コードの違う同じ名前の祖先まで、登録した1羽にまとめる: ${JSON.stringify([hands.map(g => g.text), up('pb'), ask.map(g => g.text)])}`); }

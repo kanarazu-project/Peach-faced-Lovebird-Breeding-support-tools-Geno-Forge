@@ -2613,7 +2613,10 @@ const BirdDB = {
                 const [a, b] = [now, then].map(d => { this._tidy(d); return this._index(d); }), called = (ix, id) => { const x = ix.get(id); return x && x.written ? JSON.stringify([x.sex, nameKey(x.name), nameKey(x.code)]) : id; };
                 return [...incoming.keys()].filter(id => {
                     if (!registered.has(id)) return false;
-                    const [mine, said] = [a, b].map(ix => this._lineOf(ix.get(id), ix)), same = k => called(a, mine[k]) === called(b, said[k]);
+                    // 名前の分からない祖先（片づけたあとも残るもの: ほかの子か、その上の祖先が分かっている）も、居るか居ないかが違えば、血統の違い
+                    // （以前は、名前の分かる祖先だけを比べ、「X と Y の父は同じ1羽」と書いた控えを読み戻しても、登録済みの X の父は空のままで、聞きもしなかった）
+                    const nameless = ix => { const line = this._placesOf(ix, ix.get(id)); return k => !!line[k] && !!ix.get(line[k]).blank; }, [gapA, gapB] = [a, b].map(nameless);
+                    const [mine, said] = [a, b].map(ix => this._lineOf(ix.get(id), ix)), same = k => called(a, mine[k]) === called(b, said[k]) && gapA(k) === gapB(k);
                     return bare(newBirds.some(x => x.id === id) ? a.get(id) : registered.get(id)) !== bare(file.get(id))   /* 足した個体は、消す前の記録で空いた欄を埋めたあとの中身 */
                         || Object.keys(mine).some(k => !same(k) && !GenoData.ancestors().some(up => GenoData.isAbove(k, up) && mine[up] && a.isBird(mine[up]) && same(up)));
                 });
