@@ -124,6 +124,7 @@ SSOT は、遺伝の事実だけでなく、画面と記録の状態にも当て
 | 家系図に置いた登録済みの個体 | 登録の記録。家系図が保存するのは番号（`dbId`）と、家系図の中だけで直した欄（`editedHere` がその名前）だけ。直した欄と、登録から消えた個体の最後の中身は、家系図が持ち主 | 開くときは `FamilyMap.opened`、保存するときは `FamilyMap.packed`、描くときと登録が変わったときは `FamilyMap._followRecords`。登録の記録から図の1羽を作るのは `BirdDB.mapBird`、性別の分からない個体に置いた場所の性別を補うのは `BirdDB.seated` だけ。登録から消える・性別が替わる直前に BirdDB が `'leaving'` を知らせ、家系図（`FamilyMap._handOver`）が最後の中身を受け取る |
 | 家系図を保存したか | 保存した一覧（`familyMaps`）と、いまの中身の比較（`FamilyMap._isSaved`） | 印は持たない。置き換える前の確認と、別の窓の作りかけを残すかの判断が、これを読む |
 | 作業中の家系図 | その窓（`sessionStorage`。`FamilyMap._keepOwn`・`_ownWork`） | モードの往復・読み込み直しは、ここから戻す。`localStorage` の同じ名前の控えは、次に開く窓が続きから始めるためだけのもの |
+| 画面ごとの、いちばん新しい問い（待つ間に古くなったか） | `Latest`（genodata.js。`begin`・`now`・`is`・`end`） | 血統書・健康評価・繁殖計画・家系図の取り込み・推論・親子の矛盾と、`newest` の種類ごとの問い合わせ。画面ごとに旗を作らない（入口の検査 stale-flag が止める）。待ったあとは、`is` で確かめてから画面に書く |
 | 窓の印 | 開いている間は `FamilyMap._windowMark`。ページを離れるときに `sessionStorage` の `genoforge_window` へ渡し、次のページが受け取って消す | 作業中の家系図の控えが、別の窓のものかを見る。タブを複製すると新しい印になる |
 | 登録画面で選んだ相 | `birdForm.chosen`（`app.js`。組 → 並べ方、「不明」は null） | 相の欄はここから描き、保存と問い合わせはここから送る。欄から読み戻さない |
 | 性別を替えて選べなくなった伴性の値 | 登録画面は `birdForm.aside`、家系図は `FamilyMap._input.aside`（入れる・戻す規則は `carryBySex` だけ） | どちらの性別でも選べる座位は入れない |

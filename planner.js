@@ -189,11 +189,9 @@ const BreedingPlanner = {
     }
 };
 
-/**
- * 計画の画面に出ている計画（無ければ null）。
- *   chosen・target・stamp 立てた条件（計画の欄の id → 値。planChoices）・そのうち目標の羽色・登録の版／asked 立て始めたときに画面の欄に出ていた値／job 立てている間の約束（立て終えたら null）／map 家系図に出す形
- */
-let shownPlan = null;
+// 計画の画面に出ている計画は Latest の 'shownPlan'（無ければ null）:
+//   chosen・target・stamp 立てた条件（計画の欄の id → 値。planChoices）・そのうち目標の羽色・登録の版／asked 立て始めたときに画面の欄に出ていた値／job 立てている間の約束（立て終えたら null）／map 家系図に出す形
+
 /** 計画の欄。言語を切り替えても残し、どれかを替えたら、出ている計画は前の条件のもの */
 const PLAN_FIELDS = ['plannerTarget'];
 const planChoices = () => Object.fromEntries(PLAN_FIELDS.map(id => [id, fieldValue(id)]));
@@ -203,8 +201,9 @@ const sameChoices = (a, b) => PLAN_FIELDS.every(id => a[id] === b[id]);
 function runPlanner(chosen = planChoices()) {
     const stamp = BirdDB.stamp(), target = chosen.plannerTarget;
     if (!target) { showToast(uiText('bp_select_target'), 'error'); document.getElementById('plannerTarget').focus(); return; }
-    if (shownPlan?.job && shownPlan.stamp === stamp && sameChoices(shownPlan.chosen, chosen)) return shownPlan.job;
-    const mine = shownPlan = { chosen, target, stamp, asked: planChoices(), job: null, map: null };
+    const shown = Latest.now('shownPlan');
+    if (shown?.job && shown.stamp === stamp && sameChoices(shown.chosen, chosen)) return shown.job;
+    const mine = Latest.begin('shownPlan', { chosen, target, stamp, asked: planChoices(), job: null, map: null });
     return mine.job = drawPlan(mine).then(() => mine).finally(() => { mine.job = null; markPlanStale(); });
 }
 /** 目標の計画の家系図 { target, stamp, map }。shown（runPlanner の答え）が同じ目標なら、それを使う（失敗した・やめた計画を、もう一度頼まない。map は無い） */
@@ -214,11 +213,11 @@ async function planMap(target, shown) {
 }
 /** 計画の欄が、立てたときと違う: 前の条件の計画だと示す */
 document.addEventListener('change', e => { if (PLAN_FIELDS.includes(e.target.id)) markPlanStale(); });
-function markPlanStale() { markStale(document.getElementById('plannerResult'), !!shownPlan && !shownPlan.job && !sameChoices(shownPlan.chosen, planChoices())); }
+function markPlanStale() { const shown = Latest.now('shownPlan'); markStale(document.getElementById('plannerResult'), !!shown && !shown.job && !sameChoices(shown.chosen, planChoices())); }
 /** 出ている計画を消し、最初の案内に戻す */
 function dropPlan() {
     const panel = document.getElementById('plannerResult');
-    shownPlan = null;
+    Latest.end('shownPlan');
     panel.innerHTML = ''; panel.hidden = true;
     document.getElementById('plannerEmpty').hidden = false;
 }
@@ -241,7 +240,7 @@ async function drawPlan(mine) {
     } catch (e) {
         failed = e;
     }
-    if (shownPlan !== mine) return;
+    if (!Latest.is('shownPlan', mine)) return;
     if (failed instanceof CalcStopped || !sameChoices(mine.asked, planChoices()) || BirdDB.stamp() !== mine.stamp) { dropPlan(); return; }
 
     if (failed) { resultPanel.innerHTML = failureBox(failed); return; }

@@ -1116,19 +1116,18 @@ const FamilyMap = {
         if (!this.targetPosition) { showToast(uiText('select_target'), 'error'); return; }
         const odd = BirdDB.withSnapshot(() => this._oddTexts()[0] || this._doubledText());   // 読み込んだファイルの、自分の祖先に居る個体・同じ1羽の、食い違う2か所（どちらかに決めて答えない）
         if (odd) { showToast(odd, 'error'); return; }
-        const mine = this._inference = { asked: this._question(), result: null, failure: null };
+        const mine = Latest.begin('inference', { asked: this._question(), result: null, failure: null });
         this._drawInference();
         try {
             mine.result = await askServer(mine.asked);
         } catch (e) { mine.failure = e; console.error('Inference failed:', e); }
-        if (this._inference !== mine) return;   // もう一度押された: あとの問い合わせの答えを出す
+        if (!Latest.is('inference', mine)) return;   // もう一度押された: あとの問い合わせの答えを出す
         this._drawInference();
         // 「推論実行」は画面の下にいつも出ているので、押した場所から結果まで動かす
         if (scroll && this._inferenceHtml()) document.getElementById('inferenceResult').scrollIntoView({ block: 'start' });
     },
 
-    /** 最後に聞いた推論 { asked: 聞いた問い, result: 答え, failure: 聞けなかった理由 }。どちらも null なら、答えを待っている */
-    _inference: null,
+    // 最後に聞いた推論は Latest の 'inference': { asked: 聞いた問い, result: 答え, failure: 聞けなかった理由 }。どちらも null なら、答えを待っている
     /** いまの家系図と対象での、推論の問い */
     _question() { return JSON.stringify({ action: 'infer', target: this.targetPosition, birds: this.collectBirdsForInference() }); },
     /** いまの問いを聞いてあるか（答えを待つ間も・つながらなかったときも。替えた言語のページで、聞き直す） */
@@ -1136,7 +1135,7 @@ const FamilyMap = {
     _drawInference() { const el = document.getElementById('inferenceResult'); keepFocus(el, () => { el.innerHTML = this._inferenceHtml(); }); },
     /** 推論の枠の中身。聞いた問いが、いまの家系図と対象の問いと同じ間だけ出す（以前は、メスの対象にオスの結果が出た） */
     _inferenceHtml() {
-        const { asked, result, failure } = this._inference || {};
+        const { asked, result, failure } = Latest.now('inference') || {};
         if (!asked || this.isFact || !this.targetPosition || asked !== this._question()) return '';
         if (!result && !failure) return waitingBox(uiText('inferring'));
         return result ? this._resultHtml(result) : failureBox(failure);
@@ -1293,7 +1292,7 @@ const FamilyMap = {
      * インポートモーダルを閉じる
      */
     closeImportModal() {
-        this._importing = null;
+        Latest.end('familyImport');
         closeModal(document.getElementById('familyImportModal'));
     },
 
@@ -1309,8 +1308,8 @@ const FamilyMap = {
         }
 
         const file = fileInput.files[0];
-        if (this._importing) return;   // 2度押し
-        const mine = this._importing = {}, closed = () => this._importing !== mine;   // 待つ間に窓を閉じたら、読み込まない
+        if (Latest.now('familyImport')) return;   // 2度押し
+        const mine = Latest.begin('familyImport'), closed = () => !Latest.is('familyImport', mine);   // 待つ間に窓を閉じたら、読み込まない
 
         try {
             const text = await readFileText(file, nameInJSON);
@@ -1339,7 +1338,7 @@ const FamilyMap = {
             console.warn('[FamilyMap] import:', e);
             if (closed()) return;
             showToast(labelled(uiText('error'), e.told ? e.message : e instanceof DOMException ? uiText('file_unreadable') : uiText('import_invalid')), 'error');
-        } finally { if (!closed()) this._importing = null; }
+        } finally { if (!closed()) Latest.end('familyImport'); }
     },
 
     /** 家系図1枚に置いてある個体と、その位置 [[個体, 位置], …] */
@@ -1532,20 +1531,20 @@ const FamilyMap = {
     },
 
     /** 登録・自動配置・ファイルから入れた親子の矛盾を、家系図の上に出す（記録そのものなので、断らずに知らせる） */
-    _conflicts: { key: '[]', found: [] },   // 最後に確かめた親子の並び（key）と、その答え。描き直すたびに、同じことをサーバーに聞かない
+    // 最後に確かめた親子の並び（key）と、その答え（found）は Latest の 'conflicts'。描き直すたびに、同じことをサーバーに聞かない
     async showConflicts() {
         const at = p => this._birdAt(p), trios = this.readOnly ? [] : this._trios(at), key = JSON.stringify(trios.map(t => [t, t.map(p => at(p) && [at(p).sex, at(p).observed, at(p).genotype])]));
-        const show = () => { const el = document.getElementById('fmapConflicts'); if (el) el.innerHTML = this._conflicts.found.length ? noticeBox('refused', escapeHtml(uiText('fam_inconsistent')), `<ul>${this._conflicts.found.map(x => `<li>${escapeHtml(x.text())}</li>`).join('')}</ul>`) : ''; };
-        if (key === this._conflicts.key) return show();
-        const mine = this._conflicts = { key, found: [] };
+        const last = () => Latest.now('conflicts') || { key: '[]', found: [] }, show = () => { const el = document.getElementById('fmapConflicts'); if (el) el.innerHTML = last().found.length ? noticeBox('refused', escapeHtml(uiText('fam_inconsistent')), `<ul>${last().found.map(x => `<li>${escapeHtml(x.text())}</li>`).join('')}</ul>`) : ''; };
+        if (key === last().key) return show();
+        const mine = Latest.begin('conflicts', { key, found: [] });
         try { mine.found = await this._contradictions(trios, [], at); } catch (e) {   // 確かめられなかったことを言い、次に描くときに聞き直す
-            if (this._conflicts !== mine) return;
+            if (!Latest.is('conflicts', mine)) return;
             mine.key = '';
             sayOnce(document.getElementById('fmapConflicts'), failureBox(e, 'trio_unchecked'));
             retryLater('trios', e, () => this.showConflicts());
             return;
         }
-        if (this._conflicts === mine) { retryLater('trios'); show(); }
+        if (Latest.is('conflicts', mine)) { retryLater('trios'); show(); }
     },
 };
 

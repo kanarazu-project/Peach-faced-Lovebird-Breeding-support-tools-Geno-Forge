@@ -255,6 +255,18 @@ function waitingBox(text) { return `<div class="empty-state" role="status"><p>�
  * 入力の途中の画面（登録・家系図の入力の保存）は、やめられるようにこれを使わず、欄だけを止める（lockInputs）。cancel: やめる処理（あれば、やめるボタンも出す）
  */
 let waitingJobs = 0;
+/**
+ * 画面ごとの「いちばん新しい問い」の、ただ1つの持ち主（血統書・健康評価・繁殖計画・家系図の取り込み・推論・親子の矛盾と、newest の種類ごとの問い合わせ）。
+ * 1つの画面（slot）に出ている・待っている問いは1つ。新しく立てると、前の問いは古くなる。待ったあとは、is で確かめてから画面に書く（画面ごとに旗を作らない）。
+ * begin(slot, facts): 新しい問い（facts を持つ物）を立てて返す。now(slot): いまの問い（無ければ null）。is(slot, q): q が、いまの問いか。end(slot): 問いを無くす
+ */
+const Latest = {
+    _held: new Map(),   // 画面 → いまの問い
+    begin(slot, facts = {}) { const q = { ...facts }; this._held.set(slot, q); return q; },
+    now(slot) { return this._held.get(slot) || null; },
+    is(slot, q) { return !!q && this._held.get(slot) === q; },
+    end(slot) { this._held.delete(slot); },
+};
 /** 待っていることを出すまでの時間・2度押しの2回目とみなす時間（ミリ秒） */
 const SLOW_MS = 300, DOUBLE_PRESS_MS = 600;
 const holdKeys = e => { if (!e.ctrlKey && !e.metaKey && !/^F\d/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); } };
@@ -650,10 +662,9 @@ function localTime(d) { return `${localDate(d)} ${localClock(d)}`; }
 function fileStamp() { const now = new Date(); return `${localDate(now)}_${localClock(now).replace(':', '')}`; }
 
 /** 同じ種類の問い合わせのうち、最後のもの。使い方: const current = newest('health'); …待つ…; if (!current()) return;   // あとから聞いた分がある。'submit' は、画面を移ってもやめる（画面を移ると、新しくなる） */
-const newestAsked = {};
 function newest(kind) {
-    const mine = newestAsked[kind] = {};
-    return () => newestAsked[kind] === mine;
+    const mine = Latest.begin(kind);
+    return () => Latest.is(kind, mine);
 }
 
 /** ブラウザに保存する物の名前。新しく保存する物は、ここに足す */

@@ -35,7 +35,7 @@ door	disk-session	js	app.js=1,birds.js=2,family.js=2	Disk\.write\('session'	窓�
 door	session-name	js	-	(?:read|write)Session\('|document\.(?:URL|baseURI|referrer)\b	保存の名前は SAVED.名前 で引き、持ち主の関数を通す。URL は PAGE_QUERY だけが読む	writeSession('birdFilter', x) ¦ new URL(document.URL)
 door	disk-read	js	app.js=1,birds.js=8,family.js=2	Disk\.read\(	保存した記録は、持ち主（BirdDB・FamilyMap）の公開の関数から読む
 door	other-storage	js	genodata.js=2	\bindexedDB\b|document\.cookie|\bcaches\.open|\b(?:local|session)Storage\b	保存は genodata.js の Disk だけを使う	indexedDB.open('x') ¦ document.cookie = 'x' ¦ caches.open('x')
-door	screen-as-state	js	genodata.js=1	\bgetComputedStyle\(	画面の見た目を値の出どころにしない。状態を持つ側（BirdDB・FamilyMap・shownPlan など）に聞く
+door	screen-as-state	js	genodata.js=1	\bgetComputedStyle\(	画面の見た目を値の出どころにしない。状態を持つ側（BirdDB・FamilyMap・Latest など）に聞く
 door	string-code	js	-	\beval\(|\bnew Function\(|setTimeout\(\s*['"`]|createElement\(['"`](?:style|script)['"`]	文字列にした処理は依存も事実も検査から隠れる。関数を直に渡し、見た目は style.css のクラス に書く	eval(x) ¦ new Function('x') ¦ setTimeout('go()', 1) ¦ document.createElement('script')
 door	text-as-fact	js	-	[=!]==? uiText\(|uiText\((?:[^()]|\([^()]*\))*\) ?(?:\|\||\?\?|[=!]==)	訳した文で場合分けをしない。符号（kind・level・error）で分け、文は最後に出す	if (x === uiText('unknown')) ¦ uiText('a') === x ¦ uiText('a') || 'b' ¦ uiText('a', { x: f(1) }) ?? 'b'
 door	data-table	js	genodata.js=1	\bGENOTYPE_DATA\b	GenoData に、目的を名前にした関数で聞く
@@ -71,7 +71,7 @@ door	csv-risky	js	birds.js=1	\[=\+	表計算の式よけは birds.js の csvGuar
 door	borrow-html	js	-	\.outerHTML\b(?! = )	ほかの画面の部品を写さない。index.php の <template> か、描く関数を使う	document.querySelector('.x')?.outerHTML;
 door	text-dict	js	genodata.js=2	(?<![\w.$:\-])T(?:\.[a-z]|\[)|(?<![=!])= T;	辞書 T を直に読まない。画面の文は uiText(鍵, {名前: 値}) で引く（訳の無いとき・差し込みの扱いがそこにある）	T.cancel ¦ T[key] ¦ const { ok } = T;
 door	unsaid-js	js	-	(?:(?<![=!])=|:|\|\||\?\?) *'unknown'(?![)\w])	「言っていない」の値を書かない。GenoData.unsaid() を使う	sex = 'unknown'; ¦ b.sex || 'unknown';
-door	window-state	js	-	\bwindow\.[a-z]\w* (?:=|\|\|=|\?\?=) 	window に控えを置かない。状態は、その画面のファイルの持ち主（BirdDB・FamilyMap・shownPlan など）に置く	window.count = 1 ¦ window.count ||= 1
+door	window-state	js	-	\bwindow\.[a-z]\w* (?:=|\|\|=|\?\?=) 	window に控えを置かない。状態は、その画面のファイルの持ち主（BirdDB・FamilyMap・Latest など）に置く	window.count = 1 ¦ window.count ||= 1
 door	hidden-state	js	-	^(?:const|let|var) \w+ = \(\((?:\w+)?\) => \{|^(?:const|let|var) \w+ = \(function|^(?:[(!;]|void )+(?:\(\w*\) => \{|function\b)|^\{	閉じた関数の中に状態を隠さない。状態は、いまある持ち主の欄に置くか、使うたびに計算する	const next = (() => { let n = 0; ¦ var next = (function () { ¦ (() => { ¦ (function () { ¦ {
 door	screen-as-answer	js	-	\bhasAttribute\(|matches\??\.?\(['"`]:|\binnerWidth\b|\bclientWidth\b	画面の見た目を値の出どころにしない。状態を持つ側に聞き、画面の幅は isNarrow() に聞く	el.hasAttribute('open') ¦ el.matches(':checked') ¦ window.innerWidth ¦ el.clientWidth
 door	hen-mark	js	-	['"`}]W['"`]|['"`]Z[ZW]['"`]	メスの遺伝子型の表記を組み立てない。GenoData.data() の表か、サーバーの答えを使う。押したキーの名前なら e.code と比べる	g + 'W' ¦ { male: 'ZZ', female: 'ZW' }[b.sex]
@@ -376,7 +376,7 @@ door	derived-kept	js	-	updateBird\([^\n]*(?:Count|phenotype): |updateBird\([^\n]
 door	file-write	server	index.php=1	\bf(?:open|write)\(|\bSplFileObject\b|\b(?:copy|rename|unlink|touch|mkdir|file_put_contents) ?\(|new PDO|error_log\([^)\n]*, 3|move_uploaded_file\(|\bfopen \(	サーバーに記録を書かない（記録はブラウザの登録だけが持つ）。index.php の1件は CSV を画面へ送る口	fopen($p, 'a') ¦ copy($a, $b) ¦ new SplFileObject($p) ¦ new PDO($x) ¦ error_log($x, 3, $p) ¦ move_uploaded_file($a, $b) ¦ fopen ($p, 'a')
 door	ask-other	js	app.js=3	\['action'\] = |requestSubmit\(|\.submit\(\)|<iframe[^>]*src|\['action', ?'|\bask\.set\('action'|form\.append\('action'	サーバーへの問いは、種類ごとに1つの関数（PairJudge.ask など）から askServer で送る。action は { action: … } とそのまま書く	ask['action'] = 'pair' ¦ f.requestSubmit() ¦ f.submit() ¦ <iframe hidden src="x"> ¦ [['action', 'pair']] ¦ ask.set('action', 'pair') ¦ form.append('action', 'pair')
 door	css-url	css	-	(?:url\((?!["']?data:)|@import)	CSS から外の物を読まない（サーバーへの別の口になる）。絵は inline の svg を描く側が出す	url('x') ¦ @import "x.css" ¦ ✓url("data:image/svg+xml,x")
-door	form-spread	js	-	birdForm = \{|birdForm = Object\.assign|openPedigree = \{ \.\.\.|Object\.assign\((?:birdForm|openPedigree|this\.plan)\b|birdForm\[['\"]|openPedigree = Object\.assign	持ち主の物に、宣言に無い欄を継ぎ足さない。計算できる値なら、使うたびに計算する	birdForm = { ...birdForm, shown: 1 } ¦ birdForm = Object.assign(a, b) ¦ openPedigree = { ...openPedigree, n } ¦ Object.assign(birdForm, { shown: 1 }) ¦ birdForm['shown'] = 1 ¦ openPedigree = Object.assign({}, a)
+door	form-spread	js	-	birdForm = \{|birdForm = Object\.assign|Object\.assign\((?:birdForm|this\.plan)\b|birdForm\[['\"]	持ち主の物に、宣言に無い欄を継ぎ足さない。計算できる値なら、使うたびに計算する	birdForm = { ...birdForm, shown: 1 } ¦ birdForm = Object.assign(a, b) ¦ Object.assign(birdForm, { shown: 1 }) ¦ birdForm['shown'] = 1
 door	dom-state	js	-	childNodes|hasChildNodes\(|matches\(['\"]\.(?:is|has)-|querySelector\(['\"]\[data-count|querySelector\(['\"]#birdList	画面に描いた物を、値の出どころにしない。登録・答え（BirdDB.getAllBirds など）から、使うたびに計算する	el.childNodes.length ¦ el.hasChildNodes() ¦ el.matches('.is-empty') ¦ querySelector('[data-count]') ¦ querySelector('#birdList .x')
 door	hidden-state-made	js	-	^const \w+ = \(\(\w+ = |^\s+return \{ put|^\s+\[\w+\[\d\]\] = 	状態を閉じた関数や配列の中に隠さない。いまある持ち主の欄に置くか、使うたびに計算する	const next = ((n = 0) => 1)() ¦   return { put: f } ¦     [seen[0]] = [1]
 door	plan-field	js	-	this\.plan\.\w+ = |this\.plan = \{ \.\.\.|\{ plan \} = this\b	計画の答えに欄を足さない。答えはサーバーの物のまま持ち、足したい値は使うたびに計算する	this.plan.shown = 1 ¦ this.plan = { ...this.plan, shown: 1 } ¦ const { plan } = this
@@ -409,5 +409,6 @@ door	script-src	html	-	<script\s+src="(?!<\?= \$file)	画面が読み込むの�
 door	state-key	outside	-	case '{{STATES}}'|'{{STATES}}' ?[=!]==?|\{[^{}\n]*\b(?:sold|dead|resting): ?[\w!]	居ない個体かは BirdDB.isAway、状態の名前は uiText('status_' + 状態) を使う。状態ごとの表や分け方を書き写さない	case '{{STATES}}': ¦ '{{STATES}}' === b.status ¦ { sold: 1, dead: 1 }[b.status]
 door	page-url-php	php	index.php=1,readme.php=1	index\.php\?	画面へのリンクを作るのは index.php と readme.php だけ。ほかの段は、画面の番号を知らない
 door	submit-asked	js	-	(?m)^(?!.*\bcurrent\(\)).*\.requestSubmit\(	待ってから送る所は、newest() の current() が真のときだけ送る（待つ間に欄を替えた・画面を移った計算を送らない）	 wait.then(() => form.requestSubmit())
+door	stale-flag	js	app.js=1,family.js=1	[!=]== mine(?![.\w])|\bmine [!=]== |const \w+ = [A-Za-z_.]+ = [^=]	待つ間に古くなったかを、画面ごとの変数で比べない。Latest.begin で問いを立て、待ったあとは Latest.is で確かめる（newest も同じ持ち主を使う）。残っている2個は、入力の窓の物（app.js の birdForm と、family.js の中の _input）で、増やせない	if (shown !== mine) return; ¦ if (mine === this._x) draw(); ¦ const mine = shownX = { stamp };
 door	saved-first	js	-	(?m)^(?!.*\bif \(save).*uiText\('exported'	「書き出しました」は、ファイルを渡せたとき（saveFile・saveJson の答えが真）だけ出す	showToast(uiText('exported'))
 door	failure-log	server	version.php=1	\berror_log\(	失敗の記録は logFailure() の1つで書く	

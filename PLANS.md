@@ -2001,7 +2001,7 @@ scripts/change-scope（新）・scripts/before-after・scripts/page-before-after
 | 1b | 17巡目（e6ad2d2 → e8bdefa）で変わった 228 件の答えを確かめ、狙いの外の変化を直す | 登録の照合 84・推定 8・相 4 は全件を確かめた（言い漏らし1件を a41c146 で直した）。計画 132 件は、2 の参照の計画器を前後の版に当てて確かめた: 2世代の計画 41 件のうち、血縁のもっと薄い道の見落としは 11 → 1 件、もっと出やすい道と残し方の見落としは 15 → 5 件（17巡目は良くする向き。残りは 2 で直す） |
 | 2 | 登録からの繁殖計画と組の評価に、独立の答えを常設（小さな群れ2世代の総当たり・Wright の近交係数を ref-check へ）。選び方は「認められる→健康→血縁→割合」の1つの並びとして1か所に宣言 | 未 |
 | 3 | 手書きの祖先の身元を、推測から保存した事実へ（入力のときに番号を振る。同じ鳥にするのは利用者が「つなぐ」と答えたときだけ。名前とコードで推測する関数を消す）。R18-7-1（読む順番で F が 12.5% か 0% に変わる。裏取りはまだ）もここで | 済（3a〜3d） |
-| 4 | 画面の待ち状態を1つの口に（中止・覆い・古い答えの破棄）。画面ごとの旗を消す。乱数の順番で操作する検査を常設 | 未 |
+| 4 | 画面の待ち状態を1つの口に（中止・覆い・古い答えの破棄）。画面ごとの旗を消す。乱数の順番で操作する検査を常設 | 作業中（4a 済） |
 | 5 | 検査の足し方: 所見ごとの正規表現の規則を足すのをやめ、担当が書いた総当たりと台帳を常設の検査に取り込む | 未 |
 
 ## 2 の途中結果（2027-01-01）
@@ -2108,4 +2108,25 @@ scripts/change-scope（新）・scripts/before-after・scripts/page-before-after
 - 輪になるかの検査は、どの鳥かが決まったあと（同じ鳥と答えた相手の祖先も見る）。
 - 検査: 流れ「家系図に手で書いた欄の同じ名前は、聞いてからつなぐ」、js-check の `recordAt`・`handNamesakes` の照合。検査の準備は、聞かれたこと全部に同じ鳥と答える道具（facts.js の `handBox`・`handMap`）。植えた誤り hm-map-names-hand・hm-map-names-twice・hm-map-names-kept・hm-map-text-record。
 - 3d: genetics_summary.txt の「同じ性別の欄で名前が同じなら、同じ1羽」の文を、番号の決まりに直した（README は 3b・3c で直した）。R18-7-3 の指す文は、ほかに無い。
+
+## 4 の設計: 画面の待ち状態を1つの口に（2027-01-02）
+
+### Fact Map（版 8ce6cfa）
+- [FACT] 「待つ間に古くなったか」の控えが、画面ごとに手で書いてあった: `openPedigree`・`shownHealth`（app.js）、`shownPlan`（planner.js）、`_importing`・`_inference`・`_conflicts`（family.js）。どれも `const mine = X = {…}; await …; if (X !== mine) return;` の形。
+- [FACT] 同じ役目の道具 `newest(kind)`（genodata.js。`newestAsked`）がもうあり、9 か所が使っていた。持ち主が2系統あった。
+- [FACT] 覆いと中止は、もう1つずつ: `whileAsking`（覆い）・`withHourglass`（計算の中止）・`holdForm`（欄を止める）・`holdUntilLeft`（ページの移動）。
+- [FACT] 入力の窓の物（`birdForm`・family.js の `_input`）は、入力の途中の事実の持ち主で、閉じたかを同じ物かで見ている（2 か所）。
+
+### Steps
+| 段 | 内容 | 状態 |
+|---|---|---|
+| 4a | 持ち主を `Latest`（genodata.js）の1つに: begin・now・is・end。6 つの控えを移し、`newest` も同じ持ち主を使う。手で書く形を入口の検査（stale-flag）で止める | 済 |
+| 4b | 入力の窓の物（birdForm・_input）の「閉じたか」も `Latest` で見る（stale-flag の残り 2 個を 0 に） | 未 |
+| 4c | 乱数の順番の検査を常設: サーバーの答えを止めたまま画面を操作し、答えを乱数の順に放して、出ている結果が「いまの入力の結果」か「古いと示してある」かだけであることを見る | 未 |
+| 4d | page-before-after に、相の推定の表示を足す。見た目を読む検査は、その見た目になるまで待つ形にそろえる（harness-corrections の 2027-01-02 の行） | 未 |
+
+### 4a の結果
+- `Latest._held`（画面 → いまの問い）が、ただ1つの置き場所。状態の台帳（ssot-structure）は state 39 → 33。
+- 画面の答えは変えていない（change-scope の宣言は 0 行）。
+- 植えた誤り: hm-latest-is（`is` がいつも真）。前の 5 行（hm-ui-health-late-error・hm-ui-infer-late-error・hm-ui-wait-tab・hm-wait-input・hm-ui-health-stale）は、新しい行に合わせた。
 

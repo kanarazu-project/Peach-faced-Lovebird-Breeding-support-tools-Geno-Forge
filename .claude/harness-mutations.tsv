@@ -167,7 +167,7 @@ hm-ui-ancestor-loop	C25	bash scripts/browser-test --flow '戻る・知らせ'	ap
 hm-ui-parent-name	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	return ref && !ref.blank ? { id: ref.id, name: ref.name || '',	return ref && !ref.blank ? { id: ref.id, name: '',	子のカードは古い名前のまま
 hm-ui-code-unique	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	(Number(data?.settings?.lastNumber?.[head]) || 0) + 1	(data?.birds.length || 0) + 1	同じ識別コードになる
 hm-ui-csv-quote	C25	bash scripts/browser-test --flow '健康評価'	app.js	csvGuard(cell).replace(/"/g, '""')	csvGuard(cell)	CSV を読み戻せない
-hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	addEventListener('change', () => showHealth(null, '')));	addEventListener('change', () => {}));	前の組の健康評価が残る
+hm-ui-health-stale	C25	bash scripts/browser-test --flow '健康評価'	app.js	addEventListener('change', endHealth));	addEventListener('change', () => {}));	前の組の健康評価が残る
 hm-ui-bad-record	C25	bash scripts/browser-test --flow '戻る・知らせ'	birds.js	            if (bad >= 0) return	            if (false) return	プログラムのエラーで知らせる
 hm-version-literal	H7	bash scripts/doc-check	pedigree.js	return `Agapornis ${APP_NAME} v${APP_VERSION}`	return `Agapornis ${APP_NAME} v7.0`	版の数字を直に書いている
 hm-name-literal	H7	bash scripts/doc-check	pedigree.js	return `Agapornis ${APP_NAME} v${APP_VERSION}`	return `Agapornis Gene-Forge v${APP_VERSION}`	アプリの名前を直に書いている
@@ -234,8 +234,9 @@ hm-ui-csv-other-mode	C25	bash scripts/browser-test --flow '待つ間に触れな
 hm-ui-edit-gone-open	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	if (!bird) { birdGone(); return; }   // 待つ間に	if (!bird) break;   // 待つ間に	消された個体の、編集画面が開く
 hm-ui-save-typing	C25	bash scripts/browser-test --flow '待つ間に触れない'	genodata.js	    if (form) { lockForm(); redrawn.observe(form, { childList: true, subtree: true }); }		保存を待つ間に書き足せる
 hm-ui-save-while-asking	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	const held = job => answered(holdForm(	const held = job => (holdForm(	破棄するかを聞いている間に保存する
-hm-ui-health-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	current = () => shownHealth === mine && mine.stamp ===	current = () => mine.stamp ===	先に聞いた健康評価の失敗
-hm-ui-infer-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (this._inference !== mine) return;	this._inference = mine;	先に聞いた推論の失敗
+hm-ui-health-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	app.js	current = () => Latest.is('shownHealth', mine) && mine.stamp ===	current = () => mine.stamp ===	先に聞いた健康評価の失敗
+hm-ui-infer-late-error	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (!Latest.is('inference', mine)) return;	Object.assign(Latest.begin('inference'), mine);	先に聞いた推論の失敗
+hm-latest-is	C25	bash scripts/browser-test --flow '待つ間に触れない'	genodata.js	is(slot, q) { return !!q && this._held.get(slot) === q; }	is(slot, q) { return !!q; }	待つ間に触れない画面
 hm-ui-chick-shifted	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	opened !== this._input || this._birdAt(position) !== bird	opened !== this._input	隣の子の位置で
 hm-ui-check-refused	C25	bash scripts/browser-test --flow '待つ間に触れない'	family.js	if (skipped) showToast(uiText('fam_check_skipped', { reason: askFailure(skipped) }), 'info'); return true;	if (skipped?.unreachable) showToast(uiText('fam_check_skipped', { reason: askFailure(skipped) }), 'info'); return true;	親子の照合を断られたとき
 hm-ui-null-record	C25	bash scripts/browser-test --flow '用意に失敗'	birds.js	data.birds.filter(b => this.isBird(b))	data.birds	browser-test
@@ -257,7 +258,7 @@ hm-ui-infer-mode	C25	bash scripts/browser-test --flow '家系図の矛盾'	famil
 hm-ui-keep-filter	C25	bash scripts/browser-test --flow '家系図の矛盾'	app.js	...PLAN_FIELDS, ...Object.values(BIRD_FILTER)].map(	...PLAN_FIELDS].map(	検索と絞り込みが外れる
 hm-ui-cert-percent	C25	bash scripts/browser-test --flow '血統書・印刷'	pedigree.js	display: uiText('cert_' + standing)	display: standing === 'recorded' ? '80%' : uiText('cert_' + standing)	割合で出す
 hm-ui-cert-focus	C25	bash scripts/browser-test --flow '血統書・印刷'	genodata.js	    if (isOpen(modal)) return;\n		フォーカスが欄から離れる
-hm-ui-wait-tab	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	{ birdForm = newBirdForm(); openPedigree = null; FamilyMap.closeInputModal(); }	{}	前の画面の窓が開く
+hm-ui-wait-tab	C25	bash scripts/browser-test --flow '血統書・印刷'	app.js	{ birdForm = newBirdForm(); Latest.end('openPedigree'); FamilyMap.closeInputModal(); }	{}	前の画面の窓が開く
 hm-ui-forced-colors	C25	bash scripts/browser-test --flow '血統書・印刷'	style.css	@media (forced-colors: active)	@media (forced-colors: zz)	「いまここ」が見分けられない
 hm-ui-unrecorded	C25	bash scripts/browser-test --flow '言い切り'	genetics.php	'unrecorded' => $sides(fn($b) => $this->unrecorded($b))	'unrecorded' => $sides(fn($b) => false)	言い切る
 hm-ui-shared-parent	C18	bash scripts/browser-test --flow '言い切り'	guardian.js	sharedParents.length && { id: 'SharedParent'	sharedParents.length > 9 && { id: 'SharedParent'	同じ父かもしれないことを言わない
@@ -679,7 +680,7 @@ hm-aside-self	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾�
 hm-blocked-redraw	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	FamilyMap.storageChanged(e.key); drawBlocked();	FamilyMap.storageChanged(e.key);	waitForSelector
 hm-conflict-all	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	possible: found.every(x => x.excuses.length)	possible: found[0].excuses.length	最初の1つだけで決める
 hm-import-closed	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	family.js	            if (closed() || !await this._mayReplace() || closed()) return;	            if (!await this._mayReplace()) return;	読み込みの窓を閉じても、読み込みが続く
-hm-wait-input	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	openPedigree = null; FamilyMap.closeInputModal(); }	openPedigree = null; }	家系図の入力の窓が開く
+hm-wait-input	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	Latest.end('openPedigree'); FamilyMap.closeInputModal(); }	Latest.end('openPedigree'); }	家系図の入力の窓が開く
 hm-url-colour	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	genetics.php	$in[$k] = AgapornisLoci::colorKeyFromName($v);	$in[$k] = $v;	旧称の URL
 hm-url-lang	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	history.replaceState(history.state, '', url);		この窓の言語が
 hm-door-data-code	C13	bash scripts/ssot-doors	birds.js	// ssot-data:begin デモ個体	// ssot-data:begin デモ個体\n        const plantedRule = b => b.sex === 0;\n        //	記録の囲み

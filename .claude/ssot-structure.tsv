@@ -32,9 +32,7 @@ state	app.js picks	1	登録から選んだ個体の番号（登録ごと・欄�
 state	app.js birdForm	1	登録画面で開いている1羽の、入力の途中の事実（版・選んだ相・よけた値など）。開くたびに作り直す
 state	app.js calcResult	1	出ている計算の結果が、いまの入力・親の相と合うか。親の相が違ってきたかは、サーバーに聞いた答え
 state	app.js fatherPhases	1	配合の画面で、利用者が父ごとに選んだ相
-state	app.js openPedigree	1	どの個体の血統書を、どの版で開いているか
 state	app.js selectorsFor	1	選ぶ欄と結果を、どの版の登録に合わせて描いたか
-state	app.js shownHealth	1	出ている健康評価が、どの版の登録のものか。待つ間に聞き直したかも、これで分かる
 state	app.js shownUrl	1	「戻る」で URL が先に変わったとき、出ている画面の URL はここにしか無い
 state	birds.js _announcing	1	変更の知らせを予約したか（続けて変わっても1回にまとめる）
 state	birds.js _asking	1	サーバーに聞いている途中の、個体の記録の読み
@@ -49,22 +47,18 @@ state	birds.js _revisions	1	2つの登録それぞれの版。変えるのは Bi
 state	birds.js _snapshot	1	続けて何度も読む間（withSnapshot の中だけ）の、読んだ登録。抜けたら捨てる
 state	birds.js _views	1	個体の記録の読みの、サーバーの答え（記録の中身が鍵。中身が変われば引かれない）
 state	birds.js ready	1	用意（サーバーへの最初の問い合わせ）の約束。prepared はこれを待ってから、足りなければもう一度行う
-state	family.js _conflicts	1	親子の矛盾の、サーバーの答えと、それを聞いた並び。並びが変われば聞き直す
 state	family.js _currentDemoFamily	1	デモで選んだ家系
-state	family.js _importing	1	取り込みの途中か（2度押しで2回取り込まない。待つ間に窓を閉じたら、読み込まない）
-state	family.js _inference	1	推論の、サーバーの答えと、それを聞いた問い。問いが変われば出さない
 state	family.js _input	1	家系図の入力の窓で開いている1羽の、入力の途中の事実。開くたびに作り直す
 state	family.js _windowMark	1	この窓の印（作業の控えが、別の窓のものかを見分ける）
 state	family.js _works	1	モードごとの、この窓の作業中の家系図と、ブラウザの控えに最後に書いた・読んだ中身
 state	family.js data	1	いまの家系図に置いた個体
 state	family.js familyMode	1	利用者が選んだ、事実と計画のどちらのモードか
-state	family.js plan	1	家系図に出している計画の目標と、立てたときの登録の版（計画の画面の shownPlan とは別に替わる）。自分の家系図を見ていれば null
+state	family.js plan	1	家系図に出している計画の目標と、立てたときの登録の版（計画の画面の Latest の 'shownPlan' とは別に替わる）。自分の家系図を見ていれば null
 state	family.js targetPosition	1	利用者が選んだ、推論の対象
+state	genodata.js _held	1	画面ごとの、いちばん新しい問い（血統書・健康評価・繁殖計画・家系図の取り込み・推論・親子の矛盾と、newest の種類ごとの問い合わせ）の、ただ1つの置き場所。待つ間に古くなったかは、ここにある物と同じかで分かる
 state	genodata.js _edited	1	開いてから入力したか（閉じるときに、破棄してよいかを聞く）
 state	genodata.js _opener	1	窓を開く前のフォーカスの場所（閉じたら戻す）
-state	genodata.js newestAsked	1	種類ごとの、最後の問い合わせ（遅れて届いた前の答えを捨てる）
 state	genodata.js retries	1	つながらなかった仕事の、やり直しの予約
 state	genodata.js waitingJobs	1	待つ窓を出している仕事の数（最後の1つが終わったら閉じる）
-state	planner.js shownPlan	1	出ている・立てている計画（目標・登録の版・サーバーの答え）
 store	genodata.js localStorage	1	保存の、ただ1つの出入口（Disk）
 store	genodata.js sessionStorage	1	保存の、ただ1つの出入口（Disk）

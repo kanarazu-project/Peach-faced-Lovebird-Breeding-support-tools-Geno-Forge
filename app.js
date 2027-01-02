@@ -23,7 +23,7 @@ function showTab(tabId, fromHistory = false) {
     markActiveCard();
     // 答えを待つ間に別の画面へ移ったら、頼んだ編集画面・血統書・家系図の入力は開かない
     if (changed) newest('submit');
-    if (changed && !openModals().length) { birdForm = newBirdForm(); openPedigree = null; FamilyMap.closeInputModal(); }
+    if (changed && !openModals().length) { birdForm = newBirdForm(); Latest.end('openPedigree'); FamilyMap.closeInputModal(); }
     if (changed && !fromHistory) history.pushState(null, '', '#' + tabId);
     shownUrl = location.href;
     // スクロールを復元
@@ -139,7 +139,8 @@ function refreshBirdList() {
 function redrawBirds() {
     refreshBirdList(); if (!isOpen(document.getElementById('birdModal'))) refreshDBSelectors();
     // 開いている血統書の個体や祖先が、別の窓で直された: プレビューも新しくする
-    if (openPedigree && openPedigree.stamp !== BirdDB.stamp() && BirdDB.getBird(openPedigree.bird)) showPedigree(openPedigree.bird);
+    const pedigree = Latest.now('openPedigree');
+    if (pedigree && pedigree.stamp !== BirdDB.stamp() && BirdDB.getBird(pedigree.bird)) showPedigree(pedigree.bird);
 }
 
 /** 親の位置 → 選ぶ欄の id（登録の画面・健康評価）。登録の画面の、祖先の1つの位置の欄は pedigreeField で引く */
@@ -779,7 +780,7 @@ async function deleteBird(id) {
 // ========================================
 // 血統書表示
 // ========================================
-let openPedigree = null;   // 開いている（開こうとしている）血統書 { bird: 個体の番号, stamp: プレビューを作ったときの登録の版 }
+// 開いている（開こうとしている）血統書は Latest の 'openPedigree': { bird: 個体の番号, stamp: プレビューを作ったときの登録の版 }
 
 /** 画面で選んだ世代の数。プレビュー・印刷・HTML で同じ値を使う（以前は印刷と HTML だけ、いつも4世代だった） */
 function pedigreeGenerations() {
@@ -791,15 +792,15 @@ async function pedigreeRead(birdId) {
     const bird = BirdDB.getBird(birdId), drawn = node => (node ? [...(node.bird ? [node.bird] : []), ...drawn(node.sire), ...drawn(node.dam)] : []);
     const unread = !bird ? [] : [bird, ...drawn(BirdDB.getAncestors(birdId, pedigreeGenerations())).filter(b => !b.observed?.baseColor)].filter(b => !BirdDB.knownView(b));
     if (!unread.length) return true;
-    const mine = openPedigree;
-    try { await whileAsking(BirdDB.views(unread)); return true; } catch (e) { if (openPedigree === mine) showToast(askFailure(e), 'error'); return false; }   // 待つ間に別の画面へ移ったら、そこでは知らせない
+    const mine = Latest.now('openPedigree');
+    try { await whileAsking(BirdDB.views(unread)); return true; } catch (e) { if (Latest.is('openPedigree', mine)) showToast(askFailure(e), 'error'); return false; }   // 待つ間に別の画面へ移ったら、そこでは知らせない
 }
 
 async function showPedigree(birdId) {
-    const mine = openPedigree = { bird: birdId, stamp: null }, stamp = BirdDB.stamp();   // 版は、描き終えてから（聞けなかったら、前のプレビューは前の版のまま）
+    const mine = Latest.begin('openPedigree', { bird: birdId, stamp: null }), stamp = BirdDB.stamp();   // 版は、描き終えてから（聞けなかったら、前のプレビューは前の版のまま）
     const read = await pedigreeRead(birdId);
-    if (openPedigree !== mine) return;   // 待つ間に別の個体を開いた・閉じた
-    if (!read) { if (!isOpen(document.getElementById('pedigreeModal'))) openPedigree = null; return; }   // 開けなかった窓を、あとの描き直しで勝手に開かない
+    if (!Latest.is('openPedigree', mine)) return;   // 待つ間に別の個体を開いた・閉じた
+    if (!read) { if (!isOpen(document.getElementById('pedigreeModal'))) Latest.end('openPedigree'); return; }   // 開けなかった窓を、あとの描き直しで勝手に開かない
     const modal = document.getElementById('pedigreeModal');
     const preview = document.getElementById('pedigreePreview');
     
@@ -819,20 +820,21 @@ async function showPedigree(birdId) {
 
 function closePedigreeModal() {
     closeModal(document.getElementById('pedigreeModal'));
-    openPedigree = null;
+    Latest.end('openPedigree');
 }
 
 /** 血統書を開いている間に、別のタブでその個体が消された: 知らせて閉じる */
 function pedigreeGone() {
-    if (!openPedigree || BirdDB.getBird(openPedigree.bird)) return false;
+    const open = Latest.now('openPedigree');
+    if (!open || BirdDB.getBird(open.bird)) return false;
     closePedigreeModal(); birdGone();
     return true;
 }
 
 /** 開いている血統書を、読みをそろえてから make に渡す（印刷・HTML） */
 async function withPedigree(make) {
-    const open = openPedigree;
-    if (!pedigreeGone() && open && await pedigreeRead(open.bird) && openPedigree?.bird === open.bird && !pedigreeGone()) make(open.bird, pedigreeGenerations());
+    const open = Latest.now('openPedigree');
+    if (!pedigreeGone() && open && await pedigreeRead(open.bird) && Latest.now('openPedigree')?.bird === open.bird && !pedigreeGone()) make(open.bird, pedigreeGenerations());
 }
 function printPedigree() { return withPedigree((bird, generations) => PedigreeGenerator.print(bird, generations, document.querySelector('#pedigreePreview iframe'))); }
 function downloadPedigreeHTML() { return withPedigree((bird, generations) => PedigreeGenerator.downloadHTML(bird, generations)); }
@@ -1108,8 +1110,8 @@ function refreshDBSelectors() {
     selectorsFor = now;
     updatePhaseUI();   // 父の欄が替わった・父の記録が直された
     if (drawn && drawn !== now) {
-        if (shownPlan && shownPlan.stamp !== now) dropPlan();
-        if (shownHealth && shownHealth.stamp !== now) showHealth(null, '');
+        if (Latest.now('shownPlan') && Latest.now('shownPlan').stamp !== now) dropPlan();
+        if (Latest.now('shownHealth') && Latest.now('shownHealth').stamp !== now) endHealth();
         showCalcKinship();   // 血縁は祖先の記録でも変わる
         calcResult?.check();   // 配合結果: DB から選んだ親の記録が変わったとき（ほかの個体の登録では、親の相の証拠になる子などを除いて、結果は古くならない）
     }
@@ -1118,12 +1120,11 @@ function refreshDBSelectors() {
 // ========================================
 // 健康評価（Health Guardian連携）
 // ========================================
-/** 健康評価の画面に出ている評価{ stamp: 評価したときの登録の版 }（1回の評価ごとに新しい物。出ていなければ null）。待つ間に組や登録が変わって消えた・聞き直したかは、これが同じ物かで分かる */
-let shownHealth = null;
-function showHealth(which, html) { shownHealth = which; document.getElementById('healthCheckResult').innerHTML = html; }
+/** 健康評価の画面に出ている評価は Latest の 'shownHealth': { stamp: 評価したときの登録の版 }（1回の評価ごとに新しい物。出ていなければ無い）。待つ間に組や登録が変わって消えた・聞き直したかは、これが同じ物かで分かる */
+function endHealth() { Latest.end('shownHealth'); document.getElementById('healthCheckResult').innerHTML = ''; }
 
 async function checkPairingHealth() {
-    const mine = { stamp: BirdDB.stamp() }, show = html => showHealth(mine, html);
+    const mine = Latest.begin('shownHealth', { stamp: BirdDB.stamp() }), show = html => { document.getElementById('healthCheckResult').innerHTML = html; };
 
     // 選べる個体が居ないときは、選べと言わずに、登録が要ることを伝える
     const lack = BirdDB.lack(BirdDB.getAllBirds());
@@ -1136,7 +1137,7 @@ async function checkPairingHealth() {
     if (!sire || !dam) { show(noticeBox('caution', escapeHtml(uiText(chosen.every(Boolean) ? 'bird_not_found' : 'select_both_parents')))); return; }
     
     // 近交係数と健康の評価はサーバー（genetics.php）が計算する。待つ間に組や登録が変わったら、前の組の答えは出さない
-    const current = () => shownHealth === mine && mine.stamp === BirdDB.stamp();
+    const current = () => Latest.is('shownHealth', mine) && mine.stamp === BirdDB.stamp();
     show(waitingBox(uiText('calculating')));
     let pair, evaluation, ic;
     try {
@@ -1487,7 +1488,7 @@ function carryOnLeave() { window.addEventListener('pagehide', keepForLanguage, {
 function keepForLanguage() {
     const values = Object.fromEntries([...PLAN_FIELDS, ...Object.values(BIRD_FILTER)].map(id => [id, fieldValue(id)]));
     const left = readSession(SAVED.LANG);   // 立て直している途中の計画（values の無い控え）は、そのまま次へ
-    writeSession(SAVED.LANG, { values, health: !!shownHealth, plan: shownPlan?.chosen,
+    writeSession(SAVED.LANG, { values, health: !!Latest.now('shownHealth'), plan: Latest.now('shownPlan')?.chosen,
         mapPlan: FamilyMap.readOnly ? FamilyMap.plan.target : null, mapAt: FamilyMap.targetPosition, infer: FamilyMap.askedInference(), ...(left.values ? {} : left) });
 }
 
@@ -1532,12 +1533,12 @@ document.addEventListener('DOMContentLoaded', () => {
     warnBroken();
     
     // 健康評価: 父・母を選び直したら、前の組の結果は消す
-    Object.values(HEALTH_PARENT).forEach(id => document.getElementById(id)?.addEventListener('change', () => showHealth(null, '')));
+    Object.values(HEALTH_PARENT).forEach(id => document.getElementById(id)?.addEventListener('change', endHealth));
 
     document.querySelectorAll('input[name="pedigreeGen"]').forEach(radio => {
         radio.addEventListener('change', () => {
-            if (openPedigree) {
-                showPedigree(openPedigree.bird);
+            if (Latest.now('openPedigree')) {
+                showPedigree(Latest.now('openPedigree').bird);
             }
         });
     });
@@ -1549,10 +1550,10 @@ document.addEventListener('DOMContentLoaded', () => {
  * デモモード時もプランデータを正しくロード
  */
 function openPlanInFamilyMap() {
-    if (!shownPlan?.map) return;
+    if (!Latest.now('shownPlan')?.map) return;
 
     // 作業中の家系図は残したまま、計画を閲覧専用で出す（「自分の家系図に戻る」で戻る）
-    FamilyMap.showPlan(shownPlan);
+    FamilyMap.showPlan(Latest.now('shownPlan'));
 
     showTab('family');
 }

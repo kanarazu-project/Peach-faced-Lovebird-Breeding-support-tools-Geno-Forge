@@ -856,8 +856,8 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 出ている計画の目標は、選ぶ欄ではなく、計画が持つ
       await register(p, 'P', 'male', 'lutino'); await register(p, 'Q', 'female', 'lutino');
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'lutino'); await p.evaluate(() => runPlanner()); await p.selectOption('#plannerTarget', 'aqua');
-      await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('.lang-switch a[href*="lang=en"]')]); await p.waitForFunction(() => shownPlan && !shownPlan.job);
-      let r = await p.evaluate(() => [shownPlan.target, fieldValue('plannerTarget'), document.querySelectorAll('#plannerResult [data-stale]').length].join());
+      await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('.lang-switch a[href*="lang=en"]')]); await p.waitForFunction(() => Latest.now('shownPlan') && !Latest.now('shownPlan').job);
+      let r = await p.evaluate(() => [Latest.now('shownPlan').target, fieldValue('plannerTarget'), document.querySelectorAll('#plannerResult [data-stale]').length].join());
       must(r === 'lutino,aqua,1', '言語を替えると、出ている計画が、選ぶ欄の羽色の計画に替わる: ' + r);
       const body = () => p.evaluate(() => document.getElementById('plannerResult').innerHTML); await p.selectOption('#plannerTarget', 'lutino'); const fresh = await body(); await p.selectOption('#plannerTarget', 'aqua');
       must(await p.evaluate(() => document.getElementById('plannerResult').firstChild.className) === 'notice notice-caution', '古い印のほかに、何かが足される'); await p.selectOption('#plannerTarget', 'lutino'); must(await body() === fresh, '古い印を外しても、結果が元に戻らない');
@@ -1000,7 +1000,7 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       await at(p, 'birddb');
       const id = await p.evaluate(async () => { const [r] = await BirdDB.recordsFromForm([{ sex: 'male', known: {}, unknown: Object.keys(Facts.data.loci), colour: 'green' }]); window._rec = { sex: 'male', genotype: r.genotype, observed: r.observed }; return BirdDB.addBird({ name: '壱番', ..._rec }).id; });
       await all('壱番', true, '個体を足した');
-      await p.evaluate(i => { showHealth({ stamp: BirdDB.stamp() }, '前の結果'); BirdDB.updateBird(i, { name: '弐番' }); }, id); await all('弐番', true, '名前を直した'); await all('壱番', false, '名前を直した');
+      await p.evaluate(i => { Latest.begin('shownHealth', { stamp: BirdDB.stamp() }); document.getElementById('healthCheckResult').innerHTML = '前の結果'; BirdDB.updateBird(i, { name: '弐番' }); }, id); await all('弐番', true, '名前を直した'); await all('壱番', false, '名前を直した');
       must(!await p.evaluate(() => document.getElementById('healthCheckResult').innerHTML), '登録が変わっても、前の健康評価の結果が残る');
       const json = await p.evaluate(() => BirdDB.exportJSON());
       await p.evaluate(i => { BirdDB.deleteBird(i); }, id); await all('弐番', false, '個体を消した');
@@ -2499,7 +2499,7 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       await p.evaluate(i => { BirdDB.updateBird(BirdDB.getAllBirds().find(b => b.name === '足した鳥').id, { name: '直した鳥' }); BirdDB.deleteBird(i); }, gone); await hold.release();
       const kept = await p.evaluate(async () => { await window._done; return BirdDB.getAllBirds().map(b => b.name).filter(n => /した鳥|消す鳥/.test(n)).join(); }); must(kept === '直した鳥', 'デモを作り直す間に直した・消した個体が元に戻る（' + kept + '）');
       // 描き直し: 祖先だけ残したデモの家系図を替えない。出ている推論の結果を消さない
-      await at(p, 'family'); await p.evaluate(() => { FamilyMap.loadDemoPedigree(); ['sire', 'dam'].forEach(k => { FamilyMap.data[k] = null; }); FamilyMap.data.offspring = []; window._data = JSON.stringify(FamilyMap.data); FamilyMap.targetPosition = 'sire'; inner(FamilyMap, '_inference', { asked: inner(FamilyMap, '_question')(), result: null, failure: new Error('結果') }); FamilyMap.renderUI(); inner(BirdDB, '_emit')('read', true); });
+      await at(p, 'family'); await p.evaluate(() => { FamilyMap.loadDemoPedigree(); ['sire', 'dam'].forEach(k => { FamilyMap.data[k] = null; }); FamilyMap.data.offspring = []; window._data = JSON.stringify(FamilyMap.data); FamilyMap.targetPosition = 'sire'; Object.assign(Latest.begin('inference'), { asked: inner(FamilyMap, '_question')(), result: null, failure: new Error('結果') }); FamilyMap.renderUI(); inner(BirdDB, '_emit')('read', true); });
       must(await p.evaluate(() => JSON.stringify(FamilyMap.data) === window._data), '記録の読みが届くと、祖先だけ残したデモの家系図が替わる'); must(await p.locator('#inferenceResult [data-failure]').count() === 1, '記録の読みが届くと、出ている推論の結果が消える'); },
     '家系図の入力の羽色と、記録した相': async p => {
       await at(p, 'family'); await p.evaluate(() => BirdDB.setMode('user')); await p.evaluate(() => FamilyMap.openInputModal('sire'));
@@ -2790,8 +2790,8 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 家系図で見ている計画と、計画の画面の計画は別のもの: 言語を替えても、どちらもそのまま。開いている画面も替わらない
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'green'); await p.evaluate(() => runPlanner()); await p.evaluate(() => openPlanInFamilyMap());
       await at(p, 'planner'); await p.selectOption('#plannerTarget', 'aqua'); await p.evaluate(() => runPlanner());
-      await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('.lang-switch a[href*="lang=en"]')]); await p.waitForFunction(() => shownPlan && !shownPlan.job && FamilyMap.readOnly);
-      let r = await p.evaluate(() => [shownPlan.target, FamilyMap.plan.target, document.querySelector('.tab-content.active, .panel.active')?.id || location.hash].join()); must(/^aqua,green,/.test(r) && /planner/.test(r), '言語を替えると、家系図の計画か、開いている画面が替わる: ' + r);
+      await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('.lang-switch a[href*="lang=en"]')]); await p.waitForFunction(() => Latest.now('shownPlan') && !Latest.now('shownPlan').job && FamilyMap.readOnly);
+      let r = await p.evaluate(() => [Latest.now('shownPlan').target, FamilyMap.plan.target, document.querySelector('.tab-content.active, .panel.active')?.id || location.hash].join()); must(/^aqua,green,/.test(r) && /planner/.test(r), '言語を替えると、家系図の計画か、開いている画面が替わる: ' + r);
       await p.evaluate(() => FamilyMap.exitReadOnly());
       // 計算をやめたら、引き継ぎの控えは残らない
       await at(p, 'feasibility'); await p.evaluate(k => sessionStorage.removeItem(k), SAVED.LANG); const stop = x => x.abort('aborted');
