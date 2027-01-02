@@ -704,6 +704,7 @@ hm-url-colour	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾�
 hm-url-lang	C25	bash scripts/browser-test --flow '控え・待つ間・矛盾の答えの持ち主'	app.js	history.replaceState(history.state, '', url);		この窓の言語が
 hm-door-data-code	C13	bash scripts/ssot-doors	birds.js	// ssot-data:begin デモ個体	// ssot-data:begin デモ個体\n        const plantedRule = b => b.sex === 0;\n        //	記録の囲み
 hm-door-copy-state	C13	bash scripts/ssot-doors	planner.js	const BreedingPlanner = {	const plantedLost = b => ['resting', 'moved', 'dead'].includes(b.status);\nconst BreedingPlanner = {	copy-state
+hm-door-slow	C13	bash scripts/ssot-doors	.claude/ssot-doors.tsv	`(?:[^`$]|	`(?:[^`$]+|	秒たっても終わらない
 hm-door-copy-colour	C13	bash scripts/ssot-doors	infer.php	<?php	<?php function plantedAlbino(string $c): bool { return $c === "pure_white"; }	copy-colour-php
 hm-door-rate-rest	C13	bash scripts/ssot-doors	planner.js	const BreedingPlanner = {	const plantedStay = 0.97;\nconst BreedingPlanner = {	copy-rate-rest
 hm-door-core-output	C13	bash scripts/ssot-doors	genetics.php	class PathFinder	function planted(): void { error_log("x"); }\nclass PathFinder	外を読み書きしない

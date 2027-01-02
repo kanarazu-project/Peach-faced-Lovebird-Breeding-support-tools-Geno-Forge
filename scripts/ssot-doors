@@ -478,7 +478,14 @@ for p, s in {**src, **{p: open(p, encoding='utf-8').read() for p in shared.produ
         elif d in inline: bad(at, f'同じ書式を {inline[d]} にも直書きしている（{m[1][:50]}）', 'style.css に規則を1つ置き、2か所ともそのクラスを付ける')
         inline.setdefault(d, at)
 good, doors = [], []
+# 見分け方が終わらない（繰り返しの中の選択肢が、同じ文字を2通りに読める）とき、黙って走り続けない: 入口ごとに時間を区切り、越えたら、その入口を名指しして止まる
+import signal
+LIMIT = 20   # 1つの入口にかけてよい秒数（ふだんは、どの入口も 1 秒に満たない）
+def slow(*_):
+    print('\n'.join([*ng[:40], f'NG   ssot-doors: {TABLE}: [{doing}] の見分け方が、{LIMIT} 秒たっても終わらない。直し方: 繰り返しの中の選択肢どうしが、同じ文字を2通りに読めないようにする（(a|a*)* の形を無くす。かっこの中身は、かっこを含まない形で書く）'])); sys.exit(1)
+signal.signal(signal.SIGALRM, slow)
 for name, where, owners, rx, fix in rows['door']:
+    doing = name; signal.alarm(LIMIT)
     if where not in scope: bad(TABLE, f'door {name} の範囲 {where} が分からない', '・'.join(scope) + ' のどれかを書く'); continue
     try: want = {a: int(b) for a, b in (x.split('=') for x in names(owners))}; pattern = re.compile(re.sub(r'\{\{(\w+)\}\}', lambda m: marks[m[1]], rx), re.M)
     except (ValueError, KeyError, re.error) as e: bad(TABLE, f'door {name} の行が読めない（{e}）', '置き場所は「ファイル=数」をカンマで並べ、見分け方は正しい正規表現にする'); continue
@@ -502,6 +509,7 @@ for name, where, owners, rx, fix in rows['door']:
     for p in want:
         if p not in scope[where]: bad(TABLE, f'[{name}] の置き場所 {p} が無い', '消したか名前を変えたなら、表の行も直す')
 
+signal.alarm(0)
 for name, where, x in good:   # 直し方のとおりに書いた見本は、どの入口でも止まらない
     for other, there, pattern in doors:
         if there == where and pattern.search(same(x)): bad(TABLE, f'[{name}] の直し方のとおりに書いた見本 {x} が、[{other}] で止まる', '直し方を、実際に通る書き方に直す')

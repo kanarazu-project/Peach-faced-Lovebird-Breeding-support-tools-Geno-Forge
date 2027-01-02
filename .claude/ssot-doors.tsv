@@ -162,7 +162,7 @@ door	parent-list	js	-	\[ *'(?:sire|dam)', *'(?:sire|dam)'(?: *,[^\]]*)?\]	親の
 door	limit-size	js	-	length: {{LIMITS}}\b|(?<!toISOString\(\)\.)slice\(0, {{LIMITS}}\)|[(,] ?\w+ = {{LIMITS}}\)	上限は GenoData.data() の maxOffspring・maxInbreedingGen を読む。日付の頭の10字なら localDate を使う。見せる行の数なら、全部を渡して、CSS の max-height と overflow で畳む	{ length: {{LIMITS}} } ¦ list.slice(0, {{LIMITS}}) ¦ (id, n = {{LIMITS}}) ¦ ✓const most = GenoData.data().maxOffspring;
 door	percent-round	js	-	Math\.round\([^\n]*\) ?/ ?10\b|toLocale\w*\([^\n]*percent	% の文は、サーバーの答えの percent か GenoData.percentF を使う	Math.round(p * 1000) / 10 ¦ p.toLocaleString(LANG, { style: 'percent' })
 door	percent-js	js	-	\} ?%|\+ ?' ?%	割合の数に % を付けるのは genodata.js の withSign だけ: withSign(数) を呼ぶ	`${p}%` ¦ p + '%' ¦ ✓ withSign(p) ¦ `${p} %`
-door	note-parens	js	-	`(?:[^`$]|\$\{[^{}`]*\})*\$\{(?:[^{}`]|\([^`]*?\))*\} \(\$\{(?:listed|uiText|why)\(|' <small>\('	添え書きのかっこは withNote(文, 注)・noted(文, あるかもしれない注) が言語ごとに付ける	`${x} (${listed(y)})` ¦ ' <small>(' + y ¦ ✓ withNote(x, y)
+door	note-parens	js	-	`(?:[^`$]|\$\{[^{}`]*\})*\$\{(?:[^{}`()]|\((?:[^`()]|\([^`()]*\))*\))*\} \(\$\{(?:listed|uiText|why)\(|' <small>\('	添え書きのかっこは withNote(文, 注)・noted(文, あるかもしれない注) が言語ごとに付ける	`${x} (${listed(y)})` ¦ ' <small>(' + y ¦ ✓ withNote(x, y)
 door	list-join	js	-	\.join\(', '\)|\? ', ' \+	並べる区切りは JOINS（genetics.php）の1つだけ: listed(並び) を呼ぶ	names.join(', ') ¦ ${one ? ', ' + b : ''} ¦ ✓ listed(names)
 door	list-join-php	php	genetics.php=1	implode\(' ?[,/] '	並べる区切りは AgapornisLoci::JOINS['list'] だけ: implode(AgapornisLoci::JOINS['list'], 並び)。座位の名前なら lociText	implode(', ', $names) ¦ implode(' / ', $names)
 door	bird-line	js	app.js=1,birds.js=1	\bstatusTag\(	登録した個体を選ぶ欄の1行は birdLine(個体) を呼ぶ
