@@ -2278,7 +2278,7 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       await at(p, 'family'); await p.click('#modeBtnDemo'); await p.focus('#demoFamilySelect'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(200);
       must(await now() === 'demoFamilySelect', '見本の家系を選ぶと、フォーカスが落ちる: ' + await now());
       await p.focus('[data-position=sire] .card-body');
-      must(await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', '家系図の欄に、フォーカスの枠が出ない');
+      { const seen = await p.evaluate(() => [getComputedStyle(document.activeElement).outlineStyle, document.activeElement.outerHTML.slice(0, 90), document.activeElement.matches(':focus-visible')].join(' | ')); must(seen.startsWith('solid'), '家系図の欄に、フォーカスの枠が出ない: ' + seen); }
       const named = await p.evaluate(() => { const b = [...document.querySelectorAll('.fmap-chart .bird-card button, .fmap-chart .child-card button, .fmap-chart [role=button]')].map(x => x.getAttribute('aria-label')); return b.length && b.every(Boolean) ? b.length - new Set(b).size : -1; });
       must(named === 0, `家系図のボタンに、名前が無いか同じ名前が並ぶ（${named}）`);
       await p.focus('.fmap-more summary'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape');
@@ -2518,11 +2518,7 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 別の画面から開いた登録画面を閉じたら、いまの画面にフォーカスを戻す
       await p.focus('#inferBtn'); await p.evaluate(() => { openBirdForm(); showTab('birddb'); closeBirdForm(); }); must(await p.evaluate(() => document.activeElement !== document.body), '別の画面から開いた登録画面を閉じると、フォーカスが行き場を失う'); },
     '相の推定と、画面の切り替え': async p => {
-      const ids = await p.evaluate(() => { const w = sex => ({ ...Object.fromEntries(Object.keys(Facts.data.loci).map(l => [l, Facts.wildGenotype(l, sex)])), [GENOTYPE_DATA.recordUnknownLoci]: [] }), both = Facts.colorGenotype('opaline_cinnamon_green', 'male');
-        const sire = BirdDB.addBird({ name: '相の父', sex: 'male', genotype: { ...w('male'), ...both } }), dam = BirdDB.addBird({ name: '相の母', sex: 'female', genotype: w('female') });
-        const split = { ...w('male'), cinnamon: Facts.carrier('cinnamon', both.cinnamon), opaline: Facts.carrier('opaline', both.opaline) };
-        const son = BirdDB.addBird({ name: '息子', sex: 'male', genotype: split, sire: { id: sire.id, name: '相の父' }, dam: { id: dam.id, name: '相の母' }, pedigree: { sire: sire.id, dam: dam.id } }), other = BirdDB.addBird({ name: '別', sex: 'male', genotype: split });
-        return { son: son.id, other: other.id }; });
+      const ids = await p.evaluate(() => phaseFamily());
       const phase = () => p.inputValue('#phaseFields select[data-group=Z_linked]'), settled = async filled => { for (let i = 0; i < 100 && (await phase() !== '') !== filled; i++) await p.waitForTimeout(100); };
       await p.evaluate(i => openBirdForm(i), ids.son); await settled(true);
       must(await phase() !== '', '親から決まる相が選ばれない');

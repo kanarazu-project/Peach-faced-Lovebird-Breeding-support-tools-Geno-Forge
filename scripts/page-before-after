@@ -52,6 +52,10 @@ const steps = [
   ['JSON の読み込み', async p => { await p.evaluate(async () => { await BirdDB.importJSON(window.json); }); }, 'grew'],
   ['全部消す', async p => { await p.evaluate(() => { for (const b of BirdDB.getAllBirds()) BirdDB.deleteBird(b.id); }); }, 'store'],
   ['CSV の読み込み', async p => { await p.evaluate(async () => { window.customConfirm = async () => true; await BirdDB.importCSV(window.csv); }); }, 'grew'],
+  // 相の推定（並べ方）の表示: 父が両方の変異を同じ染色体に持つ息子（推定できる）と、親の記録が無い同じ遺伝子型の個体（推定できない）
+  ['相の家族を登録', async p => { await p.evaluate(async () => { phaseFamily({ sire: '相の父', dam: '相の母', son: '相の息子', other: '相の別' }); await BirdDB.views(BirdDB.getAllBirds()); }); }],
+  ...['相の息子', '相の別'].map(name => ['相の推定（登録画面） ' + name, async p => { await p.evaluate(async name => { showTab('birddb'); closeBirdForm(); await openBirdForm(BirdDB.getAllBirds().find(b => b.name === name).id); }, name); }]),
+  ['相の推定（家系図）', async p => { await p.evaluate(async () => { closeBirdForm(); showTab('family'); const id = name => BirdDB.getAllBirds().find(b => b.name === name).id; FamilyMap.clearAllData(); placeBirds({ sire: id('相の息子'), dam: id('相の母'), sire_sire: id('相の父') }); FamilyMap.setAsTarget('sire'); await FamilyMap.runInference(); }); }, 'sent'],
   ...['en', 'th'].map(l => ['言語 ' + l, async p => { await Promise.all([p.waitForURL(u => u.searchParams.get('lang') === l), p.evaluate(l => document.querySelector(`.lang-switch a[href*="lang=${l}"]`).click(), l)]); await p.waitForFunction(() => window.BirdDB || typeof BirdDB !== 'undefined'); await p.waitForTimeout(500); }]),
 ];
 async function run(n, browser, lang) {
