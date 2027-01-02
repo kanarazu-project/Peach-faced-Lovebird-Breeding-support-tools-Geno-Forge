@@ -7229,6 +7229,12 @@ if ($runTests) {
                 [$m, $other, $f] = [$b('m', 'male', ['parblue' => 'aqaq']), $b('m', 'male', []), $b('f', 'female', ['parblue' => 'aqaq'])];
                 $said = function (array $in) { try { return Api::answer($in); } catch (InvalidArgumentException $e) { return $e->getMessage(); } };
                 $twice = $said(['action' => 'plan', 'birds' => [$m, $m, $f], 'targetKey' => 'aqua']);
+                // R19-4-2: 父の番号 "7" と "07"・世代数 0 と false は、別の記録。鍵の並びだけが違う記録は、同じ記録。R19-4-3: 登録画面の問い（form）も断る
+                $seven = ['pedigree' => ['sire' => '7', 'dam' => 'qm']] + $m; $oh = ['pedigree' => ['sire' => '07', 'dam' => 'qm']] + $m; $no = ['inbreedingGen' => false] + $m;
+                $loose = [$said(['action' => 'plan', 'birds' => [$seven, $oh, $f], 'targetKey' => 'aqua']), $said(['action' => 'plan', 'birds' => [$oh, $seven, $f], 'targetKey' => 'aqua']), $said(['action' => 'plan', 'birds' => [$m, $no, $f], 'targetKey' => 'aqua']),
+                    $said(['action' => 'form', 'items' => [['sex' => 'male', 'colour' => 'green', 'known' => [], 'unknown' => [], 'id' => 'x', 'birds' => [$m, $other, $f]]]])];
+                $turned = $said(['action' => 'plan', 'birds' => [$m, array_reverse($m, true), $f], 'targetKey' => 'aqua']);
+                if ($loose !== array_fill(0, 4, 'two birds with one id') || !is_array($turned) || count($turned['pairs']) !== 1) return false;
                 return [$said(['action' => 'plan', 'birds' => [$m, $other, $f], 'targetKey' => 'aqua']), $said(['action' => 'plan', 'birds' => [$other, $m, $f], 'targetKey' => 'aqua']),
                     $said(['action' => 'pair', 'sire' => $m, 'dam' => $f, 'birds' => [$m, $other, $f], 'plan' => true]), $said(['action' => 'phases', 'birds' => [$m, $other, $f], 'id' => 'm'])] === array_fill(0, 4, 'two birds with one id')
                     && is_array($twice) && count($twice['pairs']) === 1;

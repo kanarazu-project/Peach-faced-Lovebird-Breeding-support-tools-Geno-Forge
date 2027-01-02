@@ -9608,7 +9608,7 @@ final class Api
     private static function form(array $in): array
     {
         return ['items' => array_map(function ($i) {
-            $form = new BirdForm($i); $id = $i['id'] ?? null; $kin = new KinPhases($form->among($i['birds'] ?? [], $id));
+            $form = new BirdForm($i); $id = $i['id'] ?? null; $kin = new KinPhases(self::flock($form->among($i['birds'] ?? [], $id)));
             return $form->answer($i['choices'] ?? [], $i['stored'] ?? [], ['own' => $kin->own($id), 'family' => $kin->family($id)]);
         }, $in['items'])];
     }
@@ -9658,11 +9658,21 @@ final class Api
         foreach ($birds as $b) {
             $id = is_array($b) ? GeneticsCalculator::birdId($b['id'] ?? null) : null;
             if ($id === null) { $out[] = $b; continue; }
-            $at = array_search($id, array_column($seen, 0), true);   // 番号は文字列のまま比べる（配列の鍵にすると、数字だけの番号が整数になる）
-            if ($at === false) { $seen[] = [$id, $b]; $out[] = $b; continue; }
-            if ($seen[$at][1] != $b) throw new InvalidArgumentException('two birds with one id');
+            $k = "id $id";   // 番号そのものを配列の鍵にすると、数字だけの番号が整数になる。1件ごとに全部の番号を並べ直さない
+            if (!isset($seen[$k])) { $seen[$k] = self::ordered($b); $out[] = $b; continue; }
+            // 型も値も同じときだけ、同じ記録（!= は、"7" と "07"・0 と false を同じと読み、並びの先の1羽だけで黙って答えた）。鍵の並びだけが違う記録は、同じ記録
+            if ($seen[$k] !== self::ordered($b)) throw new InvalidArgumentException('two birds with one id');
         }
         return $out;
+    }
+
+    /** 鍵の順にそろえた表（中の表も）。並びの順は変えない */
+    private static function ordered($v)
+    {
+        if (!is_array($v)) return $v;
+        $v = array_map([self::class, 'ordered'], $v);
+        if (array_keys($v) !== array_keys(array_keys($v))) ksort($v, SORT_STRING);
+        return $v;
     }
 
     private static function plan(array $in): array
