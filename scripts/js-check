@@ -800,6 +800,14 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     await B.importJSON(more, 'merge', {}, { hands: true }); check(up(B, 'n4') === up(B, 'n3') && hands(B) === 'Jiro,Taro', `つなぐと答えたのに、別の鳥にする: ${hands(B)}`);
     await A.importJSON(more, 'merge', {}, { hands: false }); check(up(A, 'n4') !== up(A, 'n3') && hands(A) === 'Jiro,Jiro,Taro,Taro', `別の鳥と答えたのに、つなぐ: ${hands(A)}`);
     const two = JSON.stringify({ birds: [kid('n5', 'Taro')] }), many = await A.importJSON(two); check(!many.ask && many.count === 1 && ![up(A, 'n1'), up(A, 'n2')].includes(up(A, 'n5')), `同じ名前の祖先が2羽居るのに、どちらかにつなぐ・聞く: ${JSON.stringify(many.ask)}`);
+    // R19-7-1: 同じ文字がファイルに2か所あって、もうある手書きの祖先とも同じ名前。先にファイルの中だけを聞く。「1か所ずつ別の鳥」なら、どちらがその祖先かは決まらないので、もうある祖先のことは聞かず、どれも別の鳥。「同じ1羽」なら、その1羽がもうある祖先と同じ鳥かを聞く
+    { const file = JSON.stringify({ birds: [kid('m1', 'Taro'), kid('m2', 'Taro')] }), had = async () => { const X = opened(); await X.importJSON(JSON.stringify({ birds: [kid('z1', 'Taro')] })); return X; }, J = x => JSON.stringify(x);
+      const X = await had(), q1 = await X.importJSON(file), apart = await X.importJSON(file, 'merge', {}, { file: false });
+      check(J(q1.ask) === J({ file: ['Taro'], hands: [] }) && !apart.ask && new Set([up(X, 'z1'), up(X, 'm1'), up(X, 'm2')]).size === 3 && hands(X) === 'Taro,Taro,Taro', `別の鳥と答えた同じ名前を、もうある祖先につなぐ・聞く: ${J([q1.ask, apart.ask, hands(X)])}`);
+      const old = await had(), forced = await old.importJSON(file, 'merge', {}, { file: false, hands: true });
+      check(!forced.ask && new Set([up(old, 'z1'), up(old, 'm1'), up(old, 'm2')]).size === 3, `別の鳥と答えた2か所を、もうある祖先と同じ1羽にする: ${hands(old)}`);
+      for (const [same, n, list] of [[true, 1, 'Taro'], [false, 2, 'Taro,Taro']]) { const Y = await had(), q2 = await Y.importJSON(file, 'merge', {}, { file: true }), none = !Y.getBird('m1'), done = await Y.importJSON(file, 'merge', {}, { file: true, hands: same });
+        check(J(q2.ask) === J({ file: [], hands: ['Taro'] }) && none && !done.ask && up(Y, 'm1') === up(Y, 'm2') && (up(Y, 'z1') === up(Y, 'm1')) === same && new Set([up(Y, 'z1'), up(Y, 'm1')]).size === n && hands(Y) === list, `同じ1羽と答えた名前の、もうある祖先との問い（${same}）: ${J([q2.ask, done.ask, hands(Y)])}`); } }
     // 1羽の祖先（「P」）を呼べる文字が、ファイルに2つ（「P (R1)」と「P (R2)」）: どちらがその鳥かは決まらないので、聞かずに、どれも新しい鳥（同じ1羽にできるのは、同じ文字だけ）
     { const C = opened(), coded = (id, code) => ({ ...kid(id), sire: { name: 'P', code } }); await C.importJSON(JSON.stringify({ birds: [kid('p0', 'P')] }));
       for (const order of [['R1', 'R2'], ['R2', 'R1']]) { const X = opened(); await X.importJSON(JSON.stringify({ birds: [kid('p0', 'P')] })); const r = await X.importJSON(JSON.stringify({ birds: order.map(c => coded('q' + c, c)) }));
@@ -1231,7 +1239,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const S = x => JSON.stringify(x);
     // 画面（importBirdDB）と同じ呼び方。ans: { file, hands }（聞かれたものだけ使う）, replace: 置き換えるかに「はい」
     const imp = async (B, text, ans = {}, replace = false) => { let r = await B.importJSON(text), asked = null;
-      if (r.ask) { asked = r.ask; const names = {}; for (const k of Object.keys(r.ask)) if (r.ask[k].length) names[k] = !!ans[k]; r = await B.importJSON(text, 'merge', {}, names); if (r.ask) return { r, asked, again: true }; }
+      if (r.ask) { asked = r.ask; let names; for (let t = 0; r.ask && t < 3; t++) { names = { ...names }; for (const k of Object.keys(r.ask)) if (r.ask[k].length) names[k] = !!ans[k]; r = await B.importJSON(text, 'merge', {}, names); } if (r.ask) return { r, asked, again: true }; }
       let rounds = 0; for (let a = r; replace && a.changed && rounds < 5; rounds++) { const rep = await B.importJSON(text, 'update', a.versions, r.names); if (!rep.success) break; a = rep; }
       return { r, asked }; };
     const bird = (id, sex, more = {}) => ({ id: 'bird_' + id, name: 'N' + id, sex, genotype: {}, observed: { baseColor: 'green' }, ...more });

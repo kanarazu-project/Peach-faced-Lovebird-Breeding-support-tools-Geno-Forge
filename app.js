@@ -884,7 +884,7 @@ async function importBirdDB(input) {
     for (;;) {
         result = isCSV ? await whileAsking(BirdDB.importCSV(text)) : await whileAsking(BirdDB.importJSON(text, 'merge', {}, names));
         if (!result.ask) break;
-        names = {};
+        names = { ...names };
         for (const k of Object.keys(result.ask)) if (result.ask[k].length) names[k] = await askInRegister(uiText('import_names_' + k, { n: result.ask[k].length, names: shortList(result.ask[k]) }));
     }
     if (!result.success) { showToast(labelled(uiText('error'), result.error), 'error'); return; }
