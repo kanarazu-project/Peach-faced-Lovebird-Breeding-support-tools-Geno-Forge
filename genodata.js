@@ -141,6 +141,8 @@ const GenoData = {
     upPlace(place, side) { return place ? `${place}_${side}` : side; },
     /** upper は、place の祖先の位置か（血統の上下は、ここに聞く） */
     isAbove(upper, place) { return upper.startsWith(place + '_'); },
+    /** 2つの位置が、親子の並び（片方が、もう片方の真上）か。同じ1羽は、親子の並びの2か所には居ない */
+    lineal(a, b) { return this.isAbove(a, b) || this.isAbove(b, a); },
     /** 親や祖先の欄（位置の名前）に入る個体の性別。子の位置は決まらないので undefined */
     sexAt(place) { return this.data().placeSex[this.placeStep(place)[1]]; },
     /** その親・祖先の欄に選べる個体か（性別の分かっている個体だけ） */

@@ -436,12 +436,14 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       const kin = await p.evaluate(() => { const b = BirdDB.addBird({ name: '登録の子', sex: 'male', observed: { baseColor: 'green' }, genotype: {}, pedigree: { sire: 'リク' } }); return BirdDB.getBird(b.id).pedigree.sire; });
       const q2 = await write('sire_sire_sire', 'リク', [true]); must(/「リク」/.test(q2[0]) && /登録の子/.test(q2[0]) && /同じ鳥/.test(q2[0]) && await idOf('sire_sire_sire') === kin, '記録にある手書きの祖先と同じ名前を、聞かない・つながない: ' + JSON.stringify(q2));
       await write('dam_sire_sire', 'リク', [false]);   // 図の曾祖父の欄は、記録の祖先と同じ番号なので、聞くのは1回
+      // 真上・真下の欄の鳥は、同じ鳥ではありえない: 父方祖父「ソラ」の父に「ソラ」と書いても、その欄の鳥かを聞かない（聞くのは、親子の並びに無い母方祖父の欄…は同じ番号なので、聞かない）
+      must((await write('sire_sire_sire', 'ソラ')).length === 0 && !!await idOf('sire_sire_sire') && await idOf('sire_sire_sire') !== await idOf('sire_sire'), '真下の欄と同じ名前を、同じ1羽かと聞く・同じ番号にする');
       must(![kin, await idOf('sire_sire_sire')].includes(await idOf('dam_sire_sire')) && !!await idOf('dam_sire_sire'), '別の鳥と答えたのに、記録の祖先につなぐ'); },
     '祖先の欄の同じ名前は、聞いてからつなぐ': async p => {
       // 登録画面で、祖先の欄に名前を書いて保存する。出た確認に、answers の順に答え（true = OK）、聞かれた文を返す。answers より多く聞かれたら、窓が閉じないので落ちる
-      const fillIn = async (fields, answers) => { await p.evaluate(() => { document.getElementById('extendedPedigreeSection').open = true; }); for (const [k, v] of Object.entries(fields)) await p.fill('#pedigree_' + k, v);
+      const fillIn = async (fields, answers) => { await p.evaluate(() => { hearToasts('told'); document.getElementById('extendedPedigreeSection').open = true; }); for (const [k, v] of Object.entries(fields)) await p.fill('#pedigree_' + k, v);
         await p.click('#birdForm [type=submit]'); const asked = await answerAsks(p, answers, '登録画面の保存');
-        await p.waitForFunction(() => !document.querySelector('#birdModal.active')); return asked; };
+        await p.waitForFunction(() => !document.querySelector('#birdModal.active'), null, { timeout: 8000 }).catch(async () => { throw new Error(`登録画面の保存: 窓が閉じない（知らせ: ${await p.evaluate(() => [...told, document.querySelector('.custom-confirm-message')?.textContent || ''].join(' / '))}）`); }); return asked; };
       const add = async (name, fields, answers = []) => { await p.click('[onclick="openBirdForm()"]'); await p.fill('#birdName', name); await p.selectOption('#birdColor', 'green'); return fillIn(fields, answers); };
       const ped = name => p.evaluate(n => BirdDB.getAllBirds().find(b => b.name === n).pedigree, name), hands = () => p.evaluate(() => BirdDB.leftBirds().filter(k => k.written).map(k => k.name).sort().join());
       must((await add('一', { sire_sire: 'ピコ' })).length === 0 && await hands() === 'ピコ', '同じ名前の祖先が居ないのに聞く: ' + await hands());
@@ -453,6 +455,10 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 同じ画面の2か所に書いた同じ名前: 同じ1羽かを聞く
       const q4 = await add('四', { sire_sire: 'ノラ', dam_sire: 'ノラ' }, [true]), four = await ped('四'); must(/「ノラ」/.test(q4[0]) && /2か所/.test(q4[0]) && four.sire_sire === four.dam_sire && !!four.sire_sire, '2か所に書いた同じ名前を、同じ1羽にしない: ' + JSON.stringify([q4, four.sire_sire, four.dam_sire]));
       await add('五', { sire_sire: 'ノラ', dam_sire: 'ノラ' }, [false, false, false]); const five = await ped('五'); must(five.sire_sire !== five.dam_sire && ![five.sire_sire, five.dam_sire].includes(four.sire_sire) && await hands() === 'ノラ,ノラ,ノラ,ピコ,ピコ', '別の鳥と答えたのに、つなぐ（2か所）: ' + await hands());
+      // 真上・真下の欄（祖父とその父）に書いた同じ名前は、同じ鳥ではありえない: 聞かずに、別の2羽として保存する
+      must((await add('六', { sire_sire: 'タロ', sire_sire_sire: 'タロ' })).length === 0, '親子の位置の同じ名前を聞く'); const six = await ped('六'); must(!!six.sire_sire && !!six.sire_sire_sire && six.sire_sire !== six.sire_sire_sire, '親子の位置の同じ名前を、別の2羽として保存しない: ' + JSON.stringify(six));
+      // 祖父を「もうある祖先と同じ鳥」と答えたら、その父の欄では、その祖先かを聞かない（聞くのは、もう1羽の同じ名前だけ）
+      const qUp = await add('七', { sire_sire: 'ピコ', sire_sire_sire: 'ピコ' }, [true, false]), seven = await ped('七'); must(qUp.length === 2 && /一/.test(qUp[0]) && /二/.test(qUp[1]) && seven.sire_sire === (await ped('一')).sire_sire && !!seven.sire_sire_sire && ![(await ped('一')).sire_sire, (await ped('二')).sire_sire].includes(seven.sire_sire_sire), '同じ鳥と答えた祖先を、その父の欄でも聞く・保存できない: ' + JSON.stringify([qUp, seven]));
       // 直していない欄は、聞かない。保存し直しても、同じ記録のまま
       const id = await p.evaluate(() => BirdDB.getAllBirds().find(b => b.name === '五').id); await p.click(`[data-id="${id}"] [data-act=edit]`); await p.fill('#birdNotes', 'x'); must((await fillIn({}, [])).length === 0 && JSON.stringify(await ped('五')) === JSON.stringify(five), '直していない祖先の欄で、記録が変わる');
       // 取り込むファイルの、文字だけで書いた祖先: 同じ名前が2か所にあれば、読む前に聞く（答えるまで、何も足さない）。同じ1羽と答えたら1羽、別の鳥と答えたら1か所ずつ別の鳥

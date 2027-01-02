@@ -519,10 +519,12 @@ const BIRD_INPUTS = [['name', 'birdName'], ['code', 'birdCode'], ['sex', 'birdSe
 /**
  * 祖先の欄に文字で書いた鳥が、どの鳥かを聞いて、答え（位置 → もうある記録の番号・同じ1羽の印・別の鳥）を返す。聞く相手は BirdDB.tryPedigree の ask。
  * 前に答えた文字は、聞き直さない（ほかの欄を直して保存し直しても）。screen: 登録画面の状態
+ * 1回に答えるのは、もうある祖先と同じ名前の欄を1つ（ask.hands の先頭）。それが無くなってから、同じ文字の2か所（ask.twice）を全部。
+ * 次の欄で聞く相手は、ここまでの答えを入れた下見（tryPedigree）が決め直す（先に「同じ鳥」と答えた祖先を、その真上・真下の欄で聞かない）
  */
 async function sameBirdAnswers(screen, ask) {
     const kept = screen.answers || (screen.answers = { hands: {}, twice: {} }), picks = {}, apart = BirdDB.PICK_APART;
-    for (const x of ask.hands) {
+    for (const x of ask.hands.slice(0, 1)) {
         const key = JSON.stringify([x.field, x.text, x.kin.map(k => k.id)]);
         if (!(key in kept.hands)) {
             let pick = apart;
@@ -534,9 +536,8 @@ async function sameBirdAnswers(screen, ask) {
         }
         picks[x.field] = kept.hands[key];
     }
-    for (const g of ask.twice) {
-        const open = g.fields.filter(f => !(f in picks) || picks[f] === apart), key = JSON.stringify([g.text, open]);
-        if (open.length < 2) continue;
+    for (const g of ask.hands.length ? [] : ask.twice) {
+        const open = g.fields, key = JSON.stringify([g.text, open]);
         if (!(key in kept.twice)) {
             kept.twice[key] = await customConfirm(uiText('ancestor_twice', { text: g.text, roles: listed(open.map(f => BirdDB.positionName(f))) }));
             if (!Latest.is('birdForm', screen)) return picks;
@@ -563,9 +564,14 @@ async function saveBird(event) {
     // 親と祖先に、自分自身や自分の子孫を入れさせない
     const shown = screen.recorded, entered = formPedigree(), versionOf = id => BirdDB.versionOf(BirdDB.getBird(id)), stale = !!screen.bird && versionOf(screen.bird) !== screen.version, first = BirdDB.tryPedigree(screen.bird, entered, shown, stale);
     // 祖先の欄に文字で書いた鳥が、もう書いてある祖先と同じ名前・同じ画面の2か所に同じ名前: 同じ鳥かを聞く。答えなければ、別の鳥（文字から、同じ鳥と決めない）
-    const picks = await sameBirdAnswers(screen, first.ask);
-    if (!Latest.is('birdForm', screen)) return;
-    const tried = Object.keys(picks).length ? BirdDB.tryPedigree(screen.bird, entered, shown, stale, picks) : first, { pedigree } = tried;
+    const picks = {}; let tried = first;
+    for (let ask = first.ask; ask.hands.length || ask.twice.length;) {
+        const last = !ask.hands.length; Object.assign(picks, await sameBirdAnswers(screen, ask));
+        if (!Latest.is('birdForm', screen)) return;
+        tried = BirdDB.tryPedigree(screen.bird, entered, shown, stale, picks); ask = tried.ask;
+        if (last) break;
+    }
+    const { pedigree } = tried;
     // 輪になるかは、保存したらどうなるか（tryPedigree）だけで決める
     const loopIn = ({ loop }, id) => loop && { ...BirdDB.loopError(loop.id, id, loop.name), field: loop.field };   // 名前は、保存したつもりの記録のもの（この画面で直した名前）
     // 直す前からあった食い違いでは、名前だけを直す保存まで断らない（一覧に ⚠️ が出る）

@@ -1503,8 +1503,9 @@ const BirdDB = {
     _sameNames(here, ix, bird, named, picks, may) {
         const open = named.filter(n => !(n.field in picks)), groups = new Map(), line = this._lineOf(bird, ix);
         const hands = open.map(n => ({ field: n.field, text: n.text, kin: this._namesakes(ix, n.sex, ix.get(n.id)).filter(k => k.id !== n.id && here.get(k.id) && may(n.field, k.id)).map(k => ({ id: k.id, tag: birdTag(k), places: Object.entries(line).filter(([, id]) => id === k.id).map(([at]) => at), birds: this._below(ix, k.id).filter(id => id !== bird.id).map(id => ix.get(id)) })) })).filter(x => x.kin.length);
-        open.forEach(n => { const at = this._nameAt(n.sex, n.text); groups.set(at, [...(groups.get(at) || []), n]); });
-        return { hands, twice: [...groups.values()].filter(g => g.length > 1).map(g => ({ text: g[0].text, fields: g.map(n => n.field) })) };
+        // 同じ文字の2か所: もうある祖先とは「別の鳥」と答えた欄も入れる。真上・真下の欄（親子の位置）どうしは、同じ鳥ではありえないので、その組に入る欄は聞かない（どれも別の鳥）
+        named.filter(n => !(n.field in picks) || picks[n.field] === this.PICK_APART).forEach(n => { const at = this._nameAt(n.sex, n.text); groups.set(at, [...(groups.get(at) || []), n]); });
+        return { hands, twice: [...groups.values()].map(g => g.filter(n => !g.some(m => GenoData.lineal(m.field, n.field)))).filter(g => g.length > 1).map(g => ({ text: g[0].text, fields: g.map(n => n.field) })) };
     },
 
     /** 父（母）が別の個体に替わったら、前の父（母）につながる祖先を外す。不明だった父（母）が分かっただけなら、手で入力した祖先は残す */
@@ -2262,7 +2263,7 @@ const BirdDB = {
             const out = [];
             Object.entries(pedigree || {}).filter(([, id]) => id).forEach(([field, id]) => {
                 const bird = this.getBird(id), name = birdTag(this.known(id) || { name: id });
-                if (Object.keys(pedigree).some(k => pedigree[k] === id && GenoData.isAbove(field, k)) && (bird || !this.isUnknownName(id))) out.push({ key: `repeat|${field}|${id}`, field, error: uiText('ancestor_repeat', { name }) });
+                if (Object.keys(pedigree).some(k => pedigree[k] === id && GenoData.isAbove(field, k)) && this.known(id)) out.push({ key: `repeat|${field}|${id}`, field, error: uiText('ancestor_repeat', { name }) });
                 if (!bird) return;
                 if (this.wrongSex(bird, field)) out.push({ key: `sex|${field}|${id}`, field, error: uiText('ancestor_sex', { name, role: this.positionName(field) }) });
                 if (this.bornAfter(bird, { birthDate })) out.push({ key: `date|${field}|${id}|${birthDate}`, field, error: uiText('ancestor_younger', { name, date: bird.birthDate }) });
