@@ -320,7 +320,8 @@ function formPedigree() {
 function refreshPedigreeFields(stored) {
     const form = formPedigree();
     const base = stored ? { ...stored, sire: form.sire, dam: form.dam } : BirdDB.dropReplacedParent(form, Latest.now('birdForm').pedigree);
-    const { pedigree: merged, fixed, recorded } = BirdDB.tryPedigree(Latest.now('birdForm').bird, base, stored || Latest.now('birdForm').recorded);
+    const { pedigree: merged, fixed, recorded, renamed } = BirdDB.tryPedigree(Latest.now('birdForm').bird, base, stored || Latest.now('birdForm').recorded);
+    renamed.forEach(x => { merged[x.field] = x.name; });   // この画面で名前を直した手書きの祖先は、書いた名前のまま持つ（下見の番号で引くと、保存してある前の名前に戻り、直しが消えた）
     Object.keys(merged).filter(k => !GenoData.parents().includes(k)).forEach(k => {
         const el = document.getElementById(pedigreeField(k));
         if (!el) return;

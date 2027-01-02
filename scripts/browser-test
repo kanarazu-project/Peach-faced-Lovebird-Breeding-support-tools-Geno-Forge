@@ -286,6 +286,13 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // デモを作り直しても、足した個体の祖先は残る
       await p.evaluate(async () => { await BirdDB.setMode('demo'); await BirdDB.ready; }); const own = await pick({ name: '足した子', sex: 'male', ped: { sire_sire: '足した祖父' } });
       await p.evaluate(() => { { const d = BirdDB.load(); d.settings.demo.build = '前の部品'; BirdDB.save(d); } return BirdDB.initDemoData(); }); must(await ped(own, 'sire_sire') === '足した祖父', 'デモを作り直すと、足した個体の祖先が消える: ' + await ped(own, 'sire_sire')); },
+    '祖先の名前を直してから父母を選び直す': async p => {
+      // 登録画面で手書きの祖先の名前を直したあと、母を選び直す: 欄の値は書いた名前のまま（父母の選び直しで、手で入力した祖先は変えない）。保存すると、その祖先の名前が直る
+      const said = await fillForm(p), s = await said.save({ name: '選ぶ父', sex: 'male', colour: 'green' }), d = await said.save({ name: '選ぶ母', sex: 'female', colour: 'green' }), a = await said.save({ name: '直す子', sex: 'male', colour: 'green', sire: s, ped: { sire_sire: 'タロ' } });
+      const shown = await p.evaluate(async ([a, d]) => { await openBirdForm(a); const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; set('pedigree_sire_sire', 'ジロ'); set('birdDam', d);
+        const shown = document.getElementById('pedigree_sire_sire').value; await saveBird({ preventDefault() {}, submitter: null }); closeBirdForm(); return shown; }, [a, d]);
+      const kept = await p.evaluate(a => BirdDB.keptRef(BirdDB.getBird(a).pedigree.sire_sire)?.name, a);
+      must(shown === 'ジロ' && kept === 'ジロ', `祖先の名前を直したあとに母を選び直すと、書いた名前が元に戻る: 欄「${shown}」・保存後「${kept}」`); },
     '保存を断った理由と、壊れた記録の知らせ': async p => {
       await p.evaluate(() => { hearToasts('told'); }); await ready(p);
       const file = JSON.stringify({ birds: [{ id: 'n1', name: '新', sex: 'male', genotype: {}, observed: { baseColor: 'green' } }], familyMaps: [{ name: '図', offspring: [], sire: { sex: 'male', name: '父', observed: { baseColor: 'green' }, genotype: {} } }] });
