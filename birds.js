@@ -1278,7 +1278,7 @@ const BirdDB = {
         const blankId = (i, k, kind = '') => { const at = JSON.stringify([i, k, kind]); if (!blanks.has(at)) blanks.set(at, this._kinId()); return blanks.get(at); };   // kind: その位置に新しく書いた、名前のある祖先の番号は別に持つ
         // 文字だけで書いた祖先: 答え（picks）が、もうある記録の番号なら、その記録（性別の合うもの）。「+印」なら、同じ印の欄と同じ、新しい1羽。答えが無ければ、新しい1羽（どの書き手でも、文字から同じ鳥と決めない）
         const lone = said => !this._said(ix, said).id, token = pick => typeof pick === 'string' && pick.startsWith(this.PICK_NEW) && pick.length > 1;
-        const picked = (i, k) => { const pick = says[i].picks?.[k], hit = pick && !token(pick) ? ix.get(pick) : null; return hit && !hit.blank && this._fits(hit, GenoData.sexAt(k)) ? hit : null; };
+        const picked = (i, k) => { const pick = says[i].picks?.[k], hit = pick && pick !== this.PICK_APART && !token(pick) ? ix.get(this._heir(ix.data.joined, pick, id => !!ix.get(id))) : null; return hit && !hit.blank && this._fits(hit, GenoData.sexAt(k)) ? hit : null; };
         const chosen = (i, k, said) => {
             const hit = picked(i, k), pick = says[i].picks?.[k], sex = GenoData.sexAt(k), { name, code } = this._said(ix, said);
             if (hit) { if (hit.written && !hit.code && code && nameKey(hit.name) === nameKey(name)) { hit.code = code; ix.relearn(); } return hit; }   // 同じ鳥と答えた祖先の、コードが分かった
