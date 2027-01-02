@@ -1144,7 +1144,7 @@ const FamilyMap = {
     /** 推論に送る記録。計算に使うものだけにする（名前・コードはサーバーに送らない） */
     collectBirdsForInference() {
         const birds = [], numbers = BirdDB.numbering();
-        // 手で入れた祖先は、血縁の計算（_placedBirds）と同じく、同じ名前なら同じ1羽
+        // 手で入れた祖先は、血縁の計算（_placedBirds）と同じく、番号（id）が同じなら同じ1羽（同じ名前でも、番号が違えば別の鳥）
         const placed = [...this._placedBirds().filter(b => !String(b.id).startsWith(BirdDB.PLACE)), ...this._childPlaces().map(place => ({ place, id: this._birdAt(place)?.dbId })).filter(b => b.id)];
         const same = new Map(placed.map(b => [b.place, numbers.ancestor(b.id, b.place)]));
         // 同じ登録の個体が2か所に居れば、同じ番号（その場かぎりの通し番号）を付ける。サーバーは、同じ1羽として数える

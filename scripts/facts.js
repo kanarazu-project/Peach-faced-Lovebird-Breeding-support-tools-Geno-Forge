@@ -57,8 +57,8 @@ function phaseFamily(names = { sire: '相の父', dam: '相の母', son: '息子
 async function saveForm() { document.getElementById('birdForm').requestSubmit(); await new Promise(go => setTimeout(go, 50)); while (Latest.now('birdForm').release) await new Promise(go => setTimeout(go, 50)); }
 /** 家系図1枚 map の、手で書いた欄（番号が無い）に、handBox と同じ答えで番号を付ける（近い世代から順に。同じ性別の欄の同じ名前は、同じ番号） */
 function handMap(map) {
-  const out = { ...map }, seen = [];
-  GenoData.ancestors().forEach(k => { const b = out[k]; if (!b || b.dbId || b.id || !BirdDB.handNameOf(b)) return; const kin = BirdDB.handNamesakes(k, b)[0], other = seen.find(([p, x]) => GenoData.sexAt(p) === GenoData.sexAt(k) && BirdDB.alike(x, b)); out[k] = { ...b, id: kin?.id || other?.[1].id || BirdDB.handId() }; seen.push([k, out[k]]); });
+  const out = { ...map }, hand = b => !!b && !b.dbId && !!BirdDB.handNameOf(b), seen = GenoData.ancestors().filter(k => hand(out[k]) && out[k].id).map(k => [k, out[k]]);   // seen: もう番号のある手書きの欄も、同じ名前の相手
+  GenoData.ancestors().forEach(k => { const b = out[k]; if (!hand(b) || b.id) return; const kin = BirdDB.handNamesakes(k, b)[0], other = seen.find(([p, x]) => GenoData.sexAt(p) === GenoData.sexAt(k) && BirdDB.alike(x, b)); out[k] = { ...b, id: kin?.id || other?.[1].id || BirdDB.handId() }; seen.push([k, out[k]]); });
   return out;
 }
 /** 取り込みで、同じ名前の祖先が同じ鳥かを聞かれたら、どれにも「同じ鳥」と答える利用者（画面の importBirdDB と同じ、2度がけ）。B は、その画面の BirdDB */

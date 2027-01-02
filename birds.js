@@ -1037,7 +1037,7 @@ const BirdDB = {
     },
 
     // ── 祖先の持ち方 ── どの鳥も、1羽に1つの記録。登録した個体は birds、登録していない祖先は kin にあり、どちらも親は sire・dam の番号だけを持つ。
-    // kin は3種類: 手で書いた祖先（written。番号は書いた文字）・登録から消した個体や、番号だけ分かる個体・名前の分からない中間の祖先（blank）。
+    // kin は3種類: 手で書いた祖先（written。番号は、作ったときに付ける kin_…）・登録から消した個体や、番号だけ分かる個体・名前の分からない中間の祖先（blank）。
     // 祖父母より上は、読むたびに父母をたどって求める（_lineOf）。祖先を書く入口は _write だけ、2つの記録を1羽にまとめる入口は _join だけ
 
     /** 登録していない祖先の記録として読めるか */
@@ -2799,7 +2799,7 @@ function getPhenotypeDisplay(bird) {
 /** 祖先の欄（field）の文字に当てはまる個体。番号・「名前 (コード)」・コード・名前の順に見て、当てはまった段の個体を返す。2羽以上なら、欄の性別に合うものを先に取る */
 function ancestorMatches(text, field) {
     // 名前だけが同じ、欄と逆の性別の個体は別の鳥。黙って結ぶと、性別が合わないと断られて、祖先の名前を書けない
-    const same = name => BirdDB._calls(text, { name }), all = [...BirdDB.getAllBirds(), ...BirdDB.onceBirds()];   // 手で書いた祖先は、書いた文字のまま BirdDB が見分ける
+    const same = name => BirdDB._calls(text, { name }), all = [...BirdDB.getAllBirds(), ...BirdDB.onceBirds()];   // 登録の個体と、消した個体だけを探す（手で書いた祖先は、文字では見分けない: 答えと番号で BirdDB が決める）
     const list = [b => same(b.id), b => same(birdTag(b)), b => same(b.code), b => same(b.name) && !(field && BirdDB.wrongSex(b, field))].map(fits => all.filter(fits)).find(l => l.length) || [];
     const fitting = list.filter(b => GenoData.fitsSide(b, field));
     return list.length > 1 && field && fitting.length ? fitting : list;
