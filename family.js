@@ -960,7 +960,9 @@ const FamilyMap = {
         if (found && !(found.possible && this.isFact)) { showToast(found.text, 'error'); return false; }
         if (found && (!await customConfirm(`${found.text}\n\n${uiText('fact_continue')}`) || closed())) return false;
         const pair = { sire: this.data.sire, dam: this.data.dam, [position]: bird };
-        if (!GenoData.parents().includes(position) || !pair.sire || !pair.dam) return place();
+        // 同じ鳥のまま（無変更・名前の書き方や羽色だけを直した）なら、父母の組は前と同じ: もう図にある組を、もう1度断らない・聞かない
+        const kept = !!old && (old.dbId || null) === (bird.dbId || null) && (old.id || null) === (bird.id || null);
+        if (!GenoData.parents().includes(position) || !pair.sire || !pair.dam || kept) return place();
         let validation;
         // つながらなければ、確かめられないので入れない
         try { validation = await wait(this._validateBreeding(pair.sire, pair.dam, gone)); } catch (e) { if (!closed()) showToast(askFailure(e), 'error'); return false; }

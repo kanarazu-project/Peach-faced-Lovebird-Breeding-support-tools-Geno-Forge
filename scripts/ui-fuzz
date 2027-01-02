@@ -855,6 +855,153 @@ const run = async (browser, seed) => {
   process.exit(bad.length || (idle && idle.length) ? 1 : 0);
 })();
 JS
+  cat > "$work/map.js" <<'JS'
+// 家系図に手で書いた欄の総当たり（点検の担当が作ったもの。改修5）: 乱数の操作列（欄に書く・書き替える・無変更で保存・消す・保存して開き直す）で、欄の番号・聞かれる数・断ること・推論に送る individual・近交係数を、
+// 決まりの文から作った期待値と比べる。決まり: 名前のある欄は番号を持つ。同じ名前の手書きの祖先・図のほかの欄は、聞いて「同じ鳥」と答えたときだけ同じ番号（真上・真下の欄の鳥は聞かない）。名前の書き方だけの直しは番号を変えない。
+// 同じ1羽の父母は1組で、輪になる・真上真下に同じ鳥が居ることになる書き込みは、断って図を変えない。開き直しても（保存した一覧・窓の控え・ファイル）記録は変わらない
+const { openBrowser } = require(process.cwd() + '/scripts/facts.js');
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), EACH = Math.max(10, Number(process.env.UI_FUZZ_MAP) || 0), OPS = 14;
+// 窓の中の道具: 位置 k の欄を開き、名前（と羽色）を書いて保存する。確認には answers の順に答える。聞かれた文・出た知らせ・窓が閉じなかったかを返す
+const tools = () => {
+  window.asked = []; window.policy = () => false; window.customConfirm = async m => { asked.push(m); return !!window.policy(m); };
+  hearToasts('told');
+  window.writeBox = async (k, name, { colour = 'green', answers = [] } = {}) => {
+    asked.length = 0; told.length = 0; let i = 0; window.policy = () => !!answers[i++];
+    await FamilyMap.openInputModal(k, k.startsWith('offspring') && !inner(FamilyMap, '_birdAt')(k));
+    const form = document.querySelector('#birdInputModal form');
+    if (name !== null) form.elements['bird_name'].value = name;
+    if (colour !== null) form.elements['bird_baseColor'].value = colour;
+    await FamilyMap.saveBirdInput({ preventDefault() {}, target: form });
+    const open = document.querySelector('#birdInputModal.active'); if (open) FamilyMap.closeInputModal();
+    return { asked: [...asked], told: [...told], stuck: !!open };
+  };
+};
+const inPage = async ({ seed, nOps }) => {
+  const rnd = mulberry32(seed), pick = a => a[Math.floor(rnd() * a.length)], errs = [], log = [], stat = { asked: 0, refused: 0, reopened: 0, linked: 0 }; let compared = 0;
+  const A = GenoData.ancestors(), sexAt = p => (p.split('_').pop() === 'sire' ? 'm' : 'f'), up = (p, side) => p + '_' + side, depth = p => p.split('_').length;
+  const above = (a, b) => a !== b && a.startsWith(b + '_');   // a は b の祖先の位置
+  const key = v => v.normalize('NFKC').trim().toLowerCase(), unknown = v => ['', '不明', '?'].includes(key(v));
+  // ── 登録: 手で書いた祖先（雄の「ソラ」0〜2羽、雌の「ソラ」0〜1羽。どれも始祖） ──
+  const nM = Math.floor(rnd() * 3), nF = Math.floor(rnd() * 2), kin = [];
+  for (let i = 0; i < nM; i++) { const b = BirdDB.addBird({ name: '子' + i, sex: 'male', observed: { baseColor: 'green' }, genotype: {}, pedigree: { sire: 'ソラ' } }); kin.push({ id: BirdDB.getBird(b.id).pedigree.sire, sex: 'm', key: key('ソラ') }); }
+  for (let i = 0; i < nF; i++) { const b = BirdDB.addBird({ name: '娘' + i, sex: 'female', observed: { baseColor: 'green' }, genotype: {}, pedigree: { dam: 'ソラ' } }); kin.push({ id: BirdDB.getBird(b.id).pedigree.dam, sex: 'f', key: key('ソラ') }); }
+  if (new Set(kin.map(k => k.id)).size !== kin.length) errs.push('準備: 答えの無い同じ名前の祖先が、同じ記録になった');
+  // ── 期待値の持ち方: 位置 → { name, id（無ければ null） } ──
+  const M = {}, ident = p => (M[p] ? (M[p].id ? sexAt(p) + M[p].id : 'P:' + p) : 'E:' + p);
+  // 同じ1羽の父母は1組: 同じ1羽の欄どうしで、片方の父（母）の欄が空（その上に祖先だけがある）なら、もう片方の欄の父（母）と同じ鳥。名前のある違う鳥が2羽なら、食い違い（clash）
+  const parentsOf = () => { const alias = new Map(), find = n => { while (alias.has(n)) n = alias.get(n); return n; }; let merged = false;
+    for (;;) { const g = new Map(), clash = new Set(); let again = false;
+      const put = (me, side, now) => { const slot = find(me) + '|' + side, had = g.get(slot); now = find(now); if (!had) g.set(slot, now); else if (had !== now) { const e = [had, now].find(x => x.startsWith('E:')); if (e) { alias.set(e, e === had ? now : had); again = merged = true; } else clash.add(find(me)); } };
+      A.filter(p => M[p] || A.some(x => M[x] && above(x, p))).forEach(p => ['sire', 'dam'].forEach(side => { const q = up(p, side); if (A.includes(q) && (M[q] || A.some(x => M[x] && above(x, q)))) put(ident(p), side, ident(q)); }));
+      if (!again) return { g, clash, merged, find }; } };
+  const cyclic = () => { const { g, find } = parentsOf(), ups = n => ['sire', 'dam'].map(s => g.get(n + '|' + s)).filter(Boolean);
+    return A.filter(p => M[p]).some(p => { const me = find(ident(p)), seen = new Set(ups(me)); for (const x of seen) ups(x).forEach(y => seen.add(y)); return seen.has(me); }); };
+  const F = () => { const { g, clash, merged } = parentsOf(); if (clash.size || merged) return null; const ups = n => ['sire', 'dam'].map(s => g.get(n + '|' + s) || null), dep = new Map();
+    const d = n => { if (!n) return 0; if (!dep.has(n)) dep.set(n, 1 + Math.max(...ups(n).map(d))); return dep.get(n); };
+    const phi = (a, b) => { if (!a || !b) return 0; if (a === b) { const [s, m] = ups(a); return 0.5 * (1 + phi(s, m)); } if (d(a) < d(b)) [a, b] = [b, a]; const [s, m] = ups(a); return 0.5 * (phi(s, b) + phi(m, b)); };
+    return phi(ident('sire'), ident('dam')); };
+  const fact = rnd() < 0.3; FamilyMap.familyMode = fact ? 'fact' : 'plan'; FamilyMap.renderUI();
+  const names = ['ソラ', 'ソラ', 'ソラ', 'ｿﾗ', 'ウミ', 'ウミ', 'Riku', 'riku', '', '不明'], places = A.slice(0, 6).concat(['sire_sire_sire', 'dam_sire_sire', 'sire_dam_dam', 'dam_dam_dam']);
+  const idOf = p => FamilyMap.data[p]?.id ?? null;
+  // ── 毎回の照合 ──
+  const check = async what => {
+    for (const p of A) { const b = FamilyMap.data[p], m = M[p]; compared++;
+      if (!!b !== !!m) { errs.push(`${what}: ${p} の欄が ${b ? '在る' : '無い'}（期待は逆）`); continue; } if (!b) continue;
+      if (key(b.name) !== key(m.name)) errs.push(`${what}: ${p} の名前 ${b.name}（期待 ${m.name}）`);
+      if ((b.id ?? null) !== m.id) errs.push(`${what}: ${p}「${b.name}」の番号 ${b.id ?? null}（期待 ${m.id}）`);
+      if (!unknown(m.name) && !b.id) errs.push(`${what}: 名前のある欄 ${p}「${b.name}」が番号を持たない`);
+      if (unknown(m.name) && b.id) errs.push(`${what}: 名前の無い欄 ${p} が番号 ${b.id} を持つ`); }
+    // 推論に送る individual: 同じ1羽 ⇔ 同じ individual。番号の無い欄は individual を持たない
+    const sent = Object.fromEntries(FamilyMap.collectBirdsForInference().map(b => [b.position, b.individual])), occ = A.filter(p => M[p]);
+    occ.forEach((p, i) => { compared++; if (!M[p].id && sent[p] !== undefined) errs.push(`${what}: 番号の無い欄 ${p} が individual ${sent[p]} を送る`); if (M[p].id && sent[p] === undefined) errs.push(`${what}: 番号のある欄 ${p} が individual を送らない`);
+      occ.slice(i + 1).forEach(q => { const same = ident(p) === ident(q), got = sent[p] !== undefined && sent[p] === sent[q]; if (same !== got) errs.push(`${what}: individual ${p}/${q} 同じ1羽=${got}（期待 ${same}）`); }); });
+    if (M.sire && M.dam && FamilyMap.data.sire && FamilyMap.data.dam) { const want = F(); if (want !== null) { compared++; const got = (await FamilyMap.askPair()).f; if (Math.abs(got - want) > 1e-9) errs.push(`${what}: 近交係数 ${got}（期待 ${want}）`); } }
+  };
+  const isAsk = m => /同じ鳥ですか|同じ1羽ですか/.test(m);
+  for (let n = 0; n < nOps && errs.length < 3; n++) {
+    const r = rnd();
+    if (r < 0.62) {   // 欄に書く・書き替える
+      const p = pick(places), name = pick(names), prev = M[p], answers = [0, 1, 2].map(() => rnd() < 0.45), what = `#${n} ${p}←「${name}」[${answers.map(Number)}]`; log.push(what);
+      let want, asks = 0;
+      if (unknown(name)) want = { name, id: null };
+      else if (prev && key(prev.name) === key(name)) want = { name, id: prev.id, keep: true };   // 大文字・全角半角だけの書き替えは、同じ名前: 番号は変わらない
+      else { const barred = id => A.some(q => q !== p && (above(q, p) || above(p, q)) && M[q]?.id === id), hands = kin.filter(k => k.sex === sexAt(p) && k.key === key(name)).map(k => k.id).filter(id => !barred(id));   // 真上・真下の欄に居る鳥は、同じ鳥ではありえないので、聞く相手に入らない
+        const others = [...new Set(A.filter(q => q !== p && sexAt(q) === sexAt(p) && M[q]?.id && !barred(M[q].id) && !hands.includes(M[q].id) && key(M[q].name) === key(name)).map(q => M[q].id))];
+        const cands = [...hands, ...others], yes = cands.findIndex((c, i) => answers[i]); asks = yes < 0 ? cands.length : yes + 1; want = { name, id: yes < 0 ? 'NEW' : cands[yes] }; }
+      const before = JSON.stringify(FamilyMap.data), used = new Set([...kin.map(k => k.id), ...A.map(idOf)].filter(Boolean));
+      const got = await writeBox(p, name, { answers, colour: 'green' }), seen = got.asked.filter(isAsk), extra = got.asked.filter(m => !isAsk(m));
+      compared++;
+      if (extra.filter(m => !(fact && /血縁/.test(m))).length) errs.push(`${what}: ほかの確認が出た: ${extra[0].slice(0, 60)}`);
+      if (seen.length !== asks && !(want.keep && prev && !prev.id)) errs.push(`${what}: 聞いた数 ${seen.length}（期待 ${asks}）: ${seen.map(s => s.slice(0, 40)).join(' | ')}`);
+      // 輪になる・もう居る: 断って、図は変わらない
+      const was = M[p]; M[p] = { name, id: want.id === 'NEW' ? 'NEW' : want.id };
+      const twice = M[p].id && A.some(k => k !== p && M[k] && (above(k, p) || above(p, k)) && ident(k) === ident(p)), refused = twice || cyclic();
+      // 父母の組の近さ: 計画モードでは、近い組（近交係数 12.5% 以上）を断る。記録モードでは、確かめてから入れる
+      let near = false; if (!refused && ['sire', 'dam'].includes(p) && M.sire && M.dam) { if (M[p].id === 'NEW') M[p].id = 'NEW' + n; const f = F(); if (f === null) near = got.told.some(t => /血縁/.test(t)); else { near = f >= 0.125 - 1e-9 && !fact; compared++; if (near !== got.told.some(t => /血縁/.test(t))) errs.push(`${what}: 近い組（期待の近交係数 ${f}）を${near ? '断らない' : '断った'}: ${got.told.join('/').slice(0, 60)}`); } if (M[p].id === 'NEW' + n) M[p].id = 'NEW';
+        if (fact && f !== null) { compared++; if ((f >= 0.125 - 1e-9) !== extra.some(m => /血縁/.test(m))) errs.push(`${what}: 記録モードで、近い組（期待の近交係数 ${f}）を${f >= 0.125 - 1e-9 ? '確かめない' : '確かめた'}`); } }
+      const declined = !refused && !near && fact && extra.some(m => /血縁/.test(m)) && !answers[seen.length];   // 記録モード: 近い組は、確かめてから入れる。「いいえ」なら入れない（断ったのではないので、知らせは無い）
+      stat.asked += asks; stat.refused += refused || near || declined ? 1 : 0; stat.linked += want.id && want.id !== 'NEW' && !want.keep ? 1 : 0;
+      if (refused || near || declined) { if (was) M[p] = was; else delete M[p]; if (JSON.stringify(FamilyMap.data) !== before) errs.push(`${what}: 入れないはずが、図が変わった（知らせ: ${got.told.join(' / ').slice(0, 80)}）`); if (!got.told.length && !declined) errs.push(`${what}: 断ったのに知らせが無い`); }
+      else { if (want.id === 'NEW') { const id = idOf(p); if (!id || used.has(id)) errs.push(`${what}: 新しい番号のはずが ${id}${used.has(id) ? '（もうある番号）' : ''}`); M[p].id = id || null; }
+        if (got.told.length) errs.push(`${what}: 知らせ: ${got.told.join(' / ').slice(0, 100)}`); }
+      await check(what);
+    } else if (r < 0.72) {   // 何も変えずに保存し直す
+      const occ = A.filter(p => M[p]); if (!occ.length) continue; const p = pick(occ), what = `#${n} ${p} を無変更で保存`; log.push(what);
+      const got = await writeBox(p, null, { colour: null, answers: [true, true, true] }); compared++;
+      if (got.asked.length) errs.push(`${what}: 聞き直した: ${got.asked[0].slice(0, 50)}`); await check(what);
+    } else if (r < 0.8) {   // 欄を消す（上の欄も外れる）
+      const occ = A.filter(p => M[p]); if (!occ.length) continue; const p = pick(occ), what = `#${n} ${p} を消す`; log.push(what);
+      window.policy = () => true; await FamilyMap.clearSlot(p); A.filter(q => q === p || above(q, p)).forEach(q => delete M[q]); await check(what);
+    } else {   // 保存して開き直す（保存した一覧・窓の控え・ファイル）。記録は変わらない
+      const kind = pick(['snapshot', 'work', 'file']), what = `#${n} 開き直す(${kind})`; log.push(what); const shape = () => JSON.stringify(A.map(p => { const b = FamilyMap.data[p]; return kind === 'file' ? b && [b.name, b.code, b.sex, b.id, b.dbId, b.observed?.baseColor] : b; })), before = shape();
+      if (kind === 'snapshot') { const snap = JSON.parse(JSON.stringify(inner(FamilyMap, '_savedMap')(FamilyMap, 'x' + n))); FamilyMap.clearAllData(); FamilyMap.loadSnapshot(snap); }
+      else if (kind === 'work') { FamilyMap.renderUI(); FamilyMap.clearAllData(); if (!inner(FamilyMap, '_restoreWork')() && A.some(p => M[p])) errs.push(`${what}: 控えが戻らない`); FamilyMap.renderUI(); }
+      else { const text = JSON.stringify({ ...FamilyMap.data, mode: BirdDB.getMode() }); const read = await FamilyMap.readMap(JSON.parse(text)); FamilyMap.clearAllData(); inner(FamilyMap, '_open')(read.map, { familyMode: fact ? 'fact' : 'plan' }); FamilyMap.renderUI(); if (read.notes.length) errs.push(`${what}: 知らせ ${JSON.stringify(read.notes).slice(0, 100)}`); }
+      stat.reopened++; compared++; const after = shape(); if (after !== before) errs.push(`${what}: 開き直したら記録が変わった`);
+      await check(what);
+    }
+  }
+  return { errs, compared, seen: stat, tail: log.slice(-6) };
+};
+(async () => {
+  const browser = await openBrowser(), page = await browser.newPage(), errors = [], bad = [], sum = { asked: 0, refused: 0, reopened: 0, linked: 0 }; let compared = 0, runs = 0;
+  page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
+  await page.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 });
+  await page.evaluate(async () => { await BirdDB.ready; await BirdDB.setMode('user'); showTab(TABS.family.id); });
+  await page.evaluate(tools);
+  // 決まった場面: 記録モードで、確かめて入れた近い組（父が、母の父と同じ鳥）の父母を、無変更で保存し直しても、もう聞かない・断らない（計画モードに替えても）
+  const again = await page.evaluate(async () => {
+    FamilyMap.clearAllData(); FamilyMap.familyMode = 'fact'; FamilyMap.renderUI();
+    await writeBox('dam', 'ウミ'); await writeBox('dam_sire', 'ソラ'); const put = await writeBox('sire', 'ソラ', { answers: [true, true] }), was = JSON.stringify(FamilyMap.data), out = [];
+    for (const mode of ['fact', 'plan']) for (const k of ['sire', 'dam']) { FamilyMap.familyMode = mode; const r = await writeBox(k, null, { colour: null, answers: [false, false] }); out.push([mode, k, r.asked.length, r.told.length, r.stuck, JSON.stringify(FamilyMap.data) === was]); }
+    return { near: put.asked.some(m => /血縁/.test(m)), same: FamilyMap.data.sire?.id && FamilyMap.data.sire.id === FamilyMap.data.dam_sire?.id, out };
+  });
+  if (!again.near || !again.same) bad.push(`決まった場面の準備: 近い組にならない ${JSON.stringify(again)}`);
+  else if (again.out.some(([, , asked, told, stuck, same]) => asked || told || stuck || !same)) bad.push(`確かめて入れた近い組の父母を、無変更で保存し直すと、聞く・断る・図が変わる: ${JSON.stringify(again.out)}`);
+  // 決まった場面: 計画モードでは、近い組（父が、母の父と同じ鳥）になる書き込みを、知らせを出して断り、図は変わらない（乱数の操作では、断る場面に当たらない種がある）
+  const refuse = await page.evaluate(async () => {
+    FamilyMap.clearAllData(); FamilyMap.familyMode = 'plan'; FamilyMap.renderUI();
+    await writeBox('dam', 'ウミ'); await writeBox('dam_sire', 'ソラ'); const was = JSON.stringify(FamilyMap.data), put = await writeBox('sire', 'ソラ', { answers: [true, true] });
+    return { asked: put.asked.length, told: put.told.some(t => /血縁/.test(t)), same: JSON.stringify(FamilyMap.data) === was };
+  });
+  if (refuse.asked !== 1 || !refuse.told || !refuse.same) bad.push(`計画モードで、近い組になる書き込みを断らない: ${JSON.stringify(refuse)}`);
+  for (const s of seeds) for (let n = 0; n < EACH; n++) {
+    const seed = s * 1000 + n; runs++;
+    await page.evaluate(() => { BirdDB.getAllBirds().forEach(b => BirdDB.deleteBird(b.id)); FamilyMap.clearAllData(); FamilyMap.renderUI(); });
+    if (await page.evaluate(() => BirdDB.leftBirds().length)) { bad.push(`種 ${seed}: 準備で、祖先の記録が残っている`); continue; }
+    const r = await page.evaluate(inPage, { seed, nOps: OPS }).catch(e => ({ errs: ['止まった: ' + String(e.stack || e).slice(0, 400)], compared: 0, seen: {}, tail: [] }));
+    compared += r.compared; Object.keys(sum).forEach(k => { sum[k] += r.seen[k] || 0; });
+    if (r.errs.length) bad.push(`種 ${seed}: ${r.errs.slice(0, 3).join(' ／ ')}（操作: ${r.tail.join(' → ')}）`);
+  }
+  await browser.close(); errors.slice(0, 3).forEach(e => bad.push('ページのエラー: ' + e));
+  bad.slice(0, 5).forEach(b => console.log('NG   ui-fuzz: 家系図の手書きの欄（' + b.slice(0, 900) + '）'));
+  // 空回りしていないこと: 聞く・つなぐ・開き直す、のどれもが当たっている（断る場面は、上の決まった場面で必ず見る）
+  const idle = bad.length ? [] : ['asked', 'linked', 'reopened'].filter(k => !sum[k]);
+  if (idle.length) console.log(`NG   ui-fuzz: 家系図の手書きの欄の検査が空回りしている（当たらなかった場合: ${idle.join('・')}）`);
+  if (!bad.length && !idle.length) console.log(`OK   ui-fuzz: 家系図の手書きの欄 ${runs} 通り × ${OPS} 操作（聞く ${sum.asked} 回・つなぐ ${sum.linked} 回・断る ${sum.refused} 回・開き直す ${sum.reopened} 回）で、比べた ${compared} 件が、決まりから作った期待値と一致`);
+  process.exit(bad.length || idle.length ? 1 : 0);
+})();
+JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
   seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
@@ -872,6 +1019,7 @@ JS
     # 待ちの検査は、ほかの検査が済んでから（計算機が混んでいると、待っていることを出すまでの時間がずれて、同じ種でも操作の当たり方が変わる）
     BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/wait.js" || rc=1
     BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/names.js" || rc=1
+    BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/map.js" || rc=1
   fi
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
 else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi

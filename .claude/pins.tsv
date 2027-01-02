@@ -3,7 +3,7 @@
 # 誰にも見られずに縮まない・増えない。食い違いの文面が「実際」の値を出す。
 js-check.total	36716	JS の一致検査の照合の件数（節が消えると減る）
 pedigree-check.total	55440	血統書の確信度の照合の件数（全色 × 性別 × 濃さ欄 × 座位）
-doc-check.total	1448	文書と辞書の照合の件数（文の見分け方が空振りすると減る）
+doc-check.total	1451	文書と辞書の照合の件数（文の見分け方が空振りすると減る）
 rule-lint.rules	168	規則表の規則の本数
 rule-lint.lint-allow	0	規則表の例外の印（lint-allow）で通した箇所
 ssot-literal-check.fences	3	個体の記録の囲み（ssot-data）の数。増やすと、検査が見ない記録の写しが増える
