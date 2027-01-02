@@ -536,6 +536,9 @@ hm-parent-name	C23	bash scripts/browser-test --flow '家系図は登録の写し
 hm-relink-sex	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	birds.js	        if (gone.sex !== bird.sex) this._swapMovedParents(ix, bird.id);		合わない欄に残る
 hm-rec-field	C23	UI_FUZZ_N=1 bash scripts/ui-fuzz	birds.js	inbreedingGen: 0, notes: '' },	inbreedingGen: 0, notes: '', copied: 1 },	記録の種 [0-9]+: .*保存してよい欄の一覧に無い
 hm-rec-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	kinds < 10)	kinds < 1000)	記録の検査が空回りしている
+hm-wait-plan-late	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	planner.js	    if (!Latest.is('shownPlan', mine)) return;\n		待ちの種 [0-9]+: plan: 出ている結果が、いまの入力の結果と違う
+hm-wait-infer-late	C25	UI_FUZZ_N=1 bash scripts/ui-fuzz	family.js	if (!Latest.is('inference', mine)) return;   // もう一度押された	Object.assign(Latest.begin('inference'), mine);   //	待ちの種 [0-9]+: infer: 出ている結果が、いまの入力の結果と違う
+hm-wait-idle	H21	UI_FUZZ_N=1 bash scripts/ui-fuzz	scripts/ui-fuzz	    checked++;\n    if (got[k] !== want[k]) errs.push(`${k}: 出ている結果が	    if (false) errs.push(`${k}: 出ている結果が	待ちの検査が空回りしている
 hm-relink-whole	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	app.js	birdData.whole = true;		画面で直した値が、消した記録の値に戻る
 hm-map-twin	C23	bash scripts/browser-test --flow '家系図は登録の写しを持たない'	family.js	work.twins = this._others(other, JSON.stringify(other) === mine.seen);	;	同じ家系図になってから分かれると
 hm-plan-held-parents	C23	bash scripts/browser-test --flow '計画の図は、最終の組のとおりに並べる'	planner.js	            if (!bird.from) return;\n            data[GenoData.upPlace(at, GenoData.sideOf('male'))] = BirdDB.mapBird(bird.from.male);	            if (!bird.from) bird = { ...bird, from: plan.generations.at(-2)?.pairings[0] }; if (!bird.from) return;\n            data[GenoData.upPlace(at, GenoData.sideOf('male'))] = BirdDB.mapBird(bird.from.male);	計画の図が、最終の組と違う

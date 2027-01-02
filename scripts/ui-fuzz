@@ -8,6 +8,7 @@
 #   4. infer.php の計算の途中の失敗: 答えは 500 と決まった文だけにし、理由はサーバーの記録に残す
 #   5. ブラウザ: 乱数で作った家系を、登録・編集・取り込み・削除・登録し直しの順番を混ぜて入れ、近交係数を別に書いた計算と比べる
 #   6. ブラウザ: 2つの窓で、登録・家系図・控え・モードの操作を混ぜ、1手ごとに、保存データの全部の欄を別に書いた台帳と比べる
+#   7. ブラウザ: サーバーの答えを止めたまま、健康評価・繁殖計画・家系図の推論を乱数の順に操作し、答えを乱数の順に放す。出ている結果を、いまの入力で初めから聞いた結果と比べる
 #   UI_FUZZ_N（サーバーの件数、既定 300）・UI_FUZZ_SEEDS（ブラウザの種、既定 1,2,3,4）・UI_FUZZ_STEPS（既定 60）で量を変えられる。
 #   --seed <整数>: サーバーとブラウザの両方を、その種から作った場面で回す（ブラウザは 種・種+1・種+2・種+3）。CI の fresh-seeds.yml が使う
 # Playwright が無い環境では、ブラウザの部分を SKIP する（BROWSER_TEST_REQUIRED=1 なら NG）。
@@ -623,6 +624,108 @@ const run = async (browser, seed) => {
   process.exit(bad.length || idle ? 1 : 0);
 })();
 JS
+  cat > "$work/wait.js" <<'JS'
+// 待ちの乱数検査: サーバーの答え（infer.php）を止めたまま、健康評価・繁殖計画・家系図の推論を乱数の順に操作し、別の窓で登録を直し、止めた答えを乱数の順に放す。
+// 終わりに、どの画面でも入力を替えて聞くことを重ね、答えを乱数の順に放す。落ち着いたあと、画面に出ている結果は、「いまの入力で、初めから聞いた結果」と同じ（遅れて届いた前の答えが出た・最後に聞いた答えが消えたら落ちる）。
+// 覆い・計算の窓・止めたままの欄も残らない。覆いや確認の窓が出ている間は、利用者が触れないので、この窓の操作はしない（別の窓の操作と、答えを放すことはする）
+const { openBrowser, mulberry32, badSeeds } = require(process.cwd() + '/scripts/facts.js');
+const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), STEPS = 40;
+const run = async (browser, seed) => {
+  const rnd = mulberry32(Math.imul(seed + 11, 2654435761) >>> 0), pick = l => l[Math.floor(rnd() * l.length)];
+  const context = await browser.newContext(), errs = [], log = [], held = [], hold = { on: false };
+  const open = async () => { const w = await context.newPage(); w.on('pageerror', e => errs.push('ページのエラー: ' + e.message.slice(0, 200))); await w.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await w.evaluate(async () => { await BirdDB.ready; await BirdDB.setMode('user'); }); return w; };
+  const p = await open();
+  await p.route('**/infer.php', async r => { if (hold.on) await new Promise(go => held.push(go)); try { await r.fulfill({ response: await r.fetch() }); } catch (e) { /* 画面が問い合わせをやめた */ } });
+  // 登録: 始祖 4 羽と、その子・孫（近親の組も、血縁の無い組もできる）
+  const ids = await p.evaluate(async () => {
+    const add = (name, sex, colour, pedigree = {}) => BirdDB.addBird({ name, sex, observed: { baseColor: colour }, genotype: Facts.recordOf(colour, sex), pedigree }).id;
+    const a = add('A', 'male', 'green'), b = add('B', 'female', 'aqua'), c = add('C', 'male', 'aqua'), d = add('D', 'female', 'green');
+    const e = add('E', 'male', 'green', { sire: a, dam: b }), f = add('F', 'female', 'green', { sire: a, dam: b }), g = add('G', 'female', 'aqua', { sire: c, dam: d }), h = add('H', 'male', 'green', { sire: e, dam: g });
+    await BirdDB.views(BirdDB.getAllBirds()); return { male: [a, c, e, h], female: [b, d, f, g] };
+  });
+  const other = await open(), all = [...ids.male, ...ids.female];
+  const busy = () => p.evaluate(() => !!document.getElementById('askingCover') || !!document.querySelector('.custom-confirm-overlay'));
+  const quiet = w => w.waitForFunction(() => !inner(BirdDB, '_asking').size && !inner(BirdDB, '_queue').soon && !document.getElementById('askingCover') && !document.querySelector('.custom-confirm-overlay') && !Latest.now('shownPlan')?.job && ![...document.querySelectorAll('#healthCheckResult .empty-state, #inferenceResult .empty-state')].some(el => el.textContent.includes('⏳')), null, { timeout: 60000 });
+  const ops = {
+    tab: () => p.evaluate(r => { const tabs = Object.values(TABS).map(t => t.id); showTab(tabs[Math.floor(r * tabs.length)]); }, rnd()),
+    healthPick: () => p.evaluate(([side, id]) => { const el = document.getElementById(HEALTH_PARENT[side]); if (hasOption(el, id)) { el.value = id; el.dispatchEvent(new Event('change', { bubbles: true })); } }, rnd() < 0.5 ? ['sire', pick(ids.male)] : ['dam', pick(ids.female)]),
+    healthGo: () => p.evaluate(() => { checkPairingHealth(); }),
+    planPick: () => p.evaluate(r => { const el = document.getElementById('plannerTarget'), values = [...el.options].map(o => o.value).filter(Boolean).slice(0, 6); el.value = values[Math.floor(r * values.length)]; el.dispatchEvent(new Event('change', { bubbles: true })); }, rnd()),
+    planGo: () => p.evaluate(() => { Promise.resolve(runPlanner()).catch(() => {}); }),
+    famPlace: () => p.evaluate(at => { if (!FamilyMap.readOnly) placeBirds(at); }, rnd() < 0.5 ? { sire: pick(ids.male), dam: pick(ids.female) } : { sire: pick(ids.male) }),
+    famTarget: () => p.evaluate(k => { if (!FamilyMap.readOnly && FamilyMap.data[k]) FamilyMap.setAsTarget(k); }, pick(['sire', 'dam'])),
+    famGo: () => p.evaluate(() => { if (!FamilyMap.readOnly && FamilyMap.targetPosition) FamilyMap.runInference(false); }),
+  };
+  const others = {
+    rename: () => other.evaluate(([id, name]) => { BirdDB.updateBird(id, { name }); }, [pick(all), 'N' + Math.floor(rnd() * 1000)]),
+    recolour: () => other.evaluate(([id, colour]) => { const b = BirdDB.getBird(id); BirdDB.updateBird(id, { observed: { baseColor: colour }, genotype: Facts.recordOf(colour, b.sex) }); }, [pick(all), pick(['green', 'aqua'])]),
+  };
+  const names = Object.keys(ops);
+  for (let i = 0; i < STEPS; i++) {
+    const r = rnd();
+    try {
+      if (r < 0.14) { hold.on = !hold.on; log.push(hold.on ? '止める' : '流す'); if (!hold.on) held.splice(0).forEach(go => go()); }
+      else if (r < 0.32 && held.length) { held.splice(Math.floor(rnd() * held.length), 1)[0](); log.push('1つ放す'); }
+      else if (r < 0.44) { const k = pick(Object.keys(others)); await others[k](); log.push('別の窓: ' + k); }
+      else if (await busy()) log.push('（覆い）');
+      else { const k = pick(names); await ops[k](); log.push(k); }
+    } catch (e) { errs.push(`止まった（${log.length} 手目）: ${e.message.slice(0, 200)}`); break; }
+    await p.waitForTimeout(rnd() < 0.3 ? 350 : 40);   // 350: 待っていることを出すまでの時間（SLOW_MS）を越える
+  }
+  // 終わりの手: どの画面でも、入力を替えて聞くことを 2〜3 回重ね（答えは止めたまま）、止めた答えを乱数の順に放す。このあとは入力を替えないので、出る結果は最後に聞いたもの
+  hold.on = false; held.splice(0).forEach(go => go());
+  try { await quiet(p); } catch (e) { errs.push('途中の答えを全部放しても、待ちが終わらない'); }
+  hold.on = true;
+  const rounds = { health: ['healthPick', 'healthPick', 'healthGo'], plan: ['planPick', 'planGo'], fam: ['famPlace', 'famTarget', 'famGo'] };
+  await p.evaluate(([sire, dam]) => { [[HEALTH_PARENT.sire, sire], [HEALTH_PARENT.dam, dam]].forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }); }, [pick(ids.male), pick(ids.female)]);
+  try {
+    for (const screen of Object.keys(rounds).sort(() => rnd() - 0.5)) for (let n = 2 + (rnd() < 0.5); n > 0; n--) { for (const k of rounds[screen]) { await ops[k](); log.push(k); } await p.waitForTimeout(rnd() < 0.3 ? 350 : 40); }
+    for (let i = 0; i < 400; i++) {
+      if (held.length) { held.splice(Math.floor(rnd() * held.length), 1)[0](); log.push('1つ放す'); }
+      else if (await p.evaluate(() => !inner(BirdDB, '_asking').size && !inner(BirdDB, '_queue').soon && !Latest.now('shownPlan')?.job && ![...document.querySelectorAll('#healthCheckResult .empty-state, #inferenceResult .empty-state')].some(el => el.textContent.includes('⏳')))) break;
+      await p.waitForTimeout(rnd() < 0.5 ? 10 : 80);
+    }
+  } catch (e) { errs.push(`止まった（終わりの手）: ${e.message.slice(0, 200)}`); }
+  hold.on = false; held.splice(0).forEach(go => go());
+  try { await quiet(p); await p.waitForTimeout(300); await quiet(p); } catch (e) { errs.push('答えを全部放しても、待ちが終わらない: ' + await p.evaluate(() => [document.querySelector('#healthCheckResult .empty-state') && '健康評価の待ち', document.querySelector('#inferenceResult .empty-state') && '推論の待ち', inner(BirdDB, '_queue').soon && '記録の読みの順番', document.getElementById('askingCover') && '覆い', document.querySelector('.custom-confirm-overlay') && '窓', Latest.now('shownPlan')?.job && '計画', inner(BirdDB, '_asking').size && '記録の読み'].filter(Boolean).join('・'))); }
+  // いま出ている結果と、その入力
+  const shown = w => w.evaluate(() => {
+    const text = id => { const el = document.getElementById(id); return !el || el.hidden ? '' : el.textContent.replace(/\s+/g, ' ').trim(); }, stale = id => !!document.querySelector(`#${id} [data-stale]`);
+    return { health: text('healthCheckResult'), plan: stale('plannerResult') ? '' : text('plannerResult'), infer: text('inferenceResult'),
+      said: { sire: fieldValue(HEALTH_PARENT.sire), dam: fieldValue(HEALTH_PARENT.dam), target: fieldValue('plannerTarget'), map: JSON.stringify(FamilyMap.data), at: FamilyMap.targetPosition, readOnly: FamilyMap.readOnly },
+      locked: [...document.querySelectorAll('#health :disabled, #planner :disabled')].map(el => el.id || el.name || el.tagName).join() };
+  });
+  const got = await shown(p);
+  // 初めから聞いた結果: 同じ登録（同じ保存データ）の新しい窓で、同じ入力にして聞く
+  const fresh = await open();
+  const want = await fresh.evaluate(async ([got]) => {
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    set(HEALTH_PARENT.sire, got.said.sire); set(HEALTH_PARENT.dam, got.said.dam); set('plannerTarget', got.said.target);
+    await checkPairingHealth(); await runPlanner();
+    if (got.said.at && !got.said.readOnly) { FamilyMap.data = JSON.parse(got.said.map); FamilyMap.renderUI(); FamilyMap.setAsTarget(got.said.at); await FamilyMap.runInference(false); }
+  }, [got]).then(() => quiet(fresh)).then(() => shown(fresh)).catch(e => { errs.push('初めから聞けない: ' + e.message.slice(0, 200)); return null; });
+  let checked = 0;
+  if (want) for (const k of ['health', 'plan', 'infer']) {
+    if (k === 'infer' && (got.said.readOnly || !got.said.at)) continue;
+    checked++;
+    if (got[k] !== want[k]) errs.push(`${k}: 出ている結果が、いまの入力の結果と違う（遅れて届いた前の答えが出た・最後に聞いた答えが消えた）。出ている: ${got[k].slice(0, 160) || '（なし）'} ／ 初めから: ${want[k].slice(0, 160)}`);
+  }
+  if (got.locked) errs.push('止めたままの欄が残る: ' + got.locked);
+  await context.close();
+  return { seed, errs, log, checked, kinds: log.map(l => l.split(':')[0]) };
+};
+(async () => {
+  const browser = await openBrowser(), results = [];
+  for (const seed of seeds) results.push(await run(browser, seed).catch(e => ({ seed, errs: ['止まった: ' + e.stack.slice(0, 500)], log: [], checked: 0 })));
+  await browser.close(); const bad = badSeeds('待ちの種', results, 40);
+  // 空回りしていないこと: 結果を比べた回数が種の数より多く、答えを止めた・放した・別の窓で直した・聞いた、のどれもがある
+  const kinds = new Set(results.flatMap(r => r.kinds || [])), checked = results.reduce((n, r) => n + r.checked, 0), need = ['止める', '1つ放す', '別の窓', 'healthGo', 'planGo', 'famGo'].filter(k => !kinds.has(k));
+  const idle = !bad.length && (checked < 2 * seeds.length || need.length);
+  if (idle) console.log(`NG   ui-fuzz: 待ちの検査が空回りしている（比べた結果 ${checked} 個・無かった操作 ${need.join('・') || 'なし'}）`);
+  if (!bad.length && !idle) console.log(`OK   ui-fuzz: 答えを止めたままの操作 ${seeds.length} 通りで、出ている結果 ${checked} 個が、いまの入力で初めから聞いた結果と一致`);
+  process.exit(bad.length || idle ? 1 : 0);
+})();
+JS
   # UI_FUZZ_SEEDS・UI_FUZZ_STEPS は、検査を深くするための口（種を増やす・操作を増やす）。既定より浅くする指定は受け付けない
   # （口は検査を弱める道具にもなる。種 1 つ・操作 5 回でも「OK」と出ていた）
   seeds="${UI_FUZZ_SEEDS:-$uiseeds}"; steps="${UI_FUZZ_STEPS:-60}"
@@ -637,6 +740,8 @@ JS
     BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/kin.js" || rc=1
     wait "$rpid" || rc=1; cat "$work/rec.out"
     wait "$upid" || rc=1; cat "$work/ui.out"
+    # 待ちの検査は、ほかの検査が済んでから（計算機が混んでいると、待っていることを出すまでの時間がずれて、同じ種でも操作の当たり方が変わる）
+    BASE="http://127.0.0.1:$kin_port" SEEDS="$seeds" node - < "$work/wait.js" || rc=1
   fi
 elif [ "${BROWSER_TEST_REQUIRED:-0}" = 1 ]; then echo "NG   ui-fuzz: Playwright が無い"; rc=1
 else echo "SKIP ui-fuzz: Playwright が無い（ブラウザの部分）"; fi
