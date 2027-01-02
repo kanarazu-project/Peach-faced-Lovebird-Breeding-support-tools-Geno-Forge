@@ -421,18 +421,17 @@ const FamilyMap = {
     },
 
     /**
-     * 図の父母と祖先を、血縁を計算する形で。登録の個体は番号、手で入れた個体は登録の、手で書いた祖先と同じ見分け方（BirdDB.recordAt。名前かコードが同じで、両方に書いたコードが食い違わない）、どちらも無ければ位置で見分ける。
+     * 図の父母と祖先を、血縁を計算する形で。登録の個体は番号（dbId）、手で入れた個体は、入れたときに決めた番号（id。同じ名前の鳥と同じ鳥かは、入れるときに聞く: _whichHand）、番号が無ければ位置で見分ける（文字から、同じ鳥と決めない）。
      * 血統欄は、図に置いてある祖先と、空いている位置では登録の記録。以前は図の祖先を送らず、同じ祖父母を両側に置いても近交係数が 0% だった。
      * at は、これから置く個体（位置 → 個体。null は、外した図）。between: 図に書いた祖先と子孫の間の空いた欄も、登録に書いてあるその1羽で埋める（埋めないと、登録のその1羽の父母が勝ち、上の欄に書いた祖先が黙って外れた）
      */
     _placedBirds(at = {}, between = false) {
-        const map = Object.fromEntries(GenoData.ancestors().map(k => [k, k in at ? at[k] : this.data[k]]).filter(([, b]) => b)), record = k => this._recordOn(map[k], k, calls.codes),
-            calls = BirdDB.handCalls(Object.entries(map).filter(([, b]) => !b.dbId).map(([k, b]) => ({ name: b.name, code: b.code, sex: GenoData.sexAt(k) })));
+        const map = Object.fromEntries(GenoData.ancestors().map(k => [k, k in at ? at[k] : this.data[k]]).filter(([, b]) => b)), record = k => this._recordOn(map[k], k);
         if (between) GenoData.ancestors().forEach(k => {   // 近い世代から並んでいる
             const [below, side] = GenoData.placeStep(k), up = !map[k] && map[below] && Object.keys(map).some(p => GenoData.isAbove(p, k)) && record(below)?.pedigree[side], known = up && BirdDB.recordOf(up);
             if (known) map[k] = BirdDB.mapBird(known, k);
         });
-        const id = k => map[k].dbId || record(k)?.id || calls.call({ name: map[k].name, code: map[k].code, sex: GenoData.sexAt(k) }) || BirdDB.PLACE + k;   // 雄の欄と雌の欄の同じ名前は、別の番号になる（BirdDB.numbering）
+        const id = k => map[k].dbId || record(k)?.id || map[k].id || BirdDB.PLACE + k;
         // 同じ1羽が2か所に居れば、どちらの欄に書いた父母・遺伝子型・世代数も、その1羽の記録。書いてある値が違えば、図の中で直した欄のほう。それでも決まらなければ、中身の文字の順（どちらの側に書いたかで、答えを変えない。違うことは _doubled が知らせる）
         const numbers = BirdDB.numbering(), number = Object.fromEntries(Object.keys(map).map(k => [k, numbers.record({ id: id(k), sex: GenoData.sexAt(k) }).id]));
         const said = Object.fromEntries(Object.keys(map).map(k => [k, JSON.stringify([BirdDB.sent(map[k]), GenoData.parents().map(side => map[GenoData.upPlace(k, side)]?.name)])]));
@@ -449,8 +448,21 @@ const FamilyMap = {
         });
     },
 
-    /** 家系図の欄 k に置いた個体 b の、登録での記録。手で書いた祖先は、その欄の性別の記録だけを見る（書いた文字を番号のように引くと、同じ名前の、反対の性別の鳥の父母を受け継ぐ） */
-    _recordOn(b, k, codes) { return b.dbId ? BirdDB.recordOf(b.dbId) : BirdDB.recordAt(b, k, codes); },
+    /** 家系図の欄 k に置いた個体 b の、登録での記録。手で書いた個体は、その番号（id）の記録で、その欄の性別のものだけ */
+    _recordOn(b, k) { return b.dbId ? BirdDB.recordOf(b.dbId) : BirdDB.recordAt(b, k); },
+    /**
+     * 手で書いた欄 position の個体 bird が、どの鳥か（番号 id）を決める。もうある手で書いた祖先・この図のほかの手で書いた欄（同じ性別）と、名前かコードが同じなら、同じ鳥かを聞く。
+     * 同じ鳥と答えたら、その番号。答えなければ、新しい番号（文字から、同じ鳥と決めない）。名前もコードも無い欄は、番号を持たない
+     */
+    async _whichHand(position, bird) {
+        const role = this._getPositionLabel(position), text = birdTag(bird), named = !!BirdDB.handNameOf(bird), hands = named ? BirdDB.handNamesakes(position, bird) : [];
+        if (!named) { const { id, ...nameless } = bird; return nameless; }   // 名前もコードも無い欄は、その位置の1羽（番号を持たない）
+        for (const kin of hands) if (await customConfirm(uiText('ancestor_same', { role, text, name: kin.tag, names: namesOf(kin.birds) }))) return { ...bird, id: kin.id };
+        const others = new Map();   // この図の、ほかの手で書いた欄: 番号 → 位置の一覧
+        GenoData.ancestors().filter(p => p !== position && GenoData.sexAt(p) === GenoData.sexAt(position)).forEach(p => { const b = this.data[p]; if (b && !b.dbId && b.id && !hands.some(k => k.id === b.id) && BirdDB.alike(b, bird)) others.set(b.id, [...(others.get(b.id) || []), p]); });
+        for (const [id, places] of others) if (await customConfirm(uiText('ancestor_twice', { text, roles: listed([position, ...places].map(p => this._getPositionLabelDetailed(p))) }))) return { ...bird, id };
+        return { ...bird, id: BirdDB.handId() };
+    },
 
     /** 同じ1羽として数える欄どうしで、書いてある値（羽色・座位・父母）が食い違うもの [[位置, 位置], …]。登録から入れた個体の値は、登録と、図の中で直した欄が決める */
     _doubled() {
@@ -915,9 +927,10 @@ const FamilyMap = {
             } else if (same.length && !await customConfirm(uiText('ancestor_many', { role: this._getPositionLabel(position), text: bird.name, names: namesOf(same), form: BirdDB.refForm() }))) return;
             if (closed()) return;
         }
+        // 手で書いた欄: どの鳥かは、番号。新しく書いた・名前かコードを書き替えたら、同じ名前の鳥と同じ鳥かを聞いて決める（書き替えていなければ、前のまま。輪になるかは、どの鳥かが決まってから見る）
+        if (!child && !bird.dbId && !(prev && !prev.dbId && BirdDB.sameName(prev, bird))) { bird = await this._whichHand(position, bird); if (closed()) return; }
         const loop = this._checkCircularReference(position, bird, gone);
         if (loop) { showToast(loop, 'error'); return form.elements['bird_name']; }
-        if (!child) bird = BirdDB.bound(bird, position);
         if (!await this._mayPlace(position, bird, closed, answered, gone)) return;
         // 登録から入れた個体を家系図で直した: 登録は変わらないことを伝える
         const before = this._birdAt(position);
@@ -990,7 +1003,7 @@ const FamilyMap = {
 
     /** 位置 position の個体が別の鳥 next に替わる・外れる（null）とき、いっしょに外す祖先 { 位置: null }。上の欄は、前の個体の父母だから（規則は BirdDB.dropAbove）。空いていた欄に入れるとき・同じ鳥のときは、外さない */
     _leavingWith(position, next) {
-        const now = this._birdAt(position), map = { ...this.data }, number = b => b && (this._recordOn(b, position)?.id || b.dbId || BirdDB.PLACE);
+        const now = this._birdAt(position), map = { ...this.data }, number = b => b && (this._recordOn(b, position)?.id || b.dbId || b.id || BirdDB.PLACE);
         if (now && GenoData.childIndex(position) === null) BirdDB.dropAbove(map, position, number(now), number(next));
         return Object.fromEntries(GenoData.ancestors().filter(p => this.data[p] && !map[p]).map(p => [p, null]));
     },

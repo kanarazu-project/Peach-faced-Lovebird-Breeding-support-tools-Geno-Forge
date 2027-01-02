@@ -152,7 +152,8 @@ const formOf = item => ask({ action: 'form', items: [item] }).items[0];
 // 全座位を入力したオス（書かない座位は確かめた野生型）
 const maleForm = (known, choices) => { const all = Object.keys(D.loci).map(l => [l, known[l] || D.loci[l].wild.male]); return { sex: 'male', ...formOf({ sex: 'male', known: Object.fromEntries(all), choices }) }; };
 const F1 = (birds, a, b) => {   // 画面と同じ道で送る: 血統の欄（曾祖父母まで）から、1羽に父母だけの記録を作るのも BirdDB
-  const restore = register(birds), { ids, birds: sent } = ctx.$B.kinRecords([a, b].map(x => ctx.$B.getBird(x.id) || x)), at = id => sent.find(r => r.id === id);
+  const asUser = x => ({ ...x, pedigree: Object.fromEntries(Object.entries(x.pedigree || {}).map(([k, v]) => [k, (typeof v === 'string' && ctx.$B.handNamesakes(k, { name: v })[0]?.id) || v])) });   // 登録に無い個体の血統欄の文字は、同じ名前の手書きの祖先と「同じ鳥」と答えた形（番号）で送る
+  const restore = register(birds), { ids, birds: sent } = ctx.$B.kinRecords([a, b].map(x => ctx.$B.getBird(x.id) || asUser(x))), at = id => sent.find(r => r.id === id);
   restore();
   return ask({ action: 'f', birds: sent, pairs: [ids.map(at)] })[0];
 };
@@ -1092,9 +1093,9 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const was = B.exportJSON(), kid = add('K', 'male', { pedigree: { sire: 'Pa' } }), pa = B.getBird(kid.id).pedigree.sire, placed = B.mapBird(B.recordOf(pa), 'sire'); B.updateBird(kid.id, { pedigree: { sire: 'Papa' }, shown: B.getBird(kid.id).pedigree });
     const at = slot => B.recordAt(slot, 'sire')?.name, now = B.getBird(kid.id).pedigree.sire;
     check(pa !== 'Pa' && now === pa && placed.id === pa && !placed.dbId && at(placed) === 'Papa' && at({ name: 'Pa', code: '', sex: 'male' }) === undefined && was, `手で書いた祖先の名前を直すと、番号が変わる・登録から置いた欄が付いていかない・あとから同じ文字で書いた欄まで付いていく: ${[pa, now, placed.id, at(placed), at({ name: 'Pa', code: '', sex: 'male' })]}`);
-    // 家系図に手で書いた欄は、書いたときに、同じ文字の手書きの祖先の番号を控える（bound）。あとで登録側の名前を直しても、同じ記録を指す。どの記録でもない文字は番号を持たず、登録から置いた欄は、そのまま
-    const drawn = B.bound({ name: 'Papa', code: '', sex: 'male' }, 'sire'), nobody = B.bound({ name: 'Nobody', code: '', sex: 'male' }, 'sire'); B.updateBird(kid.id, { pedigree: { sire: 'Pops' }, shown: B.getBird(kid.id).pedigree });
-    check(drawn.id === pa && at(drawn) === 'Pops' && !('id' in nobody) && B.bound(placed, 'sire') === placed, `家系図に手で書いた欄が、書いたときの記録を指さない: ${JSON.stringify([drawn.id === pa, at(drawn), nobody, B.bound(placed, 'sire') === placed])}`);
+    // 家系図に手で書いた欄が、どの記録かは、番号（id）だけで決まる: 同じ文字でも、番号の無い欄は、どの記録でもない。同じ鳥かを聞く相手（handNamesakes）は、同じ性別の、同じ名前の手書きの祖先。同じ鳥と答えて番号を持った欄は、あとで登録側の名前を直しても、同じ記録を指す
+    const asks = B.handNamesakes('sire', { name: 'Papa', code: '' }), drawn = { name: 'Papa', code: '', sex: 'male', id: asks[0]?.id }, fresh = [B.handId(), B.handId()]; B.updateBird(kid.id, { pedigree: { sire: 'Pops' }, shown: B.getBird(kid.id).pedigree });
+    check(asks.length === 1 && asks[0].id === pa && asks[0].tag === 'Papa' && asks[0].birds.map(b => b.id).join() === kid.id && !B.handNamesakes('sire', { name: 'Nobody', code: '' }).length && !B.handNamesakes('dam', { name: 'Papa', code: '' }).length && at(drawn) === 'Pops' && at({ name: 'Pops', code: '', sex: 'male' }) === undefined && fresh[0] !== fresh[1] && !B.recordOf(fresh[0]), `家系図に手で書いた欄を、文字からどの記録かに決める・同じ鳥かを聞く相手が違う・番号の欄が記録を指さない: ${JSON.stringify([asks, at(drawn), at({ name: 'Pops', code: '', sex: 'male' })])}`);
     // 同じ保存で名前を直した祖先の、前の名前をほかの欄にも書いた: 同じ性別の欄は、直した1羽。性別の違う欄は、その文字の別の鳥（直した先の名前の鳥にしない）
     const hen = add('H', 'female', { pedigree: { sire: 'Cc' } }); B.updateBird(hen.id, { pedigree: { sire: 'X1', dam_dam_sire: 'Cc', dam_dam_dam: 'Cc' }, shown: B.getBird(hen.id).pedigree });
     const wrote = B.getBird(hen.id).pedigree, called = k => (x => x && `${x.name} ${x.sex}`)(B.recordOf(wrote[k]));

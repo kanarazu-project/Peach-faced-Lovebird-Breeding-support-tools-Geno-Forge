@@ -38,6 +38,19 @@ function hearToasts(name) {
 function chooseFamilyFile(map) {
   const files = new DataTransfer(); files.items.add(new File([JSON.stringify(map)], 'f.json')); document.getElementById('familyImportFile').files = files.files;
 }
+/** 家系図の位置 k に手で書く個体（v: 名前など）。聞かれたこと全部に「同じ鳥」と答える利用者の形: もうある手で書いた祖先か、この図のほかの手で書いた欄（同じ性別）と名前が同じなら、その番号。無ければ、新しい番号。子の欄と、名前もコードも無い欄は、番号を持たない */
+function handBox(k, v) {
+  const b = BirdDB.placed({ sex: GenoData.sexAt(k) || 'male', ...v });
+  if (GenoData.childIndex(k) !== null || !BirdDB.handNameOf(b)) return b;
+  const kin = BirdDB.handNamesakes(k, b)[0], other = GenoData.ancestors().map(p => p !== k && GenoData.sexAt(p) === GenoData.sexAt(k) && FamilyMap.data[p]).find(x => x && !x.dbId && x.id && BirdDB.alike(x, b));
+  return { ...b, id: v.id || kin?.id || other?.id || BirdDB.handId() };
+}
+/** 家系図1枚 map の、手で書いた欄（番号が無い）に、handBox と同じ答えで番号を付ける（近い世代から順に。同じ性別の欄の同じ名前は、同じ番号） */
+function handMap(map) {
+  const out = { ...map }, seen = [];
+  GenoData.ancestors().forEach(k => { const b = out[k]; if (!b || b.dbId || b.id || !BirdDB.handNameOf(b)) return; const kin = BirdDB.handNamesakes(k, b)[0], other = seen.find(([p, x]) => GenoData.sexAt(p) === GenoData.sexAt(k) && BirdDB.alike(x, b)); out[k] = { ...b, id: kin?.id || other?.[1].id || BirdDB.handId() }; seen.push([k, out[k]]); });
+  return out;
+}
 /** 取り込みで、同じ名前の祖先が同じ鳥かを聞かれたら、どれにも「同じ鳥」と答える利用者（画面の importBirdDB と同じ、2度がけ）。B は、その画面の BirdDB */
 async function readAll(B, text) { const r = await B.importJSON(text); return r.ask ? B.importJSON(text, 'merge', {}, { file: true, hands: true }) : r; }
 /** 登録する個体の、祖先の欄の文字に、聞かれたこと全部に「同じ鳥」と答えたときの答え（picks）を付ける: もうある手書きの祖先と同じ名前は、その祖先。同じ個体の2か所の同じ名前は、同じ1羽 */
@@ -70,7 +83,7 @@ async function openBrowser(more = '') {
   browser.newPage = async o => (await browser.newContext(o)).newPage();
   return browser;
 }
-const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.readAll = ${readAll}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
+const inPage = () => `window.Facts = (${makeFacts})(${JSON.stringify(table())}); window.inner = ${inner}; window.mulberry32 = ${mulberry32}; window.hearToasts = ${hearToasts}; window.chooseFamilyFile = ${chooseFamilyFile}; window.sameBirds = ${sameBirds}; window.readAll = ${readAll}; window.handBox = ${handBox}; window.handMap = ${handMap}; window.registerFull = ${registerFull}; window.placeBirds = ${placeBirds};`;
 /** ブラウザの代わりの土台（node）で、家系図と画面の入口を除く画面の JS を読み込む。保存は、この土台の中だけ */
 function standIn(consts, root) {
   const mem = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; }, vm = require('vm');

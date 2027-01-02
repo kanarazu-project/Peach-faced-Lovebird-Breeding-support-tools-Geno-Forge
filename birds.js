@@ -1053,7 +1053,7 @@ const BirdDB = {
         const called = (sex, text) => { if (!names) { names = new Map(); kin.forEach(learn); } return names.get(key(sex, text)) || []; };   // 書いた順
         return {
             data, get: id => byId.get(id) || null, isBird: id => birds.has(id), all: () => byId.values(),
-            called, written: (sex, text) => called(sex, text)[0] || null,
+            called,
             add: said => { const k = this._kinShape(said); kin.push(k); byId.set(k.id, k); if (names) learn(k); return k; },
             relearn: () => { names = null; },   // 記録の名前・コードを替えた
             drop: k => { const i = kin.indexOf(k); if (i >= 0) kin.splice(i, 1); if (byId.get(k.id) === k) byId.delete(k.id); names = null; },
@@ -1078,28 +1078,9 @@ const BirdDB = {
     /** 書いた文字が、この個体の呼び名のどれかか */
     _calls(text, bird) { return this._callings(bird).some(v => nameKey(v) === nameKey(text)); },
 
-    /** 書かれた祖先（番号か文字）が、どの記録のことか。雄の欄と雌の欄の同じ名前は、別の鳥。無ければ null */
-    _find(ix, text, side) { return this._byNumber(ix, text, side) || ix.written(GenoData.sexAt(side || 'sire'), text); },
     /** 番号 id の記録。手で書いた祖先は、書いた欄（side）の性別のものだけ。無ければ null */
     _byNumber(ix, id, side) { const hit = ix.get(id); return hit && !(hit.written && hit.sex !== GenoData.sexAt(side || 'sire')) ? hit : null; },
 
-    /**
-     * 書かれた祖先 said（番号・文字・{ id, name, code }）が、どの記録のことか（見分け方は、ここだけ。登録も家系図も使う）。答えは { hit: 当たった記録か null, make: 無ければ作る記録 }
-     * 名前かコードが同じなら同じ鳥。ただし、両方に書いたコードが違えば別の鳥。codes: いっしょに読む祖先の、名前 → コード（_codesOf）
-     */
-    _meant(ix, said, side, codes = new Map()) {
-        let { id = null, name = '', code = '' } = typeof said === 'object' ? said : { id: said };
-        const sex = GenoData.sexAt(side || 'sire'), at = this._nameAt(sex, typeof said === 'object' ? name : id), spoken = ix.called(sex, id || name).filter(k => nameKey(k.name) === nameKey(id || name));
-        // 同じ名前で、コードの違う2羽以上が居る: 名前だけでは、どの鳥か決まらない。コードの無い名前は別の1羽とし、コードの付いた名前も、コードの無い1羽にまとめない（読む順番で、答えを変えない）
-        const crowd = (!id || (typeof said !== 'object' && !ix.get(id))) && new Set([...(codes.get(at) || []), ...spoken.map(k => nameKey(k.code)), nameKey(code)].filter(Boolean)).size > 1;
-        if (crowd && id) { name = id; id = null; }
-        const both = !id && name && code ? birdTag({ name, code }) : '';
-        if (crowd) return { hit: (both ? this._find(ix, both, side) : spoken.find(k => !k.code)) || null, make: { id: both || name, name, code, sex, written: true } };
-        const other = hit => hit && !!both && !!hit.code && nameKey(hit.code) !== nameKey(code);   // 名前もコードも書いてあって、コードが違う: 同じ名前の、別の鳥
-        const named = both && this._find(ix, both, side), first = named || this._find(ix, id || name || code, side), hit = other(first) ? null : first, text = other(first) ? both : id || name || code;
-        const numbered = id && (name || code || Object.values(this._ID).some(head => id.startsWith(head)));   // 番号の分かる、登録に無い個体
-        return { hit: hit || null, make: numbered ? { id, name, code, sex } : { id: text, name: name || (code ? '' : text), code, sex, written: true } };
-    },
     /** 番号の形の文字か（記録が無くても、名前ではなく、登録に無い個体の番号として読む） */
     _numbered(text) { return Object.values(this._ID).some(head => String(text).startsWith(head)); },
     /**
@@ -1118,7 +1099,7 @@ const BirdDB = {
     },
     /** 文字だけで書いた祖先 { name, code }（性別 sex の欄）と同じ鳥かを聞く相手（聞く相手を挙げる決まりは、ここだけ。決めるのは答え）: もうある手で書いた祖先のうち、その名前・コードで呼べるもの。両方にコードがあって違えば、別の鳥なので挙げない */
     _namesakes(ix, sex, { name, code }) {
-        return [...new Set(this._callings({ name, code }).flatMap(v => ix.called(sex, v)))].filter(k => !(code && k.code && nameKey(k.code) !== nameKey(code)));
+        return [...new Set(this._callings({ name, code }).flatMap(v => ix.called(sex, v)))].filter(k => this.alike({ name, code }, k));
     },
     /**
      * 取り込むファイルの、文字だけで書いた祖先（番号が無い）の一覧 [{ i, k, sex, text, hands }]。says: _write に渡す書き手の一覧。text は、書いた名前（コードがあれば「名前 (コード)」）。
@@ -1154,18 +1135,6 @@ const BirdDB = {
     _kinId() { return this._ID.kin + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); },
     /** 手で書いた祖先を、性別と名前で引くときの鍵 */
     _nameAt: (sex, name) => GenoData.sexMark(sex) + nameKey(name),
-    /** 手で書いた祖先の一覧 [{ name, code, sex }] の中だけで見分ける呼び名。名前が同じでも、コードの違うものが居れば、コードを付けて分ける */
-    handCalls(said) {
-        const codes = this._codesOf(said);
-        return { codes, call: ({ name, code, sex }) => (this.isUnknownName(name) ? (this.isUnknownName(code) ? '' : code) : code && codes.get(this._nameAt(sex, name))?.size > 1 ? birdTag({ name, code }) : name) };
-    },
-    /** 1度に読む祖先 said [{ name, code, sex }] の、名前 → コードの集まり */
-    _codesOf(said) {
-        const codes = new Map();
-        said.filter(k => !this.isUnknownName(k.name) && k.code).forEach(k => { const at = this._nameAt(k.sex, k.name); codes.set(at, (codes.get(at) || new Set()).add(nameKey(k.code))); });
-        return codes;
-    },
-
     /** ids の個体と、その祖先の番号の全部（親子のつながりをさかのぼるのは、ここだけ）。goal に着いたら止まる */
     _above(ix, ids, goal = null) {
         const seen = new Set();
@@ -1481,8 +1450,6 @@ const BirdDB = {
         return now;
     },
 
-    /** 祖先の欄に書かれた番号か文字 → その記録の番号（登録・手で書いた祖先・消した個体）。無ければ null。何度も引くので、引き出しを1つ作って返す */
-    _finder() { const { ix } = this._now(); return (text, side) => { const b = this._find(ix, String(text), side); return b && !b.blank ? b.id : null; }; },
 
     /** 登録の写しに、この個体の血統（line）を書いてみたもの { data, ix, bird, said（_write の答え） }。保存はしない */
     _attempt(id, line, shown, force, sex, picks = {}) {
@@ -1936,16 +1903,16 @@ const BirdDB = {
 
     /** いまの番号。同じ鳥だと分かってまとめた記録の番号は、まとめた先（登録の joined）をたどる。番号は、別の窓や控えの家系図が、いつまでも持っている */
     idNow(id) { const { data, ix } = this._now(); return this._heir(data.joined, id, x => !!ix.get(x)); },
-    /** 家系図に手で置いた個体 b（位置 place）が、登録のどの記録のことか: 登録から置いた手書きの祖先なら、その番号（b.id）のいまの記録（名前を直しても、登録の個体とつないでも、付いていく）。ほかは、同じ文字のいまの記録。無ければ null */
-    recordAt(b, place, codes) {
-        const { ix } = this._now(), sex = GenoData.sexAt(place), side = GenoData.sideOf(sex), told = this._callings(b), own = b.id ? ix.get(this.idNow(b.id)) : null;
-        if (own && !own.blank && this._fits(own, sex)) return this.recordOf(own.id);
-        const meant = said => this._meant(ix, said, side, codes).hit, apart = x => b.name && x.name && nameKey(b.name) !== nameKey(x.name) && !(b.code && nameKey(b.code) === nameKey(x.code));
-        const hit = !told.length ? null : [meant({ name: this.isUnknownName(b.name) ? '' : b.name, code: this.isUnknownName(b.code) ? '' : b.code }), !this.isUnknownName(b.code) && meant({ code: b.code })].find(x => x && !x.blank && !apart(x));
-        return hit ? this.recordOf(hit.id) : null;
-    },
-    /** 家系図に手で置いた個体 b（位置 place）に、いま同じ文字で指している手書きの祖先の番号を控える（置いたとき・名前を書き直したときに1回だけ決める。あとで登録側の名前を直しても、登録の個体とつないでも、同じ記録を指す）。登録の個体（dbId）・もう番号のある個体・どの記録でもない個体は、そのまま */
-    bound(b, place) { if (b.dbId || b.id) return b; const hit = this.recordAt(b, place); return hit && !this.getBird(hit.id) ? { ...b, id: hit.id } : b; },
+    /** 家系図に手で置いた個体 b（位置 place）の、登録での記録: その番号（b.id）の、いまの記録（名前を直しても、登録の個体とつないでも、付いていく）。番号が無い・その番号の記録が無ければ null（文字からは、どの記録かを決めない） */
+    recordAt(b, place) { const { ix } = this._now(), own = b.id ? ix.get(this.idNow(b.id)) : null; return own && !own.blank && this._fits(own, GenoData.sexAt(place)) ? this.recordOf(own.id) : null; },
+    /** 手で書いた個体 b の、書いてある呼び名（名前。無ければコード）。どちらも無い・「不明」なら '' */
+    handNameOf(b) { return this._callings(b)[0] || ''; },
+    /** 家系図に手で書く個体の、新しい番号（どの鳥かは、この番号。名前は欄） */
+    handId() { return this._kinId(); },
+    /** 2つの手書きの個体 { name, code } が、同じ鳥かを聞くほど似ているか（_namesakes と同じ決まり）: 名前・コード・「名前 (コード)」のどれかが同じで、両方に書いたコードが食い違わない */
+    alike(a, b) { return this._callings(a).some(v => this._calls(v, b)) && !(a.code && b.code && !this.isUnknownName(a.code) && !this.isUnknownName(b.code) && nameKey(a.code) !== nameKey(b.code)); },
+    /** 家系図に手で書いた個体 b（位置 place）と同じ鳥かを聞く相手 [{ id, tag, birds: その祖先を持つ個体 }]: もうある手で書いた祖先のうち、同じ名前・コードで呼べるもの（聞く相手を挙げるだけ。決めるのは答え） */
+    handNamesakes(place, b) { const { ix } = this._now(), said = { name: this.isUnknownName(b.name) ? '' : b.name || '', code: this.isUnknownName(b.code) ? '' : b.code || '' }; return this._namesakes(ix, GenoData.sexAt(place), said).map(k => ({ id: k.id, tag: birdTag(k), birds: this._below(ix, k.id).map(id => ix.get(id)) })); },
     /**
      * 外のファイルの番号を、いまの番号にする: 書き出したあとで、登録の個体と「同じ鳥」とまとめた番号は、その個体。まとめる前の番号の個体が、まとめた先と両方ともファイルに居れば、まとめた先のほうを残す。まとめた先が居なければ、先に書いてあるほう（外した個体を返す）。
      * 名前を直しただけの手書きの祖先と、ファイルでは名前の分からない祖先は、ファイルのまま（控えに置き換えるときは、控えの血統に戻す）
@@ -2069,16 +2036,16 @@ const BirdDB = {
      * 送る記録が持つのは父母だけ。その上は祖先の記録が持つ。名前の分からない祖先も、その上か、ほかの子が分かっていれば1羽として送る（blank）
      */
     numbering() {
-        // 登録に無い名前（家系図の画面で書いた祖先）は、同じ鳥の名前（nameKey）なら同じ番号。「不明」と書いた祖先は、記録に入れるとき（this._write）と家系図に置くとき（家系図の側）に、書いていないのと同じになっている
-        const { ix } = this._now(), find = this._finder(), blanks = new Set(), nobody = id => { blanks.add(id); return id; }, numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
+        // 登録に無い番号（家系図の画面で書いた祖先の番号など）は、その番号の1羽（文字から、同じ鳥と決めない）。「不明」と書いた祖先は、記録に入れるとき（this._write）と家系図に置くとき（家系図の側）に、書いていないのと同じになっている
+        const { ix } = this._now(), find = (id, at) => { const b = this._byNumber(ix, String(id), at); return b && !b.blank ? b.id : null; }, blanks = new Set(), nobody = id => { blanks.add(id); return id; }, numbers = new Map(), number = k => { if (!numbers.has(k)) numbers.set(k, 'b' + (numbers.size + 1)); return numbers.get(k); };
         // at は、その名前が書いてある欄（sire_dam など）。雄の欄と雌の欄に同じ名前があっても、同じ1羽ではない
-        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, at); return found ? of(found) : number(GenoData.sexMark(GenoData.sexAt(at || 'sire')) + nameKey(id)); };
+        const of = id => number('#' + id), ancestor = (id, at) => { if (!id) return null; const found = String(id).startsWith(this.PLACE) ? id : find(id, at); return found ? of(found) : number(GenoData.sexMark(GenoData.sexAt(at || 'sire')) + id); };
         const sideOf = bird => GenoData.sideOf(bird.sex), numberOf = bird => (bird.id == null ? undefined : ix.get(bird.id)?.blank ? of(bird.id) : ancestor(bird.id, sideOf(bird)) || of(bird.id));
         // 血統の1つの位置（at。本人は ''）の、父母の番号。書いていない側は、登録で名前の分からない祖先になっているか、その上が書いてあれば、名前の分からない1羽
         const parents = (bird, at = '') => {
             const line = bird.pedigree || {}, own = at ? line[at] : bird.id, out = {};
             GenoData.parents().forEach(side => {
-                const place = GenoData.upPlace(at, side), blank = ix.get((own && this._find(ix, own, at ? GenoData.placeStep(at)[1] : sideOf(bird)))?.[side]);
+                const place = GenoData.upPlace(at, side), blank = ix.get((own && this._byNumber(ix, own, at ? GenoData.placeStep(at)[1] : sideOf(bird)))?.[side]);
                 const higher = Object.keys(line).some(k => line[k] && k !== place && GenoData.isAbove(k, place));
                 const id = line[place] ? ancestor(line[place], place) : blank?.blank ? nobody(of(blank.id)) : higher ? nobody(number(`${this.PLACE}${bird.id}:${place}`)) : null;
                 if (id) out[side] = id;
