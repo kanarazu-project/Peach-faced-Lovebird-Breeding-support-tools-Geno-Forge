@@ -1120,6 +1120,15 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       r = await p.evaluate(i => { told.length = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; const x = BirdDB.deleteBird(i); Storage.prototype.setItem = o; return [x, told.join('|')]; }, g); must(r[0] === false && /子孫の記録へ移す/.test(r[1]), '満杯で消せない理由を言わない: ' + r[1]);
       await q.close();
     },
+    '聞いている間に、別の窓が同じ名前の個体を登録する': async p => {
+      // 「祖先として手で書かれた Taro と同じ鳥ですか」を聞いている間に、別の窓が同じ名前の Taro を登録して、その祖先につなぐ。OK と答えたら、保存の直前に「同じ名前の個体が、もう登録されています。別の個体として登録しますか」を聞く（黙って2羽にしない）。キャンセルなら、登録しない
+      await ready(p); await p.evaluate(() => BirdDB.setMode('user')); const q = await p.context().newPage(); await q.goto(p.url()); await ready(q); await q.evaluate(() => BirdDB.setMode('user'));
+      const kin = await p.evaluate(() => { const a = BirdDB.addBird({ name: 'A', sex: 'female', genotype: {}, observed: { baseColor: 'green' }, pedigree: { sire_sire: 'Taro' } }); return BirdDB.getBird(a.id).pedigree.sire_sire; });
+      await p.evaluate(async () => { showTab('birddb'); await openBirdForm(); const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; Object.entries({ birdName: 'Taro', birdSex: 'male', birdColor: 'green' }).forEach(([id, v]) => set(id, v));
+        window.asked = []; window.gate = new Promise(go => { window.release = go; }); window.customConfirm = async m => { asked.push(m); if (asked.length === 1) await gate; return asked.length === 1; }; window.saving = saveBird({ preventDefault() {}, submitter: null }); });
+      await p.waitForFunction(() => asked.length === 1); await q.evaluate(kin => { BirdDB.addBird({ name: 'Taro', sex: 'male', genotype: {}, observed: { baseColor: 'green' }, links: [{ id: kin }] }); }, kin);
+      const got = await p.evaluate(async () => { release(); await saving; const twins = BirdDB.getAllBirds().filter(b => b.name === 'Taro'); return { twins: twins.length, asked: asked.length, same: asked[1] === uiText('same_name', { name: birdTag(twins[0]) }) }; });
+      must(got.twins === 1 && got.asked === 2 && got.same, '聞いている間に別の窓が登録した同じ名前の個体を、聞かずに2羽にする: ' + JSON.stringify(got)); },
     '計画の文: 手持ちへ掛ける・見た目で選べない子・迎える鳥': async p => {
       const kin = ([s, d]) => ({ pedigree: { sire: s, dam: d } });
       const plan = (target, birds) => planOf(p, target, birds);

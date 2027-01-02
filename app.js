@@ -645,7 +645,7 @@ async function saveBird(event) {
     if (!await agreeLost(lostParents())) return;
 
     // 保存できなかったら（ブラウザの保存の上限など）、画面を閉じずに入力を残す。理由は BirdDB.save が知らせる
-    let editing = screen.bird, agreed = screen.version;   // agreed: 上書きしてよいと分かっている、記録の版
+    let editing = screen.bird, agreed = screen.version, twinSeen = null;   // twinSeen: 同じ名前・コードの個体として、もう聞いた相手。agreed: 上書きしてよいと分かっている、記録の版
     if (editing) {
         const now = BirdDB.getBird(editing);
         if (now && BirdDB.versionOf(now) !== agreed) agreed = BirdDB.versionOf(now);
@@ -663,7 +663,7 @@ async function saveBird(event) {
         const gone = await whichGone({ ...birdData, pedigree });
         if (gone) birdData.relink = gone.id;
         else {
-            const twin = BirdDB.twinOf({ name, code: birdData.code, sex });
+            const twin = BirdDB.twinOf({ name, code: birdData.code, sex }); twinSeen = twin?.id || null;
             if (twin && !await customConfirm(uiText('same_name', { name: birdTag(twin) }))) return;
         }
     }
@@ -687,6 +687,11 @@ async function saveBird(event) {
         const lost = lostParents(), now = editing && BirdDB.getBird(editing);
         if (lost.length) { if (!await agreeLost(lost)) return; again = true; }
         else if (now && BirdDB.versionOf(now) !== agreed) { agreed = BirdDB.versionOf(now); if (!await customConfirm(uiText('edit_conflict'))) return; again = true; }
+        else if (!editing && !birdData.relink && (BirdDB.twinOf({ name, code: birdData.code, sex })?.id || null) !== twinSeen && BirdDB.twinOf({ name, code: birdData.code, sex })) {   // 聞いている間に、同じ名前・コードの個体が登録された（つなぐと答えた祖先を、先につないだ個体も）
+            const twin = BirdDB.twinOf({ name, code: birdData.code, sex }); twinSeen = twin.id;
+            if (!await customConfirm(uiText('same_name', { name: birdTag(twin) }))) return;
+            again = true;
+        }
         else if (checked !== undefined && checked !== BirdDB.stamp()) {
             const before = conflicts.join('\n');
             try { conflicts = await held(check); } catch (e) { Latest.failed('birdForm', screen, e); return; }
