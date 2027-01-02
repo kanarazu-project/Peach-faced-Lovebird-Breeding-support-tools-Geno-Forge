@@ -1174,6 +1174,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     page.askServer = async body => { const answer = await real(body); if (!done) { done = true; B.updateBird(a.id, { notes: '別の窓' }); } return answer; };
     const got = await B.importJSON(file); check(done && got.changed === 1, `待つ間に直された個体を、違うと数えない: ${JSON.stringify([done, got.changed])}`);
   }
+  // この登録が書き出した手書きの祖先は、番号で見分ける: 書き出したあとで名前を直しても、控えから戻した個体は、同じ番号の祖先の子（父の名前が控えと違うので、2羽とも「違う」）。子がみな置き換わるなら、同じ番号のまま、名前が控えに戻る。コードを覚えただけの祖先は、控えと同じ鳥で、違うと数えない
+  {
+    const B = opened(), g = { genotype: {}, observed: { baseColor: 'green' } }, a = B.addBird({ name: 'A', sex: 'male', ...g, pedigree: { sire: 'S' } }), s = B.getBird(a.id).pedigree.sire, x = B.addBird({ name: 'X', sex: 'male', ...g, pedigree: { sire: 'S' }, picks: { sire: s } }), file = B.exportJSON();
+    B.deleteBird(x.id); B.updateBird(a.id, { pedigree: { sire: 'S2' }, shown: B.getBird(a.id).pedigree });
+    const read = await B.importJSON(file), sires = () => B.getAllBirds().map(b => b.pedigree.sire).join(), seen = [B.recordOf(s)?.name, read.count, read.changed, sires()];
+    check(seen.join() === ['S2', 1, 2, s, s].join(), `書き出したあとで名前を直した手書きの祖先を、控えを読むと別の鳥にする: ${JSON.stringify(seen)}`);
+    const swap = await B.importJSON(file, 'update', read.versions, read.names); check(swap.replaced === 2 && B.recordOf(s)?.name === 'S' && sires() === [s, s].join(), `置き換えると、手書きの祖先の番号の記録が消える・別の鳥になる: ${JSON.stringify([swap.replaced, B.recordOf(s)?.name, sires()])}`);
+    const C = opened(), z = C.addBird({ name: 'Z', sex: 'male', ...g, pedigree: { sire: 'P' } }), p = C.getBird(z.id).pedigree.sire, kept = C.exportJSON(), more = JSON.stringify({ birds: [{ name: 'N', sex: 'female', ...g, sire: { name: 'P', code: 'R2' } }] }), asks = await C.importJSON(more); await C.importJSON(more, 'merge', {}, Object.fromEntries(Object.keys(asks.ask || {}).map(k => [k, true])));
+    const reread = await C.importJSON(kept); check(C.recordOf(p)?.code === 'R2' && C.getBird(z.id).pedigree.sire === p && reread.changed === 0, `コードを覚えただけの手書きの祖先を、控えと違う鳥にする: ${JSON.stringify([C.recordOf(p)?.code, C.getBird(z.id).pedigree.sire === p, reread.changed])}`);
+  }
   {
     const B = opened(), [parse, isBird] = [inner(B, '_parse'), inner(B, 'isBird')], broken = [[], { id: 'z', name: 'Z', genotype: '++' }, { id: 'y', name: { a: 1 } }, { id: 'w', name: 'W', observed: 'green' }], read = parse(JSON.stringify({ birds: [...broken, { id: 'ok', name: 'OK', sex: 'male' }], kin: [] }));
     check(read.data.birds.map(x => x.id).join() === 'ok' && read.broken === broken.length && broken.every(x => !isBird(x)), `壊れた記録: ${JSON.stringify(read)}`);
