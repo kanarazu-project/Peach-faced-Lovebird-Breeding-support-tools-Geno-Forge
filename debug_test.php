@@ -4784,6 +4784,10 @@ if ($runTests) {
             '同じ個体・番号の無い2羽' => (new PairEvaluator())->sharedAncestorF($m('a', ['dam' => 'p']), $m('a', ['dam' => 'p'])) === null
                 && (new PairEvaluator([$w('e', ['dam' => 'g'])]))->sharedAncestorF(['pedigree' => ['dam' => 'p']], ['pedigree' => $b]) === 0.0625,
             '計画は、出した組のうちいちばん高い値' => $plan($kin) === 0.0625 && $plan([$m('a', $a), $w('b', $b)]) === null,
+            // R19-10-8: a の父 s・母 d と、b の母 e は、父が不明で母だけ分かる。b の父 t の父は登録の雄。不明な父3羽が同じ1羽なら、s–e・d–e が半きょうだい（1/8）、t とは血縁なし: (0 + 1/8 + 0 + 1/8) / 4 = 1/16。
+            // t の父の番号が、不明な父の枠の仮の番号と同じ文字でも、同じ値（以前は、その雄を s の不明な父の枠として数えて 1/8）
+            '不明な親の枠の仮の番号は、同じ文字の番号の祖先と重ならない' => (fn($of) => $of('x') === 0.0625 && $of('(0 s)') === 0.0625 && $of('(1 d)') === 0.0625)(
+                fn(string $name) => $say($a, $b, [$m('s', ['dam' => 'g1']), $w('d', ['dam' => 'g2']), $m('t', ['sire' => $name, 'dam' => 'g3']), $w('e', ['dam' => 'g4']), $m($name, [])])),
         ]);
     });
     // 速くするための使い回し（血縁の表・同じ読み方の組の確率・上位だけを残す並べ方）が、答えを変えない。期待値は、使い回さずに全部を溜めて並べ替えた結果
@@ -7262,7 +7266,10 @@ if ($runTests) {
                 $named = $b('(sire)', 'male', ['sire' => 'p1', 'dam' => 'q1']); $d = $b('d', 'female', ['sire' => '(sire)', 'dam' => 'q2']);
                 $e = Api::answer(['action' => 'pair', 'sire' => $b(null, 'male', ['sire' => 'p3', 'dam' => 'q3']), 'dam' => $d, 'birds' => [$named, $d], 'plan' => true]);
                 $own = Api::answer(['action' => 'pair', 'sire' => $named, 'dam' => $d, 'birds' => [$named, $d], 'plan' => true]);
-                return [$e['f'], $e['validation']['stop']] === [0.0, null] && [$own['f'], $own['validation']['rule']] === [0.25, 'danger'];
+                // R19-4-4: 相手が一覧に居なくても同じ。父母の記録の無い2羽は、片方の番号が仮の番号と同じ文字でも、血縁なし（以前は F 0.5 で断った）
+                $lone = fn(?string $sire, ?string $dam) => (fn($r) => [$r['f'], $r['validation']['stop']])(Api::answer(['action' => 'pair', 'sire' => $b($sire, 'male', []), 'dam' => $b($dam, 'female', []), 'birds' => [], 'plan' => true]));
+                return [$e['f'], $e['validation']['stop']] === [0.0, null] && [$own['f'], $own['validation']['rule']] === [0.25, 'danger']
+                    && $lone(null, '(sire)') === [0.0, null] && $lone('(dam)', null) === [0.0, null] && $lone(null, null) === [0.0, null];
             })(),
             // どの組にも健康の注意が付く大きな群れ（手で入れた続けがけの世代数のある 120 羽・1世代では出ない目標）の2世代の計画は、12 秒かからない
             // （以前は、もう見つけた組と同じ良さで並びが後ろの組も、全部の健康を調べた: 80 羽で 20 秒、160 羽で時間の上限を超えた）

@@ -7433,20 +7433,27 @@ final class PairEvaluator
     private function twoBirds(array $a, array $b): array
     {
         $rows = [FamilyLines::row(['pedigree' => $this->line->of($a)]), FamilyLines::row(['pedigree' => $this->line->of($b)])];
-        // 仮の番号は、一覧のどの番号とも、誰かの親の番号とも、重ならないもの（以前は決まった文字で、同じ文字の番号の個体が居ると、別の鳥を同じ1羽と読んだ）
-        $used = function (string $id) use ($rows): bool {
-            if (isset($this->rows[FamilyLines::key($id)])) return true;
+        // 仮の番号は、一覧のどの番号とも、誰かの親の番号とも、組の相手の番号とも、重ならないもの（以前は決まった文字で、同じ文字の番号の個体が居ると、別の鳥を同じ1羽と読んだ。相手の番号は見ておらず、番号「(sire)」の雌と番号の無い雄を、同じ1羽と読んだ）
+        $given = [GeneticsCalculator::birdId($a['id'] ?? null), GeneticsCalculator::birdId($b['id'] ?? null)];
+        $used = function (string $id) use ($rows, $given): bool {
+            if (in_array($id, $given, true) || isset($this->rows[FamilyLines::key($id)])) return true;
             foreach (array_merge($rows, $this->rows) as $up) if (in_array($id, $up, true)) return true;
             return false;
         };
-        $free = function (string $id) use ($used): string { while ($used($id)) $id .= "'"; return $id; };
-        $a['id'] = GeneticsCalculator::birdId($a['id'] ?? null) ?? $free('(sire)');
-        $b['id'] = GeneticsCalculator::birdId($b['id'] ?? null) ?? $free('(dam)');
+        $a['id'] = $given[0] ?? self::spareId('(sire)', $used);
+        $b['id'] = $given[1] ?? self::spareId('(dam)', $used);
         $table = $this->rows;
         foreach ([1 => $b, 0 => $a] as $i => $x) $table[FamilyLines::key($x['id'])] = $rows[$i];
         // 4つめ: 2羽の行が一覧の行のまま（どちらも一覧の個体で、記録も同じ）＝ 表は一覧と同じ
         $own = ($this->rows[FamilyLines::key($a['id'])] ?? null) === $rows[0] && ($this->rows[FamilyLines::key($b['id'])] ?? null) === $rows[1];
         return [$table, $a['id'], $b['id'], $own];
+    }
+
+    /** 仮の番号（番号の無い個体・不明な親の枠に付ける）: $used が「もう使っている」と言わなくなるまで、印を足す。仮の番号を作る所は、ここだけ */
+    private static function spareId(string $id, callable $used): string
+    {
+        while ($used($id)) $id .= "'";
+        return $id;
     }
 
     /** 表の上で、$from の祖先に $id が居るか */
@@ -7523,7 +7530,8 @@ final class PairEvaluator
         }
         foreach (array_unique([...$half($one), ...$half($other)]) as $x) foreach (array_keys(AgapornisLoci::PARENTS) as $i) {
             if ($this->knownParent($near, $x, $i) !== null) continue;
-            $id = $near[FamilyLines::key($x)][$i] ??= "($i $x)";
+            // 枠の仮の番号は、2羽の祖先のどの番号とも重ならないもの（$near には、出てくる番号の全部の行がある。以前は決まった文字で、同じ文字の番号の祖先が居ると、その鳥を不明な親の枠として数えた）
+            $id = $near[FamilyLines::key($x)][$i] ??= self::spareId("($i $x)", fn(string $id): bool => isset($near[FamilyLines::key($id)]));
             $near[FamilyLines::key($id)] ??= [null, null]; $open[$id] = $i;
         }
         // 父母の分かるものを先に: 分からないものは、どの1羽とも同じでありうる
