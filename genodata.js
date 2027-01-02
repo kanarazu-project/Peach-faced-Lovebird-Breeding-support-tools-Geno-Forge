@@ -356,7 +356,7 @@ function focusKey(el) {
     if (place === el) return at;
     if (at && el.dataset.act) return `${at} [data-act="${el.dataset.act}"]`;
     const does = el.getAttribute('onclick');   // 同じ個体の中で、同じことをするもの（部品の見た目の名前では探さない）
-    return does ? `${at} ${el.localName}[onclick="${CSS.escape(does)}"]`.trim() : null;
+    return does ? `${at} ${el.localName}[onclick="${CSS.escape(does)}"]:is(button, a, input, select, textarea, summary, [tabindex])`.trim() : null;   // 同じことをする部品が並ぶとき（家系図の欄の見出しと本体）は、フォーカスを受けられるほう
 }
 
 /** フォーカスを当てられる所に居るか（隠れたタブ・たたんだ欄の中の部品には当てられない） */
