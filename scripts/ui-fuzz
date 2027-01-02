@@ -729,7 +729,8 @@ JS
   cat > "$work/names.js" <<'JS'
 // 同じ名前の祖先の総当たり: 登録画面（本物の窓）で、祖先の欄に名前を書いて保存する。もうある手書きの祖先（6 通り）× 書く位置（1〜2 か所）× 名前の形（7 通り）× 答え方（4 通り）。
 // 聞かれること・つながる相手・できる記録を、決まりの文（同じ名前は聞いて、「同じ鳥」と答えたときだけ同じ1羽。親子の位置の同じ名前は、聞かずに別の鳥。輪になる相手は聞かない）から作った期待値と比べる。
-// 保存のあと、開き直して無変更で保存しても、何も聞かれず、記録は変わらない。既定は、組み合わせ 12,600 通りから、種で決まる一部。UI_FUZZ_NAMES=all で全部
+// 保存のあと、開き直して無変更で保存しても、何も聞かれず、記録は変わらない。編集（開き直して、名前を足す・書き直す・前の名前をほかの欄に書く）2,784 通りも、同じく決まりから比べる。
+// 既定は、組み合わせ 12,600 通りと 2,784 通りから、種で決まる一部ずつ。UI_FUZZ_NAMES=all で全部
 const { openBrowser, mulberry32 } = require(process.cwd() + '/scripts/facts.js');
 const base = process.env.BASE, seeds = process.env.SEEDS.split(',').map(Number), ALL = process.env.UI_FUZZ_NAMES === 'all', EACH = 48;
 const norm = t => String(t).normalize('NFKC').trim().toLowerCase(), unknown = t => ['不明', '?', ''].includes(norm(t));
@@ -739,14 +740,26 @@ const SETUPS = { S0: [], S1: [['A', 'sire_sire', 'Taro']], S2: [['A', 'sire_sire
 const PLACES = ['sire_sire', 'dam_sire', 'sire_dam', 'sire_sire_sire', 'dam_sire_sire'], NAMES = ['Taro', 'ｔａｒｏ', ' Taro ', 'R1', 'Taro (R1)', '不明', 'Hana'];
 const WAYS = { yes: () => true, no: () => false, yn: i => i % 2 === 0, ny: i => i % 2 === 1 };
 const CASES = []; for (const s of Object.keys(SETUPS)) for (const w of Object.keys(WAYS)) PLACES.forEach((p, i) => { NAMES.forEach(n => CASES.push([s, w, { [p]: n }])); PLACES.slice(i + 1).forEach(q => NAMES.forEach(n => NAMES.forEach(m => CASES.push([s, w, { [p]: n, [q]: m }])))); });
+// 編集: 1か所に手書きの祖先「Taro」を持つ K を開き直し、add（ほかの位置に名前を足す）・rename（出ている名前を書き直す）・rename+old（名前を Goro に直し、同じ保存で、前の名前 Taro をほかの欄に書く）
+const EDIT_SETUPS = { S0: [], S1: [['A', 'sire_sire', 'Taro']], S6: [['A', 'sire_sire', 'Taro'], ['B', 'sire_sire', 'Jiro']] }, EDIT_NAMES = ['Taro', 'ｔａｒｏ', 'Jiro', '不明', 'Hana'], EDITS = [];
+for (const s of Object.keys(EDIT_SETUPS)) for (const first of ['yes', 'no']) for (const w of Object.keys(WAYS)) for (const p of PLACES.slice(0, 4)) for (const kind of ['add', 'rename', 'rename+old']) for (const q of kind === 'rename' ? [p] : PLACES.filter(x => x !== p)) for (const m of kind === 'rename+old' ? ['Taro'] : EDIT_NAMES) EDITS.push({ s, first, w, p, kind, q, m });
 // 窓の中: 登録を空にして、もうある個体を作り、登録画面で書いて保存する。聞かれた文（鍵と中身）と、保存した記録を返す
-const inPage = async ({ setup, fields, answers }) => {
+const inPage = async ({ setup, first, fields, answers }) => {
   localStorage.clear(); BirdDB.init(); const said = new Map(), asked = []; let n = 0;
   if (!window.realText) { window.realText = uiText; window.uiText = (k, p) => { const s = realText(k, p); window.saidNow.set(s, { k, p }); return s; }; }
-  window.saidNow = said; window.customConfirm = async m => { asked.push(said.get(m) || { k: String(m).slice(0, 40) }); return !!answers[n++]; };
+  let reply = answers; window.saidNow = said; window.customConfirm = async m => { asked.push(said.get(m) || { k: String(m).slice(0, 40) }); return !!reply[n++]; };
   const E = setup.map(([holder, at, who]) => { const b = BirdDB.addBird({ name: holder, sex: 'male', genotype: {}, observed: { baseColor: 'green' }, pedigree: { [at]: who } }), id = BirdDB.getBird(b.id).pedigree[at], k = BirdDB.known(id); return { id, name: k.name, code: k.code || '', sex: k.sex, holder }; });
   const print = () => JSON.stringify({ birds: BirdDB.getAllBirds().map(b => ({ id: b.id, name: b.name, pedigree: b.pedigree })), kin: BirdDB.leftBirds().map(k => ({ id: k.id, name: k.name, code: k.code, sex: k.sex, written: !!k.written, sire: k.sire, dam: k.dam })) });
   const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const hands = () => BirdDB.leftBirds().filter(k => k.written).map(k => ({ id: k.id, name: k.name, code: k.code || '', sex: k.sex }));
+  if (first) {   // 編集: 先に K を作り、開き直して書く
+    reply = first.answers; await openBirdForm(); set('birdName', 'K'); set('birdColor', 'green'); Object.entries(first.fields).forEach(([k, v]) => set('pedigree_' + k, v)); await saveForm();
+    const kid = BirdDB.getAllBirds().find(b => b.name === 'K'); if (!kid) { closeBirdForm(); return { E, asked, made: false }; }
+    const was = { ...kid.pedigree }, before = hands(); asked.length = 0; n = 0; reply = answers;
+    await openBirdForm(kid.id); Object.entries(fields).forEach(([k, v]) => set('pedigree_' + k, v)); await saveForm();
+    const open = document.getElementById('birdModal').classList.contains('active'); if (open) closeBirdForm();
+    return { E, asked, made: true, saved: !open, was, before, ped: BirdDB.getBird(kid.id).pedigree, kin: hands() };
+  }
   await openBirdForm(); set('birdName', 'K'); set('birdColor', 'green'); Object.entries(fields).forEach(([k, v]) => set('pedigree_' + k, v)); await saveForm();
   const open = document.getElementById('birdModal').classList.contains('active'), kid = BirdDB.getAllBirds().find(b => b.name === 'K');
   if (open || !kid) { closeBirdForm(); return { E, asked, saved: false }; }
@@ -757,7 +770,7 @@ const inPage = async ({ setup, fields, answers }) => {
 };
 const run = async (browser, seed) => {
   const rnd = mulberry32(Math.imul(seed + 23, 2654435761) >>> 0), mine = ALL ? CASES.filter((c, i) => i % seeds.length === seeds.indexOf(seed)) : Array.from({ length: EACH }, () => CASES[Math.floor(rnd() * CASES.length)]);
-  const context = await browser.newContext(), p = await context.newPage(), errs = [], seen = { same: 0, twice: 0, line: 0, link: 0 }; p.on('pageerror', e => errs.push('ページのエラー: ' + e.message.slice(0, 200)));
+  const context = await browser.newContext(), p = await context.newPage(), errs = [], seen = { same: 0, twice: 0, line: 0, link: 0, add: 0, old: 0, rename: 0 }; p.on('pageerror', e => errs.push('ページのエラー: ' + e.message.slice(0, 200)));
   await p.goto(base + '/index.php?lang=ja', { waitUntil: 'load', timeout: 120000 }); await p.evaluate(async () => { await BirdDB.ready; });
   const POS = await p.evaluate(() => GenoData.ancestors().filter(k => !GenoData.parents().includes(k))), roleOf = Object.fromEntries(Object.entries(await p.evaluate(l => Object.fromEntries(l.map(f => [f, BirdDB.positionName(f)])), POS)).map(([f, r]) => [r, f]));
   for (const [sName, wName, fields] of mine) {
@@ -787,17 +800,58 @@ const run = async (browser, seed) => {
     }
     if (bad.length) errs.push(`${tag}: ${bad.join(' / ')}`);
   }
+  // 編集の分
+  const page = p;
+  const edits = ALL ? EDITS.filter((c, i) => i % seeds.length === seeds.indexOf(seed)) : Array.from({ length: EACH }, () => EDITS[Math.floor(rnd() * EDITS.length)]);
+  for (const { s, first, w, p, kind, q, m } of edits) {
+    const way = WAYS[w], r = await page.evaluate(inPage, { setup: EDIT_SETUPS[s], first: { fields: { [p]: 'Taro' }, answers: Array(12).fill(first === 'yes') }, fields: kind === 'rename+old' ? { [p]: 'Goro', [q]: m } : { [q]: m }, answers: Array.from({ length: 12 }, (x, i) => way(i)) });
+    const tag = `編集 ${s}/初め ${first}/${w}/${p}/${kind} ${q}=${JSON.stringify(m)}`, bad = [];
+    if (!r.made) { errs.push(`${tag}: 初めの保存ができない`); continue; }
+    const k0 = r.was[p], holder = id => (r.E.find(e => e.id === id) || { holder: 'own' }).holder, shared = holder(k0) !== 'own', E = r.before.map(k => ({ ...k, holder: holder(k.id) })), nameOf = id => (r.kin.find(k => k.id === id) || {}).name, ped = r.ped;
+    const got = r.asked.map(x => (x.k === 'ancestor_same' ? `same|${roleOf[x.p.role]}|${(String(x.p.names).match(/(?:^|, |、)([AB])(?= \(|, |、|$)/) || [])[1] || 'own'}` : x.k === 'ancestor_twice' ? 'twice' : x.k));
+    if (!r.saved) bad.push('保存できない');
+    else if (kind === 'add') {
+      const want = []; let link = null, qi = 0;
+      if (!unknown(m)) for (const k of E.filter(k => k.sex === sexAt(q) && alike(m, k))) { if (k.id === k0 && inLine(p, q)) continue; want.push(`same|${q}|${k.holder}`); if (way(qi++)) { link = k.id; break; } }
+      if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`聞いたこと: 期待 ${JSON.stringify(want)} 実際 ${JSON.stringify(got)}`);
+      if (ped[p] !== k0) bad.push(`直していない ${p} の祖先が替わった`);
+      if (unknown(m) ? ped[q] : link ? ped[q] !== link : !ped[q] || E.some(e => e.id === ped[q]) || norm(nameOf(ped[q])) !== norm(m)) bad.push(`${q}: 期待 ${unknown(m) ? '空' : link ? 'もうある祖先' : '新しい1羽'} 実際 ${ped[q] && nameOf(ped[q])}`);
+      if (r.kin.length !== E.length + (unknown(m) || link ? 0 : 1)) bad.push(`手書きの祖先の数: ${E.length} → ${r.kin.length}`);
+      seen.add++;
+    } else if (kind === 'rename+old') {
+      // 直した祖先は、もう「Taro」ではない: ほかの欄の「Taro」は、聞かれずに同じ1羽にならない。もうある同じ名前の祖先には、聞いてからだけつなぐ
+      if (ped[q] && ped[q] === ped[p]) bad.push(`${q} に書いた「Taro」が、聞かれずに、${p} の「${nameOf(ped[p])}」と同じ1羽になる`);
+      else if (!ped[q] || norm(nameOf(ped[q])) !== 'taro') bad.push(`${q}: ${ped[q] && nameOf(ped[q])}`);
+      else if (E.some(e => e.id === ped[q] && e.id !== k0) && !got.some(x => x.startsWith('same|' + q))) bad.push(`${q}: 聞かれずに、もうある祖先につながる`);
+      seen.old++;
+    } else {
+      // 名前の書き直し: 番号は同じ。ほかの個体の祖先でもあれば、同じ1羽の名前の直しかを聞く
+      const others = E.filter(k => k.id !== k0 && k.sex === sexAt(p) && alike(m, k));
+      if (norm(m) === 'taro') { if (got.length || ped[p] !== k0 || r.kin.length !== E.length) bad.push('書き直していないのに、聞く・替わる'); }
+      else if (unknown(m)) { if (got.length || ped[p] || r.kin.length !== E.length - (shared ? 0 : 1)) bad.push(`「不明」に直したのに、残る・聞く: ${JSON.stringify([got, ped[p], r.kin.length])}`); }
+      else if (others.length) { /* 直した先の名前の手書きの祖先がもう居る: 聞くかどうかは、利用者の判断を待っている（PLANS の I1-2）。決まるまで、ここは比べない */ }
+      else {
+        const want = shared ? ['ancestor_rename'] : [], keep = !shared || way(0);
+        if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`聞いたこと: 期待 ${JSON.stringify(want)} 実際 ${JSON.stringify(got)}`);
+        if ((ped[p] === k0) !== keep || norm(nameOf(ped[p])) !== norm(m)) bad.push(`${p}: 番号が${ped[p] === k0 ? '同じ' : '別'}（期待 ${keep ? '同じ' : '別'}）名前 ${nameOf(ped[p])}`);
+        if (r.kin.length !== E.length + (keep ? 0 : 1)) bad.push(`手書きの祖先の数: ${E.length} → ${r.kin.length}`);
+        if (shared && !keep && nameOf(k0) !== 'Taro') bad.push('別の鳥と答えたのに、ほかの個体の祖先の名前が替わった');
+        seen.rename += shared ? 1 : 0;
+      }
+    }
+    if (bad.length) errs.push(`${tag}: ${bad.join(' / ')}`);
+  }
   await context.close();
-  return { checked: mine.length, seen, seed, errs };
+  return { checked: mine.length + edits.length, seen, seed, errs };
 };
 (async () => {
   const browser = await openBrowser(), results = await Promise.all(seeds.map(seed => run(browser, seed).catch(e => ({ checked: 0, seen: {}, seed, errs: ['止まった: ' + e.stack.slice(0, 500)] }))));
   await browser.close(); const bad = results.filter(r => r.errs.length), sum = k => results.reduce((n, r) => n + (r.seen[k] || 0), 0), checked = results.reduce((n, r) => n + r.checked, 0);
   bad.forEach(r => { console.log(`NG   ui-fuzz: 同じ名前の祖先（種 ${r.seed}）: 食い違い ${r.errs.length} 件`); r.errs.slice(0, 5).forEach(e => console.log('       ' + e)); });
   // 空回りしていないこと: 「同じ鳥か」「同じ1羽か」を聞く場合・親子の位置の同じ名前・つなぐ答えが、どれも当たっている
-  const idle = !bad.length && ['same', 'twice', 'line', 'link'].filter(k => !sum(k));
+  const idle = !bad.length && ['same', 'twice', 'line', 'link', 'add', 'old', 'rename'].filter(k => !sum(k));
   if (idle.length) console.log(`NG   ui-fuzz: 同じ名前の祖先の検査が空回りしている（当たらなかった場合: ${idle.join('・')}）`);
-  if (!bad.length && !idle.length) console.log(`OK   ui-fuzz: 登録画面の祖先の同じ名前 ${checked} 通り（聞く ${sum('same') + sum('twice')} 回・つなぐ ${sum('link')} か所・親子の位置 ${sum('line')} 組）で、聞かれること・つながる相手・できる記録が、決まりから作った期待値と一致`);
+  if (!bad.length && !idle.length) console.log(`OK   ui-fuzz: 登録画面の祖先の同じ名前 ${checked} 通り（聞く ${sum('same') + sum('twice')} 回・つなぐ ${sum('link')} か所・親子の位置 ${sum('line')} 組・編集で足す ${sum('add')} 通り・前の名前を書く ${sum('old')} 通り・ほかの個体と共有の名前の直し ${sum('rename')} 通り）で、聞かれること・つながる相手・できる記録が、決まりから作った期待値と一致`);
   process.exit(bad.length || (idle && idle.length) ? 1 : 0);
 })();
 JS
