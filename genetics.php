@@ -7242,27 +7242,28 @@ final class PairEvaluator
         $own = $open['lineages'] + $t['lineages'];
         // 隠れた変異の数（manySplits）も、「不明」の座位に、家族の記録と両立する隠れた変異があれば、持つとみなして数える
         // （1つに決まる座位は、complete と見た目の読みが、もう traits に入れている）
-        $hidden = self::mayHide(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn(string $l): array => count($can = $this->line->can($bird, $l)) > 1 ? $can : [], false);
+        $hidden = self::mayHide(GeneticsCalculator::unknownLoci(self::recorded($bird)), fn(string $l): array => count($can = $this->line->can($bird, $l)) > 1 ? $can : []);
         return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + $hidden, 'runs' => $this->runsFor($bird, $own)] + $t;   // 持つとみなした系統の、続けがけの世代数も数え直す
     }
 
     /**
      * $loci のうち、ありうる遺伝子型（$canOf の答え）に、隠れた変異（スプリット）のあるものがある座位の数: 「不明」しだいで増える、隠れた変異の数。
-     * $counted: どの遺伝子型でも隠れた変異になる座位は、もう traits が数えている（まだ居ない子）ので、数えない
+     * $sureOf: traits が数えるときに読んだ遺伝子型（まだ居ない子）。そのどれもが隠れた変異の座位は、traits がもう数えているので、数えない
+     * （以前は $canOf の答えで「もう数えたか」を見ていて、親の「不明」を広げると発現する子も出る座位を、2度数えた）
      */
-    private static function mayHide(array $loci, callable $canOf, bool $counted): int
+    private static function mayHide(array $loci, callable $canOf, ?callable $sureOf = null): int
     {
         $info = AgapornisLoci::genotypeData()['loci'];
-        return count(array_filter($loci, function (string $l) use ($canOf, $info, $counted): bool {
-            $can = $canOf($l);
-            $hidden = array_filter($can, fn($g) => $info[$l]['genotypes'][$g]['mutant'] && !$info[$l]['genotypes'][$g]['expressed']);
-            return $hidden && !($counted && count($hidden) === count($can));
+        $hidden = fn(string $l, array $can): array => array_filter($can, fn($g) => $info[$l]['genotypes'][$g]['mutant'] && !$info[$l]['genotypes'][$g]['expressed']);
+        return count(array_filter($loci, function (string $l) use ($canOf, $sureOf, $hidden): bool {
+            if (!$hidden($l, $canOf($l))) return false;
+            return $sureOf === null || count($hidden($l, $sure = $sureOf($l))) < count($sure);
         }));
     }
 
     /**
      * まだ居ない子の traits（$t）に、父 $sire・母 $dam の「不明」の座位しだいで持ちうるものを足す。続けがけの世代数は、父母も「不明」の座位しだいで持つとみなして数える（居る個体の mostTraits は、父母の記録だけから数える）。
-     * @param callable $left fn(座位, 子の遺伝子型の一覧): 残す子がとりうるもの
+     * @param callable $left fn(座位, 子の遺伝子型の一覧): 残す子がとりうるもの。一覧を省くと、$t を数えたときの子（親の「不明」を読んだとおりの子）
      */
     public function mostOfChick(array $t, array $sire, array $dam, string $sex, callable $left): array
     {
@@ -7275,7 +7276,7 @@ final class PairEvaluator
         };
         $open = $this->openTraits(['genotype' => [AgapornisLoci::RECORD_UNKNOWN_LOCI => $unknown]], false, $canOf);
         $own = $open['lineages'] + $t['lineages'];
-        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + self::mayHide($unknown, $canOf, true), 'runs' => self::childRuns($this->mostTraits($sire), $this->mostTraits($dam), $own)] + $t;
+        return ['lineages' => $own, 'doubleFactor' => $t['doubleFactor'] || $open['doubleFactor'], 'splits' => $t['splits'] + self::mayHide($unknown, $canOf, fn(string $l): array => $left($l)), 'runs' => self::childRuns($this->mostTraits($sire), $this->mostTraits($dam), $own)] + $t;
     }
 
     /** @var array<string, array> 個体ごとの、系統の続けがけの世代数の控え */

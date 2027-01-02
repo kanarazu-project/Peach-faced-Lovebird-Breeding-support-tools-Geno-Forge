@@ -4089,6 +4089,19 @@ if ($runTests) {
                 };
                 return $ask([AgapornisLoci::RECORD_UNKNOWN_LOCI => ['edged', 'orangeface']]) === [2, 'safe', [['many_splits', 4, 4]]] && $ask([]) === [2, 'safe', []];
             })(),
+            // R19-4-1: 父 M1（aqaq、ダイリュートだけ不明）× 母 F1（dildil）の娘は、父のダイリュートが何でも、隠れた変異は多くて 2（+aq と +dil。父が dil を持てば dildil の娘も出て、減る）。
+            // 相手 M2 は 3 つ持つが、娘が上限（3）に届かないので、注意は出ない（以前は、読んだとおりの娘の +dil と、「不明」を広げた娘の +dil を別々に数えて 3 と言った）
+            '計画の最後の組の子の、隠れた変異の数は、親の「不明」の座位を2度数えない' => (function () use ($bird) {
+                $full = function (string $sex, array $g) { foreach (array_keys(AgapornisLoci::LOCI) as $l) $g += [$l => AgapornisLoci::wildGenotype($l, $sex)]; return $g + [AgapornisLoci::RECORD_UNKNOWN_LOCI => []]; };
+                $b = fn(string $id, string $sex, array $g) => $bird($id, $sex, 'green', ['genotype' => $full($sex, $g), 'observed' => ['baseColor' => '']]);
+                $ask = function (array $open, array $more) use ($b) {
+                    $p = (new BreedingPlan([$b('M1', 'male', ['parblue' => 'aqaq'] + $open), $b('F1', 'female', ['dilute' => 'dildil']), $b('M2', 'male', ['parblue' => 'aqaq', 'fallow_pale' => '+flp', 'pied_rec' => '+pi'] + $more)], 'aqua'))->make();
+                    return [$p['generations'], $p['finalParents']['female']['pair'] ?? null, array_map(fn($x) => [$x['rule'], $x['male'], $x['female']], $p['finalHealth']['ifUnknown'])];
+                };
+                $dil = [AgapornisLoci::RECORD_UNKNOWN_LOCI => ['dilute']];
+                return $ask($dil, ['orangeface' => '+of']) === [2, 1, []] && $ask([], ['orangeface' => '+of']) === [2, 1, []]
+                    && $ask([AgapornisLoci::RECORD_UNKNOWN_LOCI => ['dilute', 'edged']], ['orangeface' => '+of']) === [2, 1, [['many_splits', 3, 3]]];   // 「不明」がもう1つあれば、3 に届きうる
+            })(),
             'スプリット3つどうし' => [$many['riskLevel'], $many['items'][0]['rule'] ?? '', $many['items'][0]['male'] ?? 0, $many['items'][0]['female'] ?? 0] === ['moderate', 'many_splits', 3, 3],
             '羽色だけのパリッドどうし' => ($health(['inbreedingGen' => 2] + $none('pallid_green', 'male'), $none('pallid_green', 'female'), 0.0)['items'][0]['lineage'] ?? '') === 'pallid',
             '羽色だけ: 見えない座位は野生型と読む' => PairEvaluator::genotypeOf($none('green', 'female')) === array_map(fn($l) => AgapornisLoci::wildGenotype($l, 'female'), array_combine(array_keys(AgapornisLoci::LOCI), array_keys(AgapornisLoci::LOCI))),

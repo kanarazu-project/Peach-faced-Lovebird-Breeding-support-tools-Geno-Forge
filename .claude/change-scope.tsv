@@ -1,2 +1,3 @@
-base	dd7f9dcdc44206d31c171d5f274a8af398a9e0a6
-why	検査の穴と文書の直し（R19-13-1〜13-6・R19-7-2〜7-4・R19-15-4〜15-6）: change-scope の * の読み方、rule-lint の時間の区切り、規則の台帳の行番号と検査の実在の照合、ref-check・js-check の期待値、文書の食い違い。製品の答え・画面は変えない
+base	af98cb3e5ef2ee3ec64d8234d7bf7cc62925afd2
+why	計画の最後の組の子の隠れた変異の数（many_splits）が、親の「不明」の座位を2度数えていた（R19-4-1）。traits が数えたときの読みで「もう数えたか」を見る
+calc	plan	answer.finalHealth.ifUnknown*	2度数えていた座位のぶん、数が減る・上限に届かなくなった項目が消える
