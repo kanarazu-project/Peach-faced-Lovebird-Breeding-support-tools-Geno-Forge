@@ -5137,7 +5137,13 @@ if ($runTests) {
         // 子を手持ちに掛ける計画も、健康の注意の軽い相手を選ぶ: INO の2世代目になる組と、ならない組がある。登録の順で変わらない
         $hen = [$b('f1', 'female', ['ino' => 'inoW', 'parblue' => 'aqaq']), $b('f2', 'female', ['ino' => 'inoW', 'parblue' => 'aqaq']), $b('f3', 'female', ['parblue' => 'aqaq'])]; $risk = [];
         foreach ([[0, 1, 2], [2, 0, 1], [1, 2, 0]] as $o) { $r = $plan([$b('m', 'male', ['ino' => 'inoino']), ...array_map(fn($i) => $hen[$i], $o)], 'creamino'); $risk[] = $r['finalHealth']['riskLevel'] . (int)isset($r['finalParents']['female']['bird']); }
+        // R19-10-3: 血縁の無い3羽。b0 雄 tqtq・DD / b1 雌 tqaq・dd / b2 雄 +aq・dd。目標ダークグリーン（パーブルーが + を持つ・Dd）。
+        // ダークを受け持つ組 b0×b1 の娘（tqtq か tqaq・Dd）× b2 は、+ を受け取る 1/2 × Dd 1/2 = 25%。受け持たない組 b2×b1 の娘（+tq か +aq・dd）× b0 は、+ を持つ娘 1/2 × 子は全部 Dd = 50%。
+        // どちらも注意なし・血縁なしなので、並びの3番目（目標の出る割合）で 50% のほう（以前は、受け持つ組だけで終われると、比べずに 25% を言った）
+        $rich = $plan([$b('b0', 'male', ['parblue' => 'tqtq', 'dark' => 'DD']), $b('b1', 'female', ['parblue' => 'tqaq']), $b('b2', 'male', ['parblue' => '+aq'])], 'darkgreen');
         return $bad(['オリーブとアクアからグリーン（組を出す）: ' . json_encode([$one['finalStop'], count($one['pairs'])]) => $done($one) && $one['finalF'] == 0, '半きょうだいしか居なくても、間に1世代はさむ' => $done($two) && $two['finalF'] === 0.0625,
+            '受け持つ組だけで注意なし・血縁なしで終われても、目標がもっと出やすい計画があれば、そちら: ' . json_encode([$rich['pairs'][0]['male'] ?? null, $rich['finalParents']['male'] ?? null]) => $done($rich) && [$rich['pairs'][0]['male'], $rich['pairs'][0]['female']] === ['b2', 'b1']
+                && ($rich['finalParents']['male']['bird'] ?? null) === 'b0' && ($rich['finalParents']['female']['pair'] ?? null) === 1 && $rich['finalF'] == 0 && $rich['finalHealth']['riskLevel'] === 'safe',
             'パイドを持たない組も使う' => $done($three) && $three['finalF'] == 0, '2世代で出せるのに、計画が言わない: ' . implode(' / ', array_slice($miss, 0, 4)) => !$miss, "出せる群れも出せない群れも試した: $can/$n" => $can >= 30 && $n - $can >= 10,
             '「分からない」座位が残る計画は、最後の組を決めない' => $unsure['finalParents'] === null && $unsure['atLeast'] && in_array('unknown', array_column($unsure['missing'], 'status'), true),
             '登録の順で、最後の組の健康の重さが変わらない: ' . json_encode($risk) => array_unique($risk) === ['safe1']]);

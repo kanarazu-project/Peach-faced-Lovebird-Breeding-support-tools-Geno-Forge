@@ -8312,8 +8312,9 @@ final class BreedingPlan
     {
         $plan = $this->middle($missing, false); $ends = fn(array $p) => !empty($p['pairs']) && $p['finalStop'] === null && $p['finalHealth'] !== null && $p['finalHealth']['canBreed'];
         $told = fn(array $p): array => array_diff_key($p, ['chance' => 1, 'weight' => 1]);   // 並べるための値は、答えに出さない
-        // 要る変異を受け持つ組だけで、注意なし・血縁なしで終われるなら、それにする。導入が要るときも、受け持つ組だけ
-        if (array_diff(array_column($missing, 'status'), ['needs_generation']) || ($ends($plan) && array_slice(self::lastGrade($plan), 0, 2) === [0, 0.0])) return $told($plan);
+        // 導入が要るときは、受け持つ組だけ（最後の2羽が決まらないので、比べる並びが無い）
+        // （以前は、受け持つ組だけで注意なし・血縁なしで終われるときも比べずに返し、並びの3番目（目標の出る割合）がもっと高い計画を見なかった: 25% の計画を言い、同じ注意・同じ近交係数の 50% があった）
+        if (array_diff(array_column($missing, 'status'), ['needs_generation'])) return $told($plan);
         // 受け持たない組（ダークを落とす・パーブルーを隠すだけの組）も入れた計画と比べ、並びの先のほうにする（同じなら、受け持つ組だけの計画）
         if (!$ends($wide = $this->middle($missing, true))) return $told($plan);
         return $told($ends($plan) && self::lastGrade($plan) <= self::lastGrade($wide) ? $plan : $wide);
