@@ -800,6 +800,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     await B.importJSON(more, 'merge', {}, { hands: true }); check(up(B, 'n4') === up(B, 'n3') && hands(B) === 'Jiro,Taro', `つなぐと答えたのに、別の鳥にする: ${hands(B)}`);
     await A.importJSON(more, 'merge', {}, { hands: false }); check(up(A, 'n4') !== up(A, 'n3') && hands(A) === 'Jiro,Jiro,Taro,Taro', `別の鳥と答えたのに、つなぐ: ${hands(A)}`);
     const two = JSON.stringify({ birds: [kid('n5', 'Taro')] }), many = await A.importJSON(two); check(!many.ask && many.count === 1 && ![up(A, 'n1'), up(A, 'n2')].includes(up(A, 'n5')), `同じ名前の祖先が2羽居るのに、どちらかにつなぐ・聞く: ${JSON.stringify(many.ask)}`);
+    // 1羽の祖先（「P」）を呼べる文字が、ファイルに2つ（「P (R1)」と「P (R2)」）: どちらがその鳥かは決まらないので、聞かずに、どれも新しい鳥（同じ1羽にできるのは、同じ文字だけ）
+    { const C = opened(), coded = (id, code) => ({ ...kid(id), sire: { name: 'P', code } }); await C.importJSON(JSON.stringify({ birds: [kid('p0', 'P')] }));
+      for (const order of [['R1', 'R2'], ['R2', 'R1']]) { const X = opened(); await X.importJSON(JSON.stringify({ birds: [kid('p0', 'P')] })); const r = await X.importJSON(JSON.stringify({ birds: order.map(c => coded('q' + c, c)) }));
+        check(!r.ask && r.count === 2 && new Set(['p0', 'qR1', 'qR2'].map(id => up(X, id))).size === 3 && hands(X) === 'P,P,P', `1羽の祖先に、別の文字の2羽をつなぐ・聞く（並び ${order}）: ${JSON.stringify([r.ask, hands(X)])}`); } }
+    // 「もうある祖先と同じ鳥」の答えは、聞いたときの相手だけ: 続きの取り込み（置き換え）で、足したばかりの同じ名前の祖先（聞いていない。ファイルの中の同じ文字は「別の鳥」と答えた）につながない
+    { const D = opened(); await D.importJSON(JSON.stringify({ birds: [kid('z1', 'Q'), kid('a1')] }));
+      const file = JSON.stringify({ birds: [kid('a1', 'P'), kid('b1', 'P'), kid('c1', 'Q')] }), ask = await D.importJSON(file), read = await D.importJSON(file, 'merge', {}, { file: false, hands: true });
+      check(JSON.stringify(ask.ask) === JSON.stringify({ file: ['P'], hands: ['Q'] }) && read.changed === 1, `聞くもの・置き換える個体が違う: ${JSON.stringify([ask.ask, read.changed])}`);
+      const swapped = await D.importJSON(file, 'update', read.versions, read.names);
+      check(swapped.replaced === 1 && up(D, 'a1') && up(D, 'a1') !== up(D, 'b1') && up(D, 'c1') === up(D, 'z1') && hands(D) === 'P,P,Q', `別の鳥と答えた同じ文字を、置き換えでつなぐ: ${JSON.stringify([swapped.replaced, up(D, 'a1') === up(D, 'b1'), hands(D)])}`); }
     // 同じファイルの続き（置き換え）でも、同じ文字は、足したときと同じ1羽
     const C = opened(); await C.importJSON(JSON.stringify({ birds: [kid('n1', '')] })); const met = await C.importJSON(text, 'merge', {}, { file: true }); await C.importJSON(text, 'update', met.versions, met.names);
     check(met.changed === 1 && !!up(C, 'n1') && up(C, 'n1') === up(C, 'n2') && hands(C) === 'Jiro,Taro', `置き換えた個体の同じ名前の父が、足した個体の父と別の鳥になる: ${JSON.stringify([met.changed, hands(C)])}`); }

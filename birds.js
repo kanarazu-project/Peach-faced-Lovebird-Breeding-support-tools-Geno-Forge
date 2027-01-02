@@ -1111,22 +1111,31 @@ const BirdDB = {
             return text && !this.isUnknownName(said.name || said.code) ? [{ i, k, sex, text, hands: this._namesakes(ix, sex, said) }] : [];
         }));
     },
+    /**
+     * 取り込むファイルの文字だけで書いた祖先のうち、もうある手で書いた祖先と同じ鳥かを聞けるもの [{ …_loneIn の行, at }]: その文字で呼べる祖先がちょうど1羽で、その祖先を呼べる文字も、ファイルにその1つだけ。
+     * 1羽の祖先を呼べる文字が2つ以上（「P」の祖先に「P (R1)」と「P (R2)」）なら、どれがその鳥かは決まらないので、聞かない（どれも新しい鳥）
+     */
+    _handTies(ix, says) {
+        const one = this._loneIn(ix, says).filter(n => n.hands.length === 1).map(n => ({ ...n, at: this._nameAt(n.sex, n.text) })), texts = new Map();
+        one.forEach(n => texts.set(n.hands[0].id, (texts.get(n.hands[0].id) || new Set()).add(n.at)));
+        return one.filter(n => texts.get(n.hands[0].id).size === 1);
+    },
     /** 取り込むファイルの文字だけで書いた祖先のうち、同じ鳥かを聞くもの { file: ファイルの中で、同じ性別の欄に2か所以上書いた同じ文字, hands: もうある手で書いた祖先と同じ名前の文字 }（どちらも、書いた文字の一覧） */
     _namesAsk(ix, says) {
         const lone = this._loneIn(ix, says), at = n => this._nameAt(n.sex, n.text), times = new Map(), texts = list => [...new Map(list.map(n => [at(n), n.text])).values()];
         lone.forEach(n => times.set(at(n), (times.get(at(n)) || 0) + 1));
-        return { file: texts(lone.filter(n => times.get(at(n)) > 1)), hands: texts(lone.filter(n => n.hands.length === 1)) };
+        return { file: texts(lone.filter(n => times.get(at(n)) > 1)), hands: texts(this._handTies(ix, says)) };
     },
     /**
      * 取り込むファイルの文字だけで書いた祖先に、利用者の答え names を、_write の答え（picks）にして付ける。答えが無ければ、同じ文字でも1か所ずつ別の鳥。
-     * names.hands: もうある手で書いた祖先と同じ名前は、その祖先（同じ名前の祖先が2羽以上居れば、どれかは決まらないので、つながない）
+     * names.tied（性別と文字 → 番号）: もうある手で書いた祖先と同じ鳥と答えた文字と、その祖先。聞いたとき（何も足す前）の相手で、続きの取り込みでも数え直さない（足したばかりの同じ名前の祖先を、聞いていないのにつながない）
      * names.file: ファイルの中の、同じ性別の欄の同じ文字は、同じ1羽。names.made（印 → 前に作った記録の番号）は、同じファイルの続きの取り込みで、同じ1羽にするための控え
      */
     _namePicks(ix, says, names = {}) {
         says.forEach(x => { x.picks = {}; });
         this._loneIn(ix, says).forEach(({ i, k, sex, text, hands }) => {
-            const token = this.PICK_NEW + this._nameAt(sex, text), made = names.file ? ix.get(names.made?.[token]) : null;
-            if (names.hands && hands.length === 1) says[i].picks[k] = hands[0].id;
+            const at = this._nameAt(sex, text), token = this.PICK_NEW + at, made = names.file ? ix.get(names.made?.[token]) : null, tied = ix.get(names.tied?.[at]);
+            if (tied?.written && hands.includes(tied)) says[i].picks[k] = tied.id;
             else if (names.file) says[i].picks[k] = made?.written ? made.id : token;
         });
         return says;
@@ -2506,10 +2515,10 @@ const BirdDB = {
             const twice = new Set(this._toNow(imported.birds, left));
             repeated.push(...[...twice].map(birdTag)); imported.birds = imported.birds.filter(b => !twice.has(b));
             // 文字だけで書いた祖先（番号が無い）が、ファイルのほかの欄・もうある手で書いた祖先と同じ名前: 同じ鳥かは、文字からは決めない。答え names が無ければ、何も足さずに、聞くものを返す
-            const texts = (() => { const now = this.load() || this._empty(), had = new Set([...now.birds, ...(now.kin || [])].map(b => b.id)), all = { birds: [...now.birds, ...imported.birds.filter(b => !had.has(b.id))], kin: [...(now.kin || []), ...left.filter(k => !had.has(k.id))] };
-                return this._namesAsk(this._index(all), [...imported.birds.map(b => ({ line: this._takeLine(copy(b)) })), ...left.map(k => ({ line: { sire: k.sire, dam: k.dam } }))]); })();
+            const lone = (() => { const now = this.load() || this._empty(), had = new Set([...now.birds, ...(now.kin || [])].map(b => b.id)), all = { birds: [...now.birds, ...imported.birds.filter(b => !had.has(b.id))], kin: [...(now.kin || []), ...left.filter(k => !had.has(k.id))] };
+                return { ix: this._index(all), says: [...imported.birds.map(b => ({ line: this._takeLine(copy(b)) })), ...left.map(k => ({ line: { sire: k.sire, dam: k.dam } }))] }; })(), texts = this._namesAsk(lone.ix, lone.says);
             if (!names && (texts.file.length || texts.hands.length)) return { success: true, ask: texts, count: 0, notes: [] };
-            names = { file: !!names?.file, hands: !!names?.hands, made: { ...names?.made } };
+            names = { file: !!names?.file, made: { ...names?.made }, tied: names?.tied || (names?.hands ? Object.fromEntries(this._handTies(lone.ix, lone.says).map(n => [n.at, n.hands[0].id])) : {}) };
             const inFileNow = new Set(imported.birds.map(b => b.id)), known = (this.load()?.birds || []).filter(b => unnumbered.size || inFileNow.has(b.id)).map(b => this._shape(copy(b)));   // 登録の側も、同じ読み方を通してから比べる
             const { answer, failed } = await this._askInMode(() => Promise.all([this.readGenes([...imported.birds, ...left.filter(k => k.genotype)]), this.readGenes(known)]));   // 消した個体の遺伝子型も、同じ読み方を通す
             if (failed) return failed;
