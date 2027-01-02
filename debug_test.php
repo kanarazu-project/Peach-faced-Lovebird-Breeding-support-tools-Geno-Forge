@@ -7663,6 +7663,11 @@ if ($runTests) {
         // 2羽ごとに、祖先の位置の全部に別々の祖先: 全部の組の血縁を聞いても、控えは増えない
         $far = []; foreach (range(0, 59) as $i) foreach (['m', 'f'] as $s) { $far[] = ['id' => "$s$i", 'pedigree' => ['sire' => "$s$i-2", 'dam' => "$s$i-3"]]; foreach (range(2, 7) as $k) $far[] = ['id' => "$s$i-$k", 'pedigree' => ['sire' => "$s$i-" . 2 * $k, 'dam' => "$s$i-" . (2 * $k + 1)]]; }
         $pairs = new PairEvaluator($far); $was = memory_get_usage(); $sum = 0.0; foreach (range(0, 59) as $i) foreach (range(0, 59) as $j) $sum += $pairs->inbreedingOf("m$i", "f$j"); $used = memory_get_usage() - $was;
+        // R19-14-1: 組を確かめる（validate）たびに、親子の表の写しを残さない。手書きの祖先の多い登録の計画が、メモリを使い切った
+        $sexed = array_map(fn($b) => $b + ['sex' => $b['id'][0] === 'm' ? 'male' : 'female', 'observed' => ['baseColor' => 'green']], $far); $at = array_column($sexed, null, 'id');
+        $judge = new PairEvaluator($sexed); gc_collect_cycles(); $was = memory_get_usage(); $stops = 0;
+        foreach (range(0, 59) as $i) foreach (range(0, 19) as $j) $stops += $judge->validate($at["m$i"], $at["f$j"], true)['stop'] === null ? 0 : 1;
+        $kept = memory_get_usage() - $was;
         // 子の多い1組: 輪をたどるとき、子の数の2乗の一覧を作らない
         $brood = [['id' => 's', 'sex' => 'male', 'observed' => ['baseColor' => 'green']], ['id' => 'd', 'sex' => 'female', 'observed' => ['baseColor' => 'green']]];
         foreach (range(1, 2000) as $i) $brood[] = ['id' => "k$i", 'sex' => 'male', 'observed' => ['baseColor' => 'green'], 'pedigree' => ['sire' => 's', 'dam' => 'd']];
@@ -7672,6 +7677,7 @@ if ($runTests) {
             '子の多い1組で、メモリが増える: ' . round($peak / 1048576, 1) . 'MB' => $peak < 16 * 1048576 || !function_exists('memory_reset_peak_usage'),
             "関係の無い家族が40倍になると、1つの家族を解く手間が増える: $one 回 → $many 回" => $one > 0 && $many <= 40 * $one,
             '血縁の無い組の控えで、メモリが増える: ' . round($used / 1048576, 1) . 'MB' => $sum === 0.0 && $used < 4 * 1048576,
+            "組を確かめるたびに、メモリが増える: " . round($kept / 1048576, 1) . "MB（断った組 {$stops}）" => $stops === 0 && $kept < 1048576,
         ]);
     });
     // 16巡目の点検（担当2）: 迎える1羽・見分けられない子・不明の座位・組の数
