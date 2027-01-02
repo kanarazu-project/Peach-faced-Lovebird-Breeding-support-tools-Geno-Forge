@@ -871,7 +871,7 @@ const FamilyMap = {
         const { shown } = Latest.now('familyInput'), now = this._formValues(form), changed = name => now[name] !== shown[name];
         const bird = { ...(prev || BirdDB.placed({})) };
         if (!prev || changed('bird_sex') || GenoData.isSexed(sex)) bird.sex = sex;   // 性別不明の記録を無変更で保存したら、元の値のまま
-        if (changed('bird_name')) { bird.name = writtenText(now['bird_name']); if (!bird.dbId) delete bird.id; }   // 手で置いた個体の名前を替えた: 登録から置いたときの番号（別の名前の記録）は、もう指さない
+        if (changed('bird_name')) { bird.name = writtenText(now['bird_name']); if (!bird.dbId && !(prev && BirdDB.sameName(prev, bird))) delete bird.id; }   // 手で書いた欄の名前を、別の名前に替えた: 前の番号（別の名前の鳥）は、もう指さない。大文字小文字・全角半角・前後の空白だけの違いは、同じ名前（番号はそのまま。_saveInput も、同じ sameName で、聞き直さない）
         const loci = GenoData.loci(), touched = loci.filter(l => changed('geno_' + l)), recoloured = changed('bird_' + INPUT_LOOK.colour);
         if (!touched.length && !recoloured && (!prev || bird.sex === prev.sex)) return bird;
         const answer = await answered(askServer(JSON.stringify({ action: 'genotype', bird: BirdDB.sent({ ...bird, sex: (prev || bird).sex }),
