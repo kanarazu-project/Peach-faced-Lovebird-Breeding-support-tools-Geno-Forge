@@ -1251,11 +1251,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const S = x => JSON.stringify(x);
     // 画面（importBirdDB）と同じ呼び方。ans: { file, hands }（聞かれたものだけ使う）, replace: 置き換えるかに「はい」
     const imp = async (B, text, ans = {}, replace = false) => { let r = await B.importJSON(text), asked = null;
-      if (r.ask) { asked = r.ask; let names; for (let t = 0; r.ask && t < 3; t++) { names = { ...names }; for (const k of Object.keys(r.ask)) if (r.ask[k].length) names[k] = !!ans[k]; r = await B.importJSON(text, 'merge', {}, names); } if (r.ask) return { r, asked, again: true }; }
+      if (r.ask) { asked = {}; let names; for (let t = 0; r.ask && t < 3; t++) { names = { ...names }; for (const k of Object.keys(r.ask)) if (r.ask[k].length) { names[k] = !!ans[k]; asked[k] = [...(asked[k] || []), ...r.ask[k]]; } r = await B.importJSON(text, 'merge', {}, names); } if (r.ask) return { r, asked, again: true }; }
       let rounds = 0; for (let a = r; replace && a.changed && rounds < 5; rounds++) { const rep = await B.importJSON(text, 'update', a.versions, r.names); if (!rep.success) break; a = rep; }
       return { r, asked }; };
     const bird = (id, sex, more = {}) => ({ id: 'bird_' + id, name: 'N' + id, sex, genotype: {}, observed: { baseColor: 'green' }, ...more });
     const fails = []; let cases = 0; const expect = (ok, msg) => { cases++; if (!ok) fails.push(msg); };
+    // 答えが形に効く（同じ名前は聞き、「同じ鳥」と答えたときだけ同じ1羽）: 聞かれた問い k に「同じ鳥」と答えた登録は、「別の鳥」と答えた登録より、手書きの祖先が少ない。もう1つの答えは同じどうしで比べる
+    let weighed = 0; const gotKin = {}, gotText = {}, heard = (asked, sh) => ({ written: JSON.parse(sh).written, file: !!(asked && asked.file && asked.file.length), hands: !!(asked && asked.hands && asked.hands.length) });
+    const weigh = (tag, got) => { for (const [k, no, yes] of [['file', 'false/false', 'true/false'], ['file', 'false/true', 'true/true'], ['hands', 'false/false', 'false/true'], ['hands', 'true/false', 'true/true']]) {
+      if (!got[no] || !got[yes] || !got[no][k] || !got[yes][k]) continue;
+      weighed++; if (!(got[yes].written < got[no].written)) fails.push(`[答えが形に効かない] ${tag} ${k}（file/hands = ${no} と ${yes}）: 「別の鳥」で手書きの祖先 ${got[no].written} 羽・「同じ鳥」で ${got[yes].written} 羽`); } };
     // 同じファイルを2度読んでも、何も足さず、保存は変わらない。返すのは、そのときの保存
     const twice = async (B, text, ans, tag, sh) => { const mid = S(raw(B)), two = await imp(B, text, ans); expect(two.r.count === 0 && S(raw(B)) === mid, `[2度読むと変わる] ${tag}: count=${two.r.count} changed=${two.r.changed} 聞いた=${S(two.asked)}\n   前: ${sh}\n   後: ${S(shape(B))}`); return mid; };
     {
@@ -1275,14 +1280,15 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
           const B = opened(); await pre(B); const text = S({ birds: bo, kin: ko }), before = S(raw(B)), on = `${bo.map(x => x.id.slice(-1))}/${ko.map(k => f.kin.indexOf(k))}`;
           const probe = await B.importJSON(text); if (probe.ask) expect(S(raw(B)) === before, `[聞いただけで保存が変わる] ${tag} ${on}`);
           const { r, asked, again } = await imp(B, text, { file, hands }); if (again || !r.success) { expect(false, `[読めない] ${tag} ${on} ${S(r)}`); continue; }
-          const sh = S(shape(B)); if (first === null) { first = sh; firstOrder = on; } else expect(sh === first, `[並びで変わる] ${tag}\n   ${firstOrder}: ${first}\n   ${on}: ${sh}`);
+          const sh = S(shape(B)); if (first === null) { first = sh; firstOrder = on; (gotKin[`${fname}/${pname}`] = gotKin[`${fname}/${pname}`] || {})[`${file}/${hands}`] = heard(asked, sh); } else expect(sh === first, `[並びで変わる] ${tag}\n   ${firstOrder}: ${first}\n   ${on}: ${sh}`);
           await twice(B, text, { file, hands }, `${tag} ${on}`, sh);
           const bad = raw(B).kin.filter(k => !k.blank && !k.name && !k.code); expect(!bad.length, `[名前の無い、名前のあるはずの記録] ${tag} ${on}: ${S(bad)}`);
           const out = B.exportJSON(), C = opened(), rc = await C.importJSON(out); expect(!rc.ask && S(shape(C)) === sh, `[書き出しを空へ読むと違う] ${tag} ${on}: ask=${S(rc.ask)}\n   元: ${sh}\n   先: ${S(shape(C))}`);
         }
       }
     }
-    const kept = cases; check(!fails.length && cases === 1024, `取り込みの総当たり（kin の行のあるファイル）: ${cases} 通りのうち ${fails.length} 件 ${fails.slice(0, 3).join(' ／ ').slice(0, 1500)}`); fails.length = 0;
+    Object.entries(gotKin).forEach(([tag, got]) => weigh(tag, got));
+    const kept = cases, keptWeighed = weighed; check(!fails.length && cases === 1024 && weighed === 5, `取り込みの総当たり（kin の行のあるファイル）: ${cases} 通り・答えの比べ ${weighed} 組のうち ${fails.length} 件 ${fails.slice(0, 3).join(' ／ ').slice(0, 1500)}`); fails.length = 0;
     {
       // 番号の無い個体（id なし）＋文字だけの親: 2度読んでも増えない・並びで変わらない。大文字小文字・全角・「P (R2)」の文字とコードの欄
       const G = (name, code) => (code ? { name, code } : { name }), nb = (name, sex, more = {}) => ({ name, sex, genotype: {}, observed: { baseColor: 'green' }, ...more });
@@ -1300,7 +1306,7 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
         const tag = `${fname}/file=${file}/hands=${hands}`; let first = null, fo = '';
         for (const order of perms(list.map((_, i) => i))) {
           const B = opened(), text = S({ birds: order.map(i => list[i]) }), { r, asked } = await imp(B, text, { file, hands }); if (!r.success) { expect(false, `[読めない] ${tag}`); continue; }
-          const sh = S(shape(B)); if (first === null) { first = sh; fo = order.join(''); }
+          const sh = S(shape(B)); if (first === null) { first = sh; fo = order.join(''); (gotText[fname] = gotText[fname] || {})[`${file}/${hands}`] = heard(asked, sh); }
           else { expect(noName(sh) === noName(first), `[並びで血縁・数が変わる] ${tag}\n   ${fo}: ${first}\n   ${order.join('')}: ${sh}`); expect(sh === first, `[並びで祖先の名前の書き方が変わる] ${tag}\n   ${fo}: ${first}\n   ${order.join('')}: ${sh}`); }
           const mid = await twice(B, text, { file, hands }, `${tag} ${order.join('')}`, sh);
           // 逆の並びでもう1度
@@ -1308,7 +1314,8 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
         }
       }
     }
-    check(!fails.length && cases - kept === 616, `取り込みの総当たり（番号の無い個体と文字だけの親）: ${cases - kept} 通りのうち ${fails.length} 件 ${fails.slice(0, 3).join(' ／ ').slice(0, 1500)}`);
+    Object.entries(gotText).forEach(([tag, got]) => weigh(tag, got));
+    check(!fails.length && cases - kept === 616 && weighed - keptWeighed === 12, `取り込みの総当たり（番号の無い個体と文字だけの親）: ${cases - kept} 通り・答えの比べ ${weighed - keptWeighed} 組のうち ${fails.length} 件 ${fails.slice(0, 3).join(' ／ ').slice(0, 1500)}`);
   }
 }
 // 14. 相の並べ方: cis のオスは trans のオスより目標の子が出やすい。相が不明ならその間の値で、幅を添える

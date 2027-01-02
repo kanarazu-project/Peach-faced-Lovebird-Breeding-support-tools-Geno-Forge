@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 直しの前と後の比べ（前後検査）: 同じ乱数の入力を、直す前の genetics.php と直した genetics.php に解かせ、直しが別の誤りを作っていないかを見る。
 #   新しく止まる（例外・警告・終わらない）・遅くなる … 不合格（終了コード 1）。直す前から止まる問いは WARN（前からの誤り。この直しのせいで止めない）
-#   答えが変わる … WARN で、変わった欄ごとの件数と例を出す（--show で、その問いの入力と前後の答えを全部出す）。意図した変化かは人が読む（意図の外なら、その直しが作った誤り）
+#   答えが変わる … WARN で、変わった欄ごとの件数と例を出す（--show で、その問いの入力と前後の答えを全部出す）。通すかは scripts/change-scope が、先に書いた宣言と突き合わせて決める（宣言に無い欄の変化は、その直しが作った誤り）
 # 使い方: bash scripts/before-after [直す前の版（既定 HEAD）] [--seed <数>] [--show <問いの番号>] [--moved <ファイル>]
 #   --moved: 変わった欄の一覧を、1行1欄の JSON で書く（scripts/change-scope が、変わってよい欄の宣言と突き合わせる）
 #   入力は、直した版の座位・色の表から作り、両方の版に同じものを渡す。種は直す前の版の番号から決めるので、同じ直しには同じ入力、次の直しには別の入力になる。
 #   遅くなるのが正しい答えのために避けられないときだけ、BEFORE_AFTER_SLOWER="理由" で通せる（理由は出力に残る）。新しく止まるほうを通す口は無い。
-#   pre-commit が、genetics.php をステージしたコミットで走らせる（HEAD とステージした中身を比べる）。
-# 見る範囲は genetics.php の答え（Api の全部の問い・配合の計算の3つの入力方法・育成の道筋・見た目からの推定）だけ。問いの種類と任意の欄は Api::ASKS と照らし、1度も使わない物があれば不合格にする。画面の直しの確かめ方は .claude/skills/fix/SKILL.md の 7。
+#   pre-commit は scripts/change-scope を呼び、その中から、genetics.php が変わったコミットで走る（HEAD とステージした中身を比べる）。
+# 見る範囲は genetics.php の答え（Api の全部の問い・配合の計算の3つの入力方法・育成の道筋・見た目からの推定）だけ。問いの種類と任意の欄は Api::ASKS と照らし、1度も使わない物があれば不合格にする。画面の直しの確かめ方は .claude/skills/fix/SKILL.md の 7・8。
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import collections, json, math, os, select, subprocess, sys, tempfile, threading, time

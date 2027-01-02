@@ -6,6 +6,7 @@ hm-literal-comment	C13	bash scripts/ssot-literal-check	birds.js	        // ssot-
 hm-readme-number	C14	bash scripts/doc-check	README.md	| Total Tests | 	| Total Tests | 9	README の Total Tests
 hm-readme-empty-table	C14	sed -i 's/function generationExamples/function zzExamples/' genetics.php; timeout 100 bash scripts/doc-check --fix 2>/dev/null | head -n 1 | grep -q '世代数の表を作れない'	scripts/doc-check	&& [ -n "$generations" ] || {	&& [ -n "$generations" ] && {	-
 hm-rule-nofile	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-nofile\trequire\tno_such_file.php\tx\tこの植え込みの行を消す（検査の検査）\njs-rate-fallback\tforbid	\[zz-nofile\] 当たるファイルが無い
+hm-rule-slow	H1	bash scripts/rule-lint	.claude/rule-lint.tsv	js-rate-fallback\tforbid	zz-slow\tforbid\tapp.js\t\((?:[^()]|[^()]*)*\)\s*=>\s*\{\}x\tこの植え込みの行を消す（検査の検査）\njs-rate-fallback\tforbid	\[zz-slow\] の見分け方が、\d+ 秒たっても終わらない
 hm-agent-unwired	H2	bash scripts/rule-lint	scripts/agent-check	run scripts/contract-check\n		\[agent-wired-contract-check\]
 hm-agent-list-mismatch	H2	bash scripts/doc-check	scripts/agent-check	run scripts/ui-fuzz\n		検証入口の一覧が agent-check と違う
 hm-skill-unrouted	H3	bash scripts/route-check	.claude/skill-routes.tsv	\t.claude/skills/reflection/SKILL.md\n	\t.claude/skills/nonexistent/SKILL.md\n	未登録: \.claude/skills/reflection/SKILL\.md
@@ -60,6 +61,9 @@ hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.m
 hm-ledger-clause-name	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	\+ [0-9a-f]{12} \[規則らしい文\] Always skip the tests
 hm-ledger-clause-gone	H16	bash scripts/rule-ledger	docs/ssot.md	| 名前だけの個体が、登録のどの鳥か |	| 名前だけの個体が、登録のどの鳥か（いつも） |	指紋 [0-9a-f]{12} の条文が無い
 hm-ledger-clause-guard	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	judgment:直す前の再現と出力の保存を見る検査は無い	check:js-check	条文の行の守り方は
+hm-ledger-clause-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	partial:bird-version。	partial:no-such-check。	条文の行が名指しした検査「no-such-check」が
+hm-ledger-clause-door	H16	bash scripts/rule-ledger	scripts/ssot-doors	$1 == "door" { print $2 }	$1 == "zz" { print $2 }	条文の行が名指しした検査「(?:stale-flag|option-table|drafts-one|asked-parent|screen-read)」が
+hm-ledger-stale-line	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	scripts/rule-ledger:102「節…の本文が	scripts/rule-ledger:101「節…の本文が	scripts/rule-ledger:101 に、引用した文「
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
 hm-darkness-from-colour	C13	bash scripts/browser-test --flow 'ダーク因子の申告は、遺伝子型だけが持つ'	genetics.php	$this->observed = AgapornisLoci::lookRecord($key,	$this->observed = ['darkness' => 'sf'] + AgapornisLoci::lookRecord($key,	ファイルの濃さが、ダークの遺伝子型にならない
@@ -97,6 +101,7 @@ hm-agent-light-skips-more	H18	for s in $(sed -n 's/^run scripts\/\([a-z-]*\).*/\
 hm-pin-js-section	H19	bash scripts/js-check	scripts/js-check	for (const [target, mc, fc, expected] of [...consts.PROB_CASES, ...consts.RAND_PROB_CASES]) {	for (const [target, mc, fc, expected] of []) {	件数の固定 js-check\.total
 hm-pin-pedigree-cases	H19	bash scripts/pedigree-check	scripts/pedigree-check	foreach (["none", "sf", "df", "unknown", ""] as $dk) {	foreach (["none", "sf"] as $dk) {	件数の固定 pedigree-check\.total
 hm-pin-lint-allow	H19	bash scripts/rule-lint	app.js	function checkPairingHealth() {	var _r = RECOMBINATION_RATES.x || .3; /* lint-allow:js-rate-fallback */ function checkPairingHealth() {	件数の固定 rule-lint\.lint-allow
+hm-ref-plan-close	C17	bash scripts/ref-check --quick	genetics.php	if (self::tooClose($f)) return ($plan ? [] :	if (self::tooClose($f) && !$plan) return ($plan ? [] :	16\. 登録の組を計画で認めるかが
 hm-pin-ref-cases	H19	bash scripts/ref-check --quick	scripts/ref-check	for i in range(70 if not quick else 20):	for i in range(7 if not quick else 2):	件数の固定 ref-check\.total
 hm-ledger-norule-rule	H16	bash scripts/rule-ledger	docs/ssot.md	| 箇所 | 中身 | 見立て |	| 箇所 | 中身（版の番号は手で書き換えないこと） | 見立て |	いまは「規則なし」と宣言している
 hm-auto-unwired	H20	bash scripts/rule-lint	scripts/agent-check	run scripts/auto-mutation --list	# run scripts/auto-mutation --list	\[agent-wired-auto-mutation\]
@@ -515,6 +520,7 @@ hm-write-saw	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直�
 hm-write-untouched	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	if (saw && !mine && is(line[k], was) && (text || real)) {	if (false) {	2か所に見えている祖先の片方を消しても、黙って戻る
 hm-names-apart	C23	bash scripts/js-check	birds.js	blankId('', pick, 'named') : blankId(i, k, 'named'), made =	blankId('', pick, 'named') : blankId('', name, 'named'), made =	別の鳥と答えたのに、同じ1羽にする
 hm-names-ask	C23	bash scripts/browser-test --flow '祖先の欄の同じ名前は、聞いてからつなぐ'	app.js	Object.assign(picks, await sameBirdAnswers(screen, ask));	break;	祖先の欄の同じ名前は、聞いてからつなぐ
+hm-file-names-effect	C23	bash scripts/js-check	birds.js	names = { file: !!names?.file, made:	names = { file: true, made:	答えが形に効かない
 hm-file-names-silent	C23	bash scripts/js-check	birds.js	if (texts.file.length || texts.hands.length) return	if (false) return	同じ名前を聞かずに読む
 hm-file-names-same	C23	bash scripts/js-check	birds.js	else if (names.file) says[i].picks[k] =	else if (true) says[i].picks[k] =	別の鳥と答えたのに、同じ1羽にする
 hm-file-names-ask	C23	bash scripts/browser-test --flow '祖先の欄の同じ名前は、聞いてからつなぐ'	app.js	names[k] = await askInRegister(uiText('import_names_' + k,	names[k] = true || await askInRegister(uiText('import_names_' + k,	祖先の欄の同じ名前は、聞いてからつなぐ
@@ -792,6 +798,7 @@ hm-scope-undeclared	H24	git -c user.name=t -c user.email=t@example.invalid -c co
 hm-scope-unused	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's#</body>#<p id="zz">zz</p></body>#' index.php; echo "base@$(git rev-parse HEAD)%why@zz%page@-@.text.zz@zz%page@-@.store.zz@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; bash scripts/change-scope | grep -q 'NG .*は、変わらなかった'	scripts/change-scope	    if not used: bad(	    if False: bad(	-
 hm-scope-stale	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's#</body>#<p id="zz">zz</p></body>#' index.php; echo "base@0000%why@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; bash scripts/change-scope | grep -q 'NG .*宣言が古い'	scripts/change-scope	    if base != sha: bad(	    if False: bad(	-
 hm-scope-broad	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's#</body>#<p id="zz">zz</p></body>#' index.php; echo "base@$(git rev-parse HEAD)%why@zz%page@-@.text*@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; bash scripts/change-scope | grep -q 'NG .*広すぎる'	scripts/change-scope	if s]) < 2:	if s]) < 1:	-
+hm-scope-midname	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's#</body>#<p id="zz">zz</p></body>#' index.php; echo "base@$(git rev-parse HEAD)%why@zz%page@-@.text.z*@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; bash scripts/change-scope | grep -q 'NG .*名前の途中にある'	scripts/change-scope	or field[len(stem)] in '.[')	or True)	-
 hm-scope-failed	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/^function runPlanner(/function zzPlanner(/' planner.js; echo "base@$(git rev-parse HEAD)%why@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; bash scripts/change-scope | grep -q 'NG .*が不合格か、最後まで走らなかった'	scripts/change-scope	if failed: bad(	if False and failed: bad(	-
 hm-scope-calc	H24	git -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base; sed -i 's/private function openOf(string $k): array { /&return []; /' genetics.php; echo "base@$(git rev-parse HEAD)%why@zz" | tr '@%' '\t\n' > .claude/change-scope.tsv; BEFORE_AFTER_SLOWER=zz bash scripts/change-scope | grep -q 'NG .*宣言に無い欄が変わった: .calc phases'	scripts/change-scope	if 'genetics.php' in changed else []	if False else []	-
 hm-plan-loop-bird	C18	bash scripts/php-test --first	genetics.php	if ($this->pairs->inLoop((string)$id)) continue;	if (false) continue;	輪のある個体を、計画が名指す

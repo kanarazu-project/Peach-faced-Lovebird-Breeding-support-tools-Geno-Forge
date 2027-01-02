@@ -9,8 +9,10 @@
 # 条文（節の中の、空でない1行。表の区切りの行は除く）の指紋も節の行に持ち、変わった節では、足した・変えた条文を1つずつ名指しする（git の差分に頼らない）。
 #   check: の節の中にも、どの検査も確かめていない条文がありうる。見つけた条文は、条文の行に書く:
 #     ファイル<TAB>節の見出し<TAB>judgment:<理由><TAB>=<条文の指紋>     … どの検査も確かめていない
-#     ファイル<TAB>節の見出し<TAB>partial:<どの検査がどこまで見るか。確かめていない: …><TAB>=<条文の指紋>     … 検査が確かめるのは一部だけ
+#     ファイル<TAB>節の見出し<TAB>partial:<検査>。<どこまで見るか。確かめていない: …><TAB>=<条文の指紋>     … 検査が確かめるのは一部だけ（検査は scripts/ の名前・規則表の規則の id・入口の名前。実在を照合する）
 #   条文の行の指紋が、その節のいまの条文に無ければ NG（条文を変えた・消したら、見直す）。レビューだけが見る条文の数を毎回表示する。
+#   条文の行が「台本:行「引用」」の形で引く行には、引用の文があること（台本を1行直すたびに、番号は古くなる）。「…」は間を略した印、「:8-9」は行の範囲。
+#   見るのは scripts/・.githooks/・.claude/hooks/ の台本の、引用つきの行番号だけ（引用の無い番号と、表・文書の行は見ない）。
 #   起点は実在する節: 台帳に無い節・節の無い台帳の行・指紋の食い違いは NG・終了コード 1。
 #   指紋は止めるための仕掛け。書き直す前に、足した文の守り方（検査を足すか、判断に任せるか）を決めよ。
 #   見直したら  bash scripts/rule-ledger --accept  で、食い違った節の指紋だけを書き直す（守り方の欄は自分で直す）。
@@ -50,6 +52,7 @@ if not real:
     print('NG   rule-ledger: 節を1つも読めない（照合が空振りしている）'); sys.exit(1)
 
 rules = set(subprocess.run(['bash', 'scripts/rule-lint', '--ids'], capture_output=True, text=True).stdout.split())
+doors = set(subprocess.run(['bash', 'scripts/ssot-doors', '--ids'], capture_output=True, text=True).stdout.split())
 ng, rows, lines, lone = [], {}, [], {}   # lone: 条文の行 (ファイル, 節) → [(行, 守り方, 条文の指紋)]
 if os.path.isfile(table): lines = open(table, encoding='utf-8').read().split('\n')
 for i, line in enumerate(lines, 1):
@@ -57,6 +60,9 @@ for i, line in enumerate(lines, 1):
     f = line.split('\t')
     if len(f) == 4 and f[3].startswith('='):   # 条文の行
         if not re.match(r'^(judgment|partial):.+$', f[2]): ng.append(f'NG   {table} {i} 行目: 条文の行の守り方は judgment:<理由> か partial:<検査と、確かめていない部分> で書く（{f[2]}）。直し方: 検査が丸ごと確かめる条文なら、この行は要らない（節の守り方が受け持つ）')
+        name = f[2].split(':', 1)[-1].split('。')[0].strip()
+        if f[2].startswith('partial:') and not (os.path.isfile(os.path.join('scripts', name)) or name in rules or name in doors):
+            ng.append(f'NG   {table} {i} 行目: 条文の行が名指しした検査「{name[:40]}」が scripts/ にも規則表にも入口の表にも無い。直し方: 「partial:<検査の名前>。<どこまで見るか>」の形で、いまある検査を名指しする。検査が消えたなら、judgment:<理由> に直す')
         if any(fp == f[3][1:] for _, _, fp in lone.get((f[0], f[1]), [])): ng.append(f'NG   {table} {i} 行目: {f[0]}「{f[1]}」の条文 {f[3][1:]} の行が重複している')
         lone.setdefault((f[0], f[1]), []).append((i, f[2], f[3][1:])); continue
     if len(f) != 5:
@@ -105,6 +111,21 @@ for key, items in lone.items():
         if key not in rows: ng.append(f'NG   {table} {i} 行目: 条文の行の節 {key[0]}「{key[1]}」の行が無い')
         elif fp not in now: ng.append(f'NG   {table} {i} 行目: {key[0]}「{key[1]}」に、指紋 {fp} の条文が無い（条文を変えた・消した）。直し方: いまの条文を読み直し、まだ検査が無ければ指紋を書き直す。検査ができた・条文が消えたなら、この行を消す')
         elif not rows[key][1].startswith('check:'): ng.append(f'NG   {table} {i} 行目: {key[0]}「{key[1]}」は、節ごと {rows[key][1].split(":")[0]} と宣言している。条文の行は要らない')
+# 条文の行が引く「台本:行「引用」」: その行に、引用の文がある
+def cited(text):
+    """[(台本, 始めの行, 終わりの行, 引用)]。台本を省いた「:行「引用」」は、直前に名指した台本"""
+    out, last = [], None
+    for m in re.finditer(r'([\w./-]*[\w-])?:(\d+)(?:-(\d+))?(?:「([^」]*)」)?', text):
+        if m[1]: last = next((p for p in (m[1], 'scripts/' + m[1]) if p.startswith(('scripts/', '.githooks/', '.claude/hooks/')) and os.path.isfile(p)), None)
+        if last and m[4]: out.append((last, int(m[2]), int(m[3] or m[2]), m[4]))
+    return out
+for items in lone.values():
+    for i, guard, _ in items:
+        for path, a, z, quote in cited(guard):
+            src = open(path, encoding='utf-8').read().split('\n'); parts = [p.strip() for p in quote.split('…') if p.strip()]; has = lambda text: all(p in text for p in parts)
+            if not has('\n'.join(src[a - 1:z])):
+                now = [str(k) for k, l in enumerate(src, 1) if has(l)]
+                ng.append(f'NG   {table} {i} 行目: {path}:{a} に、引用した文「{quote[:60]}」が無い（' + (f'いまは {"・".join(now[:3])} 行目にある' if now else 'その台本のどの行にも無い') + '）。直し方: 行番号を、いまの行に直す。文が変わったなら、引用をいまの文に直し、その検査がまだその条文を確かめているかを読み直す')
 if ng:
     print('\n'.join(ng)); print(f'NG   rule-ledger: {sum(1 for x in ng if x.startswith("NG"))} 件 / 節 {len(real)} 個'); sys.exit(1)
 judged = [k for k in real if rows[k][1].startswith('judgment:')]

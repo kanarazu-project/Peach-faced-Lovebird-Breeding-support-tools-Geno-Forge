@@ -1779,7 +1779,11 @@ for t, c in req.items():
             check('16. 登録の組の近交係数が、Wright の定義どおり', abs(e['f'] - F) < EPS, f'{tag} {m}×{f}: 本番 {e["f"]} / 参照 {F}')
             level = pair_level[(m, f)] = max(f_level(F), 'moderate' if dd(m) and dd(f) else 'safe', key=REF_LEVELS.index)
             check('16. 登録の組の注意の段が、近交係数とダーク2因子どうしから決まる段と同じ', e['risk'] == level and e['canBreed'] == (level != 'critical'), f'{tag} {m}×{f}: 本番 {e["risk"]} / 参照 {level}')
-    ok = lambda m, f: pairs[f'{m} {f}']['canBreed'] and pairs[f'{m} {f}']['stop'] is None
+    # 計画で認める組: 近交係数が 12.5% に届かない（README の表。本番の stop は読まずに決め、ここで突き合わせる。この群れに、輪・同じ個体の組は無い）
+    ok = lambda m, f: f_level(phi(m, f)) in ('safe', 'moderate')
+    for (m, f) in pair_level:
+        e = pairs[f'{m} {f}']
+        check('16. 登録の組を計画で認めるかが、近交係数の段（12.5% 以上は出さない）から決まる答えと同じ', (e['canBreed'] and e['stop'] is None) == ok(m, f), f'{tag} {m}×{f}: 本番 canBreed {e["canBreed"]}・stop {e["stop"]} / 参照 {ok(m, f)}（F={phi(m, f)}）')
     now = {(m, f): chance(m, f) for m in males for f in females}
     # --- 1世代で出るか ---
     any_now = any(p > EPS for p in now.values())

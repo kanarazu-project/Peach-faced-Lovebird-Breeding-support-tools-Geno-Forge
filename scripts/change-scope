@@ -9,7 +9,7 @@
 #   why<TAB>この変更の原因と狙い（1文）
 #   calc<TAB>問いの種類<TAB>欄<TAB>理由     … before-after が「[種類] 欄」と出す欄（答えを変えない変更なら、1行も書かない）
 #   page<TAB>-<TAB>欄<TAB>理由              … page-before-after が出す欄
-#   欄は、出力のとおりに書く。終わりの * だけが「ここから先は全部」。* の前には、名前を2つ以上書く（answer.pairs* は可、answer* は不可）。
+#   欄は、出力のとおりに書く。終わりの * だけが「ここから先は全部」。* の前には、名前を2つ以上、どれも終わりまで書く（answer.pairs* は可、answer* と answer.pa* は不可）。
 # 使い方: bash scripts/change-scope   （pre-commit が、ステージした中身で走らせる。手元では、コミットの前に同じものを走らせる）
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
@@ -57,15 +57,18 @@ with tempfile.TemporaryDirectory() as d:
         if out.returncode or not os.path.isfile(f'{d}/{tool}'): failed.append(cmd[1]); continue
         moved += [json.loads(l) for l in open(f'{d}/{tool}', encoding='utf-8') if l.strip()]
 if failed: bad(f'{"・".join(failed)} が不合格か、最後まで走らなかった', '上の NG を直す。変わった欄を比べられないままでは、通さない'); end()
+# * は、名前の切れ目でだけ「ここから先」と読む（名前の頭だけを書いた宣言が、その頭で始まる欄の全部に当たらないように。.text.b* は body も birdList も通してしまう）
+under = lambda field, stem: field.startswith(stem) and (field == stem or stem[-1] in '.[]' or field[len(stem)] in '.[')
 for m in moved:
-    hit = [r for r in rows if r[1] == m['tool'] and r[2] == m['kind'] and (m['field'].startswith(r[3][:-1]) if r[3].endswith('*') else m['field'] == r[3])]
+    hit = [r for r in rows if r[1] == m['tool'] and r[2] == m['kind'] and (under(m['field'], r[3][:-1]) if r[3].endswith('*') else m['field'] == r[3])]
     for r in hit: r[4] += 1
     if not hit:
         line = f'{m["tool"]}\t{m["kind"]}\t{m["field"]}\t理由'.replace('\t', '<TAB>')
         bad(f'宣言に無い欄が変わった: [{m["tool"]} {m["kind"]}] {m["field"]}（{m["n"]} 件。{m["example"][:200]}）',
             f'狙いの外なら、この変更が作った誤りなので、変更を見直す。狙いどおりなら、なぜ変わるかを確かめてから {TABLE} に「{line}」を足す')
 for n, tool, kind, field, used in rows:
-    if not used: bad(f'{TABLE}:{n} の欄 [{tool} {kind}] {field} は、変わらなかった', 'その行を消す。変わるはずだったなら、直しが効いているかを回帰試験で確かめる')
+    cut = [m['field'] for m in moved if field.endswith('*') and m['tool'] == tool and m['kind'] == kind and m['field'].startswith(field[:-1])]
+    if not used: bad(f'{TABLE}:{n} の欄 [{tool} {kind}] {field} は、' + (f'* が名前の途中にあるので、{cut[0]} に当たらない' if cut else '変わらなかった'), f'* の前の名前を終わりまで書く（{cut[0]} のように。* は、. か [ の前にだけ置く）' if cut else 'その行を消す。変わるはずだったなら、直しが効いているかを回帰試験で確かめる')
 if ng: end()
 print(f'OK   change-scope: {len(changed)} 個の製品のファイルの変更で、変わった欄 {len(moved)} 個は、宣言 {len(rows)} 行のとおり')
 PY

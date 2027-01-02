@@ -57,6 +57,7 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
     if len(f) != (6 if f[1:2] == ['call-has'] else 5) or len(f[-1].strip()) < 10:
         ng.append(f'NG   規則表 {i} 行目: [{f[0]}] 列の数が違うか、直し方が無い（id<TAB>kind<TAB>glob<TAB>arg1[<TAB>arg2]<TAB>直し方）。直し方: 最後の列に、違反を見た人がそのまま直せる文（何を消し、何を呼ぶか）を書く'); continue
     rid, kind, pat, a1, fix = f[0], f[1], f[2], f[3], '。直し方: ' + f[-1]; a2 = f[4] if len(f) > 5 else ''
+    shared.limit('rule-lint', table, rid, ng)   # 見分け方が終わらないとき、黙って走り続けない: 規則ごとに時間を区切り、越えたら、その規則を名指しして止まる
     if kind not in ('call-has', 'forbid', 'require', 'only'):
         ng.append(f'NG   規則表 {i} 行目: kind が call-has / forbid / require / only のどれでもない（{kind}）'); continue
     if kind == 'call-has' and not a2:
@@ -97,6 +98,7 @@ for i, raw in enumerate(open(table, encoding='utf-8'), 1):
             if not rx.search(s):
                 ng.append(f'NG   {p}: [{rid}] 必須パターン /{a1}/ が無い{fix}')
 
+shared.limit()
 # 文書だけの変更で省く検査（.claude/doc-free.tsv）は、表に書いた文書のほかに、文書も規則の表も読まない
 docs, free = shared.scope_table(); named = re.compile(r'[\w./*-]*[\w*-]\.(?:md|tsv)\b')
 is_doc = lambda name: any(fnmatch.fnmatch(name, p) or os.path.basename(name) == os.path.basename(p) for p in docs) or name.endswith('.md')

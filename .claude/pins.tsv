@@ -8,8 +8,8 @@ rule-lint.rules	168	規則表の規則の本数
 rule-lint.lint-allow	0	規則表の例外の印（lint-allow）で通した箇所
 ssot-literal-check.fences	3	個体の記録の囲み（ssot-data）の数。増やすと、検査が見ない記録の写しが増える
 ssot-literal-check.allowed	0	遺伝子型リテラルの例外の印で通した箇所
-ref-check.total.full	1089259	独立検算の照合の件数（全量）
-ref-check.total.quick	313824	独立検算の照合の件数（--quick）
+ref-check.total.full	1091419	独立検算の照合の件数（全量）
+ref-check.total.quick	314627	独立検算の照合の件数（--quick）
 ref-check.too-careful.full	violet=16	見た目からの推定で、本番が「決められない」とし参照では1つに決まる座位（許している例外）の件数（全量）
 ref-check.too-careful.quick	violet=8	同（--quick）
 auto-mutation.candidates	2211	機械的に作れる誤りの総数（誤りの型を減らすと減る）

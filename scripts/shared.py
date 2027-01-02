@@ -1,4 +1,4 @@
-"""検査が共用する道具（Python）。注釈の外し方・ファイルの写し・製品の PHP の決め方・件数の固定・組の分け方・終了コードの読み方は、ここにだけ書く。
+"""検査が共用する道具（Python）。注釈の外し方・ファイルの写し・製品の PHP の決め方・件数の固定・組の分け方・終了コードの読み方・見分け方にかけてよい時間は、ここにだけ書く。
 読み込み方: sys.path.insert(0, 'scripts'); import shared   （検査はどれも、リポジトリの直下で動かす）
 使い方（ほかの言語の検査から）: python3 scripts/shared.py code <ファイル>…   注釈を外した中身を続けて出す／dictionaries   辞書のファイルの名前／lines   製品と試験の行数の合計
 """
@@ -149,6 +149,13 @@ def shard(name, text, items):
     mine = [x for i, x in enumerate(items) if i % n == k - 1]
     if not mine: print(f'NG   {name}: 組 {k}/{n} に誤りが1つも無い（組の数が誤りの数より多い）'); sys.exit(1)
     return mine, f'（組 {k}/{n}）'
+LIMIT = 20   # 規則表の見分け方（正規表現）1つにかけてよい秒数（ふだんは、どれも 1 秒あまりで終わる）
+def limit(check=None, table=None, name=None, said=()):
+    """見分け方が終わらない（繰り返しの中の選択肢が、同じ文字を2通りに読める）とき、黙って走り続けない: 呼んでから LIMIT 秒たつと、検査 check の表 table の行 name を名指しして止まる。
+    行ごとに呼び直し、表を読み終えたら引数なしで呼んで解く。said: それまでに見つけた NG の一覧（先に出す）"""
+    def slow(*_):
+        print('\n'.join([*said[:40], f'NG   {check}: {table}: [{name}] の見分け方が、{LIMIT} 秒たっても終わらない。直し方: 繰り返しの中の選択肢どうしが、同じ文字を2通りに読めないようにする（(a|a*)* の形を無くす。かっこの中身は、かっこを含まない形で書く）'])); sys.exit(1)
+    signal.signal(signal.SIGALRM, slow); signal.alarm(LIMIT if check else 0)
 def scope_table():
     """.claude/doc-free.tsv: (文書と規則のファイルの形の一覧, [検査, 読んでよい文書, skip か run])"""
     rows = [l.rstrip('\n').split('\t') for l in open('.claude/doc-free.tsv', encoding='utf-8') if l.strip() and not l.startswith('#')]
