@@ -1244,8 +1244,8 @@ const BirdDB = {
         const parted = [];   // まとめられず、別の1羽のまま残した、名前の分からない祖先
         const idOf = v => { const text = v && typeof v === 'object' ? v.id || v.name || v.code : v; return text && (ix.get(text) || !this.isUnknownName(text)) ? text : null; };   // 「不明」は空欄と同じ（その番号の個体が居れば、番号）
         // 書いた値 v が、記録 id のことか: その番号か、手で書いた祖先の名前（「名前 (コード)」）そのままの文字。番号は、書いた文字ではないので、出ていた値と同じかは、これで比べる
-        const moved = new Map(), read = (v, sex) => { const text = idOf(v); return (text && !ix.get(text) && moved.get(JSON.stringify([sex, text]))) || text; };   // moved: いま名前を直した祖先の、[性別, 前の名前] → 番号（同じ画面の、同じ性別のほかの欄に書いてある前の名前は、同じ1羽）
-        const is = (v, id) => { const b = id && ix.get(id), text = read(v, b?.sex); return text === (id || null) || (!!text && !!b && !!b.written && !ix.get(text) && (text === b.name || text === birdTag(b))); };
+        const former = new Map(), read = v => idOf(v);   // former: いま名前を直した祖先の、番号 → 前の名前（その祖先が出ていた欄に残っている前の名前は、直していない値。ほかの欄に新しく書いた同じ文字は、その鳥と決めない）
+        const is = (v, id) => { const b = id && ix.get(id), text = read(v); return text === (id || null) || (!!text && !!b && !!b.written && !ix.get(text) && (text === b.name || text === birdTag(b) || !!former.get(id)?.includes(text))); };
         const blankId = (i, k, kind = '') => { const at = JSON.stringify([i, k, kind]); if (!blanks.has(at)) blanks.set(at, this._kinId()); return blanks.get(at); };   // kind: その位置に新しく書いた、名前のある祖先の番号は別に持つ
         // 文字だけで書いた祖先: 答え（picks）が、もうある記録の番号なら、その記録（性別の合うもの）。「+印」なら、同じ印の欄と同じ、新しい1羽。答えが無ければ、新しい1羽（どの書き手でも、文字から同じ鳥と決めない）
         const lone = said => !this._said(ix, said).id, token = pick => typeof pick === 'string' && pick.startsWith(this.PICK_NEW) && pick.length > 1;
@@ -1278,7 +1278,7 @@ const BirdDB = {
                 const typed = this._said(ix, said).name;
                 if (seen && real.written && !apart && lone(said) && typed && !picked(i, k) && was === real.id && fields.every(x => shown[x] !== real.id || is(line[x], real.id) || nameKey(idOf(line[x])) === nameKey(typed))) {
                     renamed.push({ field: k, was: birdTag(real), name: typed, id: real.id, places: fields.filter(x => shown[x] === real.id && is(line[x], real.id)) });
-                    this._formerly(ix, real); [real.name, birdTag(real)].forEach(t => moved.set(JSON.stringify([real.sex, t]), real.id));
+                    this._formerly(ix, real); former.set(real.id, [real.name, birdTag(real)]);
                     Object.assign(real, { name: typed, code: '' }); ix.relearn();   // 番号は同じ: 子孫とのつながりも、家系図に置いた欄も、そのまま付いてくる
                     at[i][k] = real;
                     return;

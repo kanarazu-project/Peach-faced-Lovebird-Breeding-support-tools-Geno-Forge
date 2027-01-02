@@ -1106,10 +1106,16 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     // 家系図に手で書いた欄が、どの記録かは、番号（id）だけで決まる: 同じ文字でも、番号の無い欄は、どの記録でもない。同じ鳥かを聞く相手（handNamesakes）は、同じ性別の、同じ名前の手書きの祖先。同じ鳥と答えて番号を持った欄は、あとで登録側の名前を直しても、同じ記録を指す
     const asks = B.handNamesakes('sire', { name: 'Papa', code: '' }), drawn = { name: 'Papa', code: '', sex: 'male', id: asks[0]?.id }, fresh = [B.handId(), B.handId()]; B.updateBird(kid.id, { pedigree: { sire: 'Pops' }, shown: B.getBird(kid.id).pedigree });
     check(asks.length === 1 && asks[0].id === pa && asks[0].tag === 'Papa' && asks[0].birds.map(b => b.id).join() === kid.id && !B.handNamesakes('sire', { name: 'Nobody', code: '' }).length && !B.handNamesakes('dam', { name: 'Papa', code: '' }).length && at(drawn) === 'Pops' && at({ name: 'Pops', code: '', sex: 'male' }) === undefined && fresh[0] !== fresh[1] && !B.recordOf(fresh[0]), `家系図に手で書いた欄を、文字からどの記録かに決める・同じ鳥かを聞く相手が違う・番号の欄が記録を指さない: ${JSON.stringify([asks, at(drawn), at({ name: 'Pops', code: '', sex: 'male' })])}`);
-    // 同じ保存で名前を直した祖先の、前の名前をほかの欄にも書いた: 同じ性別の欄は、直した1羽。性別の違う欄は、その文字の別の鳥（直した先の名前の鳥にしない）
+    // 同じ保存で名前を直した祖先の、前の名前をほかの欄に新しく書いた: 文字から同じ鳥と決めないので、その文字の、新しい別の鳥（直した祖先にも、直した先の名前の鳥にもしない。欄の順番でも変わらない）
     const hen = add('H', 'female', { pedigree: { sire: 'Cc' } }); B.updateBird(hen.id, { pedigree: { sire: 'X1', dam_dam_sire: 'Cc', dam_dam_dam: 'Cc' }, shown: B.getBird(hen.id).pedigree });
     const wrote = B.getBird(hen.id).pedigree, called = k => (x => x && `${x.name} ${x.sex}`)(B.recordOf(wrote[k]));
-    check(called('sire') === 'X1 male' && wrote.dam_dam_sire === wrote.sire && called('dam_dam_dam') === 'Cc female', `名前を直した祖先の前の名前を、ほかの欄に書いた: ${JSON.stringify(['sire', 'dam_dam_sire', 'dam_dam_dam'].map(called))}`);
+    check(called('sire') === 'X1 male' && wrote.dam_dam_sire !== wrote.sire && called('dam_dam_sire') === 'Cc male' && called('dam_dam_dam') === 'Cc female', `名前を直した祖先の前の名前を、ほかの欄に書いた: ${JSON.stringify(['sire', 'dam_dam_sire', 'dam_dam_dam'].map(called))}`);
+    // 欄の順番を逆に（遠い欄の祖先を直し、近い欄に前の名前を書く）しても、同じ: 別の鳥
+    const cock = add('J', 'male', { pedigree: { dam_sire: 'Dd' } }); B.updateBird(cock.id, { pedigree: { sire_sire: 'Dd', dam_sire: 'X2' }, shown: B.getBird(cock.id).pedigree });
+    const back = B.getBird(cock.id).pedigree, said = k => B.recordOf(back[k])?.name; check(said('dam_sire') === 'X2' && said('sire_sire') === 'Dd' && back.sire_sire !== back.dam_sire, `名前を直した祖先の前の名前を、先に読む欄に書いた: ${JSON.stringify(['sire_sire', 'dam_sire'].map(said))}`);
+    // 同じ祖先が出ていた2つの欄の片方だけを直した: もう片方に残っている前の名前は、直していない値（同じ1羽のまま、名前が直る）
+    const two = add('T', 'male', { pedigree: { sire_sire: 'Ee', dam_sire: 'Ee' }, picks: { sire_sire: B.PICK_NEW + 'e', dam_sire: B.PICK_NEW + 'e' } }), seen = B.getBird(two.id).pedigree; B.updateBird(two.id, { pedigree: { sire_sire: 'E2', dam_sire: 'Ee' }, shown: seen });
+    const kept = B.getBird(two.id).pedigree; check(seen.sire_sire === seen.dam_sire && kept.sire_sire === seen.sire_sire && kept.dam_sire === seen.sire_sire && B.recordOf(kept.dam_sire)?.name === 'E2', `同じ祖先の出ていた欄の片方だけを直すと、もう片方が別の鳥になる: ${JSON.stringify([seen, kept, B.recordOf(kept.dam_sire)?.name])}`);
   }
   // 文字だけで書いた祖先は、答え（picks）が無ければ、同じ名前の祖先が居ても、新しい1羽（文字から、同じ鳥と決めない）。答えが番号なら、その記録。同じ印の欄どうしは、同じ1羽。聞く相手は、tryPedigree の ask
   { const B = opened(), add = (name, more) => B.addBird({ name, sex: 'male', observed: { baseColor: 'green' }, genotype: {}, ...more }), hands = () => B.leftBirds().filter(k => k.written).map(k => k.name).sort().join(), at = (b, k) => B.getBird(b.id).pedigree[k];
