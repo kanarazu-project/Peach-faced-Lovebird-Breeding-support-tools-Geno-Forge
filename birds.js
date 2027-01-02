@@ -1252,7 +1252,7 @@ const BirdDB = {
         const lone = said => !this._said(ix, said).id, token = pick => typeof pick === 'string' && pick.startsWith(this.PICK_NEW) && pick.length > 1;
         const picked = (i, k) => { const pick = says[i].picks?.[k], hit = pick && !token(pick) ? ix.get(pick) : null; return hit && !hit.blank && this._fits(hit, GenoData.sexAt(k)) ? hit : null; };
         const chosen = (i, k, said) => {
-            const hit = picked(i, k), pick = says[i].picks?.[k], sex = GenoData.sexAt(k), { name, code } = this._said(ix, said);
+            const hit = picked(i, k), pick = says[i].picks?.[k], sex = GenoData.sexAt(k), read = this._said(ix, said), form = !hit && !read.code && this._namesakes(ix, sex, read).find(x => x.code && nameKey(birdTag(x)) === nameKey(read.name)), { name, code } = form || read;   // form: 「名前 (コード)」の形の文字が、もうある祖先の呼び方そのまま。別の鳥でも、名前とコードは同じ分け方で持つ（あとで名前だけ・コードだけを書いたときに、聞く相手から漏れない）
             if (hit) { if (hit.written && !hit.code && code && nameKey(hit.name) === nameKey(name)) { hit.code = code; ix.relearn(); } return hit; }   // 同じ鳥と答えた祖先の、コードが分かった
             const id = token(pick) ? blankId('', pick, 'named') : blankId(i, k, 'named'), made = ix.get(id) || ix.add({ id, name, code, sex, written: true }), rank = x => JSON.stringify([!x.code, x.name, x.code]);
             if (rank({ name, code }) < rank(made)) { Object.assign(made, { name, code }); ix.relearn(); }   // 同じ1羽にした文字の、記録に残る書き方は、読む順番で変わらない（コードを分けて書いたもの、文字の順で先のもの）

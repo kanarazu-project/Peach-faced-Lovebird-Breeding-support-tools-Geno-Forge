@@ -1190,6 +1190,9 @@ const wildHen = { sex: 'female', genotype: { parblue: Facts.wildGenotype('parblu
     const rows = await pull({ kin: [hand('S'), hand('T')], birds: [rec('A', 'male', { sire: 'kin_1' })] }); check(rows.up('A', 'sire')?.name === 'S' && rows.r.repeated.join() === 'T', `同じ番号の kin の行が2つ: ${JSON.stringify([rows.up('A', 'sire')?.name, rows.r.repeated])}`);
     const spelt = []; for (const pair of [['p', 'P'], ['P (R2)', { name: 'P', code: 'R2' }]]) for (const order of [pair, [...pair].reverse()]) { const got = await pull({ birds: order.map((sire, n) => rec('N' + n, 'male', { sire })) }, { file: true }); spelt.push([0, 1].map(n => (x => [x?.id === got.up('N0', 'sire')?.id, x?.name, x?.code].join('/'))(got.up('N' + n, 'sire'))).join()); }
     check(spelt.join(' ') === 'true/P/,true/P/ true/P/,true/P/ true/P/R2,true/P/R2 true/P/R2,true/P/R2', `同じ1羽にした文字の、記録に残る書き方が、並びで変わる: ${JSON.stringify(spelt)}`);
+    // 「名前 (コード)」の形で書いて、もうある祖先とは別の鳥と答えた: 新しい1羽も、名前とコードを同じ分け方で持つ（名前だけを書いたとき、2羽とも聞く相手）
+    const E = opened(); await E.importJSON(JSON.stringify({ birds: [rec('A', 'male', { sire: { name: 'Taro', code: 'R1' } })] })); const apart = E.addBird(rec('B', 'male', { pedigree: { sire: 'Taro (R1)' }, picks: { sire: E.PICK_APART } })), twin = E.recordOf(E.getBird(apart.id).pedigree.sire);
+    check(twin?.name === 'Taro' && twin.code === 'R1' && twin.id !== E.getAllBirds().find(b => b.name === 'A').pedigree.sire && E.handNamesakes('sire', { name: 'Taro', code: '' }).length === 2, `「名前 (コード)」で書いた別の鳥が、聞く相手から漏れる: ${JSON.stringify([twin?.name, twin?.code, E.handNamesakes('sire', { name: 'Taro', code: '' }).length])}`);
     const reread = await C.importJSON(kept); check(C.recordOf(p)?.code === 'R2' && C.getBird(z.id).pedigree.sire === p && reread.changed === 0, `コードを覚えただけの手書きの祖先を、控えと違う鳥にする: ${JSON.stringify([C.recordOf(p)?.code, C.getBird(z.id).pedigree.sire === p, reread.changed])}`);
   }
   {
