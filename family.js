@@ -468,7 +468,8 @@ const FamilyMap = {
     /** 同じ1羽として数える欄どうしで、書いてある値（羽色・座位・父母）が食い違うもの [[位置, 位置], …]。登録から入れた個体の値は、登録と、図の中で直した欄が決める */
     _doubled() {
         if (this.readOnly) return [];
-        const placed = this._placedBirds({}, true).filter(b => !String(b.id).startsWith(BirdDB.PLACE)), numbers = BirdDB.numbering(), number = Object.fromEntries(placed.map(b => [b.place, numbers.ancestor(b.id, b.place)]));
+        // 名前の無い欄（番号が無い）は、位置ごとに別の鳥: 同じ1羽の2か所としては比べない。父母の欄としては「名前の無い鳥」の印で比べる（同じ1羽の片方の親が名前のある鳥で、もう片方が名前の無い鳥なら、食い違い。名前の無い鳥どうしは、比べない）
+        const all = this._placedBirds({}, true), nameless = b => String(b.id).startsWith(BirdDB.PLACE), placed = all.filter(b => !nameless(b)), numbers = BirdDB.numbering(), number = Object.fromEntries(all.map(b => [b.place, nameless(b) ? BirdDB.PLACE : numbers.ancestor(b.id, b.place)]));
         // 登録の個体の値は登録が決める。図の中で直した欄だけを比べる。空いた欄を埋めた1羽（_placedBirds の between）は、父母だけを比べる
         const values = p => { const b = this.data[p], sent = b && BirdDB.sent(b), says = field => b && (!b.dbId || b.editedHere?.includes(field)), told = Object.fromEntries(says('genotype') ? BirdDB.knownLoci(sent) : []); return [says('observed') ? sent.observed.baseColor : '', ...GenoData.loci().map(l => told[l]), ...GenoData.parents().map(side => number[GenoData.upPlace(p, side)])]; };
         return placed.flatMap(({ place: p }, i) => placed.slice(i + 1).filter(({ place: q }) => number[p] === number[q] && values(p).some((v, j) => v && values(q)[j] && v !== values(q)[j])).map(({ place: q }) => [p, q]));
@@ -652,7 +653,7 @@ const FamilyMap = {
     async _checkParentInbreeding() {
         const sire = this.data.sire, dam = this.data.dam;
         const current = newest('pair'), mode = this.familyMode;
-        if (!sire || !dam || this._doubled().length) return retryLater('pair');   // 同じ1羽の値が食い違う間は、どちらかに決めて「安全」と言わない（_showStale が知らせる）。前に聞いた答えも、やり直しも、もう出さない
+        if (!sire || !dam || this._doubled().length) { sayOnce(document.getElementById('inbreedingWarning'), ''); return retryLater('pair'); }   // 同じ1羽の値が食い違う間は、どちらかに決めて「安全」と言わない（_showStale が知らせる）。前に聞いた答えも、やり直しも、もう出さない
         let pair = null, failure = null;
         try { pair = await this.askPair(); } catch (e) { failure = e; }
         // 待つ間に父母かモードが替わったら、前の組の答えは出さない（描き直しのたびに聞き直している）

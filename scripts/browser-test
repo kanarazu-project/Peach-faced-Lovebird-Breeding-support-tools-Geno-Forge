@@ -651,6 +651,10 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       await put({ sire: bird('父', 'male', 'green'), dam: bird('母', 'female', 'green'), sire_sire: bird('ゼン', 'male', 'green') }); await p.waitForTimeout(300);
       await put({ dam_sire: bird('ゼン', 'male', 'aqua') }); hold.on = false; hold.held.splice(0).forEach(go => go()); await p.waitForTimeout(1500);
       must(await said() === '', '同じ1羽の値が食い違い「評価は出しません」と言う間に、前の図の評価が届いて出る: ' + await said()); await p.unroute('**/infer.php');
+      // R19-9-6: 評価の出ている図が、描き直さないまま食い違いになったとき（登録の変更の知らせ）も、前の評価を残さない
+      await p.evaluate(() => FamilyMap.clearAllData()); await put({ sire: bird('父', 'male', 'green'), dam: bird('母', 'female', 'green'), sire_sire: bird('ゼン', 'male', 'green') }); await p.waitForTimeout(1500); const shown = await said();
+      await p.evaluate(async () => { FamilyMap.data.dam_sire = handBox('dam_sire', { name: 'ゼン', sex: 'male', observed: { baseColor: 'aqua', darkness: 'none' }, genotype: {} }); await inner(FamilyMap, '_checkParentInbreeding')(); });
+      must(shown !== '' && await said() === '', `食い違いになった図に、前の評価が残る: 前「${shown}」・いま「${await said()}」`);
       // つながらない → つながったが断られた: 箱の理由も替わる（印の有無だけを見ると、前の理由のまま）
       await p.evaluate(() => FamilyMap.clearAllData()); await p.route('**/infer.php', r => r.abort()); await put({ sire: bird('父', 'male', 'green'), dam: bird('母', 'female', 'green'), sire_sire: null, dam_sire: null });
       await p.waitForSelector('#inbreedingWarning [data-failure]'); const first = await said(); await p.unroute('**/infer.php');
@@ -2003,6 +2007,10 @@ const base = process.env.BASE, ng = [], LANGS = process.env.LANGUAGES.split(',')
       // 同じ1羽の値が2か所で食い違う: 左右を入れ替えても同じ F で、食い違いを言い、評価は出さない
       const G = { name: 'Xa', genotype: { dark: 'dd' }, observed: { baseColor: 'green' } }, L = { name: 'Xa', genotype: { dark: 'Dd' }, observed: { baseColor: 'darkgreen' } }, both = (a, b) => ({ sire: '父', dam: '母', sire_sire: a, dam_sire: b }), one = await ask({ ...both(G, L), sire_sire_sire: 'Y', dam_sire_sire: 'Z', sire_dam: 'M', sire_dam_sire: 'Y' }), two = await ask({ ...both(L, G), sire_sire_sire: 'Z', dam_sire_sire: 'Y', dam_dam: 'M', dam_dam_sire: 'Y' });
       must(one.f === two.f, `同じ1羽の食い違いで、左右を入れ替えると F が変わる: ${one.f}・${two.f}`); must(one.twice && two.twice, '同じ1羽の値が2か所で違うことを言わない'); must(!(await ask(both(G, G))).twice, '同じ中身の1羽を、食い違うと言う');
+      // R19-9-2: 同じ1羽の2か所で、片方の母が名前のある鳥、もう片方が名前の無い欄（羽色だけ）: 食い違いを言う（黙って片方を採らない）。名前の無い欄どうし・片方が空欄なら、言わない
+      { const gg = await add('ジー', 'male', { sire: { id: kai } }), nameless = { observed: { baseColor: 'green' } }, twoG = more => ask({ sire: '父', dam: '母', sire_sire: gg, dam_sire: gg, ...more });
+        must((await twoG({ sire_sire_dam: 'エム', dam_sire_dam: nameless })).twice && (await twoG({ sire_sire_dam: nameless, dam_sire_dam: 'エム' })).twice, '同じ1羽の片方の母が名前のある鳥、もう片方が名前の無い欄でも、食い違いを言わない');
+        must(!(await twoG({ sire_sire_dam: nameless, dam_sire_dam: nameless })).twice && !(await twoG({ sire_sire_dam: 'エム' })).twice, '名前の無い欄どうし・片方が空欄を、食い違うと言う'); }
       // 登録の同じ1羽を、2か所で別々に直した図も、空いた欄にいる同じ1羽の父が2通りの図も、同じに言い、推論もしない。片方だけ直したとき・同じに直したときは言わない
       const twoLooks = (x, y) => p.evaluate(async ([id, x, y]) => { FamilyMap.data = BirdDB.familyOf(); for (const [k, colour] of [['sire_sire', x], ['dam_sire', y]]) { const b = BirdDB.mapBird(BirdDB.getBird(id), k); FamilyMap.data[k] = colour ? { ...b, observed: { baseColor: colour }, editedHere: ['observed'] } : b; } const mode = FamilyMap.familyMode; FamilyMap.familyMode = 'plan'; FamilyMap.targetPosition = 'sire'; FamilyMap.renderUI(); await FamilyMap.runInference(false); await idleNow(); const seen = [!!document.getElementById('fmapTwice'), !!FamilyMap.askedInference()]; FamilyMap.familyMode = mode; return seen; }, [kai, x, y]);
       const looks = JSON.stringify([await twoLooks('lutino', 'aqua'), await twoLooks('aqua', 'aqua'), await twoLooks('aqua', '')]); must(looks === '[[true,false],[false,true],[false,true]]', '登録の同じ1羽を2か所で別々に直した図の、知らせと推論が違う: ' + looks);
