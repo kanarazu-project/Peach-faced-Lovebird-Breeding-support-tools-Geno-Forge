@@ -36,7 +36,7 @@ CLAUDE.md	このファイルの保ち方	check:route-check,rule-lint,rule-ledger
 .claude/skills/safe-refactor/SKILL.md	Preconditions	judgment:作業の手順。守られたかはレビューと報告で見る	aa1fbb622c2c
 .claude/skills/safe-refactor/SKILL.md	Steps	check:change-scope	5c52725e042d
 .claude/skills/safe-refactor/SKILL.md	Output	judgment:報告の形。守られたかは報告を読む人が見る	0a07294df397
-docs/core-contract.md	(冒頭)	check:contract-check	1b3b4418dbf8
+docs/core-contract.md	(冒頭)	check:contract-check	2dc802ac7afc
 docs/core-contract.md	名指しから外している検査	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	75bab9eea5d5
 docs/core-contract.md	保証する範囲・しない範囲	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	c7102d4a9877
 docs/llm-software-design-constitution.md	(冒頭)	judgment:設計・作業の判断の基準。守られたかはレビューと報告で見る	23f0f3c33988

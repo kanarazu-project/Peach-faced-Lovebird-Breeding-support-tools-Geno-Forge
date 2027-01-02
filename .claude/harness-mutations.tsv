@@ -519,6 +519,10 @@ hm-import-tie-asked	C23	bash scripts/js-check	birds.js	tied: names?.tied || (nam
 hm-import-tie-two	C23	bash scripts/js-check	birds.js	return one.filter(n => texts.get(n.hands[0].id).size === 1);	return one;	1羽の祖先に、別の文字の2羽をつなぐ・聞く
 hm-import-kin-number	C23	bash scripts/js-check	birds.js	same = twin && (!renames || stale.has(twin)) && twin, had	same = alike && twin, had	書き出したあとで名前を直した手書きの祖先を、控えを読むと別の鳥にする
 hm-import-kin-code	C23	bash scripts/js-check	birds.js	.some((c, n, both) => !nameKey(c) || nameKey(c) === nameKey(both[1 - n]))	.some((c, n, both) => nameKey(c) === nameKey(both[1 - n]))	コードを覚えただけの手書きの祖先を、控えと違う鳥にする
+hm-import-code-only	C23	bash scripts/js-check	birds.js	if (code && this.isUnknownName(name)) name = '';	if (false) name = '';	名前が「不明」でコードのある親を落とす
+hm-import-kin-sex	C23	bash scripts/js-check	birds.js	ix.add(other ? { id: mint(), name: other.name, code: other.code, sex, written: true } :	ix.add(other ? { id: mint(), name, code, sex } :	性別の違う欄に書いたファイル
+hm-import-kin-twice	C23	bash scripts/js-check	birds.js	if (twice) repeated.push(birdTag(k) || NONE.unknown);	if (false) repeated.push(birdTag(k) || NONE.unknown);	同じ番号の kin の行が2つ
+hm-import-spelling	C23	bash scripts/js-check	birds.js	if (rank({ name, code }) < rank(made)) {	if (false) {	記録に残る書き方が、並びで変わる
 hm-map-names-width	C23	bash scripts/browser-test --flow '家系図に手で書いた欄の同じ名前は、聞いてからつなぐ'	family.js	if (!bird.dbId && !(prev && BirdDB.sameName(prev, bird))) delete bird.id;	if (!bird.dbId) delete bird.id;	同じ名前の書き替え
 hm-map-names-lineal	C23	bash scripts/browser-test --flow '家系図に手で書いた欄の同じ名前は、聞いてからつなぐ'	family.js	if (b && !b.dbId && b.id && !above(b.id) && 	if (b && !b.dbId && b.id && 	真下の欄と同じ名前を、同じ1羽かと聞く|入力の窓が閉じない
 hm-form-names-round	C23	bash scripts/browser-test --flow '祖先の欄の同じ名前は、聞いてからつなぐ'	app.js	for (const x of ask.hands.slice(0, 1)) {	for (const x of ask.hands) {	登録画面の保存: 窓が閉じない.*同じ鳥ですか
@@ -530,7 +534,7 @@ hm-map-names-hand	C23	bash scripts/browser-test --flow '家系図に手で書い
 hm-map-names-twice	C23	bash scripts/browser-test --flow '家系図に手で書いた欄の同じ名前は、聞いてからつなぐ'	family.js	for (const [id, places] of others) if (await customConfirm(uiText('ancestor_twice',	for (const [id, places] of others) if (true || await customConfirm(uiText('ancestor_twice',	家系図に手で書いた欄の同じ名前は、聞いてからつなぐ
 hm-map-names-kept	C23	bash scripts/browser-test --flow '家系図に手で書いた欄の同じ名前は、聞いてからつなぐ'	family.js	if (!child && !bird.dbId && !(prev && !prev.dbId && BirdDB.sameName(prev, bird))) {	if (!child && !bird.dbId && !(prev && !prev.dbId)) {	家系図に手で書いた欄の同じ名前は、聞いてからつなぐ
 hm-map-text-record	C23	bash scripts/js-check	birds.js	const { ix } = this._now(), own = b.id ? ix.get(this.idNow(b.id)) : null; return own && !own.blank	const { ix } = this._now(), own = b.id ? ix.get(this.idNow(b.id)) : this._namesakes(ix, GenoData.sexAt(place), b)[0]; return own && !own.blank	家系図に手で書いた欄を、文字からどの記録かに決める
-hm-kin-number	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	typeof v === 'object' ? null : String(v));\n        return (Array.isArray(kin)	typeof v !== 'string' ? null : v);\n        return (Array.isArray(kin)	番号が数の祖先の記録を、黙って捨てる
+hm-kin-number	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	typeof v === 'object' ? null : String(v)), seen = new Set();	typeof v !== 'string' ? null : v), seen = new Set();	番号が数の祖先の記録を、黙って捨てる
 hm-link-two	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	app.js	.every(k => claims.get(k).size === 1));	.every(() => true));	同じ名前の2羽の、先の1羽に黙ってつなぐ
 hm-join-lost	C23	bash scripts/browser-test --flow '祖先の1羽の記録を直す'	birds.js	Object.entries({ kept, unused: lost })	Object.entries({ kept })	前の記録の父を、黙って使わない
 hm-import-lost	C23	bash scripts/js-check	birds.js	if (lost.length) notes.push(this.noteOf(b, 'unused', lost)); }; },	}; },	知らせなしに切れる
