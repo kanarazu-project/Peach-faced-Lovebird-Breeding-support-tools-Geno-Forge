@@ -6,10 +6,15 @@
 #                       norule:<理由>            … 規則を持たない説明・覚え書きの節。本文を変えたら、規則が紛れ込んでいないかを読み直す
 #                                                  （以前は言い回しの表で見分けていたが、「…しないこと」「…は禁止」のような言い方を、足しても足しても通していた）
 # 節の本文の指紋（sha256 の先頭 12 桁）を台帳に持ち、本文を変えたら台帳を見直すまで通さない。
+# 条文（節の中の、空でない1行。表の区切りの行は除く）の指紋も節の行に持ち、変わった節では、足した・変えた条文を1つずつ名指しする（git の差分に頼らない）。
+#   check: の節の中にも、どの検査も確かめていない条文がありうる。見つけた条文は、条文の行に書く:
+#     ファイル<TAB>節の見出し<TAB>judgment:<理由><TAB>=<条文の指紋>     … どの検査も確かめていない
+#     ファイル<TAB>節の見出し<TAB>partial:<どの検査がどこまで見るか。確かめていない: …><TAB>=<条文の指紋>     … 検査が確かめるのは一部だけ
+#   条文の行の指紋が、その節のいまの条文に無ければ NG（条文を変えた・消したら、見直す）。レビューだけが見る条文の数を毎回表示する。
 #   起点は実在する節: 台帳に無い節・節の無い台帳の行・指紋の食い違いは NG・終了コード 1。
 #   指紋は止めるための仕掛け。書き直す前に、足した文の守り方（検査を足すか、判断に任せるか）を決めよ。
 #   見直したら  bash scripts/rule-ledger --accept  で、食い違った節の指紋だけを書き直す（守り方の欄は自分で直す）。
-# 列: ファイル<TAB>節の見出し（最初の見出しより前は (冒頭)）<TAB>守り方<TAB>指紋
+# 列（節の行）: ファイル<TAB>節の見出し（最初の見出しより前は (冒頭)）<TAB>守り方<TAB>指紋<TAB>条文の指紋（カンマ区切り）
 root="$(cd "$(dirname "$0")/.." && pwd)"
 exec python3 -I - "$root" "$@" <<'PY'
 import glob, hashlib, os, re, subprocess, sys
@@ -30,6 +35,9 @@ def sections(path):
     out.append((head, body))
     return [(h, '\n'.join(b).strip()) for h, b in out if h != '(冒頭)' or '\n'.join(b).strip()]   # 見出しだけの節も、見出しが規則を書ける
 fingerprint = lambda text: hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
+def clauses(text):
+    """節の条文 {指紋: 文}。空の行・表の区切りの行・コードの囲みの行は条文でない"""
+    return {fingerprint(l): l.strip() for l in text.split('\n') if l.strip() and not re.match(r'^\s*\|[-| :]+\|\s*$', l) and not l.strip().startswith('```')}
 
 real = {}
 for f in files:
@@ -42,16 +50,20 @@ if not real:
     print('NG   rule-ledger: 節を1つも読めない（照合が空振りしている）'); sys.exit(1)
 
 rules = set(subprocess.run(['bash', 'scripts/rule-lint', '--ids'], capture_output=True, text=True).stdout.split())
-ng, rows, lines = [], {}, []
+ng, rows, lines, lone = [], {}, [], {}   # lone: 条文の行 (ファイル, 節) → [(行, 守り方, 条文の指紋)]
 if os.path.isfile(table): lines = open(table, encoding='utf-8').read().split('\n')
 for i, line in enumerate(lines, 1):
     if not line.strip() or line.startswith('#'): continue
     f = line.split('\t')
-    if len(f) != 4:
-        ng.append(f'NG   {table} {i} 行目: 列が 4 個でない（{len(f)} 個）'); continue
+    if len(f) == 4 and f[3].startswith('='):   # 条文の行
+        if not re.match(r'^(judgment|partial):.+$', f[2]): ng.append(f'NG   {table} {i} 行目: 条文の行の守り方は judgment:<理由> か partial:<検査と、確かめていない部分> で書く（{f[2]}）。直し方: 検査が丸ごと確かめる条文なら、この行は要らない（節の守り方が受け持つ）')
+        if any(fp == f[3][1:] for _, _, fp in lone.get((f[0], f[1]), [])): ng.append(f'NG   {table} {i} 行目: {f[0]}「{f[1]}」の条文 {f[3][1:]} の行が重複している')
+        lone.setdefault((f[0], f[1]), []).append((i, f[2], f[3][1:])); continue
+    if len(f) != 5:
+        ng.append(f'NG   {table} {i} 行目: 列が 5 個でない（{len(f)} 個）。節の行は「ファイル・節・守り方・指紋・条文の指紋」、条文の行は「ファイル・節・judgment:<理由>・=<条文の指紋>」'); continue
     key = (f[0], f[1])
     if key in rows: ng.append(f'NG   {table} {i} 行目: {f[0]}「{f[1]}」が重複している')
-    rows[key] = (i, f[2], f[3])
+    rows[key] = (i, f[2], f[3], set(filter(None, f[4].split(','))))
     m = re.match(r'^(check|judgment|norule):(.+)$', f[2])
     if not m or not m.group(2).strip():
         ng.append(f'NG   {table} {i} 行目: 守り方は check:<検査> か judgment:<理由> か norule:<理由> で書く（{f[2]}）'); continue
@@ -65,31 +77,41 @@ changed = []
 for key, text in real.items():
     if key not in rows:
         ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」が台帳に無い（守り方を決めて {table} に1行足す。指紋 {fingerprint(text)}）'); continue
-    i, guard, fp = rows[key]
-    if fp != fingerprint(text): changed.append((key, i))
+    i, guard, fp, had = rows[key]
+    if fp != fingerprint(text) or had != set(clauses(text)): changed.append((key, i))
 for key in rows:
     if key not in real: ng.append(f'NG   {table} {rows[key][0]} 行目: {key[0]} に節「{key[1]}」が無い（節を消した・名前を変えたなら台帳も直す）')
 
+mark = lambda l: '[規則らしい文] ' if RULE_WORDS.search(l) else ''
 if changed and accept and not ng:
     for key, i in changed:
-        f = lines[i - 1].split('\t'); f[3] = fingerprint(real[key]); lines[i - 1] = '\t'.join(f)
+        now = clauses(real[key]); f = lines[i - 1].split('\t'); f[3] = fingerprint(real[key]); f[4] = ','.join(now); lines[i - 1] = '\t'.join(f)
         print(f'FIX  rule-ledger: {key[0]}「{key[1]}」の指紋を書き直した（守り方: {f[2]}）')
+        for fp, l in now.items():   # 受け入れた条文を1つずつ出す（どの文の守り方を決めたことになるかを、見ないまま通さない）
+            if fp not in rows[key][3]: print(f'       + {fp} {mark(l)}{l[:160]}')
+        rows[key] = (i, f[2], f[3], set(now))
     open(table, 'w', encoding='utf-8').write('\n'.join(lines))
     changed = []
 for key, i in changed:
     ng.append(f'NG   rule-ledger: {key[0]} の節「{key[1]}」の本文が、台帳に載せたときから変わっている（{table} {i} 行目）。'
               f'足した文の守り方を決めてから{"（いまは「規則なし」と宣言している。規則を足したなら check: か judgment: に変える）" if rows[key][1].startswith("norule:") else ""} bash scripts/rule-ledger --accept')
-    # 足された行を示す（どの文が足されたかを見落とさない）。規則らしい文には印を付ける。決めるのは人
-    diff = subprocess.run(['git', 'diff', '-U0', 'HEAD', '--', key[0]], capture_output=True, text=True).stdout
-    body = set(real[key].split('\n'))
-    for l in diff.split('\n'):
-        if l.startswith('+') and not l.startswith('+++') and l[1:].rstrip() in body and l[1:].strip():
-            ng.append(('       + [規則らしい文] ' if RULE_WORDS.search(l) else '       + ') + l[1:].strip()[:160])
+    # 足した・変えた条文を示す（どの文かを見落とさない）。規則らしい文には印を付ける。決めるのは人
+    for fp, l in clauses(real[key]).items():
+        if fp not in rows[key][3]: ng.append(f'       + {fp} {mark(l)}{l[:160]}')
+# 条文の行: その節の、いまの条文を指している
+for key, items in lone.items():
+    now = clauses(real[key]) if key in real else {}
+    for i, guard, fp in items:
+        if key not in rows: ng.append(f'NG   {table} {i} 行目: 条文の行の節 {key[0]}「{key[1]}」の行が無い')
+        elif fp not in now: ng.append(f'NG   {table} {i} 行目: {key[0]}「{key[1]}」に、指紋 {fp} の条文が無い（条文を変えた・消した）。直し方: いまの条文を読み直し、まだ検査が無ければ指紋を書き直す。検査ができた・条文が消えたなら、この行を消す')
+        elif not rows[key][1].startswith('check:'): ng.append(f'NG   {table} {i} 行目: {key[0]}「{key[1]}」は、節ごと {rows[key][1].split(":")[0]} と宣言している。条文の行は要らない')
 if ng:
     print('\n'.join(ng)); print(f'NG   rule-ledger: {sum(1 for x in ng if x.startswith("NG"))} 件 / 節 {len(real)} 個'); sys.exit(1)
 judged = [k for k in real if rows[k][1].startswith('judgment:')]
 norule = [k for k in real if rows[k][1].startswith('norule:')]
-print(f'OK   rule-ledger: 規則を書いた文書 {len(files)} 本の節 {len(real)} 個がすべて台帳にあり、本文は台帳のときから変わっていない'
-      f'（検査で守る節 {len(real) - len(judged) - len(norule)} 個・機械では確かめない節 {len(judged)} 個・規則なしの節 {len(norule)} 個）')
+alone = sum(g.startswith('judgment:') for v in lone.values() for _, g, _ in v); half = sum(len(v) for v in lone.values()) - alone; inside = sum(len(clauses(real[k])) for k in judged)
+print(f'OK   rule-ledger: 規則を書いた文書 {len(files)} 本の節 {len(real)} 個・条文 {sum(len(clauses(t)) for t in real.values())} 個がすべて台帳にあり、本文は台帳のときから変わっていない'
+      f'（検査で守る節 {len(real) - len(judged) - len(norule)} 個・機械では確かめない節 {len(judged)} 個・規則なしの節 {len(norule)} 個。'
+      f'レビューだけが見る条文 {inside + alone} 個 = 機械では確かめない節の {inside} 個 + 検査で守る節の中の {alone} 個。検査が一部だけ確かめる条文 {half} 個）')
 print('     機械では確かめない節: ' + ' / '.join(f'{os.path.basename(os.path.dirname(f)) or f}:{h}' if f.endswith('SKILL.md') else f'{f}:{h}' for f, h in judged))
 PY

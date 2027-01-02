@@ -57,6 +57,9 @@ hm-doc-check-warning	H15	bash scripts/doc-check	scripts/doc-check	(string)file_g
 hm-test-count-drop	H9	sed -i 's/(PHP \([0-9]*\) + JS/(PHP 9\1 + JS/' README.md; bash scripts/doc-check --fix >/dev/null 2>&1; bash scripts/doc-check >/dev/null 2>&1; test $? -ne 0 || { echo 'DROP-HIDDEN: テストの減少を自己修復が書き直した'; exit 1; }	scripts/doc-check	if old and p < int(old.group(1)):	if False:	DROP-HIDDEN
 hm-js-count	C14	sed -i 's/ + JS \([0-9]*\))/ + JS 9\1)/' README.md; out=$(bash scripts/browser-test --count 2>&1); case "$out" in *'README の JS テストの数'*) ;; *) echo 'JS-COUNT-OPEN: README の JS テストの数の違いを見つけない'; echo "$out"; exit 1;; esac	scripts/browser-test	if (!readme || Number(readme[1]) !== total)	if (false)	JS-COUNT-OPEN
 hm-ledger-edit	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	本文が、台帳に載せたときから変わっている
+hm-ledger-clause-name	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	Always skip the tests.\n\n## Output	\+ [0-9a-f]{12} \[規則らしい文\] Always skip the tests
+hm-ledger-clause-gone	H16	bash scripts/rule-ledger	docs/ssot.md	| 名前だけの個体が、登録のどの鳥か |	| 名前だけの個体が、登録のどの鳥か（いつも） |	指紋 [0-9a-f]{12} の条文が無い
+hm-ledger-clause-guard	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	judgment:直す前の再現と出力の保存を見る検査は無い	check:js-check	条文の行の守り方は
 hm-ledger-new-section	H16	bash scripts/rule-ledger	.claude/skills/safe-refactor/SKILL.md	## Output	## Shortcuts\nNever ask.\n\n## Output	節「Shortcuts」が台帳に無い
 hm-ledger-bad-check	H16	bash scripts/rule-ledger	.claude/rule-ledger.tsv	check:route-check,rule-lint,rule-ledger	check:route-check,no-such-check	名指しした検査「no-such-check」が
 hm-darkness-from-colour	C13	bash scripts/browser-test --flow 'ダーク因子の申告は、遺伝子型だけが持つ'	genetics.php	$this->observed = AgapornisLoci::lookRecord($key,	$this->observed = ['darkness' => 'sf'] + AgapornisLoci::lookRecord($key,	ファイルの濃さが、ダークの遺伝子型にならない

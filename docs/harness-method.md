@@ -305,7 +305,7 @@
 | 新しい種での乱数検査 | `.github/workflows/fresh-seeds.yml`（`ref-check --seed`・`ui-fuzz --seed`。種はコミットから作る） |
 | 規則表 | `.claude/rule-lint.tsv` ＋ `scripts/rule-lint`（本数は `.claude/pins.tsv` が固定する） |
 | 件数と例外の固定 | `.claude/pins.tsv`（各検査が自分の件数を照合する） |
-| 規則の台帳 | `.claude/rule-ledger.tsv` ＋ `scripts/rule-ledger`（check・judgment・norule） |
+| 規則の台帳 | `.claude/rule-ledger.tsv` ＋ `scripts/rule-ledger`（check・judgment・norule。節ごとに守り方、条文ごとに指紋。検査で守る節の中の、検査の無い条文は条文の行に書く） |
 | ハーネスの変異 | `.claude/harness-mutations.tsv` ＋ `scripts/harness-mutation` |
 | 機械的に作った誤り | `scripts/auto-mutation` ＋ `.claude/auto-mutants.tsv`（すり抜けた誤りの台帳）＋ `.github/workflows/auto-mutation.yml` |
 | 単一入口 | `scripts/agent-check` |
