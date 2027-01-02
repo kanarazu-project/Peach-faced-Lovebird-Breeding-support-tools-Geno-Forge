@@ -424,9 +424,9 @@ const formLooks = () => ({ sex: fieldValue('birdSex'), known: formGenotype(), un
 const formSaid = () => ({ ...formLooks(), choices: { ...Latest.now('birdForm').chosen }, sire: fieldValue(BIRD_PARENT.sire), dam: fieldValue(BIRD_PARENT.dam) });
 
 /** 登録画面の入力（BirdDB.recordsFromForm に渡す形）。相の推定に使う近い親子の記録（いま書いてある父母・祖先でつないだもの）を添える */
-function formRequest(unseen = false) {
+function formRequest(unseen = false, picks = {}) {
     const { sire, dam, ...said } = formSaid();
-    return { ...said, stored: Latest.now('birdForm').stored, ...BirdDB.draftKin(Latest.now('birdForm').bird, said.sex, formPedigree(), Latest.now('birdForm').recorded), ...(unseen ? { unseen } : {}) };
+    return { ...said, stored: Latest.now('birdForm').stored, ...BirdDB.draftKin(Latest.now('birdForm').bird, said.sex, formPedigree(), Latest.now('birdForm').recorded, picks), ...(unseen ? { unseen } : {}) };
 }
 
 /**
@@ -612,7 +612,7 @@ async function saveBird(event) {
     // 記録（座位・羽色・相）はサーバー（genetics.php の BirdForm）が作る。「不明」の座位があれば羽色が要る
     const button = event.submitter;
     if (screen.release) return;
-    const held = job => answered(holdForm(screen, document.getElementById('birdForm'), button, job)), asked = BirdDB.recordsFromForm([formRequest()]);   // 送る値は、欄を止める前に読む
+    const held = job => answered(holdForm(screen, document.getElementById('birdForm'), button, job)), asked = BirdDB.recordsFromForm([formRequest(false, picks)]);   // 送る値は、欄を止める前に読む
     let record, conflicts = [], checked;   // checked: 親子の照合をした登録の版
     const check = async () => { checked = BirdDB.stamp(); return recordConflicts({ ...birdData, pedigree, genotype: record.genotype, observed: record.observed, id: screen.bird }); };
     const agreeConflicts = async () => !conflicts.length || customConfirm(uiText('save_conflict', { items: conflicts.join('\n') }));
@@ -620,7 +620,7 @@ async function saveBird(event) {
         [record] = await answered(asked);
         if (!Latest.is('birdForm', screen)) return;   // 待つ間に「破棄」と答えた
         // 選べる羽色が無い組み合わせ: 「不明」の座位の変異が見た目に出ていないかを聞いてから登録する
-        if (record.combination && !(stored && JSON.stringify(formSaid()) === screen.atOpen) && await customConfirm(uiText('reg_combination', { name: localName(record.name) || '' })) && Latest.is('birdForm', screen)) [record] = await BirdDB.recordsFromForm([formRequest(true)]);
+        if (record.combination && !(stored && JSON.stringify(formSaid()) === screen.atOpen) && await customConfirm(uiText('reg_combination', { name: localName(record.name) || '' })) && Latest.is('birdForm', screen)) [record] = await BirdDB.recordsFromForm([formRequest(true, picks)]);
         // 親子の記録が遺伝として成り立つか。親・羽色・遺伝子型・性別のどれも変えない保存では聞かない
         if (!record.error) conflicts = await check();
     }); }
