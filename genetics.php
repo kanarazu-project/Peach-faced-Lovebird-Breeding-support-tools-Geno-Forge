@@ -8611,6 +8611,8 @@ final class BirdForm
      *   darkness は利用者の申告なので、ダークの遺伝子型として記録する（羽色と合わなければ使わない） */
     public function __construct(array $in)
     {
+        // 座位でない鍵は、値を読む前に断る（JSON の数字だけの鍵は PHP が整数にするので、座位の名前（文字列）を受け取る関数へ渡すと、断りでなく型のエラーで止まった）
+        foreach (array_keys($in['known'] ?? []) as $locus) if (!isset(AgapornisLoci::LOCI[$locus])) throw new InvalidArgumentException('invalid genotype');
         $sexes = AgapornisLoci::sexesOf($in['sex'] ?? '', $in['known'] ?? []);
         if (!$sexes) throw new InvalidArgumentException('invalid genotype');
         $this->sexed = count($sexes) === 1;

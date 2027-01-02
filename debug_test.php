@@ -5964,6 +5964,9 @@ if ($runTests) {
             '型が違う' => [$said(['plan' => 'x'] + $pair), $said(['birds' => 'x'] + $pair), $said(['birds' => ['x']] + $pair), $said(['sire' => ['genotype' => 'x'] + $kin] + $pair)]
                 === ['pair.plan must be a flag', 'pair.birds must be a list', 'pair.birds must be an object', 'pair.sire.genotype must be a table'],
             '省けない欄' => [$said(['sire' => null] + $pair), $said(['action' => 'plan', 'birds' => []]), $said(['action' => 'infer', 'birds' => []])] === ['pair.sire is required', 'plan.targetKey is required', 'infer.target is required'],
+            // R19-14-6: JSON の数字だけの鍵は、PHP が整数の鍵にする。座位ではないので、読めない遺伝子型として断る（以前は型のエラーで止まり、HTTP 500 になった）。性別を書いても書かなくても同じ
+            '表の鍵が数字でも、断る（止まらない）' => array_map(fn(string $json) => $said(['action' => 'form', 'items' => [json_decode($json, true)]]), ['{"sex":"male","known":{"5":"Dd"}}', '{"sex":"","known":{"5":"Dd"}}', '{"sex":"female","known":{"dark":"Dd","7":"inoW"}}', '{"sex":"male","known":{"dark":"Dd"}}'])
+                === ['invalid genotype', 'invalid genotype', 'invalid genotype', 'answered'],
         ]);
     });
     $reg('Breeding plan: impossible arrangements stay out of the range; a record without an unknown list is called an assumption', function () use ($bad, $bird) {
