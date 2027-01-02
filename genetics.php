@@ -6981,6 +6981,9 @@ final class PairEvaluator
         return $this->kinship($this->rows, $this->depths, $this->kins, $sire, $dam);
     }
 
+    /** 一覧の個体の祖先のどこかに、輪があるか（その個体の入る組は、validate がどれも断る。計画は、その個体を1羽でも名指さない） */
+    public function inLoop(string $id): bool { return $this->looped($this->rows, $id, true); }
+
     /** @var array<string, int> 一覧の表の上で、輪をたどった印（loopAt の $state。1: 上に輪がある、2: 輪は無い） */
     private array $loops = [];
 
@@ -7853,6 +7856,7 @@ final class BreedingPlan
     /** 計画で認める組か（血縁の判定）。認めるなら近交係数、認めないなら null */
     private function allowedF(array $m, array $f): ?float
     {
+        if ($this->pairs->inLoop($m['id']) || $this->pairs->inLoop($f['id'])) return null;   // validate が断る組: 近交係数は数えない（輪のある2羽は控えを使えず、500 羽で時間切れになった）
         $ic = $this->pairs->inbreedingOf($m['id'], $f['id']);
         return $this->pairs->validate($m['record'], $f['record'], true, $ic)['stop'] === null ? $ic : null;
     }
@@ -7992,6 +7996,7 @@ final class BreedingPlan
         if (!array_diff(array_column($missing, 'status'), ['needs_generation'])) return null;
         $best = null; $rules = AgapornisLoci::HEALTH_RULES['lineages'];
         foreach (array_merge($this->males, $this->females) as $b) {
+            if ($this->pairs->inLoop($b['id'])) continue;   // 祖先に輪のある個体は、迎えた相手との組も断られる
             $sex = $b['record']['sex']; $bits = 3; $sure = true; $read = 3; $hitsAt = [];   // $hitsAt: 座位ごと・子の性別ごとの、目標の出る相手の遺伝子型
             foreach ($this->want as $locus => $vals) {
                 $at = $seen = 0; $all = AgapornisLoci::canonicalGenotypes($locus);
@@ -8390,6 +8395,7 @@ final class BreedingPlan
         // 手持ちの個体を、その遺伝子型だけを「出方」とする組として扱ったもの [番号 => [出方, 残す子の性別, 出方の番号の並び]]
         $hand = [];
         foreach ($birds as $id => $b) {
+            if ($this->pairs->inLoop((string)$id)) continue;   // 祖先に輪のある個体は、どの組も断られる: 最後の組の1羽にしない
             $sex = $b['record']['sex']; $type = [];
             foreach ($loci as $l) { $g = self::bySex(fn($sex) => []); $g[$sex] = array_values(array_unique(array_map(fn($r) => (string)$r[1][$l], $b['readings']))); $type[$l] = $this->kidId($g); }
             $hand[$id] = [$type, AgapornisLoci::otherSex($sex), implode(',', $type)];

@@ -7694,7 +7694,13 @@ if ($runTests) {
         $violet = $plan([$b('m1', 'male'), $b('f1', 'female', ['dark' => 'Dd', 'violet' => 'Vv']), $b('m2', 'male'), $b('f2', 'female', ['violet' => 'Vv'])], 'df_violet_green');
         $ff = ['fallow_pale', 'fallow_bronze']; $hidden = $plan([$b('m1', 'male', ['dilute' => 'dildil'], [], 1), $b('f1', 'female', ['parblue' => 'aqaq'], $ff, 1), $b('m2', 'male', ['parblue' => 'aqaq'], [], 1), $b('f2', 'female', ['dilute' => 'dildil'], $ff, 1)], 'dilute_aqua');
         $olive = ['dark' => 'DD']; $aqua = ['parblue' => 'aqaq']; $six = $plan([$b('m1', 'male', $olive), $b('f1', 'female', $olive), $b('m2', 'male', $aqua), $b('f2', 'female', $aqua), $b('m3', 'male', $olive), $b('f3', 'female', $olive)], 'green');
+        // R19-10-1: 祖先に輪のある個体（M2 → X → M2）は、どの組も断られる。計画も、最後の組の手持ちの1羽・迎える1羽の相手に名指さない
+        $up = fn(array $x, string $sire, array $more = []) => ['pedigree' => ['sire' => $sire]] + $x + $more;
+        $ring = $plan([$b('M1', 'male', $aqua), $b('F1', 'female'), $up($b('M2', 'male', ['parblue' => '+aq']), 'X'), $up($b('X', 'male'), 'M2', ['away' => true])], 'aqua');
+        $ringMate = $plan([$up($b('M2', 'male', $aqua), 'X'), $up($b('X', 'male'), 'M2', ['away' => true]), $b('F1', 'female'), $b('M3', 'male')], 'seagreen');
+        $named = json_encode([array_column($ring['finalParents'] ?? [], 'bird'), $ringMate['mate'] ?? null]);
         return $bad([
+            "輪のある個体を、計画が名指す: $named" => !in_array('M2', array_column($ring['finalParents'] ?? [], 'bird'), true) && ($ringMate['mate'] ?? null) !== 'M2',
             '迎えた1羽ですぐ出る目標は、1世代から: ' . json_encode([$buy['generations'], $buy['mate'], count($buy['pairs'])]) => [$buy['generations'], $buy['atLeast'], $buy['mate'], $buy['pairs'], $then['oneGeneration']] === [1, true, 'f', [], true],
             '手持ちの相手が居なければ、2世代から: ' . json_encode([$far['generations'], $far['mate']]) => [$far['generations'], $far['atLeast'], $far['mate']] === [2, true, null],
             '残すアレルを絞ったあとで、見た目が同じかを見る: ' . json_encode($alike($sea)) => in_array('parblue1', $alike($sea), true),
