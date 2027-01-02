@@ -8424,17 +8424,17 @@ final class BreedingPlan
             if ($last === null && count($good) >= $limit) $last = $top;   // 出方の違う組がこれだけあれば、出す分はこの並びまでに入る
         }
         $keep = fn(array $r): array => $this->keepOf($r, $birds, $goals);
-        // $rows に、残すもの（$carries）・そのとおりの子が生まれる割合・健康の評価を添える
-        $show = fn(array $rows, array $carries) => array_map(function ($r, $carries) use ($birds) {
+        // $rows に、残すもの（$carries）・そのとおりの子が生まれる割合・健康の評価を添える。$sexes: 最後の組の親を出す組の、残す子の性別（その性別の子で、見た目で選べるかを見る）
+        $show = fn(array $rows, array $carries, array $sexes = []) => array_map(function ($r, $carries, $sex) use ($birds) {
             [$m, $d] = [$birds[$r['male']], $birds[$r['female']]];
             [$p, $min, $max, $by] = $this->keptChance($m, $d, $carries);
-            return ['carries' => $this->unseen($carries, $r, $birds, null), 'probability' => $p, 'percent' => $p === null ? null : GeneticsCalculator::displayPercent(100 * $p),
+            return ['carries' => $this->unseen($carries, $r, $birds, $sex), 'probability' => $p, 'percent' => $p === null ? null : GeneticsCalculator::displayPercent(100 * $p),
                 // 息子と娘で割合が違うとき（伴性の座位）は、性別ごとの割合も出す
                 'sexPercent' => $by !== null && max($by) - min($by) > AgapornisLoci::ROUNDING ? array_map(fn($x) => GeneticsCalculator::displayPercent(100 * $x), $by) : null,
                 'range' => self::span($min, $max),
                 'health' => PairEvaluator::judge($m['traits'], $d['traits'], $r['f']), 'ifUnknown' => $this->pairs->healthIfUnknown($m['record'], $d['record'], $r['f'])]
                 + self::basis($m, $d, array_column($carries, 'locus')) + $r;
-        }, $rows, $carries);
+        }, $rows, $carries, array_pad($sexes, count($rows), null));
         $ids = fn(array $r) => [$r['male'], $r['female']];
         $needsNew = (bool)array_diff(array_column($missing, 'status'), ['needs_generation']);   // 導入するか、記録を確かめる座位が残る
         // 組が1つだけなら、その組の子どうし（全兄弟）。最後の2羽が決まらないうちは、近交係数を出さない
@@ -8524,7 +8524,7 @@ final class BreedingPlan
             $rest = array_slice(array_values(array_filter($tries, fn($r) => $ids($r) !== $ids($best['r']))), 0, self::MIDDLE_PAIRS - 1);
             $parents = array_combine([$best['sex'], AgapornisLoci::otherSex($best['sex'])], [['pair' => 1, 'carries' => $this->unseen($best['carries'], $best['r'], $birds, $best['sex'])], ['bird' => $best['id'], 'carries' => []]]);
             return ['chance' => -$best['rank'][2], 'weight' => $best['rank'][0], 'finalParents' => self::bySex(fn($sex) => $parents[$sex]), 'finalStop' => null, 'finalF' => $best['f'], 'siblingF' => null, 'finalHealth' => $this->finalHealth($best['r'], ['bird' => $best['id']], $birds, [$best['carries'], []], [$best['sex']], $best['f'], true),
-                'pairs' => $show(array_merge([$best['r']], $rest), array_merge([$best['carries']], array_map($keep, $rest))),
+                'pairs' => $show(array_merge([$best['r']], $rest), array_merge([$best['carries']], array_map($keep, $rest)), [$best['sex']]),
                 'relatedness' => $best['f'] > 0 ? 'related' : null];   // 残した子と手持ちの個体に血縁があれば、2組の子どうしの計画と同じに知らせる（以前は言わず、画面に血縁の知らせが出なかった）
         };
         $rows = [];
@@ -8536,7 +8536,9 @@ final class BreedingPlan
             $only = $rows[0]; $f = $sibling($only); $chance = null;
             if ($f !== null && $stop($only, $only, $f) === null && ($health = $final($only, $only, $f))['canBreed'])
                 $chance = $richer(['rank' => [0, 0, $heavy($health, $only), $f], 'first' => $only, 'second' => $only], [$only], fn() => [$only])['chance'];
-            return $done(['chance' => $chance, 'weight' => isset($health) ? $heavy($health, $only) : null, 'finalParents' => $parents($only, $only, 1), 'pairs' => $show($rows, [$keep($only)]), 'finalF' => $f, 'siblingF' => [$f], 'finalHealth' => $final($only, $only, $f, true), 'finalStop' => $stop($only, $only, $f, $exact($only['male'], $only['female']) ? $chance : null)]);
+            // 行の「残すもの」は、最後の組で使う性別の子に残すもの（息子と娘で同じとき）。以前は、性別を分けずに求め、その性別には生まれない子（ルチノーの父の娘の「INO の +」）を残すと言い、割合も逆の性別で出した
+            $both = $needsNew ? [] : $kept($only, $only)[0];
+            return $done(['chance' => $chance, 'weight' => isset($health) ? $heavy($health, $only) : null, 'finalParents' => $parents($only, $only, 1), 'pairs' => $show($rows, [$both && $both[0] == $both[1] ? $both[0] : $keep($only)]), 'finalF' => $f, 'siblingF' => [$f], 'finalHealth' => $final($only, $only, $f, true), 'finalStop' => $stop($only, $only, $f, $exact($only['male'], $only['female']) ? $chance : null)]);
         }
         // 2組目: 1組目の子と掛けて目標が出る・健康の規則で禁止にならない・血縁が最も薄い子が生まれる組。同じなら、並びの先のもの。
         // 渡された1組目の候補ごとに2組目を探し、候補ごとの最もよい2組を返す（登録の順で1組目を決めると、最終の近交係数が変わる）
@@ -8582,7 +8584,9 @@ final class BreedingPlan
         $rows = array_values(array_filter($rows, fn($r) => $ids($r) !== $ids($first) && $ids($r) !== $ids($second)));
         $halves = count(array_intersect($ids($first), $ids($second))) === 1 && abs($f - PairEvaluator::kinFacts()['half_siblings']['f']) < AgapornisLoci::ROUNDING;   // 片親が同じでも、もう片親どうしが血縁なら、もっと近い
         $rest = array_slice($rows, 0, self::MIDDLE_PAIRS - 2);
-        $pairs = $show(array_merge([$first, $second], $rest), array_merge($this->shareAlleles($keep($first), $keep($second)), array_map($keep, $rest)));
+        // 最後の組の親を出す2組の行は、最後の組で使う性別の子に残すもの（finalParents と同じ $kept）。最後の2羽が決まらないうちは、性別を分けない
+        [$keeps, $sexes] = $needsNew ? [$this->shareAlleles($keep($first), $keep($second)), []] : $kept($first, $second);
+        $pairs = $show(array_merge([$first, $second], $rest), array_merge($keeps, array_map($keep, $rest)), $sexes);
         return $done(['chance' => $best['chance'] ?? null, 'weight' => $best['rank'][2], 'finalParents' => $parents($first, $second, 2), 'finalStop' => $stop($first, $second, $f, $exact($first['male'], $first['female'], $second['male'], $second['female']) ? ($best['chance'] ?? null) : null), 'pairs' => $pairs, 'finalF' => $needsNew ? null : $f, 'siblingF' => $needsNew ? null : [$sibling($first), $sibling($second)],
             'finalHealth' => $needsNew ? null : $final($first, $second, $f, true),
             'relatedness' => !$needsNew && $f > 0 ? ($halves ? 'half_siblings' : 'related') : null]);

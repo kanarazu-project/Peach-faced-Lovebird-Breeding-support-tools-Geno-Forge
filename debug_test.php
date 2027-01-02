@@ -4455,6 +4455,21 @@ if ($runTests) {
             '確率が同じなら、健康の注意の軽い組が先' => $calm['pairs'][0]['female'] === 'late',
             '並べ方が決まっていないことを言う' => $phase([]) === true && $phase(['Z_linked' => ['Z1' => ['cinnamon' => 'cin', 'ino' => '+', 'opaline' => 'op'], 'Z2' => ['cinnamon' => '+', 'ino' => '+', 'opaline' => '+']]]) === false,
             '羽色だけの個体は、羽色どおりに読む' => $blank['oneGeneration'] === true,
+            // R19-12-1: ルチノーでダイリュートの雄（inoino・dildil）× 野生型の雌。子は全部 +dil、息子は全部 +ino、娘は全部 inoW（+ を持つ娘は生まれない）。
+            // 目標ダイリュートグリーンの最後の組は「息子（dil）× 別の組の娘（dil）」。行は、その性別の子に残すもの（dil、子の 100%）を言う
+            // （以前は、性別を分けずに「dil と INO の +、50%（雄 100・雌 0）」と書き、雌 0% の組から娘を最後の親に取った）
+            '2世代の計画の行は、最後の組で使う性別の子に残すものを言う（ルチノーの父の娘に「INO の +」を求めない）' => (function () use ($full, $plan) {
+                $cock = fn(string $id) => $full($id, 'male', ['ino' => 'inoino', 'dilute' => 'dildil']);
+                $cut = fn(array $c) => array_map(fn($k) => [$k['locus'], $k['alleles']], $c);
+                $said = function (array $p) use ($cut): array {
+                    $out = [$p['generations']];
+                    foreach ($p['finalParents'] as $from) { $row = $p['pairs'][$from['pair'] - 1]; $out[] = [$cut($row['carries']) === $cut($from['carries']), $cut($row['carries']), $row['percent'], $row['sexPercent']]; }
+                    return $out;
+                };
+                $dil = [true, [['dilute', ['dil']]], '100.0', null];
+                return $said($plan([$cock('L1'), $cock('L2'), $full('F1', 'female', []), $full('F2', 'female', [])], 'dilute_green')) === [2, $dil, $dil]   // 2組の子どうし
+                    && $said($plan([$cock('L1'), $full('F1', 'female', [])], 'dilute_green')) === [2, $dil, $dil];                                     // 1組の子どうし（息子にも娘にも、残すものは同じ）
+            })(),
         ]);
     });
     $reg('Phase posterior: what a look rules out, and a mate nobody recorded, worked out by hand', function () use ($bad) {
@@ -5057,10 +5072,12 @@ if ($runTests) {
             if ($good && !isset($good[$id])) $fail('相手の無い組を1組目にする');
             if (empty($p['finalParents']['male']['bird']) && empty($p['finalParents']['female']['bird']) && count($rows) > 1 && !$either($first, $second) && array_filter($rows, fn($b, $i) => $i !== $id && $either($first, $b), ARRAY_FILTER_USE_BOTH)) $fail('目標の出ない2組目');
             if (empty($p['finalParents']['male']['bird']) && empty($p['finalParents']['female']['bird']) && count($p['pairs']) < min(3 - ($p['finalF'] > 0 ? 1 : 0), count($good ?: $rows))) $fail('組を省く');
-            // 手持ちの個体に掛ける計画の1組目は、残す性別の子だけを言う
-            $only = isset($p['finalParents']['male']['bird']) ? 1 : (isset($p['finalParents']['female']['bird']) ? 0 : null);
-            foreach ($p['pairs'] as $at => $r) { $c = array_column($r['carries'], 'alleles', 'locus');
-                foreach ($wants as $l => $ws) { $kids = $at === 0 && $only !== null ? $rows[$name($r)][$l][$only] : array_merge(...$rows[$name($r)][$l]); $has = fn($a) => count(array_filter($kids, fn($g) => in_array($a, $g, true)));
+            // 最後の組の親を出す組の行は、残す性別の子だけを言う（手持ちの個体に掛ける計画の1組目も）。1組の子どうしの計画は、息子と娘に残すものが同じときだけ（違えば、性別を分けない）
+            $sexAt = []; $cut = fn(array $c) => array_column($c, 'alleles', 'locus');
+            foreach (['male' => 0, 'female' => 1] as $kept => $half) if (isset($p['finalParents'][$kept]['pair'])) $sexAt[$p['finalParents'][$kept]['pair'] - 1][] = $half;
+            if (count($sexAt[0] ?? []) === 2 && array_filter($p['finalParents'], fn($x) => $cut($x['carries']) != $cut($p['pairs'][0]['carries']))) $sexAt = [];
+            foreach ($p['pairs'] as $at => $r) { $c = $cut($r['carries']);
+                foreach ($wants as $l => $ws) foreach ($sexAt[$at] ?? [null] as $half) { $kids = $half !== null ? $rows[$name($r)][$l][$half] : array_merge(...$rows[$name($r)][$l]); $has = fn($a) => count(array_filter($kids, fn($g) => in_array($a, $g, true)));
                     foreach ($c[$l] ?? [] as $a) if (!$has($a)) $fail('出ないアレルを残す');
                     if (empty($c[$l])) foreach (array_unique(array_intersect(...array_merge([$ws[0]], $ws))) as $a) if ($has($a) > 0 && $has($a) < count($kids)) $fail('要るアレルを挙げない'); } }
             if (empty($p['finalParents'])) continue;
